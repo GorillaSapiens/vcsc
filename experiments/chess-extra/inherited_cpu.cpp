@@ -29,7 +29,7 @@ struct InheritedMachine : Machine {
             if(drawing){
                auto t=clock-board_start;auto line=(t-1)/76;auto c=t%76;bool odd=line%2;
                if(w.first==6||w.first==7){
-                  if(odd&&c==16){check(w.first==6&&w.second==(style?0xae:0xc3),"inherited label color");}
+                   if(odd&&c==16){check(w.first==6&&w.second==(style?0x46:0xc3),"inherited label color");}
                   else{
                      unsigned file=0;
                       if(!odd){check(c==(style?19u:14u)||c==(style?27u:22u)||c==38||c==49,"inherited even colors");file=c==(style?19u:14u)?0:c==(style?27u:22u)?2:c==38?4:6;}
@@ -37,7 +37,7 @@ struct InheritedMachine : Machine {
                      check(w.first==((file%4)<2?6u:7u),"inherited palette register");
                      unsigned row=unsigned(line/(2*half));bool blue=row>=6;
                      if(mixed)blue=(((row+(mixed==2?8:0))>>(file/2))&1)^(file%2);
-                     unsigned expected=style?(row>=8||row*8+file==27?0xae:blue?0x0e:0):(blue?0x88:0x46);
+                      unsigned expected=style?(row>=8||row*8+file==27?0x46:blue?0x0e:0):(blue?0x88:0x46);
                      if(style&&line==160)expected=0x0e; // All footer lead-in glyphs are blank.
                      if(w.second!=expected)std::fprintf(stderr,"palette line %llu cycle %llu file %u got %02x expected %02x\n",static_cast<unsigned long long>(line),static_cast<unsigned long long>(c),file,w.second,expected);
                      check(w.second==expected,"inherited independent side colors");

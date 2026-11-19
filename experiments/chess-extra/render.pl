@@ -93,15 +93,20 @@ if(my$mode=$ENV{MIXED}) {
 }
 if(defined$ENV{PATTERN}) {
  $ENV{PATTERN}=~/\A[0-9a-fA-F]{1,2}\z/ or die'PATTERN must be a hex byte';
+ $style&&(hex($ENV{PATTERN})&0x81) and die'STYLE shift fixtures must fit the centered six-bit width';
  my@art=((0)x$piece_rows,(hex($ENV{PATTERN}))x(6*$piece_rows),(0)x$piece_rows);
  my$init='bank2 const uint8_t pieces['.(8*$piece_rows).'] := {'.join(',',@art).'};';
  $s=~s/bank2 const uint8_t pieces\[\d+\] := \{.*?\};/$init/s or die'edge-pattern fixture';
 }
 if($style){
  $s="// INHERITED_STYLE\n".$s;
+ if(!defined$ENV{PATTERN}){$s=~s/129,66,36,24,0,24,36,66,129/66,36,36,24,0,24,36,36,66/ or die'shift-safe X';}
+ my$align='bank3 void align_glyph(void) { if (slot == 8 || (slot & 3) == 1) { value <<= 1; } else { if ((slot & 3) == 0 || (slot & 3) == 3) { value >>= 1; } } }';
+ $s=~s/(bank3 void write_operand)/$align\n$1/ or die'glyph alignment helper';
+ $s=~s/(\n\s*)write_operand\(\);(\n\s*\}\n\s*cell\+\+;\n\s*if \(cell == GLYPH_PATCHES\))/${1}align_glyph();write_operand();$2/ or die'RAM glyph shift';
  $s=~s/if \(!cell\) \{ value := 0;if \(rank & 2\) \{ value := 0xc0; \} \}/if (!cell) { value := 0;if (rank \& 2) { value := 2; } } else { if (cell == 1 \&\& (rank \& 2)) { value := 3; } }/ or die'plain margin masks';
  $s=~s/value := 0x4d \+ cell;write_operand\(\);/value := 0x4d + cell;if (!cell) { value := 0x5f; }write_operand();/ or die'edge ball enable';
- $s=~s/BACKGROUND_COLOR :=0x00, SQUARE_COLOR :=0x08/BACKGROUND_COLOR :=0xfa, SQUARE_COLOR :=0xd4/ or die'style palette';
+ $s=~s/BACKGROUND_COLOR :=0x00, SQUARE_COLOR :=0x08/BACKGROUND_COLOR :=0xf8, SQUARE_COLOR :=0xd4/ or die'style palette';
  $s=~s/piece_colors\[2\] := \{CHESS_RED, CHESS_BLUE\}/piece_colors[2] := {0x00, 0x0e}/ or die'black white';
  $s=~s/asm ldx #\$46;/asm ldx #\$00;/g;$s=~s/asm ldy #\$88;/asm ldy #\$0e;/g;
  $s=~s/SQUARE_SCANLINES :=24/SQUARE_SCANLINES :=20/ or die'style height';
@@ -126,12 +131,12 @@ if($style){
  $s=~s/if \(slot == 8\) \{ value := 0;if \(source < 8\) \{ value := extra_letters\[startup_rank_base\[rank\] \+ source\]; \} \} else \{ value := pieces\[startup_glyph_base\[kind\] \+ source\]; \}/if (rank >= 16) { value := 0;if (slot < 8 \&\& source < 8) { value := extra_numbers[slot * 8 + source]; } } else { if (slot == 8) { value := 0;if (source < 8) { value := extra_letters[startup_rank_base[rank] + source]; } } else { value := pieces[startup_glyph_base[kind] + source]; } }/ or die'style footer glyphs';
  $s=~s/(value := 0x4d \+ cell;)/if (rank >= 16) { value := 0;operand -= 2;write_operand();operand += 2; }$1/ or die'style footer fields';
  $s=~s/if \(kind == CURSOR_SQUARE\) \{\n\s*\/\/ At square 27.*?value := 0x85;/if (rank >= 16 || kind == CURSOR_SQUARE) { value := 0x84;/s or die'style cursor color';
- $s=~s/(value := 0x3c;\n\s*if \(slot == 3\) \{ value := 0; \})/$1\n          if (rank == 6 || rank == 7 || rank >= 16) { operand--;value := 0xa0;write_operand();operand++;value := 0xae;write_operand();cell++;if (cell == FIELD_PATCHES) { startup_phase := 4;cell := 0; }return; }/ or die'style cyan register';
+ $s=~s/(value := 0x3c;\n\s*if \(slot == 3\) \{ value := 0; \})/$1\n          if (rank == 6 || rank == 7 || rank >= 16) { operand--;value := 0xa0;write_operand();operand++;value := 0x46;write_operand();cell++;if (cell == FIELD_PATCHES) { startup_phase := 4;cell := 0; }return; }/ or die'style cyan register';
  # The odd line's palette reload lives immediately before the first RESP1.
  # Footer rows keep Y cyan rather than restoring white.
  $s=~s/(bank0 void read_bank_patch)/bank0 void read_reload_patch(void) { operand := reload_operand[cell]; }\n$1/ or die'style reload helper';
  $s=~s/(bank0 void read_bank_patch)/bank0 void read_edge_patch(void) { operand := edge_operand[cell]; }\n$1/ or die'style edge helper';
- $s=~s/(read_bank_patch\(\);value := next_rank;)/if (rank >= 16) { read_reload_patch();value := 0xae;write_operand();select_rom(); }$1/ or die'style bank anchor';
+ $s=~s/(read_bank_patch\(\);value := next_rank;)/if (rank >= 16) { read_reload_patch();value := 0x46;write_operand();select_rom(); }$1/ or die'style bank anchor';
  $s=~s/(read_bank_patch\(\);value := next_rank;)/read_edge_patch();value := 0;if (rank < 16 \&\& (rank \& 2)) { value := 0xc0; }write_operand();select_rom();$1/ or die'edge patch';
  $s=~s/(read_bank_patch\(\);value := next_rank;)/$1if (!rank) { value \&= 15; }/ or die'first rank bank nibble';
  $s=~s/if \(rank & 2\) \{ value \|= 0xc0; \}/if (rank < 16 \&\& (rank \& 2)) { value |= 0xc0; }/ or die'footer edge clear';

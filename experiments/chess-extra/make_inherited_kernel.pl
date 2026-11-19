@@ -25,7 +25,7 @@ for my$r(0..$rows-1){
  $c=0;if($style){emit(0x86,0x4d);$c+=3}else{sta(0x2a)}
  # Prepare P1 early, leaving A free to carry column 2 past the label.
  glyph(3,$r);sta(0x1c);color(3,7);
- lda($style?0xae:0xc3);sta(6);glyph(1,$r);
+ lda($style?0x46:0xc3);sta(6);glyph(1,$r);
  if($style){
   push@reload,scalar(@code)+1;emit(0xa0,0x0e);$c+=2;abssta(0x11);nop();color(1,6);sta(0x1b);
   abssta(0x10);lda(4);sta(4);nop();sta(0x11);

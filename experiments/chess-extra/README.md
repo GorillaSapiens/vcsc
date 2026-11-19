@@ -21,21 +21,32 @@ STYLE=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-sty
 stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-styled/chess.bin
 ```
 
-This latest separate experiment has a plain background under the cyan H–A
-labels and cyan 1–8 footer, black/white pieces ($00/$0E), and a cyan X at
+This latest separate experiment has a plain background under the Tanks-red H–A
+labels and red 1–8 footer, black/white pieces ($00/$0E), and a red X at
 square 27. Four-column letters have two blank bits on either side; three-column
 numbers are centered within half a pixel. The supplied piece artwork remains
 intact. Ranks use 20 scanlines so the numeric footer fits below the board.
 
 Green dark squares retain $D4 (the NTSC approximation of `#4b7337`). The
 checker phase is reversed so the **lower-right square is light**. The light
-squares and margins now use $FA, a dimmer warm ochre/beige reference shade
-(`#CDAF4A`), instead of the previous bright neutral $0C. The Atari palette
+squares and margins now use the accepted darker $F8, a warm ochre/beige
+reference shade (`#B4963B`), instead of the previous bright neutral $0C. The Atari palette
 does not offer a low-saturation beige matching the original `#EBE1C3`.
-Cyan uses $AE. Emulator palette and display calibration affect displayed RGB.
+Coordinates and X use Tanks' exact red $46. Emulator palette and display
+calibration affect displayed RGB.
 
-Board sprite origins are unchanged: **27,45,60,75,91,109,124,139**. The label
-origin is **13**. There is no drawing-time HMOVE, hence no black HMOVE bar
+Hardware sprite origins are unchanged: **27,45,60,75,91,109,124,139**. While
+patching graphics operands into executable RAM, bitmap rows shift right for
+files 1/4/5/8, left for files 2/6, and stay unchanged for files 3/7. Both
+pieces and footer numbers therefore align to ideal eight-bit slot origins
+**28,44,60,76,92,108,124,140**. Letters shift left from hardware origin 13 to
+ideal origin **12**. Source artwork stays centered in eight bits; its blank
+edge bits allow these shifts without loss. The X uses a six-pixel-wide,
+nine-row silhouette so it can shift safely too. Eight-bit-wide edge-test
+fixtures remain in the older renderer; styled fixtures use $42/$2A to fit
+the six-bit width. All shifts happen during initialization, not drawing.
+
+There is no drawing-time HMOVE, hence no black HMOVE bar
 against the pale background. The RESP schedule remains unchanged. NUSIZ0
 switches at even cycle 56 / odd cycle 41; label graphics still preload at 73.
 

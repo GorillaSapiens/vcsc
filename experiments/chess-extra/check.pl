@@ -24,7 +24,7 @@ sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int
 my@colors=map{color($_)}(0,8,0x46,0x88,0xc3);
 my$s=load("$tmp/chess.c26");
 my$style=$s=~/INHERITED_STYLE/;
-@colors=map{color($_)}(0xfa,0xd4,0,0x0e,0xae)if$style;
+@colors=map{color($_)}(0xf8,0xd4,0,0x0e,0x46)if$style;
 my$checker=$s=~/INHERITED_CHECKER/;
 my$inherited=$checker||$s=~/INHERITED_STATIC_REFERENCE/;
 my$top_x=$style?40:24;
@@ -52,6 +52,7 @@ if($inherited&&!defined$ENV{PATTERN}){
 }
 my$short=$s=~/SQUARE_SCANLINES :=20/;my@numbers=$short?array('extra_numbers'):();
 if($style){
+ !(grep{$_&0x81}@art) or die'styled artwork needs blank edge bits for lossless shifts';
  for my$i(0..7){
   my($letters,$digits)=(0,0);
   for my$row(0..7){my$l=$font[$i*8+$row];my$n=$numbers[$i*8+$row];
@@ -69,6 +70,7 @@ my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
 my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0,1,2,3,4,5,6,7,8,8);
 @x=(27,45,60,75,91,109,124,139)if$inherited;
+@x=(28,44,60,76,92,108,124,140)if$style;
 @stretch=(9,9,0,1,2,3,4,5,6,7,8,9)if$piece_rows==9;
 @stretch=(9,0,1,2,3,4,5,6,7,8)if$style;
 my$pf_bits='11000011110000111100';$pf_bits.=reverse($pf_bits);
@@ -91,7 +93,7 @@ for my$y(0..$h-1){for my$x(0..159){
       my$cursor=$style&&$r*8+$c==27;my$kind=$cursor?7:($p&7);
       my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;$expected=$colors[$cursor?4:2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
-   my$label=$style?13:12;
+   my$label=12;
    if(($dy%2)==($inherited?1:0)&&$x>=$label&&$x<$label+8&&$row<8&&($font[$r*8+$row]&(128>>($x-$label)))){$expected=$colors[4];}
  }
  if($short&&$dy>=160&&$dy<180&&$x>=24&&$x<152){my$c=int(($x-24)/16);my$bit=$x-$x[$c];my$row=$stretch[int(($dy-160)/2)];
