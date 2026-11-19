@@ -1,0 +1,93 @@
+#!/usr/bin/perl
+# Bounded, isolated TIA copy/reset experiment; no production oracle changes.
+use strict;
+use warnings;
+use Cwd qw(abs_path);
+use File::Path qw(make_path);
+my($repo,$tmp)=@ARGV;
+defined$tmp or die "usage: $0 REPOSITORY NEW_OUTPUT_DIRECTORY\n";
+$repo=abs_path($repo);!-e$tmp or die "output directory already exists\n";
+make_path($tmp);$tmp=abs_path($tmp);
+require "$repo/test/stella_test_lib.pl";
+sub save {open my$f,'>',$_[0] or die$!;print{$f}$_[1];close$f or die$!;}
+sub load {open my$f,'<:raw',$_[0] or die$!;local$/;return<$f>;}
+sub run {open my$f,'-|',@_ or die$!;local$/;my$o=<$f>//'';close$f or die "@_ failed\n$o";return$o;}
+sub exe {my$n=shift;return abs_path($n) if-x$n;for(split/:/,$ENV{PATH}//''){return abs_path("$_/$n") if-x"$_/$n";}die"missing $n";}
+my$stella=exe($ENV{VCSC_STELLA}||$ENV{STELLA}||'stella');my$xvfb=exe($ENV{VCSC_XVFB}||$ENV{XVFB}||'Xvfb');
+my(undef,$display)=vcsc_reserve_x_display(940,40);my$pid=fork();defined$pid or die$!;
+if(!$pid){open STDOUT,'>',"$tmp/xvfb.log" or die$!;open STDERR,'>&STDOUT';exec$xvfb,$display,'-ac','-screen','0','1024x768x24';die$!;}
+END {local$?;if($pid){kill'TERM',$pid;waitpid($pid,0);}unlink glob("$tmp/*/rawstream-*/capture.raw") if defined$tmp;}
+vcsc_xvfb_assert_ready($display,$pid);
+local$ENV{DISPLAY}=$display;local$ENV{SDL_VIDEODRIVER}='x11';local$ENV{SDL_AUDIODRIVER}='dummy';local$ENV{VCSC_KEEP_RAWSTREAM}=1;
+my$helpers=load("$repo/test/stella_png_sequence.pl");$helpers=~s/\n\@ARGV>=2.*\z//s or die'PNG helper boundary';eval$helpers;die$@ if$@;
+my$pattern=defined$ENV{PATTERN}?hex($ENV{PATTERN}):255;
+my$c;
+sub op {my($text,$cycles)=@_;$c+=$cycles;return "asm $text;\n";}
+sub pad {my$t=shift;my$s='';while($t-$c>=4){$s.=op('nop',2);}if($t-$c==3){$s.=op('bit.z $40',3);}if($t-$c==2){$s.=op('nop',2);}$c==$t or die"padding $c -> $t";return$s;}
+my@cases=(['two-original',4,36,46],['three-12-60',6,25,41],
+   map{["three-reuse-$_",6,25,41,$_,73]}46..49);
+for my$case(@cases) {
+   my($name,$nusiz,$p0,$p1,$reuse,$wrap)=@$case;my$dir="$tmp/$name";make_path($dir);
+   my$rows='';
+   for my$parity(0,1) {
+      $c=0;$rows.="asm sta WSYNC;\n";
+      $rows.=op('lda #'.($parity?0:$pattern),2).op('sta.z GRP0',3);
+      $rows.=op('lda #'.($parity?$pattern:0),2).op('sta.z GRP1',3);
+      $rows.=pad($p0-3).op('sta.z RESP0',3);
+      $rows.=pad($p1-3).op('sta.z RESP1',3);
+      $rows.=pad($reuse-3).op('sta.z RESP0',3) if defined$reuse&&!$parity;
+      $rows.=pad($wrap-3).op('sta.z RESP1',3) if defined$wrap&&!$parity;
+   }
+   my$s=<<"ROM";
+include "vcs.c26"
+include "frame_ntsc.c26"
+void main(void) {
+ VBLANK := 2;COLUBK := 0;COLUPF := 8;CTRLPF := 0;
+ PF0 := 0;PF1 := 0;PF2 := 0;
+ NUSIZ0 := $nusiz;NUSIZ1 := $nusiz;
+ REFP0 := 0;REFP1 := 0;VDELP0 := 0;VDELP1 := 0;
+ GRP0 := 0;GRP1 := 0;ENAM0 := 0;ENAM1 := 0;ENABL := 0;
+ COLUP0 := 0x46;COLUP1 := 0x88;HMCLR := 0;
+ while (1) {
+  vcs_ntsc_vsync();vcs_ntsc_begin_vblank();
+  TIM64T := 41;
+  vcs_ntsc_end_vblank();
+  asm ldx #96;
+  asm \@pair:;
+  $rows
+  asm dex;
+  asm bne.same \@pair;
+  asm sta WSYNC;
+  GRP0 := 0;GRP1 := 0;
+  vcs_ntsc_begin_overscan();vcs_ntsc_end_overscan();
+ }
+}
+ROM
+   save("$dir/probe.c26",$s);
+   run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$dir/probe.map","$dir/probe.c26",'-o',"$dir/probe.bin");
+   run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"$dir/user"),
+      '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0',
+      '-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0',
+      '-dev.hsrandom','0','-dev.tiadriven','0','-video','software','-turbo','1','-audio.enabled','0',
+      '-bs','4K','-exitlauncher','0','-confirmexit','0','-userdir',"$dir/user",
+      '--capture-frames','200,201,202','--capture-dir',$dir,"$dir/probe.bin");
+   my($w,$h,$rgb)=decode_rgb("$dir/frame_00000200.png");$w==160 or die'capture width';
+   for my$frame(201,202){my($nw,$nh,$next)=decode_rgb(sprintf("$dir/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'frame instability';}
+   my@raw=glob("$dir/rawstream-*/capture.raw");@raw==1 or die'raw capture count';
+   open my$f,'<:raw',$raw[0] or die$!;my($previous,$checked);
+   while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=198&&$frame<=203){$lines==262 or die"$name frame $frame: $lines lines";!defined($previous)||$clock-$previous==262*76 or die'frame period';$previous=$clock;$checked++;}}
+   close$f;$checked==6 or die'missing timing frames';unlink($raw[0]) or die$!;
+   my@measure;
+   for my$y(0..$h-1) {
+      my@runs;my$last=-2;
+      for my$x(0..159) {
+         my($r,$g,$b)=unpack('C3',substr($rgb,($y*$w+$x)*3,3));
+         next unless$r>$b*2||$b>$r*2;
+         my$side=$r>$b?'P0':'P1';
+         if($x!=$last+1||$runs[-1][0] ne$side){push@runs,[$side,$x,$x];}else{$runs[-1][2]=$x;}$last=$x;
+      }
+      push@measure,"y=$y ".join(' ',map{"$_->[0]:$_->[1]-$_->[2]"}@runs) if@runs;
+   }
+   save("$dir/positions.txt",join("\n",@measure)."\n");
+   print "$name: ",join(' | ',@measure[4..7]),"; stable, 262 lines\n";
+}

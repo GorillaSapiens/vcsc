@@ -1,0 +1,67 @@
+#!/usr/bin/perl
+# Build an isolated H..A margin-label prototype from the committed renderer.
+use strict;use warnings;use Cwd qw(abs_path);use File::Path qw(make_path);
+my($repo,$tmp)=@ARGV;defined$tmp or die"usage: $0 REPO NEW_OUTPUT_DIRECTORY\n";
+$repo=abs_path($repo);!-e$tmp or die'output directory exists';make_path($tmp);$tmp=abs_path($tmp);
+sub load{open my$f,'<',shift or die$!;local$/;return<$f>}
+sub save{my($p,$s)=@_;open my$f,'>',$p or die$!;print{$f}$s;close$f or die$!}
+system($^X,"$repo/experiments/chess-extra/make_kernel.pl","$tmp/kernel.c26")==0 or die'kernel';
+my$s=load("$repo/examples/06_games/chess/chess.c26");
+$s=~s{include "kernel.c26"}{include "$tmp/kernel.c26"} or die'kernel include';
+$s=~s{include "splash.c26"}{include "$repo/examples/06_games/chess/splash.c26"} or die'splash include';
+$s=~s/NUSIZ0 := 4;NUSIZ1 := 4;/NUSIZ0 := 6;NUSIZ1 := 6;/ or die'NUSIZ';
+$s=~s/CURSOR_SQUARE :=27/CURSOR_SQUARE :=255/ or die'cursor';
+$s=~s/if \(kind == CURSOR_SQUARE\) \{ kind := 7; \}/if (slot == 8) { kind := 0; }/ or die'label slot';
+$s=~s/value := pieces\[startup_glyph_base\[kind\] \+ source\];/if (slot == 8) { value := extra_letters[startup_rank_base[rank] + source]; } else { value := pieces[startup_glyph_base[kind] + source]; }/ or die'label glyph';
+my@letters=(
+ [qw(88 88 88 f8 88 88 88 00)], # H
+ [qw(70 88 80 b8 88 88 70 00)], # G
+ [qw(f8 80 80 f0 80 80 80 00)], # F
+ [qw(f8 80 80 f0 80 80 f8 00)], # E
+ [qw(f0 88 88 88 88 88 f0 00)], # D
+ [qw(70 88 80 80 80 88 70 00)], # C
+ [qw(f0 88 88 f0 88 88 f0 00)], # B
+ [qw(70 88 88 f8 88 88 88 00)], # A
+);
+my$font='bank2 const uint8_t extra_letters[64] := {'.join(',',map{map{hex$_}@$_}@letters)."};\n";
+$s=~s/(bank2 const uint8_t pieces)/$font$1/ or die'font insertion';
+if(my$mode=$ENV{MIXED}) {
+ $mode==1||$mode==2 or die'MIXED must be 1 or 2';my$bias=$mode==2?8:0;
+ my@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;
+ my@packed=map{$board[2*$_]|($board[2*$_+1]<<4)}0..31;
+ my$init='bank2 const uint8_t starting_board[32] := {'.join(',',@packed).'};';
+ $s=~s/bank2 const uint8_t starting_board\[32\] := \{.*?\};/$init/s or die'mixed fixture';
+}
+if(defined$ENV{PATTERN}) {
+ $ENV{PATTERN}=~/\A[0-9a-fA-F]{1,2}\z/ or die'PATTERN must be a hex byte';
+ my@art=((0)x8,(hex($ENV{PATTERN}))x48,(0)x8);
+ my$init='bank2 const uint8_t pieces[64] := {'.join(',',@art).'};';
+ $s=~s/bank2 const uint8_t pieces\[64\] := \{.*?\};/$init/s or die'edge-pattern fixture';
+}
+if($ENV{SHORT}) {
+ my@numbers=(
+  [qw(20 60 20 20 20 20 70 00)], [qw(70 88 08 10 20 40 f8 00)],
+  [qw(f0 08 08 70 08 08 f0 00)], [qw(10 30 50 90 f8 10 10 00)],
+  [qw(f8 80 80 f0 08 08 f0 00)], [qw(70 80 80 f0 88 88 70 00)],
+  [qw(f8 08 10 20 40 40 40 00)], [qw(70 88 88 70 88 88 70 00)],
+ );
+ my$n='bank2 const uint8_t extra_numbers[64] := {'.join(',',map{map{hex$_}@$_}@numbers)."};\n";
+ $s=~s/(bank2 const uint8_t pieces)/$n$1/ or die'numbers';
+ $s=~s/SQUARE_SCANLINES :=24/SQUARE_SCANLINES :=20/ or die'square height';
+ $s=~s/stretch_row\[12\] := \{8,8,0,1,2,3,4,5,6,7,8,8\}/stretch_row[10] := {8,0,1,2,3,4,5,6,7,8}/ or die'stretch';
+ $s=~s/source \+= 6/source += 5/ or die'half height';
+ $s=~s/rank < 16/rank < 18/g;
+ $s=~s/rank == 15/rank == 17/g;
+ $s=~s/\(rank \+ 1\) & 15/(rank + 1) \& 31/ or die'bank count';
+ $s=~s/if \(slot == 8\) \{ kind := 0; \}/if (slot == 8 || rank >= 16) { kind := 0; }/ or die'footer kind';
+ $s=~s/if \(slot == 8\) \{ value := extra_letters\[startup_rank_base\[rank\] \+ source\]; \} else \{ value := pieces\[startup_glyph_base\[kind\] \+ source\]; \}/if (rank >= 16) { value := 0;if (slot < 8) { value := extra_numbers[startup_glyph_base[slot] + source]; } } else { if (slot == 8) { value := extra_letters[startup_rank_base[rank] + source]; } else { value := pieces[startup_glyph_base[kind] + source]; } }/ or die'footer glyph';
+ $s=~s/read_board\(\);\n(\s*\/\/ X holds)/if (rank < 16) { read_board(); } else { kind := 8; }\n$1/ or die'footer colors';
+ $s=~s/write_operand\(\);operand \+= 2;value := 0x4f;/if (rank >= 16) { value := 0; }write_operand();operand += 2;value := 0x4f;/ or die'footer PF2';
+ $s=~s/write_operand\(\); cell\+\+;/if (rank >= 16) { value := 0; }write_operand(); cell++;/ or die'footer field';
+ $s=~s/if \(rank & 2\) \{ value \|= 0xc0; \}/if (rank < 16 \&\& (rank \& 2)) { value |= 0xc0; }/ or die'footer bank mask';
+ $s=~s/(asm sta HMCLR;\n)/$1   asm .repeat 12;asm sta WSYNC;asm .endrepeat;\n/ or die'blank tail';
+}
+save("$tmp/chess.c26",$s);
+system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$tmp/chess.map","$tmp/chess.c26",'-o',"$tmp/chess.bin")==0 or die'compile';
+print"$tmp/chess.bin\n";
+system($^X,"$repo/experiments/chess-extra/check.pl",$repo,$tmp)==0 or die'checks' if$ENV{CHECK};

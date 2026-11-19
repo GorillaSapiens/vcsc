@@ -1,0 +1,94 @@
+# Three-copy chess margin experiment
+
+Branch: **`chess-extra`**, based on the working `chess` snapshot `d79cf60c`.
+The production files in `examples/06_games/chess/` remain unchanged.
+The only shared test change exposes the existing 6507/3E machine for reuse;
+the production rendering expectations are not relaxed.
+
+## Run
+
+From the repository root, choose a **new** output directory:
+
+```sh
+SHORT=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-extra-demo
+stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-extra-demo/chess.bin
+```
+
+This displays the standard starting position, **H through A down the left**,
+and **1 through 8 along the bottom**. Omit `SHORT=1` for the original 24-line
+squares with left labels only. No gameplay or frame flicker is introduced.
+The prototype deliberately disables the static X cursor: its green-color
+shortcut belongs to the original kernel's specific color slot.
+
+## Measured result
+
+Both players use **NUSIZ=6**, three normal-width copies spaced 32 pixels
+apart. A direct 12/60 reset probe produces P0 at 12/44/76 and P1 at
+60/92/124. Copy reuse and a previous-line reset extend that to **nine slots**:
+
+| Slot | Left label | File 1 | File 2 | File 3 | File 4 | File 5 | File 6 | File 7 | File 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Player | P0 | P1 | P0 | P1 | P0 | P1 | P0 | P1 | P0 |
+| Parity | even | odd | even | odd | even | odd | even | odd | even |
+| Origin x | 12 | 28 | 44 | 60 | 78 | 92 | 110 | 124 | 142 |
+
+The last three odd-file positions are **two pixels right of ideal center**.
+Their complete eight-pixel artwork still fits inside their 16-pixel files.
+This is a measured experimental compromise, not an exact-centering claim.
+The label is five pixels wide, and takes its color from file 2 on that rank.
+All eight pieces retain independent red/blue colors, including mixed sides
+on the same scanline. There are no HMOVE strobes during board drawing.
+
+RESP write-completion cycles:
+
+| Line | RESP0 | RESP1 |
+| --- | --- | --- |
+| five-slot P0 line | 47 | 73 |
+| four-slot P1 line | 25 | 41 |
+
+Cycle 25 is the coarse x=12 reset, cycle 41 the x=60 reset. The cycle-47
+reuse supplies the final P0 copies. The cycle-73 reset supplies P1's x=28
+wrapped copy on the next line. Moving the reuse one cycle earlier suppresses
+a whole sprite; moving it later pushes the rightmost artwork outside the board.
+
+The label's GRP0 value must remain live until cycle 29, even though only five
+of its eight bits are set. An earlier cycle-28 update contaminates the label's
+blank right-hand columns with the next piece's bitmap. The verified schedule
+keeps all label pixels and all eight piece columns intact.
+
+## Short squares and footer
+
+The short variant uses **16×20** squares: a 128×160 board at x=24, a
+20-scanline footer, and 12 blank scanlines. Piece footprints remain full 8×8
+artwork on two-line louvres, with two blank scanlines above and below.
+There is no three-line layout change. The overall frame remains **262 lines**.
+
+Each half-rank program is 571 bytes, still too large to pack two in 1K.
+The footer uses two more RAM banks: **18K cartridge RAM**, 8K ROM, and
+91 RIOT bytes including stack allowance. The normal-height variant uses
+16 RAM banks and a 685-byte half-rank program. The existing bitmap splash
+remains active during initialization; short-mode progress covers all 18 banks.
+
+## Verification
+
+```sh
+perl test/vcs_chess_extra.pl . /tmp/opencode/chess-extra-tests
+perl experiments/chess-extra/probe.pl . /tmp/opencode/chess-extra-position-probes
+```
+
+The probe compares original two-copy 45/75 positioning, direct three-copy
+12/60 positioning, and four copy-reuse timings. `positions.txt` records every
+visible row; captures are bounded and consecutive frames must be identical.
+
+The render checks compare every output pixel against independent geometry,
+the piece and label artwork, and a separately specified starting position or
+mixed-color fixture. CPU checks use a separate instruction/bus oracle for
+bank order, 76-cycle rows, glyph/color/RESP/playfield strobes, and no visible
+cartridge-RAM mutation. They compile with `-Werror`. Native raw-stream checks
+cover every complete startup frame and the transition to the board, not just
+settled screenshots. Raw captures and Xvfb processes are cleaned up.
+
+`MIXED=1` and `MIXED=2` cover all 16 four-piece side-color combinations on
+both parities. Optional `PATTERN=81` or `PATTERN=aa` replaces piece artwork
+with edge-only or alternating-bit diagnostics. No Stella changes or Python
+are used; physical-hardware behavior is not certified.
