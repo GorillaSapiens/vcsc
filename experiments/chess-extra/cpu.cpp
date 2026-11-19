@@ -23,28 +23,32 @@ struct ExtraMachine : Machine {
          }
          if(drawing&&pc>=0x1800&&pc!=bridge&&pc!=bridge+2) {
             check(ranks==banks&&clock-board_start==banks*half*76,"extra drawing budget");
-            check(color_writes==banks*half*4,"extra color count");
+            check(color_writes==banks*half*4+banks*half/2,"extra color count");
             check(resets==banks*half*2,"extra RESP count");
             check(field_rows==banks/2,"extra PF2 count");drawing=false;++boards;
          }
          writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);clock+=cycles-before;
          for(auto w:writes) {
             if(drawing) {
-               auto t=clock-board_start;auto line=(t-1)/76;auto c=t%76;bool odd=line%2;
+               auto t=clock-board_start+1;auto line=(t-1)/76;auto c=t%76;bool odd=line%2;
+               bool first=line%half==0,last=line%half==half-1;
                if(w.first==6||w.first==7) {
+                  if((!odd&&!first&&c==6)||(odd&&last&&c==67)) {
+                     check(w.first==6&&w.second==0xc3,"extra green label preload");++color_writes;continue;
+                  }
                   unsigned file=0;
-                  if(!odd){check(w.first==6,"P0 line palette register");check(c==24||c==44||c==57||c==65,"five-copy color timing");file=c==24?1:c==44?3:c==57?5:7;}
-                  else{check(w.first==7,"P1 line palette register");check(c==21||c==35||c==49||c==60,"four-copy color timing");file=c==21?0:c==35?2:c==49?4:6;}
+                  if(!odd){check(w.first==6,"P0 line palette register");check(c==28||c==44||c==57||c==65,"five-copy color timing");file=c==28?1:c==44?3:c==57?5:7;}
+                  else{check(w.first==7,"P1 line palette register");check(c==21||c==35||c==49||c==(last?62u:60u),"four-copy color timing");file=c==21?0:c==35?2:c==49?4:6;}
                   auto row=line/(2*half);bool blue=row>=6;
                   if(mixed&&row<8)blue=(((row+(mixed==2?8:0))>>(file/2))&1)^(file%2);
-                  check(w.second==(blue?0x88:0x46),"extra per-piece palette");++color_writes;
+                  check(w.second==(row>=8?0xc3:blue?0x88:0x46),"extra per-piece palette");++color_writes;
                }
                if(w.first==16||w.first==17){check(w.first==16?(c==(odd?25u:47u)):(c==(odd?41u:73u)),"extra RESP timing");++resets;}
-               if(w.first==13)check(c==(odd?5u:11u)||c==(odd?65u:70u),"extra PF0 timing");
-               if(w.first==14)check(c==(odd?13u:16u)||c==(odd?30u:34u),"extra PF1 timing");
-               if(w.first==15){check(line%(2*half)==0&&c==21,"extra PF2 timing");++field_rows;}
-               if(w.first==27)check(odd?c==8:(c==21||c==29||c==41||c==54||c==62),"extra P0 glyph timing");
-               if(w.first==28)check(odd&&(c==18||c==38||c==46||c==57||c==71),"extra P1 glyph timing");
+               if(w.first==13)check(c==(odd?5u:first?12u:11u)||c==(odd?(last?54u:65u):70u),"extra PF0 timing");
+               if(w.first==14)check(c==(odd?13u:first?17u:16u)||c==(odd?30u:36u),"extra PF1 timing");
+               if(w.first==15){check(line%(2*half)==0&&c==22,"extra PF2 timing");++field_rows;}
+               if(w.first==27)check(odd?c==8:(c==(first?22u:21u)||c==31||c==41||c==54||c==62),"extra P0 glyph timing");
+               if(w.first==28)check(odd&&(c==18||c==38||c==46||c==(last?59u:57u)||c==(last?72u:71u)),"extra P1 glyph timing");
                if(w.first==42)check(false,"extra unexpected HMOVE");
             }
             if(w.first==2)clock+=(76-clock%76)%76;

@@ -8,22 +8,30 @@ sub nop{emit(0xea);$c+=2}sub bit{emit(0x24,0x40);$c+=3}
 sub pad{my$t=shift;while($t-$c>=4){nop()}bit()if$t-$c==3;nop()if$t-$c==2;$c==$t or die"pad $c -> $t"}
 sub glyph{push@glyph,[scalar(@code)+1,@_];lda(0)}
 sub field{push@field,[scalar(@code)+1,shift];lda(0)}
-sub color{my($square,$reg)=@_;push@color,[scalar(@code),$square];emit(0x86,0x40+$reg);$c+=3}
+sub color{my($square,$reg,$absolute)=@_;push@color,[scalar(@code),$square];emit($absolute?0x8e:0x86,0x40+$reg);emit(0)if$absolute;$c+=$absolute?4:3}
 my$rows=$ENV{SHORT}?5:6;
 for my$r(0..$rows-1){
- $c=0;bit();bit();lda(0);sta(0x0d);field(0);sta(0x0e);
- glyph(8,$r);sta(0x1b);color(1,6);glyph(1,$r);sta(0x1b);
- field(2);sta(0x0e);glyph(3,$r);nop();sta(0x1b);color(3,6);sta(0x10);
+ # A bank handoff reaches the first body's cycle 7; later rows use their
+ # six entry cycles to reload green. Five-pixel labels finish before c28.
+ $c=$r==0?1:0;if(!$r){bit();bit()}else{lda(0xc3);abssta(6)}
+ lda(0);sta(0x0d);field(0);sta(0x0e);
+ glyph(8,$r);sta(0x1b);glyph(1,$r);nop()if$r;color(1,6,!$r);sta(0x1b);
+ field(2);sta(0x0e);glyph(3,$r);sta(0x1b);color(3,6);sta(0x10);
  glyph(5,$r);nop();sta(0x1b);color(5,6);glyph(7,$r);sta(0x1b);color(7,6);
  field(3);sta(0x0d);sta(0x11);bit();$c==76 or die"five-copy line $c";
  $c=0;lda(0);sta(0x0d);sta(0x1b);field(0);sta(0x0e);
  glyph(0,$r);sta(0x1c);color(0,7);abssta(0x10);
  field(2);sta(0x0e);glyph(2,$r);color(2,7);sta(0x1c);sta(0x11);
- glyph(4,$r);sta(0x1c);color(4,7);glyph(6,$r);bit();sta(0x1c);color(6,7);
- field(3);sta(0x0d);lda(0);abssta(0x1c);
+ glyph(4,$r);sta(0x1c);color(4,7);
+ if($r==$rows-1){
+  field(3);sta(0x0d);glyph(6,$r);sta(0x1c);color(6,7);
+  lda(0xc3);sta(6);lda(0);sta(0x1c);
+ }else{
+  glyph(6,$r);bit();sta(0x1c);color(6,7);field(3);sta(0x0d);lda(0);abssta(0x1c);
+ }
  push@bank,[scalar(@code)+1,0]if$r==$rows-1;field(3);
  if($r==$rows-1){$jump=@code+1;emit(0x4c,0,0x18);$c+=3}else{bit()}
- $c==76 or die"four-copy line $c";
+ $c==($r==$rows-1?77:76) or die"four-copy line $c";
 }
 @code<=1024 or die'oversize';open my$f,'>',shift@ARGV or die$!;
 print{$f}"enum chess_program_layout { PROGRAM_BYTES := ".scalar(@code).", RETURN_JUMP := $jump };\n";

@@ -21,7 +21,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
 my($w,$h,$rgb)=decode_rgb("$tmp/frame_00001000.png");$w==160 or die'width';
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b));}
-my@colors=map{color($_)}(0,8,0x46,0x88);
+my@colors=map{color($_)}(0,8,0x46,0x88,0xc3);
 my($top)=grep{substr($rgb,($_*$w+24)*3,3)eq$colors[1]}0..$h-1;defined$top or die'board absent';
 my$s=load("$tmp/chess.c26");
 sub array{my$n=shift;$s=~/\b$n\[64\]\s*:=\s*\{(.*?)\};/s or die"array $n";my$a=$1;$a=~s{//[^\n]*}{}g;my@v=map{/^0x/?hex($_):0+$_}$a=~/(0x[0-9a-f]+|\b\d+\b)/g;@v==64 or die'array size';return@v}
@@ -40,10 +40,10 @@ for my$y(0..$h-1){for my$x(0..159){
   if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if($r+$c)%2==0;
    if(($c%2)!=($dy%2)){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$glyph=$row<8?$art[($p&7)*8+$row]:0;$expected=$colors[2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
-  if(!($dy%2)&&$x>=12&&$x<17&&$row<8&&($font[$r*8+$row]&(128>>($x-12)))){$expected=$colors[2+(($board[$r*8+1]>>3)&1)];}
+  if(!($dy%2)&&$x>=12&&$x<16&&$row<8&&($font[$r*8+$row]&(128>>($x-12)))){$expected=$colors[4];}
  }
  if($short&&$dy>=160&&$dy<180&&$x>=24&&$x<152){my$c=int(($x-24)/16);my$bit=$x-$x[$c];my$row=$stretch[int(($dy-160)/2)];
-  $expected=$colors[3]if($c%2)!=($dy%2)&&$row<8&&$bit>=0&&$bit<8&&($numbers[$c*8+$row]&(128>>$bit));
+   $expected=$colors[4]if($c%2)!=($dy%2)&&$row<8&&$bit>=0&&$bit<8&&($numbers[$c*8+$row]&(128>>$bit));
  }
  my$actual=substr($rgb,($y*$w+$x)*3,3);$actual eq$expected or die"pixel $x,$y dy=$dy got ".unpack('H*',$actual).' expected '.unpack('H*',$expected)."\n";
 }}

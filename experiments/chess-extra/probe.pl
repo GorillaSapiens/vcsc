@@ -24,7 +24,8 @@ my$pattern=defined$ENV{PATTERN}?hex($ENV{PATTERN}):255;
 my$c;
 sub op {my($text,$cycles)=@_;$c+=$cycles;return "asm $text;\n";}
 sub pad {my$t=shift;my$s='';while($t-$c>=4){$s.=op('nop',2);}if($t-$c==3){$s.=op('bit.z $40',3);}if($t-$c==2){$s.=op('nop',2);}$c==$t or die"padding $c -> $t";return$s;}
-my@cases=(['two-original',4,36,46],['three-12-60',6,25,41],
+my@cases=(['two-original',4,36,46],['three-12-60',6,25,41],['three-12-57',6,25,40],
+   ['three-57-reuse-47',6,25,40,47,73],
    map{["three-reuse-$_",6,25,41,$_,73]}46..49);
 for my$case(@cases) {
    my($name,$nusiz,$p0,$p1,$reuse,$wrap)=@$case;my$dir="$tmp/$name";make_path($dir);
