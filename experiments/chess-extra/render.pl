@@ -5,14 +5,26 @@ my($repo,$tmp)=@ARGV;defined$tmp or die"usage: $0 REPO NEW_OUTPUT_DIRECTORY\n";
 $repo=abs_path($repo);!-e$tmp or die'output directory exists';make_path($tmp);$tmp=abs_path($tmp);
 sub load{open my$f,'<',shift or die$!;local$/;return<$f>}
 sub save{my($p,$s)=@_;open my$f,'>',$p or die$!;print{$f}$s;close$f or die$!}
-system($^X,"$repo/experiments/chess-extra/make_kernel.pl","$tmp/kernel.c26")==0 or die'kernel';
+my$inherited=$ENV{INHERITED}?1:0;
+$inherited&&$ENV{SHORT} and die'INHERITED currently uses 24-line ranks; omit SHORT';
+my$generator=$inherited?'make_inherited_kernel.pl':'make_kernel.pl';
+system($^X,"$repo/experiments/chess-extra/$generator","$tmp/kernel.c26")==0 or die'kernel';
 my$s=load("$repo/examples/06_games/chess/chess.c26");
 $s=~s{include "kernel.c26"}{include "$tmp/kernel.c26"} or die'kernel include';
 $s=~s{include "splash.c26"}{include "$repo/examples/06_games/chess/splash.c26"} or die'splash include';
+if(!$inherited){
 $s=~s/NUSIZ0 := 4;NUSIZ1 := 4;/NUSIZ0 := 6;NUSIZ1 := 6;/ or die'NUSIZ';
 $s=~s/COLUP0 := piece_colors\[0\];COLUP1 := piece_colors\[1\];/COLUP0 := 0xc3;COLUP1 := piece_colors[1];/ or die'initial green';
 $s=~s/(asm ldx #\$46;\n\s*)asm nop;(\n\s*asm jmp \$1000;)/${1}asm bit.z \$40;$2/ or die'cycle-one entry';
 $s=~s/(write_operand\(\);cell\+\+;)/if (!cell) { value += 8; }$1/ or die'absolute first color';
+}else{
+ $s="// INHERITED_STATIC_REFERENCE\n".$s;
+ $s=~s/if \(!\(rank & 1\) && !cell\)/if (0)/ or die'no PF2 glyph substitution';
+ # The second odd-line color store is absolute (STX/STY absolute, +$08).
+ $s=~s/(write_operand\(\);cell\+\+;)/if ((cell \& 7) == 5) { value += 8; }$1/ or die'absolute inherited color';
+ $s=~s/(bank3 void prepare_board\(void\) \{.*?)(PF0 := 0;PF1 := 0;PF2 := 0;)/${1}PF0 := 0x30;PF1 := 0x3c;PF2 := 0x3c;/s or die'static reference';
+ $s=~s/HMCLR := \$A;/HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;/ or die'early motion';
+}
 $s=~s/CURSOR_SQUARE :=27/CURSOR_SQUARE :=255/ or die'cursor';
 $s=~s/if \(kind == CURSOR_SQUARE\) \{ kind := 7; \}/if (slot == 8) { kind := 0; }/ or die'label slot';
 $s=~s/value := pieces\[startup_glyph_base\[kind\] \+ source\];/if (slot == 8) { value := extra_letters[startup_rank_base[rank] + source]; } else { value := pieces[startup_glyph_base[kind] + source]; }/ or die'label glyph';

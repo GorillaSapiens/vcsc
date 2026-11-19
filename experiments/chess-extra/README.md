@@ -14,6 +14,44 @@ the production rendering expectations are not relaxed.
 
 ## Run
 
+### Inherited-label artwork integration (static alignment background)
+
+```sh
+INHERITED=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-inherited
+stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-inherited/chess.bin
+```
+
+This separate renderer integrates full 8×8 chess artwork and independent
+Tanks red/blue colors into the accepted nine-position allocation. H–A labels
+are independently green, at x=12 on odd lines. Board origins remain
+**27,45,60,75,91,109,124,139**. The label is exact and every board origin
+is within one pixel of its ideal. Both players draw on both lines.
+
+**Scope:** this version retains the requested static reflected $30/$3C/$3C
+gray alignment playfield, not the alternating checkerboard. It currently uses
+24-line squares and left labels only: omit `SHORT`. The earlier short-board
+checkerboard/green-number demo and production renderer remain unchanged;
+this is not a replacement for either. The X cursor remains disabled here.
+
+The kernel preloads the next line's label graphics at cycle 73 on the even
+line. On the odd line it prepares P1 early, colors the label green at cycle
+16, restores the next P0 piece color at cycle 28, and changes GRP0 at cycle
+31. The four-column label font fits before that color change. NUSIZ0 changes
+to 6 at even cycle 65 and back to 4 at odd cycle 39. HMOVE is at odd cycle 3
+with HMP0=$10/HMP1=$00; its left-eight-pixel black bar is checked explicitly.
+The RESP schedule is the original production schedule, unchanged.
+
+ROM remains 8K, with sixteen 1K executable RAM banks, 661-byte half-rank
+programs and 89 RIOT bytes including the stack allowance. The bitmap splash
+and incremental initialization are retained. Independent CPU checks compile
+with `-Werror` and verify palette selection, all relevant strobes, bank
+handoffs and drawing cycles. Full-pixel tests include starting artwork,
+mixed-side artwork, edge-only and alternating bit patterns; consecutive frames
+and native startup/transition/board timing remain checked. `MIXED=1` and `2`
+exercise all sixteen independent four-piece color combinations per line.
+
+### Earlier three-copy demo
+
 From the repository root, choose a **new** output directory:
 
 ```sh
@@ -28,6 +66,108 @@ The prototype deliberately disables the static X cursor: its green-color
 shortcut belongs to the original kernel's specific color slot.
 
 ## Measured result
+
+### Batched static-playfield sweep
+
+#### Original-schedule label experiment
+
+```sh
+BASELINE=1 perl experiments/chess-extra/sweep.pl . /tmp/opencode/chess-baseline-label
+stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-baseline-label/sweep.bin
+```
+
+This mode returns to the original eight-column RESP schedule, with **both
+players visible on both lines**. Only the first line's late RESP0 is swept
+through cycles 65–72. Bands 1–8 select NUSIZ0=6 at cycle 60 of the first
+line, restoring NUSIZ0=4 at cycle 31 of the second. Bands 9–16 retain mode 4
+as controls. NUSIZ1 remains 4 throughout. There is no HMOVE.
+
+**Band 4 succeeds at adding a ninth position without moving any board slot:**
+
+| Line | P0 origins | P1 origins |
+|---|---|---|
+| First | 27, 91 | 60, 124 |
+| Second | **13**, 45, 109 | 75, 139 |
+
+Band 3 also preserves the board positions, with its extra copy at 10.
+Band 4 uses the original late RESP0 cycle 68 unchanged. Its added medium
+copy wraps to 13, alongside the original far copy at 45. Later resets at
+69–72 lose that original board copy; they are not accepted as successes.
+
+The reflected playfield remains $30/$3C/$3C. Solid, edge-only, and alternating
+eight-bit patterns check every measured pair, unchanged board origins,
+stable consecutive frames, and native 262-line periods. The independent
+`baseline_probe_cpu.cpp` checks all RESP/NUSIZ/graphics strobes, blank
+settling pairs, bank transitions, and the exact 192-line drawing budget over
+seven boards; it builds with `-Werror`. Its reused instruction-granular RIOT
+timer is used for frame stability, not absolute frame length, which comes
+from Stella's stream.
+
+This is still a **positioning probe**, not a chess-artwork/color kernel.
+P0 is red and P1 blue; the extra copy is not yet a separately green glyph.
+The production renderer and the previous green-coordinate demo are unchanged.
+
+#### Targeted early-HMOVE comparison
+
+```sh
+EARLY_HMOVE=1 perl experiments/chess-extra/sweep.pl . /tmp/opencode/chess-early-hmove
+stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-early-hmove/sweep.bin
+```
+
+All bands use the successful cycle-68 baseline. The first eight are controls;
+the last eight write HMOVE at cycle 3 of the second line, with HMP0=$10
+(one pixel left), HMP1=$00, and all other motion registers zero. Motion
+registers are loaded before drawing, not changed while HMOVE is active.
+
+Measured combined origins are **12,27,45,60,75,91,109,124,139**. Relative to
+ideal **12,28,44,60,76,92,108,124,140**, errors are
+**0,-1,+1,0,-1,-1,+1,0,-1**. Only the label changes, from 13 to 12;
+column 2 remains at 45 despite the motion. The later RESP0 at cycle 36
+interacts with its pending start, so translating the earlier counter state
+does not translate every visible output equally.
+
+All nine copies retain their eight-bit artwork in solid, edge-only, and
+alternating tests. Exact measured positions, all strobe schedules, stable
+frames and native 262-line timing are checked. The pixel oracle also checks
+the **eight-pixel black HMOVE bar** at the left on second lines in the motion
+bands; this is an intentional measured side effect, not an unchanged
+playfield claim. No sprite overlaps that bar. This comparison is not yet
+integrated into either chess artwork renderer.
+
+```sh
+perl experiments/chess-extra/sweep.pl . /tmp/opencode/chess-extra-sweep
+stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-extra-sweep/sweep.bin
+```
+
+This isolated ROM runs sixteen timing variants, top to bottom, in sixteen
+cartridge-RAM banks. Each 12-line band has two blank settling pairs followed
+by four measured pairs. Red is P0; blue is P1. The fixed reflected playfield
+is **PF0=$30, PF1=$3C, PF2=$3C**, gray ($08) on black ($00), with no rank
+alternation. `manifest.json` describes each band and `results.tsv` lists
+measured sprite origins and missing/clipped-copy scores.
+PF0's active nibble is reversed from the first sweep, as requested.
+
+Use `FOCUS=1` for a 4×4 earlier-handoff sweep: initial P0 reset cycles
+22/23/24/25, each with right reset cycles 45/46/47/48. Bands 1–4 have
+initial cycle 22; bands 5–8 use 23; bands 9–12 use 24; bands 13–16 use 25.
+The last two bands reproduce the old fourth/fifth groups. Initial P0 phase
+changes intentionally move the left group too; no result is treated as
+centered merely because all five copies appear. Solid, edge-only, and
+alternating patterns agree. For example band 10 produces P0 at
+9/41/75/107/139, closer on the right but shifted left on the first two.
+The old cycle-47 result still has the lowest total position error in this set.
+
+Bands 0–5 sweep RESP0 cycles 44–49 without changing NUSIZ. Band 6 resets
+at cycle 57 without changing NUSIZ. Bands 7–11 switch to mode 2 at cycles
+50–54 before resetting at 57. Bands 12–14 reset at 55/56/58 with a mode-2
+switch at 52. Band 15 briefly uses single-copy mode before restoring mode 2.
+
+The current best complete result remains band 3, cycle 47:
+P0 **12/44/78/110/142**, P1 **28/60/92/124**. There is no ideal result in
+this bounded set. Solid, `PATTERN=81`, and `PATTERN=aa` runs agree, with
+identical consecutive captures and six checked 262-line frames per run.
+These are Stella pixel/frame checks; the new banked sweep does not yet have
+its own independent CPU oracle. It is not integrated into the board renderer.
 
 Both players use **NUSIZ=6**, three normal-width copies spaced 32 pixels
 apart. A direct 12/60 reset probe produces P0 at 12/44/76 and P1 at

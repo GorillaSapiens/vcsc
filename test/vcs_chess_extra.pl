@@ -6,8 +6,11 @@
 # expectexit: 0
 use strict;use warnings;use Cwd qw(abs_path);use File::Path qw(make_path);
 my($repo,$tmp)=@ARGV;$repo=abs_path($repo);make_path($tmp);$tmp=abs_path($tmp);
-for my$case(['tall',0,0,undef],['short',1,0,undef],['mixed-low-edges',1,1,'81'],['mixed-high-alternating',1,2,'aa']) {
- my($name,$short,$mixed,$pattern)=@$case;
+for my$case(['tall',0,0,undef],['short',1,0,undef],['mixed-low-edges',1,1,'81'],['mixed-high-alternating',1,2,'aa'],
+ ['inherited-start',0,0,undef,1],['inherited-low-art',0,1,undef,1],['inherited-high-art',0,2,undef,1],
+ ['inherited-low-edges',0,1,'81',1],['inherited-high-alternating',0,2,'aa',1]) {
+ my($name,$short,$mixed,$pattern,$inherited)=@$case;
+ local$ENV{INHERITED}=$inherited||0;
  local$ENV{SHORT}=$short;local$ENV{MIXED}=$mixed;local$ENV{CHECK}=1;
  local$ENV{PATTERN};if(defined$pattern){$ENV{PATTERN}=$pattern}else{delete$ENV{PATTERN}}
  open my$f,'-|',$^X,"$repo/experiments/chess-extra/render.pl",$repo,"$tmp/$name" or die$!;
@@ -25,5 +28,17 @@ for my$case(['three-57-reuse-47','P1:28-35 P1:89-96 P1:121-128',5],['three-reuse
  open my$f,'<',"$tmp/positions/$name/positions.txt" or die$!;my@rows=<$f>;close$f;
  @rows>=190 or die'missing position rows';
  for(my$i=$first;$i<@rows-2;$i+=2){$rows[$i]=~/\Q$expected\E\s*\z/ or die"$name copy-count / origin regression: $rows[$i]";}
+}
+for my$pattern('ff','81','aa') {
+ local$ENV{BASELINE}=1;local$ENV{EARLY_HMOVE}=0;local$ENV{PATTERN}=$pattern;
+ open my$f,'-|',$^X,"$repo/experiments/chess-extra/sweep.pl",$repo,"$tmp/baseline-label-$pattern" or die$!;
+ local$/;my$output=<$f>//'';close$f or die"baseline label $pattern failed\n$output";
+ $output=~/^4\t68\t6\t27,91\t60,124\t13,45,109\t75,139$/m or die"baseline label winner missing\n$output";
+}
+for my$pattern('ff','81','aa') {
+ local$ENV{EARLY_HMOVE}=1;local$ENV{PATTERN}=$pattern;
+ open my$f,'-|',$^X,"$repo/experiments/chess-extra/sweep.pl",$repo,"$tmp/early-hmove-$pattern" or die$!;
+ local$/;my$output=<$f>//'';close$f or die"early HMOVE $pattern failed\n$output";
+ $output=~/^9\t68\t6\t27,91\t60,124\t12,45,109\t75,139\t3$/m or die"early HMOVE positions missing\n$output";
 }
 print"vcs_chess_extra ok\n";

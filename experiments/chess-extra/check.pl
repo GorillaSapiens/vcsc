@@ -22,25 +22,38 @@ my($w,$h,$rgb)=decode_rgb("$tmp/frame_00001000.png");$w==160 or die'width';
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b));}
 my@colors=map{color($_)}(0,8,0x46,0x88,0xc3);
-my($top)=grep{substr($rgb,($_*$w+24)*3,3)eq$colors[1]}0..$h-1;defined$top or die'board absent';
 my$s=load("$tmp/chess.c26");
+my$inherited=$s=~/INHERITED_STATIC_REFERENCE/;
+my($top)=grep{substr($rgb,($_*$w+24)*3,3)eq$colors[1]}0..$h-1;defined$top or die'board absent';
+my@field_rows;
+if($inherited){
+ @field_rows=grep{substr($rgb,($_*$w+100)*3,3)eq$colors[1]}0..$h-1;
+ my($first)=grep{my$y=$_;scalar grep{my$p=substr($rgb,($y*$w+$_)*3,3);$p eq$colors[2]||$p eq$colors[3]||$p eq$colors[4]}0..159}0..$h-1;
+ defined$first or die'inherited artwork absent';$top=$first-4;
+}
 sub array{my$n=shift;$s=~/\b$n\[64\]\s*:=\s*\{(.*?)\};/s or die"array $n";my$a=$1;$a=~s{//[^\n]*}{}g;my@v=map{/^0x/?hex($_):0+$_}$a=~/(0x[0-9a-f]+|\b\d+\b)/g;@v==64 or die'array size';return@v}
 my@art=array('pieces');my@font=array('extra_letters');
 my$short=$s=~/SQUARE_SCANLINES :=20/;my@numbers=$short?array('extra_numbers'):();
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
- '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
-run("$tmp/cpu","$tmp/chess.bin",$short?1:0,$ENV{MIXED}||0) eq"extra CPU ok\n" or die'CPU oracle';
+  '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/".($inherited?'inherited_cpu.cpp':'cpu.cpp'),"$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
+my$cpu_result=$inherited?run("$tmp/cpu","$tmp/chess.bin",$ENV{MIXED}||0):run("$tmp/cpu","$tmp/chess.bin",$short?1:0,$ENV{MIXED}||0);
+$cpu_result eq($inherited?"inherited CPU ok\n":"extra CPU ok\n") or die'CPU oracle';
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
 my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0,1,2,3,4,5,6,7,8,8);
+@x=(27,45,60,75,91,109,124,139)if$inherited;
+my$pf_bits='11000011110000111100';$pf_bits.=reverse($pf_bits);
 my$cell_height=$short?20:24;my$board_height=8*$cell_height;
 for my$y(0..$h-1){for my$x(0..159){
- my$expected=$colors[0];my$dy=$y-$top;
- if($dy>=0&&$dy<$board_height){my$r=int($dy/$cell_height);my$row=$stretch[int(($dy%$cell_height)/2)];
-  if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if($r+$c)%2==0;
-   if(($c%2)!=($dy%2)){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$glyph=$row<8?$art[($p&7)*8+$row]:0;$expected=$colors[2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
+  my$expected=$colors[0];my$dy=$y-$top;
+  if($inherited){my$bar=$dy>=0&&$dy<192&&$dy%2&&$x<8;
+   $expected=$colors[1]if!$bar&&$y>=$field_rows[0]&&$y<=$field_rows[-1]&&substr($pf_bits,int($x/4),1)eq'1';
   }
-  if(!($dy%2)&&$x>=12&&$x<16&&$row<8&&($font[$r*8+$row]&(128>>($x-12)))){$expected=$colors[4];}
+ if($dy>=0&&$dy<$board_height){my$r=int($dy/$cell_height);my$row=$stretch[int(($dy%$cell_height)/2)];
+   if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
+    if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$glyph=$row<8?$art[($p&7)*8+$row]:0;$expected=$colors[2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
+  }
+   if(($dy%2)==($inherited?1:0)&&$x>=12&&$x<16&&$row<8&&($font[$r*8+$row]&(128>>($x-12)))){$expected=$colors[4];}
  }
  if($short&&$dy>=160&&$dy<180&&$x>=24&&$x<152){my$c=int(($x-24)/16);my$bit=$x-$x[$c];my$row=$stretch[int(($dy-160)/2)];
    $expected=$colors[4]if($c%2)!=($dy%2)&&$row<8&&$bit>=0&&$bit<8&&($numbers[$c*8+$row]&(128>>$bit));
@@ -51,4 +64,5 @@ for my$frame(1001,1002){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.pn
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
 while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=1003){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;}}
 close$f;$checked==1002 or die'missing frames';unlink($raw[0])or die$!;
-print"extra board + H..A".($short?' + 1..8':'')." pixels, stable frames, startup/board timing: ok\n";
+print($inherited?'inherited static-reference board + H..A':'extra board + H..A');
+print($short?' + 1..8':'');print" pixels, stable frames, startup/board timing: ok\n";
