@@ -65,11 +65,11 @@ my@splash_rows=map {
    substr($mono,$_ * 7,1) eq"\0" or die 'source oracle expects unfiltered monochrome PNG';
    unpack('B48',substr($mono,$_ * 7+1,6));
 }0..95;
-my@loading_rows=('X.. XXX .X. XX. XXX X...X XXX',
-                  'X.. X.X X.X X.X .X. XX..X X..',
-                  'X.. X.X XXX X.X .X. X.X.X X.X',
-                  'X.. X.X X.X X.X .X. X..XX X.X',
-                  'XXX XXX X.X XX. XXX X...X XXX');
+my@loading_rows=('X.. XXX .XX. XX. XXX X...X XXX',
+                  'X.. X.X X..X X.X .X. XX..X X..',
+                  'X.. X.X XXXX X.X .X. X.X.X X.X',
+                  'X.. X.X X..X X.X .X. X..XX X.X',
+                  'XXX XXX X..X XX. XXX X...X XXX');
 s/ /./g for@loading_rows;
 sub splash_pixels {
    my($height,$progress)=@_;my$p="\0"x(160*$height);
@@ -79,7 +79,7 @@ sub splash_pixels {
     for my$y(169..176) {for my$i(0..$progress*4-1) {
       substr($p,$y*160+16+$i,1)=chr(0x88);substr($p,$y*160+143-$i,1)=chr(0x88);
     }}
-    for my$y(0..4){for my$x(0..28){
+    for my$y(0..4){for my$x(0..29){
        substr($p,($y+180)*160+$x+65,1)=chr(0x0e) if substr($loading_rows[$y],$x,1) eq'X';
     }}
    return$p;

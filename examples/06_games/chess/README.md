@@ -56,9 +56,9 @@ The pause is initialization work, not an intentional delay. The supplied
 `splash.png` appears immediately as an unscaled **48×96** white bitmap at
 **x=56**, with a blue progress bar underneath. `make_splash.pl` converts the
 monochrome PNG into six page-safe 101-byte strips in `splash.c26`: 96 artwork
-rows plus five caption rows. A quiet white **29×5 LOADING** caption is centered
+rows plus five caption rows. A quiet white **30×5 LOADING** caption is centered
 at **x=65, y=180**, below the bar at y=169–176. Its N is five pixels wide with
-a proper diagonal; the other characters are three pixels wide. The caption
+a proper diagonal, A is four pixels wide, and the other characters are three pixels wide. The caption
 shares the existing 48-pixel player arrangement and leaves `splash.png` intact.
 P0 and P1 both use **NUSIZ=3** (three close copies) and VDEL, interleaving
 their copies into six adjacent eight-pixel columns, like a six-digit score.

@@ -32,12 +32,12 @@ for my$y(0..95) {
 }
 # Append five small caption rows to the existing page-safe strips. Each
 # strip still fits in one page, so neither drawing loop gains page crosses.
-my%font=(L=>[4,4,4,4,7],O=>[7,5,5,5,7],A=>[2,5,7,5,5],
+my%font=(L=>[4,4,4,4,7],O=>[7,5,5,5,7],A=>[6,9,15,9,9],
          D=>[6,5,5,5,6],I=>[7,2,2,2,7],N=>[17,25,21,19,17],G=>[7,4,5,5,7]);
 for my$y(0..4){
    my$bits='0'x9;
-   $bits.=join('0',map{sprintf('%0*b',$_ eq'N'?5:3,$font{$_}[$y])}split//,'LOADING');
-   $bits.='0'x10;
+   $bits.=join('0',map{sprintf('%0*b',$_ eq'N'?5:$_ eq'A'?4:3,$font{$_}[$y])}split//,'LOADING');
+   $bits.='0'x9;
    for my$i(0..5){push@{$planes[$i]},oct('0b'.substr($bits,$i*8,8));}
 }
 open my$out,'>',$output or die$!;

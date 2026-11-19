@@ -67,9 +67,9 @@ cover all board/footer banks, exact palettes, the plain margin, complete
 artwork, edge patterns, consecutive frames and native 262-line timing.
 Production board rendering and the earlier board experiments below remain unchanged.
 
-The shared splash adds a quiet white 29×5 `LOADING` caption below its progress
-bar, centered within the same 48-pixel sprite area. The N is five pixels wide
-for readability. It uses five appended rows in the existing sprite strips,
+The shared splash adds a quiet white 30×5 `LOADING` caption below its progress
+bar, centered within the same 48-pixel sprite area. N is five pixels wide and
+A is four pixels wide for readability. It uses five appended rows in the existing sprite strips,
 leaves the supplied PNG unchanged, and preserves native 262-line frames.
 
 ### Inherited-label checkerboard renderer

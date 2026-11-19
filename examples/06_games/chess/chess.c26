@@ -386,7 +386,7 @@ bank1 void draw_splash(void) {
     asm bne @progress_line;
     startup_clear();
     startup_blank(3);
-    // Quiet 29x5 LOADING caption, centered inside the same 48-pixel strip.
+    // Quiet 30x5 LOADING caption, centered inside the same 48-pixel strip.
     source := 96;
     asm ldy #96;
     asm @loading_line:;
