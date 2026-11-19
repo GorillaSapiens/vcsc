@@ -52,6 +52,34 @@ my@letters=(
 );
 my$font='bank2 const uint8_t extra_letters[64] := {'.join(',',map{map{hex$_}@$_}@letters)."};\n";
 $s=~s/(bank2 const uint8_t pieces)/$font$1/ or die'font insertion';
+my$piece_rows=$inherited?9:8;
+if($inherited){
+ my%pieces;my$name;
+ for my$line(split/\n/,load("$repo/experiments/chess-extra/pieces.txt")){
+  next if$line eq'';
+  if($line=~/\A(?:bishop|king|knight|pawn|queen|rook)\z/){exists$pieces{$line} and die'duplicate piece';$name=$line;$pieces{$name}=[];next;}
+  defined$name&&$line=~/\A[.X]{6}\z/ or die'invalid piece artwork';
+  (my$bits=$line)=~tr/.X/01/;push@{$pieces{$name}},oct("0b$bits")<<1;
+ }
+ keys(%pieces)==6 or die'missing piece';
+ my@art=(0)x9;
+ for my$kind(qw(pawn rook knight bishop queen king)){
+  my@rows=@{$pieces{$kind}};
+  @rows==($kind eq'pawn'?8:9) or die"piece height $kind";
+  unshift@rows,0 if$kind eq'pawn';push@art,@rows;
+ }
+ push@art,0x81,0x42,0x24,0x18,0,0x18,0x24,0x42,0x81;
+ my$init='bank2 const uint8_t pieces[72] := {'.join(',',@art).'};';
+ $s=~s/bank2 const uint8_t pieces\[64\] := \{.*?\};/$init/s or die'nine-row artwork';
+ $s=~s/PIECE_ROWS :=8/PIECE_ROWS :=9/ or die'piece height';
+ $s=~s/stretch_row\[12\] := \{8,8,0,1,2,3,4,5,6,7,8,8\}/stretch_row[12] := {9,9,0,1,2,3,4,5,6,7,8,9}/ or die'nine-row stretch';
+ # Nine rows span sixteen scanlines between first and last lit row. Place
+ # their center within half a scanline of the cell center on either parity.
+ my$odd='bank2 const uint8_t odd_stretch_row[12] := {9,0,1,2,3,4,5,6,7,8,9,9};';
+ $s=~s/(bank2 const uint8_t stretch_row)/$odd\n$1/ or die'odd nine-row stretch';
+ $s=~s/source := stretch_row\[source\];/if (slot < 8 \&\& (slot \& 1)) { source := odd_stretch_row[source]; } else { source := stretch_row[source]; }/ or die'center both parities';
+ $s=~s/value := extra_letters\[startup_rank_base\[rank\] \+ source\];/value := 0;if (source < 8) { value := extra_letters[startup_rank_base[rank] + source]; }/ or die'label row bound';
+}
 if(my$mode=$ENV{MIXED}) {
  $mode==1||$mode==2 or die'MIXED must be 1 or 2';my$bias=$mode==2?8:0;
  my@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;
@@ -61,9 +89,9 @@ if(my$mode=$ENV{MIXED}) {
 }
 if(defined$ENV{PATTERN}) {
  $ENV{PATTERN}=~/\A[0-9a-fA-F]{1,2}\z/ or die'PATTERN must be a hex byte';
- my@art=((0)x8,(hex($ENV{PATTERN}))x48,(0)x8);
- my$init='bank2 const uint8_t pieces[64] := {'.join(',',@art).'};';
- $s=~s/bank2 const uint8_t pieces\[64\] := \{.*?\};/$init/s or die'edge-pattern fixture';
+ my@art=((0)x$piece_rows,(hex($ENV{PATTERN}))x(6*$piece_rows),(0)x$piece_rows);
+ my$init='bank2 const uint8_t pieces['.(8*$piece_rows).'] := {'.join(',',@art).'};';
+ $s=~s/bank2 const uint8_t pieces\[\d+\] := \{.*?\};/$init/s or die'edge-pattern fixture';
 }
 if($ENV{SHORT}) {
  my@numbers=(

@@ -21,11 +21,22 @@ INHERITED=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess
 stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-inherited/chess.bin
 ```
 
-This separate renderer integrates full 8×8 chess artwork and independent
+This separate renderer integrates the supplied six-column chess artwork and independent
 Tanks red/blue colors into the accepted nine-position allocation. H–A labels
 are independently green, at x=12 on odd lines. Board origins remain
 **27,45,60,75,91,109,124,139**. The label is exact and every board origin
 is within one pixel of its ideal. Both players draw on both lines.
+
+`pieces.txt` preserves the supplied dot/X artwork verbatim. Each six-pixel
+row is centered inside its existing eight-pixel sprite slot (one zero bit
+on either side). Bishop, king, knight, queen and rook retain all nine rows.
+The eight-row pawn gets one additional blank row at the top, keeping bases
+aligned. Nine-row glyphs use a nine-byte stride; nothing is cropped to fit
+the old eight-row artwork layout. The even/odd scanline maps center each
+nine-row slot vertically to within half a scanline of the square center.
+Green labels retain their own eight-row bounds and are not read past the font.
+The pixel oracle independently checks the six supplied bitmaps against fixed
+expected bytes, as well as checking their final on-screen pixels.
 
 The reflected checkerboard alternates ranks with black ($00) and gray ($08).
 The **label strip is a ninth checker column**, from x=8 through 23, alongside

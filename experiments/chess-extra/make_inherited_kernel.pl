@@ -53,5 +53,5 @@ array('uint8_t','splash_progress_2',map{$_<=8?0:(1<<($_-8))-1}0..16);
 array('uint8_t','startup_square_byte',map{$_>>1}0..63);
 array('uint8_t','startup_high_nibble',map{$_>>4}0..255);
 array('uint8_t','startup_rank_base',map{($_>>1)*8}0..15);
-array('uint8_t','startup_glyph_base',map{$_*8}0..7);
+array('uint8_t','startup_glyph_base',map{$_*9}0..7);
 close$f or die$!;

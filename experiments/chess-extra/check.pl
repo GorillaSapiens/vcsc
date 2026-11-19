@@ -30,11 +30,22 @@ my@field_rows;
 if($inherited){
  @field_rows=grep{substr($rgb,($_*$w+100)*3,3)eq$colors[1]}0..$h-1;
  if($checker){($top)=grep{substr($rgb,($_*$w+24)*3,3)eq$colors[1]}0..$h-1;defined$top or die'inherited board absent';}
- else{my($first)=grep{my$y=$_;scalar grep{my$p=substr($rgb,($y*$w+$_)*3,3);$p eq$colors[2]||$p eq$colors[3]||$p eq$colors[4]}0..159}0..$h-1;
- defined$first or die'inherited artwork absent';$top=$first-4;}
+  else{my($first)=grep{substr($rgb,($_*$w+12)*3,3)eq$colors[4]}0..$h-1;
+  defined$first or die'inherited label absent';$top=$first-5;}
 }
-sub array{my$n=shift;$s=~/\b$n\[64\]\s*:=\s*\{(.*?)\};/s or die"array $n";my$a=$1;$a=~s{//[^\n]*}{}g;my@v=map{/^0x/?hex($_):0+$_}$a=~/(0x[0-9a-f]+|\b\d+\b)/g;@v==64 or die'array size';return@v}
+sub array{my$n=shift;$s=~/\b$n\[(\d+)\]\s*:=\s*\{(.*?)\};/s or die"array $n";my($count,$a)=($1,$2);$a=~s{//[^\n]*}{}g;my@v=map{/^0x/?hex($_):0+$_}$a=~/(0x[0-9a-f]+|\b\d+\b)/g;@v==$count or die'array size';return@v}
 my@art=array('pieces');my@font=array('extra_letters');
+my$piece_rows=$s=~/PIECE_ROWS :=9/?9:8;
+if($inherited&&!defined$ENV{PATTERN}){
+ my@golden=((0)x9,
+  map{hex$_}qw(00 00 00 18 3c 3c 18 3c 7e
+   5a 5a 3c 3c 3c 3c 3c 7e 7e
+   1c 3e 7e 6e 1e 3e 3c 7e 7e
+   10 30 34 3c 3c 18 18 3c 7e
+   18 5a 3c 18 18 3c 18 3c 7e
+   18 18 7e 7e 18 3c 18 3c 7e));
+ join(',',@art[0..62])eq join(',',@golden) or die'user artwork / centering regression';
+}
 my$short=$s=~/SQUARE_SCANLINES :=20/;my@numbers=$short?array('extra_numbers'):();
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/".($inherited?'inherited_cpu.cpp':'cpu.cpp'),"$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
@@ -44,6 +55,7 @@ my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
 my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0,1,2,3,4,5,6,7,8,8);
 @x=(27,45,60,75,91,109,124,139)if$inherited;
+@stretch=(9,9,0,1,2,3,4,5,6,7,8,9)if$piece_rows==9;
 my$pf_bits='11000011110000111100';$pf_bits.=reverse($pf_bits);
 my$cell_height=$short?20:24;my$board_height=8*$cell_height;
 for my$y(0..$h-1){for my$x(0..159){
@@ -54,7 +66,9 @@ for my$y(0..$h-1){for my$x(0..159){
   if($dy>=0&&$dy<$board_height){my$r=int($dy/$cell_height);my$row=$stretch[int(($dy%$cell_height)/2)];
    if($checker&&$x>=8&&$x<152){my$c=int(($x-24)/16);$c=-1 if$x<24;$expected=$colors[1]if($r+$c)%2==0;}
    if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
-    if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$glyph=$row<8?$art[($p&7)*8+$row]:0;$expected=$colors[2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
+     if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$piece_row=$row;
+      if($piece_rows==9&&$c%2){my@odd_stretch=(9,0,1,2,3,4,5,6,7,8,9,9);$piece_row=$odd_stretch[int(($dy%$cell_height)/2)];}
+      my$glyph=$piece_row<$piece_rows?$art[($p&7)*$piece_rows+$piece_row]:0;$expected=$colors[2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
    if(($dy%2)==($inherited?1:0)&&$x>=12&&$x<16&&$row<8&&($font[$r*8+$row]&(128>>($x-12)))){$expected=$colors[4];}
  }
