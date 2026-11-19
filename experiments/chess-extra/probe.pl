@@ -21,22 +21,36 @@ vcsc_xvfb_assert_ready($display,$pid);
 local$ENV{DISPLAY}=$display;local$ENV{SDL_VIDEODRIVER}='x11';local$ENV{SDL_AUDIODRIVER}='dummy';local$ENV{VCSC_KEEP_RAWSTREAM}=1;
 my$helpers=load("$repo/test/stella_png_sequence.pl");$helpers=~s/\n\@ARGV>=2.*\z//s or die'PNG helper boundary';eval$helpers;die$@ if$@;
 my$pattern=defined$ENV{PATTERN}?hex($ENV{PATTERN}):255;
+$pattern>0&&$pattern<=255 or die'PATTERN must be a nonzero byte';
+run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+   '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/probe_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/probe_cpu");
 my$c;
 sub op {my($text,$cycles)=@_;$c+=$cycles;return "asm $text;\n";}
 sub pad {my$t=shift;my$s='';while($t-$c>=4){$s.=op('nop',2);}if($t-$c==3){$s.=op('bit.z $40',3);}if($t-$c==2){$s.=op('nop',2);}$c==$t or die"padding $c -> $t";return$s;}
 my@cases=(['two-original',4,36,46],['three-12-60',6,25,41],['three-12-57',6,25,40],
    ['three-57-reuse-47',6,25,40,47,73],
    map{["three-reuse-$_",6,25,41,$_,73]}46..49);
+push@cases,['three-reuse-57',6,25,41,57,73],
+   ['switch-52-resp-57',6,25,41,57,73,52],
+   ['switch-54-resp-57',6,25,41,57,73,54],
+   ['single-resp-57-then-two',6,25,41,57,73,52,0,62],
+   ['resp-57-then-two',6,25,41,57,73,62],
+   ['switch-52-resp-55',6,25,41,55,73,52],
+   ['switch-52-resp-58',6,25,41,58,73,52];
 for my$case(@cases) {
-   my($name,$nusiz,$p0,$p1,$reuse,$wrap)=@$case;my$dir="$tmp/$name";make_path($dir);
+   my($name,$nusiz,$p0,$p1,$reuse,$wrap,$switch,$mode,$second_switch)=@$case;my$dir="$tmp/$name";make_path($dir);
    my$rows='';
    for my$parity(0,1) {
       $c=0;$rows.="asm sta WSYNC;\n";
       $rows.=op('lda #'.($parity?0:$pattern),2).op('sta.z GRP0',3);
-      $rows.=op('lda #'.($parity?$pattern:0),2).op('sta.z GRP1',3);
+       $rows.=op('lda #'.($parity?$pattern:0),2).op('sta.z GRP1',3);
+       $rows.=op('lda #6',2).op('sta.z NUSIZ0',3) if defined$switch&&$parity;
       $rows.=pad($p0-3).op('sta.z RESP0',3);
-      $rows.=pad($p1-3).op('sta.z RESP1',3);
-      $rows.=pad($reuse-3).op('sta.z RESP0',3) if defined$reuse&&!$parity;
+       $rows.=pad($p1-3).op('sta.z RESP1',3);
+       $rows.=pad($switch-5).op('lda #'.(defined$mode?$mode:2),2).op('sta.z NUSIZ0',3) if defined$switch&&!$parity&&$switch<$reuse;
+       $rows.=pad($reuse-3).op('sta.z RESP0',3) if defined$reuse&&!$parity;
+       $rows.=pad($switch-5).op('lda #2',2).op('sta.z NUSIZ0',3) if defined$switch&&!$parity&&$switch>$reuse;
+       $rows.=pad($second_switch-5).op('lda #2',2).op('sta.z NUSIZ0',3) if defined$second_switch&&!$parity;
       $rows.=pad($wrap-3).op('sta.z RESP1',3) if defined$wrap&&!$parity;
    }
    my$s=<<"ROM";
@@ -66,6 +80,7 @@ void main(void) {
 ROM
    save("$dir/probe.c26",$s);
    run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$dir/probe.map","$dir/probe.c26",'-o',"$dir/probe.bin");
+   if(defined$switch){run("$tmp/probe_cpu","$dir/probe.bin",$switch,$reuse,defined$mode?$mode:2,$second_switch||0) eq"switch probe CPU ok\n" or die'probe CPU oracle';}
    run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"$dir/user"),
       '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0',
       '-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0',
@@ -90,5 +105,22 @@ ROM
       push@measure,"y=$y ".join(' ',map{"$_->[0]:$_->[1]-$_->[2]"}@runs) if@runs;
    }
    save("$dir/positions.txt",join("\n",@measure)."\n");
+   if(defined$switch) {
+      # This is the measured negative result, not a successful five-slot board:
+      # the new primary at x=108 is absent; only its +32 copy is rendered.
+      my@p0=(12,44,76,3*$reuse-63+32);my@p1=(28,60,92,124);
+      @measure>=190 or die'missing probe rows';
+      for my$i(4..$#measure-2) {
+         $measure[$i]=~/^y=(\d+)/ or die'probe row';my$y=$1;
+         my@origins=$i%2?@p1:@p0;
+         for my$x(0..159) {
+            my$expected=0;
+            for my$origin(@origins){my$bit=$x-$origin;$expected=1 if$bit>=0&&$bit<8&&($pattern&(128>>$bit));}
+            my($r,$g,$b)=unpack('C3',substr($rgb,($y*$w+$x)*3,3));
+            my$actual=$i%2?($b>$r*2?1:0):($r>$b*2?1:0);
+            $actual==$expected or die"$name pattern pixel $x,$y";
+         }
+      }
+   }
    print "$name: ",join(' | ',@measure[4..7]),"; stable, 262 lines\n";
 }

@@ -1,3 +1,10 @@
+```text
+ __   __ ___  ___   ___
+ \ \ / // __|/ __| / __|
+  \ V /| (__ \__ \| (__
+   \_/  \___||___/ \___|
+```
+
 # Three-copy chess margin experiment
 
 Branch: **`chess-extra`**, based on the working `chess` snapshot `d79cf60c`.
@@ -72,6 +79,27 @@ previous-line wrapped copy and copy reuse enabled, it gives only
 **28/89/121**: the second board sprite disappears entirely. The working
 render therefore retains cycle 41/x=60. Both results are retained in the
 bounded probe, rather than accepting a missing sprite as a successful shift.
+
+### Three copies on the left, two on the right
+
+The next probe preserves the left trio at **12/44/76**, changes NUSIZ0
+from 6 (three medium-spaced copies) to 2 (two medium-spaced copies), and
+resets P0 at cycle 57, nominally x=108. NUSIZ0 is restored to 6 at cycle 15
+of the intervening P1 line. No HMOVE is involved.
+
+Measured P0 output is **12/44/76/140**: the new primary at **108 is absent**.
+Changing NUSIZ at cycle 52 or 54, changing it after RESP at cycle 62, or
+briefly selecting single-copy mode before RESP all give that same result.
+Nearby resets at cycle 55 or 58 give only 134 or 143 on the right,
+respectively. The unchanged-three-copy control also lacks x=108.
+
+Thus selecting two-copy mode does not cure the missing new primary. This
+attempt is retained as a reproducible negative result, **not integrated**
+into the working board. The existing green-coordinate demo is unchanged.
+Solid, edge-only (`81`), and alternating (`aa`) patterns check complete
+eight-bit copies, stable consecutive frames, and native 262-line timing.
+`probe_cpu.cpp` independently checks every NUSIZ/RESP strobe and restore
+over seven frames, and compiles with `-Werror`.
 
 ## Short squares and footer
 

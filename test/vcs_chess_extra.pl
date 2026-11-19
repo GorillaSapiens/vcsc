@@ -16,10 +16,14 @@ for my$case(['tall',0,0,undef],['short',1,0,undef],['mixed-low-edges',1,1,'81'],
 }
 open my$p,'-|',$^X,"$repo/experiments/chess-extra/probe.pl",$repo,"$tmp/positions" or die$!;
 {local$/;my$output=<$p>//'';close$p or die"position probes failed\n$output";}
-for my$case(['three-57-reuse-47','P1:28-35 P1:89-96 P1:121-128'],['three-reuse-47','P1:28-35 P1:60-67 P1:92-99 P1:124-131']) {
- my($name,$expected)=@$case;
+for my$case(['three-57-reuse-47','P1:28-35 P1:89-96 P1:121-128',5],['three-reuse-47','P1:28-35 P1:60-67 P1:92-99 P1:124-131',5],
+ ['switch-52-resp-57','P0:12-19 P0:44-51 P0:76-83 P0:140-147',4],
+ ['switch-54-resp-57','P0:12-19 P0:44-51 P0:76-83 P0:140-147',4],
+ ['single-resp-57-then-two','P0:12-19 P0:44-51 P0:76-83 P0:140-147',4],
+ ['resp-57-then-two','P0:12-19 P0:44-51 P0:76-83 P0:140-147',4]) {
+ my($name,$expected,$first)=@$case;
  open my$f,'<',"$tmp/positions/$name/positions.txt" or die$!;my@rows=<$f>;close$f;
  @rows>=190 or die'missing position rows';
- for(my$i=5;$i<@rows-2;$i+=2){$rows[$i]=~/\Q$expected\E\s*\z/ or die"$name copy-count / origin regression: $rows[$i]";}
+ for(my$i=$first;$i<@rows-2;$i+=2){$rows[$i]=~/\Q$expected\E\s*\z/ or die"$name copy-count / origin regression: $rows[$i]";}
 }
 print"vcs_chess_extra ok\n";
