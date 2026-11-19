@@ -14,7 +14,7 @@ the production rendering expectations are not relaxed.
 
 ## Run
 
-### Inherited-label artwork integration (static alignment background)
+### Inherited-label checkerboard renderer
 
 ```sh
 INHERITED=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-inherited
@@ -27,9 +27,14 @@ are independently green, at x=12 on odd lines. Board origins remain
 **27,45,60,75,91,109,124,139**. The label is exact and every board origin
 is within one pixel of its ideal. Both players draw on both lines.
 
-**Scope:** this version retains the requested static reflected $30/$3C/$3C
-gray alignment playfield, not the alternating checkerboard. It currently uses
-24-line squares and left labels only: omit `SHORT`. The earlier short-board
+The reflected checkerboard alternates ranks with black ($00) and gray ($08).
+The **label strip is a ninth checker column**, from x=8 through 23, alongside
+the eight board columns from x=24 through 151. This avoids masking that strip
+with extra drawing-time writes. Outside x=8..151 the background stays black.
+Use `STRIPES=1` to reproduce the previous static $30/$3C/$3C reference.
+
+**Scope:** this version uses 24-line squares and left labels only: omit
+`SHORT`. The earlier short-board
 checkerboard/green-number demo and production renderer remain unchanged;
 this is not a replacement for either. The X cursor remains disabled here.
 
@@ -41,8 +46,16 @@ to 6 at even cycle 65 and back to 4 at odd cycle 39. HMOVE is at odd cycle 3
 with HMP0=$10/HMP1=$00; its left-eight-pixel black bar is checked explicitly.
 The RESP schedule is the original production schedule, unchanged.
 
+PF0/PF1/PF2 are set once per rank using its first three blank graphics slots:
+cycle 11 writes PF0 ($00/$C0), cycle 19 writes PF1 ($3C/$C3), and cycle 35
+writes PF2 ($3C/$C3). Each write precedes that register's first visible pixel.
+No piece or label bitmap is sacrificed: these slots belong to the rank's
+blank top margin. All remaining lines reuse the playfield without writes.
+The startup patcher reserves a larger timer budget for these double patches.
+
 ROM remains 8K, with sixteen 1K executable RAM banks, 661-byte half-rank
-programs and 89 RIOT bytes including the stack allowance. The bitmap splash
+programs and 91 RIOT bytes including the stack allowance (89 in stripe mode).
+The bitmap splash
 and incremental initialization are retained. Independent CPU checks compile
 with `-Werror` and verify palette selection, all relevant strobes, bank
 handoffs and drawing cycles. Full-pixel tests include starting artwork,

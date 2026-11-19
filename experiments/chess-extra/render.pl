@@ -18,11 +18,23 @@ $s=~s/COLUP0 := piece_colors\[0\];COLUP1 := piece_colors\[1\];/COLUP0 := 0xc3;CO
 $s=~s/(asm ldx #\$46;\n\s*)asm nop;(\n\s*asm jmp \$1000;)/${1}asm bit.z \$40;$2/ or die'cycle-one entry';
 $s=~s/(write_operand\(\);cell\+\+;)/if (!cell) { value += 8; }$1/ or die'absolute first color';
 }else{
- $s="// INHERITED_STATIC_REFERENCE\n".$s;
- $s=~s/if \(!\(rank & 1\) && !cell\)/if (0)/ or die'no PF2 glyph substitution';
+ my$checker=!$ENV{STRIPES};
+ $s=($checker?"// INHERITED_CHECKER\n":"// INHERITED_STATIC_REFERENCE\n").$s;
+ if($checker){
+  # First three blank graphics loads on each rank set PF0/PF1/PF2 before
+  # their first visible pixels. Subsequent lines need no playfield writes.
+  $s=~s/if \(!\(rank & 1\) && !cell\) \{.*?write_operand\(\);operand \+= 2;value := 0x4f;write_operand\(\);/if (!(rank \& 1) \&\& cell < 3) {
+             value := 0x3c;
+             if (rank \& 2) { value := 0xc3; }
+             if (!cell) { value := 0;if (rank \& 2) { value := 0xc0; } }
+             write_operand();operand += 2;value := 0x4d + cell;write_operand();/s or die'checker blank-load substitution';
+  $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 1 \&\& !(rank \& 1) \&\& cell < 3 \&\& INTIM < 30) { return; }$1/ or die'checker patch budget';
+ }else{
+  $s=~s/if \(!\(rank & 1\) && !cell\)/if (0)/ or die'no PF2 glyph substitution';
+ }
  # The second odd-line color store is absolute (STX/STY absolute, +$08).
  $s=~s/(write_operand\(\);cell\+\+;)/if ((cell \& 7) == 5) { value += 8; }$1/ or die'absolute inherited color';
- $s=~s/(bank3 void prepare_board\(void\) \{.*?)(PF0 := 0;PF1 := 0;PF2 := 0;)/${1}PF0 := 0x30;PF1 := 0x3c;PF2 := 0x3c;/s or die'static reference';
+ if(!$checker){$s=~s/(bank3 void prepare_board\(void\) \{.*?)(PF0 := 0;PF1 := 0;PF2 := 0;)/${1}PF0 := 0x30;PF1 := 0x3c;PF2 := 0x3c;/s or die'static reference';}
  $s=~s/HMCLR := \$A;/HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;/ or die'early motion';
 }
 $s=~s/CURSOR_SQUARE :=27/CURSOR_SQUARE :=255/ or die'cursor';

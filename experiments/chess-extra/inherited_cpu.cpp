@@ -2,7 +2,7 @@
 #define VCSC_CHESS_MACHINE_ONLY
 #include "../../test/vcs_chess.cpp"
 struct InheritedMachine : Machine {
-   void verify(const char* path,unsigned mixed) {
+   void verify(const char* path,unsigned mixed,bool checker) {
       active=this;std::ifstream f(path,std::ios::binary);
       f.read(reinterpret_cast<char*>(rom.data()),rom.size());check(f.gcount()==8192,"inherited ROM size");
       for(unsigned p=6144;p+5<=rom.size();++p)if(rom[p]==0x85&&rom[p+1]==0x3e&&rom[p+2]==0x4c&&rom[p+3]==4&&rom[p+4]==0x10){check(!bridge,"ambiguous inherited bridge");bridge=0x1800+p-6144;}
@@ -12,14 +12,14 @@ struct InheritedMachine : Machine {
       for(unsigned n=0;n<14000000&&boards<7;++n){
          unsigned pc=cpu.GetPC()&8191;
          if(ram_on&&(pc==0x1000||(drawing&&pc==0x1004&&ram_bank!=ranks-1))){
-            if(!drawing){drawing=true;ranks=0;color_writes=0;resets=0;moves=0;modes=0;glyphs=0;board_start=clock;
+            if(!drawing){drawing=true;ranks=0;color_writes=0;resets=0;moves=0;modes=0;glyphs=0;field_rows=0;board_start=clock;
                check(hmp0==0x10&&hmp1==0,"inherited motion preload");}
             check(ram_bank==ranks,"inherited bank order");
             check(clock-board_start==ranks*12*76+(ranks?6:0),"inherited bank bridge phase");++ranks;
          }
          if(drawing&&pc>=0x1800&&pc!=bridge&&pc!=bridge+2){
             check(ranks==16&&clock-board_start==192*76,"inherited drawing budget");
-            check(color_writes==864&&resets==768&&moves==96&&modes==192&&glyphs==864,"inherited strobe counts");drawing=false;++boards;
+            check(color_writes==864&&resets==768&&moves==96&&modes==192&&glyphs==(checker?840u:864u)&&field_rows==(checker?24u:0u),"inherited strobe counts");drawing=false;++boards;
          }
          writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);clock+=cycles-before;
          for(auto w:writes){
@@ -42,7 +42,11 @@ struct InheritedMachine : Machine {
                if(w.first==42){check(odd&&c==3,"inherited early HMOVE");++moves;}
                if(w.first==27){check(odd?(c==31||c==51):(c==11||c==35||c==73),"inherited GRP0 timing");++glyphs;}
                if(w.first==28){check(odd?(c==8||c==59):(c==19||c==46),"inherited GRP1 timing");++glyphs;}
-               if(w.first==13||w.first==14||w.first==15)check(false,"inherited static reference changed");
+               if(w.first==13||w.first==14||w.first==15){
+                  check(checker&&line%24==0,"inherited checker rank boundary");
+                  check(c==(w.first==13?11u:w.first==14?19u:35u),"inherited checker write deadline");
+                  bool dark=(line/24)%2;check(w.second==(w.first==13?(dark?0xc0:0):(dark?0xc3:0x3c)),"inherited checker masks");++field_rows;
+               }
             }
             if(w.first==2)clock+=(76-clock%76)%76;
             if(w.first==32)hmp0=w.second;
@@ -56,4 +60,4 @@ struct InheritedMachine : Machine {
       std::puts("inherited CPU ok");
    }
 };
-int main(int argc,char**argv){if(argc!=3)return 2;InheritedMachine m;m.verify(argv[1],unsigned(std::atoi(argv[2])));}
+int main(int argc,char**argv){if(argc!=4)return 2;InheritedMachine m;m.verify(argv[1],unsigned(std::atoi(argv[2])),std::atoi(argv[3])!=0);}
