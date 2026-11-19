@@ -24,16 +24,28 @@ stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-styled/chess.bin
 The console **COLOR/B&W switch controls the viewpoint**, not the palette:
 COLOR places White at the bottom (ranks 8–1, files A–H); B&W places Black
 at the bottom (ranks 1–8, files H–A). Pieces and coordinate glyphs stay upright.
-The switch is read from SWCHB bit 3 at startup and after each board frame.
+The switch is read from SWCHB bit 3 at startup and during frame blanking.
 The logical board and cursor square are unchanged; only screen-square lookup
 is reversed. For an initial B&W preview, add Stella's `-tv bw` option.
 
-**Current flip latency:** changing the switch hides the board for roughly
-2.8 seconds while its glyph/color operands are rebuilt. This is not an instant
-flip. Template copies are skipped, and rebuilding uses bounded visible-black
+**Current flip latency:** changing the switch shows **PLEASE / WAIT** and a
+blue progress bar for roughly **4.4 seconds** while its glyph/color operands
+are rebuilt. The indicator consumes rendering time, so this is slower than
+the earlier approximately 2.8-second black-only rebuild. This is not an instant
+flip. Template copies are skipped, and rebuilding uses bounded black-interval
 work as well as blanking intervals. No half-updated board is shown. Switch
 changes during rebuilding are picked up when the current rebuild completes.
 Steady rendering and both transitions retain native 262-line frames.
+
+The two white lines use unmodified 8×16 `big_ascii` glyphs in 16-pixel slots:
+`PLEASE` spans 88 pixels and `WAIT` spans 56, both centered. Six NUSIZ=6
+copies have origins 36,52,68,84,100,116. Glyph rows occupy y=73–104; the
+blue progress bar occupies y=111–118. `make_wait.pl` extracts only these six
+32-byte strips, not the entire font. The 0–18 completed-bank count maps to
+0–16 bar steps; it never reports completion early. Player positioning is
+done once per flip and retained while the patcher runs. Black work intervals
+start on WSYNC and retain phase-specific timer reserves. The splash PNG and
+its small startup `LOADING` caption are not edited by this feature.
 
 This latest separate experiment has a plain background under the Tanks-red 8–1
 rank labels and red A–H file footer, black/white pieces ($00/$0E), and a red X at
@@ -85,8 +97,10 @@ artwork, edge patterns, consecutive frames and native 262-line timing.
 `FLIPPED=1 CHECK=1` checks the initial B&W viewpoint using the same ROM.
 `TEST_FLIP=1 CHECK=1` builds a test-only switch sequence with captures through
 frame 2003, verifies both complete board images on every transition frame,
-rejects partial boards/nonblack rebuild frames, and bounds each rebuild to
-240 frames. `view_transitions.txt` records the measured blank-frame counts.
+rejects partial boards or incorrect wait-screen pixels, checks monotonic
+progress, and bounds each rebuild to 360 frames. `view_transitions.txt`
+records measured wait-screen frame counts. Frame 1100 is also captured as a
+wait-screen preview in the transition fixtures.
 The independent CPU oracle also toggles the emulated hardware switch in both
 directions, without the test-only switch override in the normal ROM.
 Production board rendering and the earlier board experiments below remain unchanged.

@@ -19,7 +19,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
   '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$flipped?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$tmp/user",
-  '--capture-frames',join(',',map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
+  '--capture-frames',join(',',($ENV{TEST_FLIP}?1100:()),map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
 my($w,$h,$rgb)=decode_rgb(sprintf("$tmp/frame_%08d.png",$capture));$w==160 or die'width';
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b));}
@@ -122,22 +122,35 @@ for my$y(0..$h-1){for my$x(0..159){
 }}
 for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'flicker';}
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
-my(@view_pixels,@segments,@blank_runs);my$blank=0;
+my(@view_pixels,@segments,@blank_runs,@wait_pixels);my($blank,$last_level)=(0,-1);
 if($ENV{TEST_FLIP}){
  my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
  for my$view(0,1){my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,$view)};}}push@view_pixels,$out;}
+ my$font_source=load("$repo/libraries/vcs/fonts/big_ascii.c26");my%glyph;
+ for my$c(split//,' PLEASEWAIT'){next if exists$glyph{$c};my$code=sprintf('%02X',ord$c);
+  $font_source=~m{// 0x\Q$code\E .*?VCS_FONT_GLYPH\((.*?)\)}s or die'wait oracle font';
+  my@rows=$1=~/0b([.X]{8})/g;@rows==16 or die'wait oracle height';$glyph{$c}=\@rows;
+ }
+ my$base="\0"x($w*$h);
+ for my$line(0,1){my$text=$line?' WAIT ':'PLEASE';for my$i(0..5){my$g=$glyph{substr($text,$i,1)};
+  for my$y(0..15){for my$x(0..7){substr($base,(73+$line*16+$y)*$w+36+$i*16+$x,1)=chr(0x0e)if substr($g->[$y],$x,1)eq'X';}}
+ }}
+ for my$level(0..16){my$p=$base;for my$y(111..118){for my$x(0..$level*4-1){substr($p,$y*$w+16+$x,1)=chr(0x88);substr($p,$y*$w+143-$x,1)=chr(0x88);}}push@wait_pixels,$p;}
 }
 while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=$capture+3){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;
  if($ENV{TEST_FLIP}){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'view raster geometry';my$p=substr($b,20,$rw*$rh);
   if(index($p,chr(0xd4))>=0){my$view=$p eq$view_pixels[0]?0:$p eq$view_pixels[1]?1:die"partial/incorrect board during flip at frame $frame";
-   if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){push@blank_runs,$blank;$blank=0;}}
-  }elsif(@segments){$p eq("\0"x($rw*$rh)) or die'nonblank rebuild frame';$blank++;$blank<=240 or die'view rebuild exceeded four seconds';}
+   if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){$last_level>=15 or die'wait progress did not approach completion';push@blank_runs,$blank;$blank=0;$last_level=-1;}}
+  }elsif(@segments){my$count=()=$p=~/\x88/g;my$level=$count/64;$level==int($level)&&$level<=16 or die'invalid wait progress';
+   $p eq$wait_pixels[$level] or die"incorrect PLEASE WAIT/progress pixels at frame $frame";
+   $level>=$last_level or die'wait progress moved backwards';$last_level=$level;
+   $blank++;$blank<=360 or die'view rebuild exceeded six seconds';}
  }
 }}
 close$f;$checked==$capture+2 or die'missing frames';unlink($raw[0])or die$!;
 if($ENV{TEST_FLIP}){
  join(',',@segments)eq join(',',$flipped,1-$flipped,$flipped)&&@blank_runs==2 or die'missing bidirectional view transitions';
- open my$v,'>',"$tmp/view_transitions.txt"or die$!;print{$v}"views: ",join(',',@segments),"\nblank rebuild frames: ",join(',',@blank_runs),"\n";close$v or die$!;
+ open my$v,'>',"$tmp/view_transitions.txt"or die$!;print{$v}"views: ",join(',',@segments),"\nwait-screen frames: ",join(',',@blank_runs),"\n";close$v or die$!;
 }
 print($style?'inherited checkerboard + 8..1 + A..H':$checker?'inherited checkerboard + H..A':$inherited?'inherited static-reference board + H..A':'extra board + H..A');
 print($short&&!$style?' + 1..8':'');print" pixels, stable frames, startup/board timing: ok\n";

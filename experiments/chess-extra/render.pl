@@ -100,9 +100,13 @@ if(defined$ENV{PATTERN}) {
 }
 if($style){
  $s="// INHERITED_STYLE\n".$s;
+ system($^X,"$repo/experiments/chess-extra/make_wait.pl","$repo/libraries/vcs/fonts/big_ascii.c26","$tmp/wait.c26")==0 or die'wait font';
+ $s=~s/(include "color_ntsc.c26")/$1\ninclude "$tmp\/wait.c26"/ or die'wait font include';
  $s=~s/(uint8_t board\[32\];)/$1\nuint8_t flipped;\nuint8_t refreshing;\nuint8_t requested_view;/ or die'view state';
  $s=~s/inline void startup_work/bank3 void startup_work/ or die'shared view patch scheduler';
- $s=~s/startup_blank\(23\)/startup_blank(22)/ or die'shared scheduler splash budget';
+ $s=~s/startup_blank\(23\)/startup_blank(20)/ or die'shared scheduler splash budget';
+ $s=~s/startup_blank\(51\)/startup_blank(50)/ or die'wait aligned splash top budget';
+ $s=~s/(inline void startup_blank\(uint8_t ticks\) \{)/$1\n    asm sta WSYNC;/ or die'wait blank timer alignment';
  if(!defined$ENV{PATTERN}){$s=~s/129,66,36,24,0,24,36,66,129/66,36,36,24,0,24,36,36,66/ or die'shift-safe X';}
  my$align='bank3 void align_glyph(void) { if (slot == 8 || (slot & 3) == 1) { value <<= 1; } else { if ((slot & 3) == 0 || (slot & 3) == 3) { value >>= 1; } } }';
  $align=~s/bank3/bank0/;
@@ -170,6 +174,8 @@ if($style){
  $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 4 \&\& INTIM < 40) { return; }$1/ or die'style bank patch budget';
  $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 3 \&\& rank >= 16 \&\& INTIM < 40) { return; }$1/ or die'view footer palette budget';
  $s=~s/INTIM > 24/INTIM > 34/ or die'style patch reserve';
+ $s=~s/INTIM > 34/(INTIM > 34 || (refreshing \&\& INTIM > 18))/ or die'wait patch throughput';
+ $s=~s/(initialize_raster_step\(\);)/if (refreshing) { if (!startup_phase \&\& INTIM < 38) { return; }if (startup_phase == 1 \&\& INTIM < 32) { return; }if (startup_phase == 3 \&\& INTIM < 38) { return; } }$1/ or die'wait phase budgets';
  $s=~s/INTIM < 128/(refreshing || INTIM < 128)/ or die'view visible patch budget';
  $s=~s/CTRLPF := 1;/CTRLPF := 0x31;/ or die'wide edge ball';
  $s=~s/(HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;)/$1\n    asm sta WSYNC;asm ldx #12;asm \@edge_delay:;asm dex;asm bne.same \@edge_delay;asm bit.z \$40;asm sta.z RESBL;HMBL := 0x10;asm sta WSYNC;asm sta HMOVE;asm sta WSYNC;HMCLR := \$A;HMP0 := 0x10;/ or die'edge ball position';
@@ -199,35 +205,69 @@ bank0 void poll_view(void) {
        }
     }
 }
-bank0 void prepare_refresh(void) {
+bank1 void prepare_refresh(void) {
+    // The RAM patcher never touches TIA positioning. Keep this setup for
+    // the entire refresh instead of spending its VBLANK time every frame.
+    if (refreshing == 2) { return; }
     COLUBK := 0;PF0 := 0;PF1 := 0;PF2 := 0;
     GRP0 := 0;GRP1 := 0;GRP0 := 0;ENABL := 0;
-}
-bank0 void draw_refresh(void) {
+    COLUP0 := 0x0e;COLUP1 := 0x0e;COLUPF := CHESS_BLUE;CTRLPF := 1;
+    VDELP0 := 0;VDELP1 := 0;NUSIZ0 := 6;NUSIZ1 := 6;
+    REFP0 := 0;REFP1 := 0;HMCLR := $A;
     asm sta WSYNC;
-    startup_blank(225);
+    asm ldx #5;
+    asm @wait_position:;asm dex;asm bne.same @wait_position;
+    asm nop;asm nop;asm sta.z RESP0;asm nop;asm sta.z RESP1;
+    HMP0 := 0;HMP1 := 0xf0;
+    asm sta WSYNC;asm sta HMOVE;
+    refreshing := 2;
+}
+bank1 void draw_refresh(void) {
+    asm sta WSYNC;
+    startup_blank(70);
+    asm ldy #0;
+    asm @wait_text:;
+    asm sta WSYNC;
+    asm lda wait_bitmap_0,y;asm sta.z GRP0;
+    asm lda wait_bitmap_1,y;asm sta.z GRP1;
+    asm .repeat 8;asm nop;asm .endrepeat;asm bit.z $40;
+    asm lda wait_bitmap_2,y;asm sta.z GRP0;
+    asm lda wait_bitmap_3,y;asm sta.z GRP1;
+    asm lda wait_bitmap_4,y;asm sta.z GRP0;
+    asm lda wait_bitmap_5,y;asm sta.z GRP1;
+    asm iny;asm cpy #32;asm bne.same @wait_text;
+    asm sta WSYNC;asm lda #0;asm sta.z GRP0;asm sta.z GRP1;
+    startup_blank(6);
+    asm ldy.z rank;asm lda wait_progress_level,y;asm tay;
+    asm ldx #8;
+    asm @wait_progress:;
+    asm sta WSYNC;
+    asm lda splash_progress_1,y;asm sta.z PF1;
+    asm lda splash_progress_2,y;asm sta.z PF2;
+    asm dex;asm bne.same @wait_progress;
+    startup_clear();
+    startup_blank(101);
     asm sta WSYNC;
 }
 VIEW
  $s=~s/(bank3 void main)/$view_helpers\n$1/ or die'view controller helpers';
  $s=~s/(initialize_board\(\);)/$1read_view();flipped := requested_view;refreshing := 0;/ or die'initial console view';
- $s=~s/while \(1\) \{.*?\n\}/asm sta WSYNC;
-    while (1) {
-       vcs_ntsc_vsync();vcs_ntsc_begin_vblank();
+ $s=~s/while \(1\) \{.*?\n\}/while (1) {
+       vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 40;poll_view();
        if (rank < 18) {
           prepare_refresh();startup_work();vcs_ntsc_end_vblank();draw_refresh();
           vcs_ntsc_begin_overscan();
        } else {
-          TIM64T := 40;prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;
+          prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;
           vcs_ntsc_begin_overscan();
        }
-       poll_view();if (refreshing) { startup_work(); }vcs_ntsc_end_overscan();
+       if (refreshing) { startup_work(); }vcs_ntsc_end_overscan();
     }
 }/s or die'view refresh frames';
  if($ENV{TEST_FLIP}){
   $s="// TEST_VIEW_TRANSITIONS\n".$s;
   $s=~s/(uint8_t requested_view;)/$1\nuint8_t test_view_frames;/ or die'test view counter';
-  $s=~s/(TIM64T := 40;)/$1if (test_view_frames < 4) { test_view_frames++; }/ or die'test view frames';
+  $s=~s/(prepare_board\(\);vcs_ntsc_end_vblank\(\);)/if (test_view_frames < 4) { test_view_frames++; }$1/ or die'test view frames';
   $s=~s/(refreshing := 0;read_view\(\);)/$1if (test_view_frames >= 2 \&\& test_view_frames < 4) { requested_view ^= 1; }/ or die'test view switch sequence';
  }
 }
