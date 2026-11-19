@@ -100,8 +100,12 @@ if(defined$ENV{PATTERN}) {
 }
 if($style){
  $s="// INHERITED_STYLE\n".$s;
+ $s=~s/(uint8_t board\[32\];)/$1\nuint8_t flipped;\nuint8_t refreshing;\nuint8_t requested_view;/ or die'view state';
+ $s=~s/inline void startup_work/bank3 void startup_work/ or die'shared view patch scheduler';
+ $s=~s/startup_blank\(23\)/startup_blank(22)/ or die'shared scheduler splash budget';
  if(!defined$ENV{PATTERN}){$s=~s/129,66,36,24,0,24,36,66,129/66,36,36,24,0,24,36,36,66/ or die'shift-safe X';}
  my$align='bank3 void align_glyph(void) { if (slot == 8 || (slot & 3) == 1) { value <<= 1; } else { if ((slot & 3) == 0 || (slot & 3) == 3) { value >>= 1; } } }';
+ $align=~s/bank3/bank0/;
  $s=~s/(bank3 void write_operand)/$align\n$1/ or die'glyph alignment helper';
  $s=~s/(\n\s*)write_operand\(\);(\n\s*\}\n\s*cell\+\+;\n\s*if \(cell == GLYPH_PATCHES\))/${1}align_glyph();write_operand();$2/ or die'RAM glyph shift';
  $s=~s/if \(!cell\) \{ value := 0;if \(rank & 2\) \{ value := 0xc0; \} \}/if (!cell) { value := 0;if (rank \& 2) { value := 2; } } else { if (cell == 1 \&\& (rank \& 2)) { value := 3; } }/ or die'plain margin masks';
@@ -122,33 +126,51 @@ if($style){
  # store can use X=0 instead of leaking bank bit 4 onto the right border.
  $s=~s/bank3 void select_rank\(void\) \{ asm lda.z rank; asm sta \$3e; \}/bank3 void select_rank(void) { asm lda.z rank;asm cmp #2;asm bcc.same \@high_rank;asm sec;asm sbc #2;asm jmp \@rank_ready;asm \@high_rank:;asm clc;asm adc #16;asm \@rank_ready:;asm sta \$3e; }/ or die'physical rank banks';
  $s=~s/next_rank := \(rank \+ 1\) & 31;/next_rank := rank + 1;if (next_rank < 2) { next_rank += 16; } else { next_rank -= 2; }if (rank == 17) { next_rank := 0; }/ or die'physical next bank';
+ $s=~s/(kind := startup_rank_base\[rank\] \+ slot;)/$1if (flipped \&\& slot < 8 \&\& rank < 16) { kind := 63 - kind; }/ or die'view square mapping';
+ $s=~s/(if \(startup_phase == 0\)|if \(!startup_phase\))/if (!startup_phase \&\& refreshing) { read_next_rank();cell := 0;startup_phase := 1; }$1/ or die'view refresh skips template copy';
+ $s=~s/next_rank := rank \+ 1;if \(next_rank < 2\) \{ next_rank \+= 16; \} else \{ next_rank -= 2; \}if \(rank == 17\) \{ next_rank := 0; \}/read_next_rank();/ or die'view next bank helper';
  # Glyph source reads for the footer bypass board RAM entirely.
  my@digits=(qw(2 6 2 2 2 2 7),qw(6 1 1 2 4 4 7),qw(6 1 1 2 1 1 6),qw(1 3 5 5 7 1 1),
   qw(7 4 4 6 1 1 6),qw(3 4 4 6 5 5 2),qw(7 1 1 2 2 4 4),qw(2 5 5 2 5 5 2));
  my@numbers;for my$i(0..7){push@numbers,(map{hex($_)<<3}@digits[$i*7..$i*7+6]),0;}
  my$n='bank2 const uint8_t extra_numbers[64] := {'.join(',',@numbers).'};';
  $s=~s/(bank2 const uint8_t pieces)/$n\n$1/ or die'style numbers';
+ $s=~s/(bank2 const uint8_t pieces)/bank2 const uint8_t reversed_label_base[8] := {56,48,40,32,24,16,8,0};\n$1/ or die'reverse label bases';
  # Keep the existing coordinate patch slots, but give them standard chess
  # coordinates: ranks 8..1 down the left and files A..H along the footer.
  my@ranks=map{my$i=$_;@numbers[$i*8..$i*8+7]}reverse 0..7;
  my@files=map{map{hex$_}@$_}reverse@letters;
  $s=~s/(extra_letters\[64\] := \{).*?(\};)/$1.join(',',@ranks).$2/se or die'rank coordinates';
  $s=~s/(extra_numbers\[64\] := \{).*?(\};)/$1.join(',',@files).$2/se or die'file coordinates';
- $s=~s/if \(slot == 8\) \{ value := 0;if \(source < 8\) \{ value := extra_letters\[startup_rank_base\[rank\] \+ source\]; \} \} else \{ value := pieces\[startup_glyph_base\[kind\] \+ source\]; \}/if (rank >= 16) { value := 0;if (slot < 8 \&\& source < 8) { value := extra_numbers[slot * 8 + source]; } } else { if (slot == 8) { value := 0;if (source < 8) { value := extra_letters[startup_rank_base[rank] + source]; } } else { value := pieces[startup_glyph_base[kind] + source]; } }/ or die'style footer glyphs';
+ $s=~s/if \(slot == 8\) \{ value := 0;if \(source < 8\) \{ value := extra_letters\[startup_rank_base\[rank\] \+ source\]; \} \} else \{ value := pieces\[startup_glyph_base\[kind\] \+ source\]; \}/if (rank >= 16) { value := 0;if (slot < 8 \&\& source < 8) { if (flipped) { value := extra_numbers[reversed_label_base[slot] + source]; } else { value := extra_numbers[slot * 8 + source]; } } } else { if (slot == 8) { value := 0;if (source < 8) { if (flipped) { value := extra_letters[reversed_label_base[rank >> 1] + source]; } else { value := extra_letters[startup_rank_base[rank] + source]; } } } else { value := pieces[startup_glyph_base[kind] + source]; } }/ or die'style footer glyphs';
  $s=~s/(value := 0x4d \+ cell;)/if (rank >= 16) { value := 0;operand -= 2;write_operand();operand += 2; }$1/ or die'style footer fields';
  $s=~s/if \(kind == CURSOR_SQUARE\) \{\n\s*\/\/ At square 27.*?value := 0x85;/if (rank >= 16 || kind == CURSOR_SQUARE) { value := 0x84;/s or die'style cursor color';
- $s=~s/(value := 0x3c;\n\s*if \(slot == 3\) \{ value := 0; \})/$1\n          if (rank == 6 || rank == 7 || rank >= 16) { operand--;value := 0xa0;write_operand();operand++;value := 0x46;write_operand();cell++;if (cell == FIELD_PATCHES) { startup_phase := 4;cell := 0; }return; }/ or die'style cyan register';
+ $s=~s/if \(startup_phase == 3\) \{.*?(?=\s*if \(startup_phase == 4\))/if (startup_phase == 3) {
+          select_rom();read_field_patch();value := 0x0e;
+          if (rank >= 16 || (!flipped \&\& rank >= 6 \&\& rank < 8)) { value := 0x46; }
+          write_operand();
+          if (rank >= 16) { select_rom();read_mid_reload_patch();value := 0x46;write_operand(); }
+          cell++;
+          if (cell == FIELD_PATCHES) { startup_phase := 4;cell := 0; }
+          return;
+    }
+/s or die'view cursor palette';
  # The odd line's palette reload lives immediately before the first RESP1.
  # Footer rows keep Y cyan rather than restoring white.
  $s=~s/(bank0 void read_bank_patch)/bank0 void read_reload_patch(void) { operand := reload_operand[cell]; }\n$1/ or die'style reload helper';
  $s=~s/(bank0 void read_bank_patch)/bank0 void read_edge_patch(void) { operand := edge_operand[cell]; }\n$1/ or die'style edge helper';
- $s=~s/(read_bank_patch\(\);value := next_rank;)/if (rank >= 16) { read_reload_patch();value := 0x46;write_operand();select_rom(); }$1/ or die'style bank anchor';
+ $s=~s/(bank0 void read_bank_patch)/bank0 void read_side_reload_patch(void) { operand := side_reload_operand[cell]; }\n$1/ or die'view side palette helper';
+ $s=~s/(bank0 void read_bank_patch)/bank0 void read_mid_reload_patch(void) { operand := mid_reload_operand[cell]; }\n$1/ or die'view mid palette helper';
+ $s=~s/(read_bank_patch\(\);value := next_rank;)/read_reload_patch();value := 0x0e;if (rank >= 16) { value := 0x46; }write_operand();select_rom();$1/ or die'style bank anchor';
+ $s=~s/(select_rom\(\);read_field_patch\(\);value := 0x0e;)/select_rom();read_side_reload_patch();value := 0x0e;if (rank >= 16 || (flipped \&\& rank >= 8 \&\& rank < 10)) { value := 0x46; }write_operand();$1/ or die'view side palette patch';
  $s=~s/(read_bank_patch\(\);value := next_rank;)/read_edge_patch();value := 0;if (rank < 16 \&\& (rank \& 2)) { value := 0xc0; }write_operand();select_rom();$1/ or die'edge patch';
  $s=~s/(read_bank_patch\(\);value := next_rank;)/$1if (!rank) { value \&= 15; }/ or die'first rank bank nibble';
  $s=~s/if \(rank & 2\) \{ value \|= 0xc0; \}/if (rank < 16 \&\& (rank \& 2)) { value |= 0xc0; }/ or die'footer edge clear';
  $s=~s/(initialize_raster_step\(\);)/if (rank >= 16 \&\& INTIM < 35) { return; }$1/ or die'style footer budget';
  $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 4 \&\& INTIM < 40) { return; }$1/ or die'style bank patch budget';
+ $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 3 \&\& rank >= 16 \&\& INTIM < 40) { return; }$1/ or die'view footer palette budget';
  $s=~s/INTIM > 24/INTIM > 34/ or die'style patch reserve';
+ $s=~s/INTIM < 128/(refreshing || INTIM < 128)/ or die'view visible patch budget';
  $s=~s/CTRLPF := 1;/CTRLPF := 0x31;/ or die'wide edge ball';
  $s=~s/(HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;)/$1\n    asm sta WSYNC;asm ldx #12;asm \@edge_delay:;asm dex;asm bne.same \@edge_delay;asm bit.z \$40;asm sta.z RESBL;HMBL := 0x10;asm sta WSYNC;asm sta HMOVE;asm sta WSYNC;HMCLR := \$A;HMP0 := 0x10;/ or die'edge ball position';
  $s=~s/(asm sta HMCLR;\n)/$1   asm .repeat 12;asm sta WSYNC;asm .endrepeat;\n/ or die'style blank tail';
@@ -160,6 +182,54 @@ if($style){
  $s=~s/(asm chess_bank_bridge:;)/asm chess_high_bank_bridge:;asm .export chess_high_bank_bridge;asm ora #\$10;asm sta \$3e;asm stx.z PF0;asm jmp \$1007;\n    $1/ or die'high bank bridge';
  $s=~s/else \{ asm lda #<chess_bank_bridge; \}/else { if (!rank) { asm lda #<chess_high_bank_bridge; } else { asm lda #<chess_bank_bridge; } }/ or die'high bridge low byte';
  $s=~s/else \{ asm lda #>chess_bank_bridge; \}/else { if (!rank) { asm lda #>chess_high_bank_bridge; } else { asm lda #>chess_bank_bridge; } }/ or die'high bridge high byte';
+ my$view_helpers=<<'VIEW';
+bank0 void read_view(void) {
+    requested_view := 0;if (!(SWCHB & 8)) { requested_view := 1; }
+}
+bank0 void read_next_rank(void) {
+    next_rank := rank + 1;
+    if (next_rank < 2) { next_rank += 16; } else { next_rank -= 2; }
+    if (rank == 17) { next_rank := 0; }
+}
+bank0 void poll_view(void) {
+    if (rank == 18) {
+       refreshing := 0;read_view();
+       if (requested_view != flipped) {
+          flipped := requested_view;refreshing := 1;rank := 0;startup_phase := 0;
+       }
+    }
+}
+bank0 void prepare_refresh(void) {
+    COLUBK := 0;PF0 := 0;PF1 := 0;PF2 := 0;
+    GRP0 := 0;GRP1 := 0;GRP0 := 0;ENABL := 0;
+}
+bank0 void draw_refresh(void) {
+    asm sta WSYNC;
+    startup_blank(225);
+    asm sta WSYNC;
+}
+VIEW
+ $s=~s/(bank3 void main)/$view_helpers\n$1/ or die'view controller helpers';
+ $s=~s/(initialize_board\(\);)/$1read_view();flipped := requested_view;refreshing := 0;/ or die'initial console view';
+ $s=~s/while \(1\) \{.*?\n\}/asm sta WSYNC;
+    while (1) {
+       vcs_ntsc_vsync();vcs_ntsc_begin_vblank();
+       if (rank < 18) {
+          prepare_refresh();startup_work();vcs_ntsc_end_vblank();draw_refresh();
+          vcs_ntsc_begin_overscan();
+       } else {
+          TIM64T := 40;prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;
+          vcs_ntsc_begin_overscan();
+       }
+       poll_view();if (refreshing) { startup_work(); }vcs_ntsc_end_overscan();
+    }
+}/s or die'view refresh frames';
+ if($ENV{TEST_FLIP}){
+  $s="// TEST_VIEW_TRANSITIONS\n".$s;
+  $s=~s/(uint8_t requested_view;)/$1\nuint8_t test_view_frames;/ or die'test view counter';
+  $s=~s/(TIM64T := 40;)/$1if (test_view_frames < 4) { test_view_frames++; }/ or die'test view frames';
+  $s=~s/(refreshing := 0;read_view\(\);)/$1if (test_view_frames >= 2 \&\& test_view_frames < 4) { requested_view ^= 1; }/ or die'test view switch sequence';
+ }
 }
 if($ENV{SHORT}) {
  my@numbers=(

@@ -10,9 +10,13 @@ for my$case(['tall',0,0,undef],['short',1,0,undef],['mixed-low-edges',1,1,'81'],
  ['inherited-start',0,0,undef,1],['inherited-low-art',0,1,undef,1],['inherited-high-art',0,2,undef,1],
  ['inherited-low-edges',0,1,'81',1],['inherited-high-alternating',0,2,'aa',1],['inherited-stripes',0,0,undef,1,1],
  ['style-start',0,0,undef,1,0,1],['style-low-art',0,1,undef,1,0,1],['style-high-art',0,2,undef,1,0,1],
- ['style-low-edges',0,1,'42',1,0,1],['style-high-alternating',0,2,'2a',1,0,1]) {
- my($name,$short,$mixed,$pattern,$inherited,$stripes,$style)=@$case;
+ ['style-low-edges',0,1,'42',1,0,1],['style-high-alternating',0,2,'2a',1,0,1],
+ ['style-bw-start',0,0,undef,1,0,1,1],['style-bw-low-art',0,1,undef,1,0,1,1],
+ ['style-bw-high-art',0,2,undef,1,0,1,1],['style-bw-edges',0,1,'42',1,0,1,1],
+ ['style-view-round-trip',0,0,undef,1,0,1,0,1],['style-bw-round-trip',0,2,undef,1,0,1,1,1]) {
+ my($name,$short,$mixed,$pattern,$inherited,$stripes,$style,$flipped,$test_flip)=@$case;
  local$ENV{STYLE}=$style||0;
+ local$ENV{FLIPPED}=$flipped||0;local$ENV{TEST_FLIP}=$test_flip||0;
  local$ENV{INHERITED}=$inherited||0;
  local$ENV{STRIPES}=$stripes||0;
  local$ENV{SHORT}=$short;local$ENV{MIXED}=$mixed;local$ENV{CHECK}=1;
@@ -21,6 +25,8 @@ for my$case(['tall',0,0,undef],['short',1,0,undef],['mixed-low-edges',1,1,'81'],
  local$/;my$output=<$f>//'';close$f or die"$name failed\n$output";
  $output=~/pixels, stable frames, startup\/board timing: ok\n\z/ or die"$name verification missing\n$output";
 }
+sub rom {open my$f,'<:raw',shift or die$!;local$/;return<$f>}
+rom("$tmp/style-start/chess.bin")eq rom("$tmp/style-bw-start/chess.bin") or die'viewpoint was baked into separate ROMs';
 open my$p,'-|',$^X,"$repo/experiments/chess-extra/probe.pl",$repo,"$tmp/positions" or die$!;
 {local$/;my$output=<$p>//'';close$p or die"position probes failed\n$output";}
 for my$case(['three-57-reuse-47','P1:28-35 P1:89-96 P1:121-128',5],['three-reuse-47','P1:28-35 P1:60-67 P1:92-99 P1:124-131',5],

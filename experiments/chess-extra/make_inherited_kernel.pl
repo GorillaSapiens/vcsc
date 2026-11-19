@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # Original eight-column allocation plus an inherited P0 label, early HMOVE.
 use strict;use warnings;
-my(@code,@glyph,@field,@color,@bank,@reload,@edge);my($c,$jump);my$style=$ENV{STYLE}?1:0;my$rows=$style?5:6;
+my(@code,@glyph,@field,@color,@bank,@reload,@edge,@side_reload,@mid_reload);my($c,$jump);my$style=$ENV{STYLE}?1:0;my$rows=$style?5:6;
 sub emit{push@code,@_}sub lda{emit(0xa9,shift);$c+=2}
 sub sta{emit(0x85,0x40+shift);$c+=3}
 sub abssta{emit(0x8d,0x40+shift,0);$c+=4}
@@ -14,13 +14,21 @@ for my$r(0..$rows-1){
  glyph(0,$r);sta(0x1b);color(0,6);
  glyph(2,$r);sta(0x1c);color(2,7);
  pad(27);sta(0x10);
- glyph(4,$r);sta(0x1b);color(4,6);sta(0x11);
- glyph(6,$r);sta(0x1c);color(6,7);
- # Keep the startup field-patch phase valid; this load has no TIA effect.
- push@field,[scalar(@code)+1,3];lda(0);
- if($style){lda(6);sta(4);push@edge,scalar(@code)+1;lda(0);sta(13);pad(65);sta(0x10)}
- else{pad(60);lda(6);sta(4);sta(0x10)}
- glyph(8,$r);sta(0x1b);pad(76);
+ glyph(4,$r);sta(0x1b);
+ if($style){
+  push@side_reload,scalar(@code)+1;emit(0xa0,0x0e);$c+=2;
+  abssta(0x11);color(4,6);
+  push@mid_reload,scalar(@code)+1;emit(0xa0,0x0e);$c+=2;
+  glyph(6,$r);sta(0x1c);color(6,7);
+  lda(6);sta(4);push@edge,scalar(@code)+1;lda(0);sta(13);abssta(0x10);
+ }else{
+  color(4,6);sta(0x11);glyph(6,$r);sta(0x1c);color(6,7);
+  push@field,[scalar(@code)+1,3];lda(0);
+  pad(60);lda(6);sta(4);sta(0x10);
+ }
+ glyph(8,$r);
+ if($style){abssta(0x1b);push@field,[scalar(@code)+1,3];emit(0xa0,0x0e);$c+=2}
+ else{sta(0x1b);pad(76)}
  $c==76 or die'even budget';
  $c=0;if($style){emit(0x86,0x4d);$c+=3}else{sta(0x2a)}
  # Prepare P1 early, leaving A free to carry column 2 past the label.
@@ -49,6 +57,8 @@ sub array{my($type,$name,@v)=@_;my$b=$name eq'rank_program'?'bank3':$name=~/^spl
 array('uint8_t','rank_program',@code);
 array('uint16_t','reload_operand',@reload)if$style;
 array('uint16_t','edge_operand',@edge)if$style;
+array('uint16_t','side_reload_operand',@side_reload)if$style;
+array('uint16_t','mid_reload_operand',@mid_reload)if$style;
 for my$spec(['glyph',\@glyph],['field',\@field],['color',\@color],['bank',\@bank]){
  my($n,$a)=@$spec;array('uint16_t',"${n}_operand",map{$_->[0]}@$a);
  array('uint8_t',"${n}_square",map{$_->[1]}@$a)if$n eq'glyph'||$n eq'color';

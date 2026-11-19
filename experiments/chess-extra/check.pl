@@ -2,6 +2,8 @@
 # Independent exact pixels, stable frames, and native timing for the prototype.
 use strict;use warnings;use Cwd qw(abs_path);
 my($repo,$tmp)=@ARGV;$repo=abs_path($repo);$tmp=abs_path($tmp);
+my$flipped=$ENV{FLIPPED}?1:0;
+my$capture=$ENV{TEST_FLIP}?2000:1000;
 require "$repo/test/stella_test_lib.pl";
 sub load{open my$f,'<:raw',shift or die$!;local$/;return<$f>}
 sub run{open my$f,'-|',@_ or die$!;local$/;my$o=<$f>//'';close$f or die"@_ failed\n$o";return$o}
@@ -16,9 +18,9 @@ my$helpers=load("$repo/test/stella_png_sequence.pl");$helpers=~s/\n\@ARGV>=2.*\z
 run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"$tmp/user"),
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
- '-turbo','1','-audio.enabled','0','-bs','3E','-exitlauncher','0','-confirmexit','0','-userdir',"$tmp/user",
- '--capture-frames','1000,1001,1002','--capture-dir',$tmp,"$tmp/chess.bin");
-my($w,$h,$rgb)=decode_rgb("$tmp/frame_00001000.png");$w==160 or die'width';
+  '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$flipped?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$tmp/user",
+  '--capture-frames',join(',',map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
+my($w,$h,$rgb)=decode_rgb(sprintf("$tmp/frame_%08d.png",$capture));$w==160 or die'width';
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b));}
 my@colors=map{color($_)}(0,8,0x46,0x88,0xc3);
@@ -74,7 +76,7 @@ if($style){
 }
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/".($inherited?'inherited_cpu.cpp':'cpu.cpp'),"$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
-my$cpu_result=$inherited?run("$tmp/cpu","$tmp/chess.bin",$ENV{MIXED}||0,$checker?1:0,$style?1:0):run("$tmp/cpu","$tmp/chess.bin",$short?1:0,$ENV{MIXED}||0);
+my$cpu_result=$inherited?run("$tmp/cpu","$tmp/chess.bin",$ENV{MIXED}||0,$checker?1:0,$style?1:0,$flipped?1:0,$ENV{TEST_FLIP}?1:0):run("$tmp/cpu","$tmp/chess.bin",$short?1:0,$ENV{MIXED}||0);
 $cpu_result eq($inherited?"inherited CPU ok\n":"extra CPU ok\n") or die'CPU oracle';
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
@@ -89,7 +91,8 @@ if($style){
  substr($rgb,(($top+159)*$w+151)*3,3)eq$colors[0] or die'lower-right square must be light';
  substr($rgb,(($top+159)*$w+24)*3,3)eq$colors[1] or die'lower-left square must be dark';
 }
-for my$y(0..$h-1){for my$x(0..159){
+sub expected_pixel {
+ my($x,$y,$view)=@_;
   my$expected=$colors[0];my$dy=$y-$top;
   $expected=color(0)if$style&&($y<$background_rows[0]||$y>$background_rows[-1]);
   if($inherited&&!$checker){my$bar=$dy>=0&&$dy<192&&$dy%2&&$x<8;
@@ -98,23 +101,43 @@ for my$y(0..$h-1){for my$x(0..159){
   if($dy>=0&&$dy<$board_height){my$r=int($dy/$cell_height);my$row=$stretch[int(($dy%$cell_height)/2)];
    if($checker&&$x>=($style?24:8)&&$x<152){my$c=int(($x-24)/16);$c=-1 if$x<24;$expected=$colors[1]if($r+$c)%2==($style?1:0);}
    if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
-     if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$piece_row=$row;
+      if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$square=$r*8+$c;$square=63-$square if$style&&$view;my$p=$board[$square];my$piece_row=$row;
       if($piece_rows==9&&$c%2){my@odd_stretch=$style?(0,1,2,3,4,5,6,7,8,9):(9,0,1,2,3,4,5,6,7,8,9,9);$piece_row=$odd_stretch[int(($dy%$cell_height)/2)];}
-      my$cursor=$style&&$r*8+$c==27;my$kind=$cursor?7:($p&7);
+       my$cursor=$style&&$square==27;my$kind=$cursor?7:($p&7);
       my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;$expected=$colors[$cursor?4:2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
    my$label=12;
-   if(($dy%2)==($inherited?1:0)&&$x>=$label&&$x<$label+8&&$row<8&&($font[$r*8+$row]&(128>>($x-$label)))){$expected=$colors[4];}
+    my$label_rank=$style&&$view?7-$r:$r;
+    if(($dy%2)==($inherited?1:0)&&$x>=$label&&$x<$label+8&&$row<8&&($font[$label_rank*8+$row]&(128>>($x-$label)))){$expected=$colors[4];}
  }
  if($short&&$dy>=160&&$dy<180&&$x>=24&&$x<152){my$c=int(($x-24)/16);my$bit=$x-$x[$c];my$row=$stretch[int(($dy-160)/2)];
     if($style){my@footer=$c%2?(9,0,1,2,3,4,5,6,9,9):(9,9,0,1,2,3,4,5,6,9);$row=$footer[int(($dy-160)/2)];}
-    $expected=$colors[4]if($style?($c%2)==($dy%2):($c%2)!=($dy%2))&&$row<8&&$bit>=0&&$bit<8&&($numbers[$c*8+$row]&(128>>$bit));
+    my$label_file=$style&&$view?7-$c:$c;
+    $expected=$colors[4]if($style?($c%2)==($dy%2):($c%2)!=($dy%2))&&$row<8&&$bit>=0&&$bit<8&&($numbers[$label_file*8+$row]&(128>>$bit));
  }
- my$actual=substr($rgb,($y*$w+$x)*3,3);$actual eq$expected or die"pixel $x,$y dy=$dy got ".unpack('H*',$actual).' expected '.unpack('H*',$expected)."\n";
+ return$expected;
+}
+for my$y(0..$h-1){for my$x(0..159){
+  my$expected=expected_pixel($x,$y,$flipped);my$actual=substr($rgb,($y*$w+$x)*3,3);$actual eq$expected or die"pixel $x,$y dy=".($y-$top)." got ".unpack('H*',$actual).' expected '.unpack('H*',$expected)."\n";
 }}
-for my$frame(1001,1002){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'flicker';}
+for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'flicker';}
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
-while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=1003){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;}}
-close$f;$checked==1002 or die'missing frames';unlink($raw[0])or die$!;
+my(@view_pixels,@segments,@blank_runs);my$blank=0;
+if($ENV{TEST_FLIP}){
+ my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
+ for my$view(0,1){my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,$view)};}}push@view_pixels,$out;}
+}
+while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=$capture+3){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;
+ if($ENV{TEST_FLIP}){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'view raster geometry';my$p=substr($b,20,$rw*$rh);
+  if(index($p,chr(0xd4))>=0){my$view=$p eq$view_pixels[0]?0:$p eq$view_pixels[1]?1:die"partial/incorrect board during flip at frame $frame";
+   if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){push@blank_runs,$blank;$blank=0;}}
+  }elsif(@segments){$p eq("\0"x($rw*$rh)) or die'nonblank rebuild frame';$blank++;$blank<=240 or die'view rebuild exceeded four seconds';}
+ }
+}}
+close$f;$checked==$capture+2 or die'missing frames';unlink($raw[0])or die$!;
+if($ENV{TEST_FLIP}){
+ join(',',@segments)eq join(',',$flipped,1-$flipped,$flipped)&&@blank_runs==2 or die'missing bidirectional view transitions';
+ open my$v,'>',"$tmp/view_transitions.txt"or die$!;print{$v}"views: ",join(',',@segments),"\nblank rebuild frames: ",join(',',@blank_runs),"\n";close$v or die$!;
+}
 print($style?'inherited checkerboard + 8..1 + A..H':$checker?'inherited checkerboard + H..A':$inherited?'inherited static-reference board + H..A':'extra board + H..A');
 print($short&&!$style?' + 1..8':'');print" pixels, stable frames, startup/board timing: ok\n";

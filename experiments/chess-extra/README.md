@@ -21,6 +21,20 @@ STYLE=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-sty
 stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-styled/chess.bin
 ```
 
+The console **COLOR/B&W switch controls the viewpoint**, not the palette:
+COLOR places White at the bottom (ranks 8–1, files A–H); B&W places Black
+at the bottom (ranks 1–8, files H–A). Pieces and coordinate glyphs stay upright.
+The switch is read from SWCHB bit 3 at startup and after each board frame.
+The logical board and cursor square are unchanged; only screen-square lookup
+is reversed. For an initial B&W preview, add Stella's `-tv bw` option.
+
+**Current flip latency:** changing the switch hides the board for roughly
+2.8 seconds while its glyph/color operands are rebuilt. This is not an instant
+flip. Template copies are skipped, and rebuilding uses bounded visible-black
+work as well as blanking intervals. No half-updated board is shown. Switch
+changes during rebuilding are picked up when the current rebuild completes.
+Steady rendering and both transitions retain native 262-line frames.
+
 This latest separate experiment has a plain background under the Tanks-red 8–1
 rank labels and red A–H file footer, black/white pieces ($00/$0E), and a red X at
 square 27. Four-column letters have two blank bits on either side; three-column
@@ -48,7 +62,9 @@ the six-bit width. All shifts happen during initialization, not drawing.
 
 There is no drawing-time HMOVE, hence no black HMOVE bar
 against the pale background. The RESP schedule remains unchanged. NUSIZ0
-switches at even cycle 56 / odd cycle 41; label graphics still preload at 73.
+switches at even cycle 59 / odd cycle 41; label graphics preload at 74.
+Y palette reloads at even cycles 37, 46 and 76 preserve independent piece
+colors while keeping the red cursor on logical square 27 in either view.
 
 The plain margin uses PF0=0 on the left and PF1=$3C/$03. An eight-pixel ball
 at x=136 supplies the missing reflected PF1 edge on alternate ranks, while
@@ -58,13 +74,21 @@ The nine-cycle RAM bridge also clears PF0 before the next half-rank. A special
 eleven-cycle bridge restores selector bit 4 when entering RAM bank 17, after
 the visible edge-mask store; both bridges keep the same line and RESP timing.
 
-This version uses eighteen executable 1K RAM banks, 8K ROM and 94 RIOT bytes
+This version uses eighteen executable 1K RAM banks, 571-byte half-rank programs,
+8K ROM and 100 RIOT bytes (76 objects + 24 stack bytes)
 including stack allowance. The first dark rank occupies RAM banks 16/17;
 remaining half-ranks occupy 0–15, avoiding bank-selector bit 4 leaking into
 visible PF0 edge masks. Initialization retains the splash and reserves larger
 timer budgets for compound patches. Independent CPU and full-pixel checks
 cover all board/footer banks, exact palettes, the plain margin, complete
 artwork, edge patterns, consecutive frames and native 262-line timing.
+`FLIPPED=1 CHECK=1` checks the initial B&W viewpoint using the same ROM.
+`TEST_FLIP=1 CHECK=1` builds a test-only switch sequence with captures through
+frame 2003, verifies both complete board images on every transition frame,
+rejects partial boards/nonblack rebuild frames, and bounds each rebuild to
+240 frames. `view_transitions.txt` records the measured blank-frame counts.
+The independent CPU oracle also toggles the emulated hardware switch in both
+directions, without the test-only switch override in the normal ROM.
 Production board rendering and the earlier board experiments below remain unchanged.
 
 The shared splash adds a quiet white 30×5 `LOADING` caption below its progress

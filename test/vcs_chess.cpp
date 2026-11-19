@@ -12,7 +12,8 @@ struct Machine {
    std::array<std::array<uint8_t,1024>,32> ram{};
    std::array<uint8_t,128> riot{};
    std::vector<std::pair<unsigned,uint8_t>> writes;
-   unsigned bank=0,ram_bank=0,frames=0;
+    unsigned bank=0,ram_bank=0,frames=0;
+    uint8_t console_switches=255;
    bool ram_on=false,sync=false,timer=false;
    uint64_t clock=0,timer_start=0,last_start=0;
    unsigned loaded=0,divisor=64;
@@ -36,7 +37,8 @@ struct Machine {
          if(ram_on) {check(a<0x1400,"read from cartridge RAM write port");return ram[ram_bank][a-0x1000];}
          return rom[bank*2048+a-0x1000];
       }
-      if((a&0x280)==0x280) {
+       if((a&0x280)==0x280) {
+          if(a==0x282)return console_switches;
          if((a&7)==4||(a&7)==5) {
             uint64_t elapsed=timer?(clock-timer_start)/divisor:0;
             if((a&7)==5) return elapsed>loaded?128:0;
