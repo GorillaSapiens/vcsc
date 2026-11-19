@@ -19,7 +19,7 @@ numbers. There are seven runnable top-level categories:
 | [`03_controllers`](03_controllers/) | Joystick, paddle, keypad, and driving-controller examples |
 | [`04_renderers`](04_renderers/) | Maintained display-renderer families and score compositions |
 | [`05_video_standards`](05_video_standards/) | Matched NTSC/PAL/SECAM demonstrations |
-| [`06_games`](06_games/) | Complete interactive game examples |
+| [`06_games`](06_games/) | Interactive games and game-rendering studies |
 | [`07_diagnostics`](07_diagnostics/) | Hardware, mapper, and toolchain diagnostics |
 
 `_common/` is shared source support for examples in those categories. It is not
@@ -72,10 +72,15 @@ asymmetric multisprite.
 
 ## Games
 
-[`06_games/cinder_run/`](06_games/cinder_run/) is an 8K NTSC sidescroller: climb
-three platform tiers, jump over cinders, duck low embers, dodge bats and collect
-sparks. It combines the player-color renderer, mutable solid terrain and a
-six-digit score. Use fire to start/jump, left/right to move, and down to crouch.
+[`06_games/cinder_run/`](06_games/cinder_run/) is a 16K F6SC NTSC sidescroller
+with four multiplexed enemies, jumping, directional shooting, treasure, and
+a whole-lantern life display. See its README for controls.
+
+[`06_games/chess/`](06_games/chess/) is an 8K classic-3E rendering study:
+16-pixel-wide, 24-scanline-tall reflected-playfield squares and red/blue
+8×8 pieces use alternating-file scanline louvres, with no frame flicker.
+Every piece has an independent side color, including mixed colors on one scanline.
+It shows the standard starting position and a static X cursor, with no gameplay yet.
 
 ## Diagnostics
 

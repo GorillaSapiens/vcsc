@@ -1154,6 +1154,9 @@ for my $path (@test_files) {
    # The Stella witness derives colors from the editable source and compares
    # relative jump/landing and life-lamp changes across recorded frames.
    next if basename($path) =~ /^vcs_cinder_run(?:_stella|_timing)?\.pl$/;
+   # The chess public-ROM pixel oracle derives the editable eight-row artwork;
+   # its independent bus/CPU witness does not load the example source.
+   next if basename($path) eq 'vcs_chess_stella.pl';
    push @example_coupling,basename($path) if $text{$path} =~ /(?:^|[\\\/])examples[\\\/][^\n'"]+\.c26\b/;
 }
 @example_coupling and die "exact regression code references editable examples: @example_coupling\n";

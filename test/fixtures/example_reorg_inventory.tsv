@@ -125,3 +125,4 @@ new	cooperating_layers_no_score	-	04_renderers/cooperating_layers/no_score	Makef
 new	cooperating_layers_score_above	-	04_renderers/cooperating_layers/score_above	Makefile
 new	cooperating_layers_score_below	-	04_renderers/cooperating_layers/score_below	Makefile
 new	cinder_run	-	06_games/cinder_run	Makefile
+new	chess	-	06_games/chess	Makefile

@@ -1,0 +1,409 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Rendering study only: reflected checkerboard and scanline-louvred pieces.
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+include "frame_ntsc.c26"
+include "kernel.c26"
+include "splash.c26"
+include "color_ntsc.c26"
+
+// Match the Tanks palette definitions exactly.
+alias CHESS_RED  __builtin_ntsc_rgb(0xff, 0x20, 0x20)
+alias CHESS_BLUE __builtin_ntsc_rgb(0x20, 0x40, 0xff)
+
+enum chess_geometry {
+   BOARD_X :=24, BOARD_SCANLINES :=192, SQUARE_PIXELS :=16,
+   SQUARE_SCANLINES :=24, PIECE_ROWS :=8,
+   BACKGROUND_COLOR :=0x00, SQUARE_COLOR :=0x08,
+   CURSOR_SQUARE :=27
+};
+
+// Full eight-bit, eight-row artwork. Rank margins are separate from the font.
+bank2 const uint8_t pieces[64] := {
+   0,0,0,0,0,0,0,0,                         // empty
+   0x18,0x3c,0x3c,0x18,0x18,0x3c,0x7e,0xff, // pawn
+   0xa5,0xff,0x7e,0x3c,0x3c,0x7e,0x7e,0xff, // rook
+   0x18,0x3c,0x7a,0xf8,0x38,0x1c,0x7e,0xff, // knight: ear, eye, left muzzle, bent neck
+   0x10,0x38,0x6c,0x76,0x3c,0x18,0x7e,0xff, // bishop: pointed mitre with diagonal split
+   0x81,0xa5,0xdb,0x7e,0x3c,0x3c,0x7e,0xff, // queen
+   0x18,0x7e,0x18,0x3c,0x7e,0x3c,0x7e,0xff, // king
+   0x81,0x42,0x24,0x18,0x18,0x24,0x42,0x81  // cursor X
+};
+bank3 const uint8_t piece_colors[2] := {CHESS_RED, CHESS_BLUE};
+bank2 const uint8_t stretch_row[12] := {8,8,0,1,2,3,4,5,6,7,8,8};
+bank2 const uint8_t starting_board[32] := {
+   0x32,0x54,0x46,0x23,0x11,0x11,0x11,0x11,
+   0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+   0x99,0x99,0x99,0x99,0xba,0xdc,0xce,0xab
+};
+// Board bit 3 is the side: zero is red, one is blue. Low bits select artwork.
+// Two four-bit squares per byte leave room for the startup call stack.
+uint8_t board[32];
+uint8_t rank;
+uint8_t cell;
+uint8_t kind;
+uint8_t value;
+uint8_t source;
+uint8_t slot;
+uint8_t next_rank;
+uint8_t startup_phase;
+uint16_t offset;
+uint16_t operand;
+uint8_t *write_port;
+
+bank3 void select_rom(void) { asm lda #0; asm sta $3f; }
+bank3 void select_rank(void) { asm lda.z rank; asm sta $3e; }
+
+bank0 void read_glyph_patch(void) {
+   operand := glyph_operand[cell];slot := glyph_square[cell];source := glyph_row[cell];
+}
+bank0 void read_field_patch(void) {
+   operand := field_operand[cell];slot := field_slot[cell];
+}
+bank0 void read_color_patch(void) {
+   operand := color_operand[cell];slot := color_square[cell];
+}
+bank0 void read_bank_patch(void) { operand := bank_operand[cell]; }
+
+bank3 void read_return_byte(void) {
+   if (startup_phase == 5) {
+      if (rank == 15) { asm lda #<chess_board_return; }
+      else { asm lda #<chess_bank_bridge; }
+      asm sta.z value;
+   } else {
+      if (rank == 15) { asm lda #>chess_board_return; }
+      else { asm lda #>chess_bank_bridge; }
+      asm sta.z value;
+   }
+}
+
+bank3 void write_operand(void) {
+   select_rank();
+   write_port := (uint8_t *) 0x1400;
+   write_port += operand;
+   *write_port := value;
+}
+
+bank2 void initialize_board(void) {
+   cell := 0;
+   while (cell < 32) { board[cell] := starting_board[cell];cell++; }
+}
+
+bank2 void read_board(void) {
+   value := board[startup_square_byte[kind]];
+   if (kind & 1) { value := startup_high_nibble[value]; }
+   kind := value & 15;
+}
+
+bank2 void read_square_index(void) {
+   kind := startup_rank_base[rank] + slot;
+}
+
+// The template lives in fixed ROM, so a bounded 64-byte copy needs only one
+// RAM selection, not a ROM/RAM bank exchange and C call for every byte.
+bank3 void copy_program_chunk(void) {
+   source := 64;
+   if (PROGRAM_BYTES - offset < 64) { source := PROGRAM_BYTES - offset; }
+   select_rank();
+   if (offset < 256) {
+      asm ldy.z offset;
+      asm ldx.z source;
+      asm @copy0:;
+      asm lda rank_program,y;
+      asm sta $1400,y;
+      asm iny;
+      asm dex;
+      asm bne @copy0;
+   } else {
+      if (offset < 512) {
+         asm ldy.z offset;
+         asm ldx.z source;
+         asm @copy1:;
+         asm lda rank_program+$100,y;
+         asm sta $1500,y;
+         asm iny;
+         asm dex;
+         asm bne @copy1;
+      } else {
+         asm ldy.z offset;
+         asm ldx.z source;
+         asm @copy2:;
+         asm lda rank_program+$200,y;
+         asm sta $1600,y;
+         asm iny;
+         asm dex;
+         asm bne @copy2;
+     }
+   }
+   offset += source;
+}
+
+// One bounded operation per call. Persistent state is rank/cell/offset/phase;
+// all other scratch values may be reused while the splash is drawn.
+bank2 void initialize_raster_step(void) {
+   if (!startup_phase) {
+       next_rank := (rank + 1) & 15;
+       copy_program_chunk();
+       if (offset == PROGRAM_BYTES) { startup_phase := 1;cell := 0; }
+       return;
+   }
+   if (startup_phase == 1) {
+         select_rom();
+         read_glyph_patch();
+         if (rank & 1) { source += 6; }
+         source := stretch_row[source];
+         read_square_index();
+         if (kind == CURSOR_SQUARE) { kind := 7; }
+         else { read_board();kind &= 7; }
+         value := 0;
+         if (!(rank & 1) && !cell) {
+            // PF2 is constant within a rank. Use its first blank glyph store
+            // to set it once, leaving five cycles free on all other lines.
+            value := 0x3c;
+            if (rank & 2) { value := 0xc3; }
+            write_operand();operand += 2;value := 0x4f;write_operand();
+         } else {
+            if (source < PIECE_ROWS) {
+               value := pieces[startup_glyph_base[kind] + source];
+            }
+            write_operand();
+         }
+         cell++;
+         if (cell == GLYPH_PATCHES) { startup_phase := 2;cell := 0; }
+         return;
+   }
+   if (startup_phase == 2) {
+         select_rom();read_color_patch();
+         read_square_index();
+          if (kind == CURSOR_SQUARE) {
+             // At square 27's color slot A still holds this rank's $c3
+             // checker mask: also a dark green TIA color. STA costs the
+             // same three cycles as STX/STY, preserving both side palettes.
+             value := 0x85;
+          } else {
+             read_board();
+             // X holds red and Y blue. Patch opcodes, not cycle counts.
+             value := 0x86;
+             if (kind & 8) { value := 0x84; }
+          }
+         write_operand();cell++;
+         if (cell == COLOR_PATCHES) { startup_phase := 3;cell := 0; }
+         return;
+   }
+   if (startup_phase == 3) {
+         select_rom(); read_field_patch();
+         value := 0x3c;
+         if (slot == 3) { value := 0; }
+         if (rank & 2) {
+            value := 0xc3;
+            if (slot == 0) { value := 3; }
+            if (slot == 3) { value := 0xc0; }
+         }
+         write_operand(); cell++;
+         if (cell == FIELD_PATCHES) { startup_phase := 4;cell := 0; }
+         return;
+   }
+   if (startup_phase == 4) {
+         select_rom();read_bank_patch();value := next_rank;
+         // PF0 ignores its low nibble; 3E ignores the selector's high bits.
+         // The last edge-mask load also supplies the next RAM bank number.
+         if (rank & 2) { value |= 0xc0; }
+         write_operand();cell++;
+         if (cell == BANK_PATCHES) { startup_phase := 5; }
+         return;
+   }
+   if (startup_phase == 5) {
+       operand := RETURN_JUMP;
+       read_return_byte();
+       write_operand();startup_phase := 6;
+       return;
+   }
+   operand := RETURN_JUMP + 1;
+   read_return_byte();
+   write_operand();
+   rank++;startup_phase := 0;offset := 0;
+}
+
+// Reserve 24 timer quanta (1536 cycles) for patches and 28 (1792 cycles)
+// for template copies, including bank bridges and the return path.
+// Work runs only in blank portions of a synchronized splash.
+inline void startup_work(void) {
+   while (rank < 16 && INTIM > 24 && INTIM < 128) {
+      if (!startup_phase && INTIM < 29) { return; }
+      initialize_raster_step();
+   }
+}
+
+bank3 void prepare_board(void) {
+   COLUBK := BACKGROUND_COLOR;
+   COLUPF := SQUARE_COLOR;
+   CTRLPF := 1;
+   PF0 := 0;PF1 := 0;PF2 := 0;
+   NUSIZ0 := 4;NUSIZ1 := 4;
+   REFP0 := 0;REFP1 := 0;
+   VDELP0 := 0;VDELP1 := 0;VDELBL := 0;
+   ENAM0 := 0;ENAM1 := 0;ENABL := 0;
+   GRP0 := 0;GRP1 := 0;
+   HMCLR := $A;
+   // Seed the wrapped copies at x=27 and x=60. Drawing uses RESP only;
+   // neither early/late HMOVE nor mid-motion register changes are needed.
+   asm sta WSYNC;
+   asm ldx #11;
+   asm @position_delay:;
+   asm dex;
+   asm bne.same @position_delay;
+   asm bit.z $40;
+   asm sta.z RESP0;
+   asm bit.z $40;
+   asm nop;
+   asm bit.z $40;
+   asm sta.z RESP1;
+   COLUP0 := piece_colors[0];COLUP1 := piece_colors[1];
+   rank := 0;select_rank();
+}
+
+bank3 page void draw_board(void) {
+   asm .callstackextra 2;
+   // Entry alignment is reserved in the frame's shortened VBLANK deadline.
+   asm ldx #$46;
+   asm ldy #$88; // Palette registers remain live through every RAM bank.
+   asm lda #0;
+   asm sta WSYNC;
+   // Land in RAM at cycle zero, not three cycles after the boundary.
+   asm ldx #13;
+   asm @entry_delay:;
+   asm dex;
+   asm bne.same @entry_delay;
+   asm bit.z $40;
+   asm ldx #$46;
+   asm nop;
+   asm jmp $1000;
+   // Six bridge cycles replace the two BITs at the next bank's entry.
+   asm chess_bank_bridge:;
+   asm .export chess_bank_bridge;
+   asm sta $3e;
+   asm jmp $1004;
+   asm chess_board_return:;
+   asm .export chess_board_return;
+   asm lda #0;
+   asm sta GRP0;
+   asm sta GRP1;
+   asm sta GRP0;
+   asm sta PF0;
+   asm sta PF1;
+   asm sta PF2;
+   asm sta HMCLR;
+}
+
+// These waits own only the otherwise black portions of the splash. They do
+// not touch the scheduler's VBLANK/overscan deadlines. The next visible row's
+// WSYNC rounds each timer interval to a fixed number of scanlines.
+inline void startup_clear(void) {
+   asm sta WSYNC;
+   asm lda #0;
+   asm sta.z PF0;
+   asm sta.z PF1;
+   asm sta.z PF2;
+}
+
+inline void startup_blank(uint8_t ticks) {
+   TIM64T := ticks;
+   startup_work();
+   asm @blank_wait:;
+   asm lda TIMINT;
+   asm bmi @blank_done;
+   asm lda INTIM;
+   asm bne @blank_wait;
+   asm @blank_done:;
+}
+
+bank1 void prepare_splash(void) {
+   COLUBK := 0;COLUPF := CHESS_RED;CTRLPF := 0;
+   PF0 := 0;PF1 := 0;PF2 := 0;
+   GRP0 := 0;GRP1 := 0;GRP0 := 0;
+   VDELP0 := 1;VDELP1 := 1;
+   NUSIZ0 := 3;NUSIZ1 := 3;
+   REFP0 := 0;REFP1 := 0;
+   COLUP0 := 0x0e;COLUP1 := 0x0e;
+   // Adjacent eight-pixel players, each with three close copies.
+   asm sta WSYNC;
+   asm ldx #7;
+   asm @splash_position:;
+   asm dex;
+   asm bne.same @splash_position;
+   asm sta.z RESP0;
+   asm sta.z RESP1;
+   HMP0 := 0xe0;HMP1 := 0xf0;
+   asm sta WSYNC;
+   asm sta HMOVE;
+   ENAM0 := 0;ENAM1 := 0;ENABL := 0;
+}
+
+bank1 void draw_splash(void) {
+   startup_clear();
+   startup_blank(51);
+   source := 0;
+   asm ldy #0;
+   asm @bitmap_line:;
+   asm sta WSYNC;
+   asm lda splash_bitmap_0,y;
+   asm sta.z GRP0;
+   asm lda splash_bitmap_1,y;
+   asm sta.z GRP1;
+   asm lda splash_bitmap_2,y;
+   asm sta.z GRP0;
+   asm lda splash_bitmap_3,y;
+   asm sta.z value;
+   asm ldx splash_bitmap_4,y;
+   asm lda splash_bitmap_5,y;
+   asm tay;
+   asm lda.z value;
+   asm sta.z GRP1;
+   asm stx.z GRP0;
+   asm sty.z GRP1;
+   asm sta.z GRP0;
+   asm ldy.z source;
+   asm iny;
+   asm sty.z source;
+   asm cpy #96;
+   asm bne.same @bitmap_line;
+   asm sta WSYNC;
+   asm lda #0;
+   asm sta.z GRP0;
+   asm sta.z GRP1;
+   asm sta.z GRP0;
+   startup_clear();
+   startup_blank(16);
+   CTRLPF := 1;COLUPF := CHESS_BLUE;
+   asm ldy.z rank;
+   asm ldx #8;
+   asm @progress_line:;
+   asm sta WSYNC;
+   asm lda splash_progress_1,y;
+   asm sta.z PF1;
+   asm lda splash_progress_2,y;
+   asm sta.z PF2;
+   asm dex;
+   asm bne @progress_line;
+   startup_clear();
+   startup_blank(33);
+   asm sta WSYNC;
+}
+
+bank3 void main(void) {
+   VBLANK := 2;
+   initialize_board();rank := 0;offset := 0;startup_phase := 0;
+   while (rank < 16) {
+      vcs_ntsc_vsync();vcs_ntsc_begin_vblank();
+      prepare_splash();startup_work();vcs_ntsc_end_vblank();
+      draw_splash();
+      vcs_ntsc_begin_overscan();startup_work();vcs_ntsc_end_overscan();
+   }
+   while (1) {
+      vcs_ntsc_vsync();vcs_ntsc_begin_vblank();
+      // Reserve the entry alignment lines inside the existing blank budget.
+      TIM64T := 40;
+      prepare_board();vcs_ntsc_end_vblank();
+      draw_board();
+      vcs_ntsc_begin_overscan();vcs_ntsc_end_overscan();
+   }
+}
