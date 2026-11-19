@@ -383,10 +383,42 @@ bank1 void draw_splash(void) {
    asm lda splash_progress_2,y;
    asm sta.z PF2;
    asm dex;
-   asm bne @progress_line;
-   startup_clear();
-   startup_blank(33);
-   asm sta WSYNC;
+    asm bne @progress_line;
+    startup_clear();
+    startup_blank(3);
+    // Quiet 29x5 LOADING caption, centered inside the same 48-pixel strip.
+    source := 96;
+    asm ldy #96;
+    asm @loading_line:;
+    asm sta WSYNC;
+    asm lda splash_bitmap_0,y;
+    asm sta.z GRP0;
+    asm lda splash_bitmap_1,y;
+    asm sta.z GRP1;
+    asm lda splash_bitmap_2,y;
+    asm sta.z GRP0;
+    asm lda splash_bitmap_3,y;
+    asm sta.z value;
+    asm ldx splash_bitmap_4,y;
+    asm lda splash_bitmap_5,y;
+    asm tay;
+    asm lda.z value;
+    asm sta.z GRP1;
+    asm stx.z GRP0;
+    asm sty.z GRP1;
+    asm sta.z GRP0;
+    asm ldy.z source;
+    asm iny;
+    asm sty.z source;
+    asm cpy #101;
+    asm bne.same @loading_line;
+    asm sta WSYNC;
+    asm lda #0;
+    asm sta.z GRP0;
+    asm sta.z GRP1;
+    asm sta.z GRP0;
+    startup_blank(23);
+    asm sta WSYNC;
 }
 
 bank3 void main(void) {

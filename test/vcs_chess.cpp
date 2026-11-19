@@ -22,7 +22,9 @@ struct Machine {
     uint64_t cpu_frame_period=0;
     bool drawing=false;
     unsigned splash_loop=0,bitmap_rows=0,bitmap_writes=0;
-    uint64_t bitmap_start=0;
+     uint64_t bitmap_start=0;
+     unsigned loading_loop=0,loading_rows=0,loading_writes=0;
+     uint64_t loading_start=0;
    static void check(bool ok,const char* message) {if(!ok){std::fprintf(stderr,"chess: %s\n",message);std::exit(1);}}
    static uint8_t rd(uint16_t a){return active->read(a);}
    static void wr(uint16_t a,uint8_t v){active->write(a,v);}
@@ -67,22 +69,28 @@ struct Machine {
        check(bridge!=0,"missing bank bridge");
        // Locate the live six-strip pipeline from its instruction sequence,
        // without trusting generated table addresses or linker symbols.
-       for(unsigned p=2048;p+20<4096;++p) {
+        for(unsigned p=2048;p+48<4096;++p) {
           if(rom[p]==0x85&&rom[p+1]==0x42&&rom[p+2]==0xb9&&
              rom[p+5]==0x85&&rom[p+6]==0x5b&&rom[p+7]==0xb9&&
              rom[p+10]==0x85&&rom[p+11]==0x5c&&rom[p+12]==0xb9&&
-             rom[p+15]==0x85&&rom[p+16]==0x5b) {
-             check(!splash_loop,"ambiguous bitmap pipeline");splash_loop=0x1000+p-2048+2;
+              rom[p+15]==0x85&&rom[p+16]==0x5b&&rom[p+44]==0xc0) {
+              if(rom[p+45]==96){check(!splash_loop,"ambiguous bitmap pipeline");splash_loop=0x1000+p-2048+2;}
+              if(rom[p+45]==101){check(!loading_loop,"ambiguous loading pipeline");loading_loop=0x1000+p-2048+2;}
           }
        }
-       check(splash_loop!=0,"missing six-strip bitmap pipeline");
+        check(splash_loop!=0,"missing six-strip bitmap pipeline");
+        check(loading_loop!=0,"missing loading caption pipeline");
       mos6502 cpu(rd,wr,tick);cpu.Reset();uint64_t cycles=0;
        for(unsigned n=0;n<12000000&&boards<7;++n) {
            unsigned pc=cpu.GetPC()&8191;
            if(!ram_on&&bank==1&&pc==splash_loop) {
               if(bitmap_rows%96)check(clock-bitmap_start==76,"bitmap row period");
-              bitmap_start=clock;++bitmap_rows;
-           }
+               bitmap_start=clock;++bitmap_rows;
+            }
+            if(!ram_on&&bank==1&&pc==loading_loop) {
+               if(loading_rows%5)check(clock-loading_start==76,"loading row period");
+               loading_start=clock;++loading_rows;
+            }
           if(ram_on&&(pc==0x1000||(drawing&&pc==0x1004&&ram_bank!=ranks-1))) {
              if(!drawing){drawing=true;ranks=0;color_writes=0;resets=0;field_rows=0;board_start=clock;}
              check(ram_bank==ranks,"rank bank order");
@@ -102,8 +110,13 @@ struct Machine {
                 auto c=clock-bitmap_start;
                 check(w.first==27?(c==7||c==21||c==47||c==53):(c==14||c==44||c==50),
                    "six-strip graphics pipeline timing");
-                ++bitmap_writes;
-             }
+                 ++bitmap_writes;
+              }
+              if(loading_rows&&!drawing&&clock-loading_start<76&&(w.first==27||w.first==28)) {
+                 auto c=clock-loading_start;
+                 check(w.first==27?(c==7||c==21||c==47||c==53):(c==14||c==44||c==50),
+                    "loading graphics pipeline timing");++loading_writes;
+              }
             if(drawing&&(w.first==6||w.first==7)) {
                auto t=clock-board_start;auto line=(t-1)/76;auto c=t%76;
                auto player=w.first-6;
@@ -161,7 +174,9 @@ struct Machine {
        check(frames>=8&&boards==7,"frame deadline / rendered boards");
        check(frames-boards>=60,"missing synchronized startup");
        check(bitmap_rows>=96*60&&bitmap_rows%96==0&&bitmap_writes==bitmap_rows*7,
-          "bitmap row / latch-write count");
+           "bitmap row / latch-write count");
+        check(loading_rows==bitmap_rows/96*5&&loading_writes==loading_rows*7,
+           "loading row / latch-write count");
       std::printf("chess CPU ok\n");
    }
 };

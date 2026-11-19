@@ -55,7 +55,11 @@ on a synchronized splash while the RAM programs are prepared.
 The pause is initialization work, not an intentional delay. The supplied
 `splash.png` appears immediately as an unscaled **48×96** white bitmap at
 **x=56**, with a blue progress bar underneath. `make_splash.pl` converts the
-monochrome PNG into six page-safe 96-byte strips in `splash.c26`.
+monochrome PNG into six page-safe 101-byte strips in `splash.c26`: 96 artwork
+rows plus five caption rows. A quiet white **29×5 LOADING** caption is centered
+at **x=65, y=180**, below the bar at y=169–176. Its N is five pixels wide with
+a proper diagonal; the other characters are three pixels wide. The caption
+shares the existing 48-pixel player arrangement and leaves `splash.png` intact.
 P0 and P1 both use **NUSIZ=3** (three close copies) and VDEL, interleaving
 their copies into six adjacent eight-pixel columns, like a six-digit score.
 All 96 rows appear in every frame; no louvres or frame flicker are used.
@@ -64,7 +68,7 @@ kernel itself uses no motion strobes. This does not change the RESP-only
 board kernel.
 
 Each completed half-rank advances the bar; the board replaces the splash
-automatically after about eight seconds on NTSC. There is no extra hold time.
+automatically once initialization finishes. There is no extra hold time.
 The taller bitmap leaves less time per frame for background initialization
 than the earlier text-only splash.
 
@@ -119,7 +123,7 @@ lines so the 192-line board retains a 262-line frame.
 Only initialization writes cartridge RAM. The board is fixed until reset;
 there is no frame-alternating sprite display or flicker workaround.
 Sixteen RAM banks consume 16K of cartridge RAM; the cartridge's physical ROM
-contains four 2K banks. RIOT usage is 91 bytes including stack allowance,
+contains four 2K banks. RIOT usage is 92 bytes including stack allowance,
 leaving 37 bytes free.
 
 ## Verification

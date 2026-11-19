@@ -58,14 +58,19 @@ The nine-cycle RAM bridge also clears PF0 before the next half-rank. A special
 eleven-cycle bridge restores selector bit 4 when entering RAM bank 17, after
 the visible edge-mask store; both bridges keep the same line and RESP timing.
 
-This version uses eighteen executable 1K RAM banks, 8K ROM and 93 RIOT bytes
+This version uses eighteen executable 1K RAM banks, 8K ROM and 94 RIOT bytes
 including stack allowance. The first dark rank occupies RAM banks 16/17;
 remaining half-ranks occupy 0–15, avoiding bank-selector bit 4 leaking into
 visible PF0 edge masks. Initialization retains the splash and reserves larger
 timer budgets for compound patches. Independent CPU and full-pixel checks
 cover all board/footer banks, exact palettes, the plain margin, complete
 artwork, edge patterns, consecutive frames and native 262-line timing.
-Production and the earlier experiments below remain unchanged.
+Production board rendering and the earlier board experiments below remain unchanged.
+
+The shared splash adds a quiet white 29×5 `LOADING` caption below its progress
+bar, centered within the same 48-pixel sprite area. The N is five pixels wide
+for readability. It uses five appended rows in the existing sprite strips,
+leaves the supplied PNG unchanged, and preserves native 262-line frames.
 
 ### Inherited-label checkerboard renderer
 
@@ -118,7 +123,7 @@ blank top margin. All remaining lines reuse the playfield without writes.
 The startup patcher reserves a larger timer budget for these double patches.
 
 ROM remains 8K, with sixteen 1K executable RAM banks, 661-byte half-rank
-programs and 91 RIOT bytes including the stack allowance (89 in stripe mode).
+programs and 92 RIOT bytes including the stack allowance (90 in stripe mode).
 The bitmap splash
 and incremental initialization are retained. Independent CPU checks compile
 with `-Werror` and verify palette selection, all relevant strobes, bank
