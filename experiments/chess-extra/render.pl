@@ -128,6 +128,12 @@ if($style){
  my@numbers;for my$i(0..7){push@numbers,(map{hex($_)<<3}@digits[$i*7..$i*7+6]),0;}
  my$n='bank2 const uint8_t extra_numbers[64] := {'.join(',',@numbers).'};';
  $s=~s/(bank2 const uint8_t pieces)/$n\n$1/ or die'style numbers';
+ # Keep the existing coordinate patch slots, but give them standard chess
+ # coordinates: ranks 8..1 down the left and files A..H along the footer.
+ my@ranks=map{my$i=$_;@numbers[$i*8..$i*8+7]}reverse 0..7;
+ my@files=map{map{hex$_}@$_}reverse@letters;
+ $s=~s/(extra_letters\[64\] := \{).*?(\};)/$1.join(',',@ranks).$2/se or die'rank coordinates';
+ $s=~s/(extra_numbers\[64\] := \{).*?(\};)/$1.join(',',@files).$2/se or die'file coordinates';
  $s=~s/if \(slot == 8\) \{ value := 0;if \(source < 8\) \{ value := extra_letters\[startup_rank_base\[rank\] \+ source\]; \} \} else \{ value := pieces\[startup_glyph_base\[kind\] \+ source\]; \}/if (rank >= 16) { value := 0;if (slot < 8 \&\& source < 8) { value := extra_numbers[slot * 8 + source]; } } else { if (slot == 8) { value := 0;if (source < 8) { value := extra_letters[startup_rank_base[rank] + source]; } } else { value := pieces[startup_glyph_base[kind] + source]; } }/ or die'style footer glyphs';
  $s=~s/(value := 0x4d \+ cell;)/if (rank >= 16) { value := 0;operand -= 2;write_operand();operand += 2; }$1/ or die'style footer fields';
  $s=~s/if \(kind == CURSOR_SQUARE\) \{\n\s*\/\/ At square 27.*?value := 0x85;/if (rank >= 16 || kind == CURSOR_SQUARE) { value := 0x84;/s or die'style cursor color';

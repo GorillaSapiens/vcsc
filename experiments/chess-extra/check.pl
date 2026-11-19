@@ -56,11 +56,21 @@ if($style){
  for my$i(0..7){
   my($letters,$digits)=(0,0);
   for my$row(0..7){my$l=$font[$i*8+$row];my$n=$numbers[$i*8+$row];
-   !($l&0xc3)&&!($n&0xc7) or die'coordinate glyph outside centered bounds';
+    !($l&0xc7)&&!($n&0xc3) or die'coordinate glyph outside centered bounds';
    $letters|=$l;$digits|=$n;
   }
-  ($letters&0x24)==0x24&&($digits&0x28)==0x28 or die'coordinate glyph width / centering';
- }
+   ($letters&0x28)==0x28&&($digits&0x24)==0x24 or die'coordinate glyph width / centering';
+  }
+ my@ranks=map{hex$_}qw(10 28 28 10 28 28 10 00 38 08 08 10 10 20 20 00
+  18 20 20 30 28 28 10 00 38 20 20 30 08 08 30 00
+  08 18 28 28 38 08 08 00 30 08 08 10 08 08 30 00
+  30 08 08 10 20 20 38 00 10 30 10 10 10 10 38 00);
+ my@files=map{hex$_}qw(18 24 24 3c 24 24 24 00 38 24 24 38 24 24 38 00
+  18 24 20 20 20 24 18 00 38 24 24 24 24 24 38 00
+  3c 20 20 38 20 20 3c 00 3c 20 20 38 20 20 20 00
+  18 24 20 2c 24 24 18 00 24 24 24 3c 24 24 24 00);
+ join(',',@font)eq join(',',@ranks) or die'rank labels must read 8..1';
+ join(',',@numbers)eq join(',',@files) or die'file labels must read A..H';
 }
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/".($inherited?'inherited_cpu.cpp':'cpu.cpp'),"$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
@@ -106,5 +116,5 @@ for my$frame(1001,1002){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.pn
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
 while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=1003){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;}}
 close$f;$checked==1002 or die'missing frames';unlink($raw[0])or die$!;
-print($checker?'inherited checkerboard + H..A':$inherited?'inherited static-reference board + H..A':'extra board + H..A');
-print($short?' + 1..8':'');print" pixels, stable frames, startup/board timing: ok\n";
+print($style?'inherited checkerboard + 8..1 + A..H':$checker?'inherited checkerboard + H..A':$inherited?'inherited static-reference board + H..A':'extra board + H..A');
+print($short&&!$style?' + 1..8':'');print" pixels, stable frames, startup/board timing: ok\n";

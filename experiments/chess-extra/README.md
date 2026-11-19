@@ -21,8 +21,8 @@ STYLE=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-sty
 stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-styled/chess.bin
 ```
 
-This latest separate experiment has a plain background under the Tanks-red H–A
-labels and red 1–8 footer, black/white pieces ($00/$0E), and a red X at
+This latest separate experiment has a plain background under the Tanks-red 8–1
+rank labels and red A–H file footer, black/white pieces ($00/$0E), and a red X at
 square 27. Four-column letters have two blank bits on either side; three-column
 numbers are centered within half a pixel. The supplied piece artwork remains
 intact. Ranks use 20 scanlines so the numeric footer fits below the board.
@@ -38,8 +38,8 @@ calibration affect displayed RGB.
 Hardware sprite origins are unchanged: **27,45,60,75,91,109,124,139**. While
 patching graphics operands into executable RAM, bitmap rows shift right for
 files 1/4/5/8, left for files 2/6, and stay unchanged for files 3/7. Both
-pieces and footer numbers therefore align to ideal eight-bit slot origins
-**28,44,60,76,92,108,124,140**. Letters shift left from hardware origin 13 to
+pieces and footer letters therefore align to ideal eight-bit slot origins
+**28,44,60,76,92,108,124,140**. Rank numbers shift left from hardware origin 13 to
 ideal origin **12**. Source artwork stays centered in eight bits; its blank
 edge bits allow these shifts without loss. The X uses a six-pixel-wide,
 nine-row silhouette so it can shift safely too. Eight-bit-wide edge-test
