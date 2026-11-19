@@ -14,6 +14,44 @@ the production rendering expectations are not relaxed.
 
 ## Run
 
+### Styled board with plain coordinate margins
+
+```sh
+STYLE=1 CHECK=1 perl experiments/chess-extra/render.pl . /tmp/opencode/chess-styled
+stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-styled/chess.bin
+```
+
+This latest separate experiment has a plain background under the cyan H–A
+labels and cyan 1–8 footer, black/white pieces ($00/$0E), and a cyan X at
+square 27. Four-column letters have two blank bits on either side; three-column
+numbers are centered within half a pixel. The supplied piece artwork remains
+intact. Ranks use 20 scanlines so the numeric footer fits below the board.
+
+Requested RGB colors `#4b7337` (PF) and `#EBE1C3` (BK) are mapped to the nearest
+available NTSC reference palette entries, $D4 and $0C respectively; the Atari
+cannot display the exact RGB values. Cyan uses $AE. Emulator palette and
+display calibration affect the displayed RGB values.
+
+Board sprite origins are unchanged: **27,45,60,75,91,109,124,139**. The label
+origin is **13**. There is no drawing-time HMOVE, hence no black HMOVE bar
+against the pale background. The RESP schedule remains unchanged. NUSIZ0
+switches at even cycle 56 / odd cycle 41; label graphics still preload at 73.
+
+The plain margin uses PF0=0 on the left and PF1=$3C/$03. An eight-pixel ball
+at x=136 supplies the missing reflected PF1 edge on alternate ranks, while
+PF0 is restored before x=144. PF2 keeps its original $3C/$C3 checker pattern.
+The ball is positioned and fine-adjusted during blanking, not while drawing.
+The nine-cycle RAM bridge also clears PF0 before the next half-rank.
+
+This version uses eighteen executable 1K RAM banks, 8K ROM and 93 RIOT bytes
+including stack allowance. The first light rank occupies RAM banks 16/17;
+remaining half-ranks occupy 0–15, avoiding bank-selector bit 4 leaking into
+visible PF0 edge masks. Initialization retains the splash and reserves larger
+timer budgets for compound patches. Independent CPU and full-pixel checks
+cover all board/footer banks, exact palettes, the plain margin, complete
+artwork, edge patterns, consecutive frames and native 262-line timing.
+Production and the earlier experiments below remain unchanged.
+
 ### Inherited-label checkerboard renderer
 
 ```sh

@@ -8,8 +8,11 @@ use strict;use warnings;use Cwd qw(abs_path);use File::Path qw(make_path);
 my($repo,$tmp)=@ARGV;$repo=abs_path($repo);make_path($tmp);$tmp=abs_path($tmp);
 for my$case(['tall',0,0,undef],['short',1,0,undef],['mixed-low-edges',1,1,'81'],['mixed-high-alternating',1,2,'aa'],
  ['inherited-start',0,0,undef,1],['inherited-low-art',0,1,undef,1],['inherited-high-art',0,2,undef,1],
- ['inherited-low-edges',0,1,'81',1],['inherited-high-alternating',0,2,'aa',1],['inherited-stripes',0,0,undef,1,1]) {
- my($name,$short,$mixed,$pattern,$inherited,$stripes)=@$case;
+ ['inherited-low-edges',0,1,'81',1],['inherited-high-alternating',0,2,'aa',1],['inherited-stripes',0,0,undef,1,1],
+ ['style-start',0,0,undef,1,0,1],['style-low-art',0,1,undef,1,0,1],['style-high-art',0,2,undef,1,0,1],
+ ['style-low-edges',0,1,'81',1,0,1],['style-high-alternating',0,2,'aa',1,0,1]) {
+ my($name,$short,$mixed,$pattern,$inherited,$stripes,$style)=@$case;
+ local$ENV{STYLE}=$style||0;
  local$ENV{INHERITED}=$inherited||0;
  local$ENV{STRIPES}=$stripes||0;
  local$ENV{SHORT}=$short;local$ENV{MIXED}=$mixed;local$ENV{CHECK}=1;

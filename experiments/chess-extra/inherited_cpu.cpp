@@ -2,50 +2,62 @@
 #define VCSC_CHESS_MACHINE_ONLY
 #include "../../test/vcs_chess.cpp"
 struct InheritedMachine : Machine {
-   void verify(const char* path,unsigned mixed,bool checker) {
+   void verify(const char* path,unsigned mixed,bool checker,bool style) {
       active=this;std::ifstream f(path,std::ios::binary);
       f.read(reinterpret_cast<char*>(rom.data()),rom.size());check(f.gcount()==8192,"inherited ROM size");
-      for(unsigned p=6144;p+5<=rom.size();++p)if(rom[p]==0x85&&rom[p+1]==0x3e&&rom[p+2]==0x4c&&rom[p+3]==4&&rom[p+4]==0x10){check(!bridge,"ambiguous inherited bridge");bridge=0x1800+p-6144;}
+       for(unsigned p=6144;p+7<=rom.size();++p)if(rom[p]==0x85&&rom[p+1]==0x3e&&(style?(rom[p+2]==0x86&&rom[p+3]==0x4d&&rom[p+4]==0x4c&&rom[p+5]==6&&rom[p+6]==0x10):(rom[p+2]==0x4c&&rom[p+3]==4&&rom[p+4]==0x10))){check(!bridge,"ambiguous inherited bridge");bridge=0x1800+p-6144;}
       check(bridge!=0,"missing inherited bridge");
       unsigned moves=0,modes=0,glyphs=0,hmp0=0,hmp1=0;
+      unsigned half=style?10:12,banks=style?18:16;
       mos6502 cpu(rd,wr,tick);cpu.Reset();uint64_t cycles=0;
       for(unsigned n=0;n<14000000&&boards<7;++n){
          unsigned pc=cpu.GetPC()&8191;
-         if(ram_on&&(pc==0x1000||(drawing&&pc==0x1004&&ram_bank!=ranks-1))){
+          if(ram_on&&(pc==0x1000||(drawing&&pc==(style?0x1006:0x1004)&&ram_bank!=(style?(ranks+15)%18:ranks-1)))){
             if(!drawing){drawing=true;ranks=0;color_writes=0;resets=0;moves=0;modes=0;glyphs=0;field_rows=0;board_start=clock;
                check(hmp0==0x10&&hmp1==0,"inherited motion preload");}
-            check(ram_bank==ranks,"inherited bank order");
-            check(clock-board_start==ranks*12*76+(ranks?6:0),"inherited bank bridge phase");++ranks;
+             check(ram_bank==(style?(ranks+16)%18:ranks),"inherited bank order");
+             check(clock-board_start==ranks*half*76+(ranks?(style?9:6):0),"inherited bank bridge phase");++ranks;
          }
-         if(drawing&&pc>=0x1800&&pc!=bridge&&pc!=bridge+2){
-            check(ranks==16&&clock-board_start==192*76,"inherited drawing budget");
-            check(color_writes==864&&resets==768&&moves==96&&modes==192&&glyphs==(checker?840u:864u)&&field_rows==(checker?24u:0u),"inherited strobe counts");drawing=false;++boards;
+          if(drawing&&pc>=0x1800&&pc!=bridge&&pc!=bridge+2&&(!style||pc!=bridge+4)){
+            check(ranks==banks&&clock-board_start==banks*half*76,"inherited drawing budget");
+            check(color_writes==banks*half/2*9&&resets==banks*half*4&&moves==(style?0:banks*half/2)&&modes==banks*half&&glyphs==banks*half/2*9-(checker?banks/2*3:0)&&field_rows==(checker?banks/2*3:0),"inherited strobe counts");drawing=false;++boards;
          }
          writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);clock+=cycles-before;
          for(auto w:writes){
             if(drawing){
                auto t=clock-board_start;auto line=(t-1)/76;auto c=t%76;bool odd=line%2;
                if(w.first==6||w.first==7){
-                  if(odd&&c==16){check(w.first==6&&w.second==0xc3,"inherited green label");}
+                  if(odd&&c==16){check(w.first==6&&w.second==(style?0xae:0xc3),"inherited label color");}
                   else{
                      unsigned file=0;
-                     if(!odd){check(c==14||c==22||c==38||c==49,"inherited even colors");file=c==14?0:c==22?2:c==38?4:6;}
-                     else{check(c==11||c==28||c==54||c==65,"inherited odd colors");file=c==11?3:c==28?1:c==54?5:7;}
+                      if(!odd){check(c==(style?17u:14u)||c==(style?25u:22u)||c==38||c==49,"inherited even colors");file=c==(style?17u:14u)?0:c==(style?25u:22u)?2:c==38?4:6;}
+                     else{check(c==11||c==(style?29u:28u)||c==54||c==65,"inherited odd colors");file=c==11?3:c==(style?29u:28u)?1:c==54?5:7;}
                      check(w.first==((file%4)<2?6u:7u),"inherited palette register");
-                     unsigned row=unsigned(line/24);bool blue=row>=6;
+                     unsigned row=unsigned(line/(2*half));bool blue=row>=6;
                      if(mixed)blue=(((row+(mixed==2?8:0))>>(file/2))&1)^(file%2);
-                     check(w.second==(blue?0x88:0x46),"inherited independent side colors");
+                     unsigned expected=style?(row>=8||row*8+file==27?0xae:blue?0x0e:0):(blue?0x88:0x46);
+                     if(style&&line==160)expected=0x0e; // All footer lead-in glyphs are blank.
+                     if(w.second!=expected)std::fprintf(stderr,"palette line %llu cycle %llu file %u got %02x expected %02x\n",static_cast<unsigned long long>(line),static_cast<unsigned long long>(c),file,w.second,expected);
+                     check(w.second==expected,"inherited independent side colors");
                   }++color_writes;
                }
                if(w.first==16||w.first==17){check(w.first==16?(odd?(c==36||c==62):(c==30||c==68)):(odd?(c==24||c==46||c==73):c==41),"inherited RESP schedule");++resets;}
-               if(w.first==4){check(c==(odd?39u:65u)&&w.second==(odd?4:6),"inherited NUSIZ schedule");++modes;}
+                if(w.first==4){check(c==(odd?(style?41u:39u):(style?56u:65u))&&w.second==(odd?4:6),"inherited NUSIZ schedule");++modes;}
                if(w.first==42){check(odd&&c==3,"inherited early HMOVE");++moves;}
-               if(w.first==27){check(odd?(c==31||c==51):(c==11||c==35||c==73),"inherited GRP0 timing");++glyphs;}
-               if(w.first==28){check(odd?(c==8||c==59):(c==19||c==46),"inherited GRP1 timing");++glyphs;}
-               if(w.first==13||w.first==14||w.first==15){
-                  check(checker&&line%24==0,"inherited checker rank boundary");
-                  check(c==(w.first==13?11u:w.first==14?19u:35u),"inherited checker write deadline");
-                  bool dark=(line/24)%2;check(w.second==(w.first==13?(dark?0xc0:0):(dark?0xc3:0x3c)),"inherited checker masks");++field_rows;
+                if(w.first==27){check(odd?(c==(style?32u:31u)||c==51):(c==(style?14u:11u)||c==35||c==73),"inherited GRP0 timing");++glyphs;}
+                if(w.first==28){check(odd?(c==8||c==59):(c==(style?22u:19u)||c==46),"inherited GRP1 timing");++glyphs;}
+                if(style&&w.first==13){
+                   bool dark=line<160&&(line/20)%2;
+                   check(c==(odd?3u:9u)||(!odd&&c==6)||c==(odd?70u:61u),"plain margin PF0 timing");
+                   check((w.second&0xf0)==(c<=9?0:dark?0xc0:0),"plain margin PF0 mask");
+                }else if(w.first==13||w.first==14||w.first==15||(style&&w.first==31)){
+                  check(checker&&line%(2*half)==0,"inherited checker rank boundary");
+                   check(c==(w.first==13||w.first==31?(style?14u:11u):w.first==14?(style?22u:19u):35u),"inherited checker write deadline");
+                  bool dark=(line/(2*half))%2;unsigned expected=w.first==13?(dark?0xc0:0):(dark?0xc3:0x3c);
+                   if(style&&line>=160)expected=0;
+                   else if(style&&w.first==31)expected=dark?2:0;
+                   else if(style&&w.first==14&&dark)expected=3;
+                  check(w.second==expected,"inherited checker masks");++field_rows;
                }
             }
             if(w.first==2)clock+=(76-clock%76)%76;
@@ -60,4 +72,4 @@ struct InheritedMachine : Machine {
       std::puts("inherited CPU ok");
    }
 };
-int main(int argc,char**argv){if(argc!=4)return 2;InheritedMachine m;m.verify(argv[1],unsigned(std::atoi(argv[2])),std::atoi(argv[3])!=0);}
+int main(int argc,char**argv){if(argc<4||argc>5)return 2;InheritedMachine m;m.verify(argv[1],unsigned(std::atoi(argv[2])),std::atoi(argv[3])!=0,argc==5&&std::atoi(argv[4])!=0);}

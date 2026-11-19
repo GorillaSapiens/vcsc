@@ -5,7 +5,9 @@ my($repo,$tmp)=@ARGV;defined$tmp or die"usage: $0 REPO NEW_OUTPUT_DIRECTORY\n";
 $repo=abs_path($repo);!-e$tmp or die'output directory exists';make_path($tmp);$tmp=abs_path($tmp);
 sub load{open my$f,'<',shift or die$!;local$/;return<$f>}
 sub save{my($p,$s)=@_;open my$f,'>',$p or die$!;print{$f}$s;close$f or die$!}
-my$inherited=$ENV{INHERITED}?1:0;
+my$style=$ENV{STYLE}?1:0;
+my$inherited=$ENV{INHERITED}||$style?1:0;
+$style&&$ENV{STRIPES} and die'STYLE requires the checkerboard; omit STRIPES';
 $inherited&&$ENV{SHORT} and die'INHERITED currently uses 24-line ranks; omit SHORT';
 my$generator=$inherited?'make_inherited_kernel.pl':'make_kernel.pl';
 system($^X,"$repo/experiments/chess-extra/$generator","$tmp/kernel.c26")==0 or die'kernel';
@@ -33,12 +35,13 @@ $s=~s/(write_operand\(\);cell\+\+;)/if (!cell) { value += 8; }$1/ or die'absolut
   $s=~s/if \(!\(rank & 1\) && !cell\)/if (0)/ or die'no PF2 glyph substitution';
  }
  # The second odd-line color store is absolute (STX/STY absolute, +$08).
- $s=~s/(write_operand\(\);cell\+\+;)/if ((cell \& 7) == 5) { value += 8; }$1/ or die'absolute inherited color';
+ if(!$style){$s=~s/(write_operand\(\);cell\+\+;)/if ((cell \& 7) == 5) { value += 8; }$1/ or die'absolute inherited color';}
  if(!$checker){$s=~s/(bank3 void prepare_board\(void\) \{.*?)(PF0 := 0;PF1 := 0;PF2 := 0;)/${1}PF0 := 0x30;PF1 := 0x3c;PF2 := 0x3c;/s or die'static reference';}
  $s=~s/HMCLR := \$A;/HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;/ or die'early motion';
 }
-$s=~s/CURSOR_SQUARE :=27/CURSOR_SQUARE :=255/ or die'cursor';
-$s=~s/if \(kind == CURSOR_SQUARE\) \{ kind := 7; \}/if (slot == 8) { kind := 0; }/ or die'label slot';
+if(!$style){$s=~s/CURSOR_SQUARE :=27/CURSOR_SQUARE :=255/ or die'cursor';}
+if($style){$s=~s/if \(kind == CURSOR_SQUARE\) \{ kind := 7; \}\s*else \{ read_board\(\);kind &= 7; \}/if (slot == 8 || rank >= 16) { kind := 0; } else { if (kind == CURSOR_SQUARE) { kind := 7; } else { read_board();kind \&= 7; } }/ or die'style label slot';}
+else{$s=~s/if \(kind == CURSOR_SQUARE\) \{ kind := 7; \}/if (slot == 8) { kind := 0; }/ or die'label slot';}
 $s=~s/value := pieces\[startup_glyph_base\[kind\] \+ source\];/if (slot == 8) { value := extra_letters[startup_rank_base[rank] + source]; } else { value := pieces[startup_glyph_base[kind] + source]; }/ or die'label glyph';
 my@letters=(
  [qw(90 90 90 f0 90 90 90 00)], # H
@@ -50,6 +53,7 @@ my@letters=(
  [qw(e0 90 90 e0 90 90 e0 00)], # B
  [qw(60 90 90 f0 90 90 90 00)], # A
 );
+if($style){@letters=map{[map{sprintf('%02x',hex($_)>>2)}@$_]}@letters;}
 my$font='bank2 const uint8_t extra_letters[64] := {'.join(',',map{map{hex$_}@$_}@letters)."};\n";
 $s=~s/(bank2 const uint8_t pieces)/$font$1/ or die'font insertion';
 my$piece_rows=$inherited?9:8;
@@ -92,6 +96,52 @@ if(defined$ENV{PATTERN}) {
  my@art=((0)x$piece_rows,(hex($ENV{PATTERN}))x(6*$piece_rows),(0)x$piece_rows);
  my$init='bank2 const uint8_t pieces['.(8*$piece_rows).'] := {'.join(',',@art).'};';
  $s=~s/bank2 const uint8_t pieces\[\d+\] := \{.*?\};/$init/s or die'edge-pattern fixture';
+}
+if($style){
+ $s="// INHERITED_STYLE\n".$s;
+ $s=~s/if \(!cell\) \{ value := 0;if \(rank & 2\) \{ value := 0xc0; \} \}/if (!cell) { value := 0;if (rank \& 2) { value := 2; } } else { if (cell == 1 \&\& (rank \& 2)) { value := 3; } }/ or die'plain margin masks';
+ $s=~s/value := 0x4d \+ cell;write_operand\(\);/value := 0x4d + cell;if (!cell) { value := 0x5f; }write_operand();/ or die'edge ball enable';
+ $s=~s/BACKGROUND_COLOR :=0x00, SQUARE_COLOR :=0x08/BACKGROUND_COLOR :=0x0c, SQUARE_COLOR :=0xd4/ or die'style palette';
+ $s=~s/piece_colors\[2\] := \{CHESS_RED, CHESS_BLUE\}/piece_colors[2] := {0x00, 0x0e}/ or die'black white';
+ $s=~s/asm ldx #\$46;/asm ldx #\$00;/g;$s=~s/asm ldy #\$88;/asm ldy #\$0e;/g;
+ $s=~s/SQUARE_SCANLINES :=24/SQUARE_SCANLINES :=20/ or die'style height';
+ $s=~s/stretch_row\[12\] := \{9,9,0,1,2,3,4,5,6,7,8,9\}/stretch_row[10] := {9,0,1,2,3,4,5,6,7,8}/ or die'style even rows';
+ $s=~s/odd_stretch_row\[12\] := \{9,0,1,2,3,4,5,6,7,8,9,9\}/odd_stretch_row[10] := {0,1,2,3,4,5,6,7,8,9}/ or die'style odd rows';
+ my$footer_rows='bank2 const uint8_t footer_even[10] := {9,9,0,1,2,3,4,5,6,9};bank2 const uint8_t footer_odd[10] := {9,0,1,2,3,4,5,6,9,9};';
+ $s=~s/(bank2 const uint8_t stretch_row)/$footer_rows\n$1/ or die'footer row tables';
+ $s=~s/if \(slot < 8 && \(slot & 1\)\) \{ source := odd_stretch_row\[source\]; \} else \{ source := stretch_row\[source\]; \}/if (rank >= 16) { if (slot \& 1) { source := footer_odd[source]; } else { source := footer_even[source]; } } else { if (slot < 8 \&\& (slot \& 1)) { source := odd_stretch_row[source]; } else { source := stretch_row[source]; } }/ or die'footer centering';
+ $s=~s/source \+= 6/source += 5/ or die'style half';
+ $s=~s/rank < 16/rank < 18/g;$s=~s/rank == 15/rank == 17/g;
+ $s=~s/\(rank \+ 1\) & 15/(rank + 1) \& 31/ or die'style bank mask';
+ # Put the two high-numbered RAM banks on a light rank, where the PF0
+ # store can use X=0 instead of leaking bank bit 4 onto the right border.
+ $s=~s/bank3 void select_rank\(void\) \{ asm lda.z rank; asm sta \$3e; \}/bank3 void select_rank(void) { asm lda.z rank;asm cmp #2;asm bcc.same \@high_rank;asm sec;asm sbc #2;asm jmp \@rank_ready;asm \@high_rank:;asm clc;asm adc #16;asm \@rank_ready:;asm sta \$3e; }/ or die'physical rank banks';
+ $s=~s/next_rank := \(rank \+ 1\) & 31;/next_rank := rank + 1;if (next_rank < 2) { next_rank += 16; } else { next_rank -= 2; }if (rank == 17) { next_rank := 0; }/ or die'physical next bank';
+ # Glyph source reads for the footer bypass board RAM entirely.
+ my@digits=(qw(2 6 2 2 2 2 7),qw(6 1 1 2 4 4 7),qw(6 1 1 2 1 1 6),qw(1 3 5 5 7 1 1),
+  qw(7 4 4 6 1 1 6),qw(3 4 4 6 5 5 2),qw(7 1 1 2 2 4 4),qw(2 5 5 2 5 5 2));
+ my@numbers;for my$i(0..7){push@numbers,(map{hex($_)<<3}@digits[$i*7..$i*7+6]),0;}
+ my$n='bank2 const uint8_t extra_numbers[64] := {'.join(',',@numbers).'};';
+ $s=~s/(bank2 const uint8_t pieces)/$n\n$1/ or die'style numbers';
+ $s=~s/if \(slot == 8\) \{ value := 0;if \(source < 8\) \{ value := extra_letters\[startup_rank_base\[rank\] \+ source\]; \} \} else \{ value := pieces\[startup_glyph_base\[kind\] \+ source\]; \}/if (rank >= 16) { value := 0;if (slot < 8 \&\& source < 8) { value := extra_numbers[slot * 8 + source]; } } else { if (slot == 8) { value := 0;if (source < 8) { value := extra_letters[startup_rank_base[rank] + source]; } } else { value := pieces[startup_glyph_base[kind] + source]; } }/ or die'style footer glyphs';
+ $s=~s/(value := 0x4d \+ cell;)/if (rank >= 16) { value := 0;operand -= 2;write_operand();operand += 2; }$1/ or die'style footer fields';
+ $s=~s/if \(kind == CURSOR_SQUARE\) \{\n\s*\/\/ At square 27.*?value := 0x85;/if (rank >= 16 || kind == CURSOR_SQUARE) { value := 0x84;/s or die'style cursor color';
+ $s=~s/(value := 0x3c;\n\s*if \(slot == 3\) \{ value := 0; \})/$1\n          if (rank == 6 || rank == 7 || rank >= 16) { operand--;value := 0xa0;write_operand();operand++;value := 0xae;write_operand();cell++;if (cell == FIELD_PATCHES) { startup_phase := 4;cell := 0; }return; }/ or die'style cyan register';
+ # The odd line's palette reload lives immediately before the first RESP1.
+ # Footer rows keep Y cyan rather than restoring white.
+ $s=~s/(bank0 void read_bank_patch)/bank0 void read_reload_patch(void) { operand := reload_operand[cell]; }\n$1/ or die'style reload helper';
+ $s=~s/(bank0 void read_bank_patch)/bank0 void read_edge_patch(void) { operand := edge_operand[cell]; }\n$1/ or die'style edge helper';
+ $s=~s/(read_bank_patch\(\);value := next_rank;)/if (rank >= 16) { read_reload_patch();value := 0xae;write_operand();select_rom(); }$1/ or die'style bank anchor';
+ $s=~s/(read_bank_patch\(\);value := next_rank;)/read_edge_patch();value := 0;if (rank < 16 \&\& (rank \& 2)) { value := 0xc0; }write_operand();select_rom();$1/ or die'edge patch';
+ $s=~s/(read_bank_patch\(\);value := next_rank;)/if (!rank) { read_bank_patch();operand++;value := 0x86;write_operand();select_rom(); }$1/ or die'first rank PF0 opcode';
+ $s=~s/if \(rank & 2\) \{ value \|= 0xc0; \}/if (rank < 16 \&\& (rank \& 2)) { value |= 0xc0; }/ or die'footer edge clear';
+ $s=~s/(initialize_raster_step\(\);)/if (rank >= 16 \&\& INTIM < 35) { return; }$1/ or die'style footer budget';
+ $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 4 \&\& INTIM < 40) { return; }$1/ or die'style bank patch budget';
+ $s=~s/INTIM > 24/INTIM > 34/ or die'style patch reserve';
+ $s=~s/CTRLPF := 1;/CTRLPF := 0x31;/ or die'wide edge ball';
+ $s=~s/(HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;)/$1\n    asm sta WSYNC;asm ldx #12;asm \@edge_delay:;asm dex;asm bne.same \@edge_delay;asm bit.z \$40;asm sta.z RESBL;HMBL := 0x10;asm sta WSYNC;asm sta HMOVE;asm sta WSYNC;HMCLR := \$A;HMP0 := 0x10;/ or die'edge ball position';
+ $s=~s/(asm sta HMCLR;\n)/$1   asm .repeat 12;asm sta WSYNC;asm .endrepeat;\n/ or die'style blank tail';
+ $s=~s/asm sta \$3e;\n\s*asm jmp \$1004;/asm sta \$3e;asm stx.z PF0;\n    asm jmp \$1006;/ or die'plain margin bank bridge';
 }
 if($ENV{SHORT}) {
  my@numbers=(
