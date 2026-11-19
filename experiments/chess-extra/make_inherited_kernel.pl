@@ -10,7 +10,7 @@ sub pad{my$t=shift;while($t-$c>=4){nop()}bit()if$t-$c==3;nop()if$t-$c==2;$c==$t 
 sub glyph{push@glyph,[scalar(@code)+1,@_];lda(0)}
 sub color{my($square,$reg,$abs)=@_;push@color,[scalar(@code),$square];emit($abs?0x8e:0x86,0x40+$reg);emit(0)if$abs;$c+=$abs?4:3}
 for my$r(0..$rows-1){
- $c=0;bit();bit();if($style){emit(0x86,0x4d);$c+=3}
+ $c=0;bit();bit();if($style){emit(0x86,0x4d);$c+=3;nop()}
  glyph(0,$r);sta(0x1b);color(0,6);
  glyph(2,$r);sta(0x1c);color(2,7);
  pad(27);sta(0x10);

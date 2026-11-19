@@ -24,15 +24,16 @@ sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int
 my@colors=map{color($_)}(0,8,0x46,0x88,0xc3);
 my$s=load("$tmp/chess.c26");
 my$style=$s=~/INHERITED_STYLE/;
-@colors=map{color($_)}(0x0c,0xd4,0,0x0e,0xae)if$style;
+@colors=map{color($_)}(0xfa,0xd4,0,0x0e,0xae)if$style;
 my$checker=$s=~/INHERITED_CHECKER/;
 my$inherited=$checker||$s=~/INHERITED_STATIC_REFERENCE/;
-my($top)=grep{substr($rgb,($_*$w+24)*3,3)eq$colors[1]}0..$h-1;defined$top or die'board absent';
+my$top_x=$style?40:24;
+my($top)=grep{substr($rgb,($_*$w+$top_x)*3,3)eq$colors[1]}0..$h-1;defined$top or die'board absent';
 my@field_rows;
 my@background_rows=$style?grep{substr($rgb,($_*$w+159)*3,3)eq$colors[0]}0..$h-1:();
 if($inherited){
  @field_rows=grep{substr($rgb,($_*$w+100)*3,3)eq$colors[1]}0..$h-1;
- if($checker){($top)=grep{substr($rgb,($_*$w+24)*3,3)eq$colors[1]}0..$h-1;defined$top or die'inherited board absent';}
+ if($checker){($top)=grep{substr($rgb,($_*$w+$top_x)*3,3)eq$colors[1]}0..$h-1;defined$top or die'inherited board absent';}
   else{my($first)=grep{substr($rgb,($_*$w+12)*3,3)eq$colors[4]}0..$h-1;
   defined$first or die'inherited label absent';$top=$first-5;}
 }
@@ -72,6 +73,10 @@ my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0
 @stretch=(9,0,1,2,3,4,5,6,7,8)if$style;
 my$pf_bits='11000011110000111100';$pf_bits.=reverse($pf_bits);
 my$cell_height=$short?20:24;my$board_height=8*$cell_height;
+if($style){
+ substr($rgb,(($top+159)*$w+151)*3,3)eq$colors[0] or die'lower-right square must be light';
+ substr($rgb,(($top+159)*$w+24)*3,3)eq$colors[1] or die'lower-left square must be dark';
+}
 for my$y(0..$h-1){for my$x(0..159){
   my$expected=$colors[0];my$dy=$y-$top;
   $expected=color(0)if$style&&($y<$background_rows[0]||$y>$background_rows[-1]);
@@ -79,7 +84,7 @@ for my$y(0..$h-1){for my$x(0..159){
    $expected=$colors[1]if!$bar&&$y>=$field_rows[0]&&$y<=$field_rows[-1]&&substr($pf_bits,int($x/4),1)eq'1';
   }
   if($dy>=0&&$dy<$board_height){my$r=int($dy/$cell_height);my$row=$stretch[int(($dy%$cell_height)/2)];
-   if($checker&&$x>=($style?24:8)&&$x<152){my$c=int(($x-24)/16);$c=-1 if$x<24;$expected=$colors[1]if($r+$c)%2==0;}
+   if($checker&&$x>=($style?24:8)&&$x<152){my$c=int(($x-24)/16);$c=-1 if$x<24;$expected=$colors[1]if($r+$c)%2==($style?1:0);}
    if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
      if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$p=$board[$r*8+$c];my$piece_row=$row;
       if($piece_rows==9&&$c%2){my@odd_stretch=$style?(0,1,2,3,4,5,6,7,8,9):(9,0,1,2,3,4,5,6,7,8,9,9);$piece_row=$odd_stretch[int(($dy%$cell_height)/2)];}

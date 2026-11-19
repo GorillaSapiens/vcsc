@@ -27,10 +27,12 @@ square 27. Four-column letters have two blank bits on either side; three-column
 numbers are centered within half a pixel. The supplied piece artwork remains
 intact. Ranks use 20 scanlines so the numeric footer fits below the board.
 
-Requested RGB colors `#4b7337` (PF) and `#EBE1C3` (BK) are mapped to the nearest
-available NTSC reference palette entries, $D4 and $0C respectively; the Atari
-cannot display the exact RGB values. Cyan uses $AE. Emulator palette and
-display calibration affect the displayed RGB values.
+Green dark squares retain $D4 (the NTSC approximation of `#4b7337`). The
+checker phase is reversed so the **lower-right square is light**. The light
+squares and margins now use $FA, a dimmer warm ochre/beige reference shade
+(`#CDAF4A`), instead of the previous bright neutral $0C. The Atari palette
+does not offer a low-saturation beige matching the original `#EBE1C3`.
+Cyan uses $AE. Emulator palette and display calibration affect displayed RGB.
 
 Board sprite origins are unchanged: **27,45,60,75,91,109,124,139**. The label
 origin is **13**. There is no drawing-time HMOVE, hence no black HMOVE bar
@@ -41,10 +43,12 @@ The plain margin uses PF0=0 on the left and PF1=$3C/$03. An eight-pixel ball
 at x=136 supplies the missing reflected PF1 edge on alternate ranks, while
 PF0 is restored before x=144. PF2 keeps its original $3C/$C3 checker pattern.
 The ball is positioned and fine-adjusted during blanking, not while drawing.
-The nine-cycle RAM bridge also clears PF0 before the next half-rank.
+The nine-cycle RAM bridge also clears PF0 before the next half-rank. A special
+eleven-cycle bridge restores selector bit 4 when entering RAM bank 17, after
+the visible edge-mask store; both bridges keep the same line and RESP timing.
 
 This version uses eighteen executable 1K RAM banks, 8K ROM and 93 RIOT bytes
-including stack allowance. The first light rank occupies RAM banks 16/17;
+including stack allowance. The first dark rank occupies RAM banks 16/17;
 remaining half-ranks occupy 0–15, avoiding bank-selector bit 4 leaking into
 visible PF0 edge masks. Initialization retains the splash and reserves larger
 timer budgets for compound patches. Independent CPU and full-pixel checks

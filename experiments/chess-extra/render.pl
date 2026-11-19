@@ -101,7 +101,7 @@ if($style){
  $s="// INHERITED_STYLE\n".$s;
  $s=~s/if \(!cell\) \{ value := 0;if \(rank & 2\) \{ value := 0xc0; \} \}/if (!cell) { value := 0;if (rank \& 2) { value := 2; } } else { if (cell == 1 \&\& (rank \& 2)) { value := 3; } }/ or die'plain margin masks';
  $s=~s/value := 0x4d \+ cell;write_operand\(\);/value := 0x4d + cell;if (!cell) { value := 0x5f; }write_operand();/ or die'edge ball enable';
- $s=~s/BACKGROUND_COLOR :=0x00, SQUARE_COLOR :=0x08/BACKGROUND_COLOR :=0x0c, SQUARE_COLOR :=0xd4/ or die'style palette';
+ $s=~s/BACKGROUND_COLOR :=0x00, SQUARE_COLOR :=0x08/BACKGROUND_COLOR :=0xfa, SQUARE_COLOR :=0xd4/ or die'style palette';
  $s=~s/piece_colors\[2\] := \{CHESS_RED, CHESS_BLUE\}/piece_colors[2] := {0x00, 0x0e}/ or die'black white';
  $s=~s/asm ldx #\$46;/asm ldx #\$00;/g;$s=~s/asm ldy #\$88;/asm ldy #\$0e;/g;
  $s=~s/SQUARE_SCANLINES :=24/SQUARE_SCANLINES :=20/ or die'style height';
@@ -133,7 +133,7 @@ if($style){
  $s=~s/(bank0 void read_bank_patch)/bank0 void read_edge_patch(void) { operand := edge_operand[cell]; }\n$1/ or die'style edge helper';
  $s=~s/(read_bank_patch\(\);value := next_rank;)/if (rank >= 16) { read_reload_patch();value := 0xae;write_operand();select_rom(); }$1/ or die'style bank anchor';
  $s=~s/(read_bank_patch\(\);value := next_rank;)/read_edge_patch();value := 0;if (rank < 16 \&\& (rank \& 2)) { value := 0xc0; }write_operand();select_rom();$1/ or die'edge patch';
- $s=~s/(read_bank_patch\(\);value := next_rank;)/if (!rank) { read_bank_patch();operand++;value := 0x86;write_operand();select_rom(); }$1/ or die'first rank PF0 opcode';
+ $s=~s/(read_bank_patch\(\);value := next_rank;)/$1if (!rank) { value \&= 15; }/ or die'first rank bank nibble';
  $s=~s/if \(rank & 2\) \{ value \|= 0xc0; \}/if (rank < 16 \&\& (rank \& 2)) { value |= 0xc0; }/ or die'footer edge clear';
  $s=~s/(initialize_raster_step\(\);)/if (rank >= 16 \&\& INTIM < 35) { return; }$1/ or die'style footer budget';
  $s=~s/(initialize_raster_step\(\);)/if (startup_phase == 4 \&\& INTIM < 40) { return; }$1/ or die'style bank patch budget';
@@ -142,6 +142,13 @@ if($style){
  $s=~s/(HMCLR := \$A;HMP0 := 0x10;HMP1 := 0;)/$1\n    asm sta WSYNC;asm ldx #12;asm \@edge_delay:;asm dex;asm bne.same \@edge_delay;asm bit.z \$40;asm sta.z RESBL;HMBL := 0x10;asm sta WSYNC;asm sta HMOVE;asm sta WSYNC;HMCLR := \$A;HMP0 := 0x10;/ or die'edge ball position';
  $s=~s/(asm sta HMCLR;\n)/$1   asm .repeat 12;asm sta WSYNC;asm .endrepeat;\n/ or die'style blank tail';
  $s=~s/asm sta \$3e;\n\s*asm jmp \$1004;/asm sta \$3e;asm stx.z PF0;\n    asm jmp \$1006;/ or die'plain margin bank bridge';
+ # Reverse the checker phase without altering graphics/color rank indices.
+ $s=~s/\(rank & 2\)/(!(rank \& 2))/g;
+ # Bank 17's selector bit 4 must not leak into PF0 on the first dark rank.
+ # Its dedicated bridge restores that bit after the visible PF0 store.
+ $s=~s/(asm chess_bank_bridge:;)/asm chess_high_bank_bridge:;asm .export chess_high_bank_bridge;asm ora #\$10;asm sta \$3e;asm stx.z PF0;asm jmp \$1007;\n    $1/ or die'high bank bridge';
+ $s=~s/else \{ asm lda #<chess_bank_bridge; \}/else { if (!rank) { asm lda #<chess_high_bank_bridge; } else { asm lda #<chess_bank_bridge; } }/ or die'high bridge low byte';
+ $s=~s/else \{ asm lda #>chess_bank_bridge; \}/else { if (!rank) { asm lda #>chess_high_bank_bridge; } else { asm lda #>chess_bank_bridge; } }/ or die'high bridge high byte';
 }
 if($ENV{SHORT}) {
  my@numbers=(
