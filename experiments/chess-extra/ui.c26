@@ -7,12 +7,16 @@ uint8_t ui_fire;
 uint8_t ui_repeat;
 uint8_t ui_square;
 uint8_t ui_piece;
-uint8_t ui_delta;
-uint8_t ui_phase;
-uint8_t ui_row;
+uint8_t ui_white;
+uint8_t ui_red;
+uint8_t ui_colors[6];
 uint8_t ui_pixels[10];
+// The banked VSYNC prologue supplies the frame-boundary alignment stalls.
+inline void ui_end_overscan(void) {
+    vcs_ntsc_finish_deadline();WSYNC := 0;
+}
 bank3 void ui_initialize(void) {
-    ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;ui_phase := 0;
+    ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;ui_white := 14;ui_red := 70;startup_phase := 0;
 }
 
 bank3 void ui_read(void) {
@@ -27,45 +31,78 @@ bank3 void ui_write(void) {
 // Build two rows per blank interval, then write both half-rank banks in
 // fixed ROM. All ten
 // graphics operands and all ten color opcodes change in one blank interval.
+bank4 void ui_cache_begin(void) {
+    ui_square := ui_dirty & 56;if (flipped) { ui_square += 7; }
+    cell := 0;
+}
+bank4 void ui_cache_colors(void) {
+    while (1) {
+        ui_read();value := 0x86;if (ui_piece & 8) { value := 0x84; }
+        if (cell < 6) { ui_colors[cell] := value; }
+        else { if (cell == 6) { asm lda.z value;asm sta.z operand; }
+               else { asm lda.z value;asm sta.z operand + 1; } }
+        if (flipped) { ui_square--; } else { ui_square++; }cell++;
+        if (!(cell & 1)) { return; }
+    }
+}
 bank4 void ui_build(void) {
+    ui_repeat := 8;
+    if ((ui_cursor & 56) == (ui_dirty & 56)) {
+        ui_repeat := ui_cursor & 7;if (flipped) { ui_repeat := 7 - ui_repeat; }
+    }
     ui_square := ui_dirty;ui_read();
     slot := ui_square;if (flipped) { slot := 63 - slot; }
     slot &= 7;
-    write_port := (uint8_t *)ui_glyph_address[slot];ui_delta := ui_color_delta[slot];
+    write_port := (uint8_t *)ui_glyph_address[slot];
 }
 bank4 void ui_build_rows(void) {
     while (1) {
-        source := ui_row;
+        source := cell;
         if (!(slot & 1)) { source--; }
         value := 0;
-        if (source < 9) { value := ui_art[ui_art_base[ui_piece & 7] + source]; }
+        if (source < 9) { kind := ui_piece & 7;if (ui_square == ui_cursor) { kind := 7; }value := ui_art[ui_art_base[kind] + source]; }
         else {
-            if (ui_square == ui_cursor) { value := 0x7e; }
-            else { if (ui_square == ui_selected) { value := 0x24; } }
+            if (ui_square == ui_selected && ui_square != ui_cursor) { value := 0x24; }
         }
         // The first row of columns 0/2/4 initializes PF0/PF1/PF2 instead
         // of drawing blank graphics. Put their marker on the crown row.
         if (!source && !(slot & 1) && slot < 6) {
-            if (ui_square == ui_cursor) { value |= 0x42; }
-            else { if (ui_square == ui_selected) { value |= 0x24; } }
+            if (ui_square == ui_selected && ui_square != ui_cursor) { value |= 0x24; }
         }
         if ((slot & 3) == 1) { value <<= 1; }
         else { if ((slot & 3) == 0 || (slot & 3) == 3) { value >>= 1; } }
-        if (!ui_row && !(slot & 1) && slot < 6) {
+        if (!cell && !(slot & 1) && slot < 6) {
             kind := ui_square;if (flipped) { kind := 63 - kind; }
             value := 0;
             if (slot == 4) { value := 0x3c;if (!(kind & 8)) { value := 0xc3; } }
             else { if (slot == 2) { value := 0x3c;if (!(kind & 8)) { value := 3; } }
                    else { if (!(kind & 8)) { value := 2; } } }
         }
-        ui_pixels[ui_row] := value;ui_row++;
-        if (!(ui_row & 1)) { return; }
+        ui_pixels[cell] := value;cell++;
+        if (!(cell & 1)) { return; }
     }
 }
 bank4 void ui_color(void) {
-    value := 0x86;if (ui_piece & 8) { value := 0x84; }
-    // Empty-square markers are white; occupied squares retain their side.
-    if (!(ui_piece & 7)) { value := 0x84; }
+    source := 0;if (ui_colors[1] == 0x84) { source := 14; }
+    next_rank := 0;
+    if (ui_repeat == 0 || ui_repeat == 2) {
+        kind := 2 - ui_repeat;if (ui_colors[kind] == 0x84) { next_rank := 14; }
+        if (next_rank) { ui_colors[kind] := 0x84;ui_colors[ui_repeat] := 0x86; }
+        else { ui_colors[kind] := 0x86;ui_colors[ui_repeat] := 0x84; }
+    } else { if (ui_repeat == 5 || ui_repeat == 7) {
+        if (ui_repeat == 5) {
+            asm lda.z operand + 1;asm sta.z value;
+            if (value == 0x84) { next_rank := 14; }
+            asm lda #134;asm sta.z operand + 1;ui_colors[5] := 0x84;
+        } else {
+            if (ui_colors[5] == 0x84) { next_rank := 14; }
+            ui_colors[5] := 0x86;asm lda #132;asm sta.z operand + 1;
+        }
+        ui_colors[1] := 0x84;
+    } else { if (ui_repeat < 8) {
+        if (ui_repeat == 6) { asm lda #133;asm sta.z operand; }
+        else { ui_colors[ui_repeat] := 0x84;if (ui_repeat == 4) { ui_colors[4] := 0x85; } }
+    } } }
 }
 
 bank5 void ui_store(void) {
@@ -75,12 +112,13 @@ bank5 void ui_store(void) {
     asm ldx #0;
     asm @ui_half:;
     asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
-    asm ldy.z ui_delta;asm lda.z value;asm sta (write_port),y;
     asm clc;asm lda.z write_port;asm adc #UI_STRIDE;asm sta.z write_port;
     asm bcc.same @ui_no_carry;asm inc.z write_port + 1;asm @ui_no_carry:;
     asm inx;asm cpx #5;asm beq.same @ui_second;
-    asm cpx #10;asm bne.same @ui_half;asm jmp @ui_done;
+    asm cpx #10;asm bne.same @ui_half;
+    ui_palette_half();asm jmp @ui_done;
     asm @ui_second:;
+    ui_palette_half();
     // Reset the pointer by five raster-row strides for the second bank.
     asm sec;asm lda.z write_port;asm sbc #<UI_HALF_STRIDE;asm sta.z write_port;
     asm lda.z write_port + 1;asm sbc #>UI_HALF_STRIDE;asm sta.z write_port + 1;
@@ -93,20 +131,26 @@ bank5 void ui_store(void) {
 }
 
 bank3 void ui_prepare_group(void) {
-    if (!ui_phase) {
-        ui_build();ui_row := 0;
+    if (!startup_phase) {
+        ui_cache_begin();
     }
-    ui_build_rows();ui_phase++;
+    if (startup_phase < 4) {
+        ui_cache_colors();startup_phase++;
+        if (startup_phase == 4) { ui_build();cell := 0; }
+        return;
+    }
+    ui_build_rows();startup_phase++;
 }
 bank3 void ui_pump(void) {
     if (ui_dirty == 255) { return; }
-    if (ui_phase < 5) { ui_prepare_group();return; }
-    ui_color();ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;ui_phase := 0;
+    if (startup_phase < 9) { ui_prepare_group();return; }
+    ui_color();ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
+    if (ui_dirty == 255) { ui_repeat := 2; }
 }
 
 bank3 void ui_tick(void) {
     if (ui_dirty != 255) {
-        if (ui_phase < 5) { ui_prepare_group(); }
+        if (startup_phase < 9) { ui_prepare_group(); }
         return;
     }
     // Release is sampled even while direction repeat is cooling down.

@@ -3,7 +3,7 @@
 use strict;use warnings;use Cwd qw(abs_path);
 my($repo,$tmp)=@ARGV;$repo=abs_path($repo);$tmp=abs_path($tmp);
 my$flipped=$ENV{FLIPPED}?1:0;
-my$capture=$ENV{TEST_FLIP}?2000:$ENV{UI}?1200:1000;
+my$capture=$ENV{TEST_FLIP}?($ENV{UI}?3000:2000):$ENV{UI}?1800:1000;
 require "$repo/test/stella_test_lib.pl";
 sub load{open my$f,'<:raw',shift or die$!;local$/;return<$f>}
 sub run{open my$f,'-|',@_ or die$!;local$/;my$o=<$f>//'';close$f or die"@_ failed\n$o";return$o}
@@ -19,7 +19,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
   '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$flipped?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$tmp/user",
-  '--capture-frames',join(',',($ENV{TEST_UI}?(1025,1075,1095,1120):()),($ENV{TEST_FLIP}?1100:()),map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
+  '--capture-frames',join(',',($ENV{TEST_FLIP}?1100:()),map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
 my($w,$h,$rgb)=decode_rgb(sprintf("$tmp/frame_%08d.png",$capture));$w==160 or die'width';
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b));}
@@ -108,11 +108,11 @@ sub expected_pixel {
    if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
       if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$square=$r*8+$c;$square=63-$square if$style&&$view;my$p=$board[$square];my$piece_row=$row;
       if($piece_rows==9&&$c%2){my@odd_stretch=$style?(0,1,2,3,4,5,6,7,8,9):(9,0,1,2,3,4,5,6,7,8,9,9);$piece_row=$odd_stretch[int(($dy%$cell_height)/2)];}
-        my$cursor=$style&&!$ENV{UI}&&$square==27;my$kind=$cursor?7:($p&7);
+        my$cursor=$style&&$square==($ENV{UI}?$ui_cursor:27)&&!($ENV{UI}&&$suppress_marker);my$kind=$cursor?7:($p&7);
        my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;
-       if($ENV{UI}&&!$suppress_marker){my$mark=$square==$ui_cursor?0x7e:$square==$ui_selected?0x24:0;
+       if($ENV{UI}&&!$suppress_marker&&!$cursor){my$mark=$square==$ui_selected?0x24:0;
         $glyph=$mark if$piece_row==9;
-        if(!($c&1)&&$c<6){$glyph=0 if$piece_row==9;$glyph|=($square==$ui_cursor?0x42:$square==$ui_selected?0x24:0)if$piece_row==0;}
+        if(!($c&1)&&$c<6){$glyph=0 if$piece_row==9;$glyph|=$mark if$piece_row==0;}
        }
        my$ink=$ENV{UI}&&!($p&7)?3:2+(($p>>3)&1);
        $expected=$colors[$cursor?4:$ink]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
@@ -132,11 +132,12 @@ for my$y(0..$h-1){for my$x(0..159){
   my$expected=expected_pixel($x,$y,$flipped);my$actual=substr($rgb,($y*$w+$x)*3,3);$actual eq$expected or die"pixel $x,$y dy=".($y-$top)." got ".unpack('H*',$actual).' expected '.unpack('H*',$expected)."\n";
 }}
 for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'flicker';}
+my(@ui_states,$ui_stage);$ui_stage=0;
 if($ENV{TEST_UI}){
- for my$state([1025,35,255,0],[1075,51,51,0],[1095,43,51,0],[1120,43,255,1]){
-  my($frame,$cursor,$selected,$moved)=@$state;my($nw,$nh,$pixels)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));
-  $nw==$w&&$nh==$h or die'UI capture geometry';$ui_cursor=$cursor;$ui_selected=$selected;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
-  for my$y(0..$h-1){for my$x(0..159){substr($pixels,($y*$w+$x)*3,3)eq expected_pixel($x,$y,0)or die"UI move/selection pixels at frame $frame ($x,$y)";}}
+ my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
+ for my$state([35,255,0],[51,51,0],[43,51,0],[43,255,1]){
+  my($cursor,$selected,$moved)=@$state;$ui_cursor=$cursor;$ui_selected=$selected;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
+  my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,0)};}}push@ui_states,$out;
  }
 }
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
@@ -157,6 +158,7 @@ if($ENV{TEST_FLIP}){
  for my$level(0..16){my$p=$base;for my$y(111..118){for my$x(0..$level*4-1){substr($p,$y*$w+16+$x,1)=chr(0x88);substr($p,$y*$w+143-$x,1)=chr(0x88);}}push@wait_pixels,$p;}
 }
 while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=$capture+3){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;
+ if($ENV{TEST_UI}&&$ui_stage<@ui_states){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'UI raster geometry';my$p=substr($b,20,$rw*$rh);$ui_stage++ if$p eq$ui_states[$ui_stage];}
  if($ENV{TEST_FLIP}){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'view raster geometry';my$p=substr($b,20,$rw*$rh);
    if(index($p,chr(0xd4))>=0){my$view=($p eq$view_pixels[0]||($ENV{UI}&&$p eq$bare_pixels[0]))?0:($p eq$view_pixels[1]||($ENV{UI}&&$p eq$bare_pixels[1]))?1:die"partial/incorrect board during flip at frame $frame";
    if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){$last_level>=15 or die'wait progress did not approach completion';push@blank_runs,$blank;$blank=0;$last_level=-1;}}
@@ -167,6 +169,7 @@ while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$
  }
 }}
 close$f;$checked==$capture+2 or die'missing frames';unlink($raw[0])or die$!;
+$ui_stage==4 or die'missing exact red-X move/selection states' if$ENV{TEST_UI};
 if($ENV{TEST_FLIP}){
  join(',',@segments)eq join(',',$flipped,1-$flipped,$flipped)&&@blank_runs==2 or die'missing bidirectional view transitions';
  open my$v,'>',"$tmp/view_transitions.txt"or die$!;print{$v}"views: ",join(',',@segments),"\nwait-screen frames: ",join(',',@blank_runs),"\n";close$v or die$!;

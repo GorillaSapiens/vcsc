@@ -16,31 +16,36 @@ int main(int argc,char**argv) {
     auto state=[&](const char*name)->uint8_t& {Machine::check(symbols.count(name),"missing map symbol");return m.riot.at(symbols.at(name)-128);};
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;unsigned periods=0;
     bool last_refresh=false;
+    bool board_seen=false,last_board_seen=false;
     auto frames=[&](unsigned count) {
         const unsigned target=m.frames+count;unsigned instructions=0;
         while(m.frames<target) {
             if(++instructions==20000000)std::fprintf(stderr,"stalled frame=%u PC=%04x bank=%u ram=%u on=%u cursor=%u dirty=%u fire=%u\n",m.frames,cpu.GetPC(),m.bank,m.ram_bank,m.ram_on,state("ui_cursor"),state("ui_dirty"),state("ui_fire"));
             Machine::check(instructions<20000000,"UI execution stalled");
+            if((cpu.GetPC()&8191)==symbols.at("draw_board"))board_seen=true;
             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes) {
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
-                if(w.first==1&&m.frames>1000)m.drawing=!(w.second&2)&&!state("refreshing");
+                if(w.first==1)m.drawing=board_seen&&!(w.second&2)&&!state("refreshing");
                 if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
-                    if(m.frames>1000&&!state("refreshing")&&!last_refresh) {
+                    if(board_seen&&last_board_seen&&!state("refreshing")&&!last_refresh) {
                         if(m.clock-last!=264*76)std::fprintf(stderr,"frame=%u cycles=%llu cursor=%u dirty=%u fire=%u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_cursor"),state("ui_dirty"),state("ui_fire"));
-                        Machine::check(m.clock-last==264*76,"UI board frame period");++periods;
+                        Machine::check(m.clock-last==264*76,"UI board frame period");
+                        ++periods;
                     }
                     last_refresh=state("refreshing")!=0;
+                    last_board_seen=board_seen;
                     last=m.clock;++m.frames;
                 }m.sync=next;}
             }
         }
     };
     auto direction=[&](uint8_t bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);};
-    auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(10);};
-    const unsigned glyph_offsets[]={8,71,14,61,22,93,35,99};
-    const unsigned color_deltas[]={3,7,3,3,8,3,3,5};
+    auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);};
+    const unsigned glyph_offsets[]={9,72,15,62,23,96,36,102};
+    const unsigned color_deltas[]={3,8,3,3,8,3,3,5};
+    const uint8_t cursor_art[]={0x42,0x24,0x24,0x18,0,0x18,0x24,0x24,0x42};
     const uint8_t art[63]={0,0,0,0,0,0,0,0,0,
         0,0,0,0x18,0x3c,0x3c,0x18,0x3c,0x7e,
         0x5a,0x5a,0x3c,0x3c,0x3c,0x3c,0x3c,0x7e,0x7e,
@@ -55,15 +60,56 @@ int main(int argc,char**argv) {
             unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
             for(unsigned row=0;row<10;++row){
                 const unsigned source=(col&1)?row:row-1;
-                unsigned expected=source<9?art[(piece&7)*9+source]:square==state("ui_cursor")?0x7e:square==state("ui_selected")?0x24:0;
-                if(source==0&&!(col&1)&&col<6){if(square==state("ui_cursor"))expected|=0x42;else if(square==state("ui_selected"))expected|=0x24;}
+                unsigned expected=source<9?(square==state("ui_cursor")?cursor_art[source]:art[(piece&7)*9+source]):square==state("ui_selected")&&square!=state("ui_cursor")?0x24:0;
+                if(source==0&&!(col&1)&&col<6&&square==state("ui_selected")&&square!=state("ui_cursor"))expected|=0x24;
                 if(col%4==1)expected<<=1;else if(col%4==0||col%4==3)expected>>=1;
                 if(!row&&!(col&1)&&col<6)expected=col==4?((screen&8)?0x3c:0xc3):col==2?((screen&8)?0x3c:3):(screen&8)?0:2;
                 unsigned rank=screen/8*2+row/5,bank=rank<2?rank+16:rank-2;
-                unsigned offset=glyph_offsets[col]+114*(row%5);
+                unsigned offset=glyph_offsets[col]+117*(row%5);
                 if(m.ram[bank][offset]!=(expected&255))std::fprintf(stderr,"square=%u row=%u bank=%u offset=%u actual=%02x expected=%02x cursor=%u selected=%u frame=%u\n",square,row,bank,offset,m.ram[bank][offset],expected&255,state("ui_cursor"),state("ui_selected"),m.frames);
                 Machine::check(m.ram[bank][offset]==(expected&255),"patched piece/marker artwork");
-                if(expected&&(piece&7))Machine::check(m.ram[bank][offset+color_deltas[col]]==((piece&8)?0x84:0x86),"patched piece side color");
+            }
+        }
+        // Independently execute the raster's register allocation, following
+        // its real bank-entry bridges. Check the color at every piece slot.
+        unsigned a=0,x=0,y=14;
+        for(unsigned rank=0;rank<16;++rank){
+            unsigned bank=rank<2?rank+16:rank-2;
+            const auto&code=m.ram[bank];unsigned screen_row=rank/2;
+            unsigned cursor_screen=state("flipped")?63-state("ui_cursor"):state("ui_cursor");
+            unsigned mode=cursor_screen/8==screen_row?cursor_screen%8:8;
+            unsigned other=mode==5?7:5,other_square=screen_row*8+other;
+            if(state("flipped"))other_square=63-other_square;
+            bool entry_swap=(mode==5||mode==7)&&((m.riot[other_square/2]>>(4*(other_square&1)))&8);
+            std::map<unsigned,unsigned> slots;
+            for(unsigned row=0;row<5;++row)for(unsigned col=0;col<8;++col){
+                unsigned pc=glyph_offsets[col]+color_deltas[col]+row*117;
+                if(col==4&&(mode==0||mode==2||(entry_swap&&!row)))pc+=2;
+                slots[pc]=col;
+            }
+            unsigned pc=rank==0?0:rank==1?8:6;
+            while(pc<586){
+                unsigned start=pc,op=code[pc++],v=code[pc++];
+                if(op==0x4c)break;
+                if(op==0xa9)a=v;else if(op==0xa2)x=v;else if(op==0xa0)y=v;
+                else if(op==0xa6)x=m.riot[v&127];else if(op==0xa4)y=m.riot[v&127];
+                else if(op==0x24){}else if(op==0x85||op==0x86||op==0x84||op==0x8d){
+                    if(op==0x8d)++pc;
+                    if(slots.count(start)){
+                        unsigned col=slots[start],row=start/117;
+                        unsigned square=screen_row*8+col;if(state("flipped"))square=63-square;
+                        unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
+                        unsigned expected=square==state("ui_cursor")?0x46:(piece&8)?14:0;
+                        unsigned actual=(op==0x86?x:op==0x84?y:a)&254;
+                        unsigned source=(rank&1)*5+row-(!(col&1));
+                        unsigned ink=source<9?(square==state("ui_cursor")?cursor_art[source]:art[(piece&7)*9+source]):square==state("ui_selected")&&square!=state("ui_cursor")?0x24:0;
+                        if(source==0&&!(col&1)&&col<6&&square==state("ui_selected")&&square!=state("ui_cursor"))ink|=0x24;
+                        if(ink&&!(!(rank&1)&&!row&&!(col&1))){
+                            if(actual!=expected)std::fprintf(stderr,"palette rank%u row%u col%u actual%02x expected%02x\n",rank,row,col,actual,expected);
+                            Machine::check(actual==expected,"red X / independent piece colors");
+                        }
+                    }
+                }else Machine::check(false,"unrecognized UI raster opcode");
             }
         }
     };
@@ -101,15 +147,19 @@ int main(int argc,char**argv) {
     direction(16);direction(16);direction(16);direction(64);fire();
     Machine::check((m.riot[43/2]>>4)==4,"black bishop captures white pawn");
     verify();
+    // Visit every displayed file in the reversed view too, checking each
+    // palette allocation and restoration rather than just the final edge.
+    for(unsigned i=0;i<8;++i){direction(64);verify();}
+    for(unsigned i=0;i<8;++i){direction(128);verify();}
     m.console_switches=255;frames(360);verify();
     Machine::check(!state("flipped")&&!state("refreshing"),"COLOR returns white player view");
-    for(unsigned i=0;i<8;++i)direction(64);
+    for(unsigned i=0;i<8;++i){direction(64);verify();}
     Machine::check((state("ui_cursor")&7)==0,"left edge clamp");
     for(unsigned i=0;i<8;++i)direction(16);
     Machine::check(state("ui_cursor")==0,"top edge clamp");verify();
     m.joystick=127;frames(90);m.joystick=255;frames(18);
     Machine::check(state("ui_cursor")>=3&&state("ui_cursor")<=7,"held direction repeats");
-    for(unsigned i=0;i<8;++i)direction(128);
+    for(unsigned i=0;i<8;++i){direction(128);verify();}
     Machine::check(state("ui_cursor")==7,"right edge clamp");
     for(unsigned i=0;i<8;++i)direction(32);
     Machine::check(state("ui_cursor")==63,"bottom edge clamp");verify();
