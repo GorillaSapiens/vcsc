@@ -17,8 +17,8 @@ the production rendering expectations are not relaxed.
 ### Interactive manual-move UI prototype
 
 ```sh
-STYLE=1 UI=1 CHECK=1 perl experiments/chess-extra/render.pl . "$HOME/chess-ui-red-x"
-stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-ui-red-x/chess.bin"
+STYLE=1 UI=1 CHECK=1 perl experiments/chess-extra/render.pl . "$HOME/chess-ui-flash-sound"
+stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-ui-flash-sound/chess.bin"
 ```
 
 Use **left joystick** (Stella's arrow keys) to move the cursor; **Fire**
@@ -36,35 +36,48 @@ This milestone is **manual movement only**: no turn enforcement, geometric
 move legality, check, castling, en passant, promotion, or computer AI yet.
 The computer's pieces do not move by themselves.
 
-The cursor is the accepted **Tanks-red X ($46)**, replacing the displayed
-piece while it occupies that square; leaving restores the piece. A selected
-source keeps a separate dotted marker when the cursor leaves. The first graphics
-row in columns 0/2/4 actually initializes playfield masks, so those columns
-use small crown-row marks instead; live patches preserve those masks.
-Selection marks retain their piece's color. Coordinate labels remain red.
+The cursor is the accepted **Tanks-red X ($46)**. Over a piece it alternates
+between the X and the original piece; an unselected empty square keeps a
+steady X. A selected source flashes piece/empty until placement or cancellation.
+While carrying a selection, the cursor flashes too (X/empty on an empty
+destination, X/piece on an occupied destination). There are **no dotted or
+crown-row selection marks**. The nominal half-period is 32 frames, about half
+a second. All changes happen in blanking, not alternate-frame raster flicker.
+The playfield-initialization slots in columns 0/2/4 stay intact.
+Coordinate labels remain red.
 The live palette patcher reschedules X/Y register use for each cursor file
 without changing adjacent pieces' independent black/white colors.
+
+Audio uses TIA channel 0: a three-frame movement blip, a 24-frame rising
+selection sweep, and a 24-frame falling placement sweep, followed by silence.
+Invalid destinations, edge clamping, cancellation, and automatic flashing do
+not trigger a placement or movement sound. Input edges are buffered during
+flash patches so brief joystick/Fire taps are not discarded.
 
 Only dirty squares are repatched: two rows are prepared per blank interval,
 and both half-rank graphics/color operands are committed together during
 VBLANK. There is no wait screen for cursor movement or moves. A source and
-destination update sequentially over about twelve frames; no piece is ever
-half-drawn and there is no alternating-frame flicker. Orientation changes
+destination update sequentially over about sixteen frames; no piece is ever
+half-drawn. Intentional slow UI flashing is separate from the steady board
+and unchanged frame cadence. Orientation changes
 still use PLEASE WAIT (about 3.8–4.1 seconds in the round-trip fixtures).
 
-`UI=1` is an isolated **12K 3E** build (six ROM banks), with **121 RIOT bytes**
-including 29 stack bytes (122 bytes in switch-sequence fixtures). The accepted 8K `STYLE=1` renderer and production
+`UI=1` is an isolated **12K 3E** build (six ROM banks), with **125 RIOT bytes**
+including 29 stack bytes (126 bytes in switch-sequence fixtures). The accepted 8K `STYLE=1` renderer and production
 example remain unchanged when UI is omitted. `ui.c26` contains the controller
 and bounded patcher; `make_ui_palette.pl` generates the atomic palette updates.
 `make_ui.pl` derives addresses/artwork from the actual
 styled kernel rather than maintaining another renderer.
 
 `test/vcs_chess_ui.pl` checks both initial views, native round trips, and a
-test-only scripted selection/move with exact intermediate raw-stream pixels.
+test-only scripted selection/move with seven exact intermediate raw-stream
+images, including both selected/carrying flash phases.
 `ui_cpu.cpp` drives actual emulated SWCHA/INPT4 and COLOR/B&W inputs and
 checks ownership, repeat/cancel, moves, captures, clamping, all live RAM
 glyphs, register execution/color allocation across all eight files, and
-board-frame periods independently. Native Stella
+board-frame periods independently. It also checks both flash phases across
+all eight files in both views and the actual TIA audio writes, sweep direction,
+duration, and return to silence. Native Stella
 checks retain exact 262-line timing throughout startup, moves, and flips.
 
 For a reproducible **test-only** move sequence, add `TEST_UI=1 CHECK=1` to

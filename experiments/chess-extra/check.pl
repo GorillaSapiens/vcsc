@@ -81,7 +81,7 @@ my$cpu_result=$ENV{UI}?run("$tmp/cpu","$tmp/chess.bin","$tmp/chess.map"):$inheri
 ($ENV{UI}?$cpu_result=~/UI CPU .*: ok\n\z/:$cpu_result eq($inherited?"inherited CPU ok\n":"extra CPU ok\n")) or die'CPU oracle';
 }
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
-my$ui_cursor=$ENV{TEST_UI}?43:27;my$ui_selected=255;
+my$ui_cursor=$ENV{TEST_UI}?43:27;my$ui_selected=255;my$ui_hidden=0;
 if($ENV{TEST_UI}){$board[43]=9;$board[51]=0;}
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
 my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0,1,2,3,4,5,6,7,8,8);
@@ -108,12 +108,9 @@ sub expected_pixel {
    if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
       if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$square=$r*8+$c;$square=63-$square if$style&&$view;my$p=$board[$square];my$piece_row=$row;
       if($piece_rows==9&&$c%2){my@odd_stretch=$style?(0,1,2,3,4,5,6,7,8,9):(9,0,1,2,3,4,5,6,7,8,9,9);$piece_row=$odd_stretch[int(($dy%$cell_height)/2)];}
-        my$cursor=$style&&$square==($ENV{UI}?$ui_cursor:27)&&!($ENV{UI}&&$suppress_marker);my$kind=$cursor?7:($p&7);
+         my$cursor=$style&&$square==($ENV{UI}?$ui_cursor:27)&&!($ENV{UI}&&($suppress_marker||$ui_hidden));my$kind=$cursor?7:($p&7);
+         $kind=0 if$ENV{UI}&&$ui_hidden&&$square==$ui_selected&&$square!=$ui_cursor;
        my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;
-       if($ENV{UI}&&!$suppress_marker&&!$cursor){my$mark=$square==$ui_selected?0x24:0;
-        $glyph=$mark if$piece_row==9;
-        if(!($c&1)&&$c<6){$glyph=0 if$piece_row==9;$glyph|=$mark if$piece_row==0;}
-       }
        my$ink=$ENV{UI}&&!($p&7)?3:2+(($p>>3)&1);
        $expected=$colors[$cursor?4:$ink]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
@@ -128,15 +125,20 @@ sub expected_pixel {
  }
  return$expected;
 }
+my@final_ui_pixels;
+if($ENV{TEST_UI}){
+ for my$hidden(0,1){$ui_hidden=$hidden;my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=expected_pixel($x,$y,$flipped);}}push@final_ui_pixels,$out;}
+ $ui_hidden=$rgb eq$final_ui_pixels[0]?0:1;
+}
 for my$y(0..$h-1){for my$x(0..159){
   my$expected=expected_pixel($x,$y,$flipped);my$actual=substr($rgb,($y*$w+$x)*3,3);$actual eq$expected or die"pixel $x,$y dy=".($y-$top)." got ".unpack('H*',$actual).' expected '.unpack('H*',$expected)."\n";
 }}
-for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'flicker';}
+for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&($ENV{TEST_UI}?($next eq$final_ui_pixels[0]||$next eq$final_ui_pixels[1]):$next eq$rgb) or die'unexpected flicker';}
 my(@ui_states,$ui_stage);$ui_stage=0;
 if($ENV{TEST_UI}){
  my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
- for my$state([35,255,0],[51,51,0],[43,51,0],[43,255,1]){
-  my($cursor,$selected,$moved)=@$state;$ui_cursor=$cursor;$ui_selected=$selected;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
+  for my$state([35,255,0,0],[51,51,0,0],[51,51,0,1],[51,51,0,0],[43,51,0,0],[43,51,0,1],[43,255,1,0]){
+   my($cursor,$selected,$moved,$hidden)=@$state;$ui_cursor=$cursor;$ui_selected=$selected;$ui_hidden=$hidden;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
   my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,0)};}}push@ui_states,$out;
  }
 }
@@ -169,7 +171,7 @@ while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$
  }
 }}
 close$f;$checked==$capture+2 or die'missing frames';unlink($raw[0])or die$!;
-$ui_stage==4 or die'missing exact red-X move/selection states' if$ENV{TEST_UI};
+$ui_stage==7 or die'missing exact red-X / piece / selection flash states' if$ENV{TEST_UI};
 if($ENV{TEST_FLIP}){
  join(',',@segments)eq join(',',$flipped,1-$flipped,$flipped)&&@blank_runs==2 or die'missing bidirectional view transitions';
  open my$v,'>',"$tmp/view_transitions.txt"or die$!;print{$v}"views: ",join(',',@segments),"\nwait-screen frames: ",join(',',@blank_runs),"\n";close$v or die$!;

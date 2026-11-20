@@ -78,17 +78,17 @@ FOOTER
  $s=~s/uint8_t board\[32\];/uint8_t board[32];\ninclude "$repo\/experiments\/chess-extra\/ui.c26"/ or die'UI include';
  $s=~s/initialize_board\(\);/ui_initialize();initialize_board();/ or die'UI init';
  # Disable the static renderer fixture; the live patcher supplies the red X
- # at the current cursor and separate dotted feedback at the selected source.
+ # at the current cursor; flashing is handled by the live square patcher.
  $s=~s/if \(kind == CURSOR_SQUARE\) \{ kind := 7; \}/if (0) { kind := 7; }/ or die'UI glyph cursor';
  $s=~s/kind == CURSOR_SQUARE/0/g;
  $s=~s/\(!flipped && rank >= 6 && rank < 8\)/0/g;
  $s=~s/\(flipped && rank >= 8 && rank < 10\)/0/g;
  # Reapply the cursor/selection after startup or an orientation rebuild.
- $s=~s/(flipped := requested_view;refreshing := 1;)/$1ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;/ or die'UI view marker';
+ $s=~s/(flipped := requested_view;refreshing := 1;)/$1ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;/ or die'UI view marker';
  $s=~s/if \(!startup_phase && refreshing\) \{ read_next_rank\(\);cell := 0;startup_phase := 1; \}/if (!startup_phase \&\& refreshing) { ui_repeat := 8;ui_reset_half();read_next_rank();cell := 0;startup_phase := 1;return; }/ or die'UI refresh restores raster allocation';
  $s.="bank5 void ui_reset_half(void) { select_rank();ui_palette_half();asm lda #2;asm sta \$3f; }\n";
  $s=~s/prepare_board\(\);vcs_ntsc_end_vblank\(\);/ui_pump();prepare_board();select_rank();vcs_ntsc_end_vblank();/ or die'UI patch interval';
- $s=~s/(if \(refreshing\) \{ startup_work\(\); \}vcs_ntsc_end_overscan\(\);)/if (refreshing) { startup_work(); } else { ui_tick(); }ui_end_overscan();/ or die'UI input slot';
+ $s=~s/(if \(refreshing\) \{ startup_work\(\); \}vcs_ntsc_end_overscan\(\);)/ui_audio();if (refreshing) { startup_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();/ or die'UI input slot';
  # Derive patch offsets from the real generated raster, not a second copy.
  open my$f,'<',"$tmp/kernel.c26" or die$!;local$/;my$k=<$f>;close$f;
  $k=~s/\bbank3\b/bank5/g;
@@ -154,10 +154,10 @@ COPY
  if($ENV{TEST_UI}){
   $s=~s/\bSWCHA\b/ui_script_joy()/g;$s=~s/\bINPT4\b/ui_script_button()/g;
   $s=~s/(bank3 void ui_tick\(void\) \{)/$1
-    if (offset < 200) { offset++; }
+    if (offset < 300) { offset++; }
  / or die'UI scripted controls';
- $s.="bank3 uint8_t ui_script_joy(void) { if (offset == 12 || offset == 30 || offset == 48) { return 223; }if (offset == 84) { return 239; }return 255; }\n";
- $s.="bank3 uint8_t ui_script_button(void) { if (offset == 66 || offset == 102) { return 0; }return 255; }\n";
+  $s.="bank3 uint8_t ui_script_joy(void) { if (offset == 12 || offset == 30 || offset == 48) { return 223; }if (offset == 148) { return 239; }return 255; }\n";
+  $s.="bank3 uint8_t ui_script_button(void) { if (offset == 66 || offset == 230) { return 0; }return 255; }\n";
  }
  return$s;
 }

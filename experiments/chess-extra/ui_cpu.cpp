@@ -17,6 +17,8 @@ int main(int argc,char**argv) {
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;unsigned periods=0;
     bool last_refresh=false;
     bool board_seen=false,last_board_seen=false;
+    std::vector<unsigned> tones;
+    unsigned audio_control=0,audio_volume=0;
     auto frames=[&](unsigned count) {
         const unsigned target=m.frames+count;unsigned instructions=0;
         while(m.frames<target) {
@@ -25,6 +27,12 @@ int main(int argc,char**argv) {
             if((cpu.GetPC()&8191)==symbols.at("draw_board"))board_seen=true;
             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes) {
+                if(w.first==0x15)audio_control=w.second;
+                if(w.first==0x19)audio_volume=w.second;
+                if(w.first==0x17&&audio_volume){
+                    Machine::check(audio_control==4&&audio_volume==4&&w.second<32,"bounded pure-tone UI audio");
+                    tones.push_back(w.second);
+                }
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
                 if(w.first==1)m.drawing=board_seen&&!(w.second&2)&&!state("refreshing");
@@ -54,14 +62,15 @@ int main(int argc,char**argv) {
         0x18,0x5a,0x3c,0x18,0x18,0x3c,0x18,0x3c,0x7e,
         0x18,0x18,0x7e,0x7e,0x18,0x3c,0x18,0x3c,0x7e};
     auto verify=[&](){
+        for(unsigned i=0;i<20&&state("ui_dirty")!=255;++i)frames(1);
         Machine::check(state("ui_dirty")==255,"UI patch queue drained");
+        const bool hidden=state("ui_flash")&128;
         for(unsigned square=0;square<64;++square){
             unsigned screen=state("flipped")?63-square:square,col=screen%8;
             unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
             for(unsigned row=0;row<10;++row){
                 const unsigned source=(col&1)?row:row-1;
-                unsigned expected=source<9?(square==state("ui_cursor")?cursor_art[source]:art[(piece&7)*9+source]):square==state("ui_selected")&&square!=state("ui_cursor")?0x24:0;
-                if(source==0&&!(col&1)&&col<6&&square==state("ui_selected")&&square!=state("ui_cursor"))expected|=0x24;
+                unsigned expected=source<9?(square==state("ui_cursor")&&!hidden?cursor_art[source]:hidden&&square==state("ui_selected")&&square!=state("ui_cursor")?0:art[(piece&7)*9+source]):0;
                 if(col%4==1)expected<<=1;else if(col%4==0||col%4==3)expected>>=1;
                 if(!row&&!(col&1)&&col<6)expected=col==4?((screen&8)?0x3c:0xc3):col==2?((screen&8)?0x3c:3):(screen&8)?0:2;
                 unsigned rank=screen/8*2+row/5,bank=rank<2?rank+16:rank-2;
@@ -77,7 +86,7 @@ int main(int argc,char**argv) {
             unsigned bank=rank<2?rank+16:rank-2;
             const auto&code=m.ram[bank];unsigned screen_row=rank/2;
             unsigned cursor_screen=state("flipped")?63-state("ui_cursor"):state("ui_cursor");
-            unsigned mode=cursor_screen/8==screen_row?cursor_screen%8:8;
+            unsigned mode=!hidden&&cursor_screen/8==screen_row?cursor_screen%8:8;
             unsigned other=mode==5?7:5,other_square=screen_row*8+other;
             if(state("flipped"))other_square=63-other_square;
             bool entry_swap=(mode==5||mode==7)&&((m.riot[other_square/2]>>(4*(other_square&1)))&8);
@@ -99,11 +108,10 @@ int main(int argc,char**argv) {
                         unsigned col=slots[start],row=start/117;
                         unsigned square=screen_row*8+col;if(state("flipped"))square=63-square;
                         unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
-                        unsigned expected=square==state("ui_cursor")?0x46:(piece&8)?14:0;
+                        unsigned expected=square==state("ui_cursor")&&!hidden?0x46:(piece&8)?14:0;
                         unsigned actual=(op==0x86?x:op==0x84?y:a)&254;
                         unsigned source=(rank&1)*5+row-(!(col&1));
-                        unsigned ink=source<9?(square==state("ui_cursor")?cursor_art[source]:art[(piece&7)*9+source]):square==state("ui_selected")&&square!=state("ui_cursor")?0x24:0;
-                        if(source==0&&!(col&1)&&col<6&&square==state("ui_selected")&&square!=state("ui_cursor"))ink|=0x24;
+                        unsigned ink=source<9?(square==state("ui_cursor")&&!hidden?cursor_art[source]:hidden&&square==state("ui_selected")&&square!=state("ui_cursor")?0:art[(piece&7)*9+source]):0;
                         if(ink&&!(!(rank&1)&&!row&&!(col&1))){
                             if(actual!=expected)std::fprintf(stderr,"palette rank%u row%u col%u actual%02x expected%02x\n",rank,row,col,actual,expected);
                             Machine::check(actual==expected,"red X / independent piece colors");
@@ -113,15 +121,29 @@ int main(int argc,char**argv) {
             }
         }
     };
+    auto blink=[&](){
+        bool seen[2]={false,false};
+        for(unsigned i=0;i<110;++i){frames(1);if(state("ui_dirty")==255){seen[!!(state("ui_flash")&128)]=true;verify();}}
+        Machine::check(seen[0]&&seen[1],"both exact flash phases displayed");
+    };
     frames(1800);
     Machine::check(state("ui_cursor")==27,"initial cursor");
     verify();
     direction(32);Machine::check(state("ui_cursor")==35,"cursor down");
     direction(32);direction(32);Machine::check(state("ui_cursor")==51,"cursor on white pawn");
+    blink();
+    tones.clear();
     fire();Machine::check(state("ui_selected")==51,"select bottom-side white pawn");
+    frames(32);
+    Machine::check(tones.size()==24&&audio_volume==0,"selection sweep duration and silence");
+    for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"selection pitch rises");
+    blink();
     verify();
     fire();Machine::check(state("ui_selected")==255,"cancel with second fire");
-    fire();direction(16);fire();
+    fire();direction(16);blink();
+    tones.clear();fire();frames(32);
+    Machine::check(tones.size()==24&&audio_volume==0,"placement sweep duration and silence");
+    for(unsigned i=0;i<24;++i)Machine::check(tones[i]==8+i,"placement pitch falls");
     Machine::check((m.riot[51/2]>>4)==0,"source cleared");
     Machine::check((m.riot[43/2]>>4)==9,"destination receives pawn");
     verify();
@@ -163,5 +185,15 @@ int main(int argc,char**argv) {
     Machine::check(state("ui_cursor")==7,"right edge clamp");
     for(unsigned i=0;i<8;++i)direction(32);
     Machine::check(state("ui_cursor")==63,"bottom edge clamp");verify();
+    tones.clear();direction(16);frames(8);
+    Machine::check(tones.size()==3&&audio_volume==0,"brief movement blip then silence");
+    for(auto pitch:tones)Machine::check(pitch==8,"movement blip pitch");
+    direction(32); // Return to the intact white back rank.
+    for(unsigned view=0;view<2;++view){
+        if(view){m.console_switches=247;frames(360);verify();}
+        for(unsigned i=0;i<8;++i)direction(64);
+        blink();
+        for(unsigned i=0;i<7;++i){direction(128);blink();}
+    }
     std::printf("UI CPU input, move/cancel, ownership, orientation and %u frame periods: ok\n",periods);
 }
