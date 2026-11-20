@@ -6,14 +6,18 @@
 #include <fstream>
 #include <vector>
 #include "mos6502.h"
+#ifndef VCSC_CHESS_ROM_BYTES
+#define VCSC_CHESS_ROM_BYTES 8192
+#endif
 struct Machine {
    static Machine* active;
-   std::array<uint8_t,8192> rom{};
+   std::array<uint8_t,VCSC_CHESS_ROM_BYTES> rom{};
    std::array<std::array<uint8_t,1024>,32> ram{};
    std::array<uint8_t,128> riot{};
    std::vector<std::pair<unsigned,uint8_t>> writes;
     unsigned bank=0,ram_bank=0,frames=0;
     uint8_t console_switches=255;
+    uint8_t joystick=255,fire_button=255;
    bool ram_on=false,sync=false,timer=false;
    uint64_t clock=0,timer_start=0,last_start=0;
    unsigned loaded=0,divisor=64;
@@ -32,13 +36,14 @@ struct Machine {
    static void tick(mos6502*){}
    uint8_t read(unsigned a) {
       a&=8191;
-      if(a>=0x1800) return rom[6144+a-0x1800];
+      if(a>=0x1800) return rom[rom.size()-2048+a-0x1800];
        if(a>=0x1000) {
          if(ram_on) {check(a<0x1400,"read from cartridge RAM write port");return ram[ram_bank][a-0x1000];}
          return rom[bank*2048+a-0x1000];
       }
        if((a&0x280)==0x280) {
           if(a==0x282)return console_switches;
+          if(a==0x280)return joystick;
          if((a&7)==4||(a&7)==5) {
             uint64_t elapsed=timer?(clock-timer_start)/divisor:0;
             if((a&7)==5) return elapsed>loaded?128:0;
@@ -47,13 +52,14 @@ struct Machine {
          return 255;
       }
       if(a&0x80) return riot[a&127];
+      if((a&63)==60)return fire_button;
       return 0;
    }
    void write(unsigned a,uint8_t v) {
       a&=8191;
       if(a>=0x1000) {check(!drawing,"visible cartridge RAM mutation");if(ram_on&&a>=0x1400&&a<0x1800)ram[ram_bank][a-0x1400]=v;return;}
       if((a&0x3f)==0x3e&&!(a&0x80)) {ram_bank=v&31;ram_on=true;writes.emplace_back(0x3e,v);return;}
-      if((a&0x3f)==0x3f&&!(a&0x80)) {bank=v%3;ram_on=false;return;}
+      if((a&0x3f)==0x3f&&!(a&0x80)) {bank=v%(rom.size()/2048-1);ram_on=false;return;}
       if((a&0x280)==0x280) {writes.emplace_back(a,v);return;}
       if(a&0x80) {riot[a&127]=v;return;}
       writes.emplace_back(a&63,v);

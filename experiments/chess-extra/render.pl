@@ -298,6 +298,11 @@ if($ENV{SHORT}) {
  $s=~s/value := 0x4f;write_operand\(\);/value := 0x4f;write_operand();if (rank >= 16) { operand -= 3;value := 0xa2;write_operand(); }/ or die'footer green register';
  $s=~s/(initialize_raster_step\(\);)/if (rank >= 16 \&\& startup_phase == 1 \&\& !cell \&\& !(rank \& 1) \&\& INTIM < 29) { return; }$1/ or die'footer patch budget';
 }
+if ($ENV{UI}) {
+ $style or die'UI requires STYLE=1';
+ require "$repo/experiments/chess-extra/make_ui.pl";
+ $s=chess_ui_source($s,$repo,$tmp);
+}
 save("$tmp/chess.c26",$s);
 system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$tmp/chess.map","$tmp/chess.c26",'-o',"$tmp/chess.bin")==0 or die'compile';
 print"$tmp/chess.bin\n";

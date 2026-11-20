@@ -3,7 +3,7 @@
 use strict;use warnings;use Cwd qw(abs_path);
 my($repo,$tmp)=@ARGV;$repo=abs_path($repo);$tmp=abs_path($tmp);
 my$flipped=$ENV{FLIPPED}?1:0;
-my$capture=$ENV{TEST_FLIP}?2000:1000;
+my$capture=$ENV{TEST_FLIP}?2000:$ENV{UI}?1200:1000;
 require "$repo/test/stella_test_lib.pl";
 sub load{open my$f,'<:raw',shift or die$!;local$/;return<$f>}
 sub run{open my$f,'-|',@_ or die$!;local$/;my$o=<$f>//'';close$f or die"@_ failed\n$o";return$o}
@@ -19,7 +19,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
   '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$flipped?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$tmp/user",
-  '--capture-frames',join(',',($ENV{TEST_FLIP}?1100:()),map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
+  '--capture-frames',join(',',($ENV{TEST_UI}?(1025,1075,1095,1120):()),($ENV{TEST_FLIP}?1100:()),map{$capture+$_}0..2),'--capture-dir',$tmp,"$tmp/chess.bin");
 my($w,$h,$rgb)=decode_rgb(sprintf("$tmp/frame_%08d.png",$capture));$w==160 or die'width';
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b));}
@@ -74,11 +74,15 @@ if($style){
  join(',',@font)eq join(',',@ranks) or die'rank labels must read 8..1';
  join(',',@numbers)eq join(',',@files) or die'file labels must read A..H';
 }
+if(!($ENV{UI}&&($ENV{TEST_FLIP}||$ENV{TEST_UI}))){
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
-  '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/".($inherited?'inherited_cpu.cpp':'cpu.cpp'),"$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
-my$cpu_result=$inherited?run("$tmp/cpu","$tmp/chess.bin",$ENV{MIXED}||0,$checker?1:0,$style?1:0,$flipped?1:0,$ENV{TEST_FLIP}?1:0):run("$tmp/cpu","$tmp/chess.bin",$short?1:0,$ENV{MIXED}||0);
-$cpu_result eq($inherited?"inherited CPU ok\n":"extra CPU ok\n") or die'CPU oracle';
+  '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/".($ENV{UI}?'ui_cpu.cpp':$inherited?'inherited_cpu.cpp':'cpu.cpp'),"$repo/simulator/mos6502/mos6502.cpp",'-o',"$tmp/cpu");
+my$cpu_result=$ENV{UI}?run("$tmp/cpu","$tmp/chess.bin","$tmp/chess.map"):$inherited?run("$tmp/cpu","$tmp/chess.bin",$ENV{MIXED}||0,$checker?1:0,$style?1:0,$flipped?1:0,$ENV{TEST_FLIP}?1:0):run("$tmp/cpu","$tmp/chess.bin",$short?1:0,$ENV{MIXED}||0);
+($ENV{UI}?$cpu_result=~/UI CPU .*: ok\n\z/:$cpu_result eq($inherited?"inherited CPU ok\n":"extra CPU ok\n")) or die'CPU oracle';
+}
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
+my$ui_cursor=$ENV{TEST_UI}?43:27;my$ui_selected=255;
+if($ENV{TEST_UI}){$board[43]=9;$board[51]=0;}
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
 my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0,1,2,3,4,5,6,7,8,8);
 @x=(27,45,60,75,91,109,124,139)if$inherited;
@@ -91,6 +95,7 @@ if($style){
  substr($rgb,(($top+159)*$w+151)*3,3)eq$colors[0] or die'lower-right square must be light';
  substr($rgb,(($top+159)*$w+24)*3,3)eq$colors[1] or die'lower-left square must be dark';
 }
+my$suppress_marker=0;
 sub expected_pixel {
  my($x,$y,$view)=@_;
   my$expected=$colors[0];my$dy=$y-$top;
@@ -103,8 +108,14 @@ sub expected_pixel {
    if($x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$colors[1]if!$inherited&&($r+$c)%2==0;
       if($inherited?(($c%2)==($dy%2)):(($c%2)!=($dy%2))){my$bit=$x-$x[$c];my$square=$r*8+$c;$square=63-$square if$style&&$view;my$p=$board[$square];my$piece_row=$row;
       if($piece_rows==9&&$c%2){my@odd_stretch=$style?(0,1,2,3,4,5,6,7,8,9):(9,0,1,2,3,4,5,6,7,8,9,9);$piece_row=$odd_stretch[int(($dy%$cell_height)/2)];}
-       my$cursor=$style&&$square==27;my$kind=$cursor?7:($p&7);
-      my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;$expected=$colors[$cursor?4:2+(($p>>3)&1)]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
+        my$cursor=$style&&!$ENV{UI}&&$square==27;my$kind=$cursor?7:($p&7);
+       my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;
+       if($ENV{UI}&&!$suppress_marker){my$mark=$square==$ui_cursor?0x7e:$square==$ui_selected?0x24:0;
+        $glyph=$mark if$piece_row==9;
+        if(!($c&1)&&$c<6){$glyph=0 if$piece_row==9;$glyph|=($square==$ui_cursor?0x42:$square==$ui_selected?0x24:0)if$piece_row==0;}
+       }
+       my$ink=$ENV{UI}&&!($p&7)?3:2+(($p>>3)&1);
+       $expected=$colors[$cursor?4:$ink]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
    my$label=12;
     my$label_rank=$style&&$view?7-$r:$r;
@@ -121,11 +132,19 @@ for my$y(0..$h-1){for my$x(0..159){
   my$expected=expected_pixel($x,$y,$flipped);my$actual=substr($rgb,($y*$w+$x)*3,3);$actual eq$expected or die"pixel $x,$y dy=".($y-$top)." got ".unpack('H*',$actual).' expected '.unpack('H*',$expected)."\n";
 }}
 for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&$next eq$rgb or die'flicker';}
+if($ENV{TEST_UI}){
+ for my$state([1025,35,255,0],[1075,51,51,0],[1095,43,51,0],[1120,43,255,1]){
+  my($frame,$cursor,$selected,$moved)=@$state;my($nw,$nh,$pixels)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));
+  $nw==$w&&$nh==$h or die'UI capture geometry';$ui_cursor=$cursor;$ui_selected=$selected;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
+  for my$y(0..$h-1){for my$x(0..159){substr($pixels,($y*$w+$x)*3,3)eq expected_pixel($x,$y,0)or die"UI move/selection pixels at frame $frame ($x,$y)";}}
+ }
+}
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
-my(@view_pixels,@segments,@blank_runs,@wait_pixels);my($blank,$last_level)=(0,-1);
+my(@view_pixels,@bare_pixels,@segments,@blank_runs,@wait_pixels);my($blank,$last_level)=(0,-1);
 if($ENV{TEST_FLIP}){
  my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
  for my$view(0,1){my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,$view)};}}push@view_pixels,$out;}
+ if($ENV{UI}){local$ENV{UI}=1;$suppress_marker=1;for my$view(0,1){my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,$view)};}}push@bare_pixels,$out;}$suppress_marker=0;}
  my$font_source=load("$repo/libraries/vcs/fonts/big_ascii.c26");my%glyph;
  for my$c(split//,' PLEASEWAIT'){next if exists$glyph{$c};my$code=sprintf('%02X',ord$c);
   $font_source=~m{// 0x\Q$code\E .*?VCS_FONT_GLYPH\((.*?)\)}s or die'wait oracle font';
@@ -139,7 +158,7 @@ if($ENV{TEST_FLIP}){
 }
 while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$n or die'short chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);if($frame>=2&&$frame<=$capture+3){$lines==262 or die"frame $frame: $lines lines";!defined($last)||$clock-$last==262*76 or die'period';$last=$clock;$checked++;
  if($ENV{TEST_FLIP}){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'view raster geometry';my$p=substr($b,20,$rw*$rh);
-  if(index($p,chr(0xd4))>=0){my$view=$p eq$view_pixels[0]?0:$p eq$view_pixels[1]?1:die"partial/incorrect board during flip at frame $frame";
+   if(index($p,chr(0xd4))>=0){my$view=($p eq$view_pixels[0]||($ENV{UI}&&$p eq$bare_pixels[0]))?0:($p eq$view_pixels[1]||($ENV{UI}&&$p eq$bare_pixels[1]))?1:die"partial/incorrect board during flip at frame $frame";
    if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){$last_level>=15 or die'wait progress did not approach completion';push@blank_runs,$blank;$blank=0;$last_level=-1;}}
   }elsif(@segments){my$count=()=$p=~/\x88/g;my$level=$count/64;$level==int($level)&&$level<=16 or die'invalid wait progress';
    $p eq$wait_pixels[$level] or die"incorrect PLEASE WAIT/progress pixels at frame $frame";

@@ -14,6 +14,59 @@ the production rendering expectations are not relaxed.
 
 ## Run
 
+### Interactive manual-move UI prototype
+
+```sh
+STYLE=1 UI=1 CHECK=1 perl experiments/chess-extra/render.pl . "$HOME/chess-ui"
+stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-ui/chess.bin"
+```
+
+Use **left joystick** (Stella's arrow keys) to move the cursor; **Fire**
+(normally Space) selects a player piece, then moves it to the cursor's
+destination. Fire again on the selected square cancels. Held directions
+repeat; held Fire does not repeat. Edges clamp without wrapping.
+
+The **player always owns the bottom color**: White in COLOR, Black in B&W.
+The top color is reserved for the computer. Input stays screen-relative
+in either orientation; switching views preserves board contents, logical
+cursor, and selection. A destination occupied by another player piece is
+rejected. Capturing a top-side piece is supported.
+
+This milestone is **manual movement only**: no turn enforcement, geometric
+move legality, check, castling, en passant, promotion, or computer AI yet.
+The computer's pieces do not move by themselves.
+
+The cursor uses a small bar; a selected source keeps a dotted marker when
+the cursor leaves. Piece artwork remains visible. The spare first graphics
+row in columns 0/2/4 actually initializes playfield masks, so those columns
+use small crown-row marks instead; live patches preserve those masks.
+Markers use their piece's color (white on empty squares), not the old fixed
+red-X renderer fixture. Coordinate labels remain red.
+
+Only dirty squares are repatched: two rows are prepared per blank interval,
+and both half-rank graphics/color operands are committed together during
+VBLANK. There is no wait screen for cursor movement or moves. A source and
+destination update sequentially over about eight frames; no piece is ever
+half-drawn and there is no alternating-frame flicker. Orientation changes
+still use PLEASE WAIT (about 4.9 seconds with the UI's conservative reserves).
+
+`UI=1` is an isolated **12K 3E** build (six ROM banks), with **121 RIOT bytes**
+including 24 stack bytes. The accepted 8K `STYLE=1` renderer and production
+example remain unchanged when UI is omitted. `ui.c26` contains the controller
+and bounded patcher; `make_ui.pl` derives addresses/artwork from the actual
+styled kernel rather than maintaining another renderer.
+
+`test/vcs_chess_ui.pl` checks both initial views, native round trips, and a
+test-only scripted selection/move with exact intermediate screenshots.
+`ui_cpu.cpp` drives actual emulated SWCHA/INPT4 and COLOR/B&W inputs and
+checks ownership, repeat/cancel, moves, captures, clamping, all live RAM
+glyph/color operands, and board-frame periods independently. Native Stella
+checks retain exact 262-line timing throughout startup, moves, and flips.
+
+For reproducible **test-only** move screenshots, add `TEST_UI=1 CHECK=1` to
+the build. Frames 1025/1075/1095/1120 show movement, selection, destination,
+and the completed move. Do not use that ROM as the interactive build.
+
 ### Styled board with plain coordinate margins
 
 ```sh
