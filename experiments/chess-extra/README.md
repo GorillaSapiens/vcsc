@@ -17,8 +17,8 @@ the production rendering expectations are not relaxed.
 ### Interactive manual-move UI prototype
 
 ```sh
-STYLE=1 UI=1 CHECK=1 perl experiments/chess-extra/render.pl . "$HOME/chess-ui-flash-sound"
-stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-ui-flash-sound/chess.bin"
+STYLE=1 UI=1 CHECK=1 perl experiments/chess-extra/render.pl . "$HOME/chess-ui-fast-flip"
+stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-ui-fast-flip/chess.bin"
 ```
 
 Use **left joystick** (Stella's arrow keys) to move the cursor; **Fire**
@@ -60,7 +60,14 @@ VBLANK. There is no wait screen for cursor movement or moves. A source and
 destination update sequentially over about sixteen frames; no piece is ever
 half-drawn. Intentional slow UI flashing is separate from the steady board
 and unchanged frame cadence. Orientation changes
-still use PLEASE WAIT (about 3.8–4.1 seconds in the round-trip fixtures).
+use the dedicated `ui_flip.c26` path: **13 wait-screen frames (about 0.22
+seconds)** in both directions in the native round-trip fixtures, versus the
+previous 230–246 frames. This is much faster, not an instantaneous flip.
+Only live glyphs, piece palette scheduling, and reversed coordinate glyphs
+are patched. Kernel templates, playfield masks, edge setup, bank links, and
+return targets remain untouched. The temporary PLEASE WAIT screen still
+hides intermediate writes; work runs in bounded blank intervals.
+The noninteractive 8K renderer below retains its older refresh path.
 
 `UI=1` is an isolated **12K 3E** build (six ROM banks), with **125 RIOT bytes**
 including 29 stack bytes (126 bytes in switch-sequence fixtures). The accepted 8K `STYLE=1` renderer and production
@@ -79,6 +86,10 @@ board-frame periods independently. It also checks both flash phases across
 all eight files in both views and the actual TIA audio writes, sweep direction,
 duration, and return to silence. Native Stella
 checks retain exact 262-line timing throughout startup, moves, and flips.
+The flip oracle also rejects calls to the template copier or startup patcher,
+checks unchanged board/selection state and invariant kernel operands, and
+bounds completion to 24 frames. Native tests enforce that same latency bound
+while checking every transition image for partial boards or bad coordinates.
 
 For a reproducible **test-only** move sequence, add `TEST_UI=1 CHECK=1` to
 the build. The checker finds the exact movement, selection, destination,

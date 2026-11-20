@@ -129,19 +129,25 @@ bank4 void ui_color(void) {
 }
 
 bank5 void ui_store(void) {
+    asm lda.z refreshing;asm bne.same @ui_store_rank_ready;
     asm lda.z ui_square;asm ldx.z flipped;asm beq.same @ui_rank;
     asm eor #63;asm @ui_rank:;asm and #56;asm lsr a;asm lsr a;asm sta.z rank;
+    asm @ui_store_rank_ready:;
     select_rank();
     asm ldx #0;
     asm @ui_half:;
-    asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
+    asm cpx #0;asm bne.same @ui_write_glyph;
+    asm lda.z refreshing;asm beq.same @ui_write_glyph;
+    asm lda.z slot;asm cmp #6;asm bcs.same @ui_write_glyph;asm and #1;asm beq.same @ui_skip_glyph;
+    asm @ui_write_glyph:;asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
+    asm @ui_skip_glyph:;
     asm clc;asm lda.z write_port;asm adc #UI_STRIDE;asm sta.z write_port;
     asm bcc.same @ui_no_carry;asm inc.z write_port + 1;asm @ui_no_carry:;
     asm inx;asm cpx #5;asm beq.same @ui_second;
     asm cpx #10;asm bne.same @ui_half;
-    ui_palette_half();asm jmp @ui_done;
+    asm lda.z refreshing;asm bne.same @ui_done;ui_palette_half();asm jmp @ui_done;
     asm @ui_second:;
-    ui_palette_half();
+    asm lda.z refreshing;asm bne.same @ui_skip_palette;ui_palette_half();asm @ui_skip_palette:;
     // Reset the pointer by five raster-row strides for the second bank.
     asm sec;asm lda.z write_port;asm sbc #<UI_HALF_STRIDE;asm sta.z write_port;
     asm lda.z write_port + 1;asm sbc #>UI_HALF_STRIDE;asm sta.z write_port + 1;

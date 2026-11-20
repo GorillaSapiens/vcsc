@@ -163,11 +163,11 @@ while(read($f,my$head,8)==8){my($tag,$n)=unpack('a4V',$head);read($f,my$b,$n)==$
  if($ENV{TEST_UI}&&$ui_stage<@ui_states){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'UI raster geometry';my$p=substr($b,20,$rw*$rh);$ui_stage++ if$p eq$ui_states[$ui_stage];}
  if($ENV{TEST_FLIP}){my(undef,undef,undef,$crop,$rw,$rh)=unpack('Q<Vvvvv',$b);$crop==23&&$rw==$w&&$rh==$h or die'view raster geometry';my$p=substr($b,20,$rw*$rh);
    if(index($p,chr(0xd4))>=0){my$view=($p eq$view_pixels[0]||($ENV{UI}&&$p eq$bare_pixels[0]))?0:($p eq$view_pixels[1]||($ENV{UI}&&$p eq$bare_pixels[1]))?1:die"partial/incorrect board during flip at frame $frame";
-   if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){$last_level>=15 or die'wait progress did not approach completion';push@blank_runs,$blank;$blank=0;$last_level=-1;}}
+    if(!@segments||$segments[-1]!=$view){push@segments,$view;if($blank){$ENV{UI}||$last_level>=15 or die'wait progress did not approach completion';push@blank_runs,$blank;$blank=0;$last_level=-1;}}
   }elsif(@segments){my$count=()=$p=~/\x88/g;my$level=$count/64;$level==int($level)&&$level<=16 or die'invalid wait progress';
    $p eq$wait_pixels[$level] or die"incorrect PLEASE WAIT/progress pixels at frame $frame";
    $level>=$last_level or die'wait progress moved backwards';$last_level=$level;
-   $blank++;$blank<=360 or die'view rebuild exceeded six seconds';}
+    $blank++;$blank<=($ENV{UI}?24:360) or die'view refresh exceeded its frame budget';}
  }
 }}
 close$f;$checked==$capture+2 or die'missing frames';unlink($raw[0])or die$!;

@@ -24,6 +24,10 @@ int main(int argc,char**argv) {
         while(m.frames<target) {
             if(++instructions==20000000)std::fprintf(stderr,"stalled frame=%u PC=%04x bank=%u ram=%u on=%u cursor=%u dirty=%u fire=%u\n",m.frames,cpu.GetPC(),m.bank,m.ram_bank,m.ram_on,state("ui_cursor"),state("ui_dirty"),state("ui_fire"));
             Machine::check(instructions<20000000,"UI execution stalled");
+            if(state("refreshing")&&!m.ram_on){
+                Machine::check(!(m.bank==4&&(cpu.GetPC()&8191)==symbols.at("copy_program_chunk")),"flip must not copy RAM templates");
+                Machine::check(!(m.bank==2&&(cpu.GetPC()&8191)==symbols.at("initialize_raster_step")),"flip must not run startup reinitialization");
+            }
             if((cpu.GetPC()&8191)==symbols.at("draw_board"))board_seen=true;
             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes) {
@@ -126,6 +130,24 @@ int main(int argc,char**argv) {
         for(unsigned i=0;i<110;++i){frames(1);if(state("ui_dirty")==255){seen[!!(state("ui_flash")&128)]=true;verify();}}
         Machine::check(seen[0]&&seen[1],"both exact flash phases displayed");
     };
+    auto flip=[&](bool reversed){
+        const auto ram=m.ram;const auto cursor=state("ui_cursor"),selected=state("ui_selected");
+        std::array<uint8_t,32> board{};std::copy_n(m.riot.begin(),32,board.begin());
+        m.console_switches=reversed?247:255;
+        unsigned elapsed=0;
+        do {frames(1);++elapsed;}while(elapsed<25&&(state("flipped")!=reversed||state("refreshing")));
+        Machine::check(elapsed<=24&&!state("refreshing")&&state("flipped")==reversed,"bounded fast orientation change");
+        Machine::check(cursor==state("ui_cursor")&&selected==state("ui_selected"),"flip preserves logical cursor and selection");
+        Machine::check(std::equal(board.begin(),board.end(),m.riot.begin()),"flip preserves logical board");
+        for(unsigned rank=0;rank<18;++rank){
+            unsigned bank=rank<2?rank+16:rank-2;
+            for(unsigned row=0;row<5;++row)for(unsigned offset:{46u,110u})
+                Machine::check(ram[bank][offset+117*row]==m.ram[bank][offset+117*row],"flip preserves edge masks and bank links");
+            for(unsigned offset:{584u,585u})Machine::check(ram[bank][offset]==m.ram[bank][offset],"flip preserves return targets");
+            if(!(rank&1))for(unsigned offset:{9u,15u,23u})Machine::check(ram[bank][offset]==m.ram[bank][offset],"flip preserves playfield initialization");
+        }
+        verify();
+    };
     frames(1800);
     Machine::check(state("ui_cursor")==27,"initial cursor");
     verify();
@@ -138,6 +160,7 @@ int main(int argc,char**argv) {
     Machine::check(tones.size()==24&&audio_volume==0,"selection sweep duration and silence");
     for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"selection pitch rises");
     blink();
+    flip(true);flip(false); // A selected source survives either viewpoint.
     verify();
     fire();Machine::check(state("ui_selected")==255,"cancel with second fire");
     fire();direction(16);blink();
@@ -149,7 +172,7 @@ int main(int argc,char**argv) {
     verify();
     direction(16);direction(16);direction(16);direction(16);fire();
     Machine::check(state("ui_selected")==255,"cannot select top-side piece");
-    m.console_switches=247;frames(330);
+    flip(true);
     Machine::check(state("flipped")==1&&!state("refreshing"),"B&W becomes black player view");
     verify();
     // Same logical cursor, reversed screen directions.
@@ -173,7 +196,7 @@ int main(int argc,char**argv) {
     // palette allocation and restoration rather than just the final edge.
     for(unsigned i=0;i<8;++i){direction(64);verify();}
     for(unsigned i=0;i<8;++i){direction(128);verify();}
-    m.console_switches=255;frames(360);verify();
+    flip(false);
     Machine::check(!state("flipped")&&!state("refreshing"),"COLOR returns white player view");
     for(unsigned i=0;i<8;++i){direction(64);verify();}
     Machine::check((state("ui_cursor")&7)==0,"left edge clamp");
@@ -190,7 +213,7 @@ int main(int argc,char**argv) {
     for(auto pitch:tones)Machine::check(pitch==8,"movement blip pitch");
     direction(32); // Return to the intact white back rank.
     for(unsigned view=0;view<2;++view){
-        if(view){m.console_switches=247;frames(360);verify();}
+        if(view){flip(true);}
         for(unsigned i=0;i<8;++i)direction(64);
         blink();
         for(unsigned i=0;i<7;++i){direction(128);blink();}

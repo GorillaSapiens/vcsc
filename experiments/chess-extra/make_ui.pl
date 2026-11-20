@@ -84,11 +84,11 @@ FOOTER
  $s=~s/\(!flipped && rank >= 6 && rank < 8\)/0/g;
  $s=~s/\(flipped && rank >= 8 && rank < 10\)/0/g;
  # Reapply the cursor/selection after startup or an orientation rebuild.
- $s=~s/(flipped := requested_view;refreshing := 1;)/$1ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;/ or die'UI view marker';
- $s=~s/if \(!startup_phase && refreshing\) \{ read_next_rank\(\);cell := 0;startup_phase := 1; \}/if (!startup_phase \&\& refreshing) { ui_repeat := 8;ui_reset_half();read_next_rank();cell := 0;startup_phase := 1;return; }/ or die'UI refresh restores raster allocation';
- $s.="bank5 void ui_reset_half(void) { select_rank();ui_palette_half();asm lda #2;asm sta \$3f; }\n";
+ $s=~s/(flipped := requested_view;refreshing := 1;)/$1ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;offset := 0;/ or die'UI view marker';
+ $s=~s/prepare_refresh\(\);startup_work\(\);/prepare_refresh();ui_flip_work();/ or die'UI fast flip VBLANK';
+ $s=~s/(bank1 void draw_refresh\(void\) \{)(.*?)(\n\})/my($head,$body,$tail)=($1,$2,$3);$body=~s{startup_blank\(}{ui_flip_blank(}g;$head.$body.$tail/se or die'UI fast flip visible intervals';
  $s=~s/prepare_board\(\);vcs_ntsc_end_vblank\(\);/ui_pump();prepare_board();select_rank();vcs_ntsc_end_vblank();/ or die'UI patch interval';
- $s=~s/(if \(refreshing\) \{ startup_work\(\); \}vcs_ntsc_end_overscan\(\);)/ui_audio();if (refreshing) { startup_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();/ or die'UI input slot';
+ $s=~s/(if \(refreshing\) \{ startup_work\(\); \}vcs_ntsc_end_overscan\(\);)/ui_audio();if (refreshing) { ui_flip_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();/ or die'UI input slot';
  # Derive patch offsets from the real generated raster, not a second copy.
  open my$f,'<',"$tmp/kernel.c26" or die$!;local$/;my$k=<$f>;close$f;
  $k=~s/\bbank3\b/bank5/g;
@@ -105,13 +105,22 @@ FOOTER
  my$stride=$a{glyph_operand}[9]-$a{glyph_operand}[0];
  @{$a{glyph_operand}}==45&&@{$a{color_operand}}==40 or die'UI half-rank geometry changed';
  for my$i(9..44){$a{glyph_operand}[$i]-$a{glyph_operand}[$i-9]==$stride or die'UI glyph stride changed';}
- my$data="\nbank4 const uint16_t ui_glyph_address[8] := {".join(',',map{0x1400+$_}@g)."};\n";
+ my($label)=grep{$a{glyph_square}[$_]==8}0..$#{$a{glyph_square}};
+ my$data="\nbank4 const uint16_t ui_glyph_address[9] := {".join(',',map{0x1400+$_}(@g,$a{glyph_operand}[$label]))."};\n";
  $data.="bank4 const uint8_t ui_color_delta[8] := {".join(',',@d)."};\n";
  $data.="bank4 const uint8_t ui_art_base[8] := {0,9,18,27,36,45,54,63};\n";
  # Reuse exactly the accepted source artwork, with no second hand-maintained font.
  $s=~m/pieces\[72\] := \{([^}]+)\}/ or die'UI artwork';
  $data.="bank4 const uint8_t ui_art[72] := {$1};\n";
+ for my$pair(['ui_flip_labels','extra_letters'],['ui_flip_files','extra_numbers']){
+  $s=~/\b$pair->[1]\[64\] := \{([^}]+)\}/ or die'UI flip font';
+  $data.="bank0 const uint8_t $pair->[0]\[64\] := {$1};\n";
+ }
+ $s=~m/pieces\[72\] := \{([^}]+)\}/ or die'UI flip artwork';
+ $data.="bank0 const uint8_t ui_flip_art[72] := {$1};\nbank0 const uint8_t ui_flip_art_base[8] := {0,9,18,27,36,45,54,63};\n";
+ $data.="bank0 const uint16_t ui_flip_address[9] := {".join(',',map{0x1400+$_}(@g,$a{glyph_operand}[$label]))."};\n";
  open my$u,'<',"$repo/experiments/chess-extra/ui.c26" or die$!;my$ui=<$u>;close$u;
+ open my$flip,'<',"$repo/experiments/chess-extra/ui_flip.c26" or die$!;$ui.=<$flip>;close$flip;
  $ui=~s/#UI_STRIDE/#$stride/g;
  $ui=~s/([<>])UI_HALF_STRIDE/$1.($stride*5)/ge;
  require "$repo/experiments/chess-extra/make_ui_palette.pl";
@@ -131,7 +140,7 @@ FOOTER
  open $kf,'>',"$tmp/kernel.c26" or die$!;print{$kf}$k;close$kf or die$!;
  my$copy=<<'COPY';
 bank4 void copy_program_chunk(void) {
-    asm lda #32;asm sta.z source;
+    asm lda #16;asm sta.z source;
     UI_LAST_CHUNK
     asm lda.z offset;asm sta.z write_port;
     asm clc;asm lda.z offset + 1;asm adc #20;asm sta.z write_port + 1;
@@ -143,12 +152,12 @@ COPY
  for my$i(0..7){$copy.="asm lda (operand),y;asm sta.z ui_pixels + $i;asm iny;\n";}
  $copy.="asm tya;asm sec;asm sbc #8;asm sta.z cell;ui_copy_eight();asm ldy.z cell;\n";
  $copy.="asm cpy.z source;asm bcc \@ui_copy_chunk;\nasm clc;asm lda.z offset;asm adc.z source;asm sta.z offset;asm bcc.same \@ui_copy_advanced;asm inc.z offset + 1;asm \@ui_copy_advanced:;\n";
- $k=~/PROGRAM_BYTES := (\d+)/ or die'UI program length';my$bytes=$1;my$last=$bytes&~31;
+ $k=~/PROGRAM_BYTES := (\d+)/ or die'UI program length';my$bytes=$1;my$last=$bytes&~15;
  my$last_chunk=sprintf('asm lda.z offset + 1;asm cmp #%d;asm bne.same @ui_full_chunk;asm lda.z offset;asm cmp #%d;asm bne.same @ui_full_chunk;asm lda #%d;asm sta.z source;asm @ui_full_chunk:;',$last>>8,$last&255,$bytes-$last);
  $copy=~s/UI_LAST_CHUNK/$last_chunk/ or die'UI final copy size';
  $copy.="}\n";
- $s.="bank5 void ui_copy_eight(void) { select_rank();asm ldy.z cell;\n";
- for my$i(0..7){$s.="asm lda.z ui_pixels + $i;asm sta (write_port),y;asm iny;\n";}
+ $s.="bank5 void ui_copy_eight(void) { select_rank();asm ldy.z cell;asm ldx #0;\n";
+ $s.="asm \@ui_copy_bytes:;asm lda ui_pixels,x;asm sta (write_port),y;asm iny;asm inx;asm cpx #8;asm bcc.same \@ui_copy_bytes;\n";
  $s.="asm sty.z cell;asm lda #4;asm sta \$3f;\n}\n";
  $s=~s/bank5 void copy_program_chunk\(void\) \{.*?\n\}/$copy/s or die'UI buffered copy';
  if($ENV{TEST_UI}){
