@@ -53,7 +53,19 @@ my@letters=(
  [qw(e0 90 90 e0 90 90 e0 00)], # B
  [qw(60 90 90 f0 90 90 90 00)], # A
 );
-if($style){@letters=map{[map{sprintf('%02x',hex($_)>>2)}@$_]}@letters;}
+if($style){
+ @letters=(
+  [qw(80 80 e0 90 90 90 90 00)], # h
+  [qw(00 60 90 90 70 10 60 00)], # g
+  [qw(20 50 40 e0 40 40 40 00)], # f
+  [qw(00 00 60 90 f0 80 70 00)], # e
+  [qw(10 10 70 90 90 90 70 00)], # d
+  [qw(00 00 60 80 80 90 60 00)], # c
+  [qw(80 80 e0 90 90 90 e0 00)], # b
+  [qw(00 00 60 10 70 90 70 00)], # a
+ );
+ @letters=map{[map{sprintf('%02x',hex($_)>>2)}@$_]}@letters;
+}
 my$font='bank2 const uint8_t extra_letters[64] := {'.join(',',map{map{hex$_}@$_}@letters)."};\n";
 $s=~s/(bank2 const uint8_t pieces)/$font$1/ or die'font insertion';
 my$piece_rows=$inherited?9:8;

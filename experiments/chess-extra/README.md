@@ -104,8 +104,8 @@ stella -bs 3E -dev.tv.jitter 0 /tmp/opencode/chess-styled/chess.bin
 ```
 
 The console **COLOR/B&W switch controls the viewpoint**, not the palette:
-COLOR places White at the bottom (ranks 8–1, files A–H); B&W places Black
-at the bottom (ranks 1–8, files H–A). Pieces and coordinate glyphs stay upright.
+COLOR places White at the bottom (ranks 8–1, files a–h); B&W places Black
+at the bottom (ranks 1–8, files h–a). Pieces and coordinate glyphs stay upright.
 The switch is read from SWCHB bit 3 at startup and during frame blanking.
 The logical board and cursor square are unchanged; only screen-square lookup
 is reversed. For an initial B&W preview, add Stella's `-tv bw` option.
@@ -130,7 +130,7 @@ start on WSYNC and retain phase-specific timer reserves. The splash PNG and
 its small startup `LOADING` caption are not edited by this feature.
 
 This latest separate experiment has a plain background under the Tanks-red 8–1
-rank labels and red A–H file footer, black/white pieces ($00/$0E), and a red X at
+rank labels and red lowercase a–h file footer, black/white pieces ($00/$0E), and a red X at
 square 27. Four-column letters have two blank bits on either side; three-column
 numbers are centered within half a pixel. The supplied piece artwork remains
 intact. Ranks use 20 scanlines so the numeric footer fits below the board.
