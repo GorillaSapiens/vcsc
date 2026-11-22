@@ -135,14 +135,14 @@ substr($png_source,16,13)eq pack('NNCCCCC',48,96,1,0,0,0,0)or die'splash geometr
 for(my$p=8;$p<length$png_source;){my$n=unpack('N',substr($png_source,$p,4));$compressed.=substr($png_source,$p+8,$n)if substr($png_source,$p+4,4)eq'IDAT';$p+=$n+12;}
 my$mono=uncompress($compressed);defined$mono&&length($mono)==672 or die'splash inflate';
 my@splash_rows=map{substr($mono,$_ * 7,1)eq"\0"or die'splash PNG filter';unpack('B48',substr($mono,$_ * 7+1,6))}0..95;
-my@loading_rows=('X.. XXX .XX. XX. XXX X...X XXX','X.. X.X X..X X.X .X. XX..X X..','X.. X.X XXXX X.X .X. X.X.X X.X','X.. X.X X..X X.X .X. X..XX X.X','XXX XXX X..X XX. XXX X...X XXX');
+my@loading_rows=('X... .XX. .XX. XXX. XXX X...X .XXX','X... X..X X..X X..X .X. XX..X X...','X... X..X XXXX X..X .X. X.X.X X.XX','X... X..X X..X X..X .X. X..XX X..X','XXXX .XX. X..X XXX. XXX X...X .XX.');
 s/ /./g for@loading_rows;
 my%splash_cache;
 sub splash_pixels{
  my($height,$progress)=@_;my$key="$height/$progress";return$splash_cache{$key}if exists$splash_cache{$key};my$p="\0"x(160*$height);
  for my$y(0..95){for my$x(0..47){substr($p,($y+58)*160+$x+56,1)=chr(0x0e)if substr($splash_rows[$y],$x,1)eq'1';}}
  for my$y(170..177){for my$i(0..$progress*4-1){substr($p,$y*160+16+$i,1)=chr(0x88);substr($p,$y*160+143-$i,1)=chr(0x88);}}
- for my$y(0..4){for my$x(0..29){substr($p,($y+182)*160+$x+65,1)=chr(0x0e)if substr($loading_rows[$y],$x,1)eq'X';}}
+  for my$y(0..4){for my$x(0..33){substr($p,($y+182)*160+$x+63,1)=chr(0x0e)if substr($loading_rows[$y],$x,1)eq'X';}}
  return$splash_cache{$key}=$p;
 }
 while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n)==$n or die'short raw chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);next if$frame<2;

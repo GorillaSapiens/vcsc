@@ -39,8 +39,25 @@ bitmap('chess.c26','ui_flip_labels',64);
 bitmap('chess.c26','ui_flip_files',64);
 bitmap('chess.c26',"splash_progress_$_",19) for 1..2;
 bitmap('renderer.c26','ui_fallen_king',9);
+my @caption=('')x5;
 for my $strip (0..5) {
-    bitmap('splash.c26',"splash_bitmap_$strip",101);
+    my @rows=split /\n/,bitmap('splash.c26',"splash_bitmap_$strip",101);
+    $caption[$_].=$rows[96+$_] for 0..4;
     bitmap('wait.c26',"wait_bitmap_$strip",32);
+}
+# Independent caption oracle: retain the widened letters, a single blank
+# column between glyphs, and seven blank pixels on either side (48 total).
+my @letters=(
+    ['X...','X...','X...','X...','XXXX'],
+    ['.XX.','X..X','X..X','X..X','.XX.'],
+    ['.XX.','X..X','XXXX','X..X','X..X'],
+    ['XXX.','X..X','X..X','X..X','XXX.'],
+    ['XXX','.X.','.X.','.X.','XXX'],
+    ['X...X','XX..X','X.X.X','X..XX','X...X'],
+    ['.XXX','X...','X.XX','X..X','.XX.'],
+);
+for my $row (0..4) {
+    my $expected=('.'x7).join('.',map{$_->[$row]}@letters).('.'x7);
+    $caption[$row] eq $expected or die "LOADING row $row: widened caption must be intact and centered\n";
 }
 print "vcs_chess_artwork ok\n";

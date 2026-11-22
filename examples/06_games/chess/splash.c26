@@ -99,11 +99,11 @@ bank1 page const uint8_t splash_bitmap_0[101] := {
    0b........, // Splash row 93
    0b........, // Splash row 94
    0b........, // Splash row 95
-   0b........, // LOADING row 0
-   0b........, // LOADING row 1
-   0b........, // LOADING row 2
-   0b........, // LOADING row 3
-   0b........, // LOADING row 4
+   0b.......X, // LOADING row 0
+   0b.......X, // LOADING row 1
+   0b.......X, // LOADING row 2
+   0b.......X, // LOADING row 3
+   0b.......X, // LOADING row 4
 };
 // Strip 1: splash columns 8..15, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_1[101] := {
@@ -203,11 +203,11 @@ bank1 page const uint8_t splash_bitmap_1[101] := {
    0b........, // Splash row 93
    0b........, // Splash row 94
    0b........, // Splash row 95
-   0b.X...XXX, // LOADING row 0
-   0b.X...X.X, // LOADING row 1
-   0b.X...X.X, // LOADING row 2
-   0b.X...X.X, // LOADING row 3
-   0b.XXX.XXX, // LOADING row 4
+   0b.....XX., // LOADING row 0
+   0b....X..X, // LOADING row 1
+   0b....X..X, // LOADING row 2
+   0b....X..X, // LOADING row 3
+   0bXXX..XX., // LOADING row 4
 };
 // Strip 2: splash columns 16..23, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_2[101] := {
@@ -411,11 +411,11 @@ bank1 page const uint8_t splash_bitmap_3[101] := {
    0bXX......, // Splash row 93
    0b........, // Splash row 94
    0b........, // Splash row 95
-   0b..XXX.X., // LOADING row 0
-   0bX..X..XX, // LOADING row 1
-   0bX..X..X., // LOADING row 2
-   0bX..X..X., // LOADING row 3
-   0b..XXX.X., // LOADING row 4
+   0bX..XXX.X, // LOADING row 0
+   0b.X..X..X, // LOADING row 1
+   0b.X..X..X, // LOADING row 2
+   0b.X..X..X, // LOADING row 3
+   0bX..XXX.X, // LOADING row 4
 };
 // Strip 4: splash columns 32..39, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_4[101] := {
@@ -515,11 +515,11 @@ bank1 page const uint8_t splash_bitmap_4[101] := {
    0b........, // Splash row 93
    0b........, // Splash row 94
    0b........, // Splash row 95
-   0b..X.XXX., // LOADING row 0
-   0b..X.X..., // LOADING row 1
-   0bX.X.X.X., // LOADING row 2
-   0b.XX.X.X., // LOADING row 3
-   0b..X.XXX., // LOADING row 4
+   0b...X..XX, // LOADING row 0
+   0bX..X.X.., // LOADING row 1
+   0b.X.X.X.X, // LOADING row 2
+   0b..XX.X.., // LOADING row 3
+   0b...X..XX, // LOADING row 4
 };
 // Strip 5: splash columns 40..47, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_5[101] := {
@@ -619,9 +619,9 @@ bank1 page const uint8_t splash_bitmap_5[101] := {
    0b........, // Splash row 93
    0b........, // Splash row 94
    0b........, // Splash row 95
-   0b........, // LOADING row 0
+   0bX......., // LOADING row 0
    0b........, // LOADING row 1
-   0b........, // LOADING row 2
-   0b........, // LOADING row 3
+   0bX......., // LOADING row 2
+   0bX......., // LOADING row 3
    0b........, // LOADING row 4
 };

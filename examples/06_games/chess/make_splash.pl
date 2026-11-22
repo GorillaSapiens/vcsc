@@ -33,22 +33,23 @@ for my$y(0..95) {
 # Append five small caption rows to the existing page-safe strips. Each
 # strip still fits in one page, so neither drawing loop gains page crosses.
 # LOADING caption glyphs, top to bottom. X = ink, . = transparent.
-# The layout uses the low 3 bits, except A (4 bits) and N (5 bits).
+# Each glyph uses its widest row; keep one blank column between letters and
+# center the complete caption within 48 pixels as the artwork changes.
 # Strings keep the visual C26 bitmap notation readable in this Perl generator.
 my%font=(
    L=>[
-      '0b.....X..',
-      '0b.....X..',
-      '0b.....X..',
-      '0b.....X..',
-      '0b.....XXX',
+      '0b....X...',
+      '0b....X...',
+      '0b....X...',
+      '0b....X...',
+      '0b....XXXX',
    ],
    O=>[
-      '0b.....XXX',
-      '0b.....X.X',
-      '0b.....X.X',
-      '0b.....X.X',
-      '0b.....XXX',
+      '0b.....XX.',
+      '0b....X..X',
+      '0b....X..X',
+      '0b....X..X',
+      '0b.....XX.',
    ],
    A=>[
       '0b.....XX.',
@@ -58,11 +59,11 @@ my%font=(
       '0b....X..X',
    ],
    D=>[
-      '0b.....XX.',
-      '0b.....X.X',
-      '0b.....X.X',
-      '0b.....X.X',
-      '0b.....XX.',
+      '0b....XXX.',
+      '0b....X..X',
+      '0b....X..X',
+      '0b....X..X',
+      '0b....XXX.',
    ],
    I=>[
       '0b.....XXX',
@@ -80,17 +81,26 @@ my%font=(
    ],
    G=>[
       '0b.....XXX',
-      '0b.....X..',
-      '0b.....X.X',
-      '0b.....X.X',
-      '0b.....XXX',
+      '0b....X...',
+      '0b....X.XX',
+      '0b....X..X',
+      '0b.....XX.',
    ],
 );
 for my$rows(values%font){for(@$rows){tr/.X/01/;$_=oct($_);}}
+my%width;
+for my$letter(keys%font){
+   my$extent=0;$extent|=$_ for @{$font{$letter}};
+   $width{$letter}=length(sprintf('%b',$extent));
+}
+my@caption=split//,'LOADING';
+my$caption_width=@caption-1;$caption_width+=$width{$_} for @caption;
+$caption_width<=48 or die 'LOADING caption exceeds 48 pixels';
+my$left=int((48-$caption_width)/2);
 for my$y(0..4){
-   my$bits='0'x9;
-   $bits.=join('0',map{sprintf('%0*b',$_ eq'N'?5:$_ eq'A'?4:3,$font{$_}[$y])}split//,'LOADING');
-   $bits.='0'x9;
+   my$bits='0'x$left;
+   $bits.=join('0',map{sprintf('%0*b',$width{$_},$font{$_}[$y])}@caption);
+   $bits.='0'x(48-length$bits);
    for my$i(0..5){push@{$planes[$i]},oct('0b'.substr($bits,$i*8,8));}
 }
 open my$out,'>',$output or die$!;
