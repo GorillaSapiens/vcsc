@@ -39,9 +39,7 @@ sub chess_ui_source {
 }/s or die'UI compact return patch';
  $s=~s/bank5 void startup_work\(void\) \{.*?\n\}/bank5 void startup_work(void) {
     asm \@ui_work:;asm lda.z rank;asm cmp #18;asm bcs \@ui_work_done;
-    asm ldx.z startup_phase;asm lda.z refreshing;asm beq.same \@ui_start_budget;
-    asm lda ui_refresh_reserve,x;asm jmp \@ui_have_budget;
-    asm \@ui_start_budget:;asm lda ui_start_reserve,x;
+    asm ldx.z startup_phase;asm lda ui_start_reserve,x;
     asm \@ui_have_budget:;asm cmp INTIM;asm bcc.same \@ui_budget_ok;asm beq.same \@ui_budget_ok;asm rts;
     asm \@ui_budget_ok:;asm lda INTIM;asm bmi.same \@ui_work_done;
     asm lda.z rank;asm cmp #16;asm bcc.same \@ui_step;
@@ -49,7 +47,7 @@ sub chess_ui_source {
     asm \@ui_step:;initialize_raster_step();asm jmp \@ui_work;
     asm \@ui_work_done:;
 }/s or die'UI bounded scheduler';
- $s.="\nbank5 const uint8_t ui_start_reserve[7] := {36,35,35,40,44,35,35};\nbank5 const uint8_t ui_refresh_reserve[7] := {38,36,23,42,44,23,23};\n";
+ $s.="\nbank5 const uint8_t ui_start_reserve[7] := {36,35,35,40,44,35,35};\n";
  $s=~s/(if \(startup_phase == 4\) \{)/$1
     if (rank >= 16) { ui_footer_patch(); }
  / or die'UI footer palette initialization';
@@ -84,7 +82,7 @@ FOOTER
  $s=~s/\(!flipped && rank >= 6 && rank < 8\)/0/g;
  $s=~s/\(flipped && rank >= 8 && rank < 10\)/0/g;
  # Reapply the cursor/selection after startup or an orientation rebuild.
- $s=~s/(flipped := requested_view;refreshing := 1;)/$1ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;offset := 0;/ or die'UI view marker';
+ $s=~s/(flipped := requested_view;refreshing := 1;)/$1ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;ui_valid := 0;offset := 0;/ or die'UI view marker';
  $s=~s/prepare_refresh\(\);startup_work\(\);/prepare_refresh();ui_flip_work();/ or die'UI fast flip VBLANK';
  $s=~s/(bank1 void draw_refresh\(void\) \{)(.*?)(\n\})/my($head,$body,$tail)=($1,$2,$3);$body=~s{startup_blank\(}{ui_flip_blank(}g;$head.$body.$tail/se or die'UI fast flip visible intervals';
  $s=~s/prepare_board\(\);vcs_ntsc_end_vblank\(\);/ui_pump();prepare_board();select_rank();vcs_ntsc_end_vblank();/ or die'UI patch interval';
@@ -121,11 +119,28 @@ FOOTER
  $data.="bank0 const uint16_t ui_flip_address[9] := {".join(',',map{0x1400+$_}(@g,$a{glyph_operand}[$label]))."};\n";
  open my$u,'<',"$repo/experiments/chess-extra/ui.c26" or die$!;my$ui=<$u>;close$u;
  open my$flip,'<',"$repo/experiments/chess-extra/ui_flip.c26" or die$!;$ui.=<$flip>;close$flip;
+ open my$rules,'<',"$repo/experiments/chess-extra/ui_rules.c26" or die$!;$ui.=<$rules>;close$rules;
+ my%rule_alias;
+ $ui=~s/^alias (\w+) (ui_pixels|ui_colors)\[(\d+)\]\n/$rule_alias{$1}="$2 + $3";''/gme;
+ for my$name(keys%rule_alias){$ui=~s/\b\Q$name\E\b/$rule_alias{$name}/g;}
+ # The rules get two separate ROM banks; executable display RAM is unchanged.
+ $s=~s/VCS_3E_BANKS:=6/VCS_3E_BANKS:=8/ or die'UI rules ROM size';
+ $ui=~s/bank4 void ui_build_rows/bank5 void ui_build_rows/ or die'UI glyph workspace bank';
+ $ui=~s/(bank5 void ui_build_rows\(void\) \{.*?\n\})/my$b=$1;$b=~s{\bui_art\b}{ui_live_art}g;$b=~s{\bui_art_base\b}{ui_live_base}g;$b/se or die'UI glyph ROM data';
+ $s=~m/pieces\[72\] := \{([^}]+)\}/ or die'UI live artwork';
+ $data.="bank5 const uint8_t ui_live_art[72] := {$1};\nbank5 const uint8_t ui_live_base[8] := {0,9,18,27,36,45,54,63};\n";
  $ui=~s/#UI_STRIDE/#$stride/g;
  $ui=~s/([<>])UI_HALF_STRIDE/$1.($stride*5)/ge;
  require "$repo/experiments/chess-extra/make_ui_palette.pl";
  my$palette=chess_ui_palette(\%a,$stride,\@g,\@co);
  $s=~s/include "\Q$repo\E\/experiments\/chess-extra\/ui.c26"/$data$palette$ui/ or die'UI data';
+ if($ENV{TEST_FLIP}){
+  # Switch-only fixtures have no audio/input sequence; share their frame
+  # counter with the idle sound byte instead of reserving a 129th RIOT byte.
+  $s=~s/uint8_t test_view_frames;// or die'UI switch fixture counter';
+  $s=~s/\btest_view_frames\b/ui_sound/g;
+  $s=~s/ui_audio\(\);// or die'UI switch fixture audio slot';
+ }
  # Buffer eight ROM bytes before selecting the RAM write window. This keeps
  # the template out of scarce fixed ROM without switching banks per byte.
  $k=~s/bank5 const uint8_t rank_program/bank4 const uint8_t rank_program/ or die'UI template ROM';
@@ -168,6 +183,15 @@ COPY
   $s.="bank3 uint8_t ui_script_joy(void) { if (offset == 12 || offset == 30 || offset == 48) { return 223; }if (offset == 148) { return 239; }return 255; }\n";
   $s.="bank3 uint8_t ui_script_button(void) { if (offset == 66 || offset == 230) { return 0; }return 255; }\n";
  }
+ # Fixed ROM is now bank 7. Rules/live glyphs deliberately remain banks 6/5.
+ $s=~s/\bbank5\b/bank7/g;
+ $s=~s/bank7 const uint8_t ui_live_/bank5 const uint8_t ui_live_/g;
+ $s=~s/bank7 void ui_build_rows/bank5 void ui_build_rows/g;
+ $s=~s/bank7 void ui_flip_work/bank5 void ui_flip_work/g;
+ $k=~s/\bbank5\b/bank7/g;
+ open $kf,'>',"$tmp/kernel.c26" or die$!;print{$kf}$k;close$kf or die$!;
+ $frame_source=~s/\bbank5\b/bank7/g;
+ open $ff,'>',"$tmp/ui_frame.c26" or die$!;print{$ff}$frame_source;close$ff or die$!;
  return$s;
 }
 1;

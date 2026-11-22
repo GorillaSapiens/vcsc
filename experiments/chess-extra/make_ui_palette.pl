@@ -16,37 +16,32 @@ sub chess_ui_palette {
   else {for my$i(0..$#values){$out.="asm cmp #$values[$i];\n";$out.=$i==$#values?"asm bne \@ui_pal_end_$id;\n":"asm beq.same \@ui_pal_take_$id;\n";}$out.="asm \@ui_pal_take_$id:;\n";}
  };
  my$end=sub{my$id=pop@ends;$out.="asm \@ui_pal_end_$id:;\n";};
- for my$c(0..7){$write->($c<6?"ui_colors + $c":$c==6?'operand':'operand + 1',$co->[$c]);}
+  for my$c(0..7){$write->($c==1||$c==3?'#132':$c<6?"ui_colors + $c":$c==6?'operand':'operand + 1',$co->[$c]);}
  # Undo only the previous cursor's changes, rather than rewriting the entire
  # palette setup. Each case remains a bounded atomic VBLANK update.
  $begin->('slot',0,2);
  $write->('#160',$start,$mid-1);$write->('#14',$start+1,$mid);
  $write->('#70',$co->[4]+1);
- $end->();$begin->('slot',1);$write->('#14',$reload);
- $end->();$begin->('slot',3);$write->('#14',$field);
  $end->();$begin->('slot',4);
  $write->('#169',$g->[4]-1);$write->('#133',$g->[4]+1);
  $write->('#162',$side-1);$write->('#0',$side);$write->('#160',$mid-1);$write->('#14',$mid);
  $end->();$begin->('slot',6);
  $write->('#169',$g->[6]-1);$write->('#133',$g->[6]+1);$write->('#160',$mid-1);$write->('#14',$mid);
  $end->();$begin->('slot',5,7);
- $write->('#160',$reload-1);$write->('#14',$reload,$n2+1);$write->('#162',$n1);$write->('#0',$n1+1);
+ $write->('#14',$n2+1);$write->('#162',$n1);$write->('#0',$n1+1);
  for my$v([14,$start+1],[70,$co->[4]+1],[160,$mid-1],[14,$mid]){$out.=sprintf("asm lda #%d;asm sta \$%04x;\n",$v->[0],0x1400+$v->[1]);}
  $end->();$begin->('ui_mode',0,2);
- $write->('#70',$start+1);
+ $write->('ui_valid',$start+1);
  $begin->('next_rank');$write->('#162',$start);$end->();
  $write->('#160',$co->[4]);$write->('#14',$co->[4]+1);
  $write->('ui_colors + 4',$co->[4]+2);$write->('#70',$co->[4]+3);
- $end->();$begin->('ui_mode',1);$write->('#70',$reload);
- $end->();$begin->('ui_mode',3);$write->('#70',$field);
  $end->();$begin->('ui_mode',4);
  $write->('#162',$g->[4]-1,$mid-1);$write->('#134',$g->[4]+1);
- $write->('#169',$side-1);$write->('#70',$side);$write->('#0',$mid);
+ $write->('#169',$side-1);$write->('ui_valid',$side);$write->('#0',$mid);
  $end->();$begin->('ui_mode',6);
- $write->('#169',$mid-1);$write->('#70',$mid);$write->('#160',$g->[6]-1);$write->('#132',$g->[6]+1);
+ $write->('#169',$mid-1);$write->('ui_valid',$mid);$write->('#160',$g->[6]-1);$write->('#132',$g->[6]+1);
  $end->();$begin->('ui_mode',5,7);
- $write->('#162',$reload-1);$write->('next_rank',$reload);
- $write->('#160',$n1);$write->('source',$n1+1);$write->('#70',$n2+1);
+ $write->('#162',$n1);$write->('next_rank',$n1+1);$write->('ui_valid',$n2+1);
  $begin->('next_rank');
  # The bridge skips the initial register-reset instructions. When odd-line
  # columns 5/7 leave X white, invert the first pair's register assignment on
@@ -57,7 +52,13 @@ sub chess_ui_palette {
  $out.=sprintf("asm lda.z ui_colors + 4;asm sta \$%04x;\n",0x1400+$co->[4]+2);
  $end->();$end->();
  $out.=sprintf("asm lda.z ui_repeat;asm sta \$%04x;\n}\n",0x1400+5*$stride+1);
+ # Append independent b/d colors before the mode byte / function return.
+ $out=~s/asm lda\.z ui_repeat;asm sta \$[0-9a-f]+;\n\}\n\z// or die'UI palette tail';
+ $write->('source',$reload);
+ $write->('value',$field);
+ $out.=sprintf("asm lda.z ui_repeat;asm sta \$%04x;\n}\n",0x1400+5*$stride+1);
  $out=~s/\bui_mode\b/ui_repeat/g;
+ $out=~s/\bui_valid\b/ui_red/g;
  return$out;
 }
 1;

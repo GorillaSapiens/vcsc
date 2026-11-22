@@ -1,0 +1,143 @@
+// CC0-1.0. Independent 6507/3E integration oracle.
+#define VCSC_CHESS_MACHINE_ONLY
+#define VCSC_CHESS_ROM_BYTES 16384
+#include "../../test/vcs_chess.cpp"
+#include <map>
+#include <regex>
+#include <string>
+#include "ui_rules_oracle.hpp"
+int main(int argc,char**argv){
+    if(argc!=3)return 2;
+    Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
+    rom.read(reinterpret_cast<char*>(m.rom.data()),m.rom.size());Machine::check(rom.gcount()==16384,"ROM size");
+    std::map<std::string,unsigned> sy;std::ifstream map(argv[2]);std::string line;std::smatch match;
+    const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
+    while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
+    auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,store_start=0,max_store=0,last_frame=0;unsigned boards=0,periods=0;
+    bool previous_board=false;std::vector<unsigned> tones,volumes,controls;unsigned volume=0,control=0;
+    unsigned bar_level=0,last_bar_level=0,bar_writes=16,bar_frames=0,bar_steps=0;
+    auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
+        while(m.frames<target){
+            if(++instructions>=20000000){std::fprintf(stderr,"stalled pc=%04x bank=%u ram=%u frame=%u rank=%u phase=%u offset=%u\n",cpu.GetPC(),m.bank,m.ram_bank,m.frames,state("rank"),state("startup_phase"),state("offset"));Machine::check(false,"bounded frame work");}
+            const unsigned pc=cpu.GetPC()&8191;
+            if(!m.ram_on&&m.bank==1&&pc==sy.at("ir_splash_progress")){
+                Machine::check(bar_writes==16,"complete eight-line splash bar");
+                bar_level=state("ui_repeat");
+                Machine::check(bar_level<=16&&bar_level>=last_bar_level&&bar_level<=last_bar_level+1,"splash progress never retreats or skips cells");
+                if(bar_level!=last_bar_level)++bar_steps;
+                last_bar_level=bar_level;bar_writes=0;++bar_frames;
+            }
+            if(pc==sy.at("draw_board")){++boards;}
+            if(pc==sy.at("ui_store"))store_start=m.clock;
+            if(store_start&&pc>=0x1800&&m.read(pc)==0x60){max_store=std::max(max_store,m.clock-store_start);store_start=0;}
+            if(m.read(pc)==0x91){
+                const unsigned zp=m.read(pc+1),base=m.read(zp)|(m.read(uint8_t(zp+1))<<8),dest=base+cpu.GetY();
+                if(dest>=0x1400&&dest<0x1800)Machine::check((base&255)+cpu.GetY()<256,"3E patch writes must not page-cross (dummy-read corruption)");
+            }
+            m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
+            for(auto w:m.writes){
+                if(bar_writes<16&&(w.first==14||w.first==15)){
+                    const unsigned expected=w.first==14?(bar_level>=8?255:(255u<<(8-bar_level))&255):(bar_level<=8?0:(1u<<(bar_level-8))-1);
+                    Machine::check(w.first==(bar_writes%2?15u:14u)&&w.second==expected,"actual TIA splash bar matches monotonic progress");++bar_writes;
+                }
+                if(w.first==0x19)volume=w.second;
+                if(w.first==0x15)control=w.second;
+                if(w.first==0x17&&volume){tones.push_back(w.second);volumes.push_back(volume);controls.push_back(control);}
+                if(w.first==2)m.clock+=(76-m.clock%76)%76;
+                if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
+                if(w.first==1)m.drawing=boards&&!(w.second&2)&&!state("refreshing");
+                if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
+                    const bool board=boards&&!state("refreshing");
+                    if(board&&previous_board){
+                        if(m.clock-last_frame!=264*76)std::fprintf(stderr,"frame %u period %llu dirty %u phase %u\n",m.frames,static_cast<unsigned long long>(m.clock-last_frame),state("ui_dirty"),state("startup_phase"));
+                        Machine::check(m.clock-last_frame==264*76,"stable independent CPU board period");++periods;
+                    }
+                    previous_board=board;last_frame=m.clock;++m.frames;
+                }m.sync=next;}
+            }
+        }
+    };
+    auto settle=[&](){for(unsigned i=0;i<100&&state("ui_dirty")!=255;++i)frames(1);Machine::check(state("ui_dirty")==255,"bounded live patch queue");};
+    auto direction=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
+    auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
+    auto go=[&](unsigned square){
+        while(state("ui_cursor")/8!=square/8)direction(state("ui_cursor")/8>square/8?(state("flipped")?32:16):(state("flipped")?16:32));
+        while(state("ui_cursor")%8!=square%8)direction(state("ui_cursor")%8>square%8?(state("flipped")?128:64):(state("flipped")?64:128));
+    };
+    const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
+    const unsigned base[]={1,118,235,352,469,0,117,234,351};
+    const unsigned glyph[]={10,72,16,62,24,96,37,102};
+    const unsigned color[]={8,74,3,0,28,79,35,92};
+    const unsigned art[8][9]={
+        {0,0,0,0,0,0,0,0,0},{0,0,0,24,60,60,24,60,126},
+        {90,90,60,60,60,60,60,126,126},{28,62,126,110,30,62,60,126,126},
+        {16,48,52,60,60,24,24,60,126},{24,90,60,24,24,60,24,60,126},
+        {24,24,126,126,24,60,24,60,126},{66,36,36,24,0,24,36,36,66}};
+    unsigned checks=0;
+    auto verify=[&](){settle();const bool hidden=state("ui_flash")&128;
+        for(unsigned square=0;square<64;++square){
+            const unsigned screen=state("flipped")?63-square:square,col=screen%8,rank=screen/8*2;
+            const unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
+            unsigned tint=piece&8?14:0;
+            if(state("ui_last")!=255&&(square==(state("ui_last")&63)||square==state("ui_last_to")))tint=state("ui_last")&64?70:134;
+            if(!hidden&&square==state("ui_cursor"))tint=state("ui_valid");
+            for(unsigned row=0;row<9;++row){
+                unsigned kind=piece&7;if(hidden&&square==state("ui_selected")&&square!=state("ui_cursor"))kind=0;
+                if(!hidden&&square==state("ui_cursor"))kind=7;
+                unsigned bits=art[kind][row];
+                if(state("ui_last")!=255&&square==(state("ui_last")&63)&&kind!=7)bits|=row&1?0x22:0x88;
+                if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
+                const unsigned bank=banks[rank+(row>=4)],offset=base[row]+glyph[col];
+                if(m.ram[bank][offset]!=(bits&255))std::fprintf(stderr,"glyph square%u row%u actual%02x expected%02x cursor%u hidden%u frame%u\n",square,row,m.ram[bank][offset],bits&255,state("ui_cursor"),hidden,m.frames);
+                Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork/stipple");
+                const unsigned at=col==3?1000:base[row]+color[col];
+                if(m.ram[bank][at]!=tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],tint,m.frames);
+                Machine::check(m.ram[bank][at]==tint,"independent square tint, including neighbors");++checks;
+            }
+        }
+    };
+    auto flip=[&](bool view){const unsigned cursor=state("ui_cursor"),selected=state("ui_selected"),last=state("ui_last"),to=state("ui_last_to");
+        m.console_switches=view?247:255;unsigned elapsed=0;
+        do{frames(1);++elapsed;}while(elapsed<25&&(state("flipped")!=view||state("refreshing")));
+        Machine::check(elapsed<=24&&state("flipped")==view&&!state("refreshing"),"bounded fast flip");
+        Machine::check(cursor==state("ui_cursor")&&selected==state("ui_selected")&&last==state("ui_last")&&to==state("ui_last_to"),"flip preserves logical state");verify();
+    };
+    auto blink=[&](){bool seen[2]={false,false};for(unsigned i=0;i<110;++i){frames(1);if(state("ui_dirty")==255){seen[!!(state("ui_flash")&128)]=true;verify();}}Machine::check(seen[0]&&seen[1],"both live flash phases");};
+    frames(1000);
+    Machine::check(bar_frames>100&&bar_steps==16&&last_bar_level==16&&bar_writes==16,"splash visibly fills all sixteen cells before gameplay");
+    std::printf("Splash progress: %u displayed frames, all 16 cells in order, no backwards steps: ok\n",bar_frames);
+    verify();go(51);tones.clear();fire();frames(32);Machine::check(state("ui_selected")==51,"real-input white selection");
+    Machine::check(tones.size()==24&&volume==0,"selection sweep duration");for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"rising selection pitch");
+    blink();flip(true);flip(false);
+    tones.clear();volumes.clear();controls.clear();fire();Machine::check(state("ui_selected")==255,"cancel selection");
+    Machine::check(tones==std::vector<unsigned>(6,12)&&volumes==std::vector<unsigned>(6,3),"accepted neutral cancellation sound");
+    fire();go(43);Machine::check(state("ui_valid")==198,"legal destination green");blink();tones.clear();fire();frames(32);verify();
+    Machine::check(tones.size()==24&&volume==0,"placement sweep duration");for(unsigned i=0;i<24;++i)Machine::check(tones[i]==8+i,"falling placement pitch");
+    Machine::check(state("ui_last")==115&&state("ui_last_to")==43,"white move metadata");
+    go(42);verify();flip(true);go(10);fire();go(18);fire();verify();
+    Machine::check(state("ui_last")==10&&state("ui_last_to")==18,"black move replaces both marks");
+    go(2);fire();go(3);tones.clear();controls.clear();volumes.clear();fire();
+    Machine::check(state("ui_selected")==2&&state("ui_last")==10,"illegal drop preserves selection and marks");
+    Machine::check(tones.size()==12&&controls==std::vector<unsigned>(12,8)&&volumes==std::vector<unsigned>(12,4),"accepted rejection buzz");
+    go(2);fire();flip(false);
+    // Every file exercises live glyph/color writes, blinking, and retained
+    // source/destination tints while the cursor visits their neighbors.
+    for(unsigned file=0;file<8;++file){if(file==3)continue;go(48+file);fire();go(40+file);verify();fire();verify();flip(true);flip(false);}
+    // Explicit same-rank color-collision fixtures, in both orientations.
+    // Rebuild through the real flip worker, not by patching renderer RAM.
+    for(unsigned view=0;view<2;++view)for(unsigned side=0;side<2;++side)for(unsigned from=0;from<8;++from)for(unsigned to=0;to<8;++to){
+        if(from==to)continue;
+        for(unsigned i=0;i<32;++i)m.riot[i]=0;
+        const unsigned sq=24+to;const unsigned piece=side?10:2;
+        m.riot[sq/2]|=uint8_t(piece<<(4*(sq&1)));
+        state("ui_last")=uint8_t(24+from+(side?64:0));state("ui_last_to")=uint8_t(sq);
+        state("ui_cursor")=uint8_t(24+(to+1)%8);state("ui_selected")=255;state("ui_flash")=32;state("ui_valid")=0;
+        state("flipped")=uint8_t(view);m.console_switches=view?247:255;state("refreshing")=1;state("rank")=0;state("offset")=0;
+        m.riot.at(sy.at("offset")-127)=0;state("startup_phase")=0;
+        for(unsigned i=0;i<25&&state("refreshing");++i)frames(1);
+        Machine::check(!state("refreshing"),"bounded collision fixture rebuild");verify();
+    }
+    check_rules_rom(m,cpu,sy);
+    std::printf("independent UI CPU: %u glyph/color pairs, %u steady periods, max atomic store %llu cycles; real input, sounds, flips, all same-rank file pairs: ok\n",checks,periods,static_cast<unsigned long long>(max_store));
+}

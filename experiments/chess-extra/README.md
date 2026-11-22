@@ -14,7 +14,21 @@ the production rendering expectations are not relaxed.
 
 ## Run
 
-### Interactive manual-move UI prototype
+### Independent-color playable integration
+
+Use `STYLE=1 UI=1 INDEPENDENT=1 CHECK=1` for the opt-in renderer transition.
+See [INDEPENDENT_UI.md](INDEPENDENT_UI.md) for implemented behavior, validation,
+and the foreground layout differences still requiring visual review. The
+default UI and static 81-glyph diagnostic remain available unchanged.
+
+### 81-glyph/color visual diagnostic
+
+See [GLYPH_COLORS.md](GLYPH_COLORS.md) for the isolated ROM displaying 81
+different glyphs in 81 different colors, its color legend, captured preview,
+and independent CPU/native pixel checks. It preserves the checkerboard and
+does not modify the interactive game.
+
+### Interactive legal-move UI prototype
 
 ```sh
 STYLE=1 UI=1 CHECK=1 perl experiments/chess-extra/render.pl . "$HOME/chess-ui-fast-flip"
@@ -32,11 +46,15 @@ in either orientation; switching views preserves board contents, logical
 cursor, and selection. A destination occupied by another player piece is
 rejected. Capturing a top-side piece is supported.
 
-This milestone is **manual movement only**: no turn enforcement, geometric
-move legality, check, castling, en passant, promotion, or computer AI yet.
+Normal moves enforce piece geometry, blocked paths, pawn advances/captures,
+and king safety, including pins and escaping check. There is no turn enforcement,
+castling, en passant, promotion, or computer AI yet. Unsupported special moves
+are rejected (including pawn moves onto the promotion rank).
 The computer's pieces do not move by themselves.
 
-The cursor is the accepted **Tanks-red X ($46)**. Over a piece it alternates
+The cursor is the accepted **Tanks-red X ($46)** unless carrying a piece to
+a legal destination, when it is **green ($C6)**. Illegal drops are rejected;
+Fire on the source still cancels. Over a piece it alternates
 between the X and the original piece; an unselected empty square keeps a
 steady X. A selected source flashes piece/empty until placement or cancellation.
 While carrying a selection, the cursor flashes too (X/empty on an empty
@@ -45,13 +63,27 @@ crown-row selection marks**. The nominal half-period is 32 frames, about half
 a second. All changes happen in blanking, not alternate-frame raster flicker.
 The playfield-initialization slots in columns 0/2/4 stay intact.
 Coordinate labels remain red.
+A successful move leaves a 25%-density stipple across the source glyph area,
+with alternating `X...X...` /
+`..X...X.` rows rather than a filled corner block.
+Only a subsequent successful move replaces this marker; selection, cancellation,
+rejection, and viewpoint changes preserve its logical square.
+The move-color preview tracks the destination as well: red ($46) for a White
+move, blue ($86) for a Black move, applied to the last-moved piece and source
+stipple. Previous accents are removed on the next successful move. Independent
+reload slots (screen columns 1/3) retain their accents beside cursor feedback.
+**Remaining preview limitation:** shared-register slots still prioritize one
+accent per rank, so cursor feedback or a same-rank move can suppress another
+accent there. This is not yet a complete multi-accent palette implementation.
 The live palette patcher reschedules X/Y register use for each cursor file
 without changing adjacent pieces' independent black/white colors.
 
 Audio uses TIA channel 0: a three-frame movement blip, a 24-frame rising
 selection sweep, and a 24-frame falling placement sweep, followed by silence.
-Invalid destinations, edge clamping, cancellation, and automatic flashing do
-not trigger a placement or movement sound. Input edges are buffered during
+Illegal drops produce a 12-frame low, wavering buzz; cancelling by dropping
+on the source produces a quieter six-frame level-pitched click. Neither
+changes the last-move marker. Edge clamping and automatic flashing are silent.
+Input edges are buffered during
 flash patches so brief joystick/Fire taps are not discarded.
 
 Only dirty squares are repatched: two rows are prepared per blank interval,
@@ -69,8 +101,9 @@ return targets remain untouched. The temporary PLEASE WAIT screen still
 hides intermediate writes; work runs in bounded blank intervals.
 The noninteractive 8K renderer below retains its older refresh path.
 
-`UI=1` is an isolated **12K 3E** build (six ROM banks), with **125 RIOT bytes**
-including 29 stack bytes (126 bytes in switch-sequence fixtures). The accepted 8K `STYLE=1` renderer and production
+`UI=1` is an isolated **16K 3E** build (eight ROM banks), with **128 RIOT bytes**
+including 29 stack bytes. Switch-only fixtures reuse the idle audio byte for
+their frame counter. The accepted 8K `STYLE=1` renderer and production
 example remain unchanged when UI is omitted. `ui.c26` contains the controller
 and bounded patcher; `make_ui_palette.pl` generates the atomic palette updates.
 `make_ui.pl` derives addresses/artwork from the actual
@@ -90,6 +123,10 @@ The flip oracle also rejects calls to the template copier or startup patcher,
 checks unchanged board/selection state and invariant kernel operands, and
 bounds completion to 24 frames. Native tests enforce that same latency bound
 while checking every transition image for partial boards or bad coordinates.
+`ui_rules_oracle.hpp` independently compares 9,280 candidate moves against
+the actual bank-6 rules ROM, checks read-only board evaluation, and bounds each
+blank-interval work slice. Rules reuse the glyph/color scratch buffers before
+rendering begins, avoiding additional persistent RAM beyond validity and marker.
 
 For a reproducible **test-only** move sequence, add `TEST_UI=1 CHECK=1` to
 the build. The checker finds the exact movement, selection, destination,

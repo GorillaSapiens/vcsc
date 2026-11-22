@@ -5,7 +5,7 @@ inline void ui_flip_blank(uint8_t ticks) {
     asm @flip_wait:;asm lda TIMINT;asm bmi.same @flip_wait_done;
     asm lda INTIM;asm bne.same @flip_wait;asm @flip_wait_done:;
 }
-bank3 void ui_flip_work(void) {
+bank5 void ui_flip_work(void) {
     asm @flip_work:;asm lda.z rank;asm cmp #18;asm bcs @flip_done;
     asm lda INTIM;asm bmi @flip_return;asm cmp #27;asm bcc @flip_return;
     asm lda.z rank;asm cmp #16;asm bcs @flip_glyph;
@@ -14,8 +14,10 @@ bank3 void ui_flip_work(void) {
     asm @flip_logical:;asm sta.z ui_square;asm lda #0;asm sta.z cell;
     asm @flip_cached:;asm lda.z startup_phase;asm cmp #8;asm bcs.same @flip_palette;
     ui_flip_colors();asm inc.z startup_phase;asm jmp @flip_work;
-    asm @flip_palette:;asm bne.same @flip_glyph;
-    asm lda #8;asm sta.z ui_repeat;ui_flip_palette();asm inc.z startup_phase;asm jmp @flip_work;
+    asm @flip_palette:;asm bne @flip_glyph;
+    asm lda INTIM;asm cmp #40;asm bcc @flip_return;
+    ui_dirty := rank << 2;if (flipped) { ui_dirty := 63 - ui_dirty; }
+    ui_palette_select();ui_color();ui_flip_palette();asm inc.z startup_phase;asm jmp @flip_work;
     asm @flip_glyph:;asm lda.z offset;asm sta.z slot;ui_flip_build();ui_store();asm dec.z rank;asm inc.z offset;
     asm lda.z offset;asm cmp #9;asm beq.same @flip_next;
     asm cmp #8;asm bne @flip_work;asm lda.z rank;asm cmp #16;asm bne @flip_work;
@@ -25,13 +27,18 @@ bank3 void ui_flip_work(void) {
 }
 bank5 void ui_flip_palette(void) {
     select_rank();ui_palette_half();asm inc.z rank;select_rank();ui_palette_half();asm dec.z rank;
+    asm lda #70;asm sta.z ui_red;
     asm lda #3;asm sta $3f;
 }
 bank4 void ui_flip_colors(void) {
     asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
     asm lda.z ui_square;asm and #1;asm beq.same @flip_color_low;
     asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;
-    asm @flip_color_low:;asm lda.z ui_piece;asm and #8;asm beq.same @flip_black;
+    asm @flip_color_low:;asm lda.z ui_piece;asm and #7;asm bne.same @flip_piece_color;
+    asm lda.z ui_last;asm cmp #255;asm beq.same @flip_piece_color;
+    asm and #63;asm cmp.z ui_square;asm bne.same @flip_piece_color;
+    asm lda.z ui_last;asm and #64;asm beq.same @flip_black;asm lda #132;asm bne.same @flip_color_ready;
+    asm @flip_piece_color:;asm lda.z ui_piece;asm and #8;asm beq.same @flip_black;
     asm lda #132;asm bne.same @flip_color_ready;
     asm @flip_black:;asm lda #134;
     asm @flip_color_ready:;asm ldx.z cell;asm cpx #6;asm bcc.same @flip_color_buffer;
@@ -49,7 +56,7 @@ bank0 void ui_flip_build(void) {
         asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
         asm lda.z ui_square;asm and #1;asm beq.same @flip_low_piece;
         asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;
-        asm @flip_low_piece:;
+    asm @flip_low_piece:;
         asm lda #<ui_flip_art;asm sta.z operand;asm lda #>ui_flip_art;asm sta.z operand + 1;
         asm lda.z ui_piece;asm and #7;asm tax;asm ldy ui_flip_art_base,x;
         ui_piece := 9;
@@ -78,5 +85,17 @@ bank0 void ui_flip_build(void) {
     asm @flip_left:;asm lda (operand),y;asm asl a;asm sta ui_pixels,x;asm iny;asm inx;asm cpx.z ui_piece;asm bcc.same @flip_left;asm jmp @flip_built;
     asm @flip_plain:;asm lda (operand),y;asm sta ui_pixels,x;asm iny;asm inx;asm cpx.z ui_piece;asm bcc.same @flip_plain;
     asm @flip_built:;
+    asm lda.z rank;asm cmp #16;asm bcs @flip_marker_done;
+    asm lda.z slot;asm cmp #8;asm bcs @flip_marker_done;
+    asm lda.z ui_last;asm cmp #255;asm beq @flip_marker_done;
+    asm and #63;asm cmp.z ui_square;asm bne @flip_marker_done;
+    asm lda #136;asm sta.z value;asm lda #170;asm sta.z kind;
+    asm lda.z slot;asm and #3;asm cmp #1;asm bne.same @flip_marker_right;
+    asm asl.z value;asm asl.z kind;asm jmp @flip_marker_rows;
+    asm @flip_marker_right:;asm cmp #2;asm beq.same @flip_marker_rows;asm lsr.z value;asm lsr.z kind;
+    asm @flip_marker_rows:;asm lda.z slot;asm and #1;asm eor #1;asm tax;asm ldy #9;
+    asm @flip_marker:;asm lda ui_pixels,x;asm ora.z value;asm sta ui_pixels,x;
+    asm lda.z value;asm eor.z kind;asm sta.z value;asm inx;asm dey;asm bne.same @flip_marker;
+    asm @flip_marker_done:;
     write_port := (uint8_t *)ui_flip_address[slot];
 }

@@ -26,7 +26,7 @@ sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int
 my@colors=map{color($_)}(0,8,0x46,0x88,0xc3);
 my$s=load("$tmp/chess.c26");
 my$style=$s=~/INHERITED_STYLE/;
-@colors=map{color($_)}(0xf8,0xd4,0,0x0e,0x46)if$style;
+@colors=map{color($_)}(0xf8,0xd4,0,0x0e,0x46,0xc6)if$style;
 my$checker=$s=~/INHERITED_CHECKER/;
 my$inherited=$checker||$s=~/INHERITED_STATIC_REFERENCE/;
 my$top_x=$style?40:24;
@@ -81,7 +81,7 @@ my$cpu_result=$ENV{UI}?run("$tmp/cpu","$tmp/chess.bin","$tmp/chess.map"):$inheri
 ($ENV{UI}?$cpu_result=~/UI CPU .*: ok\n\z/:$cpu_result eq($inherited?"inherited CPU ok\n":"extra CPU ok\n")) or die'CPU oracle';
 }
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
-my$ui_cursor=$ENV{TEST_UI}?43:27;my$ui_selected=255;my$ui_hidden=0;
+my$ui_cursor=$ENV{TEST_UI}?43:27;my$ui_selected=255;my$ui_hidden=0;my$ui_last=$ENV{TEST_UI}?51:255;
 if($ENV{TEST_UI}){$board[43]=9;$board[51]=0;}
 if(my$mode=$ENV{MIXED}){my$bias=$mode==2?8:0;@board=map{my$r=int($_/8);(1+$r%6)|((((($r+$bias)>>int(($_%8)/2))&1)^($_%2))<<3)}0..63;}
 my@x=(28,44,60,78,92,110,124,142);my@stretch=$short?(8,0,1,2,3,4,5,6,7,8):(8,8,0,1,2,3,4,5,6,7,8,8);
@@ -111,8 +111,12 @@ sub expected_pixel {
          my$cursor=$style&&$square==($ENV{UI}?$ui_cursor:27)&&!($ENV{UI}&&($suppress_marker||$ui_hidden));my$kind=$cursor?7:($p&7);
          $kind=0 if$ENV{UI}&&$ui_hidden&&$square==$ui_selected&&$square!=$ui_cursor;
        my$glyph=$piece_row<$piece_rows?$art[$kind*$piece_rows+$piece_row]:0;
-       my$ink=$ENV{UI}&&!($p&7)?3:2+(($p>>3)&1);
-       $expected=$colors[$cursor?4:$ink]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
+        $glyph|=$piece_row%2?0x22:0x88 if$ENV{UI}&&$square==$ui_last&&$kind!=7&&$piece_row<9;
+        my$ink=2+(($p>>3)&1);
+        $ink=3 if$ENV{UI}&&$square==$ui_last&&!($p&7); # Scripted last mover is White.
+        $ink=4 if$ENV{UI}&&$ui_last!=255&&($square==$ui_last||$square==43);
+       my$tint=$ENV{UI}&&$ui_selected==51&&$ui_cursor==43?5:4;
+       $expected=$colors[$cursor?$tint:$ink]if$bit>=0&&$bit<8&&($glyph&(128>>$bit));}
   }
    my$label=12;
     my$label_rank=$style&&$view?7-$r:$r;
@@ -136,16 +140,16 @@ for my$y(0..$h-1){for my$x(0..159){
 for my$frame($capture+1,$capture+2){my($nw,$nh,$next)=decode_rgb(sprintf("$tmp/frame_%08d.png",$frame));$nw==$w&&$nh==$h&&($ENV{TEST_UI}?($next eq$final_ui_pixels[0]||$next eq$final_ui_pixels[1]):$next eq$rgb) or die'unexpected flicker';}
 my(@ui_states,$ui_stage);$ui_stage=0;
 if($ENV{TEST_UI}){
- my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
+  my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46,0xc6);
   for my$state([35,255,0,0],[51,51,0,0],[51,51,0,1],[51,51,0,0],[43,51,0,0],[43,51,0,1],[43,255,1,0]){
-   my($cursor,$selected,$moved,$hidden)=@$state;$ui_cursor=$cursor;$ui_selected=$selected;$ui_hidden=$hidden;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
+   my($cursor,$selected,$moved,$hidden)=@$state;$ui_cursor=$cursor;$ui_selected=$selected;$ui_hidden=$hidden;$ui_last=$moved?51:255;$board[43]=$moved?9:0;$board[51]=$moved?0:9;
   my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,0)};}}push@ui_states,$out;
  }
 }
 my@raw=glob("$tmp/rawstream-*/capture.raw");@raw==1 or die'raw capture count';open my$f,'<:raw',$raw[0]or die$!;my($last,$checked);
 my(@view_pixels,@bare_pixels,@segments,@blank_runs,@wait_pixels);my($blank,$last_level)=(0,-1);
 if($ENV{TEST_FLIP}){
- my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46);
+  my%tia;@tia{@colors}=map{chr$_}(0xf8,0xd4,0,0x0e,0x46,0xc6);
  for my$view(0,1){my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,$view)};}}push@view_pixels,$out;}
  if($ENV{UI}){local$ENV{UI}=1;$suppress_marker=1;for my$view(0,1){my$out='';for my$y(0..$h-1){for my$x(0..159){$out.=$tia{expected_pixel($x,$y,$view)};}}push@bare_pixels,$out;}$suppress_marker=0;}
  my$font_source=load("$repo/libraries/vcs/fonts/big_ascii.c26");my%glyph;

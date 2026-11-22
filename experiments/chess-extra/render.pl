@@ -6,6 +6,7 @@ $repo=abs_path($repo);!-e$tmp or die'output directory exists';make_path($tmp);$t
 sub load{open my$f,'<',shift or die$!;local$/;return<$f>}
 sub save{my($p,$s)=@_;open my$f,'>',$p or die$!;print{$f}$s;close$f or die$!}
 my$style=$ENV{STYLE}?1:0;
+$ENV{INDEPENDENT}&&(!$style||!$ENV{UI}) and die'INDEPENDENT requires STYLE=1 UI=1';
 my$inherited=$ENV{INHERITED}||$style?1:0;
 $style&&$ENV{STRIPES} and die'STYLE requires the checkerboard; omit STRIPES';
 $inherited&&$ENV{SHORT} and die'INHERITED currently uses 24-line ranks; omit SHORT';
@@ -313,9 +314,22 @@ if($ENV{SHORT}) {
 if ($ENV{UI}) {
  $style or die'UI requires STYLE=1';
  require "$repo/experiments/chess-extra/make_ui.pl";
- $s=chess_ui_source($s,$repo,$tmp);
+  $s=chess_ui_source($s,$repo,$tmp);
+  if($ENV{INDEPENDENT}) {
+   require "$repo/experiments/chess-extra/make_independent_ui.pl";
+   $s=chess_independent_ui($s,$repo,$tmp);
+  }
 }
+my$unlinked=$s;
+if($ENV{INDEPENDENT}) { $s=~s/([<>])ir_next/$1 eq '<'?0:24/ge; }
 save("$tmp/chess.c26",$s);
 system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$tmp/chess.map","$tmp/chess.c26",'-o',"$tmp/chess.bin")==0 or die'compile';
+if($ENV{INDEPENDENT}) {
+ my$map=load("$tmp/chess.map");$map=~/^\s+\$([0-9a-fA-F]{4})\s+ir_next\s+\//m or die'independent return address';my$return=hex$1;
+ $s=$unlinked;$s=~s/([<>])ir_next/$1 eq '<'?($return&255):($return>>8)/ge;
+ save("$tmp/chess.c26",$s);
+ system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$tmp/chess.map","$tmp/chess.c26",'-o',"$tmp/chess.bin")==0 or die'independent final compile';
+ $map=load("$tmp/chess.map");$map=~/^\s+\$([0-9a-fA-F]{4})\s+ir_next\s+\//m&&hex($1)==$return or die'independent return address moved';
+}
 print"$tmp/chess.bin\n";
-system($^X,"$repo/experiments/chess-extra/check.pl",$repo,$tmp)==0 or die'checks' if$ENV{CHECK};
+system($^X,"$repo/experiments/chess-extra/".($ENV{INDEPENDENT}?'check_independent_ui.pl':'check.pl'),$repo,$tmp)==0 or die'checks' if$ENV{CHECK};

@@ -1,0 +1,133 @@
+// CC0-1.0. Bounded, read-only normal-move validator. The transfer buffers
+// belong to this state machine only until ui_valid becomes a TIA color.
+// No board mutation is needed to test king safety: reads overlay the move.
+alias rule_move ui_pixels[0]
+alias rule_dest ui_pixels[1]
+alias rule_at ui_pixels[2]
+alias rule_piece ui_pixels[3]
+alias rule_scan ui_pixels[4]
+alias rule_king ui_pixels[5]
+alias rule_delta ui_pixels[6]
+alias rule_pos ui_pixels[7]
+alias rule_target ui_pixels[8]
+alias rule_origin ui_pixels[9]
+alias rule_dx ui_colors[0]
+alias rule_dy ui_colors[1]
+alias rule_ax ui_colors[2]
+alias rule_ay ui_colors[3]
+alias rule_virtual ui_colors[4]
+
+bank6 void ui_rules_fetch(void) {
+    asm lda.z rule_virtual;asm beq.same @physical;
+    asm lda.z rule_at;asm cmp.z ui_selected;asm bne.same @not_source;
+    asm lda #0;asm sta.z rule_piece;asm rts;
+    asm @not_source:;asm cmp.z ui_cursor;asm bne.same @physical;
+    asm lda.z rule_move;asm sta.z rule_piece;asm rts;
+    asm @physical:;asm lda.z rule_at;asm lsr a;asm tax;asm lda board,x;asm sta.z rule_piece;
+    asm lda.z rule_at;asm and #1;asm beq.same @low;
+    asm lsr.z rule_piece;asm lsr.z rule_piece;asm lsr.z rule_piece;asm lsr.z rule_piece;
+    asm @low:;asm lda.z rule_piece;asm and #15;asm sta.z rule_piece;
+}
+
+// A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
+// Pawn attack geometry deliberately differs from pawn movement geometry.
+bank6 void ui_rules_shape(void) {
+    asm lda.z rule_origin;asm cmp.z rule_target;asm beq @no;
+    asm and #7;asm sta.z rule_dx;
+    asm lda.z rule_target;asm and #7;asm sec;asm sbc.z rule_dx;asm sta.z rule_dx;
+    asm bpl.same @abs_x;asm eor #255;asm clc;asm adc #1;
+    asm @abs_x:;asm sta.z rule_ax;
+    asm lda.z rule_origin;asm lsr a;asm lsr a;asm lsr a;asm sta.z rule_dy;
+    asm lda.z rule_target;asm lsr a;asm lsr a;asm lsr a;asm sec;asm sbc.z rule_dy;asm sta.z rule_dy;
+    asm bpl.same @abs_y;asm eor #255;asm clc;asm adc #1;
+    asm @abs_y:;asm sta.z rule_ay;
+    asm lda #0;asm sta.z rule_delta;
+    asm lda.z rule_piece;asm and #7;
+    asm cmp #1;asm beq @pawn;asm cmp #3;asm beq @knight;asm cmp #6;asm beq @king;
+    asm cmp #2;asm beq.same @rook;asm cmp #4;asm beq.same @bishop;
+    // Queen combines rook and bishop rays.
+    asm lda.z rule_ax;asm beq.same @ray;asm lda.z rule_ay;asm beq.same @ray;
+    asm @bishop:;asm lda.z rule_ax;asm cmp.z rule_ay;asm bne @no;asm jmp @ray;
+    asm @rook:;asm lda.z rule_ax;asm beq.same @ray;asm lda.z rule_ay;asm bne @no;
+    asm @ray:;asm lda.z rule_dx;asm beq.same @vertical;asm bmi.same @left;
+    asm lda #1;asm bne.same @x_ready;
+    asm @left:;asm lda #255;
+    asm @x_ready:;asm sta.z rule_delta;
+    asm @vertical:;asm lda.z rule_dy;asm beq.same @ray_ready;asm bmi.same @up;
+    asm lda #8;asm bne.same @y_ready;
+    asm @up:;asm lda #248;
+    asm @y_ready:;asm clc;asm adc.z rule_delta;asm sta.z rule_delta;
+    asm @ray_ready:;asm clc;asm lda.z rule_origin;asm adc.z rule_delta;asm sta.z rule_pos;asm jmp @yes;
+    asm @knight:;asm lda.z rule_ax;asm cmp #1;asm bne.same @knight_two;
+    asm lda.z rule_ay;asm cmp #2;asm beq @yes;asm jmp @no;
+    asm @knight_two:;asm cmp #2;asm bne @no;asm lda.z rule_ay;asm cmp #1;asm beq @yes;asm jmp @no;
+    asm @king:;asm lda.z rule_ax;asm cmp #2;asm bcs @no;asm lda.z rule_ay;asm cmp #2;asm bcs @no;asm jmp @yes;
+    asm @pawn:;
+    // Black advances toward larger logical ranks, White toward smaller ones.
+    asm lda.z rule_piece;asm and #8;asm beq.same @black_pawn;
+    asm lda #255;asm ldx #248;asm bne.same @pawn_direction;
+    asm @black_pawn:;asm lda #1;asm ldx #8;
+    asm @pawn_direction:;asm cmp.z rule_dy;asm bne.same @pawn_double;
+    asm lda.z rule_virtual;asm bne.same @pawn_attack;
+    asm lda.z rule_target;asm and #56;asm beq @no;asm cmp #56;asm beq @no;
+    asm lda.z rule_ax;asm bne.same @pawn_capture;
+    asm lda.z rule_dest;asm and #7;asm beq @yes;asm jmp @no;
+    asm @pawn_capture:;asm lda.z rule_dest;asm and #7;asm beq @no;
+    asm @pawn_attack:;asm lda.z rule_ax;asm cmp #1;asm beq @yes;asm jmp @no;
+    asm @pawn_double:;asm lda.z rule_virtual;asm bne @no;asm lda.z rule_ax;asm bne @no;
+    asm lda.z rule_dest;asm and #7;asm bne @no;
+    asm lda.z rule_ay;asm cmp #2;asm bne @no;
+    asm lda.z rule_piece;asm and #8;asm beq.same @double_black;
+    asm lda.z rule_origin;asm and #56;asm cmp #48;asm bne @no;
+    asm lda.z rule_dy;asm cmp #254;asm bne @no;asm jmp @double_ready;
+    asm @double_black:;asm lda.z rule_origin;asm and #56;asm cmp #8;asm bne @no;
+    asm lda.z rule_dy;asm cmp #2;asm bne @no;
+    asm @double_ready:;asm stx.z rule_delta;asm jmp @ray_ready;
+    asm @yes:;asm lda #1;asm rts;
+    asm @no:;asm lda #0;
+}
+
+bank6 void ui_rules_step(void) {
+    asm lda.z ui_valid;asm cmp #64;asm bcs @return;
+    asm @work:;asm lda INTIM;asm bmi @return;asm cmp #19;asm bcc @return;
+    asm lda.z ui_valid;asm beq @begin;asm cmp #1;asm beq @move_ray;
+    asm cmp #2;asm beq @find_king;asm cmp #3;asm beq @attack_scan;asm jmp @attack_ray;
+    asm @begin:;asm lda.z ui_selected;asm cmp #255;asm beq @reject;
+    asm cmp.z ui_cursor;asm beq @reject;
+    asm lda #0;asm sta.z rule_virtual;asm lda.z ui_selected;asm sta.z rule_at;
+    ui_rules_fetch();asm lda.z rule_piece;asm sta.z rule_move;asm and #7;asm beq @reject;
+    asm lda.z rule_move;asm and #8;asm ldx.z flipped;asm beq.same @white_owner;
+    asm cmp #0;asm bne @reject;asm jmp @owner_ready;
+    asm @white_owner:;asm cmp #8;asm bne @reject;
+    asm @owner_ready:;asm lda.z ui_cursor;asm sta.z rule_at;ui_rules_fetch();
+    asm lda.z rule_piece;asm sta.z rule_dest;asm and #7;asm beq.same @dest_ready;
+    asm cmp #6;asm beq @reject;asm lda.z rule_piece;asm eor.z rule_move;asm and #8;asm beq @reject;
+    asm @dest_ready:;asm lda.z ui_selected;asm sta.z rule_origin;asm lda.z ui_cursor;asm sta.z rule_target;
+    asm lda.z rule_move;asm sta.z rule_piece;ui_rules_shape();asm beq @reject;
+    asm lda #1;asm sta.z ui_valid;
+    asm @move_ray:;asm lda.z rule_delta;asm beq.same @king_begin;
+    asm lda.z rule_pos;asm cmp.z ui_cursor;asm beq.same @king_begin;
+    asm sta.z rule_at;ui_rules_fetch();asm lda.z rule_piece;asm and #7;asm bne @reject;
+    asm clc;asm lda.z rule_pos;asm adc.z rule_delta;asm sta.z rule_pos;asm jmp @work;
+    asm @king_begin:;asm lda #1;asm sta.z rule_virtual;asm lda #2;asm sta.z ui_valid;
+    asm lda #0;asm sta.z rule_scan;asm lda.z rule_move;asm and #8;asm beq.same @find_king;
+    asm lda #63;asm sta.z rule_scan;
+    asm @find_king:;asm lda.z rule_scan;asm bmi @reject;asm cmp #64;asm bcs @reject;asm sta.z rule_at;
+    ui_rules_fetch();asm lda.z rule_move;asm and #8;asm ora #6;asm cmp.z rule_piece;asm beq.same @king_found;
+    asm lda.z rule_move;asm and #8;asm beq.same @find_forward;asm dec.z rule_scan;asm jmp @work;
+    asm @find_forward:;asm inc.z rule_scan;asm jmp @work;
+    asm @king_found:;asm lda.z rule_scan;asm sta.z rule_king;asm lda #0;asm sta.z rule_scan;asm lda #3;asm sta.z ui_valid;
+    asm @attack_scan:;asm lda.z rule_scan;asm cmp #64;asm bcs @legal;asm sta.z rule_at;ui_rules_fetch();
+    asm lda.z rule_piece;asm and #7;asm beq.same @next_attacker;
+    asm lda.z rule_piece;asm eor.z rule_move;asm and #8;asm beq.same @next_attacker;
+    asm lda.z rule_scan;asm sta.z rule_origin;asm lda.z rule_king;asm sta.z rule_target;
+    ui_rules_shape();asm beq.same @next_attacker;asm lda.z rule_delta;asm beq @reject;
+    asm lda #4;asm sta.z ui_valid;
+    asm @attack_ray:;asm lda.z rule_pos;asm cmp.z rule_king;asm beq @reject;
+    asm sta.z rule_at;ui_rules_fetch();asm lda.z rule_piece;asm and #7;asm bne.same @next_attacker;
+    asm clc;asm lda.z rule_pos;asm adc.z rule_delta;asm sta.z rule_pos;asm jmp @work;
+    asm @next_attacker:;asm inc.z rule_scan;asm lda #3;asm sta.z ui_valid;asm jmp @work;
+    asm @legal:;asm lda #198;asm sta.z ui_valid;asm rts;
+    asm @reject:;asm lda #70;asm sta.z ui_valid;
+    asm @return:;
+}

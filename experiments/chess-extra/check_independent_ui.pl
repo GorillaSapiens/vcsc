@@ -1,0 +1,107 @@
+#!/usr/bin/perl
+# CC0-1.0. Native pixels/timing for the nine-row independent-color UI.
+use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32);
+my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
+if(!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{FLIPPED}){
+ system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+  '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/independent_ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
+ system("$out/cpu","$out/chess.bin","$out/chess.map")==0 or die'CPU integration check';
+}
+require "$repo/test/stella_test_lib.pl";
+sub load{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
+sub run{open my$f,'-|',@_ or die$!;local$/;my$s=<$f>//'';close$f or die"@_ failed\n$s";return$s}
+sub exe{my$n=shift;for(split/:/,$ENV{PATH}//''){return abs_path("$_/$n")if-x"$_/$n"}die"missing $n"}
+my$stella=exe($ENV{VCSC_STELLA}||$ENV{STELLA}||'stella');my$xvfb=exe($ENV{VCSC_XVFB}||$ENV{XVFB}||'Xvfb');
+my(undef,$display)=vcsc_reserve_x_display(940,40);my$pid=fork();defined$pid or die$!;
+if(!$pid){open STDOUT,'>',"$out/xvfb.log"or die$!;open STDERR,'>&STDOUT';exec$xvfb,$display,'-ac','-screen','0','1024x768x24';die$!}
+END{local$?;if($pid){kill'TERM',$pid;waitpid($pid,0)}}
+vcsc_xvfb_assert_ready($display,$pid);
+local$ENV{DISPLAY}=$display;local$ENV{SDL_VIDEODRIVER}='x11';local$ENV{SDL_AUDIODRIVER}='dummy';local$ENV{VCSC_KEEP_RAWSTREAM}=1;
+my$helper=load("$repo/test/stella_png_sequence.pl");$helper=~s/\n\@ARGV>=2.*\z//s or die'PNG helper';eval$helper;die$@if$@;
+run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"$out/user"),
+ '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
+ '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
+ '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$ENV{FLIPPED}?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$out/user",
+ '--capture-frames','1000,1001,1002','--capture-dir',$out,"$out/chess.bin");
+my$pal=load("$repo/test/fixtures/stella/stella.pal");
+sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b))}
+my($bk,$pf)=map{color($_)}(0xf8,0xd4);
+my%pieces;my$name;for(split/\n/,load("$repo/experiments/chess-extra/pieces.txt")){
+ next if!length;if(/^[a-z]+$/){$name=$_;next}my$b=$_;$b=~tr/.X/01/;push@{$pieces{$name}},oct('0b'.$b)<<1;
+}
+unshift@{$pieces{pawn}},0;
+my@art=([0,0,0,0,0,0,0,0,0],map{$pieces{$_}}qw(pawn rook knight bishop queen king));
+my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
+my$cursor_square=27;
+if($ENV{TEST_UI}){$board[51]=0;$board[43]=9;$cursor_square=43;}
+my$selected_square=255;
+if($ENV{TEST_ACCENTS}){@board=(0)x64;$board[4]=6;$board[60]=14;$board[26]=$ENV{FLIPPED}?2:10;$board[31]=$ENV{FLIPPED}?10:2;$cursor_square=28;$selected_square=26;}
+my@digits=([qw(2 6 2 2 2 2 7)],[qw(6 1 1 2 4 4 7)],[qw(6 1 1 2 1 1 6)],[qw(1 3 5 5 7 1 1)],
+ [qw(7 4 4 6 1 1 6)],[qw(3 4 4 6 5 5 2)],[qw(7 1 1 2 2 4 4)],[qw(2 5 5 2 5 5 2)]);
+my@files=([qw(00 00 18 04 1c 24 1c 00)],[qw(20 20 38 24 24 24 38 00)],
+ [qw(00 00 18 20 20 24 18 00)],[qw(04 04 1c 24 24 24 1c 00)],
+ [qw(00 00 18 24 3c 20 1c 00)],[qw(08 14 10 38 10 10 10 00)],
+ [qw(00 18 24 24 1c 04 18 00)],[qw(20 20 38 24 24 24 24 00)]);
+my@xart=(66,36,36,24,0,24,36,36,66);my$checked=0;
+for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png",$frame));$w==160 or die'capture width';
+ my($top)=grep{substr($rgb,($_*$w+40)*3,3)eq$pf}0..$h-1;defined$top or die'checkerboard absent';
+ my@variants;
+ for my$hidden(0,1){my@bad;
+ for my$y($top..$top+179){for my$x(0..159){
+  my$r=int(($y-$top)/20);my$dy=($y-$top)%20;my$expected=$bk;
+  if($r<8&&$x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$pf if($r+$c)%2;}
+  my$lead=($ENV{SETUP_PROBE}||0)==3?1:2-($ENV{SETUP_PROBE}||0);
+  if($dy>=$lead&&$dy<$lead+18){my$gy=int(($dy-$lead)/2);my$parity=($dy-$lead)%2;
+   for my$c(0..8){next if$c<8&&$c%2!=$parity;next if$c==8&&$parity!=1;
+    my$origin=$c==8?10:28+16*$c;my$bit=$x-$origin;next if$bit<0||$bit>=8;
+    my($bits,$ink)=(0,70);
+    if($r==8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$c<8&&$gy<8;}
+    elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<1 if$gy<7;}
+    else{my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};my$p=$board[$sq];$bits=$art[$p&7][$gy];$ink=$p&8?14:0;
+     $bits=0 if$hidden&&$sq==$selected_square;
+     if($ENV{TEST_UI}&&($sq==51||$sq==43)){$ink=70;if($sq==51){$bits|=$gy&1?0x22:0x88;}}
+     if($ENV{TEST_ACCENTS}&&($sq==24||$sq==31)){$ink=$ENV{FLIPPED}?70:134;if($sq==24){$bits|=$gy&1?0x22:0x88;}}
+     if($sq==$cursor_square&&!$hidden){$bits=$xart[$gy];$ink=$ENV{TEST_ACCENTS}?198:70;}
+    }
+    $expected=color($ink) if$bits&(128>>$bit);
+   }
+  }
+  my$actual=substr($rgb,($y*$w+$x)*3,3);
+  push@bad,sprintf('x%d y%d rank%d dy%d actual%s expected%s',$x,$y,$r,$dy,unpack('H*',$actual),unpack('H*',$expected))if$actual ne$expected&&@bad<24;
+ }}
+ push@variants,\@bad;
+ }
+ if(@{$variants[0]}&&@{$variants[1]}){my$bad=@{$variants[0]}<@{$variants[1]}?$variants[0]:$variants[1];die"independent UI pixels (top $top):\n".join("\n",@$bad)."\n";}
+ $checked+=160*180;
+}
+my@raw=glob("$out/rawstream-*/capture.raw");@raw==1 or die'raw capture count';
+open my$f,'<:raw',$raw[0]or die$!;my($last,$frames);$frames=0;
+my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);
+while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n)==$n or die'short raw chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);next if$frame<2;
+ $lines==262 or die"native frame $frame has $lines lines";
+ !defined($last)||$clock-$last==262*76 or die"native frame $frame period";$last=$clock;++$frames;
+ if(!$board_seen){
+  my(undef,undef,undef,undef,$width,$height)=unpack('Q<Vvvvv',$b);
+  my$pixels=substr($b,20,$width*$height);
+  my$beige=($pixels=~tr/\xf8//);
+  if($beige>1000){$board_seen=1;$splash_level==16&&$splash_steps==16 or die'splash did not visibly finish before board';}
+  else {
+   # The splash's only blue playfield pixels are its eight-line mirrored
+   # progress bar: one additional cell contributes exactly 64 pixels.
+   my$blue=($pixels=~tr/\x88//);$blue%64==0 or die"malformed native splash bar at frame $frame";
+   my$level=$blue/64;
+   $level>= $splash_level&&$level<= $splash_level+1&&$level<=16 or die"native splash bar retreated/skipped at frame $frame ($splash_level -> $level)";
+   ++$splash_steps if$level>$splash_level;$splash_level=$level;++$splash_frames;
+  }
+ }
+}
+close$f;$frames>=1000 or die'bounded capture missing frames';
+$board_seen&&$splash_frames>100 or die'missing native splash progress coverage';
+print"Native splash progress: $splash_frames frames, all 16 cells in order: ok\n";
+sub chunk{my($tag,$data)=@_;return pack('N',length$data).$tag.$data.pack('N',crc32($tag.$data))}
+my($w,$h,$rgb)=decode_rgb("$out/frame_00001000.png");my$zoom='';
+for my$y(0..$h-1){my$row='';for my$x(0..$w-1){$row.=substr($rgb,($y*$w+$x)*3,3)x4}$zoom.=("\0".$row)x4;}
+open my$png,'>:raw',"$out/preview-4x.png"or die$!;
+print{$png}"\x89PNG\r\n\x1a\n",chunk('IHDR',pack('NNCCCCC',$w*4,$h*4,8,2,0,0,0)),chunk('IDAT',compress($zoom)),chunk('IEND','');close$png or die$!;
+unlink$raw[0]or die$!;
+print"independent UI: $checked exact pixels, full nine-row artwork, $frames stable 262-line frames: ok\n";

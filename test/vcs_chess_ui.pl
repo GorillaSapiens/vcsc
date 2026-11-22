@@ -15,6 +15,6 @@ for my$case(['start',0,0,0],['bw-start',1,0,0],['round-trip',0,1,0],['bw-round-t
  $out=~/pixels, stable frames, startup\/board timing: ok\n\z/ or die"$name missing checks\n$out";
 }
 sub rom{open my$f,'<:raw',shift or die$!;local$/;return<$f>}
-my$rom=rom("$tmp/start/chess.bin");length($rom)==12288 or die'UI ROM size';
+my$rom=rom("$tmp/start/chess.bin");length($rom)==16384 or die'UI ROM size';
 $rom eq rom("$tmp/bw-start/chess.bin") or die'view must not change ROM';
 print"vcs_chess_ui ok\n";
