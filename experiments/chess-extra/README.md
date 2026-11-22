@@ -47,9 +47,15 @@ cursor, and selection. A destination occupied by another player piece is
 rejected. Capturing a top-side piece is supported.
 
 Normal moves enforce piece geometry, blocked paths, pawn advances/captures,
-and king safety, including pins and escaping check. There is no turn enforcement,
-castling, en passant, promotion, or computer AI yet. Unsupported special moves
-are rejected (including pawn moves onto the promotion rank).
+and king safety, including pins and escaping check. Castling and en passant
+are also supported in both UI renderers. Castle by moving the king two squares;
+the rook follows automatically. Castling requires retained king/rook rights,
+an empty path, and a king that is not in, passing through, or entering check.
+En passant is available only immediately after the opposing pawn's double step;
+any other successful move expires it. Cancellation, rejection and view changes
+do not expire it. Removing the captured pawn is included in king-safety checks.
+There is no turn enforcement, promotion, or computer AI yet. Pawn moves onto
+the promotion rank are still rejected.
 The computer's pieces do not move by themselves.
 
 The cursor is the accepted **Tanks-red X ($46)** unless carrying a piece to
@@ -102,7 +108,7 @@ hides intermediate writes; work runs in bounded blank intervals.
 The noninteractive 8K renderer below retains its older refresh path.
 
 `UI=1` is an isolated **16K 3E** build (eight ROM banks), with **128 RIOT bytes**
-including 29 stack bytes. Switch-only fixtures reuse the idle audio byte for
+including at most 27 stack bytes. Switch-only fixtures reuse the idle audio byte for
 their frame counter. The accepted 8K `STYLE=1` renderer and production
 example remain unchanged when UI is omitted. `ui.c26` contains the controller
 and bounded patcher; `make_ui_palette.pl` generates the atomic palette updates.
@@ -123,10 +129,12 @@ The flip oracle also rejects calls to the template copier or startup patcher,
 checks unchanged board/selection state and invariant kernel operands, and
 bounds completion to 24 frames. Native tests enforce that same latency bound
 while checking every transition image for partial boards or bad coordinates.
-`ui_rules_oracle.hpp` independently compares 9,280 candidate moves against
+`ui_rules_oracle.hpp` independently compares 35,776 candidate moves against
 the actual bank-6 rules ROM, checks read-only board evaluation, and bounds each
 blank-interval work slice. Rules reuse the glyph/color scratch buffers before
-rendering begins, avoiding additional persistent RAM beyond validity and marker.
+rendering begins. Castling rights occupy the unused joystick low nibble; one
+extra byte retains en passant history and queues the extra special-move redraws.
+Move commits run in VBLANK so the extra board writes do not overrun overscan.
 
 For a reproducible **test-only** move sequence, add `TEST_UI=1 CHECK=1` to
 the build. The checker finds the exact movement, selection, destination,

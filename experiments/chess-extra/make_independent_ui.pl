@@ -46,7 +46,7 @@ sub chess_independent_ui {
  # Old renderer functions/data have no callers after the adapter replaces
  # startup, draw, live patching, and flips. Remove them rather than consume
  # ROM with a second rendering implementation.
- my%keep=map{$_=>1}qw(ui_initialize ui_audio ui_animate ui_read ui_write ui_tick ui_end_overscan ui_begin_frame
+ my%keep=map{$_=>1}qw(ui_initialize ui_audio ui_animate ui_read ui_write ui_tick ui_sample_joy ui_apply_move ui_end_overscan ui_begin_frame
   ui_rules_step ui_rule_begin ui_rule_geometry ui_rule_ray ui_rule_virtual ui_rule_attacked
   initialize_board read_board read_view poll_view prepare_refresh draw_refresh startup_blank startup_clear
   prepare_splash draw_splash ui_flip_blank);
@@ -154,10 +154,22 @@ TAIL
    ui_cursor := 28;ui_selected := 26;ui_last := 24;ui_last_to := 31;
    read_view();if (requested_view) { board[13] := 2;board[15] := 160;ui_last := 88; }/ or die'independent simultaneous accents fixture';
  }
+ if($ENV{TEST_SPECIAL}) {
+  my$mode=$ENV{TEST_SPECIAL};$mode=~/\A[1-4]\z/ or die'TEST_SPECIAL must be 1..4';
+  my$black=$ENV{FLIPPED}?1:0;my$color=$black?0:8;
+  my@board=(0)x64;$board[4]=6;$board[60]=14;
+  my($from,$to,$ep);
+  if($mode<=2){$from=$black?4:60;$to=$from+($mode==1?2:-2);$board[$from+($mode==1?3:-4)]=$color|2;$ep=255;}
+  else{$from=$black?35:27;$ep=$from+($mode==3?-1:1);$to=$ep+($black?8:-8);$board[$from]=$color|1;$board[$ep]=($color^8)|1;}
+  my$init=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}0..31);
+  $adapter=~s/initialize_board\(\);read_view\(\);/initialize_board();$init ui_cursor := $to;ui_selected := $from;ui_ep := $ep;read_view();/ or die'special fixture board';
+  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (offset < 300) { offset++; }/ or die'special fixture frame counter';
+  $s=~s/\bINPT4\b/ui_special_button()/g;
+  $s.="bank3 uint8_t ui_special_button(void) { if (offset == 40) { return 0; }return 255; }\n";
+ }
  $s.=$adapter;
  $s=~s/asm ldy\.z rank;(\s*asm ldx #8;)/asm ir_splash_progress:;asm .export ir_splash_progress;asm ldy.z ui_repeat;$1/ or die'monotonic splash progress';
  $s=~s/uint8_t ui_white;|uint8_t ui_red;|ui_white := 14;|ui_red := 70;//g;
- $s=~s/ui_colors\[6\]/ui_colors[5]/;
  # render.pl resolves raw-byte return operands in a checked second link.
  # This avoids an unwanted near-relocation affinity between template ROM
  # bank 2 and the fixed renderer bank.

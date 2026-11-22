@@ -58,7 +58,8 @@ int main(int argc,char**argv){
             }
         }
     };
-    auto settle=[&](){for(unsigned i=0;i<100&&state("ui_dirty")!=255;++i)frames(1);Machine::check(state("ui_dirty")==255,"bounded live patch queue");};
+    auto pending=[&](){return state("ui_dirty")!=255||(state("ui_ep")>=64&&state("ui_ep")!=255)||(state("ui_pending")==1&&state("ui_selected")!=255&&state("ui_valid")==0xc6);};
+    auto settle=[&](){for(unsigned i=0;i<100&&pending();++i)frames(1);Machine::check(!pending(),"bounded live patch queue, including special moves");};
     auto direction=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
     auto go=[&](unsigned square){
@@ -124,6 +125,47 @@ int main(int argc,char**argv){
     // Every file exercises live glyph/color writes, blinking, and retained
     // source/destination tints while the cursor visits their neighbors.
     for(unsigned file=0;file<8;++file){if(file==3)continue;go(48+file);fire();go(40+file);verify();fire();verify();flip(true);flip(false);}
+    auto fixture=[&](const RulesBoard& b,bool black,unsigned rights=15,unsigned ep=255){
+        settle();for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
+        state("ui_last")=state("ui_last_to")=state("ui_selected")=255;state("ui_cursor")=27;
+        state("ui_ep")=uint8_t(ep);state("ui_joy")=uint8_t(240|rights);state("ui_pending")=0;state("ui_valid")=0;state("ui_flash")=32;
+        state("flipped")=uint8_t(black);m.console_switches=black?247:255;state("refreshing")=1;state("rank")=state("offset")=state("startup_phase")=0;
+        m.riot.at(sy.at("offset")-127)=0;
+        for(unsigned i=0;i<25&&state("refreshing");++i)frames(1);
+        Machine::check(!state("refreshing"),"bounded special fixture rebuild");verify();
+    };
+    auto piece_at=[&](unsigned at)->unsigned{return (m.riot[at/2]>>(4*(at&1)))&15;};
+    auto move=[&](unsigned from,unsigned to){go(from);fire();Machine::check(state("ui_selected")==from,"special fixture real selection");go(to);if(state("ui_valid")!=0xc6)std::fprintf(stderr,"integration move %u -> %u invalid, selected%u cursor%u rights%x ep%u\n",from,to,state("ui_selected"),state("ui_cursor"),state("ui_joy")&15,state("ui_ep"));Machine::check(state("ui_valid")==0xc6,"special fixture legal destination");fire();verify();Machine::check(state("ui_selected")==255,"special move completed");};
+    for(unsigned black=0;black<2;++black)for(unsigned kingside=0;kingside<2;++kingside){
+        const unsigned home=black?4:60,color=black?0:8,rook=home+(kingside?3:-4),landing=home+(kingside?1:-1),destination=home+(kingside?2:-2);
+        RulesBoard b{};b[home]=uint8_t(color|6);b[rook]=uint8_t(color|2);b[black?60:4]=uint8_t((color^8)|6);
+        fixture(b,black!=0);go(home);fire();go(destination);verify();blink();
+        flip(!black);flip(black!=0);Machine::check(state("ui_valid")==0xc6,"castle remains legal after flip round trip");fire();verify();
+        Machine::check(!piece_at(home)&&!piece_at(rook)&&piece_at(destination)==(color|6)&&piece_at(landing)==(color|2),"castling relocates both pieces and redraws all four squares");
+        Machine::check(!(state("ui_joy")&(black?3:12)),"castling consumes both king rights");flip(!black);flip(black!=0);verify();
+        fixture(b,black!=0);move(rook,rook+(black?8:-8));move(rook+(black?8:-8),rook);
+        go(home);fire();go(destination);Machine::check(state("ui_valid")==0x46,"returning rook does not restore castling rights");go(home);fire();
+        fixture(b,black!=0);move(home,home+(black?8:-8));move(home+(black?8:-8),home);
+        go(home);fire();go(destination);Machine::check(state("ui_valid")==0x46,"returning king does not restore castling rights");go(home);fire();
+        const unsigned attacker=rook+(black?8:-8);b[attacker]=uint8_t((color^8)|2);
+        fixture(b,!black);move(attacker,rook);
+        Machine::check(!(state("ui_joy")&((black?1u:4u)*(kingside?2u:1u))),"capturing original rook revokes its castling right");
+    }
+    for(unsigned black=0;black<2;++black)for(int dx:{-1,1}){
+        const unsigned color=black?0:8,from=black?35:27,victim=unsigned(int(from)+dx),to=unsigned(int(victim)+(black?8:-8));
+        RulesBoard b{};b[60]=14;b[4]=6;b[from]=uint8_t(color|1);b[victim]=uint8_t((color^8)|1);
+        fixture(b,black!=0,15,victim);go(from);fire();go(to);Machine::check(state("ui_valid")==0xc6,"en passant legal before cancellation");
+        go(from+(black?-8:8));fire();Machine::check(state("ui_selected")==from&&state("ui_ep")==victim,"rejected move preserves en passant opportunity");go(from);fire();
+        Machine::check(state("ui_ep")==victim,"cancel does not expire en passant");flip(!black);flip(black!=0);move(from,to);
+        Machine::check(!piece_at(from)&&!piece_at(victim)&&piece_at(to)==(color|1)&&state("ui_ep")==255,"en passant removes captured pawn and redraws all three squares");flip(!black);flip(black!=0);verify();
+        fixture(b,black!=0,15,victim);const unsigned king=black?4:60;move(king,king+(black?8:-8));
+        Machine::check(state("ui_ep")==255,"other successful move expires en passant");go(from);fire();go(to);Machine::check(state("ui_valid")==0x46,"expired en passant rejected");go(from);fire();
+        // Create the opportunity through an actual opposing double step.
+        b[victim]=0;const unsigned start=unsigned(int(victim)+(black?16:-16));b[start]=uint8_t((color^8)|1);
+        fixture(b,!black);move(start,victim);Machine::check(state("ui_ep")==victim,"double pawn advance records en passant opportunity");flip(black!=0);move(from,to);
+        Machine::check(!piece_at(victim)&&piece_at(to)==(color|1),"real double-step followed by en passant");
+    }
+    std::puts("Special moves: both castles/colors, moved-and-returned rights, en passant both directions/colors, expiry, cancel, flips, real double steps and extra-square redraws: ok");
     // Explicit same-rank color-collision fixtures, in both orientations.
     // Rebuild through the real flip worker, not by patching renderer RAM.
     for(unsigned view=0;view<2;++view)for(unsigned side=0;side<2;++side)for(unsigned from=0;from<8;++from)for(unsigned to=0;to<8;++to){

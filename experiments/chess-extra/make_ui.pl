@@ -119,10 +119,18 @@ FOOTER
  $data.="bank0 const uint16_t ui_flip_address[9] := {".join(',',map{0x1400+$_}(@g,$a{glyph_operand}[$label]))."};\n";
  open my$u,'<',"$repo/experiments/chess-extra/ui.c26" or die$!;my$ui=<$u>;close$u;
  open my$flip,'<',"$repo/experiments/chess-extra/ui_flip.c26" or die$!;$ui.=<$flip>;close$flip;
- open my$rules,'<',"$repo/experiments/chess-extra/ui_rules.c26" or die$!;$ui.=<$rules>;close$rules;
+  open my$rules,'<',"$repo/experiments/chess-extra/ui_rules.c26" or die$!;$ui.=<$rules>;close$rules;
  my%rule_alias;
  $ui=~s/^alias (\w+) (ui_pixels|ui_colors)\[(\d+)\]\n/$rule_alias{$1}="$2 + $3";''/gme;
- for my$name(keys%rule_alias){$ui=~s/\b\Q$name\E\b/$rule_alias{$name}/g;}
+  # Assembly aliases are addresses; C aliases must remain array lvalues.
+  $ui=join('',map{
+   my$part=$_;my$asm=$part=~/^asm /;
+   for my$name(keys%rule_alias){
+    my$replacement=$rule_alias{$name};$replacement=~s/ \+ (\d+)/[$1]/ unless$asm;
+    $part=~s/\b\Q$name\E\b/$replacement/g;
+   }
+   $part;
+  }split(/(asm [^;]*;)/,$ui));
  # The rules get two separate ROM banks; executable display RAM is unchanged.
  $s=~s/VCS_3E_BANKS:=6/VCS_3E_BANKS:=8/ or die'UI rules ROM size';
  $ui=~s/bank4 void ui_build_rows/bank5 void ui_build_rows/ or die'UI glyph workspace bank';
@@ -175,7 +183,8 @@ COPY
  $s.="asm \@ui_copy_bytes:;asm lda ui_pixels,x;asm sta (write_port),y;asm iny;asm inx;asm cpx #8;asm bcc.same \@ui_copy_bytes;\n";
  $s.="asm sty.z cell;asm lda #4;asm sta \$3f;\n}\n";
  $s=~s/bank5 void copy_program_chunk\(void\) \{.*?\n\}/$copy/s or die'UI buffered copy';
- if($ENV{TEST_UI}){
+  if($ENV{TEST_UI}){
+   $s=~s/asm lda SWCHA;/ui_script_joy();/ or die'UI scripted joystick sample';
   $s=~s/\bSWCHA\b/ui_script_joy()/g;$s=~s/\bINPT4\b/ui_script_button()/g;
   $s=~s/(bank3 void ui_tick\(void\) \{)/$1
     if (offset < 300) { offset++; }
@@ -192,6 +201,21 @@ COPY
  open $kf,'>',"$tmp/kernel.c26" or die$!;print{$kf}$k;close$kf or die$!;
  $frame_source=~s/\bbank5\b/bank7/g;
  open $ff,'>',"$tmp/ui_frame.c26" or die$!;print{$ff}$frame_source;close$ff or die$!;
- return$s;
+  $s=~s/bank6 void ui_rules_shape/bank5 void ui_rules_shape/ unless $ENV{INDEPENDENT};
+  $s=~s/bank7 void select_rank/inline void select_rank/ unless $ENV{INDEPENDENT};
+  if(!$ENV{INDEPENDENT}) {
+   # The legacy kernel fills RIOT RAM. Read the switch directly rather than
+   # retaining a redundant one-byte copy between read_view and poll_view.
+   $s=~s/uint8_t requested_view;//;
+   $s=~s/bank\d+ void read_view\(void\) \{.*?\n\}//s or die'legacy view helper';
+   $s=~s/read_view\(\);//g;
+   my$view='(!(SWCHB & 8))';
+   if($ENV{TEST_FLIP}) {
+    $s=~s/if \(ui_sound >= 2 && ui_sound < 4\) \{ requested_view \^= 1; \}// or die'legacy flip fixture view';
+    $view=$ENV{FLIPPED}?'(!(ui_sound >= 2 && ui_sound < 4))':'(ui_sound >= 2 && ui_sound < 4)';
+   }
+   $s=~s/\brequested_view\b/$view/g;
+  }
+  return$s;
 }
 1;

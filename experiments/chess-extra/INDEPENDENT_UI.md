@@ -6,21 +6,28 @@ stella -bs 3E -dev.tv.jitter 0 NEW_OUTPUT_DIRECTORY/chess.bin
 ```
 
 This is an **opt-in 16K 3E playable build**, not a change to the default UI or
-the 81-glyph diagnostic. The accepted controller, normal-move rules, king-safety
+the 81-glyph diagnostic. The accepted controller, move rules, king-safety
 validator, input buffering, sounds, and splash/LOADING/PLEASE WAIT artwork are
-reused. Existing special-move limitations remain unchanged.
+reused. Castling and en passant are supported; promotion, turn enforcement,
+and AI remain unimplemented.
 
 ## Implemented
 
 - All nine rows of the accepted chess artwork, without shortening any piece.
 - Independent square color operands, replacing shared-register accent
   arbitration. Both last-move decorations coexist with the cursor and retain
-  red/blue through moves, selection/cancellation, rejection, and viewpoint flips.
+  their move colors through selection/cancellation, rejection, and viewpoint flips.
   A visible cursor takes priority only on **its own square**; the persistent
   last-move tint returns when that cursor disappears or leaves.
 - The larger alternating source stipple, flashing X/selected source, lowercase
   file coordinates, and both logical viewpoints.
 - Unchanged beige/green checkerboard pixels and 16×20 square geometry.
+- Castling on either side, with permanent king/rook rights and checks of all
+  three king positions. Move the king two squares to castle.
+- En passant after the opposing pawn's double step, including discovered-check
+  rejection. Only a successful subsequent move expires the opportunity.
+- Current palette: White/Black move accents `$8E`/`$80`, coordinate labels
+  `$D4` (PF), idle empty-square X `$22`, illegal/legal X `$46`/`$C6`.
 - The diagnostic's horizontal placement compensation for files a–h.
 - Monotonic opening-splash progress based on completed startup work, not the
   rank index (which moves backward while initializing each bank pair).
@@ -107,8 +114,18 @@ onto PF0.
 Eight square colors are immediate operands; file d reads its own color byte
 at RAM offset 1000, independently mirrored in both banks. All nine glyph/color
 requests are separate; there is no rank-wide accent winner. The live patcher
-updates a square atomically during blanking (measured maximum: 1,016 cycles).
-RIOT usage is 125/128 bytes, including 27 hardware-stack bytes.
+updates a square atomically during blanking (measured maximum: 1,041 cycles).
+RIOT usage is 123/128 bytes, including 22 hardware-stack bytes.
+
+Castling rights occupy the unused low nibble of the saved joystick byte.
+`ui_ep` records the double-step pawn square (255 means none); during a committed
+special move its high bits instead queue the extra rook/capture-square patches.
+These patches drain before accepting another move. The original king source
+and destination retain the usual castling accents; the rook uses its normal
+piece color. Validation overlays the extra square changes without mutating the
+board. Castling checks the original, transit, and final king positions, with
+the rook relocated only in the final position. Commits run in VBLANK, leaving
+the shorter overscan interval for input and audio.
 
 Opening progress counts the bounded copy, setup, glyph-build, and store steps.
 There are 855 steps across the nine rank/footer pairs; every 54 steps advances
@@ -132,8 +149,9 @@ Stella pixel/timing checks. The focused regression is:
 perl test/vcs_chess_independent_ui.pl . NEW_TEST_DIRECTORY
 ```
 
-It covers normal/B&W startup, a scripted legal move, a viewpoint round trip,
-and simultaneous source/destination/cursor accents on one rank in both views.
+Its 14 native cases cover normal/B&W startup, a scripted legal move, a viewpoint
+round trip, simultaneous source/destination/cursor accents in both views, and
+both castles and both en passant capture directions for each color.
 Each native case checks **86,400 exact pixels** across three captured frames,
 with complete nine-row artwork and checkerboard expectations. Only the two
 explicit flash images are accepted. Raw timestamps require stable **262-line
@@ -146,8 +164,11 @@ oracle independently checks the actual PF1/PF2 writes on all eight bar lines.
 The CPU oracle drives real input for moves, cancellation, rejection, flashing,
 and viewpoint changes. Collision fixtures cover every distinct source/destination
 file pair, both colors, and both views, while checking all neighboring square
-colors. It also runs the independent 9,280-candidate rules oracle and checks
-the preserved audio sweeps/click/buzz. Its calibrated board-period expectation
+colors. It also runs the independent 35,776-candidate rules oracle and checks
+the preserved audio sweeps/click/buzz. Real-input special-move fixtures check
+king/rook moves and returns, captured-rook rights, actual double steps followed
+by en passant, expiry, rejected drops/cancellation, flip preservation, and every
+extra square's live artwork/color. Its calibrated board-period expectation
 is 264×76 bus-model cycles; native captures supply the actual scanline evidence.
 
 Captures and `preview-4x.png` are real emulator output. Successful raw captures

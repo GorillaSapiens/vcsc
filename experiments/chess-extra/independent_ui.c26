@@ -136,6 +136,7 @@ bank3 void ui_prepare_group(void) {
     ui_build_rows();startup_phase++;
 }
 bank6 void ui_pump(void) {
+    if (ui_dirty == 255 && ui_pending == 1 && ui_selected != 255 && ui_valid == 0xc6) { ui_apply_move();return; }
     if (ui_dirty == 255) { return; }
     if (ui_valid < 64) { ui_rules_step();return; }
     if (startup_phase < 14) { ui_prepare_group();return; }

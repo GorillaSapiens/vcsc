@@ -58,7 +58,8 @@ int main(int argc,char**argv) {
             }
         }
     };
-    auto settle=[&](){for(unsigned i=0;i<80&&state("ui_dirty")!=255;++i)frames(1);Machine::check(state("ui_dirty")==255,"bounded UI work");};
+    auto pending=[&](){return state("ui_dirty")!=255||(state("ui_ep")>=64&&state("ui_ep")!=255)||(state("ui_pending")==1&&state("ui_selected")!=255&&state("ui_valid")==0xc6);};
+    auto settle=[&](){for(unsigned i=0;i<100&&pending();++i)frames(1);Machine::check(!pending(),"bounded UI work, including deferred commits and special redraws");};
     auto direction=[&](uint8_t bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
     auto go=[&](unsigned square){
