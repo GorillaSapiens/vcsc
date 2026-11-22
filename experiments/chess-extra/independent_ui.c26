@@ -144,11 +144,14 @@ bank6 void ui_pump(void) {
 }
 inline void ir_square_color(void) {
     kind := 0;if (ui_piece & 8) { kind := 14; }
-    if (rank >= 16 || slot == 8) { kind := 70;return; }
+    if (rank >= 16 || slot == 8) { kind := 0xd4;return; }
     if (ui_last != 255 && (ui_square == (ui_last & 63) || ui_square == ui_last_to)) {
-        kind := 134;if (ui_last & 64) { kind := 70; }
+        kind := 0x80;if (ui_last & 64) { kind := 0x8e; }
     }
-    if (!refreshing && !(ui_flash & 128) && ui_square == ui_cursor) { kind := ui_valid; }
+    if (!refreshing && !(ui_flash & 128) && ui_square == ui_cursor) {
+        kind := 0x46;if (ui_valid == 0xc6) { kind := 0xc6; }
+        if (ui_selected == 255 && !(ui_piece & 7)) { kind := 0x22; }
+    }
 }
 bank7 void ui_store(void) {
     if (!refreshing) {
