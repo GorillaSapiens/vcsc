@@ -54,14 +54,14 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
   if($dy>=$lead&&$dy<$lead+18){my$gy=int(($dy-$lead)/2);my$parity=($dy-$lead)%2;
    for my$c(0..8){next if$c<8&&$c%2!=$parity;next if$c==8&&$parity!=1;
     my$origin=$c==8?10:28+16*$c;my$bit=$x-$origin;next if$bit<0||$bit>=8;
-    my($bits,$ink)=(0,70);
+     my($bits,$ink)=(0,0xd4);
     if($r==8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$c<8&&$gy<8;}
     elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<1 if$gy<7;}
     else{my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};my$p=$board[$sq];$bits=$art[$p&7][$gy];$ink=$p&8?14:0;
      $bits=0 if$hidden&&$sq==$selected_square;
-     if($ENV{TEST_UI}&&($sq==51||$sq==43)){$ink=70;if($sq==51){$bits|=$gy&1?0x22:0x88;}}
-     if($ENV{TEST_ACCENTS}&&($sq==24||$sq==31)){$ink=$ENV{FLIPPED}?70:134;if($sq==24){$bits|=$gy&1?0x22:0x88;}}
-     if($sq==$cursor_square&&!$hidden){$bits=$xart[$gy];$ink=$ENV{TEST_ACCENTS}?198:70;}
+      if($ENV{TEST_UI}&&($sq==51||$sq==43)){$ink=0x8e;if($sq==51){$bits|=$gy&1?0x22:0x88;}}
+      if($ENV{TEST_ACCENTS}&&($sq==24||$sq==31)){$ink=$ENV{FLIPPED}?0x8e:0x80;if($sq==24){$bits|=$gy&1?0x22:0x88;}}
+      if($sq==$cursor_square&&!$hidden){$bits=$xart[$gy];$ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);}
     }
     $expected=color($ink) if$bits&(128>>$bit);
    }

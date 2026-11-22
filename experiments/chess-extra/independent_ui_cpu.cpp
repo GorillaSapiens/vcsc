@@ -80,8 +80,8 @@ int main(int argc,char**argv){
             const unsigned screen=state("flipped")?63-square:square,col=screen%8,rank=screen/8*2;
             const unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
             unsigned tint=piece&8?14:0;
-            if(state("ui_last")!=255&&(square==(state("ui_last")&63)||square==state("ui_last_to")))tint=state("ui_last")&64?70:134;
-            if(!hidden&&square==state("ui_cursor"))tint=state("ui_valid");
+            if(state("ui_last")!=255&&(square==(state("ui_last")&63)||square==state("ui_last_to")))tint=state("ui_last")&64?0x8e:0x80;
+            if(!hidden&&square==state("ui_cursor"))tint=state("ui_selected")==255&&!(piece&7)?0x22:state("ui_valid");
             for(unsigned row=0;row<9;++row){
                 unsigned kind=piece&7;if(hidden&&square==state("ui_selected")&&square!=state("ui_cursor"))kind=0;
                 if(!hidden&&square==state("ui_cursor"))kind=7;
