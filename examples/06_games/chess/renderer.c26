@@ -125,27 +125,44 @@ bank5 void ui_build_rows(void) {
         source := cell;value := 0;
         if (source < 9) {
             kind := ui_piece & 7;
-            if (!refreshing) {
+            if (!refreshing && !(ui_game & 2)) {
                 if (ui_square == ui_cursor) {
                     if (ui_selected != 255 || ui_glyph != 7 || !(ui_flash & 128)) { kind := ui_glyph; }
                 }
             }
-            value := ui_live_art[ui_live_base[kind] + source];
-            if (ui_last != 255 && ui_square == (ui_last & 63) && kind != 7 && (refreshing || (ui_square != ui_selected && (ui_square != ui_cursor || (ui_selected == 255 && ui_glyph == 7 && (ui_flash & 128)))))) {
-                if (source & 1) { value |= 0x22; } else { value |= 0x88; }
-            }
+            value := ui_art[ui_art_base[kind] + source];
+            if ((ui_game & 66) == 66 && ui_square == ui_promotion) { value := ui_fallen_king[source]; }
         }
         if ((slot & 3) == 1) { value <<= 1; }
         else { if ((slot & 3) == 0 || (slot & 3) == 3) { value >>= 1; } }
         ui_pixels[cell] := value;cell++;if (!(cell & 1)) { return; }
     }
 }
+// King turned clockwise by 90 degrees; duplicate top louvre removed before
+// rotation so the full silhouette fits the eight-pixel foreground footprint.
+bank5 const uint8_t ui_fallen_king[9] := {
+    // Top to bottom, X = ink. Red status color is supplied separately.
+    0b........,
+    0b........,
+    0bX....XX.,
+    0bXX.X.XX.,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXX.X.XX.,
+    0bX....XX.,
+    0b........,
+};
 bank3 void ui_prepare_group(void) {
     if (!startup_phase) { ui_build();cell := 0;startup_phase := 9;return; }
     ui_build_rows();startup_phase++;
 }
 bank6 void ui_pump(void) {
-    if (ui_dirty == 255 && ui_pending == 1 && ui_selected != 255 && ui_valid == 0xc6) { ui_apply_move();return; }
+    // A sliced computer search may have just used most of this VBLANK. Defer
+    // even the first glyph-building step until the next adequate work window.
+    if (INTIM < 30 || (INTIM & 128)) { return; }
+    if (ui_dirty == 255 && ui_pending == 1 && ui_selected != 255 && ui_valid == 0xc6) {
+        if (INTIM >= 30 && !(INTIM & 128)) { ui_apply_move(); }return;
+    }
     if (ui_dirty == 255) { return; }
     if (ui_valid < 64) {
         if (ui_selected == 255) { ui_rules_hover(); }else { ui_rules_step(); }
@@ -156,13 +173,17 @@ bank6 void ui_pump(void) {
     }
     if (startup_phase < 14) { ui_prepare_group();return; }
     ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
-    if (ui_dirty == 255) { ui_repeat := 2; }
+    if (ui_dirty == 255 && !(ui_game & 28)) { ui_repeat := 2; }
 }
 inline void ir_square_color(void) {
     kind := 0;if (ui_piece & 8) { kind := 14; }
     if (rank >= 16 || slot == 8) { kind := 0xd4;return; }
-    if (ui_last != 255 && (ui_square == (ui_last & 63) || ui_square == ui_last_to)) {
+    if (ui_last != 255 && ui_square == ui_last_to) {
         kind := 0x80;if (ui_last & 64) { kind := 0x8e; }
+    }
+    if (ui_game & 2) {
+        if (ui_square == ui_promotion) { kind := 0x22;if (ui_game & 64) { kind := 0x46; } }
+        return;
     }
     if (!refreshing && ui_square == ui_selected) {
         kind := 0xc6;if (ui_flash & 128) { kind := 0x80;if (ui_piece & 8) { kind := 0x8e; } }
@@ -205,9 +226,9 @@ bank0 void ui_flip_build(void) {
     ui_square := (rank << 2) + slot;if (flipped) { ui_square := 63 - ui_square; }
     if (rank < 16 && slot < 8) {
         ui_read();
-        asm lda #<ui_flip_art;asm sta.z operand;asm lda #>ui_flip_art;asm sta.z operand + 1;
+        asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
         value := ui_piece & 7;
-        asm ldx.z value;asm lda ui_flip_art_base,x;asm tay;
+        asm ldx.z value;asm lda ui_art_base,x;asm tay;
     } else {
         ui_piece := 0;
         if (rank == 16) {
@@ -227,11 +248,6 @@ bank0 void ui_flip_build(void) {
     if (rank == 16 && slot == 8) {
         asm lda #0;asm ldx #8;asm @ir_corner:;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_corner;
     }
-    if (rank < 16 && slot < 8 && ui_last != 255 && ui_square == (ui_last & 63)) {
-        asm lda #136;asm sta.z value;asm ldx #0;
-        asm @ir_stipple:;asm lda ui_pixels,x;asm ora.z value;asm sta ui_pixels,x;
-        asm lda.z value;asm eor #170;asm sta.z value;asm inx;asm cpx #9;asm bcc.same @ir_stipple;
-    }
     asm ldx #8;asm lda.z slot;asm cmp #8;asm beq.same @ir_margin;
     asm and #3;asm cmp #1;asm beq.same @ir_shift_left;asm cmp #2;asm beq.same @ir_art_done;
     asm @ir_shift_right:;asm lda ui_pixels,x;asm lsr a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_shift_right;asm rts;
@@ -250,6 +266,12 @@ bank5 void ui_flip_work(void) {
 
 bank4 void prepare_board(void) {
     COLUBK := 0xf8;COLUPF := 0xd4;CTRLPF := 0x31;
+    if (ui_game & 4) {
+        // Register-only lookup: all RIOT bytes are already assigned, and the
+        // rules engine may still own the shared row/color scratch buffers.
+        asm lda.z ui_flash;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+        asm tax;asm lda ui_thinking_colors,x;asm sta.z COLUBK;
+    }
     PF0 := 0;PF1 := 0;PF2 := 0;NUSIZ0 := 4;NUSIZ1 := 4;REFP0 := 0;REFP1 := 0;
     VDELP0 := 0;VDELP1 := 0;VDELBL := 0;ENAM0 := 0;ENAM1 := 0;ENABL := 0;GRP0 := 0;GRP1 := 0;
     HMCLR := $A;HMP0 := 0x10;HMP1 := 0;
@@ -260,6 +282,9 @@ bank4 void prepare_board(void) {
     asm bit.z $40;asm sta.z RESP0;asm bit.z $40;asm nop;asm bit.z $40;asm sta.z RESP1;
     rank := 0;next_rank := 0x3c;
 }
+// Keep the beige hue; advance one luminance every 16 thinking frames.
+// Index zero is also the normal, non-thinking background color.
+bank4 const uint8_t ui_thinking_colors[6] := {0xf8,0xfa,0xf0,0xf2,0xf4,0xf6};
 bank7 void draw_board(void) {
     asm .callstackextra 2;
         asm lda #16;asm sta $3e;
@@ -310,7 +335,7 @@ bank7 void main(void) {
         if (rank < 18) {
             prepare_refresh();ui_flip_work();vcs_ntsc_end_vblank();draw_refresh();vcs_ntsc_begin_overscan();
         } else {
-            ui_pump();prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;vcs_ntsc_begin_overscan();
+            ui_computer();if (!(ui_game & 4)) { ui_pump(); }prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;vcs_ntsc_begin_overscan();
         }
         ui_audio();if (refreshing) { ui_flip_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();
     }

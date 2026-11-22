@@ -58,7 +58,7 @@ join("\n",@direct) eq join("\n",sort @expected)
 # scheduler must otherwise remain the library scheduler, including load timing.
 {
    my $shared=read_file("$repo/libraries/vcs/frame_ntsc.c26");
-   $shared=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/ or die 'chess deadline pin';
+   $shared=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/g or die 'chess deadline pin';
    $shared=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
    my $expected="// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$shared;
    read_file("$repo/$chess_frame") eq $expected or die 'chess scheduler differs from checked library derivation';

@@ -8,11 +8,42 @@
 # Chess verification
 
 `test/vcs_chess_ui.pl` builds the production `examples/06_games/chess/` example.
-`build_ui.pl` adds only test controls/board fixtures; the normal case uses the
-unmodified production build. No experimental renderer or timing-probe code is
+`build_ui.pl` adds test controls/board fixtures and enables manual rules-analysis
+mode, so historical cases can exercise either side without a computer reply.
+`test/vcs_chess_computer.pl` separately builds the unmodified production ROM,
+checks both starting viewpoints with real CPU input, and captures exact native
+pixels/timing including the computer's White opening. No experimental renderer or timing-probe code is
 needed. All captures are bounded and use installed Stella, not a modified emulator.
 
 ## Retained coverage
+
+- Artwork source audit: one visual bitmap row per line and a single `bank0 bank5`
+  declaration for piece/cursor artwork. Every UI/native build also checks that
+  the ROM contains identical physical `ui_art` and `ui_art_base` copies in both
+  reader banks.
+
+- Production turns/computer: White-first starts in both viewpoints, three full
+  human/computer turns per side against an independent first-legal-move oracle,
+  cancellation, rejection, ownership, source-cursor relocation, automatic promotion,
+  en passant, no-legal-move positions, busy input, viewpoint/reset interruption
+  and the manual promotion sandbox. No assertion uses the computer's own move
+  generator as its expected result.
+  Human castles on both sides and en passant in both directions must drain
+  extra-square redraws after handing off the turn, receive a computer reply,
+  and retain responsive input. CPU checks inspect actual rook/victim raster
+  bytes; four native cases capture human castles and the computer's reply.
+  Both human and computer terminal positions are compared with an independent
+  attack oracle: mate versus stalemate, both colors, a real mating input move,
+  rotated/upright king raster bytes and status colors, stable terminal frames,
+  ignored move input, view changes and RESET. Eight native terminal cases check
+  the exact sideways red king or upright amber king. All fifteen production
+  native cases verify the thinking background and restored beige. The CPU gate
+  exercises 256 thinking steps: F8, FA, F0, F2, F4, F6, 16 frames per color,
+  with multiple 96-frame wraps and F8 restoration outside thinking mode. FC/FE
+  are excluded. Terminal audio checks every note, envelope and gap of the mate
+  fanfare and stalemate wah-wah, exactly 128 frames once, then silence; flips do
+  not restart the score. Source-square raster checks ensure no old stipple or
+  parked cursor remains after relocation.
 
 - Independent 6507/3E bus model (`machine.hpp`) and real-input CPU oracle
   (`ui_cpu.cpp`), including page-crossing RAM-port corruption guards.
@@ -33,7 +64,7 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   Eight promotion fixtures verify exact green Queen/Rook/Bishop/Knight previews
   in both viewpoints. CPU input checks cover forward and both capture directions,
   all committed choices, wraparound, held Up, source cancellation, flips, prior
-  source stipple, and the kingless RESET position.
+  move metadata, and the kingless RESET position.
   All six piece types in both colors are checked through hover, selection,
   both flash phases, carried-cursor movement and cancellation: owned hover and
   carried glyphs are solid; the selected source alternates blue/green.

@@ -173,7 +173,11 @@ bank6 void ui_rules_step(void) {
     asm cmp.z ui_cursor;asm beq @reject;
     asm lda #0;asm sta.z ui_colors + 4;asm lda.z ui_selected;asm sta.z ui_pixels + 2;
     ui_rules_fetch();asm lda.z ui_pixels + 3;asm sta.z ui_pixels + 0;asm and #7;asm beq @reject;
-    asm lda.z ui_pixels + 0;asm and #8;asm ldx.z flipped;asm beq.same @white_owner;
+    asm lda.z ui_game;asm and #128;asm bne.same @view_owner;
+    asm lda.z ui_reset;asm and #2;asm bne.same @view_owner;
+    asm lda.z ui_game;asm and #1;asm jmp @owner_turn;
+    asm @view_owner:;asm lda.z flipped;
+    asm @owner_turn:;asm tax;asm lda.z ui_pixels + 0;asm and #8;asm cpx #0;asm beq.same @white_owner;
     asm cmp #0;asm bne @reject;asm jmp @owner_ready;
     asm @white_owner:;asm cmp #8;asm bne @reject;
     asm @owner_ready:;asm lda.z ui_cursor;asm sta.z ui_pixels + 2;ui_rules_fetch();

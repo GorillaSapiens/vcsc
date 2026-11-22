@@ -9,7 +9,7 @@ all: chess.bin
 splash.c26: splash.png make_splash.pl
 	$(PERL) make_splash.pl splash.png $@
 
-chess.bin: chess.c26 ui.c26 rules.c26 renderer.c26 make_kernel.pl make_wait.pl build.pl splash.c26 $(VCS_DIR)/3E/mapper.c26 $(VCS_DIR)/frame_ntsc.c26 $(VCS_DIR)/color_ntsc.c26 $(VCS_DIR)/fonts/big_ascii.c26
+chess.bin: chess.c26 ui.c26 rules.c26 renderer.c26 computer.c26 make_kernel.pl make_wait.pl build.pl splash.c26 $(VCS_DIR)/3E/mapper.c26 $(VCS_DIR)/frame_ntsc.c26 $(VCS_DIR)/color_ntsc.c26 $(VCS_DIR)/fonts/big_ascii.c26
 	VCSC="$(VCSC)" VCS_DIR="$(VCS_DIR)" $(PERL) build.pl .
 
 play: all

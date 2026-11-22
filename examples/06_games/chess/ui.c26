@@ -29,6 +29,10 @@ uint8_t ui_promotion;
 uint8_t ui_glyph;
 // Candidate destination for the bounded idle-hover legal-move search.
 uint8_t ui_hover;
+// Bit 0: Black to move; 1: game over; 2/3/4: search/commit/restore.
+// Bit 5: human turn has a legal move; bit 6: classifying no-move/checkmate.
+// Bit 7 is reserved for the test harness's manual rules-analysis mode.
+uint8_t ui_game;
 uint8_t ui_colors[6];
 uint8_t ui_pixels[10];
 // The banked VSYNC prologue supplies the frame-boundary alignment stalls.
@@ -38,7 +42,7 @@ inline void ui_end_overscan(void) {
 bank3 void ui_initialize(void) {
     ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
     ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;AUDV0 := 0;AUDV1 := 0;
-    ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;
+    ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := 0;
 }
 
 // AUDF is a divider: decreasing it raises the pitch. Bit 6 marks the
@@ -46,6 +50,7 @@ bank3 void ui_initialize(void) {
 // Bit 5 selects feedback: alone = neutral cancel, with bit 6 = rejection.
 bank6 void ui_audio(void) {
     if (!ui_sound) { AUDV0 := 0;return; }
+    if (ui_game & 2) { ui_end_music();return; }
     AUDC0 := 4;AUDV0 := 4;
     if (ui_sound & 32) {
         if (ui_sound & 64) { AUDC0 := 8;AUDF0 := 24 + (ui_sound & 4); }
@@ -56,7 +61,25 @@ bank6 void ui_audio(void) {
     ui_sound--;
     if (!(ui_sound & 31)) { ui_sound := 0; }
 }
+// Eight 16-frame notes: rising major-triad fanfare, or two falling wah phrases.
+// TIA pure-tone divider: smaller values mean higher notes. No extra RIOT state;
+// after game over ui_fire is the score position and ui_sound is frames remaining.
+bank0 const uint8_t ui_mate_notes[8] := {29,23,19,14,19,14,11,7};
+bank0 const uint8_t ui_draw_notes[8] := {14,15,19,23,14,15,23,29};
+bank0 void ui_end_music(void) {
+    AUDC0 := 4;AUDV0 := 6;
+    if (ui_fire & 8) { AUDV0 := 4; }
+    if ((ui_fire & 15) == 15) { AUDV0 := 0; }
+    // Do not borrow glyph/rules buffers while the terminal king is being patched.
+    asm lda.z ui_fire;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm tax;
+    asm lda.z ui_game;asm and #64;asm beq @draw_note;
+    asm lda ui_mate_notes,x;asm bne @note_ready;
+    asm @draw_note:;asm lda ui_draw_notes,x;
+    asm @note_ready:;asm sta.z AUDF0;
+    ui_fire++;ui_sound--;
+}
 bank3 void ui_animate(void) {
+    if (ui_game & 30) { return; }
     if (ui_flash & 63) { ui_flash--; }
     if (ui_dirty != 255 || (ui_flash & 63)) { return; }
     ui_square := ui_cursor;ui_read();
@@ -100,6 +123,9 @@ bank3 void ui_sample_joy(void) {
     asm @same_joy:;
 }
 bank3 void ui_tick(void) {
+    if (!(ui_game & 128) && !(ui_reset & 2)) {
+        if ((ui_game & 30) || (ui_game & 1) != flipped) { return; }
+    }
     // Sample edges even during a flash patch; a short Fire press or joystick
     // tap must not disappear just because two glyph banks are being updated.
     if (INPT4 & 128) { ui_fire := 0; }
@@ -169,10 +195,7 @@ bank3 void ui_tick(void) {
 }
 
 bank3 void ui_apply_move(void) {
-    // Erase previous accents before replacing them; retain the Fire edge.
-    if (ui_last != 255 && (ui_last & 63) != ui_selected && (ui_last & 63) != ui_cursor) {
-        ui_dirty := ui_last & 63;ui_last := 255;return;
-    }
+    // Erase the previous destination accent before replacing it; retain Fire.
     if (ui_last_to != 255 && ui_last_to != ui_selected && ui_last_to != ui_cursor) {
         ui_dirty := ui_last_to;ui_last_to := 255;return;
     }
@@ -183,8 +206,10 @@ bank3 void ui_apply_move(void) {
     if (ui_promotion && (ui_piece & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) { ui_piece := (ui_piece & 8) | ui_promotion; }
     ui_square := ui_cursor;ui_write();
     ui_square := ui_selected;ui_piece := 0;ui_write();
-    ui_dirty := ui_selected;ui_selected := 255;ui_dirty_next := ui_cursor;
+    ui_dirty_next := ui_cursor;ui_cursor := ui_selected;
+    ui_dirty := ui_cursor;ui_selected := 255;
     ui_flash := 32;ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
+    if (!(ui_game & 128) && !(ui_reset & 2)) { ui_game ^= 1;ui_game &= 223;if (ui_game & 8) { ui_game ^= 24; } }
 }
 // CC0-1.0. Flip only live glyphs and piece colors, never kernel templates,
 // playfield masks, positioning, bank links, or return addresses.

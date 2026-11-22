@@ -74,7 +74,7 @@ int main(int argc,char**argv){
         {0,0,0,0,0,0,0,0,0},{0,0,0,24,60,60,24,60,126},
         {90,90,60,60,60,60,60,126,126},{28,62,126,110,30,62,60,126,126},
         {16,48,52,60,60,24,24,60,126},{24,90,60,24,24,60,24,60,126},
-        {24,24,126,126,24,60,24,60,126},{66,36,36,24,0,24,36,36,66}};
+        {24,24,126,126,24,60,24,60,126},{0,102,66,24,60,24,66,102,0}};
     unsigned checks=0;
     auto verify=[&](){settle();const bool hidden=state("ui_flash")&128;
         bool movable=false;
@@ -87,7 +87,7 @@ int main(int argc,char**argv){
             const unsigned screen=state("flipped")?63-square:square,col=screen%8,rank=screen/8*2;
             const unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
             unsigned tint=piece&8?14:0;
-            if(state("ui_last")!=255&&(square==(state("ui_last")&63)||square==state("ui_last_to")))tint=state("ui_last")&64?0x8e:0x80;
+            if(state("ui_last")!=255&&square==state("ui_last_to"))tint=state("ui_last")&64?0x8e:0x80;
             const unsigned selected=state("ui_selected"),cursor=state("ui_cursor");
             const bool owned=(piece&7)&&bool(piece&8)!=bool(state("flipped"))&&movable;
             const unsigned carried=selected==255?0:(m.riot[selected/2]>>(4*(selected&1)))&7;
@@ -102,11 +102,10 @@ int main(int argc,char**argv){
                 if(overlay)kind=selected==255?piece&7:state("ui_promotion")&&state("ui_valid")==0xc6?state("ui_promotion"):carried;
                 else if(!hidden&&square==cursor)kind=7;
                 unsigned bits=art[kind][row];
-                if(state("ui_last")!=255&&square==(state("ui_last")&63)&&kind!=7&&square!=selected&&!overlay&&(hidden||square!=cursor))bits|=row&1?0x22:0x88;
                 if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
                 const unsigned bank=banks[rank+(row>=4)],offset=base[row]+glyph[col];
                 if(m.ram[bank][offset]!=(bits&255))std::fprintf(stderr,"glyph square%u row%u actual%02x expected%02x cursor%u hidden%u frame%u\n",square,row,m.ram[bank][offset],bits&255,state("ui_cursor"),hidden,m.frames);
-                Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork/stipple");
+                Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork without source stipple");
                 const unsigned at=col==3?1000:base[row]+color[col];
                 if(m.ram[bank][at]!=tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],tint,m.frames);
                 Machine::check(m.ram[bank][at]==tint,"independent square tint, including neighbors");++checks;
@@ -196,7 +195,7 @@ int main(int argc,char**argv){
         go(27);verify();blink();fire();verify();blink();
     }
     std::puts("Piece cursor: all six kinds and both colors, solid owned hover, blue/green selected source, carried legal/illegal glyphs and cancellation: ok");
-    auto move=[&](unsigned from,unsigned to){go(from);fire();Machine::check(state("ui_selected")==from,"special fixture real selection");go(to);if(state("ui_valid")!=0xc6)std::fprintf(stderr,"integration move %u -> %u invalid, selected%u cursor%u rights%x ep%u\n",from,to,state("ui_selected"),state("ui_cursor"),state("ui_joy")&15,state("ui_ep"));Machine::check(state("ui_valid")==0xc6,"special fixture legal destination");fire();verify();Machine::check(state("ui_selected")==255,"special move completed");};
+    auto move=[&](unsigned from,unsigned to){go(from);fire();Machine::check(state("ui_selected")==from,"special fixture real selection");go(to);if(state("ui_valid")!=0xc6)std::fprintf(stderr,"integration move %u -> %u invalid, selected%u cursor%u rights%x ep%u\n",from,to,state("ui_selected"),state("ui_cursor"),state("ui_joy")&15,state("ui_ep"));Machine::check(state("ui_valid")==0xc6,"special fixture legal destination");fire();verify();Machine::check(state("ui_selected")==255&&state("ui_cursor")==from,"special move completed with cursor on source");};
     for(unsigned black=0;black<2;++black)for(unsigned kingside=0;kingside<2;++kingside){
         const unsigned home=black?4:60,color=black?0:8,rook=home+(kingside?3:-4),landing=home+(kingside?1:-1),destination=home+(kingside?2:-2);
         RulesBoard b{};b[home]=uint8_t(color|6);b[rook]=uint8_t(color|2);b[black?60:4]=uint8_t((color^8)|6);
@@ -250,7 +249,7 @@ int main(int argc,char**argv){
         go(from);fire();go(to);Machine::check(state("ui_promotion")==5,"re-entering promotion begins again with Queen");fire();verify();
         Machine::check(piece_at(to)==(color|5),"promotion commits in RESET test position");
     }
-    std::puts("Promotion: all four choices/colors, forward and both captures, green source cancellation, unchanged preview board, cycle wrap, flips, prior stipple and RESET kingless setup: ok");
+    std::puts("Promotion: all four choices/colors, forward and both captures, green source cancellation, unchanged preview board, cycle wrap, flips, move metadata and RESET kingless setup: ok");
     // Explicit same-rank color-collision fixtures, in both orientations.
     // Rebuild through the real flip worker, not by patching renderer RAM.
     for(unsigned view=0;view<2;++view)for(unsigned side=0;side<2;++side)for(unsigned from=0;from<8;++from)for(unsigned to=0;to<8;++to){

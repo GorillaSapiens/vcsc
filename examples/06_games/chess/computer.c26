@@ -1,0 +1,71 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Sliced mobility/status scan and deterministic first-legal-move opponent.
+// Human turns probe for legal moves too, but never play their found candidate.
+// Persistent candidate state reuses
+// selection/cursor; ui_repeat parks the old cursor during search, then holds
+// the chosen source square until the computer's redraws have drained.
+bank0 void ui_computer(void) {
+    if ((ui_game & 128) || (ui_reset & 2) || (ui_game & 2)) { return; }
+    if (ui_game & 4) { ui_flash++;if (ui_flash == 96) { ui_flash := 0; } }
+    if (ui_game & 64) {
+        // The existing attack scan runs against the physical board (mode 2),
+        // not a hypothetical move. No legal moves + attacked king is mate.
+        ui_rules_step();
+        if (ui_valid < 64) { return; }
+        ui_game &= 1;ui_game |= 2;if (ui_valid == 0x46) { ui_game |= 64; }
+        ui_promotion := ui_pixels[5];ui_dirty := ui_promotion;ui_dirty_next := ui_cursor;
+        ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_selected := 255;
+        ui_fire := 0;ui_sound := 128;return;
+    }
+    // Drain special-move squares for *either* side before starting the next
+    // turn. Human input is already disabled after a human commit, so ui_tick
+    // cannot be responsible for these queued rook/en-passant redraws.
+    if (ui_dirty == 255 && ui_ep >= 64 && ui_ep != 255) {
+        ui_dirty := ui_ep & 63;
+        if (ui_ep & 128) { ui_ep := 255; }
+        else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
+        return;
+    }
+    if (ui_game & 16) {
+        if (ui_dirty != 255) { return; }
+        ui_dirty := ui_cursor;ui_cursor := ui_repeat;ui_dirty_next := ui_cursor;
+        ui_game &= 3;ui_selected := 255;ui_valid := 0;ui_hover := 255;
+        ui_pending := 0;ui_fire := 1;ui_repeat := 0;return;
+    }
+    if (ui_game & 8) { return; }
+    if (!(ui_game & 4)) {
+        if (((ui_game & 1) == flipped && (ui_game & 32)) || ui_dirty != 255 || ui_selected != 255 || (ui_ep >= 64 && ui_ep != 255)) { return; }
+        ui_repeat := ui_cursor;ui_game |= 4;ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_pending := 0;ui_flash := 0;
+    }
+    while (1) {
+        if (INTIM < 30 || (INTIM & 128)) { return; }
+        if (!ui_cursor && !ui_valid) {
+            ui_square := ui_selected;ui_read();
+            if (!(ui_piece & 7) || (((ui_piece & 8) != 0) == (ui_game & 1))) { ui_cursor := 63;ui_valid := 0x46; }
+        }
+        if (ui_valid < 64) { ui_rules_step(); }
+        if (ui_valid < 64) { return; }
+        if (ui_valid == 0xc6) {
+            if ((ui_game & 1) == flipped) {
+                // Human mobility probe: restore control without playing its
+                // candidate. Cache the result until the board/turn changes.
+                ui_cursor := ui_repeat;ui_selected := 255;ui_game &= 1;ui_game |= 32;
+                ui_dirty := ui_cursor;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_repeat := 0;ui_fire := 1;return;
+            }
+            ui_square := ui_selected;ui_read();ui_promotion := 0;
+            if ((ui_piece & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) { ui_promotion := 5; }
+            // Erase the old parked cursor before relocating it to this move's
+            // source. Search changed logical candidates, not cached pixels.
+            ui_dirty := ui_repeat;ui_repeat := ui_selected;
+            ui_game ^= 12;ui_pending := 1;return;
+        }
+        ui_cursor++;ui_valid := 0;
+        if (ui_cursor == 64) { ui_cursor := 0;ui_selected++; }
+        if (ui_selected == 64) {
+            ui_cursor := ui_repeat;ui_selected := 255;ui_game |= 64;
+            ui_pixels[0] := 6;ui_pixels[4] := 0;
+            if (!(ui_game & 1)) { ui_pixels[0] := 14;ui_pixels[4] := 63; }
+            ui_colors[4] := 2;ui_colors[5] := 0;ui_valid := 2;return;
+        }
+    }
+}

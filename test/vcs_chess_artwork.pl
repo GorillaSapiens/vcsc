@@ -1,0 +1,46 @@
+#!/usr/bin/perl
+# runner: perl @FILE@ @REPO@
+# phase: e2e
+# expectstdout: vcs_chess_artwork ok
+# expectexit: 0
+use strict;
+use warnings;
+use Cwd qw(abs_path);
+
+my $repo=abs_path(shift @ARGV // die "usage: $0 REPO\n");
+sub load {
+    open my $file,'<',$_[0] or die "$_[0]: $!";
+    local $/;
+    return <$file>;
+}
+sub bitmap {
+    my($file,$name,$count)=@_;
+    my $text=load("$repo/examples/06_games/chess/$file");
+    $text =~ /\b\Q$name\E\[\Q$count\E\]\s*:=\s*\{(.*?)\};/s
+        or die "missing $name bitmap\n";
+    my $body=$1;
+    $body =~ m{//[^\n]+} or die "$name needs an explanatory comment\n";
+    $body =~ s{//[^\n]*}{}g;
+    my @rows;
+    for my $line (split /\n/,$body) {
+        next if $line !~ /\S/;
+        $line =~ /^\s*0b([.X]{8}),\s*$/
+            or die "$name: expected one visual eight-pixel row per line: $line\n";
+        push @rows,$1;
+    }
+    @rows==$count or die "$name has the wrong row count\n";
+    return join("\n",@rows);
+}
+
+bitmap('chess.c26','ui_art',72);
+load("$repo/examples/06_games/chess/chess.c26") =~ /\bbank0\s+bank5\s+const\s+uint8_t\s+ui_art\[72\]/
+    or die "artwork must have a single definition replicated into the two reader banks\n";
+bitmap('chess.c26','ui_flip_labels',64);
+bitmap('chess.c26','ui_flip_files',64);
+bitmap('chess.c26',"splash_progress_$_",19) for 1..2;
+bitmap('renderer.c26','ui_fallen_king',9);
+for my $strip (0..5) {
+    bitmap('splash.c26',"splash_bitmap_$strip",101);
+    bitmap('wait.c26',"wait_bitmap_$strip",32);
+}
+print "vcs_chess_artwork ok\n";

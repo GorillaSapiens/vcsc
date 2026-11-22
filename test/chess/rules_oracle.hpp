@@ -58,7 +58,7 @@ static bool rules_legal(RulesBoard b,unsigned from,unsigned to,bool black,unsign
     if(king==64)return sandbox;
     return !rules_attacked(b,king,color);
 }
-static void check_rules_rom(Machine& m,mos6502& cpu,const std::map<std::string,unsigned>& symbols) {
+[[maybe_unused]] static void check_rules_rom(Machine& m,mos6502& cpu,const std::map<std::string,unsigned>& symbols) {
     auto state=[&](const char* name)->uint8_t&{return m.riot.at(symbols.at(name)-128);};
     struct Fixture { RulesBoard board;unsigned rights=0,ep=255;bool sandbox=false; };
     std::vector<Fixture> fixtures;

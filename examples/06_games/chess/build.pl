@@ -9,7 +9,7 @@ sub load{open my$f,'<',$_[0]or die"$_[0]: $!";local$/;return<$f>}
 sub save{open my$f,'>',$_[0]or die"$_[0]: $!";print$f $_[1];close$f or die$!}
 sub run{system(@_)==0 or die"@_ failed\n"}
 my$frame=load("$lib/frame_ntsc.c26");
-$frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/ or die'fixed frame deadline helper';
+$frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/g or die'fixed frame deadline helper';
 # Preserve the scheduler's explicit loads/cycle phases while spelling strobe
 # stores as direct-register assignments, as required of public examples.
 $frame=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;

@@ -2,8 +2,52 @@
 // Interactive chess: independent-color nine-row louvres, castling and en passant.
 instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=8)
 include "frame.c26"
-bank1 const uint8_t splash_progress_1[19] := {0,128,192,224,240,248,252,254,255,255,255,255,255,255,255,255,255,255,255};
-bank1 const uint8_t splash_progress_2[19] := {0,0,0,0,0,0,0,0,0,1,3,7,15,31,63,127,255,255,255};
+// Progress-bar playfield masks, indexed by completed initialization chunks.
+// Each X fills one cell; the final three entries hold the completed bar.
+bank1 const uint8_t splash_progress_1[19] := {
+    // PF1 fills from its high bit toward its low bit.
+    0b........,
+    0bX.......,
+    0bXX......,
+    0bXXX.....,
+    0bXXXX....,
+    0bXXXXX...,
+    0bXXXXXX..,
+    0bXXXXXXX.,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+};
+bank1 const uint8_t splash_progress_2[19] := {
+    // PF2 fills in the opposite bit order, after PF1 is full.
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b.......X,
+    0b......XX,
+    0b.....XXX,
+    0b....XXXX,
+    0b...XXXXX,
+    0b..XXXXXX,
+    0b.XXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+    0bXXXXXXXX,
+};
 bank2 const uint8_t startup_square_byte[64] := {0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,30,30,31,31};
 bank2 const uint8_t startup_high_nibble[256] := {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15};
 include "splash.c26"
@@ -30,18 +74,247 @@ bank2 const uint8_t starting_board[32] := {
 // Two four-bit squares per byte leave room for the startup call stack.
 uint8_t board[32];
 
-// Coordinate and full nine-row piece artwork, local to each builder's ROM bank.
-bank0 const uint8_t ui_flip_labels[64] := {16,40,40,16,40,40,16,0,56,8,8,16,16,32,32,0,24,32,32,48,40,40,16,0,56,32,32,48,8,8,48,0,8,24,40,40,56,8,8,0,48,8,8,16,8,8,48,0,48,8,8,16,32,32,56,0,16,48,16,16,16,16,56,0};
-bank0 const uint8_t ui_flip_files[64] := {0,0,24,4,28,36,28,0,32,32,56,36,36,36,56,0,0,0,24,32,32,36,24,0,4,4,28,36,36,36,28,0,0,0,24,36,60,32,28,0,8,20,16,56,16,16,16,0,0,24,36,36,28,4,24,0,32,32,56,36,36,36,36,0};
-bank0 const uint8_t ui_flip_art[72] := {0,0,0,0,0,0,0,0,0,0,0,0,24,60,60,24,60,126,90,90,60,60,60,60,60,126,126,28,62,126,110,30,62,60,126,126,16,48,52,60,60,24,24,60,126,24,90,60,24,24,60,24,60,126,24,24,126,126,24,60,24,60,126,66,36,36,24,0,24,36,36,66};
-bank0 const uint8_t ui_flip_art_base[8] := {0,9,18,27,36,45,54,63};
-
-bank5 const uint8_t ui_live_art[72] := {0,0,0,0,0,0,0,0,0,0,0,0,24,60,60,24,60,126,90,90,60,60,60,60,60,126,126,28,62,126,110,30,62,60,126,126,16,48,52,60,60,24,24,60,126,24,90,60,24,24,60,24,60,126,24,24,126,126,24,60,24,60,126,66,36,36,24,0,24,36,36,66};
-bank5 const uint8_t ui_live_base[8] := {0,9,18,27,36,45,54,63};
+// Artwork convention: X = ink, . = transparent; leftmost bit is the left pixel.
+// Rows are stored top to bottom. Each piece row is drawn on two scanlines.
+// Coordinate glyphs have eight rows; pieces and the cursor have nine.
+bank0 const uint8_t ui_flip_labels[64] := {
+    // Rank 8.
+    0b...X....,
+    0b..X.X...,
+    0b..X.X...,
+    0b...X....,
+    0b..X.X...,
+    0b..X.X...,
+    0b...X....,
+    0b........,
+    // Rank 7.
+    0b..XXX...,
+    0b....X...,
+    0b....X...,
+    0b...X....,
+    0b...X....,
+    0b..X.....,
+    0b..X.....,
+    0b........,
+    // Rank 6.
+    0b...XX...,
+    0b..X.....,
+    0b..X.....,
+    0b..XX....,
+    0b..X.X...,
+    0b..X.X...,
+    0b...X....,
+    0b........,
+    // Rank 5.
+    0b..XXX...,
+    0b..X.....,
+    0b..X.....,
+    0b..XX....,
+    0b....X...,
+    0b....X...,
+    0b..XX....,
+    0b........,
+    // Rank 4.
+    0b....X...,
+    0b...XX...,
+    0b..X.X...,
+    0b..X.X...,
+    0b..XXX...,
+    0b....X...,
+    0b....X...,
+    0b........,
+    // Rank 3.
+    0b..XX....,
+    0b....X...,
+    0b....X...,
+    0b...X....,
+    0b....X...,
+    0b....X...,
+    0b..XX....,
+    0b........,
+    // Rank 2.
+    0b..XX....,
+    0b....X...,
+    0b....X...,
+    0b...X....,
+    0b..X.....,
+    0b..X.....,
+    0b..XXX...,
+    0b........,
+    // Rank 1.
+    0b...X....,
+    0b..XX....,
+    0b...X....,
+    0b...X....,
+    0b...X....,
+    0b...X....,
+    0b..XXX...,
+    0b........,
+};
+bank0 const uint8_t ui_flip_files[64] := {
+    // File a.
+    0b........,
+    0b........,
+    0b...XX...,
+    0b.....X..,
+    0b...XXX..,
+    0b..X..X..,
+    0b...XXX..,
+    0b........,
+    // File b.
+    0b..X.....,
+    0b..X.....,
+    0b..XXX...,
+    0b..X..X..,
+    0b..X..X..,
+    0b..X..X..,
+    0b..XXX...,
+    0b........,
+    // File c.
+    0b........,
+    0b........,
+    0b...XX...,
+    0b..X.....,
+    0b..X.....,
+    0b..X..X..,
+    0b...XX...,
+    0b........,
+    // File d.
+    0b.....X..,
+    0b.....X..,
+    0b...XXX..,
+    0b..X..X..,
+    0b..X..X..,
+    0b..X..X..,
+    0b...XXX..,
+    0b........,
+    // File e.
+    0b........,
+    0b........,
+    0b...XX...,
+    0b..X..X..,
+    0b..XXXX..,
+    0b..X.....,
+    0b...XXX..,
+    0b........,
+    // File f.
+    0b....X...,
+    0b...X.X..,
+    0b...X....,
+    0b..XXX...,
+    0b...X....,
+    0b...X....,
+    0b...X....,
+    0b........,
+    // File g.
+    0b........,
+    0b...XX...,
+    0b..X..X..,
+    0b..X..X..,
+    0b...XXX..,
+    0b.....X..,
+    0b...XX...,
+    0b........,
+    // File h.
+    0b..X.....,
+    0b..X.....,
+    0b..XXX...,
+    0b..X..X..,
+    0b..X..X..,
+    0b..X..X..,
+    0b..X..X..,
+    0b........,
+};
+// One editable definition, replicated into bank 0 for view rebuilding and
+// bank 5 for live patches. Each reader resolves to its own bank-local copy.
+bank0 bank5 const uint8_t ui_art[72] := {
+    // 0: Empty square.
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    0b........,
+    // 1: Pawn.
+    0b........,
+    0b........,
+    0b........,
+    0b...XX...,
+    0b..XXXX..,
+    0b..XXXX..,
+    0b...XX...,
+    0b..XXXX..,
+    0b.XXXXXX.,
+    // 2: Rook.
+    0b.X.XX.X.,
+    0b.X.XX.X.,
+    0b..XXXX..,
+    0b..XXXX..,
+    0b..XXXX..,
+    0b..XXXX..,
+    0b..XXXX..,
+    0b.XXXXXX.,
+    0b.XXXXXX.,
+    // 3: Knight.
+    0b...XXX..,
+    0b..XXXXX.,
+    0b.XXXXXX.,
+    0b.XX.XXX.,
+    0b...XXXX.,
+    0b..XXXXX.,
+    0b..XXXX..,
+    0b.XXXXXX.,
+    0b.XXXXXX.,
+    // 4: Bishop.
+    0b...X....,
+    0b..XX....,
+    0b..XX.X..,
+    0b..XXXX..,
+    0b..XXXX..,
+    0b...XX...,
+    0b...XX...,
+    0b..XXXX..,
+    0b.XXXXXX.,
+    // 5: Queen.
+    0b...XX...,
+    0b.X.XX.X.,
+    0b..XXXX..,
+    0b...XX...,
+    0b...XX...,
+    0b..XXXX..,
+    0b...XX...,
+    0b..XXXX..,
+    0b.XXXXXX.,
+    // 6: King.
+    0b...XX...,
+    0b...XX...,
+    0b.XXXXXX.,
+    0b.XXXXXX.,
+    0b...XX...,
+    0b..XXXX..,
+    0b...XX...,
+    0b..XXXX..,
+    0b.XXXXXX.,
+    // 7: X cursor (idle empty square or immobile piece).
+    0b........,
+    0b.XX..XX.,
+    0b.X....X.,
+    0b...XX...,
+    0b..XXXX..,
+    0b...XX...,
+    0b.X....X.,
+    0b.XX..XX.,
+    0b........,
+};
+bank0 bank5 const uint8_t ui_art_base[8] := {0,9,18,27,36,45,54,63};
 
 include "ui.c26"
 
 include "rules.c26"
+include "computer.c26"
 
 uint8_t flipped;
 uint8_t refreshing;
@@ -205,7 +478,14 @@ bank0 void poll_view(void) {
     if (rank == 18) {
        refreshing := 0;read_view();
        if (requested_view != flipped) {
-           flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
+           // Once a computer move has begun clearing old accents, finish its
+           // atomic commit/redraw before handing control to the other side.
+           if (ui_game & 24) { return; }
+           if (ui_game & 28) { ui_cursor := ui_repeat;ui_selected := 255;ui_pending := 0;ui_game &= 3; }
+           if (!(ui_game & 128) && !(ui_reset & 2) && !(ui_game & 2)) { ui_game &= 223;ui_selected := 255;ui_promotion := 0;ui_pending := 0; }
+           flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;
+           if (!(ui_game & 2)) { ui_fire := 0; }
+           ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
        }
     }
 }

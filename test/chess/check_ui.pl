@@ -2,13 +2,22 @@
 # CC0-1.0. Native pixels/timing for the nine-row independent-color UI.
 use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32 uncompress);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
-if(!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
+if(!$ENV{TEST_GAME}&&!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
  system("$out/cpu","$out/chess.bin","$out/chess.map")==0 or die'CPU integration check';
 }
 require "$repo/test/stella_test_lib.pl";
 sub load{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
+my$layout=load("$out/chess.map");my$rom_bytes=load("$out/chess.bin");
+for my$object(['ui_art',72],['ui_art_base',8]){
+ my($name,$size)=@$object;my%copy;
+ while($layout=~/^\s+region=bank(\d+)\s+bank=bank\d+\s+load=\$([0-9A-Fa-f]+)\s+size=\$[0-9A-Fa-f]+\s+layout=RODATA\.bank\d+\.__vcsc_object\$\Q$name\E\s*$/mg){
+  $copy{$1}=substr($rom_bytes,$1*2048+(hex($2)&2047),$size);
+ }
+ keys(%copy)==2&&exists$copy{0}&&exists$copy{5}&&$copy{0}eq$copy{5}or die"$name must have identical physical copies in banks 0 and 5";
+}
+print"Replicated artwork: one definition, matching bank-0/bank-5 ROM copies: ok\n";
 sub run{open my$f,'-|',@_ or die$!;local$/;my$s=<$f>//'';close$f or die"@_ failed\n$s";return$s}
 sub exe{my$n=shift;for(split/:/,$ENV{PATH}//''){return abs_path("$_/$n")if-x"$_/$n"}die"missing $n"}
 my$stella=exe($ENV{VCSC_STELLA}||$ENV{STELLA}||'stella');my$xvfb=exe($ENV{VCSC_XVFB}||$ENV{XVFB}||'Xvfb');
@@ -33,17 +42,31 @@ unshift@{$pieces{pawn}},0;
 my@art=([0,0,0,0,0,0,0,0,0],map{$pieces{$_}}qw(pawn rook knight bishop queen king));
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 my$cursor_square=27;
+if($ENV{TEST_GAME}&&$ENV{FLIPPED}){$board[48]=0;$board[32]=9;$cursor_square=48;}
 if($ENV{TEST_HOVER}){$cursor_square=($ENV{FLIPPED}?0:56)+$ENV{TEST_HOVER};}
-if($ENV{TEST_UI}){$board[51]=0;$board[43]=9;$cursor_square=43;}
+if($ENV{TEST_UI}){$board[51]=0;$board[43]=9;$cursor_square=51;}
+if($ENV{TEST_GAME}&&$ENV{TEST_UI}){$board[1]=0;$board[16]=3;$cursor_square=1;}
 my$selected_square=255;
+my$end_king;
+if($ENV{TEST_END}){
+ my$black=$ENV{TEST_END_HUMAN}?($ENV{FLIPPED}?1:0):($ENV{FLIPPED}?0:1);
+ @board=(0)x64;$end_king=$black?0:63;$board[$end_king]=$black?6:14;$board[$black?18:45]=$black?14:6;
+ $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
+}
 if($ENV{TEST_PROMOTION}){@board=(0)x64;$board[12]=9;$board[52]=1;$selected_square=$ENV{FLIPPED}?52:12;$cursor_square=$ENV{FLIPPED}?60:4;}
 if(($ENV{TEST_RESET}||0)==1){@board=(0)x64;$board[12]=9;$board[52]=1;$board[3]=3;$board[59]=11;$cursor_square=$ENV{FLIPPED}?52:12;}
-my($special_from,$special_to);
+my($special_from,$special_to,$computer_from,$computer_to);
 if($ENV{TEST_SPECIAL}){
  @board=(0)x64;$board[4]=6;$board[60]=14;my$black=$ENV{FLIPPED}?1:0;my$color=$black?0:8;
  if($ENV{TEST_SPECIAL}<=2){$special_from=$black?4:60;my$d=$ENV{TEST_SPECIAL}==1?1:-1;$special_to=$special_from+2*$d;$board[$special_from]=0;$board[$special_to]=$color|6;$board[$special_from+$d]=$color|2;}
  else{$special_from=$black?35:27;$special_to=$special_from+($ENV{TEST_SPECIAL}==3?-1:1)+($black?8:-8);$board[$special_to]=$color|1;}
- $cursor_square=$special_to;
+ $cursor_square=$special_from;
+ if($ENV{TEST_GAME}&&$ENV{TEST_SPECIAL}<=2){
+  $computer_from=$black?60:4;
+  $computer_to=$black?($ENV{TEST_SPECIAL}==1?51:52):($ENV{TEST_SPECIAL}==1?3:5);
+  $board[$computer_to]=$board[$computer_from];$board[$computer_from]=0;
+  $cursor_square=$computer_from;
+ }
 }
 if($ENV{TEST_ACCENTS}){@board=(0)x64;$board[4]=6;$board[60]=14;$board[26]=$ENV{FLIPPED}?2:10;$board[31]=$ENV{FLIPPED}?10:2;$cursor_square=28;$selected_square=26;}
 my@digits=([qw(2 6 2 2 2 2 7)],[qw(6 1 1 2 4 4 7)],[qw(6 1 1 2 1 1 6)],[qw(1 3 5 5 7 1 1)],
@@ -52,7 +75,7 @@ my@files=([qw(00 00 18 04 1c 24 1c 00)],[qw(20 20 38 24 24 24 38 00)],
  [qw(00 00 18 20 20 24 18 00)],[qw(04 04 1c 24 24 24 1c 00)],
  [qw(00 00 18 24 3c 20 1c 00)],[qw(08 14 10 38 10 10 10 00)],
  [qw(00 18 24 24 1c 04 18 00)],[qw(20 20 38 24 24 24 24 00)]);
-my@xart=(66,36,36,24,0,24,36,36,66);my$checked=0;
+my@xart=(0,102,66,24,60,24,66,102,0);my$checked=0;
 for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png",$frame));$w==160 or die'capture width';
  my($top)=grep{substr($rgb,($_*$w+40)*3,3)eq$pf}0..$h-1;defined$top or die'checkerboard absent';
  my@variants;
@@ -68,16 +91,29 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
     if($r==8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$c<8&&$gy<8;}
     elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<1 if$gy<7;}
     else{my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};my$p=$board[$sq];$bits=$art[$p&7][$gy];$ink=$p&8?14:0;
-      if($ENV{TEST_UI}&&($sq==51||$sq==43)){$ink=0x8e;if($sq==51){$bits|=$gy&1?0x22:0x88;}}
-      if($ENV{TEST_ACCENTS}&&($sq==24||$sq==31)){$ink=$ENV{FLIPPED}?0x8e:0x80;if($sq==24){$bits|=$gy&1?0x22:0x88;}}
-      if($ENV{TEST_SPECIAL}&&($sq==$special_from||$sq==$special_to)){$ink=$ENV{FLIPPED}?0x80:0x8e;if($sq==$special_from){$bits|=$gy&1?0x22:0x88;}}
-       if($sq==$cursor_square&&!$hidden){$bits=$xart[$gy];$ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);}
+       if($ENV{TEST_UI}&&!$ENV{TEST_GAME}&&$sq==43){$ink=0x8e;}
+       if($ENV{TEST_ACCENTS}&&$sq==31){$ink=$ENV{FLIPPED}?0x8e:0x80;}
+       if($ENV{TEST_SPECIAL}&&!$ENV{TEST_GAME}&&$sq==$special_to){$ink=$ENV{FLIPPED}?0x80:0x8e;}
+       if(defined$computer_from&&$sq==$computer_to){$ink=$ENV{FLIPPED}?0x8e:0x80;}
+       if($ENV{TEST_GAME}&&$ENV{FLIPPED}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_END}&&$sq==32){$ink=0x8e;}
+       if($ENV{TEST_GAME}&&$ENV{TEST_UI}&&$sq==16){$ink=0x80;}
+       if(!$ENV{TEST_END}&&$sq==$cursor_square&&!$hidden){
+        $bits=$xart[$gy];$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
+        $ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);
+       }
        if($sq==$selected_square){$bits=$art[$p&7][$gy];$ink=$hidden?($p&8?0x8e:0x80):0xc6;}
        if($sq==$cursor_square&&$sq!=$selected_square){
         if($selected_square!=255){$bits=$art[$board[$selected_square]&7][$gy];$ink=0xc6;}
         elsif(($p&7)&&!!($p&8)!=!!$ENV{FLIPPED}&&(!$ENV{TEST_HOVER}||$ENV{TEST_HOVER}==1)){$bits=$art[$p&7][$gy];$ink=0xc6;}
        }
        if($ENV{TEST_PROMOTION}&&$sq==$cursor_square){my@choices=(5,2,4,3);$bits=$art[$choices[$ENV{TEST_PROMOTION}-1]][$gy];$ink=0xc6;}
+       if(defined$end_king&&$sq==$end_king){
+        $ink=$ENV{TEST_END}==2?0x46:0x22;
+        if($ENV{TEST_END}==2){
+         $bits=0;if($gy){for my$y(0..7){$bits|=(($art[6][8-$y]>>(8-$gy))&1)<<(7-$y);}}
+         $bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
+        }
+       }
     }
     $expected=color($ink) if$bits&(128>>$bit);
    }
@@ -92,7 +128,7 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
 }
 my@raw=glob("$out/rawstream-*/capture.raw");@raw==1 or die'raw capture count';
 open my$f,'<:raw',$raw[0]or die$!;my($last,$frames);$frames=0;
-my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);
+my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);my%background;
 # Independently decode the supplied monochrome artwork, not generated strips.
 my$png_source=load("$repo/examples/06_games/chess/splash.png");my$compressed='';
 substr($png_source,16,13)eq pack('NNCCCCC',48,96,1,0,0,0,0)or die'splash geometry';
@@ -115,7 +151,7 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
  if(!$board_seen){
   my(undef,undef,undef,undef,$width,$height)=unpack('Q<Vvvvv',$b);
   my$pixels=substr($b,20,$width*$height);
-  my$beige=($pixels=~tr/\xf8//);
+    my$beige=($pixels=~tr/\xf0\xf2\xf4\xf6\xf8\xfa//);
   if($beige>1000){$board_seen=1;$splash_level==16&&$splash_steps==16 or die'splash did not visibly finish before board';}
   else {
    # The splash's only blue playfield pixels are its eight-line mirrored
@@ -126,10 +162,17 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
    $level>= $splash_level&&$level<= $splash_level+1&&$level<=16 or die"native splash bar retreated/skipped at frame $frame ($splash_level -> $level)";
    ++$splash_steps if$level>$splash_level;$splash_level=$level;++$splash_frames;
   }
- }
+  }
+  if($board_seen){my$p=ord(substr($b,20+24*160,1));++$background{$p};}
 }
 close$f;$frames>=1000 or die'bounded capture missing frames';
 $board_seen&&$splash_frames>100 or die'missing native splash progress coverage';
+if($ENV{TEST_GAME}){
+ $background{0xf8}or die'normal beige not restored';
+ !$background{0xfc}&&!$background{0xfe}or die'excluded thinking luminance';
+ if($ENV{TEST_END}){$background{0xfa}&&$background{0xf0}&&$background{0xf2}or die'missing thinking luminance progression';}
+ print"Native thinking: beige luminance cycle during work, normal beige restored: ok\n";
+}
 print"Native splash progress: $splash_frames frames, all 16 cells in order: ok\n";
 sub chunk{my($tag,$data)=@_;return pack('N',length$data).$tag.$data.pack('N',crc32($tag.$data))}
 my($w,$h,$rgb)=decode_rgb("$out/frame_00001000.png");my$zoom='';

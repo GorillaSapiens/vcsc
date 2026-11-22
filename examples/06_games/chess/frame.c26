@@ -189,7 +189,7 @@ bank7 void vcs_ntsc_finish_deadline(void) {
 // Keep the mandatory production path compact: one shared polling subroutine,
 // no result construction, and no RAM workspace.  Inline assembly is used here
 // only to express the RIOT polling loop exactly; it remains an optimizer barrier.
-static void vcs_ntsc_finish_deadline(void) {
+bank7 void vcs_ntsc_finish_deadline(void) {
    asm @wait:
    asm lda TIMINT
    asm bmi @timint_overrun
