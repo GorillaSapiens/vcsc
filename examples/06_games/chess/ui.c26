@@ -1,0 +1,179 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Interactive chess display; legal moves, castling and en passant.
+uint8_t ui_cursor;
+uint8_t ui_selected;
+uint8_t ui_dirty;
+uint8_t ui_dirty_next;
+uint8_t ui_fire;
+uint8_t ui_repeat;
+uint8_t ui_square;
+uint8_t ui_piece;
+
+
+uint8_t ui_flash;
+uint8_t ui_sound;
+uint8_t ui_pending;
+uint8_t ui_joy;
+uint8_t ui_valid;
+// Low six bits are the logical source; bit 6 retains the moved color.
+// 255 means no marker. Packing color here avoids another RIOT byte.
+uint8_t ui_last;
+uint8_t ui_last_to;
+// ui_joy's unused low nibble stores castling rights: black Q/K, white Q/K.
+// EP stores the last double-step pawn, or pending special-square redraws.
+uint8_t ui_ep;
+uint8_t ui_colors[6];
+uint8_t ui_pixels[10];
+// The banked VSYNC prologue supplies the frame-boundary alignment stalls.
+inline void ui_end_overscan(void) {
+    vcs_ntsc_finish_deadline();WSYNC := 0;
+}
+bank3 void ui_initialize(void) {
+    ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
+    ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;AUDV0 := 0;AUDV1 := 0;
+    ui_valid := 0;ui_last := 255;ui_last_to := 255;ui_ep := 255;
+}
+
+// AUDF is a divider: decreasing it raises the pitch. Bit 6 marks the
+// descending placement sweep; bit 7 marks the short movement blip.
+// Bit 5 selects feedback: alone = neutral cancel, with bit 6 = rejection.
+bank6 void ui_audio(void) {
+    if (!ui_sound) { AUDV0 := 0;return; }
+    AUDC0 := 4;AUDV0 := 4;
+    if (ui_sound & 32) {
+        if (ui_sound & 64) { AUDC0 := 8;AUDF0 := 24 + (ui_sound & 4); }
+        else { AUDV0 := 3;AUDF0 := 12; }
+    } else { if (ui_sound & 128) { AUDF0 := 8; }
+    else { if (ui_sound & 64) { AUDF0 := 32 - (ui_sound & 63); }
+           else { AUDF0 := ui_sound; } } }
+    ui_sound--;
+    if (!(ui_sound & 31)) { ui_sound := 0; }
+}
+bank3 void ui_animate(void) {
+    if (ui_flash & 63) { ui_flash--; }
+    if (ui_dirty != 255 || (ui_flash & 63)) { return; }
+    ui_square := ui_cursor;ui_read();
+    if (!(ui_piece & 7) && ui_selected == 255) { return; }
+    ui_flash ^= 128;ui_flash |= 32;
+    ui_dirty := ui_cursor;
+    if (ui_selected != ui_cursor) { ui_dirty_next := ui_selected; }
+}
+
+inline void ui_read(void) {
+    kind := ui_square;read_board();ui_piece := kind;
+}
+bank3 void ui_write(void) {
+    cell := ui_square >> 1;
+    if (ui_square & 1) { value := ui_piece;value <<= 1;value <<= 1;value <<= 1;value <<= 1;board[cell] := (board[cell] & 15) | value; }
+    else { board[cell] := (board[cell] & 240) | ui_piece; }
+}
+
+// Build two rows per blank interval, then write both half-rank banks in
+// fixed ROM. All ten
+// graphics operands and all ten color opcodes change in one blank interval.
+
+
+
+
+
+
+
+
+
+
+
+
+
+bank3 void ui_sample_joy(void) {
+    // XOR only the joystick nibble; preserve packed castling rights without
+    // borrowing rendering scratch that may still be live between frames.
+    asm lda SWCHA;asm eor.z ui_joy;asm and #240;asm beq.same @same_joy;
+    asm eor.z ui_joy;asm sta.z ui_joy;
+    if (ui_pending != 1 && (ui_joy & 240) != 240) { ui_pending := ui_joy & 240; }
+    asm @same_joy:;
+}
+bank3 void ui_tick(void) {
+    // Sample edges even during a flash patch; a short Fire press or joystick
+    // tap must not disappear just because two glyph banks are being updated.
+    if (INPT4 & 128) { ui_fire := 0; }
+    else { if (!ui_fire) { ui_fire := 1;ui_pending := 1; } }
+    ui_sample_joy();
+    if (ui_dirty != 255) {
+        if (ui_valid >= 64 && startup_phase < 14) { ui_prepare_group(); }
+        return;
+    }
+    if (ui_ep != 255 && ui_ep >= 64) {
+        ui_dirty := ui_ep & 63;
+        if (ui_ep & 128) { ui_ep := 255; }
+        else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
+        return;
+    }
+    if (ui_pending == 1) {
+            ui_pending := 0;ui_square := ui_cursor;ui_read();
+            if (ui_selected == 255) {
+                if ((ui_piece & 7) && ((!flipped && (ui_piece & 8)) || (flipped && !(ui_piece & 8)))) {
+                    ui_selected := ui_cursor;ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 24;ui_valid := 0;
+                }
+            } else {
+                if (ui_selected == ui_cursor) {
+                    ui_selected := 255;ui_dirty := ui_cursor;ui_flash := 32;ui_valid := 0;ui_sound := 38;
+                } else {
+                    if (ui_valid == 0xc6) {
+                        // Commit in VBLANK, not the shorter input/audio slot.
+                        ui_pending := 1;
+                    } else { ui_sound := 108; }
+                }
+            }
+        return;
+    }
+    value := SWCHA;
+    if (ui_pending) { value := ui_pending;ui_pending := 0;ui_repeat := 0; }
+    if ((value & 240) == 240) { ui_repeat := 0;return; }
+    if (ui_repeat) { ui_repeat--;return; }
+    ui_repeat := 10;ui_square := ui_cursor;
+    // Screen-relative direction; cursor is always a logical board square.
+    if (!(value & 16)) {
+        if (!flipped && ui_cursor >= 8) { ui_cursor -= 8; }
+        if (flipped && ui_cursor < 56) { ui_cursor += 8; }
+    } else { if (!(value & 32)) {
+        if (!flipped && ui_cursor < 56) { ui_cursor += 8; }
+        if (flipped && ui_cursor >= 8) { ui_cursor -= 8; }
+    } else { if (!(value & 64)) {
+        if (!flipped && (ui_cursor & 7)) { ui_cursor--; }
+        if (flipped && (ui_cursor & 7) != 7) { ui_cursor++; }
+    } else { if (!(value & 128)) {
+        if (!flipped && (ui_cursor & 7) != 7) { ui_cursor++; }
+        if (flipped && (ui_cursor & 7)) { ui_cursor--; }
+    } } } }
+    if (ui_square != ui_cursor) {
+        ui_dirty := ui_square;ui_dirty_next := ui_cursor;
+        ui_flash := (ui_flash & 128) | 32;ui_sound := 131;
+        ui_valid := 0;
+        if (ui_selected == 255) { ui_flash := 32; }
+    }
+}
+
+bank3 void ui_apply_move(void) {
+    // Erase previous accents before replacing them; retain the Fire edge.
+    if (ui_last != 255 && (ui_last & 63) != ui_selected && (ui_last & 63) != ui_cursor) {
+        ui_dirty := ui_last & 63;ui_last := 255;return;
+    }
+    if (ui_last_to != 255 && ui_last_to != ui_selected && ui_last_to != ui_cursor) {
+        ui_dirty := ui_last_to;ui_last_to := 255;return;
+    }
+    ui_rules_commit();
+    ui_square := ui_selected;ui_read();
+    ui_last := ui_selected;if (ui_piece & 8) { ui_last |= 64; }
+    ui_last_to := ui_cursor;
+    ui_square := ui_cursor;ui_write();
+    ui_square := ui_selected;ui_piece := 0;ui_write();
+    ui_dirty := ui_selected;ui_selected := 255;ui_dirty_next := ui_cursor;
+    ui_flash := 32;ui_sound := 88;ui_valid := 0;ui_pending := 0;
+}
+// CC0-1.0. Flip only live glyphs and piece colors, never kernel templates,
+// playfield masks, positioning, bank links, or return addresses.
+inline void ui_flip_blank(uint8_t ticks) {
+    asm sta WSYNC;TIM64T := ticks;ui_flip_work();
+    asm @flip_wait:;asm lda TIMINT;asm bmi.same @flip_wait_done;
+    asm lda INTIM;asm bne.same @flip_wait;asm @flip_wait_done:;
+}

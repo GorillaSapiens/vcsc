@@ -1,4 +1,5 @@
-// CC0-1.0. Nine-row independent glyph/color raster, using existing UI/rules.
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Nine-row independent glyph/color raster.
 // All scratch is reused from the old renderer: no new persistent RIOT bytes.
 inline void select_rank(void) { asm ldx.z rank;asm lda ir_banks,x;asm sta $3e; }
 bank4 void select_rom(void) { asm lda #4;asm sta $3f; }
@@ -56,7 +57,7 @@ bank7 void ir_setup(void) {
             asm clc;asm lda.z operand;asm adc #213;asm sta.z operand;
             asm lda.z operand + 1;asm adc #1;asm sta.z operand + 1;
         } else { source := cell;while (source) {
-            asm clc;asm lda.z operand;asm adc #IR_STRIDE;asm sta.z operand;
+            asm clc;asm lda.z operand;asm adc #117;asm sta.z operand;
             asm bcc.same @ir_setup_carry;asm inc.z operand + 1;asm @ir_setup_carry:;source--;
         } }
         asm lda.z operand;asm sta.z write_port;asm lda.z operand + 1;asm sta.z write_port + 1;
@@ -239,29 +240,34 @@ bank4 void prepare_board(void) {
     HMCLR := $A;HMP0 := 0x10;
     asm sta WSYNC;asm ldx #11;asm @position_delay:;asm dex;asm bne.same @position_delay;
     asm bit.z $40;asm sta.z RESP0;asm bit.z $40;asm nop;asm bit.z $40;asm sta.z RESP1;
-    rank := 255;next_rank := 0x3c;
+    rank := 0;next_rank := 0x3c;
 }
 bank7 void draw_board(void) {
     asm .callstackextra 2;
+        asm lda #16;asm sta $3e;
     asm ldx #0;asm ldy #14;asm lda #0;asm sta WSYNC;
-    asm ldx #13;asm @entry_delay:;asm dex;asm bne.same @entry_delay;
-    asm bit.z $40;asm ldx #0;asm nop;asm jmp ir_next;
+    asm ldx #10;asm @entry_delay:;asm dex;asm bne.same @entry_delay;
+    asm nop;asm nop;asm lda #195;asm sta.z PF2;asm bit.z $40;
+    asm lda #3;asm sta.z PF1;asm lda #2;asm sta.z ENABL;asm jmp ir_lead_blank;
+
+        // First trailing blank line: retain this rank's checkerboard.
+    asm ir_lead_blank:;
+    asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;
+    asm ldx.z rank;asm lda ir_draw_edge,x;
+    asm .repeat 23;asm nop;asm .endrepeat;asm bit.z $40;
+    asm sta.z PF0;asm bit.z $40;asm jmp $1001;
+    // Second trailing blank line: late writes preserve the old rank,
+    // while preparing the next rank to start directly with graphics.
     asm ir_next:;asm .export ir_next;
-    asm inc.z rank;asm ldx.z rank;asm cpx #9;asm bcs ir_done;
-    asm lda #0;asm sta.z PF0;asm sta.z GRP0;
-    asm lda ir_draw_pf1,x;asm sta.z PF1;asm lda ir_draw_pf2,x;asm sta.z PF2;
-    asm lda #0;asm sta.z GRP1;asm sta.z GRP0;
-    asm lda ir_draw_ball,x;asm sta.z ENABL;
-    asm lda ir_draw_banks,x;asm sta $3e;
-    asm lda ir_draw_edge,x;asm tax;asm sta.z PF0;asm lda #0;asm sta WSYNC;
-    // Blank odd scanline: preserve the diagnostic RESP/NUSIZ schedule.
-    asm sta.z PF0;asm lda #0;asm sta.z GRP1;asm sty.z COLUP1;
-    asm lda #0;asm sta.z COLUP0;asm lda #0;asm ldy #0;asm .byte 141,81,0;
-    asm ldy #0;asm sty.z COLUP0;asm sta.z GRP0;asm .byte 141,80,0;
-    asm lda #4;asm sta.z NUSIZ0;asm ldy #0;asm sta.z RESP1;
-    asm lda #0;asm sta.z GRP0;asm stx.z COLUP0;asm lda #0;asm sta.z GRP1;
-    asm sta.z RESP0;asm sty.z COLUP1;asm txa;asm sta.z PF0;asm sta.z RESP1;asm jmp $1001;
-    asm ir_done:;asm .export ir_done;
+    asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;asm ldy.z rank;asm lda ir_draw_edge,y;asm sta.z value;
+    asm iny;asm sty.z rank;asm cpy #9;asm bcs @ir_finish_rank;
+    asm lda ir_draw_banks,y;asm sta $3e;
+    asm ldx ir_draw_pf1,y;asm lda ir_draw_ball,y;asm sta.z next_rank;
+    asm lda ir_draw_pf2,y;asm ldy.z next_rank;
+    asm nop;
+    asm sta.z PF2;asm lda.z value;asm sta.z PF0;asm stx.z PF1;asm .byte 140,95,0;asm jmp ir_lead_blank;
+    asm @ir_finish_rank:;asm sta WSYNC;asm jmp ir_done;
+asm ir_done:;asm .export ir_done;
     asm lda #0;asm sta.z GRP0;asm sta.z GRP1;asm sta.z GRP0;
     asm sta.z PF0;asm sta.z PF1;asm sta.z PF2;asm sta HMCLR;
     asm .repeat 2;asm sta WSYNC;asm .endrepeat;

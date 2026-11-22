@@ -1,11 +1,11 @@
 // CC0-1.0. Independent 6507/3E integration oracle.
 #define VCSC_CHESS_MACHINE_ONLY
 #define VCSC_CHESS_ROM_BYTES 16384
-#include "../../test/vcs_chess.cpp"
+#include "machine.hpp"
 #include <map>
 #include <regex>
 #include <string>
-#include "ui_rules_oracle.hpp"
+#include "rules_oracle.hpp"
 int main(int argc,char**argv){
     if(argc!=3)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);

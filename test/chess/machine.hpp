@@ -189,6 +189,3 @@ struct Machine {
    }
 };
 Machine* Machine::active=nullptr;
-#ifndef VCSC_CHESS_MACHINE_ONLY
-int main(int argc,char**argv){if(argc<2||argc>3)return 2;Machine m;if(argc==3)m.fixture=unsigned(std::atoi(argv[2]));if(m.fixture>2)return 2;m.run(argv[1]);}
-#endif

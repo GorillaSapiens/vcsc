@@ -1,0 +1,200 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Bounded, read-only move validator. The transfer buffers
+// belong to this state machine only until ui_valid becomes a TIA color.
+// No board mutation is needed to test king safety: reads overlay the move.
+
+// Geometry of special moves, before the ordinary path/king-safety scan.
+inline void ui_rules_special(void) {
+    asm lda #0;asm sta.z ui_colors + 5;asm lda.z ui_pixels + 0;asm and #7;asm cmp #1;asm bne @castle;
+    asm lda.z ui_pixels + 1;asm bne @special_done;
+    asm lda.z ui_selected;asm eor.z ui_cursor;asm and #7;asm beq @special_done;
+    asm lda #255;asm sta.z ui_colors + 5;asm lda.z ui_ep;asm cmp #64;asm bcs @special_done;
+    asm eor.z ui_selected;asm and #56;asm bne @special_done;
+    asm sec;asm lda.z ui_ep;asm sbc.z ui_selected;asm cmp #1;asm beq.same @ep_adjacent;asm cmp #255;asm bne @special_done;
+    asm @ep_adjacent:;asm ldx #8;asm lda.z ui_pixels + 0;asm and #8;asm beq.same @ep_dir;asm ldx #248;
+    asm @ep_dir:;asm txa;asm clc;asm adc.z ui_ep;asm cmp.z ui_cursor;asm bne @special_done;
+    asm lda.z ui_ep;asm sta.z ui_pixels + 2;ui_rules_fetch();asm lda.z ui_pixels + 0;asm eor #8;asm cmp.z ui_pixels + 3;asm bne @special_done;
+    asm lda #1;asm sta.z ui_colors + 5;asm jmp @special_done;
+    asm @castle:;asm cmp #6;asm bne @special_done;
+    asm sec;asm lda.z ui_cursor;asm sbc.z ui_selected;asm cmp #2;asm beq.same @castle_begin;asm cmp #254;asm bne @special_done;
+    asm @castle_begin:;asm lda #255;asm sta.z ui_colors + 5;asm ldx #4;asm lda #1;asm ldy.z ui_pixels + 0;asm cpy #8;asm bcc.same @castle_home;asm ldx #60;asm lda #4;
+    asm @castle_home:;asm stx.z ui_pixels + 7;asm sta.z ui_colors + 0;asm cpx.z ui_selected;asm bne @special_done;
+    asm txa;asm and #56;asm sta.z ui_pixels + 2;asm lda #1;asm sta.z ui_pixels + 6;
+    asm lda.z ui_cursor;asm cmp.z ui_selected;asm bcc.same @castle_rook;
+    asm asl.z ui_colors + 0;asm lda.z ui_pixels + 2;asm ora #7;asm sta.z ui_pixels + 2;asm lda #255;asm sta.z ui_pixels + 6;
+    asm @castle_rook:;asm lda.z ui_joy;asm and.z ui_colors + 0;asm beq @special_done;
+    ui_rules_fetch();asm lda.z ui_pixels + 0;asm and #8;asm ora #2;asm cmp.z ui_pixels + 3;asm bne @special_done;
+    asm @castle_path:;asm clc;asm lda.z ui_pixels + 2;asm adc.z ui_pixels + 6;asm sta.z ui_pixels + 2;asm cmp.z ui_selected;asm beq.same @castle_ok;
+    ui_rules_fetch();asm lda.z ui_pixels + 3;asm bne @special_done;asm jmp @castle_path;
+    asm @castle_ok:;asm lda #2;asm sta.z ui_colors + 5;
+    asm @special_done:;
+}
+
+// Commit history and the additional physical square changes only after legal
+// validation. Source/destination remain the controller's normal move path.
+bank3 const uint8_t ui_rule_rights_mask[8] := {254,255,255,255,252,255,255,253};
+inline void ui_rules_commit(void) {
+    ui_square := ui_selected;ui_read();ui_pixels[0] := ui_piece;
+    ui_pixels[2] := ui_selected;ui_pixels[7] := 0;
+    while (ui_pixels[7] < 2) {
+        if (ui_pixels[2] < 8) { ui_joy &= ui_rule_rights_mask[ui_pixels[2]]; }
+        if (ui_pixels[2] >= 56) {
+            ui_colors[0] := ui_rule_rights_mask[ui_pixels[2] & 7];
+            ui_colors[0] <<= 1;ui_colors[0] <<= 1;ui_colors[0] |= 3;ui_joy &= ui_colors[0];
+        }
+        ui_pixels[2] := ui_cursor;ui_pixels[7]++;
+    }
+    ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
+    if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
+        ui_ep := ui_selected & 56;if (ui_cursor > ui_selected) { ui_ep += 7; }
+        ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 64;
+        ui_square := ui_selected;ui_square += ui_cursor;ui_square >>= 1;ui_piece := (ui_pixels[0] & 8) | 2;ui_write();
+    }
+    if ((ui_pixels[0] & 7) == 1) {
+        ui_square := ui_cursor;ui_read();
+        if (!ui_piece && (ui_selected & 7) != (ui_cursor & 7)) {
+            ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 128;
+        }
+    }
+    if (ui_ep < 64) { ui_ep := 255; }
+    ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
+    if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) { ui_ep := ui_cursor; }
+}
+
+bank6 void ui_rules_fetch(void) {
+    if (ui_colors[4] && ui_colors[4] != 2) {
+        if (ui_colors[5] == 1 && ui_pixels[2] == ui_ep) { ui_pixels[3] := 0;return; }
+        if (ui_colors[5] == 2) {
+            ui_pixels[8] := ui_selected;ui_pixels[8] += ui_cursor;ui_pixels[8] >>= 1;
+            if (ui_colors[4] == 3 && ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := ui_pixels[0];return; }
+            if (ui_colors[4] == 4) {
+                if (ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := (ui_pixels[0] & 8) | 2;return; }
+                if (ui_cursor > ui_selected) {
+                    if (ui_pixels[2] == (ui_selected | 7)) { ui_pixels[3] := 0;return; }
+                } else { if (ui_pixels[2] == (ui_selected & 56)) { ui_pixels[3] := 0;return; } }
+            }
+        }
+    }
+    if (ui_colors[4] == 2) { asm jmp @physical; }
+    asm lda.z ui_colors + 4;asm beq.same @physical;
+    asm lda.z ui_pixels + 2;asm cmp.z ui_selected;asm bne.same @not_source;
+    asm lda #0;asm sta.z ui_pixels + 3;asm rts;
+    asm @not_source:;asm ldx.z ui_colors + 4;asm cpx #3;asm beq.same @physical;asm cmp.z ui_cursor;asm bne.same @physical;
+    asm lda.z ui_pixels + 0;asm sta.z ui_pixels + 3;asm rts;
+    asm @physical:;asm lda.z ui_pixels + 2;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_pixels + 3;
+    asm lda.z ui_pixels + 2;asm and #1;asm beq.same @low;
+    asm lsr.z ui_pixels + 3;asm lsr.z ui_pixels + 3;asm lsr.z ui_pixels + 3;asm lsr.z ui_pixels + 3;
+    asm @low:;asm lda.z ui_pixels + 3;asm and #15;asm sta.z ui_pixels + 3;
+}
+
+// A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
+// Pawn attack geometry deliberately differs from pawn movement geometry.
+bank6 void ui_rules_shape(void) {
+    asm lda.z ui_pixels + 9;asm cmp.z ui_pixels + 8;asm beq @no;
+    asm and #7;asm sta.z ui_colors + 0;
+    asm lda.z ui_pixels + 8;asm and #7;asm sec;asm sbc.z ui_colors + 0;asm sta.z ui_colors + 0;
+    asm bpl.same @abs_x;asm eor #255;asm clc;asm adc #1;
+    asm @abs_x:;asm sta.z ui_colors + 2;
+    asm lda.z ui_pixels + 9;asm lsr a;asm lsr a;asm lsr a;asm sta.z ui_colors + 1;
+    asm lda.z ui_pixels + 8;asm lsr a;asm lsr a;asm lsr a;asm sec;asm sbc.z ui_colors + 1;asm sta.z ui_colors + 1;
+    asm bpl.same @abs_y;asm eor #255;asm clc;asm adc #1;
+    asm @abs_y:;asm sta.z ui_colors + 3;
+    asm lda #0;asm sta.z ui_pixels + 6;
+    asm lda.z ui_pixels + 3;asm and #7;
+    asm cmp #1;asm beq @pawn;asm cmp #3;asm beq @knight;asm cmp #6;asm beq @king;
+    asm cmp #2;asm beq.same @rook;asm cmp #4;asm beq.same @bishop;
+    // Queen combines rook and bishop rays.
+    asm lda.z ui_colors + 2;asm beq.same @ray;asm lda.z ui_colors + 3;asm beq.same @ray;
+    asm @bishop:;asm lda.z ui_colors + 2;asm cmp.z ui_colors + 3;asm bne @no;asm jmp @ray;
+    asm @rook:;asm lda.z ui_colors + 2;asm beq.same @ray;asm lda.z ui_colors + 3;asm bne @no;
+    asm @ray:;asm lda.z ui_colors + 0;asm beq.same @vertical;asm bmi.same @left;
+    asm lda #1;asm bne.same @x_ready;
+    asm @left:;asm lda #255;
+    asm @x_ready:;asm sta.z ui_pixels + 6;
+    asm @vertical:;asm lda.z ui_colors + 1;asm beq.same @ray_ready;asm bmi.same @up;
+    asm lda #8;asm bne.same @y_ready;
+    asm @up:;asm lda #248;
+    asm @y_ready:;asm clc;asm adc.z ui_pixels + 6;asm sta.z ui_pixels + 6;
+    asm @ray_ready:;asm clc;asm lda.z ui_pixels + 9;asm adc.z ui_pixels + 6;asm sta.z ui_pixels + 7;asm jmp @yes;
+    asm @knight:;asm lda.z ui_colors + 2;asm cmp #1;asm bne.same @knight_two;
+    asm lda.z ui_colors + 3;asm cmp #2;asm beq @yes;asm jmp @no;
+    asm @knight_two:;asm cmp #2;asm bne @no;asm lda.z ui_colors + 3;asm cmp #1;asm beq @yes;asm jmp @no;
+    asm @king:;asm lda.z ui_colors + 2;asm cmp #2;asm bcs @no;asm lda.z ui_colors + 3;asm cmp #2;asm bcs @no;asm jmp @yes;
+    asm @pawn:;
+    // Black advances toward larger logical ranks, White toward smaller ones.
+    asm lda.z ui_pixels + 3;asm and #8;asm beq.same @black_pawn;
+    asm lda #255;asm ldx #248;asm bne.same @pawn_direction;
+    asm @black_pawn:;asm lda #1;asm ldx #8;
+    asm @pawn_direction:;asm cmp.z ui_colors + 1;asm bne.same @pawn_double;
+    asm lda.z ui_colors + 4;asm bne.same @pawn_attack;
+    asm lda.z ui_pixels + 8;asm and #56;asm beq @no;asm cmp #56;asm beq @no;
+    asm lda.z ui_colors + 2;asm bne.same @pawn_capture;
+    asm lda.z ui_pixels + 1;asm and #7;asm beq @yes;asm jmp @no;
+    asm @pawn_capture:;asm lda.z ui_pixels + 1;asm and #7;asm beq @no;
+    asm @pawn_attack:;asm lda.z ui_colors + 2;asm cmp #1;asm beq @yes;asm jmp @no;
+    asm @pawn_double:;asm lda.z ui_colors + 4;asm bne @no;asm lda.z ui_colors + 2;asm bne @no;
+    asm lda.z ui_pixels + 1;asm and #7;asm bne @no;
+    asm lda.z ui_colors + 3;asm cmp #2;asm bne @no;
+    asm lda.z ui_pixels + 3;asm and #8;asm beq.same @double_black;
+    asm lda.z ui_pixels + 9;asm and #56;asm cmp #48;asm bne @no;
+    asm lda.z ui_colors + 1;asm cmp #254;asm bne @no;asm jmp @double_ready;
+    asm @double_black:;asm lda.z ui_pixels + 9;asm and #56;asm cmp #8;asm bne @no;
+    asm lda.z ui_colors + 1;asm cmp #2;asm bne @no;
+    asm @double_ready:;asm stx.z ui_pixels + 6;asm jmp @ray_ready;
+    asm @yes:;asm lda #1;asm rts;
+    asm @no:;asm lda #0;
+}
+
+bank6 void ui_rules_step(void) {
+    asm lda.z ui_valid;asm cmp #64;asm bcs @return;
+    asm @work:;asm lda INTIM;asm bmi @return;asm cmp #24;asm bcc @return;
+    asm lda.z ui_valid;asm beq @begin;asm cmp #1;asm beq @move_ray;
+    asm cmp #2;asm beq @find_king;asm cmp #3;asm beq @attack_scan;asm jmp @attack_ray;
+    asm @begin:;asm lda.z ui_selected;asm cmp #255;asm beq @reject;
+    asm cmp.z ui_cursor;asm beq @reject;
+    asm lda #0;asm sta.z ui_colors + 4;asm lda.z ui_selected;asm sta.z ui_pixels + 2;
+    ui_rules_fetch();asm lda.z ui_pixels + 3;asm sta.z ui_pixels + 0;asm and #7;asm beq @reject;
+    asm lda.z ui_pixels + 0;asm and #8;asm ldx.z flipped;asm beq.same @white_owner;
+    asm cmp #0;asm bne @reject;asm jmp @owner_ready;
+    asm @white_owner:;asm cmp #8;asm bne @reject;
+    asm @owner_ready:;asm lda.z ui_cursor;asm sta.z ui_pixels + 2;ui_rules_fetch();
+    asm lda.z ui_pixels + 3;asm sta.z ui_pixels + 1;asm and #7;asm beq.same @dest_ready;
+    asm cmp #6;asm beq @reject;asm lda.z ui_pixels + 3;asm eor.z ui_pixels + 0;asm and #8;asm beq @reject;
+    asm @dest_ready:;asm lda.z ui_selected;asm sta.z ui_pixels + 9;asm lda.z ui_cursor;asm sta.z ui_pixels + 8;
+    ui_rules_special();asm lda.z ui_colors + 5;asm cmp #255;asm beq @reject;
+    asm lda #0;asm sta.z ui_pixels + 6;asm lda.z ui_colors + 5;asm bne.same @special_ready;
+    asm lda.z ui_pixels + 0;asm sta.z ui_pixels + 3;ui_rules_shape();asm cmp #0;asm beq @reject;
+    asm @special_ready:;
+    asm lda #1;asm sta.z ui_valid;
+    asm @move_ray:;asm lda.z ui_pixels + 6;asm beq.same @king_begin;
+    asm lda.z ui_pixels + 7;asm cmp.z ui_cursor;asm beq.same @king_begin;
+    asm sta.z ui_pixels + 2;ui_rules_fetch();asm lda.z ui_pixels + 3;asm and #7;asm bne @reject;
+    asm clc;asm lda.z ui_pixels + 7;asm adc.z ui_pixels + 6;asm sta.z ui_pixels + 7;asm jmp @work;
+    asm @king_begin:;asm lda #1;asm ldx.z ui_colors + 5;asm cpx #2;asm bne.same @virtual_ready;asm lda #2;
+    asm @virtual_ready:;asm sta.z ui_colors + 4;asm lda #2;asm sta.z ui_valid;
+    asm lda #0;asm sta.z ui_pixels + 4;asm lda.z ui_pixels + 0;asm and #8;asm beq.same @find_king;
+    asm lda #63;asm sta.z ui_pixels + 4;
+    asm @find_king:;asm lda.z ui_pixels + 4;asm bmi @reject;asm cmp #64;asm bcs @reject;asm sta.z ui_pixels + 2;
+    ui_rules_fetch();asm lda.z ui_pixels + 0;asm and #8;asm ora #6;asm cmp.z ui_pixels + 3;asm beq.same @king_found;
+    asm lda.z ui_pixels + 0;asm and #8;asm beq.same @find_forward;asm dec.z ui_pixels + 4;asm jmp @work;
+    asm @find_forward:;asm inc.z ui_pixels + 4;asm jmp @work;
+    asm @king_found:;asm lda.z ui_pixels + 4;asm sta.z ui_pixels + 5;asm lda #0;asm sta.z ui_pixels + 4;asm lda #3;asm sta.z ui_valid;
+    asm @attack_scan:;asm lda.z ui_pixels + 4;asm cmp #64;asm bcs @legal;asm sta.z ui_pixels + 2;ui_rules_fetch();
+    asm lda.z ui_pixels + 3;asm and #7;asm beq.same @next_attacker;
+    asm lda.z ui_pixels + 3;asm eor.z ui_pixels + 0;asm and #8;asm beq.same @next_attacker;
+    asm lda.z ui_pixels + 4;asm sta.z ui_pixels + 9;asm lda.z ui_pixels + 5;asm sta.z ui_pixels + 8;
+    ui_rules_shape();asm cmp #0;asm beq.same @next_attacker;asm lda.z ui_pixels + 6;asm beq @reject;
+    asm lda #4;asm sta.z ui_valid;
+    asm @attack_ray:;asm lda.z ui_pixels + 7;asm cmp.z ui_pixels + 5;asm beq @reject;
+    asm sta.z ui_pixels + 2;ui_rules_fetch();asm lda.z ui_pixels + 3;asm and #7;asm bne.same @next_attacker;
+    asm clc;asm lda.z ui_pixels + 7;asm adc.z ui_pixels + 6;asm sta.z ui_pixels + 7;asm jmp @work;
+    asm @next_attacker:;asm inc.z ui_pixels + 4;asm lda #3;asm sta.z ui_valid;asm jmp @work;
+    asm @legal:;asm lda.z ui_colors + 5;asm cmp #2;asm bne.same @finished;
+    asm lda.z ui_colors + 4;asm cmp #4;asm beq.same @finished;asm inc.z ui_colors + 4;
+    asm lda.z ui_cursor;asm sta.z ui_pixels + 5;asm ldx.z ui_colors + 4;asm cpx #3;asm bne.same @next_king;
+    asm clc;asm adc.z ui_selected;asm lsr a;asm sta.z ui_pixels + 5;
+    asm @next_king:;asm lda #0;asm sta.z ui_pixels + 4;asm lda #3;asm sta.z ui_valid;asm jmp @work;
+    asm @finished:;asm lda #198;asm sta.z ui_valid;asm rts;
+    asm @reject:;asm lda #70;asm sta.z ui_valid;
+    asm @return:;
+}

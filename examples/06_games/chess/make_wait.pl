@@ -1,4 +1,5 @@
 #!/usr/bin/perl
+# This file is covered under CC0-1.0. See examples/LICENSE.txt.
 # Extract just the big_ascii glyphs used by the board-flip wait screen.
 use strict;use warnings;
 my($font,$output)=@ARGV;defined$output or die"usage: $0 BIG_ASCII.c26 OUTPUT.c26\n";
@@ -11,7 +12,7 @@ for my$c(split//,' PLEASEWAIT'){
  $glyph{$c}=[map{tr/.X/01/;oct("0b$_")}@rows];
 }
 open my$o,'>',$output or die$!;
-print{$o}"// PLEASE / WAIT: unmodified big_ascii glyphs in six 16-pixel slots.\n";
+print{$o}"// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n// PLEASE / WAIT: unmodified big_ascii glyphs in six 16-pixel slots.\n";
 for my$i(0..5){
  my@rows=(@{$glyph{substr('PLEASE',$i,1)}},@{$glyph{substr(' WAIT ',$i,1)}});
  print{$o}"bank1 page const uint8_t wait_bitmap_$i\[32\] := {",join(',',@rows),"};\n";

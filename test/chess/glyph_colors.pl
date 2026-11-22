@@ -15,7 +15,7 @@ while($wide=~/VCS_FONT_GLYPH\(\s*((?:0b[.X]+,?\s*){8})\)/g){
  push@widefont,[(map{my$b=$_;$b=~tr/.X/01/;oct("0b$b")}($1=~/0b([.X]+)/g))];
 }
 @widefont==95 or die'board ASCII font';
-my%pieces;my$name;for(split/\n/,load("$repo/experiments/chess-extra/pieces.txt")){
+my%pieces;my$name;for(split/\n/,load("$repo/test/chess/pieces.txt")){
  next if!length; if(/^[a-z]+$/){$name=$_;next}my$b=$_;$b=~tr/.X/01/;push@{$pieces{$name}},oct("0b$b")<<1;
 }
 my@board=('A'..'Z','a'..'z',qw(pawn rook knight bishop queen king),'#','$','%','&','@','?');
@@ -208,7 +208,7 @@ for my$n(@return_labels){
 print"$out/chess.bin\n";
 if($ENV{CHECK}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
-  '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/glyph_colors_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
+  '-I',"$repo/simulator/mos6502","$repo/test/chess/glyph_colors_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
  system("$out/cpu","$out/chess.bin","$out/chess.map","$out/palette.txt")==0 or die'CPU check';
- system($^X,"$repo/experiments/chess-extra/check_glyph_colors.pl",$repo,$out)==0 or die'native check';
+ system($^X,"$repo/test/chess/check_glyph_colors.pl",$repo,$out)==0 or die'native check';
 }

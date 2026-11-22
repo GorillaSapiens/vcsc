@@ -1,7 +1,7 @@
 // CC0-1.0. Execute the real diagnostic ROM through the independent 6507 bus.
 #define VCSC_CHESS_MACHINE_ONLY
 #define VCSC_CHESS_ROM_BYTES 12288
-#include "../../test/vcs_chess.cpp"
+#include "machine.hpp"
 #include <map>
 #include <regex>
 #include <string>

@@ -1,0 +1,27 @@
+#!/usr/bin/perl
+# This file is covered under CC0-1.0. See examples/LICENSE.txt.
+# CC0-1.0. Standalone example build; no test or experimental dependencies.
+use strict;use warnings;use Cwd qw(abs_path);use FindBin;use File::Path qw(make_path);use File::Temp qw(tempdir);use File::Spec;
+my($out,$source)=@ARGV;$out//='.';make_path($out);$out=abs_path($out);
+my$here=$FindBin::Bin;my$vcsc=$ENV{VCSC}//"$here/../../../driver/vcsc";
+my$lib=abs_path($ENV{VCS_DIR}//"$here/../../../libraries/vcs");defined$lib or die'VCS library directory';
+sub load{open my$f,'<',$_[0]or die"$_[0]: $!";local$/;return<$f>}
+sub save{open my$f,'>',$_[0]or die"$_[0]: $!";print$f $_[1];close$f or die$!}
+sub run{system(@_)==0 or die"@_ failed\n"}
+my$frame=load("$lib/frame_ntsc.c26");
+$frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/ or die'fixed frame deadline helper';
+save("$out/frame.c26","// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$frame);
+run($^X,"$here/make_wait.pl","$lib/fonts/big_ascii.c26","$out/wait.c26");
+my$s=load($source//"$here/chess.c26");
+$s=~s{include "(\w+\.c26)"}{my$n=$1;my$dir=$n=~/^(?:kernel|frame|wait)\.c26$/?$out:-f"$here/$n"?$here:undef;'include "'.(defined$dir?"$dir/":'').$n.'"'}ge;
+my$temp=tempdir('vcsc-chess-XXXXXX',DIR=>(-d'/tmp/opencode'?'/tmp/opencode':File::Spec->tmpdir),CLEANUP=>1);
+save("$temp/chess-source.c26",$s);
+sub compile{run($vcsc,'-I',$lib,'-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/chess.bin")}
+sub address{my$map=load("$out/chess.map");$map=~/^\s+\$([0-9a-fA-F]+)\s+ir_next\s+\//m or die'kernel return address';return hex$1}
+# Numeric return bytes avoid a false near-reference affinity between the RAM
+# template's ROM bank and fixed ROM. Assert that the checked fixup is stable.
+run($^X,"$here/make_kernel.pl","$out/kernel.c26",0x1800);compile();my$return=address();
+run($^X,"$here/make_kernel.pl","$out/kernel.c26",$return);compile();
+address()==$return or die'kernel return address moved';
+(-s "$out/chess.bin")==16384 or die'16K ROM size';
+print"$out/chess.bin\n";

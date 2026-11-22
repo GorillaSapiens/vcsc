@@ -1,10 +1,10 @@
 #!/usr/bin/perl
 # CC0-1.0. Native pixels/timing for the nine-row independent-color UI.
-use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32);
+use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32 uncompress);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
 if(!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{FLIPPED}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
-  '-I',"$repo/simulator/mos6502","$repo/experiments/chess-extra/independent_ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
+  '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
  system("$out/cpu","$out/chess.bin","$out/chess.map")==0 or die'CPU integration check';
 }
 require "$repo/test/stella_test_lib.pl";
@@ -26,7 +26,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b))}
 my($bk,$pf)=map{color($_)}(0xf8,0xd4);
-my%pieces;my$name;for(split/\n/,load("$repo/experiments/chess-extra/pieces.txt")){
+my%pieces;my$name;for(split/\n/,load("$repo/test/chess/pieces.txt")){
  next if!length;if(/^[a-z]+$/){$name=$_;next}my$b=$_;$b=~tr/.X/01/;push@{$pieces{$name}},oct('0b'.$b)<<1;
 }
 unshift@{$pieces{pawn}},0;
@@ -57,7 +57,7 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
  for my$y($top..$top+179){for my$x(0..159){
   my$r=int(($y-$top)/20);my$dy=($y-$top)%20;my$expected=$bk;
   if($r<8&&$x>=24&&$x<152){my$c=int(($x-24)/16);$expected=$pf if($r+$c)%2;}
-  my$lead=($ENV{SETUP_PROBE}||0)==3?1:2-($ENV{SETUP_PROBE}||0);
+   my$lead=1;
   if($dy>=$lead&&$dy<$lead+18){my$gy=int(($dy-$lead)/2);my$parity=($dy-$lead)%2;
    for my$c(0..8){next if$c<8&&$c%2!=$parity;next if$c==8&&$parity!=1;
     my$origin=$c==8?10:28+16*$c;my$bit=$x-$origin;next if$bit<0||$bit>=8;
@@ -85,6 +85,22 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
 my@raw=glob("$out/rawstream-*/capture.raw");@raw==1 or die'raw capture count';
 open my$f,'<:raw',$raw[0]or die$!;my($last,$frames);$frames=0;
 my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);
+# Independently decode the supplied monochrome artwork, not generated strips.
+my$png_source=load("$repo/examples/06_games/chess/splash.png");my$compressed='';
+substr($png_source,16,13)eq pack('NNCCCCC',48,96,1,0,0,0,0)or die'splash geometry';
+for(my$p=8;$p<length$png_source;){my$n=unpack('N',substr($png_source,$p,4));$compressed.=substr($png_source,$p+8,$n)if substr($png_source,$p+4,4)eq'IDAT';$p+=$n+12;}
+my$mono=uncompress($compressed);defined$mono&&length($mono)==672 or die'splash inflate';
+my@splash_rows=map{substr($mono,$_ * 7,1)eq"\0"or die'splash PNG filter';unpack('B48',substr($mono,$_ * 7+1,6))}0..95;
+my@loading_rows=('X.. XXX .XX. XX. XXX X...X XXX','X.. X.X X..X X.X .X. XX..X X..','X.. X.X XXXX X.X .X. X.X.X X.X','X.. X.X X..X X.X .X. X..XX X.X','XXX XXX X..X XX. XXX X...X XXX');
+s/ /./g for@loading_rows;
+my%splash_cache;
+sub splash_pixels{
+ my($height,$progress)=@_;my$key="$height/$progress";return$splash_cache{$key}if exists$splash_cache{$key};my$p="\0"x(160*$height);
+ for my$y(0..95){for my$x(0..47){substr($p,($y+58)*160+$x+56,1)=chr(0x0e)if substr($splash_rows[$y],$x,1)eq'1';}}
+ for my$y(170..177){for my$i(0..$progress*4-1){substr($p,$y*160+16+$i,1)=chr(0x88);substr($p,$y*160+143-$i,1)=chr(0x88);}}
+ for my$y(0..4){for my$x(0..29){substr($p,($y+182)*160+$x+65,1)=chr(0x0e)if substr($loading_rows[$y],$x,1)eq'X';}}
+ return$splash_cache{$key}=$p;
+}
 while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n)==$n or die'short raw chunk';next unless$tag eq'FRAM';my($clock,$frame,$lines)=unpack('Q<Vv',$b);next if$frame<2;
  $lines==262 or die"native frame $frame has $lines lines";
  !defined($last)||$clock-$last==262*76 or die"native frame $frame period";$last=$clock;++$frames;
@@ -98,6 +114,7 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
    # progress bar: one additional cell contributes exactly 64 pixels.
    my$blue=($pixels=~tr/\x88//);$blue%64==0 or die"malformed native splash bar at frame $frame";
    my$level=$blue/64;
+   if($pixels ne splash_pixels($height,$level)){my$expected=splash_pixels($height,$level);my($first)=grep{substr($pixels,$_,1)ne substr($expected,$_,1)}0..length($pixels)-1;die"splash artwork/caption at frame $frame differs at ".($first%160).','.int($first/160);}
    $level>= $splash_level&&$level<= $splash_level+1&&$level<=16 or die"native splash bar retreated/skipped at frame $frame ($splash_level -> $level)";
    ++$splash_steps if$level>$splash_level;$splash_level=$level;++$splash_frames;
   }

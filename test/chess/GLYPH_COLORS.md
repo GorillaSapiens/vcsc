@@ -1,13 +1,13 @@
 # 81-glyph/color diagnostic
 
 ```sh
-CHECK=1 perl experiments/chess-extra/glyph_colors.pl . "$HOME/chess-81-glyph-colors"
+CHECK=1 perl test/chess/glyph_colors.pl . "$HOME/chess-81-glyph-colors"
 stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-81-glyph-colors/chess.bin"
 ```
 
 Use a new output directory. This is a separate, static **12K 3E** diagnostic;
-it does not modify the interactive game or claim its palette integration is
-finished. A short black startup copies the nine kernels into cartridge RAM.
+it does not modify the interactive game. A short black startup copies the nine
+kernels into cartridge RAM.
 
 The display contains **81 distinct glyph bitmaps and 81 distinct visible
 colors**, all present in the same steady image:
@@ -33,7 +33,7 @@ scanlines higher than the initial diagnostic without moving the checkerboard.
 Text is six-by-eight on the board; the narrower margin
 uses four-by-six text. The margin RESP is positioned to finish its glyph before
 the next player's color write. These are diagnostic foreground schedules, not
-the interactive UI's shared-register palette special cases.
+the interactive UI's nine-row foreground schedule.
 
 ## Independent checks
 
