@@ -164,7 +164,8 @@ int main(int argc,char**argv){
             const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
             const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={10,72,16,62,24,96,37,102},color[]={8,74,3,0,28,79,35,92};
             const unsigned upright[]={24,24,126,126,24,60,24,60,126};
-            const unsigned screen=facing?63-king:king,col=screen%8,rank=screen/8*2;
+            auto verify_king=[&](){
+            const unsigned screen=state("flipped")?63-king:king,col=screen%8,rank=screen/8*2;
             for(unsigned row=0;row<9;++row){
                 unsigned bits=upright[row];
                 if(mate){bits=0;if(row)for(unsigned y=0;y<8;++y)bits|=((upright[8-y]>>(8-row))&1)<<(7-y);}
@@ -173,9 +174,13 @@ int main(int argc,char**argv){
                 Machine::check(m.ram[bank][base[row]+glyph[col]]==(bits&255),"terminal king has rotated mate or upright stalemate artwork");
                 Machine::check(m.ram[bank][col==3?1000:base[row]+color[col]]==unsigned(mate?0x46:0x22),"terminal king status color");
             }
+            };
+            verify_king();
             auto before=board();m.fire_button=0;m.joystick=127;frames(80);m.fire_button=255;m.joystick=255;
             Machine::check(board()==before&&(state("ui_game")&2)&&settled(),"terminal state remains stable and ignores move input");
             m.console_switches^=8;frames(30);wait();Machine::check(board()==before&&bool(state("ui_game")&64)==mate,"terminal result survives viewpoint flip");
+            verify_king();
+            m.console_switches^=8;frames(30);wait();verify_king();
             frames(160);Machine::check(state("ui_sound")==0&&audio_volume==0&&mate_music+draw_music-music_begin==128,"result tune plays once for 128 frames, survives flips, then becomes silent");
             const unsigned music_end=mate_music+draw_music;frames(32);Machine::check(mate_music+draw_music==music_end,"terminal tune does not restart");
         }

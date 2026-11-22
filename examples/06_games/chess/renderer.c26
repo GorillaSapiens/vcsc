@@ -140,7 +140,7 @@ bank5 void ui_build_rows(void) {
 }
 // King turned clockwise by 90 degrees; duplicate top louvre removed before
 // rotation so the full silhouette fits the eight-pixel foreground footprint.
-bank5 const uint8_t ui_fallen_king[9] := {
+bank0 bank5 const uint8_t ui_fallen_king[9] := {
     // Top to bottom, X = ink. Red status color is supplied separately.
     0b........,
     0b........,
@@ -229,6 +229,10 @@ bank0 void ui_flip_build(void) {
         asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
         value := ui_piece & 7;
         asm ldx.z value;asm lda ui_art_base,x;asm tay;
+        if ((ui_game & 66) == 66 && ui_square == ui_promotion) {
+            asm lda #<ui_fallen_king;asm sta.z operand;asm lda #>ui_fallen_king;asm sta.z operand + 1;
+            asm ldy #0;
+        }
     } else {
         ui_piece := 0;
         if (rank == 16) {
