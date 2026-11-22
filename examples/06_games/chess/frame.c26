@@ -26,7 +26,7 @@ enum vcs_ntsc_frame_timing {
 // immediately followed by such a component.
 inline void vcs_ntsc_wait_scanlines(uint8_t scanlines) {
    while (scanlines) {
-      WSYNC := 0;
+      asm lda #0;WSYNC := $A;
       scanlines--;
    }
 }
@@ -39,7 +39,7 @@ inline void vcs_ntsc_wait_scanlines(uint8_t scanlines) {
 // vcs_ntsc_begin_overscan().
 inline void vcs_ntsc_wait_visible_tail_scanlines(uint8_t scanlines) {
    while (scanlines) {
-      WSYNC := 0;
+      asm lda #0;WSYNC := $A;
       scanlines--;
    }
 
@@ -60,7 +60,7 @@ inline void vcs_ntsc_wait_visible_tail_scanlines(uint8_t scanlines) {
 inline void vcs_ntsc_wait_component_scanlines(uint8_t scanlines) {
    scanlines--;
    while (scanlines) {
-      WSYNC := 0;
+      asm lda #0;WSYNC := $A;
       scanlines--;
    }
 
@@ -105,12 +105,12 @@ inline void vcs_ntsc_vsync(void) {
    // side-effect-free three-cycle delay; compiler literal reload then places
    // the VSYNC assertion at the historical cycle-8 phase. Repeat that delay
    // before clearing VSYNC so the two edges stay exactly 228 cycles apart.
-   WSYNC := 2;
+   asm lda #2;WSYNC := $A;
    asm bit.z $00;
    VSYNC := 2;
-   WSYNC := 0;
-   WSYNC := 0;
-   WSYNC := 0;
+   asm lda #0;WSYNC := $A;
+   asm lda #0;WSYNC := $A;
+   asm lda #0;WSYNC := $A;
    asm bit.z $00;
    VSYNC := 0;
 }
@@ -266,6 +266,6 @@ inline void vcs_ntsc_end_overscan(void) {
    vcs_ntsc_overrun_phase := VCS_NTSC_OVERSCAN_OVERRUN`uint8_t;
 #endif
    vcs_ntsc_finish_deadline();
-   WSYNC := 0;
-   WSYNC := 0;
+   asm lda #0;WSYNC := $A;
+   asm lda #0;WSYNC := $A;
 }

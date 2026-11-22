@@ -10,6 +10,9 @@ sub save{open my$f,'>',$_[0]or die"$_[0]: $!";print$f $_[1];close$f or die$!}
 sub run{system(@_)==0 or die"@_ failed\n"}
 my$frame=load("$lib/frame_ntsc.c26");
 $frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/ or die'fixed frame deadline helper';
+# Preserve the scheduler's explicit loads/cycle phases while spelling strobe
+# stores as direct-register assignments, as required of public examples.
+$frame=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
 save("$out/frame.c26","// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$frame);
 run($^X,"$here/make_wait.pl","$lib/fonts/big_ascii.c26","$out/wait.c26");
 my$s=load($source//"$here/chess.c26");

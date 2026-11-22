@@ -1,20 +1,24 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 240
+# timeout: 600
 # expectstdout: vcs_chess_ui ok
 # expectexit: 0
 use strict;use warnings;
 my($repo,$tmp)=@ARGV;
 my@cases=(['normal',0,0,0,0,0],['bw',1,0,0,0,0],['move',0,1,0,0,0],['flip',0,0,1,0,0],['accents',0,0,0,1,0],['accents-bw',1,0,0,1,0]);
 for my$view(0,1){for my$mode(1..4){push@cases,["special-$view-$mode",$view,0,0,0,$mode];}}
+push@cases,['reset',0,0,0,0,0,1],['reset-bw',1,0,0,0,0,1];
+push@cases,['reset-round-trip',0,0,0,0,0,2],['reset-round-trip-bw',1,0,0,0,0,2];
+for my$view(0,1){for my$choice(1..4){push@cases,["promotion-$view-$choice",$view,0,0,0,0,0,$choice];}}
+for my$view(0,1){for my$file(1,2){push@cases,["hover-$view-$file",$view,0,0,0,0,0,0,$file];}}
 for my$case(@cases){
- local@ENV{qw(FLIPPED TEST_UI TEST_FLIP TEST_ACCENTS TEST_SPECIAL)}=@$case[1..5];
+ local@ENV{qw(FLIPPED TEST_UI TEST_FLIP TEST_ACCENTS TEST_SPECIAL TEST_RESET TEST_PROMOTION TEST_HOVER)}=@$case[1..8];
  open my$f,'-|',$^X,"$repo/test/chess/build_ui.pl",$repo,"$tmp/$case->[0]"or die$!;
  local$/;my$result=<$f>//'';close$f or die"independent UI $case->[0] failed\n$result";
  $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die"missing native evidence\n$result";
  $result=~/Native splash progress: \d+ frames, all 16 cells in order: ok/ or die"missing native splash progress evidence\n$result";
-  if($case->[0]eq'normal'){$result=~/independent UI CPU: .*: ok/&&$result=~/Rules ROM: 35776 candidate moves/&&$result=~/Special moves: .*: ok/ or die"missing CPU evidence\n$result";}
+ if($case->[0]eq'normal'){$result=~/independent UI CPU: .*: ok/&&$result=~/Rules ROM: 40960 candidate moves/&&$result=~/Promotion: .*: ok/&&$result=~/Special moves: .*: ok/&&$result=~/RESET: .*: ok/ or die"missing CPU evidence\n$result";}
 }
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/chess.bin");length($normal)==16384 or die'production ROM size';

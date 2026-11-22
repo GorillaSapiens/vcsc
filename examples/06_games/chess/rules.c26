@@ -61,6 +61,26 @@ inline void ui_rules_commit(void) {
     if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) { ui_ep := ui_cursor; }
 }
 
+// Reuse the full king-safety validator, including special moves, without
+// selecting or moving the hovered piece. Each call stays within VBLANK.
+bank6 void ui_rules_hover(void) {
+    if (ui_hover == 255) {
+        ui_square := ui_cursor;ui_read();
+        if (!(ui_piece & 7) || (((ui_piece & 8) != 0) == flipped)) { ui_valid := 0x46;return; }
+        ui_hover := 0;
+    }
+    while (1) {
+        if (INTIM < 28 || (INTIM & 128)) { return; }
+        ui_selected := ui_cursor;ui_cursor := ui_hover;
+        ui_rules_step();
+        ui_cursor := ui_selected;ui_selected := 255;
+        if (ui_valid < 64 || ui_valid == 0xc6) { return; }
+        ui_hover++;
+        if (ui_hover == 64) { return; }
+        ui_valid := 0;
+    }
+}
+
 bank6 void ui_rules_fetch(void) {
     if (ui_colors[4] && ui_colors[4] != 2) {
         if (ui_colors[5] == 1 && ui_pixels[2] == ui_ep) { ui_pixels[3] := 0;return; }
@@ -127,7 +147,6 @@ bank6 void ui_rules_shape(void) {
     asm @black_pawn:;asm lda #1;asm ldx #8;
     asm @pawn_direction:;asm cmp.z ui_colors + 1;asm bne.same @pawn_double;
     asm lda.z ui_colors + 4;asm bne.same @pawn_attack;
-    asm lda.z ui_pixels + 8;asm and #56;asm beq @no;asm cmp #56;asm beq @no;
     asm lda.z ui_colors + 2;asm bne.same @pawn_capture;
     asm lda.z ui_pixels + 1;asm and #7;asm beq @yes;asm jmp @no;
     asm @pawn_capture:;asm lda.z ui_pixels + 1;asm and #7;asm beq @no;
@@ -174,7 +193,7 @@ bank6 void ui_rules_step(void) {
     asm @virtual_ready:;asm sta.z ui_colors + 4;asm lda #2;asm sta.z ui_valid;
     asm lda #0;asm sta.z ui_pixels + 4;asm lda.z ui_pixels + 0;asm and #8;asm beq.same @find_king;
     asm lda #63;asm sta.z ui_pixels + 4;
-    asm @find_king:;asm lda.z ui_pixels + 4;asm bmi @reject;asm cmp #64;asm bcs @reject;asm sta.z ui_pixels + 2;
+    asm @find_king:;asm lda.z ui_pixels + 4;asm bmi @missing_king;asm cmp #64;asm bcs @missing_king;asm sta.z ui_pixels + 2;
     ui_rules_fetch();asm lda.z ui_pixels + 0;asm and #8;asm ora #6;asm cmp.z ui_pixels + 3;asm beq.same @king_found;
     asm lda.z ui_pixels + 0;asm and #8;asm beq.same @find_forward;asm dec.z ui_pixels + 4;asm jmp @work;
     asm @find_forward:;asm inc.z ui_pixels + 4;asm jmp @work;
@@ -195,6 +214,9 @@ bank6 void ui_rules_step(void) {
     asm clc;asm adc.z ui_selected;asm lsr a;asm sta.z ui_pixels + 5;
     asm @next_king:;asm lda #0;asm sta.z ui_pixels + 4;asm lda #3;asm sta.z ui_valid;asm jmp @work;
     asm @finished:;asm lda #198;asm sta.z ui_valid;asm rts;
+    // RESET's two-pawn position deliberately has no kings. Ordinary games
+    // still reject a position without the moving side's king.
+    asm @missing_king:;asm lda.z ui_reset;asm and #2;asm bne @legal;
     asm @reject:;asm lda #70;asm sta.z ui_valid;
     asm @return:;
 }

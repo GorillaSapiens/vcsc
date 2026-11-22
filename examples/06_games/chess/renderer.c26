@@ -110,7 +110,14 @@ bank7 void startup_work(void) {
 }
 
 bank4 void ui_build(void) {
+    if (ui_selected != 255) { ui_square := ui_selected;ui_read();ui_glyph := ui_piece & 7; }
     ui_square := ui_dirty;ui_read();slot := ui_square;
+    if (ui_square == ui_cursor) {
+        if (ui_selected == 255) {
+            ui_glyph := 7;
+            if (ui_valid == 0xc6 && (ui_piece & 7) && ((ui_piece & 8) != 0) != flipped) { ui_glyph := ui_piece & 7; }
+        } else { if (ui_promotion && ui_valid == 0xc6) { ui_glyph := ui_promotion; } }
+    }
     if (flipped) { slot := 63 - slot; }slot &= 7;
 }
 bank5 void ui_build_rows(void) {
@@ -119,11 +126,12 @@ bank5 void ui_build_rows(void) {
         if (source < 9) {
             kind := ui_piece & 7;
             if (!refreshing) {
-                if (ui_flash & 128) { if (ui_square == ui_selected && ui_square != ui_cursor) { kind := 0; } }
-                else { if (ui_square == ui_cursor) { kind := 7; } }
+                if (ui_square == ui_cursor) {
+                    if (ui_selected != 255 || ui_glyph != 7 || !(ui_flash & 128)) { kind := ui_glyph; }
+                }
             }
             value := ui_live_art[ui_live_base[kind] + source];
-            if (ui_last != 255 && ui_square == (ui_last & 63) && kind != 7) {
+            if (ui_last != 255 && ui_square == (ui_last & 63) && kind != 7 && (refreshing || (ui_square != ui_selected && (ui_square != ui_cursor || (ui_selected == 255 && ui_glyph == 7 && (ui_flash & 128)))))) {
                 if (source & 1) { value |= 0x22; } else { value |= 0x88; }
             }
         }
@@ -139,7 +147,13 @@ bank3 void ui_prepare_group(void) {
 bank6 void ui_pump(void) {
     if (ui_dirty == 255 && ui_pending == 1 && ui_selected != 255 && ui_valid == 0xc6) { ui_apply_move();return; }
     if (ui_dirty == 255) { return; }
-    if (ui_valid < 64) { ui_rules_step();return; }
+    if (ui_valid < 64) {
+        if (ui_selected == 255) { ui_rules_hover(); }else { ui_rules_step(); }
+        if (ui_selected != 255 && ui_valid == 0xc6 && !ui_promotion && (ui_cursor < 8 || ui_cursor >= 56)) {
+            ui_square := ui_selected;ui_read();if ((ui_piece & 7) == 1) { ui_promotion := 5; }
+        }
+        return;
+    }
     if (startup_phase < 14) { ui_prepare_group();return; }
     ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
     if (ui_dirty == 255) { ui_repeat := 2; }
@@ -150,8 +164,12 @@ inline void ir_square_color(void) {
     if (ui_last != 255 && (ui_square == (ui_last & 63) || ui_square == ui_last_to)) {
         kind := 0x80;if (ui_last & 64) { kind := 0x8e; }
     }
-    if (!refreshing && !(ui_flash & 128) && ui_square == ui_cursor) {
+    if (!refreshing && ui_square == ui_selected) {
+        kind := 0xc6;if (ui_flash & 128) { kind := 0x80;if (ui_piece & 8) { kind := 0x8e; } }
+    }
+    if (!refreshing && ui_square == ui_cursor && ui_square != ui_selected && (ui_selected != 255 || ui_glyph != 7 || !(ui_flash & 128))) {
         kind := 0x46;if (ui_valid == 0xc6) { kind := 0xc6; }
+        if (ui_selected == 255 && ui_glyph != 7) { kind := 0xc6; }
         if (ui_selected == 255 && !(ui_piece & 7)) { kind := 0x22; }
     }
 }
@@ -278,13 +296,13 @@ bank7 const uint8_t ir_draw_pf2[9] := {195,60,195,60,195,60,195,60,0};
 bank7 const uint8_t ir_draw_ball[9] := {2,0,2,0,2,0,2,0,0};
 bank7 const uint8_t ir_draw_edge[9] := {192,0,192,0,192,0,192,0,0};
 bank7 void main(void) {
-    VBLANK := 2;ui_initialize();initialize_board();read_view();flipped := requested_view;
+    VBLANK := 2;ui_reset := 0;ui_initialize();initialize_board();read_view();flipped := requested_view;
     refreshing := 2;rank := 0;offset := 0;startup_phase := 0;
     while (rank < 18) {
         vcs_ntsc_vsync();vcs_ntsc_begin_vblank();prepare_splash();startup_work();vcs_ntsc_end_vblank();draw_splash();
         vcs_ntsc_begin_overscan();startup_work();
         if (rank == 18) { vcs_ntsc_finish_deadline(); }
-        else { ui_end_overscan();WSYNC := 0; }
+        else { ui_end_overscan();asm lda #0;WSYNC := $A; }
     }
     refreshing := 0;ui_dirty := ui_cursor;ui_valid := 0;startup_phase := 0;offset := 0;ui_repeat := 0;ui_pending := 0;
     while (1) {

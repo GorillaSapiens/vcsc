@@ -49,9 +49,20 @@ my @c26_frame_owners=(
 );
 my $joystick='examples/03_controllers/joystick/joystick.c26';
 my $diagnostic='examples/07_diagnostics/field_diagnostic/vcsc_diagnostic.c26';
-my @expected=($blank_screen,@c26_frame_owners,$diagnostic);
+my $chess_frame='examples/06_games/chess/frame.c26';
+my @expected=($blank_screen,@c26_frame_owners,$diagnostic,$chess_frame);
 join("\n",@direct) eq join("\n",sort @expected)
-   or die "direct example VSYNC writers changed:\n".join("\n",@direct)."\n";
+    or die "direct example VSYNC writers changed:\n".join("\n",@direct)."\n";
+
+# Chess needs the shared deadline helper pinned to fixed ROM. Its generated
+# scheduler must otherwise remain the library scheduler, including load timing.
+{
+   my $shared=read_file("$repo/libraries/vcs/frame_ntsc.c26");
+   $shared=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/ or die 'chess deadline pin';
+   $shared=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
+   my $expected="// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$shared;
+   read_file("$repo/$chess_frame") eq $expected or die 'chess scheduler differs from checked library derivation';
+}
 
 {
    my $rel=$blank_screen;

@@ -205,9 +205,26 @@ bank0 void poll_view(void) {
     if (rank == 18) {
        refreshing := 0;read_view();
        if (requested_view != flipped) {
-          flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;ui_valid := 0;offset := 0;rank := 0;startup_phase := 0;
+           flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;ui_fire := 0;ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
        }
     }
+}
+bank0 void poll_reset(void) {
+    if (SWCHB & 1) { ui_reset &= 254;return; }
+    if (ui_reset & 1) { return; }
+    ui_reset ^= 2;ui_reset |= 1;
+    ui_initialize();
+    if (ui_reset & 2) {
+        cell := 0;while (cell < 32) { board[cell] := 0;cell++; }
+        board[6] := 9;board[26] := 1;
+        board[1] := 48;board[29] := 176;
+        ui_cursor := 12;if (flipped) { ui_cursor := 52; }
+        ui_joy &= 240;
+    } else { initialize_board(); }
+    // Do not turn an already-held Fire button into a new selection edge.
+    if (!(INPT4 & 128)) { ui_fire := 1; }
+    refreshing := 1;rank := 0;offset := 0;startup_phase := 0;
+    ui_dirty := ui_cursor;ui_dirty_next := 255;
 }
 bank1 void prepare_refresh(void) {
     // The RAM patcher never touches TIA positioning. Keep this setup for
@@ -254,7 +271,7 @@ bank1 void draw_refresh(void) {
     asm sta WSYNC;
 }
 
-bank3 void ui_begin_frame(void) { vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_view(); }
+bank3 void ui_begin_frame(void) { vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view(); }
 
 include "kernel.c26"
 include "renderer.c26"

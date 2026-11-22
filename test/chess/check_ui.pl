@@ -2,7 +2,7 @@
 # CC0-1.0. Native pixels/timing for the nine-row independent-color UI.
 use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32 uncompress);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
-if(!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{FLIPPED}){
+if(!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
  system("$out/cpu","$out/chess.bin","$out/chess.map")==0 or die'CPU integration check';
@@ -33,8 +33,11 @@ unshift@{$pieces{pawn}},0;
 my@art=([0,0,0,0,0,0,0,0,0],map{$pieces{$_}}qw(pawn rook knight bishop queen king));
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 my$cursor_square=27;
+if($ENV{TEST_HOVER}){$cursor_square=($ENV{FLIPPED}?0:56)+$ENV{TEST_HOVER};}
 if($ENV{TEST_UI}){$board[51]=0;$board[43]=9;$cursor_square=43;}
 my$selected_square=255;
+if($ENV{TEST_PROMOTION}){@board=(0)x64;$board[12]=9;$board[52]=1;$selected_square=$ENV{FLIPPED}?52:12;$cursor_square=$ENV{FLIPPED}?60:4;}
+if(($ENV{TEST_RESET}||0)==1){@board=(0)x64;$board[12]=9;$board[52]=1;$board[3]=3;$board[59]=11;$cursor_square=$ENV{FLIPPED}?52:12;}
 my($special_from,$special_to);
 if($ENV{TEST_SPECIAL}){
  @board=(0)x64;$board[4]=6;$board[60]=14;my$black=$ENV{FLIPPED}?1:0;my$color=$black?0:8;
@@ -65,11 +68,16 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
     if($r==8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$c<8&&$gy<8;}
     elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<1 if$gy<7;}
     else{my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};my$p=$board[$sq];$bits=$art[$p&7][$gy];$ink=$p&8?14:0;
-     $bits=0 if$hidden&&$sq==$selected_square;
       if($ENV{TEST_UI}&&($sq==51||$sq==43)){$ink=0x8e;if($sq==51){$bits|=$gy&1?0x22:0x88;}}
       if($ENV{TEST_ACCENTS}&&($sq==24||$sq==31)){$ink=$ENV{FLIPPED}?0x8e:0x80;if($sq==24){$bits|=$gy&1?0x22:0x88;}}
       if($ENV{TEST_SPECIAL}&&($sq==$special_from||$sq==$special_to)){$ink=$ENV{FLIPPED}?0x80:0x8e;if($sq==$special_from){$bits|=$gy&1?0x22:0x88;}}
-      if($sq==$cursor_square&&!$hidden){$bits=$xart[$gy];$ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);}
+       if($sq==$cursor_square&&!$hidden){$bits=$xart[$gy];$ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);}
+       if($sq==$selected_square){$bits=$art[$p&7][$gy];$ink=$hidden?($p&8?0x8e:0x80):0xc6;}
+       if($sq==$cursor_square&&$sq!=$selected_square){
+        if($selected_square!=255){$bits=$art[$board[$selected_square]&7][$gy];$ink=0xc6;}
+        elsif(($p&7)&&!!($p&8)!=!!$ENV{FLIPPED}&&(!$ENV{TEST_HOVER}||$ENV{TEST_HOVER}==1)){$bits=$art[$p&7][$gy];$ink=0xc6;}
+       }
+       if($ENV{TEST_PROMOTION}&&$sq==$cursor_square){my@choices=(5,2,4,3);$bits=$art[$choices[$ENV{TEST_PROMOTION}-1]][$gy];$ink=0xc6;}
     }
     $expected=color($ink) if$bits&(128>>$bit);
    }

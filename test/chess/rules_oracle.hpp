@@ -12,7 +12,6 @@ static bool rules_shape(const RulesBoard& b,unsigned from,unsigned to,bool attac
     if(p==1){
         const int forward=(b[from]&8)?-1:1;
         if(attack)return ax==1&&dy==forward;
-        if(to/8==0||to/8==7)return false; // No promotion UI yet.
         if(ax==1)return dy==forward&&b[to]!=0;
         if(dx||b[to])return false;
         if(dy==forward)return true;
@@ -33,7 +32,7 @@ static bool rules_attacked(const RulesBoard& b,unsigned square,unsigned color) {
         if(b[at]&&(b[at]&8)!=color&&rules_shape(b,at,square,true))return true;
     return false;
 }
-static bool rules_legal(RulesBoard b,unsigned from,unsigned to,bool black,unsigned rights=0,unsigned ep=255) {
+static bool rules_legal(RulesBoard b,unsigned from,unsigned to,bool black,unsigned rights=0,unsigned ep=255,bool sandbox=false) {
     if(!b[from]||bool(b[from]&8)==black||from==to)return false;
     if(b[to]&&((b[from]&8)==(b[to]&8)||(b[to]&7)==6))return false;
     const unsigned color=b[from]&8;
@@ -56,12 +55,12 @@ static bool rules_legal(RulesBoard b,unsigned from,unsigned to,bool black,unsign
     b[to]=b[from];b[from]=0;
     unsigned king=64;
     for(unsigned at=0;at<64;++at)if(b[at]==((b[to]&8)|6))king=at;
-    if(king==64)return false;
+    if(king==64)return sandbox;
     return !rules_attacked(b,king,color);
 }
 static void check_rules_rom(Machine& m,mos6502& cpu,const std::map<std::string,unsigned>& symbols) {
     auto state=[&](const char* name)->uint8_t&{return m.riot.at(symbols.at(name)-128);};
-    struct Fixture { RulesBoard board;unsigned rights=0,ep=255; };
+    struct Fixture { RulesBoard board;unsigned rights=0,ep=255;bool sandbox=false; };
     std::vector<Fixture> fixtures;
     RulesBoard opening{};
     const unsigned back[]={2,3,4,5,6,4,3,2};
@@ -83,6 +82,13 @@ static void check_rules_rom(Machine& m,mos6502& cpu,const std::map<std::string,u
     }
     RulesBoard adjacent{};adjacent[36]=14;adjacent[20]=6;adjacent[27]=1;adjacent[44]=9;fixtures.push_back({adjacent});
     RulesBoard promotion{};promotion[60]=14;promotion[4]=6;promotion[8]=9;promotion[55]=1;fixtures.push_back({promotion});
+    RulesBoard sandbox{};sandbox[12]=9;sandbox[52]=1;fixtures.push_back({sandbox,0,255,true});fixtures.push_back({sandbox});
+    for(unsigned color:{0u,8u})for(unsigned file=0;file<8;++file){
+        RulesBoard b{};b[60]=14;b[4]=6;const unsigned from=(color?8:48)+file;b[from]=uint8_t(color|1);
+        for(int dx:{-1,1})if(int(file)+dx>=0&&int(file)+dx<8)b[unsigned(int(from)+(color?-8:8)+dx)]=uint8_t((color^8)|2);
+        fixtures.push_back({b});
+    }
+    RulesBoard pinned_promotion{};pinned_promotion[60]=14;pinned_promotion[7]=6;pinned_promotion[12]=9;pinned_promotion[4]=2;pinned_promotion[3]=4;fixtures.push_back({pinned_promotion});
     for(unsigned color:{0u,8u}){
         RulesBoard castle{};const unsigned home=color?60:4;
         castle[home]=uint8_t(color|6);castle[color?4:60]=uint8_t((color^8)|6);
@@ -111,6 +117,7 @@ static void check_rules_rom(Machine& m,mos6502& cpu,const std::map<std::string,u
             for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(board[at*2]|(board[at*2+1]<<4));
             state("ui_selected")=uint8_t(from);state("ui_cursor")=uint8_t(to);state("flipped")=uint8_t(side);state("ui_valid")=0;
             state("ui_joy")=uint8_t(240|fixture.rights);state("ui_ep")=uint8_t(fixture.ep);
+            state("ui_reset")=fixture.sandbox?2:0;
             m.drawing=false;m.ram_on=false;m.bank=6;
             for(unsigned chunk=0;chunk<100&&state("ui_valid")<64;++chunk){
                 m.timer=true;m.timer_start=m.clock;m.loaded=52;m.divisor=64;
@@ -124,7 +131,7 @@ static void check_rules_rom(Machine& m,mos6502& cpu,const std::map<std::string,u
                 if(m.clock-start>2800)std::fprintf(stderr,"rules budget fixture%u from%u to%u cycles%llu\n",unsigned(&fixture-fixtures.data()),from,to,static_cast<unsigned long long>(m.clock-start));
                 Machine::check(m.clock-start<=2800,"rules blank-interval cycle budget");
             }
-            const bool expected=rules_legal(board,from,to,side!=0,fixture.rights,fixture.ep);
+            const bool expected=rules_legal(board,from,to,side!=0,fixture.rights,fixture.ep,fixture.sandbox);
             if(state("ui_valid")!=(expected?0xc6:0x46))std::fprintf(stderr,"rules fixture%u side%u from%u to%u actual%02x expected%02x\n",unsigned(&fixture-fixtures.data()),side,from,to,state("ui_valid"),expected?0xc6:0x46);
             Machine::check(state("ui_valid")==unsigned(expected?0xc6:0x46),"ROM legality versus independent model");
             for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==unsigned(board[at*2]|(board[at*2+1]<<4)),"rules evaluation leaves board unchanged");
