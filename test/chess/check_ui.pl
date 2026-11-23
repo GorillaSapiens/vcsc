@@ -2,7 +2,7 @@
 # CC0-1.0. Native pixels/timing for the nine-row independent-color UI.
 use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32 uncompress);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
-if(!$ENV{TEST_GAME}&&!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
+if(!$ENV{TEST_LOUVRE}&&!$ENV{TEST_GAME}&&!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
  system("$out/cpu","$out/chess.bin","$out/chess.map")==0 or die'CPU integration check';
@@ -115,7 +115,8 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
         }
        }
     }
-    $expected=color($ink) if$bits&(128>>$bit);
+     if($ENV{TEST_LOUVRE}&&$r<8&&$c<8){my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};$bits=60;$ink=((($sq+$gy)&15)<<4)|14;}
+     $expected=color($ink) if$bits&(128>>$bit);
    }
   }
   my$actual=substr($rgb,($y*$w+$x)*3,3);

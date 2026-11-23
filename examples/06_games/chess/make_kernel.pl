@@ -11,7 +11,7 @@ $return//=0x1800;
  my$g=sub{my($col,$op)=@_;$op//=0xa9;$glyph[$col]=@code+1;$ld->($op,0);};
  my$p=sub{my($col,$op)=@_;$color[$col]=@code+1;$ld->($op,0);};
  # Same RESP/NUSIZ schedule as the centered diagnostic. The margin GRP
- # store is one cycle shorter, paying for a cartridge-RAM color read for d.
+  # store is one cycle shorter, paying for d's immediate color plus a NOP.
  $c=0;$ld->(0xa9,0);$p->(2,0xa0);$emit->(0xea);$c+=2;
  $st->(0x85,13,0);$p->(0,0xa2);
  $g->(0);$st->(0x85,27,0);$st->(0x86,6,0);
@@ -21,7 +21,7 @@ $return//=0x1800;
  $p->(6,0xa2);$g->(6,0xa0);$st->(0x84,28,0);$st->(0x86,7,0);
  $ld->(0xa9,6);$st->(0x85,4,0);
  push@edge,@code+1;$ld->(0xa9,0);$st->(0x85,13,0);$st->(0x85,16,0);
- $g->(8);$st->(0x85,27,0);$emit->(0xac,0xe8,0x13);$c+=4;
+  $g->(8);$st->(0x85,27,0);$p->(3,0xa0);$emit->(0xea);$c+=2;
  $c==76 or die"independent even line $c";
  $c=0;$st->(0x85,13,0);$g->(3);$st->(0x85,28,0);$st->(0x84,7,0);
  $p->(8,0xa9);$st->(0x85,6,0);$g->(1);$p->(1,0xa0);$st->(0x85,17,1);

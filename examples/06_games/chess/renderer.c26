@@ -72,7 +72,7 @@ bank7 void ir_setup(void) {
         }
         cell++;return;
     }
-    select_rank();asm lda #0;asm sta $17e8;
+    select_rank();
 }
 bank7 void startup_work(void) {
     if (rank == 18 || INTIM < 35) { return; }
@@ -213,14 +213,10 @@ inline void ir_store(void) {
     asm clc;asm lda ir_lo,x;asm adc.z ui_colors + 2;asm sta.z write_port;
     asm lda ir_hi,x;asm adc #0;asm sta.z write_port + 1;
     asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
-    asm lda.z slot;asm cmp #3;asm beq.same @ir_store_d;
     asm clc;asm lda ir_lo,x;asm adc.z ui_colors + 3;asm sta.z write_port;
     asm lda ir_hi,x;asm adc #0;asm sta.z write_port + 1;
-    asm lda.z kind;asm sta (write_port),y;asm jmp @ir_store_next;
-    asm @ir_store_d:;asm lda.z kind;asm sta $17e8;
+    asm lda.z kind;asm sta (write_port),y;
     asm @ir_store_next:;asm inx;asm cpx #9;asm bcc.same @ir_store_row;
-    // d's single shared value is read in *both* half-rank banks.
-    if (slot == 3) { select_rank();asm lda.z kind;asm sta $17e8; }
 }
 bank0 void ui_flip_build(void) {
     ui_square := (rank << 2) + slot;if (flipped) { ui_square := 63 - ui_square; }

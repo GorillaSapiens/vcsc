@@ -17,6 +17,14 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
 
 ## Retained coverage
 
+- `test/vcs_chess_louvre_colors.pl` exercises the production RAM kernel with
+  nine different row colors inside every square, including file d. Test-only
+  filled bars expose every louvre row. An independent native pixel oracle checks
+  the hue of each row, both viewpoints and flip rebuilds, plus 262-line timing.
+  Run `perl test/vcs_chess_louvre_colors.pl . "$HOME/chess-louvre-tests"` with a
+  fresh output directory. Each case contains a standalone preview `chess.bin`.
+  File d now uses a patched immediate LDY plus NOP (four cycles, three bytes),
+  rather than a four-cycle absolute read shared within each half-square.
 - Artwork source audit: one visual bitmap row per line and a single `bank0 bank5`
   declaration for piece/cursor artwork. Every UI/native build also checks that
   the ROM contains identical physical `ui_art` and `ui_art_base` copies in both

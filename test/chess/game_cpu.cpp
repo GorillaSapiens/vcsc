@@ -82,14 +82,14 @@ int main(int argc,char**argv){
         const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
         const unsigned base[]={1,118,235,352,469,0,117,234,351};
         const unsigned glyph[]={10,72,16,62,24,96,37,102};
-        const unsigned color[]={8,74,3,0,28,79,35,92};
+        const unsigned color[]={8,74,3,57,28,79,35,92};
         const unsigned rook[]={90,90,60,60,60,60,60,126,126};
         const unsigned screen=view?63-square:square,col=screen%8,rank=screen/8*2;
         for(unsigned row=0;row<9;++row){
             unsigned bits=piece?rook[row]:0;if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
             const unsigned bank=banks[rank+(row>=4)],offset=base[row]+glyph[col];
             Machine::check(m.ram[bank][offset]==(bits&255),"human special move redraws rook/captured-square glyph");
-            Machine::check(m.ram[bank][col==3?1000:base[row]+color[col]]==unsigned(piece&8?14:0),"human special extra square retains ordinary piece color");
+            Machine::check(m.ram[bank][base[row]+color[col]]==unsigned(piece&8?14:0),"human special extra square retains ordinary piece color");
         }
     };
     for(unsigned mode=0;mode<4;++mode){
@@ -162,7 +162,7 @@ int main(int argc,char**argv){
             const bool mate=rules_attacked(b,king,black?0:8);
             Machine::check(bool(state("ui_game")&64)==mate&&state("ui_promotion")==king,"physical attack scan distinguishes mate from stalemate for either player");
             const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
-            const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={10,72,16,62,24,96,37,102},color[]={8,74,3,0,28,79,35,92};
+            const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={10,72,16,62,24,96,37,102},color[]={8,74,3,57,28,79,35,92};
             const unsigned upright[]={24,24,126,126,24,60,24,60,126};
             auto verify_king=[&](){
             const unsigned screen=state("flipped")?63-king:king,col=screen%8,rank=screen/8*2;
@@ -172,7 +172,7 @@ int main(int argc,char**argv){
                 if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
                 const unsigned bank=banks[rank+(row>=4)];
                 Machine::check(m.ram[bank][base[row]+glyph[col]]==(bits&255),"terminal king has rotated mate or upright stalemate artwork");
-                Machine::check(m.ram[bank][col==3?1000:base[row]+color[col]]==unsigned(mate?0x46:0x22),"terminal king status color");
+                Machine::check(m.ram[bank][base[row]+color[col]]==unsigned(mate?0x46:0x22),"terminal king status color");
             }
             };
             verify_king();

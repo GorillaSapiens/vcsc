@@ -69,7 +69,7 @@ int main(int argc,char**argv){
     const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
     const unsigned base[]={1,118,235,352,469,0,117,234,351};
     const unsigned glyph[]={10,72,16,62,24,96,37,102};
-    const unsigned color[]={8,74,3,0,28,79,35,92};
+    const unsigned color[]={8,74,3,57,28,79,35,92};
     const unsigned art[8][9]={
         {0,0,0,0,0,0,0,0,0},{0,0,0,24,60,60,24,60,126},
         {90,90,60,60,60,60,60,126,126},{28,62,126,110,30,62,60,126,126},
@@ -106,7 +106,7 @@ int main(int argc,char**argv){
                 const unsigned bank=banks[rank+(row>=4)],offset=base[row]+glyph[col];
                 if(m.ram[bank][offset]!=(bits&255))std::fprintf(stderr,"glyph square%u row%u actual%02x expected%02x cursor%u hidden%u frame%u\n",square,row,m.ram[bank][offset],bits&255,state("ui_cursor"),hidden,m.frames);
                 Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork without source stipple");
-                const unsigned at=col==3?1000:base[row]+color[col];
+                const unsigned at=base[row]+color[col];
                 if(m.ram[bank][at]!=tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],tint,m.frames);
                 Machine::check(m.ram[bank][at]==tint,"independent square tint, including neighbors");++checks;
             }

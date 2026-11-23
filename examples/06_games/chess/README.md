@@ -73,7 +73,11 @@ one blank padding line, nine two-line glyph louvres, and one trailing
 checkerboard-transition line. Every frame contains the complete board; the
 native frame period is 262 scanlines, including startup, moves and view changes.
 
-Each square has its own color operand. White/Black pieces normally use `$0E` /
+Each of the nine louvre rows in every square has its own immediate color
+operand in the RAM kernel, including file d. This supports multicolored pieces
+or animated color bands without changing visible scanline timing. The current
+renderer writes the same piece/status color to all nine rows.
+White/Black pieces normally use `$0E` /
 `$00`; last-move accents use `$8E` / `$80`. Rank/file labels use PF `$D4`.
 An idle empty-square X uses `$22`; illegal/legal carried-piece colors are
 Tanks red `$46` / green `$C6`. Cursor color overrides only its own square.
