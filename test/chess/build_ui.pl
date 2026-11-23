@@ -88,7 +88,7 @@ if($ENV{TEST_LOUVRE}){
  # for every louvre in each logical square, including both halves of file d.
  my$fill='asm lda.z rank;asm cmp #16;asm bcs @test_original;asm lda.z slot;asm cmp #8;asm bcs @test_original;asm and #3;asm cmp #1;asm beq @test_left;asm cmp #2;asm beq @test_center;asm lda #30;asm bne @test_fill;asm @test_left:;asm lda #120;asm bne @test_fill;asm @test_center:;asm lda #60;asm bne @test_fill;asm @test_original:;asm lda ui_pixels,x;asm @test_fill:;asm sta (write_port),y;';
  $s=~s/asm lda ui_pixels,x;asm sta \(write_port\),y;/$fill/ or die'louvre fill';
- $s=~s/asm lda.z kind;asm sta \(write_port\),y;/if (rank < 16 \&\& slot < 8) { asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14; }else { asm lda.z kind; }asm sta (write_port),y;/ or die'louvre color store';
+ $s=~s/asm lda.z refreshing;asm bne \@ir_row_color_default;.*?asm \@ir_row_color_ready:;asm sta \(write_port\),y;/if (rank < 16 \&\& slot < 8) { asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14; }else { asm lda.z kind; }asm sta (write_port),y;/s or die'louvre color store';
 }
 {
  open my$f,'>',"$out/fixture.c26"or die$!;print$f $s;close$f or die$!;@source=("$out/fixture.c26");

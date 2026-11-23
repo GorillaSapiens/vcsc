@@ -101,7 +101,7 @@ for my$frame(1000..1002){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png"
         $bits=$xart[$gy];$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
         $ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);
        }
-       if($sq==$selected_square){$bits=$art[$p&7][$gy];$ink=$hidden?($p&8?0x8e:0x80):0xc6;}
+        if($sq==$selected_square){$bits=$art[$p&7][$gy];$ink=$gy&1?($p&8?0x8e:0x80):0xc6;}
        if($sq==$cursor_square&&$sq!=$selected_square){
         if($selected_square!=255){$bits=$art[$board[$selected_square]&7][$gy];$ink=0xc6;}
         elsif(($p&7)&&!!($p&8)!=!!$ENV{FLIPPED}&&(!$ENV{TEST_HOVER}||$ENV{TEST_HOVER}==1)){$bits=$art[$p&7][$gy];$ink=0xc6;}

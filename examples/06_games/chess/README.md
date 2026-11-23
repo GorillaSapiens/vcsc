@@ -18,7 +18,8 @@ No experimental build flags are needed.
   Hovering over an owned piece with at least one legal move shows its solid green
   glyph. Blocked pieces (including pieces pinned with no king-safe move) retain
   the flashing red X and cannot be selected. Selection makes
-  the source alternate between green and its blue move-accent color. The cursor
+  the source show steady alternating green and blue move-accent louvre rows,
+  rather than flashing between those colors. The cursor
   carries the selected glyph: green for legal destinations, red for illegal ones,
   without flashing. An empty idle cursor retains its amber X.
 - Game Reset alternates between the standard opening and an otherwise empty
@@ -76,7 +77,8 @@ native frame period is 262 scanlines, including startup, moves and view changes.
 Each of the nine louvre rows in every square has its own immediate color
 operand in the RAM kernel, including file d. This supports multicolored pieces
 or animated color bands without changing visible scanline timing. The current
-renderer writes the same piece/status color to all nine rows.
+renderer writes the same piece/status color to all nine rows except for the
+selected source's alternating green/blue stripes.
 White/Black pieces normally use `$0E` /
 `$00`; last-move accents use `$8E` / `$80`. Rank/file labels use PF `$D4`.
 An idle empty-square X uses `$22`; illegal/legal carried-piece colors are

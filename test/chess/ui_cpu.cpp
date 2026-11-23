@@ -92,12 +92,13 @@ int main(int argc,char**argv){
             const bool owned=(piece&7)&&bool(piece&8)!=bool(state("flipped"))&&movable;
             const unsigned carried=selected==255?0:(m.riot[selected/2]>>(4*(selected&1)))&7;
             const bool overlay=square==cursor&&(selected!=255||owned);
-            if(square==selected)tint=hidden?(piece&8?0x8e:0x80):0xc6;
+            if(square==selected)tint=0xc6;
             if(square==cursor&&square!=selected){
                 if(overlay)tint=selected==255?0xc6:state("ui_valid");
                 else if(!hidden)tint=!(piece&7)?0x22:state("ui_valid");
             }
             for(unsigned row=0;row<9;++row){
+                const unsigned row_tint=square==selected&&(row&1)?(piece&8?0x8e:0x80):tint;
                 unsigned kind=piece&7;
                 if(overlay)kind=selected==255?piece&7:state("ui_promotion")&&state("ui_valid")==0xc6?state("ui_promotion"):carried;
                 else if(!hidden&&square==cursor)kind=7;
@@ -107,8 +108,8 @@ int main(int argc,char**argv){
                 if(m.ram[bank][offset]!=(bits&255))std::fprintf(stderr,"glyph square%u row%u actual%02x expected%02x cursor%u hidden%u frame%u\n",square,row,m.ram[bank][offset],bits&255,state("ui_cursor"),hidden,m.frames);
                 Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork without source stipple");
                 const unsigned at=base[row]+color[col];
-                if(m.ram[bank][at]!=tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],tint,m.frames);
-                Machine::check(m.ram[bank][at]==tint,"independent square tint, including neighbors");++checks;
+                if(m.ram[bank][at]!=row_tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],row_tint,m.frames);
+                Machine::check(m.ram[bank][at]==row_tint,"independent row tint, steady selected stripes and unchanged neighbors");++checks;
             }
         }
     };
@@ -191,7 +192,7 @@ int main(int argc,char**argv){
         b[27]=uint8_t(color|type);fixture(b,black!=0);go(28);go(27);verify();blink();
         Machine::check(state("ui_selected")==255,"hovering over an owned piece does not select it");
         fire();verify();blink();go(28);verify();blink();
-        Machine::check(piece_at(27)==(color|type)&&!piece_at(28),"carried cursor and source flashing do not mutate the board");
+        Machine::check(piece_at(27)==(color|type)&&!piece_at(28),"carried cursor and striped source do not mutate the board");
         go(27);verify();blink();fire();verify();blink();
     }
     std::puts("Piece cursor: all six kinds and both colors, solid owned hover, blue/green selected source, carried legal/illegal glyphs and cancellation: ok");

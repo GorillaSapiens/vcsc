@@ -186,7 +186,7 @@ inline void ir_square_color(void) {
         return;
     }
     if (!refreshing && ui_square == ui_selected) {
-        kind := 0xc6;if (ui_flash & 128) { kind := 0x80;if (ui_piece & 8) { kind := 0x8e; } }
+        kind := 0xc6;
     }
     if (!refreshing && ui_square == ui_cursor && ui_square != ui_selected && (ui_selected != 255 || ui_glyph != 7 || !(ui_flash & 128))) {
         kind := 0x46;if (ui_valid == 0xc6) { kind := 0xc6; }
@@ -215,7 +215,17 @@ inline void ir_store(void) {
     asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
     asm clc;asm lda ir_lo,x;asm adc.z ui_colors + 3;asm sta.z write_port;
     asm lda ir_hi,x;asm adc #0;asm sta.z write_port + 1;
-    asm lda.z kind;asm sta (write_port),y;
+    // Selected source: steady green/even and move-accent blue/odd louvres.
+    // Register-only selection leaves the glyph buffers and row index intact.
+    asm lda.z refreshing;asm bne @ir_row_color_default;
+    asm lda.z ui_game;asm and #2;asm bne @ir_row_color_default;
+    asm lda.z ui_square;asm cmp.z ui_selected;asm bne @ir_row_color_default;
+    asm txa;asm and #1;asm beq @ir_row_color_default;
+    asm lda.z ui_piece;asm and #8;asm beq @ir_row_color_dark;
+    asm lda #142;asm bne @ir_row_color_ready;
+    asm @ir_row_color_dark:;asm lda #128;asm bne @ir_row_color_ready;
+    asm @ir_row_color_default:;asm lda.z kind;
+    asm @ir_row_color_ready:;asm sta (write_port),y;
     asm @ir_store_next:;asm inx;asm cpx #9;asm bcc.same @ir_store_row;
 }
 bank0 void ui_flip_build(void) {

@@ -75,7 +75,8 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   move metadata, and the kingless RESET position.
   All six piece types in both colors are checked through hover, selection,
   both flash phases, carried-cursor movement and cancellation: owned hover and
-  carried glyphs are solid; the selected source alternates blue/green.
+  carried glyphs are solid; the selected source has steady alternating green/blue
+  louvre rows, verified across both flash phases and after viewpoint changes.
   Four native hover cases distinguish movable knights from blocked bishops in
   both views. CPU checks compare hover availability against a full independent
   legal-move search and cover every opening back-rank piece/pawn, blocked Fire
