@@ -178,26 +178,15 @@ bank3 void ui_tick(void) {
         ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 131;return;
     }
     // Screen-relative direction; cursor is always a logical board square.
-    if (!(value & 16)) {
-        if (!flipped && ui_cursor >= 8) { ui_cursor -= 8; }
-        if (flipped && ui_cursor < 56) { ui_cursor += 8; }
-    } else { if (!(value & 32)) {
-        if (!flipped && ui_cursor < 56) { ui_cursor += 8; }
-        if (flipped && ui_cursor >= 8) { ui_cursor -= 8; }
-    } else { if (!(value & 64)) {
-        if (!flipped && (ui_cursor & 7)) { ui_cursor--; }
-        if (flipped && (ui_cursor & 7) != 7) { ui_cursor++; }
-    } else { if (!(value & 128)) {
-        if (!flipped && (ui_cursor & 7) != 7) { ui_cursor++; }
-        if (flipped && (ui_cursor & 7)) { ui_cursor--; }
-    } } } }
+    if (ui_selected != 255) { ui_navigate(); }
+    else { ui_cursor_step(); }
     if (ui_square != ui_cursor) {
         if (ui_cursor >= 8 && ui_cursor < 56) { ui_promotion := 0; }
         ui_dirty := ui_square;ui_dirty_next := ui_cursor;
         ui_flash := (ui_flash & 128) | 32;ui_sound := 131;
         ui_valid := 0;ui_hover := 255;
         if (ui_selected == 255) { ui_flash := 32; }
-    }
+    } else { if (ui_selected != 255) { ui_sound := 104; } }
 }
 
 bank3 void ui_apply_move(void) {

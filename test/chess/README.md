@@ -17,6 +17,15 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
 
 ## Retained coverage
 
+- `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
+  393,216 production-ROM transitions against a host parser of the approved DOT
+  files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,
+  including bishop diagonal-only starts, off-board no-ops and knight-origin
+  alternatives. Navigation must preserve the
+  logical board/selection and stay within 1,100 CPU cycles. Input witnesses find
+  paths through those graphs rather than assuming square-by-square dragging;
+  on-graph illegal destinations still exercise red cursors and rejected Fire.
+
 - `test/vcs_chess_louvre_colors.pl` exercises the production RAM kernel with
   nine different row colors inside every square, including file d. Test-only
   filled bars expose every louvre row. An independent native pixel oracle checks

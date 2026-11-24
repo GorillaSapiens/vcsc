@@ -1,0 +1,32 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+digraph pawn {
+    layout=neato;
+    
+    o [pos="0,0!"];
+    f [pos="0,1!"];
+    f2 [pos="0,2!"];
+    cl [pos="-1,1!"];
+    cr [pos="1,1!"];
+    
+    o -> f [label="up"];
+    o -> cl [label="left"];
+    o -> cr [label="right"];
+    
+    f -> f2 [label="up"];
+    f -> cl [label="left"];
+    f -> cr [label="right"];
+    f -> o  [label="down"];
+
+    f2 -> f [label="down"];
+    f2 -> cl [label="left"];
+    f2 -> cr [label="right"];
+
+    cl -> f [label="right"];
+    cl -> o [label="down"];
+    cl -> f2 [label="up"];
+
+    cr -> f [label="left"];
+    cr -> o [label="down"];
+    cr -> f2 [label="up"];
+
+}

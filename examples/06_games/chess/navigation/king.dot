@@ -1,0 +1,53 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+digraph king {
+    layout=neato;
+    
+    o [pos="0,0!"];
+    kur [pos="1,1!"];
+    kr  [pos="1,0!"];
+    kr2  [pos="2,0!"];
+    kdr [pos="1,-1!"];
+    kul [pos="-1,1!"];
+    kl  [pos="-1,0!"];
+    kl2  [pos="-2,0!"];
+    kdl [pos="-1,-1!"];
+    ku [pos="0,1!"];
+    kd [pos="0,-1!"];
+    
+    o -> kr [label="right"];
+    o -> kl [label="left"];
+    o -> ku [label="up"];
+    o -> kd [label="down"];
+
+    kr -> o [label="left"];
+    kl -> o [label="right"];
+    ku -> o [label="down"];
+    kd -> o [label="up"];
+
+    kul -> ku [label="right"];
+    ku -> kur [label="right"];
+    kdl -> kd [label="right"];
+    kd -> kdr [label="right"];
+
+    ku -> kul [label="left"];
+    kur -> ku [label="left"];
+    kd -> kdl [label="left"];
+    kdr -> kd [label="left"];
+
+    kul -> kl [label="down"];
+    kl -> kdl [label="down"];
+    kur -> kr [label="down"];
+    kr -> kdr [label="down"];
+
+    kl -> kul [label="up"];
+    kdl -> kl [label="up"];
+    kr -> kur [label="up"];
+    kdr -> kr [label="up"];
+
+    kl -> kl2 [label="left"];
+    kl2 -> kl [label="right"];
+
+    kr -> kr2 [label="right"];
+    kr2 -> kr [label="left"];
+
+}

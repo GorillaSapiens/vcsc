@@ -1,0 +1,17 @@
+#!/usr/bin/perl
+# runner: perl @FILE@ @REPO@ @TMP@
+# phase: e2e
+# timeout: 180
+# expectstdout: vcs_chess_navigation ok
+# expectexit: 0
+use strict;use warnings;use Cwd qw(abs_path);use File::Path qw(make_path);
+my($repo,$out)=@ARGV;$repo=abs_path($repo);make_path($out);$out=abs_path($out);
+sub run{system(@_)==0 or die"@_ failed\n"}
+sub load{open my$f,'<',$_[0]or die$!;local$/;return<$f>}
+run($^X,"$repo/examples/06_games/chess/make_navigation.pl","$out/navigation_tables.c26");
+load("$out/navigation_tables.c26")eq load("$repo/examples/06_games/chess/navigation_tables.c26")or die'stale navigation tables';
+run($^X,"$repo/examples/06_games/chess/build.pl",$out);
+run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+ '-I',"$repo/simulator/mos6502","$repo/test/chess/navigation_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/navigation-cpu");
+run("$out/navigation-cpu","$out/chess.bin","$out/chess.map");
+print"vcs_chess_navigation ok\n";

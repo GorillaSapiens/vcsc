@@ -14,7 +14,24 @@ No experimental build flags are needed.
 
 ## Controls and rules
 
-- Left joystick moves the cursor; Fire selects, places, or cancels on the source.
+- Left joystick moves the idle cursor one square at a time; Fire selects,
+  places, or cancels on the source. Once selected, joystick presses
+  navigate a piece-specific graph of possible destinations, not intervening
+  board squares. Knight moves jump directly to landing squares; pawn Left/Right
+  chooses diagonal captures. Rook perpendicular presses jump to the first square
+  on the requested ray. Bishops require a diagonal joystick input to leave the
+  origin; afterward, either outward cardinal component advances along the ray,
+  and either inward component retreats. Returning to the origin requires another
+  diagonal to choose a ray. Queen rays have king-style connections. Other pieces
+  do not require diagonal joystick inputs.
+  Unavailable directions (including off-board destinations) give a brief buzz
+  without moving the selected piece. At the knight's origin, an off-board
+  preferred jump tries the other landing square in that direction (Up UL→UR,
+  Right RU→RD, Down DR→DL, Left LD→LU).
+  An off-board bishop diagonal stays put and buzzes, without choosing a different
+  ray. On-board illegal moves are not skipped:
+  the cursor turns red. Every reachable destination retains a route back to the
+  origin for cancellation.
   Hovering over an owned piece with at least one legal move shows its solid green
   glyph. Blocked pieces (including pieces pinned with no king-safe move) retain
   the flashing red X and cannot be selected. Selection makes
@@ -108,6 +125,10 @@ recopying the executable templates.
   moves, explicit depth stack, and per-frame board/history rollback.
 - `evaluate.c26`: shared material, center, check, pin and skewer rating.
 - `levels.c26`: Select debounce, search cancellation and readable Level N artwork.
+- `navigation/*.dot`: editable, fixed-position destination/control graphs.
+- `make_navigation.pl` / `navigation_tables.c26`: checked packed graph tables.
+- `navigation.c26`: bounded graph lookup, bishop diagonal starts, screen-space projection and knight
+  edge fallbacks, using settled renderer scratch rather than new RIOT bytes.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
 - `make_kernel.pl`: generates the independent 76-cycle scanline templates.
 - `build.pl`: generates the kernel/loading data and links twice to resolve the
@@ -155,6 +176,7 @@ From the repository root:
 ```sh
 perl test/vcs_chess_ui.pl . NEW_TEST_DIRECTORY
 perl test/vcs_chess_computer.pl . NEW_COMPUTER_TEST_DIRECTORY
+perl test/vcs_chess_navigation.pl . NEW_NAVIGATION_TEST_DIRECTORY
 perl test/vcs_chess_glyph_colors.pl . NEW_DIAGNOSTIC_DIRECTORY
 ```
 

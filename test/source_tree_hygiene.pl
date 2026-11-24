@@ -1149,6 +1149,9 @@ for my $path (@test_files) {
    # The chess artwork audit deliberately checks the public source's visual-row
    # format, bank replication and generated-caption layout, not a compiler golden.
    next if basename($path) eq 'vcs_chess_artwork.pl';
+   # Graph-navigation behavioral audit: regenerate editable DOT inputs and
+   # compare execution to their semantics, without a pinned compiler ROM golden.
+   next if basename($path) eq 'vcs_chess_navigation.pl';
    # This public-ROM behavioral witness derives editable initial scene inputs,
    # has no pinned artwork/RGB golden, and independently checks input transitions.
    # The separate static banked-renderer gates retain their exact assertions.

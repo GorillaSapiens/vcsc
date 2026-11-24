@@ -6,6 +6,7 @@
 #include <regex>
 #include <string>
 #include "rules_oracle.hpp"
+#include "navigation_oracle.hpp"
 int main(int argc,char**argv){
     if(argc!=3)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
@@ -62,7 +63,11 @@ int main(int argc,char**argv){
     auto settle=[&](){for(unsigned i=0;i<160&&pending();++i)frames(1);if(pending())std::fprintf(stderr,"patch timeout frame%u game%u dirty%u next%u phase%u valid%u selected%u cursor%u ep%u pending%u rank%u\n",m.frames,state("ui_game"),state("ui_dirty"),state("ui_dirty_next"),state("startup_phase"),state("ui_valid"),state("ui_selected"),state("ui_cursor"),state("ui_ep"),state("ui_pending"),state("rank"));Machine::check(!pending(),"bounded live patch queue, including special moves");};
     auto direction=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
+    NavigationOracle navigation;
     auto go=[&](unsigned square){
+        if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.riot[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};
+            for(auto d:navigation.path(from,state("ui_cursor"),square,piece,state("flipped")!=0))direction(bits[d]);
+            return;}
         while(state("ui_cursor")/8!=square/8)direction(state("ui_cursor")/8>square/8?(state("flipped")?32:16):(state("flipped")?16:32));
         while(state("ui_cursor")%8!=square%8)direction(state("ui_cursor")%8>square%8?(state("flipped")?128:64):(state("flipped")?64:128));
     };
@@ -125,6 +130,12 @@ int main(int argc,char**argv){
     std::printf("Splash progress: %u displayed frames, all 16 cells in order, no backwards steps: ok\n",bar_frames);
     verify();go(51);tones.clear();fire();frames(32);Machine::check(state("ui_selected")==51,"real-input white selection");
     Machine::check(tones.size()==24&&volume==0,"selection sweep duration");for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"rising selection pitch");
+    tones.clear();controls.clear();volumes.clear();direction(32);
+    Machine::check(state("ui_cursor")==51&&state("ui_selected")==51,"unavailable pawn direction preserves cursor and selection");
+    Machine::check(tones.size()==8&&controls==std::vector<unsigned>(8,8)&&volumes==std::vector<unsigned>(8,4)&&volume==0,"blocked graph direction gives a brief eight-frame buzz");
+    go(35);direction(64);Machine::check(state("ui_cursor")==42,"pawn double-forward Left selects left capture");
+    go(35);direction(128);Machine::check(state("ui_cursor")==44,"pawn double-forward Right selects right capture");
+    go(51);
     blink();flip(true);flip(false);
     tones.clear();volumes.clear();controls.clear();fire();Machine::check(state("ui_selected")==255,"cancel selection");
     Machine::check(tones==std::vector<unsigned>(6,12)&&volumes==std::vector<unsigned>(6,3),"accepted neutral cancellation sound");
@@ -133,7 +144,7 @@ int main(int argc,char**argv){
     Machine::check(state("ui_last")==115&&state("ui_last_to")==43,"white move metadata");
     go(42);verify();flip(true);go(10);fire();go(18);fire();verify();
     Machine::check(state("ui_last")==10&&state("ui_last_to")==18,"black move replaces both marks");
-    go(1);fire();go(3);tones.clear();controls.clear();volumes.clear();fire();
+    go(1);fire();go(11);tones.clear();controls.clear();volumes.clear();fire();
     Machine::check(state("ui_selected")==1&&state("ui_last")==10,"illegal drop preserves selection and marks");
     Machine::check(tones.size()==12&&controls==std::vector<unsigned>(12,8)&&volumes==std::vector<unsigned>(12,4),"accepted rejection buzz");
     go(1);fire();flip(false);
@@ -191,11 +202,29 @@ int main(int argc,char**argv){
         if(type==6)b[black?4:60]=0;
         b[27]=uint8_t(color|type);fixture(b,black!=0);go(28);go(27);verify();blink();
         Machine::check(state("ui_selected")==255,"hovering over an owned piece does not select it");
-        fire();verify();blink();go(28);verify();blink();
-        Machine::check(piece_at(27)==(color|type)&&!piece_at(28),"carried cursor and striped source do not mutate the board");
+        const unsigned target=unsigned(27+(black?1:-1)*(type==3?17:type==4?9:8));
+        fire();verify();blink();go(target);verify();blink();
+        Machine::check(piece_at(27)==(color|type)&&!piece_at(target),"carried cursor and striped source do not mutate the board");
         go(27);verify();blink();fire();verify();blink();
     }
     std::puts("Piece cursor: all six kinds and both colors, solid owned hover, blue/green selected source, carried legal/illegal glyphs and cancellation: ok");
+    for(unsigned black=0;black<2;++black){
+        RulesBoard b{};b[4]=6;b[60]=14;const unsigned source=black?2:61,color=black?0:8;
+        b[source]=uint8_t(color|4);fixture(b,black!=0);go(source);fire();frames(32);
+        const unsigned target=black?source+9:source-9;
+        for(unsigned bit:{16u,32u,64u,128u}){
+            tones.clear();controls.clear();direction(bit);
+            Machine::check(state("ui_cursor")==source&&state("ui_selected")==source,"bishop origin rejects cardinal inputs in either view");
+            Machine::check(tones.size()==8&&controls==std::vector<unsigned>(8,8),"bishop cardinal start gives a brief buzz");
+        }
+        tones.clear();controls.clear();direction(80);
+        Machine::check(state("ui_cursor")==target,"bishop diagonal up-left leaves origin in either view");
+        Machine::check(std::find(controls.begin(),controls.end(),8)==controls.end(),"bishop diagonal start does not buzz");
+        direction(16);Machine::check(state("ui_cursor")==unsigned(black?target+9:target-9),"bishop cardinal input advances after diagonal start");
+        go(source);tones.clear();controls.clear();direction(96);
+        Machine::check(state("ui_cursor")==source&&tones.size()==8,"off-board bishop diagonal buzzes without switching rays");
+        go(source);fire();verify();
+    }
     auto move=[&](unsigned from,unsigned to){go(from);fire();Machine::check(state("ui_selected")==from,"special fixture real selection");go(to);if(state("ui_valid")!=0xc6)std::fprintf(stderr,"integration move %u -> %u invalid, selected%u cursor%u rights%x ep%u\n",from,to,state("ui_selected"),state("ui_cursor"),state("ui_joy")&15,state("ui_ep"));Machine::check(state("ui_valid")==0xc6,"special fixture legal destination");fire();verify();Machine::check(state("ui_selected")==255&&state("ui_cursor")==from,"special move completed with cursor on source");};
     for(unsigned black=0;black<2;++black)for(unsigned kingside=0;kingside<2;++kingside){
         const unsigned home=black?4:60,color=black?0:8,rook=home+(kingside?3:-4),landing=home+(kingside?1:-1),destination=home+(kingside?2:-2);
@@ -216,7 +245,7 @@ int main(int argc,char**argv){
         const unsigned color=black?0:8,from=black?35:27,victim=unsigned(int(from)+dx),to=unsigned(int(victim)+(black?8:-8));
         RulesBoard b{};b[60]=14;b[4]=6;b[from]=uint8_t(color|1);b[victim]=uint8_t((color^8)|1);
         fixture(b,black!=0,15,victim);go(from);fire();go(to);Machine::check(state("ui_valid")==0xc6,"en passant legal before cancellation");
-        go(from+(black?-8:8));fire();Machine::check(state("ui_selected")==from&&state("ui_ep")==victim,"rejected move preserves en passant opportunity");go(from);fire();
+        go(from+(black?16:-16));fire();Machine::check(state("ui_selected")==from&&state("ui_ep")==victim,"rejected move preserves en passant opportunity");go(from);fire();
         Machine::check(state("ui_ep")==victim,"cancel does not expire en passant");flip(!black);flip(black!=0);move(from,to);
         Machine::check(!piece_at(from)&&!piece_at(victim)&&piece_at(to)==(color|1)&&state("ui_ep")==255,"en passant removes captured pawn and redraws all three squares");flip(!black);flip(black!=0);verify();
         fixture(b,black!=0,15,victim);const unsigned king=black?4:60;move(king,king+(black?8:-8));

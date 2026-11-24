@@ -6,6 +6,7 @@
 #include <string>
 #include "rules_oracle.hpp"
 #include "search_oracle.hpp"
+#include "navigation_oracle.hpp"
 int main(int argc,char**argv){
     if(argc!=4)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
@@ -60,7 +61,11 @@ int main(int argc,char**argv){
     auto settled=[&](){return !state("refreshing")&&state("ui_dirty")==255&&!(state("ui_game")&28)&&(state("ui_ep")==255||state("ui_ep")<64)&&((state("ui_reset")&2)||(state("ui_game")&2)||(state("ui_game")&1)!=state("flipped")||(state("ui_game")&32));};
     auto wait=[&](){for(unsigned n=0;n<50000&&!settled();++n)frames(1);Machine::check(settled(),"bounded computer search/commit/redraw");};
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);wait();};
-    auto go=[&](unsigned to){while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?(view?32:16):(view?16:32));while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?(view?128:64):(view?64:128));};
+    NavigationOracle navigation;
+    auto go=[&](unsigned to){
+        if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.riot[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};for(auto d:navigation.path(from,state("ui_cursor"),to,piece,state("flipped")!=0))tap(bits[d]);return;}
+        while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?(view?32:16):(view?16:32));
+        while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?(view?128:64):(view?64:128));};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);wait();};
     auto first=[&](RulesBoard b,bool black,unsigned rights,unsigned ep){for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to)if(rules_legal(b,from,to,black,rights,ep))return std::pair<unsigned,unsigned>{from,to};return std::pair<unsigned,unsigned>{64,64};};
     auto expected=[&](RulesBoard b,std::pair<unsigned,unsigned> move,unsigned ep){
@@ -85,8 +90,12 @@ int main(int argc,char**argv){
         auto b=board();auto move=first(b,view,state("ui_joy")&15,state("ui_ep"));Machine::check(move.first<64,"human has legal move");
         go(move.first);fire();Machine::check(state("ui_selected")==move.first,"human selects only on own turn");
         auto before=board();fire();Machine::check(board()==before&&(state("ui_game")&1)==unsigned(view),"cancel does not consume turn");
-        fire();go(view?60:4);fire();
-        Machine::check(board()==before&&state("ui_selected")==move.first&&(state("ui_game")&1)==unsigned(view),"rejected king capture does not consume turn or selection");
+        fire();unsigned rejected=64;
+        for(unsigned to=0;to<64;++to){if(to==move.first||rules_legal(before,move.first,to,view,state("ui_joy")&15,state("ui_ep")))continue;
+            try{navigation.path(move.first,move.first,to,before[move.first]&7,view);rejected=to;break;}catch(const std::runtime_error&){}
+        }
+        Machine::check(rejected<64,"human fixture has an on-graph illegal destination");go(rejected);fire();
+        Machine::check(board()==before&&state("ui_selected")==move.first&&(state("ui_game")&1)==unsigned(view),"rejected illegal destination does not consume turn or selection");
         go(move.second);
         const unsigned ep=state("ui_ep");b=expected(b,move,ep);
         unsigned next_ep=255;if((before[move.first]&7)==1&&std::abs(int(move.second)-int(move.first))==16)next_ep=move.second;

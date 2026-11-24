@@ -56,7 +56,7 @@ if($ENV{TEST_SPECIAL}){
  my($from,$to,$ep);
  if($mode<=2){$from=$black?4:60;$to=$from+($mode==1?2:-2);$board[$from+($mode==1?3:-4)]=$color|2;$ep=255;}
  else{$from=$black?35:27;$ep=$from+($mode==3?-1:1);$to=$ep+($black?8:-8);$board[$from]=$color|1;$board[$ep]=($color^8)|1;}
- my$init='cell := 0;while (cell < 32) { board[cell] := 0;cell++; }';
+ my$init='asm ldx #31;asm lda #0;asm @fixture_clear:;asm sta board,x;asm dex;asm bpl.same @fixture_clear;';
  $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
  my$turn=$ENV{TEST_GAME}?"ui_game := $black;":'';
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();$init $turn ui_cursor := $to;ui_selected := $from;ui_ep := $ep;read_view();/ or die'special board';
@@ -69,16 +69,16 @@ if($ENV{TEST_RESET}){
  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (ui_reset_fixture < 250) { ui_reset_fixture++; }/ or die'reset fixture counter';
  $s=~s/\bSWCHB\b/ui_reset_switch()/g;
  my$base=$ENV{FLIPPED}?247:255;
- if($ENV{TEST_RESET}==2){
-  $s.="bank0 uint8_t ui_reset_switch(void) { if ((ui_reset_fixture >= 40 && ui_reset_fixture < 80) || (ui_reset_fixture >= 160 && ui_reset_fixture < 200)) { return ".($base&254)."; }return $base; }\n";
- }else{
-  $s.="bank0 uint8_t ui_reset_switch(void) { if (ui_reset_fixture >= 40 && ui_reset_fixture < 80) { return ".($base&254)."; }return $base; }\n";
+  if($ENV{TEST_RESET}==2){
+   $s.="bank0 uint8_t ui_reset_switch(void) { asm lda.z ui_reset_fixture;asm cmp #40;asm bcc \@ready;asm cmp #80;asm bcc \@pressed;asm cmp #160;asm bcc \@ready;asm cmp #200;asm bcs \@ready;asm \@pressed:;return ".($base&254).";asm \@ready:;return $base; }\n";
+  }else{
+   $s.="bank0 uint8_t ui_reset_switch(void) { asm lda.z ui_reset_fixture;asm cmp #40;asm bcc \@ready;asm cmp #80;asm bcs \@ready;return ".($base&254).";asm \@ready:;return $base; }\n";
  }
 }
 if($ENV{TEST_PROMOTION}){
  my$choice=$ENV{TEST_PROMOTION};$choice=~/\A[1-4]\z/ or die'promotion choice';
  my$black=$ENV{FLIPPED}?1:0;my$from=$black?52:12;my$to=$black?60:4;
- $s=~s/initialize_board\(\);read_view\(\);/initialize_board();cell := 0;while (cell < 32) { board[cell] := 0;cell++; }board[6] := 9;board[26] := 1;ui_reset := 2;ui_selected := $from;ui_cursor := $to;read_view();/ or die'promotion fixture';
+ $s=~s/initialize_board\(\);read_view\(\);/initialize_board();asm ldx #31;asm lda #0;asm \@promotion_clear:;asm sta board,x;asm dex;asm bpl.same \@promotion_clear;board[6] := 9;board[26] := 1;ui_reset := 2;ui_selected := $from;ui_cursor := $to;read_view();/ or die'promotion fixture';
  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (offset < 300) { offset++; }/ or die'promotion counter';
  $s=~s/asm lda SWCHA;/ui_promotion_joy();/ or die'promotion joystick sample';
  $s=~s/\bSWCHA\b/ui_promotion_joy()/g;
@@ -94,7 +94,7 @@ if($ENV{TEST_END}){
  my$black=$ENV{TEST_END_HUMAN}?($ENV{FLIPPED}?1:0):($ENV{FLIPPED}?0:1);
  my@board=(0)x64;$board[$black?0:63]=$black?6:14;$board[$black?18:45]=$black?14:6;
  $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
- my$init='cell := 0;while (cell < 32) { board[cell] := 0;cell++; }';
+ my$init='asm ldx #31;asm lda #0;asm @fixture_clear:;asm sta board,x;asm dex;asm bpl.same @fixture_clear;';
  $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();$init ui_game := $black;read_view();/ or die'terminal fixture';
 }

@@ -1,0 +1,54 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+digraph rook {
+    layout=neato;
+
+    // Cardinal rays. Perpendicular inputs jump to the first square
+    // on the requested ray; inward inputs still retreat toward o.
+    o [pos="0,0!"];
+    ru1 [pos="0,1!"];
+    ru2 [pos="0,2!"];
+    ru3 [pos="0,3!"];
+    ru4 [pos="0,4!"];
+    ru5 [pos="0,5!"];
+    ru6 [pos="0,6!"];
+    ru7 [pos="0,7!"];
+    rd1 [pos="0,-1!"];
+    rd2 [pos="0,-2!"];
+    rd3 [pos="0,-3!"];
+    rd4 [pos="0,-4!"];
+    rd5 [pos="0,-5!"];
+    rd6 [pos="0,-6!"];
+    rd7 [pos="0,-7!"];
+    rl1 [pos="-1,0!"];
+    rl2 [pos="-2,0!"];
+    rl3 [pos="-3,0!"];
+    rl4 [pos="-4,0!"];
+    rl5 [pos="-5,0!"];
+    rl6 [pos="-6,0!"];
+    rl7 [pos="-7,0!"];
+    rr1 [pos="1,0!"];
+    rr2 [pos="2,0!"];
+    rr3 [pos="3,0!"];
+    rr4 [pos="4,0!"];
+    rr5 [pos="5,0!"];
+    rr6 [pos="6,0!"];
+    rr7 [pos="7,0!"];
+
+    o -> ru1 -> ru2 -> ru3 -> ru4 -> ru5 -> ru6 -> ru7 [label="up"];
+    ru7 -> ru6 -> ru5 -> ru4 -> ru3 -> ru2 -> ru1 -> o [label="down"];
+    o -> rd1 -> rd2 -> rd3 -> rd4 -> rd5 -> rd6 -> rd7 [label="down"];
+    rd7 -> rd6 -> rd5 -> rd4 -> rd3 -> rd2 -> rd1 -> o [label="up"];
+    o -> rl1 -> rl2 -> rl3 -> rl4 -> rl5 -> rl6 -> rl7 [label="left"];
+    rl7 -> rl6 -> rl5 -> rl4 -> rl3 -> rl2 -> rl1 -> o [label="right"];
+    o -> rr1 -> rr2 -> rr3 -> rr4 -> rr5 -> rr6 -> rr7 [label="right"];
+    rr7 -> rr6 -> rr5 -> rr4 -> rr3 -> rr2 -> rr1 -> o [label="left"];
+
+    {ru1 ru2 ru3 ru4 ru5 ru6 ru7} -> rl1 [label="left"];
+    {ru1 ru2 ru3 ru4 ru5 ru6 ru7} -> rr1 [label="right"];
+    {rd1 rd2 rd3 rd4 rd5 rd6 rd7} -> rl1 [label="left"];
+    {rd1 rd2 rd3 rd4 rd5 rd6 rd7} -> rr1 [label="right"];
+    {rl1 rl2 rl3 rl4 rl5 rl6 rl7} -> ru1 [label="up"];
+    {rl1 rl2 rl3 rl4 rl5 rl6 rl7} -> rd1 [label="down"];
+    {rr1 rr2 rr3 rr4 rr5 rr6 rr7} -> ru1 [label="up"];
+    {rr1 rr2 rr3 rr4 rr5 rr6 rr7} -> rd1 [label="down"];
+}

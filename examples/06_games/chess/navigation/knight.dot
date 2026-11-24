@@ -1,0 +1,50 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+digraph knight {
+    layout=neato;
+    
+    o [pos="0,0!"];
+    nul [pos="-1,2!"];
+    nur [pos="1,2!"];
+    ndl [pos="-1,-2!"];
+    ndr [pos="1,-2!"];
+    nlu [pos="-2,1!"];
+    nru [pos="2,1!"];
+    nld [pos="-2,-1!"];
+    nrd [pos="2,-1!"];
+    
+    o -> nul [label="up"];
+    o -> ndr [label="down"];
+    o -> nld [label="left"];
+    o -> nru [label="right"];
+
+   nul -> o [label="down"];
+   nur -> o [label="down"];
+   ndl -> o [label="up"];
+   ndr -> o [label="up"];
+   nlu -> o [label="right"];
+   nld -> o [label="right"];
+   nru -> o [label="left"];
+   nrd -> o [label="left"];
+
+   nur -> nul [label="left"];
+   nul -> nur [label="right"];
+   ndr -> ndl [label="left"];
+   ndl -> ndr [label="right"];
+
+   nlu -> nld [label="down"];
+   nld -> nlu [label="up"];
+
+   nru -> nrd [label="down"];
+   nrd -> nru [label="up"];
+
+   ndl -> nld [label="left"];
+   nld -> ndl [label="down"];
+   nul -> nlu [label="left"];
+   nlu -> nul [label="up"];
+
+   ndr -> nrd [label="right"];
+   nrd -> ndr [label="down"];
+   nur -> nru [label="right"];
+   nru -> nur [label="up"];
+
+}

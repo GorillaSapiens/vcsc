@@ -4,6 +4,7 @@
 #include <map>
 #include <regex>
 #include <string>
+#include "navigation_oracle.hpp"
 int main(int argc,char**argv){
     if(argc!=3)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
@@ -25,7 +26,8 @@ int main(int argc,char**argv){
     };
     auto settle=[&](){for(unsigned n=0;n<1000;++n){frames(1);if(!state("refreshing")&&state("ui_dirty")==255&&!(state("ui_game")&28))return;}Machine::check(false,"bounded input settle");};
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
-    auto go=[&](unsigned to){while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?16:32);while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?64:128);};
+    NavigationOracle navigation;
+    auto go=[&](unsigned to){if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.riot[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};for(auto d:navigation.path(from,state("ui_cursor"),to,piece,state("flipped")!=0))tap(bits[d]);return;}while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?16:32);while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?64:128);};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
     frames(1000);settle();
     m.console_switches&=254;frames(4);m.console_switches|=1;frames(40);settle();

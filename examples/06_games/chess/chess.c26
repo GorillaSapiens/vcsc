@@ -317,6 +317,8 @@ include "rules.c26"
 include "search.c26"
 include "evaluate.c26"
 include "levels.c26"
+include "navigation.c26"
+include "navigation_tables.c26"
 include "computer.c26"
 
 uint8_t flipped;

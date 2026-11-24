@@ -1,0 +1,62 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+digraph bishop {
+    layout=neato;
+
+    // Leaving o requires a diagonal joystick input. Once on a ray, either outward component
+    // advances, and either inward component retreats toward o.
+    // An off-board diagonal at o stays put; there is no bishop fallback.
+    o [pos="0,0!"];
+    bul1 [pos="-1,1!"];
+    bul2 [pos="-2,2!"];
+    bul3 [pos="-3,3!"];
+    bul4 [pos="-4,4!"];
+    bul5 [pos="-5,5!"];
+    bul6 [pos="-6,6!"];
+    bul7 [pos="-7,7!"];
+    bur1 [pos="1,1!"];
+    bur2 [pos="2,2!"];
+    bur3 [pos="3,3!"];
+    bur4 [pos="4,4!"];
+    bur5 [pos="5,5!"];
+    bur6 [pos="6,6!"];
+    bur7 [pos="7,7!"];
+    bdl1 [pos="-1,-1!"];
+    bdl2 [pos="-2,-2!"];
+    bdl3 [pos="-3,-3!"];
+    bdl4 [pos="-4,-4!"];
+    bdl5 [pos="-5,-5!"];
+    bdl6 [pos="-6,-6!"];
+    bdl7 [pos="-7,-7!"];
+    bdr1 [pos="1,-1!"];
+    bdr2 [pos="2,-2!"];
+    bdr3 [pos="3,-3!"];
+    bdr4 [pos="4,-4!"];
+    bdr5 [pos="5,-5!"];
+    bdr6 [pos="6,-6!"];
+    bdr7 [pos="7,-7!"];
+
+    o -> bul1 [label="up-left"];
+    o -> bur1 [label="up-right"];
+    o -> bdr1 [label="down-right"];
+    o -> bdl1 [label="down-left"];
+
+    bul1 -> bul2 -> bul3 -> bul4 -> bul5 -> bul6 -> bul7 [label="up"];
+    bul1 -> bul2 -> bul3 -> bul4 -> bul5 -> bul6 -> bul7 [label="left"];
+    bul7 -> bul6 -> bul5 -> bul4 -> bul3 -> bul2 -> bul1 -> o [label="down"];
+    bul7 -> bul6 -> bul5 -> bul4 -> bul3 -> bul2 -> bul1 -> o [label="right"];
+
+    bur1 -> bur2 -> bur3 -> bur4 -> bur5 -> bur6 -> bur7 [label="up"];
+    bur1 -> bur2 -> bur3 -> bur4 -> bur5 -> bur6 -> bur7 [label="right"];
+    bur7 -> bur6 -> bur5 -> bur4 -> bur3 -> bur2 -> bur1 -> o [label="down"];
+    bur7 -> bur6 -> bur5 -> bur4 -> bur3 -> bur2 -> bur1 -> o [label="left"];
+
+    bdl1 -> bdl2 -> bdl3 -> bdl4 -> bdl5 -> bdl6 -> bdl7 [label="down"];
+    bdl1 -> bdl2 -> bdl3 -> bdl4 -> bdl5 -> bdl6 -> bdl7 [label="left"];
+    bdl7 -> bdl6 -> bdl5 -> bdl4 -> bdl3 -> bdl2 -> bdl1 -> o [label="up"];
+    bdl7 -> bdl6 -> bdl5 -> bdl4 -> bdl3 -> bdl2 -> bdl1 -> o [label="right"];
+
+    bdr1 -> bdr2 -> bdr3 -> bdr4 -> bdr5 -> bdr6 -> bdr7 [label="down"];
+    bdr1 -> bdr2 -> bdr3 -> bdr4 -> bdr5 -> bdr6 -> bdr7 [label="right"];
+    bdr7 -> bdr6 -> bdr5 -> bdr4 -> bdr3 -> bdr2 -> bdr1 -> o [label="up"];
+    bdr7 -> bdr6 -> bdr5 -> bdr4 -> bdr3 -> bdr2 -> bdr1 -> o [label="left"];
+}

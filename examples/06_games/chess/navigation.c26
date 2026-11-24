@@ -1,0 +1,99 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Called only after the live glyph queue/validator has settled. Row buffers
+// belong to navigation until the next dirty-square validation/build begins.
+// pixels: 0 old cursor, 1 encoded current x/y, 2 direction, 3 piece kind,
+// 4 encoded target, 5 table index, 6 origin file, 7 origin rank, 8 scratch,
+// 9 boundary-fallback attempted. No persistent RIOT state is added.
+bank2 void ui_cursor_step(void) {
+    // Ordinary unselected cursor still moves one square, screen-relative.
+    asm ldx #0;asm lda.z value;asm and #16;asm beq @direction;
+    asm inx;asm lda.z value;asm and #32;asm beq @direction;
+    asm inx;asm lda.z value;asm and #64;asm beq @direction;asm inx;
+    asm @direction:;asm lda.z flipped;asm beq @logical;asm txa;asm eor #1;asm tax;
+    asm @logical:;asm lda.z ui_cursor;asm cpx #0;asm bne @down;
+    asm cmp #8;asm bcc @done;asm sec;asm sbc #8;asm sta.z ui_cursor;asm rts;
+    asm @down:;asm cpx #1;asm bne @left;
+    asm cmp #56;asm bcs @done;asm clc;asm adc #8;asm sta.z ui_cursor;asm rts;
+    asm @left:;asm and #7;asm cpx #2;asm bne @right;
+    asm cmp #0;asm beq @done;asm dec.z ui_cursor;asm rts;
+    asm @right:;asm cmp #7;asm beq @done;asm inc.z ui_cursor;
+    asm @done:;
+}
+bank1 void ui_nav_find(void) {
+    asm ldx.z ui_pixels + 3;asm lda nav_end,x;asm sta.z ui_pixels + 8;
+    asm lda nav_begin,x;asm sta.z ui_pixels + 5;
+    // Sorted coordinate codes permit a bounded binary lookup rather than
+    // scanning 57 queen nodes inside the short input/overscan window.
+    asm @find:;asm lda.z ui_pixels + 5;asm cmp.z ui_pixels + 8;asm bcs @missing;
+    asm clc;asm adc.z ui_pixels + 8;asm ror a;asm tax;
+    asm lda nav_codes,x;asm cmp.z ui_pixels + 1;asm beq @found;asm bcc @lower;
+    asm stx.z ui_pixels + 8;asm jmp @find;
+    asm @lower:;asm inx;asm stx.z ui_pixels + 5;asm jmp @find;
+    asm @missing:;asm ldx #255;asm @found:;asm stx.z ui_pixels + 5;
+}
+bank0 void ui_nav_small(void) {
+    asm lda.z ui_pixels + 5;asm asl a;asm asl a;asm ora.z ui_pixels + 2;asm tax;
+    asm lda nav_small_moves,x;asm sta.z ui_pixels + 4;
+}
+bank2 void ui_nav_ray(void) {
+    asm sec;asm lda.z ui_pixels + 5;asm sbc #25;asm asl a;asm asl a;asm ora.z ui_pixels + 2;asm tax;
+    asm lda nav_ray_moves,x;asm sta.z ui_pixels + 4;
+}
+bank4 void ui_nav_queen(void) {
+    asm sec;asm lda.z ui_pixels + 5;asm sbc #83;asm asl a;asm asl a;asm ora.z ui_pixels + 2;asm tax;
+    asm lda nav_queen_moves,x;asm sta.z ui_pixels + 4;
+}
+bank1 void ui_nav_alternate(void) {
+    asm ldx.z ui_pixels + 2;asm lda nav_knight_alt,x;asm sta.z ui_pixels + 4;
+}
+bank3 void ui_navigate(void) {
+    // Cardinal priority matches ordinary cursor input: Up, Down, Left, Right.
+    asm ldx #0;asm lda.z value;asm and #16;asm beq @direction;
+    asm inx;asm lda.z value;asm and #32;asm beq @direction;
+    asm inx;asm lda.z value;asm and #64;asm beq @direction;asm inx;
+    asm @direction:;asm stx.z ui_pixels + 2;
+    asm lda.z ui_cursor;asm sta.z ui_pixels;asm sta.z ui_pixels + 8;
+    asm lda.z ui_selected;asm ldx.z flipped;asm beq @origin;asm eor #63;
+    asm @origin:;asm pha;asm and #7;asm sta.z ui_pixels + 6;
+    asm pla;asm lsr a;asm lsr a;asm lsr a;asm sta.z ui_pixels + 7;
+    asm lda.z ui_pixels + 8;asm ldx.z flipped;asm beq @cursor;asm eor #63;
+    asm @cursor:;asm sta.z ui_pixels + 8;asm and #7;asm sec;asm sbc.z ui_pixels + 6;asm and #15;asm sta.z ui_pixels + 1;
+    asm lda.z ui_pixels + 8;asm lsr a;asm lsr a;asm lsr a;asm sta.z ui_pixels + 8;
+    asm sec;asm lda.z ui_pixels + 7;asm sbc.z ui_pixels + 8;
+    asm asl a;asm asl a;asm asl a;asm asl a;asm ora.z ui_pixels + 1;asm sta.z ui_pixels + 1;
+    // Read the selected piece without borrowing the caller's old-square byte.
+    asm lda.z ui_selected;asm lsr a;asm tax;asm lda board,x;
+    asm ldy.z ui_selected;asm sty.z ui_pixels + 8;asm ldy #0;
+    asm lsr.z ui_pixels + 8;asm bcc @piece;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm @piece:;asm and #7;asm sta.z ui_pixels + 3;asm sty.z ui_pixels + 9;
+    // Only a bishop at o requires both joystick axes. Subsequent ray travel
+    // retains cardinal priority. Reject opposing-axis combinations as well.
+    asm cmp #4;asm bne @normal;asm lda.z ui_pixels + 1;asm bne @normal;
+    asm lda.z value;asm and #48;asm cmp #16;asm beq @bishop_down;
+    asm cmp #32;asm beq @bishop_up;asm rts;
+    asm @bishop_down:;asm lda #240;asm bne @bishop_vertical;
+    asm @bishop_up:;asm lda #16;
+    asm @bishop_vertical:;asm sta.z ui_pixels + 4;
+    asm lda.z value;asm and #192;asm cmp #64;asm beq @bishop_right;
+    asm cmp #128;asm beq @bishop_left;asm rts;
+    asm @bishop_right:;asm lda #1;asm bne @bishop_horizontal;
+    asm @bishop_left:;asm lda #15;
+    asm @bishop_horizontal:;asm ora.z ui_pixels + 4;asm sta.z ui_pixels + 4;asm jmp @project;
+    asm @normal:;
+    ui_nav_find();if (ui_pixels[5] == 255) { return; }
+    if (ui_pixels[3] == 5) { ui_nav_queen(); }
+    else { if (ui_pixels[3] == 2 || ui_pixels[3] == 4) { ui_nav_ray(); }else { ui_nav_small(); } }
+    asm @project:;
+    asm lda.z ui_pixels + 4;asm and #15;asm cmp #8;asm bcc @positive_x;asm ora #240;
+    asm @positive_x:;asm clc;asm adc.z ui_pixels + 6;asm cmp #8;asm bcs @offboard;asm sta.z ui_pixels + 8;
+    asm lda.z ui_pixels + 4;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm cmp #8;asm bcc @positive_y;asm ora #240;
+    asm @positive_y:;asm sta.z ui_pixels + 5;asm sec;asm lda.z ui_pixels + 7;asm sbc.z ui_pixels + 5;
+    asm cmp #8;asm bcs @offboard;asm asl a;asm asl a;asm asl a;asm ora.z ui_pixels + 8;
+    asm ldx.z flipped;asm beq @place;asm eor #63;
+    asm @place:;asm sta.z ui_cursor;asm rts;
+    asm @offboard:;
+    if (ui_pixels[3] == 3 && !ui_pixels[1] && !ui_pixels[9]) {
+        ui_pixels[9] := 1;ui_nav_alternate();asm jmp @project;
+    }
+}

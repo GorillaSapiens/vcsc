@@ -15,8 +15,9 @@ $frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadli
 $frame=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
 save("$out/frame.c26","// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$frame);
 run($^X,"$here/make_wait.pl","$lib/fonts/big_ascii.c26","$out/wait.c26");
+run($^X,"$here/make_navigation.pl","$out/navigation_tables.c26");
 my$s=load($source//"$here/chess.c26");
-$s=~s{include "(\w+\.c26)"}{my$n=$1;my$dir=$n=~/^(?:kernel|frame|wait)\.c26$/?$out:-f"$here/$n"?$here:undef;'include "'.(defined$dir?"$dir/":'').$n.'"'}ge;
+$s=~s{include "(\w+\.c26)"}{my$n=$1;my$dir=$n=~/^(?:kernel|frame|wait|navigation_tables)\.c26$/?$out:-f"$here/$n"?$here:undef;'include "'.(defined$dir?"$dir/":'').$n.'"'}ge;
 my$temp=tempdir('vcsc-chess-XXXXXX',DIR=>(-d'/tmp/opencode'?'/tmp/opencode':File::Spec->tmpdir),CLEANUP=>1);
 save("$temp/chess-source.c26",$s);
 sub compile{run($vcsc,'-I',$lib,'-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/chess.bin")}
