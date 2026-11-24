@@ -1,0 +1,266 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Non-recursive, sliced alpha-beta negamax. Levels 1..6 are genuine ply limits;
+// level 0 uses reservoir sampling over all legal moves. Each depth owns one
+// cartridge RAM bank (18..24), including board/history and its suspended frame.
+// Every slice restores bank 18's real board before raster/input can run.
+uint8_t ai_ply;
+alias ai_phase startup_phase
+alias ai_score offset
+alias ai_alpha operand
+alias ai_beta write_port
+// Frame: selected/cursor candidate, pending/promotion best move, hover flags
+// (1=legal move found, 2=king checked, 4=source ownership already filtered),
+// score/alpha/beta signed 16-bit values.
+// Phases: 0 enumerate, 1 descend, 2 check setup, 3 check scan, 4 evaluate,
+// 5 return/commit, 6 random reservoir, 7 child bounds, 8 make/cache child.
+// Rules buffers stay live across slices.
+inline void ai_map_node(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm sta $3e; }
+inline void ai_copy_board(void) {
+    // Four iterations, eight independent groups: bounded rollback, no pointer
+    // scratch or page-crossing cartridge write-port accesses.
+    asm ldx #3;asm @copy:;asm lda $1000,x;asm sta.zx board + 0,x;
+    asm lda $1004,x;asm sta.zx board + 4,x;
+    asm lda $1008,x;asm sta.zx board + 8,x;
+    asm lda $100c,x;asm sta.zx board + 12,x;
+    asm lda $1010,x;asm sta.zx board + 16,x;
+    asm lda $1014,x;asm sta.zx board + 20,x;
+    asm lda $1018,x;asm sta.zx board + 24,x;
+    asm lda $101c,x;asm sta.zx board + 28,x;
+    asm dex;asm bpl.same @copy;
+    asm lda $1020;asm sta.z ui_joy;asm lda $1021;asm sta.z ui_ep;
+}
+bank7 void ai_position_load(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm jmp ai_load; }
+bank7 void ai_restore(void) { asm lda #18;asm jmp ai_load; }
+bank7 void ai_load(void) { asm sta $3e;ai_copy_board();asm lda #4;asm sta $3f; }
+bank7 void ai_position_save(void) {
+    ai_map_node();asm ldx #3;
+    asm @save:;asm lda.zx board + 0,x;asm sta $1400,x;
+    asm lda.zx board + 4,x;asm sta $1404,x;
+    asm lda.zx board + 8,x;asm sta $1408,x;
+    asm lda.zx board + 12,x;asm sta $140c,x;
+    asm lda.zx board + 16,x;asm sta $1410,x;
+    asm lda.zx board + 20,x;asm sta $1414,x;
+    asm lda.zx board + 24,x;asm sta $1418,x;
+    asm lda.zx board + 28,x;asm sta $141c,x;
+    asm dex;asm bpl.same @save;
+    asm lda.z ui_joy;asm sta $1420;asm lda.z ui_ep;asm sta $1421;
+    // Child caching tails directly into rollback: do not pay another bank-call
+    // bridge during the tight make/cache slice. Root initialization stays put.
+    asm lda.z startup_phase;asm cmp #7;asm bne @saved_root;asm jmp ai_restore;
+    asm @saved_root:;
+    asm lda #4;asm sta $3f;
+}
+bank7 void ai_context_save(void) {
+    ai_map_node();
+    asm lda.z ui_selected;asm sta $1422;asm lda.z ui_cursor;asm sta $1423;
+    asm lda.z ui_pending;asm sta $1424;asm lda.z ui_promotion;asm sta $1425;
+    asm lda.z offset;asm sta $1426;asm lda.z offset + 1;asm sta $1427;
+    asm lda.z operand;asm sta $1428;asm lda.z operand + 1;asm sta $1429;
+    asm lda.z write_port;asm sta $142a;asm lda.z write_port + 1;asm sta $142b;
+    asm lda.z ui_hover;asm sta $142c;
+    asm lda #4;asm sta $3f;
+}
+bank7 void ai_context_load(void) {
+    ai_map_node();
+    asm lda $1022;asm sta.z ui_selected;asm lda $1023;asm sta.z ui_cursor;
+    asm lda $1024;asm sta.z ui_pending;asm lda $1025;asm sta.z ui_promotion;
+    asm lda $1026;asm sta.z offset;asm lda $1027;asm sta.z offset + 1;
+    asm lda $1028;asm sta.z operand;asm lda $1029;asm sta.z operand + 1;
+    asm lda $102a;asm sta.z write_port;asm lda $102b;asm sta.z write_port + 1;
+    asm lda $102c;asm sta.z ui_hover;
+    asm lda #4;asm sta $3f;
+}
+inline void ai_new_node(void) {
+    ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_hover := 0;ui_pending := 255;ui_promotion := 0;
+    // -30001, the sentinel below all real scores (mate is +/-30000).
+    asm lda #207;asm sta.z offset;asm lda #138;asm sta.z offset + 1;
+    ai_phase := 2;
+}
+bank4 void ui_search_begin(void) {
+    ai_ply := 0;ai_new_node();ui_glyph := 0;
+    asm lda #207;asm sta.z operand;asm lda #138;asm sta.z operand + 1;
+    asm lda #49;asm sta.z write_port;asm lda #117;asm sta.z write_port + 1;
+    ai_position_save();
+}
+// These nibble operations touch no suspended rules/evaluation buffers.
+bank5 void ai_get(void) {
+    asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
+    asm lda.z ui_square;asm and #1;asm beq @low;
+    asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;
+    asm @low:;asm lda.z ui_piece;asm and #15;asm sta.z ui_piece;
+}
+bank4 void ai_peek(void) {
+    asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
+    asm lda.z ui_square;asm and #1;asm beq @low;
+    asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;
+    asm @low:;asm lda.z ui_piece;asm and #15;asm sta.z ui_piece;
+}
+bank5 void ai_put(void) {
+    asm lda.z ui_square;asm lsr a;asm tax;asm lda.z ui_square;asm and #1;asm beq @even;
+    asm lda.z ui_piece;asm asl a;asm asl a;asm asl a;asm asl a;asm sta.z kind;
+    asm lda board,x;asm and #15;asm ora.z kind;asm sta board,x;asm rts;
+    asm @even:;asm lda board,x;asm and #240;asm ora.z ui_piece;asm sta board,x;
+}
+bank5 const uint8_t ai_rights_mask[8] := {254,255,255,255,252,255,255,253};
+inline void ai_rights(void) {
+    if (ui_square < 8) { ui_joy &= ai_rights_mask[ui_square]; }
+    if (ui_square >= 56) {
+        value := ai_rights_mask[ui_square & 7];value <<= 1;value <<= 1;value |= 3;ui_joy &= value;
+    }
+}
+bank5 void ai_make(void) {
+    ui_square := ui_selected;ai_get();ui_glyph := ui_piece;
+    ui_square := ui_cursor;ai_get();
+    // Register-only special-move geometry avoids promoted arithmetic temporaries
+    // and leaves enough VBLANK for child snapshot plus unconditional rollback.
+    asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @try_castle;
+    asm lda.z ui_piece;asm bne @place;asm lda.z ui_selected;asm eor.z ui_cursor;asm and #7;asm beq @place;
+    ui_square := ui_ep;ui_piece := 0;ai_put();asm jmp @place;
+    asm @try_castle:;asm cmp #6;asm bne @place;
+    asm sec;asm lda.z ui_cursor;asm sbc.z ui_selected;asm cmp #2;asm beq @castle;asm cmp #254;asm bne @place;
+    asm @castle:;asm lda.z ui_selected;asm and #56;asm sta.z ui_square;
+    asm lda.z ui_cursor;asm cmp.z ui_selected;asm bcc @castle_rook;
+    asm lda.z ui_square;asm ora #7;asm sta.z ui_square;
+    asm @castle_rook:;ui_piece := 0;ai_put();
+    asm clc;asm lda.z ui_selected;asm adc.z ui_cursor;asm lsr a;asm sta.z ui_square;
+    asm lda.z ui_glyph;asm and #8;asm ora #2;asm sta.z ui_piece;ai_put();
+    asm @place:;
+    ui_square := ui_cursor;ui_piece := ui_glyph;
+    asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @write_piece;
+    asm lda.z ui_cursor;asm cmp #8;asm bcc @promote;asm cmp #56;asm bcc @write_piece;
+    asm @promote:;asm lda.z ui_glyph;asm and #8;asm ora #5;asm sta.z ui_piece;
+    asm @write_piece:;
+    ai_put();ui_square := ui_selected;ui_piece := 0;ai_put();
+    ui_square := ui_selected;ai_rights();ui_square := ui_cursor;ai_rights();ui_ep := 255;
+    asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @made;
+    asm sec;asm lda.z ui_cursor;asm sbc.z ui_selected;asm cmp #16;asm beq @double;asm cmp #240;asm bne @made;
+    asm @double:;ui_ep := ui_cursor;asm @made:;
+}
+inline void ai_rules(void) {
+    // Rules ownership follows this node, never the real game's turn. Restore
+    // the real side even when the validator yields halfway through an attack ray.
+    asm lda.z ai_ply;asm and #1;asm eor.z ui_game;asm sta.z ui_game;
+    ui_rules_step();
+    asm lda.z ai_ply;asm and #1;asm eor.z ui_game;asm sta.z ui_game;
+}
+inline void ai_source_filter(void) {
+    ui_square := ui_selected;ai_peek();
+    asm lda.z ui_piece;asm and #7;asm beq @skip_source;
+    asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm asl a;asm asl a;asm asl a;
+    asm eor.z ui_piece;asm and #8;asm bne @source_ready;
+    asm @skip_source:;asm lda #63;asm sta.z ui_cursor;asm lda #70;asm sta.z ui_valid;
+    asm @source_ready:;ui_hover |= 4;
+}
+inline void ai_next(void) {
+    ui_valid := 0;ui_cursor++;if (ui_cursor == 64) { ui_cursor := 0;ui_selected++;ui_hover &= 251; }
+}
+// Signed 16-bit comparisons, register-only: ui_colors[0..1] is the returned
+// child value, offset the best, operand alpha, write_port beta.
+bank4 void ai_update(void) {
+    asm lda.z ui_colors + 1;asm eor #128;asm sta.z value;
+    asm lda.z offset + 1;asm eor #128;asm cmp.z value;asm bcc @better;asm bne @alpha;
+    asm lda.z offset;asm cmp.z ui_colors;asm bcs @alpha;
+    asm @better:;asm lda.z ui_colors;asm sta.z offset;asm lda.z ui_colors + 1;asm sta.z offset + 1;
+    ui_pending := ui_selected;ui_promotion := ui_cursor;
+    asm @alpha:;asm lda.z operand + 1;asm eor #128;asm cmp.z value;asm bcc @raise;asm bne @bound;
+    asm lda.z operand;asm cmp.z ui_colors;asm bcs @bound;
+    asm @raise:;asm lda.z ui_colors;asm sta.z operand;asm lda.z ui_colors + 1;asm sta.z operand + 1;
+    asm @bound:;asm lda.z write_port + 1;asm eor #128;asm sta.z value;
+    asm lda.z operand + 1;asm eor #128;asm cmp.z value;asm bcc @advance;asm bne @cut;
+    asm lda.z operand;asm cmp.z write_port;asm bcc @advance;
+    asm @cut:;ai_phase := 5;return;
+    asm @advance:;ai_next();ai_phase := 0;
+}
+bank4 void ui_search_step(void) {
+    ui_flash++;if (ui_flash == 160) { ui_flash := 0; }
+    if (INTIM < 40 || (INTIM & 128)) { return; }
+    if (ai_phase == 7) {
+        // Set child bounds in their own slice, after the board copy is safe.
+        asm lda.z operand;asm sta.z ui_colors;asm lda.z operand + 1;asm sta.z ui_colors + 1;
+        asm sec;asm lda #0;asm sbc.z write_port;asm sta.z operand;
+        asm lda #0;asm sbc.z write_port + 1;asm sta.z operand + 1;
+        asm sec;asm lda #0;asm sbc.z ui_colors;asm sta.z write_port;
+        asm lda #0;asm sbc.z ui_colors + 1;asm sta.z write_port + 1;
+        ai_new_node();return;
+    }
+    if (ai_phase == 5) {
+        if (!ai_ply) {
+            if (ui_pending == 255) { ai_phase := 0;ui_no_moves();return; }
+            ui_selected := ui_pending;ui_cursor := ui_promotion;ui_promotion := 0;ui_valid := 0xc6;
+            ui_square := ui_selected;ai_peek();
+            if ((ui_piece & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) { ui_promotion := 5; }
+            ui_dirty := ui_repeat;ui_dirty_next := 255;ui_repeat := ui_selected;
+            ui_game ^= 12;ui_pending := 1;ai_phase := 0;return;
+        }
+        // Negate child score before restoring the parent's register frame.
+        asm sec;asm lda #0;asm sbc.z offset;asm sta.z ui_colors;
+        asm lda #0;asm sbc.z offset + 1;asm sta.z ui_colors + 1;
+        ai_ply--;ai_context_load();ai_update();return;
+    }
+    if (ai_ply) { ai_position_load(); }
+    if (ai_phase == 1) {
+        ai_context_save();ai_phase := 8;asm jmp @done;
+    }
+    if (ai_phase == 8) {
+        ai_make();ai_ply++;ai_phase := 7;ai_position_save();return;
+    }
+    if (ai_phase == 2) {
+        ui_pixels[0] := 14;ui_pixels[4] := 63;
+        asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm beq @white_king;
+        ui_pixels[0] := 6;ui_pixels[4] := 0;
+        asm @white_king:;ui_colors[4] := 2;ui_colors[5] := 0;ui_valid := 2;ai_phase := 3;
+    }
+    if (ai_phase == 3) {
+        ai_rules();if (ui_valid >= 64) { ui_hover := 0;if (ui_valid == 0x46) { ui_hover := 2; }ui_valid := 0;ai_phase := 0; }
+        asm jmp @done;
+    }
+    if (ai_phase == 4) { ai_evaluate();asm jmp @done; }
+    if (ai_phase == 6) { ai_random_choice();asm jmp @done; }
+    while (1) {
+        if (INTIM < 32 || (INTIM & 128)) { asm jmp @done; }
+        if (ui_selected == 64) {
+            if (!(ui_hover & 1)) {
+                ai_score := 0;
+                if (ui_hover & 2) {
+                    // -30000 + ply: prefer quicker mates and delay defeat.
+                    asm clc;asm lda.z ai_ply;asm adc #208;asm sta.z offset;
+                    asm lda #138;asm adc #0;asm sta.z offset + 1;
+                }
+            }
+            ai_phase := 5;asm jmp @done;
+        }
+        if (!ui_cursor && !ui_valid && !(ui_hover & 4)) { ai_source_filter(); }
+        ai_rules();if (ui_valid < 64) { asm jmp @done; }
+        if (ui_valid == 0xc6) {
+            ui_hover |= 1;
+            if (!ui_level) { ui_valid := 0;ai_phase := 6;asm jmp @done; }
+            if (ai_ply == ui_level) { ai_score := 0;ui_pixels[0] := 0;ui_pixels[1] := 0;ai_phase := 4;asm jmp @done; }
+            ai_phase := 1;asm jmp @done;
+        }
+        ai_next();
+    }
+    asm @done:;ai_restore();
+}
+// A maximal nonzero 8-bit LFSR supplies values 1..255. Reject the incomplete
+// remainder before reservoir selection, avoiding modulo bias. Input/frame
+// timing stirs the same generator while the player is in control.
+bank4 void ui_random(void) {
+    asm lda.z ui_rng;asm lsr a;asm bcc @no_tap;asm eor #184;asm @no_tap:;asm sta.z ui_rng;
+}
+bank4 void ai_random_choice(void) {
+    // Count a candidate once, even when rejection sampling yields a frame.
+    if (!ui_valid) { ui_glyph++;ui_valid := 1; }
+    value := 255;ai_remainder();cell := 255;cell -= value;
+    ui_random();if (ui_rng > cell) { return; }
+    value := ui_rng;ai_remainder();
+    if (!value) { ui_pending := ui_selected;ui_promotion := ui_cursor; }
+    ai_next();ai_phase := 0;
+}
+bank4 void ai_remainder(void) {
+    // Eight bounded binary division steps, including a ninth carry bit.
+    asm lda #0;asm ldx #8;
+    asm @divide:;asm asl.z value;asm rol a;asm bcs @subtract;
+    asm cmp.z ui_glyph;asm bcc @bit_done;
+    asm @subtract:;asm sec;asm sbc.z ui_glyph;
+    asm @bit_done:;asm dex;asm bne.same @divide;asm sta.z value;
+}

@@ -59,7 +59,7 @@ int main(int argc,char**argv){
         }
     };
     auto pending=[&](){return state("ui_dirty")!=255||(state("ui_ep")>=64&&state("ui_ep")!=255)||(state("ui_pending")==1&&state("ui_selected")!=255&&state("ui_valid")==0xc6);};
-    auto settle=[&](){for(unsigned i=0;i<100&&pending();++i)frames(1);Machine::check(!pending(),"bounded live patch queue, including special moves");};
+    auto settle=[&](){for(unsigned i=0;i<160&&pending();++i)frames(1);if(pending())std::fprintf(stderr,"patch timeout frame%u game%u dirty%u next%u phase%u valid%u selected%u cursor%u ep%u pending%u rank%u\n",m.frames,state("ui_game"),state("ui_dirty"),state("ui_dirty_next"),state("startup_phase"),state("ui_valid"),state("ui_selected"),state("ui_cursor"),state("ui_ep"),state("ui_pending"),state("rank"));Machine::check(!pending(),"bounded live patch queue, including special moves");};
     auto direction=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
     auto go=[&](unsigned square){
@@ -144,19 +144,19 @@ int main(int argc,char**argv){
         if(state("flipped")!=view)flip(view!=0);
         // Include an active selection, and hold Fire through the reset.
         go(view?8:40);fire();m.fire_button=0;m.console_switches&=254;frames(50);settle();
-        Machine::check((state("ui_reset")&3)==3,"held RESET toggles setup only once");
+        Machine::check((state("ui_reset")&3)==1,"held RESET restores opening only once");
         Machine::check(state("flipped")==view&&state("ui_selected")==255&&state("ui_last")==255&&state("ui_last_to")==255&&state("ui_ep")==255&&state("ui_pending")==0&&state("ui_sound")==0,"RESET clears controller and move history while preserving view");
-        Machine::check(!(state("ui_joy")&15)&&state("ui_cursor")==unsigned(view?52:12),"promotion setup has no castling rights and starts on owned pawn");
-        for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==unsigned(at==6?9:at==26?1:at==1?48:at==29?176:0),"RESET promotion setup has White e7, Black e2 and opposing knights on d8/d1");
+        Machine::check((state("ui_joy")&15)==15&&state("ui_cursor")==27,"RESET restores castling rights and startup cursor");
+        const unsigned opening[]={0x32,0x54,0x46,0x23,0x11,0x11,0x11,0x11,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x99,0x99,0x99,0x99,0xba,0xdc,0xce,0xab};
+        for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==opening[at],"RESET always restores complete opening board");
         verify();m.fire_button=255;m.console_switches|=1;frames(2);
-        flip(!view);flip(view!=0);Machine::check(state("ui_reset")==2,"view changes preserve setup mode");
+        flip(!view);flip(view!=0);Machine::check(state("ui_reset")==0,"view changes do not enable a promotion sandbox");
         m.console_switches&=254;frames(50);settle();verify();
         Machine::check(state("ui_reset")==1&&(state("ui_joy")&15)==15,"next RESET restores standard setup and castling rights");
-        const unsigned opening[]={0x32,0x54,0x46,0x23,0x11,0x11,0x11,0x11,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x99,0x99,0x99,0x99,0xba,0xdc,0xce,0xab};
         for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==opening[at],"second RESET restores complete opening board");
         m.console_switches|=1;frames(2);
     }
-    std::puts("RESET: both views, held-switch debounce, exact promotion/opening boards, held Fire, cleared selection/history and flip preservation: ok");
+    std::puts("RESET: both views, held-switch debounce, opening-only boards, held Fire, cleared selection/history and flip preservation: ok");
     auto fixture=[&](const RulesBoard& b,bool black,unsigned rights=15,unsigned ep=255){
         settle();for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
         state("ui_last")=state("ui_last_to")=state("ui_selected")=255;state("ui_cursor")=27;

@@ -102,7 +102,7 @@ bank7 void startup_work(void) {
         return;
     }
     if (startup_phase == 2) { slot := offset;ui_flip_build();startup_phase := 3;return; }
-    ui_store();rank--;offset++;startup_phase := 2;
+    ui_color_prepare();ui_store();rank--;offset++;startup_phase := 2;
     if (offset == 9) {
         rank += 2;offset := 0;startup_phase := 0;
         if (rank == 18) { ui_repeat := 16; }
@@ -157,6 +157,7 @@ bank3 void ui_prepare_group(void) {
     ui_build_rows();startup_phase++;
 }
 bank6 void ui_pump(void) {
+    if (ui_notice) { return; }
     // A sliced computer search may have just used most of this VBLANK. Defer
     // even the first glyph-building step until the next adequate work window.
     if (INTIM < 30 || (INTIM & 128)) { return; }
@@ -172,12 +173,13 @@ bank6 void ui_pump(void) {
         return;
     }
     if (startup_phase < 14) { ui_prepare_group();return; }
-    ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
+    ui_color_prepare();ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
     if (ui_dirty == 255 && !(ui_game & 28)) { ui_repeat := 2; }
 }
 inline void ir_square_color(void) {
     kind := 0;if (ui_piece & 8) { kind := 14; }
     if (rank >= 16 || slot == 8) { kind := 0xd4;return; }
+    if (ui_notice && rank == 6 && slot >= 1 && slot <= 6) { kind := 0x8e;return; }
     if (ui_last != 255 && ui_square == ui_last_to) {
         kind := 0x80;if (ui_last & 64) { kind := 0x8e; }
     }
@@ -194,15 +196,17 @@ inline void ir_square_color(void) {
         if (ui_selected == 255 && !(ui_piece & 7)) { kind := 0x22; }
     }
 }
-bank7 void ui_store(void) {
+bank5 void ui_color_prepare(void) {
     if (!refreshing) {
         rank := ui_square;if (flipped) { rank := 63 - rank; }rank &= 56;rank >>= 2;
     }
+    ir_square_color();
+}
+bank7 void ui_store(void) {
     ir_store();rank++;
     asm lda #6;asm sta $3f;
 }
 inline void ir_store(void) {
-    ir_square_color();
     asm ldx.z slot;asm lda ir_glyph,x;asm sta.z ui_colors + 2;
     asm lda ir_color,x;asm sta.z ui_colors + 3;
     asm ldx.z rank;asm lda ir_banks,x;asm sta.z ui_colors;asm sta $3e;
@@ -239,6 +243,11 @@ bank0 void ui_flip_build(void) {
             asm lda #<ui_fallen_king;asm sta.z operand;asm lda #>ui_fallen_king;asm sta.z operand + 1;
             asm ldy #0;
         }
+        if (ui_notice && rank == 6 && slot >= 1 && slot <= 6) {
+            asm lda #<ui_level_font;asm sta.z operand;asm lda #>ui_level_font;asm sta.z operand + 1;
+            asm ldx.z slot;asm dex;asm lda ui_level_base,x;asm tay;asm cpx #5;asm bne @level_art;
+            asm ldx.z ui_level;asm lda ui_level_digits,x;asm tay;asm @level_art:;
+        }
     } else {
         ui_piece := 0;
         if (rank == 16) {
@@ -268,7 +277,7 @@ bank0 void ui_flip_build(void) {
 }
 bank5 void ui_flip_work(void) {
     while (rank < 18 && INTIM > 40 && INTIM < 128) {
-        slot := offset;ui_flip_build();ui_store();rank--;offset++;
+        slot := offset;ui_flip_build();ui_color_prepare();ui_store();rank--;offset++;
         if (offset == 9) { rank += 2;offset := 0; }
     }
     if (rank == 18) { startup_phase := 0;ui_dirty := ui_cursor;ui_dirty_next := ui_selected; }
@@ -276,12 +285,10 @@ bank5 void ui_flip_work(void) {
 
 bank4 void prepare_board(void) {
     COLUBK := 0xf8;COLUPF := 0xd4;CTRLPF := 0x31;
-    if (ui_game & 4) {
-        // Register-only lookup: all RIOT bytes are already assigned, and the
-        // rules engine may still own the shared row/color scratch buffers.
-        asm lda.z ui_flash;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
-        asm tax;asm lda ui_thinking_colors,x;asm sta.z COLUBK;
-    }
+    asm lda.z ui_game;asm and #4;asm beq @band_idle;
+    asm lda.z ui_flash;asm cmp #16;asm bcs @band_idle;
+    asm lda #250;asm bne @band_initial;
+    asm @band_idle:;asm lda #248;asm @band_initial:;asm sta.z requested_view;
     PF0 := 0;PF1 := 0;PF2 := 0;NUSIZ0 := 4;NUSIZ1 := 4;REFP0 := 0;REFP1 := 0;
     VDELP0 := 0;VDELP1 := 0;VDELBL := 0;ENAM0 := 0;ENAM1 := 0;ENABL := 0;GRP0 := 0;GRP1 := 0;
     HMCLR := $A;HMP0 := 0x10;HMP1 := 0;
@@ -292,9 +299,8 @@ bank4 void prepare_board(void) {
     asm bit.z $40;asm sta.z RESP0;asm bit.z $40;asm nop;asm bit.z $40;asm sta.z RESP1;
     rank := 0;next_rank := 0x3c;
 }
-// Keep the beige hue; advance one luminance every 16 thinking frames.
-// Index zero is also the normal, non-thinking background color.
-bank4 const uint8_t ui_thinking_colors[6] := {0xf8,0xfa,0xf0,0xf2,0xf4,0xf6};
+// poll_view consumes requested_view before drawing and resamples it next frame.
+// Reuse that byte for the next rank's BK, never suspended search/rules scratch.
 bank7 void draw_board(void) {
     asm .callstackextra 2;
         asm lda #16;asm sta $3e;
@@ -305,9 +311,20 @@ bank7 void draw_board(void) {
 
         // First trailing blank line: retain this rank's checkerboard.
     asm ir_lead_blank:;
+    // Six cycles at the start of horizontal blank: no mid-line BK seam.
+    asm lda.z requested_view;asm sta.z COLUBK;
     asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;
     asm ldx.z rank;asm lda ir_draw_edge,x;
-    asm .repeat 23;asm nop;asm .endrepeat;asm bit.z $40;
+    // Exactly 43 cycles replace 49 cycles of padding, paying for the BK write.
+    // Both thinking outcomes and the idle path take 35 cycles to cache the
+    // NEXT rank's color; preserve the edge value in Y until its timed PF0 write.
+    asm tay;asm lda.z ui_game;asm and #4;asm beq.same @band_next_idle;
+    asm lda.z ui_flash;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm sec;asm sbc.z rank;asm cmp #1;asm bne.same @band_next_dark;
+    asm lda #250;asm bne.same @band_next_ready;
+    asm @band_next_idle:;asm .repeat 8;asm nop;asm .endrepeat;asm bit.z $40;asm lda #248;asm bne.same @band_next_ready;
+    asm @band_next_dark:;asm lda #248;asm nop;
+    asm @band_next_ready:;asm sta.z requested_view;asm tya;asm nop;asm nop;
     asm sta.z PF0;asm bit.z $40;asm jmp $1001;
     // Second trailing blank line: late writes preserve the old rank,
     // while preparing the next rank to start directly with graphics.
@@ -323,6 +340,7 @@ bank7 void draw_board(void) {
 asm ir_done:;asm .export ir_done;
     asm lda #0;asm sta.z GRP0;asm sta.z GRP1;asm sta.z GRP0;
     asm sta.z PF0;asm sta.z PF1;asm sta.z PF2;asm sta HMCLR;
+    asm lda #248;asm sta.z COLUBK;
     asm .repeat 2;asm sta WSYNC;asm .endrepeat;
 }
 bank7 const uint8_t ir_draw_banks[9] := {16,17,0,2,4,6,8,10,12};
@@ -330,9 +348,12 @@ bank7 const uint8_t ir_draw_pf1[9] := {3,60,3,60,3,60,3,60,0};
 bank7 const uint8_t ir_draw_pf2[9] := {195,60,195,60,195,60,195,60,0};
 bank7 const uint8_t ir_draw_ball[9] := {2,0,2,0,2,0,2,0,0};
 bank7 const uint8_t ir_draw_edge[9] := {192,0,192,0,192,0,192,0,0};
-bank7 void main(void) {
-    VBLANK := 2;ui_reset := 0;ui_initialize();initialize_board();read_view();flipped := requested_view;
+bank0 void ui_boot(void) {
+    VBLANK := 2;ui_reset := 0;ui_level := 1;ui_rng := 165;ui_initialize();initialize_board();read_view();flipped := requested_view;
     refreshing := 2;rank := 0;offset := 0;startup_phase := 0;
+}
+bank7 void main(void) {
+    ui_boot();
     while (rank < 18) {
         vcs_ntsc_vsync();vcs_ntsc_begin_vblank();prepare_splash();startup_work();vcs_ntsc_end_vblank();draw_splash();
         vcs_ntsc_begin_overscan();startup_work();
@@ -345,8 +366,14 @@ bank7 void main(void) {
         if (rank < 18) {
             prepare_refresh();ui_flip_work();vcs_ntsc_end_vblank();draw_refresh();vcs_ntsc_begin_overscan();
         } else {
-            ui_computer();if (!(ui_game & 4)) { ui_pump(); }prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;vcs_ntsc_begin_overscan();
+            // Dispatch at the top level so the search does not add a nested
+            // bank-call frame to the already stack-bounded rules validator.
+            asm lda.z ui_game;asm and #68;asm cmp #4;asm bne @computer_tick;
+            asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @computer_tick;
+            ui_search_step();asm jmp @computer_done;
+            asm @computer_tick:;ui_computer();asm @computer_done:;
+            if (!(ui_game & 4)) { ui_pump(); }prepare_board();vcs_ntsc_end_vblank();draw_board();rank := 18;vcs_ntsc_begin_overscan();
         }
-        ui_audio();if (refreshing) { ui_flip_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();
+        ui_audio();poll_level();if (refreshing) { ui_flip_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();
     }
 }

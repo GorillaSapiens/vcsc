@@ -314,6 +314,9 @@ bank0 bank5 const uint8_t ui_art_base[8] := {0,9,18,27,36,45,54,63};
 include "ui.c26"
 
 include "rules.c26"
+include "search.c26"
+include "evaluate.c26"
+include "levels.c26"
 include "computer.c26"
 
 uint8_t flipped;
@@ -492,15 +495,7 @@ bank0 void poll_view(void) {
 bank0 void poll_reset(void) {
     if (SWCHB & 1) { ui_reset &= 254;return; }
     if (ui_reset & 1) { return; }
-    ui_reset ^= 2;ui_reset |= 1;
-    ui_initialize();
-    if (ui_reset & 2) {
-        cell := 0;while (cell < 32) { board[cell] := 0;cell++; }
-        board[6] := 9;board[26] := 1;
-        board[1] := 48;board[29] := 176;
-        ui_cursor := 12;if (flipped) { ui_cursor := 52; }
-        ui_joy &= 240;
-    } else { initialize_board(); }
+    ui_reset := 1;ui_initialize();initialize_board();
     // Do not turn an already-held Fire button into a new selection edge.
     if (!(INPT4 & 128)) { ui_fire := 1; }
     refreshing := 1;rank := 0;offset := 0;startup_phase := 0;

@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 600
+# timeout: 1200
 # expectstdout: vcs_chess_computer ok
 # expectexit: 0
 use strict;use warnings;use Cwd qw(abs_path);use File::Path qw(make_path);
@@ -9,10 +9,13 @@ my($repo,$out)=@ARGV;$repo=abs_path($repo);make_path($out);$out=abs_path($out);
 sub run{open my$f,'-|',@_ or die$!;local$/;my$s=<$f>//'';close$f or die"@_ failed\n$s";return$s}
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
  '-I',"$repo/simulator/mos6502","$repo/test/chess/game_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu");
+run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+ '-I',"$repo/simulator/mos6502","$repo/test/chess/flip_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/flip-cpu");
 for my$view(0,1){
  my$dir="$out/view-$view";
  run($^X,"$repo/examples/06_games/chess/build.pl",$dir);
- my$cpu=run("$out/cpu","$dir/chess.bin","$dir/chess.map",$view);$cpu=~/computer CPU: .*: ok/ or die$cpu;
+  my$cpu=run("$out/cpu","$dir/chess.bin","$dir/chess.map",$view);$cpu=~/computer CPU: .*independent rated minimax.*exact frame-boundary rollback.*reply-scan interruptions.*: ok/ or die$cpu;
+  if(!$view){run("$out/flip-cpu","$dir/chess.bin","$dir/chess.map")=~/production carry\/flip: .*: ok/ or die'carry/flip regression';}
  local$ENV{TEST_GAME}=1;local$ENV{FLIPPED}=$view;
  my$native=run($^X,"$repo/test/chess/check_ui.pl",$repo,$dir);$native=~/[1-9][0-9]{3,} stable 262-line frames/ or die$native;
 }

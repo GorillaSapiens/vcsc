@@ -34,15 +34,17 @@ open my$o,'>:raw',$raw or die$!;print$o $data;close$o;
 sleep 60;
 PERL
 chmod 0755,"$tmp/emulator"or die$!;
-for my$kind(qw(good bad exited collision)) {
+for my$kind(qw(good good-bounds bad exited collision)) {
    my$d="$tmp/$kind";make_path($d);
    local$ENV{FAKE_INPUT}="$tmp/".($kind eq'bad'?'bad':'good').'.raw';
-   local$ENV{FAKE_PID}="$tmp/pid_$kind";local$ENV{FAKE_EXIT}=$kind eq'exited';
+    local$ENV{FAKE_PID}="$tmp/pid_$kind";local$ENV{FAKE_EXIT}=$kind eq'exited';
+    local$ENV{VCSC_RAWSTREAM_TIMEOUT}=$kind eq'good-bounds'?180:60;
+    local$ENV{VCSC_RAWSTREAM_MAX_BYTES}=$kind eq'good-bounds'?2147483648:536870912;
    save("$d/frame_00000200.png",'do not overwrite')if$kind eq'collision';
    my($s,$out)=run(vcsc_stella_capture_launcher($repo,"$tmp/emulator"),
       '--capture-frames','200','--capture-dir',$d);
    my$pid=slurp("$tmp/pid_$kind");!kill(0,$pid)or die"emulator leaked for $kind";
-   if($kind eq'good') {
+    if($kind=~/^good/) {
       $s==0&&-s"$d/frame_00000200.png"or die"good capture failed: $out";
       !glob("$d/rawstream-*/*.raw")or die'success recording leaked';
    }else {
@@ -54,5 +56,13 @@ for my$kind(qw(good bad exited collision)) {
       $@=~/RawStream capture failed/ or die'waiter hid diagnostic';
       slurp("$d/frame_00000200.png")eq'do not overwrite' or die'collision overwrote file'if$kind eq'collision';
    }
+}
+for my$case(['timeout','VCSC_RAWSTREAM_TIMEOUT',181],['bytes','VCSC_RAWSTREAM_MAX_BYTES',2147483649],['invalid','VCSC_RAWSTREAM_TIMEOUT','forever']) {
+    my($name,$key,$value)=@$case;local$ENV{$key}=$value;
+    local$ENV{FAKE_PID}="$tmp/pid_$name";
+    my($s,$out)=run(vcsc_stella_capture_launcher($repo,"$tmp/emulator"),
+       '--capture-frames','200','--capture-dir',"$tmp/$name");
+    $s&&$out=~/invalid bounded RawStream/ or die"unbounded capture override accepted: $out";
+    !-e"$tmp/pid_$name" or die'invalid bounds launched emulator';
 }
 print "stella_rawstream_capture_contract ok\n";

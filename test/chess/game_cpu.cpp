@@ -5,6 +5,7 @@
 #include <regex>
 #include <string>
 #include "rules_oracle.hpp"
+#include "search_oracle.hpp"
 int main(int argc,char**argv){
     if(argc!=4)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
@@ -29,12 +30,27 @@ int main(int argc,char**argv){
                     Machine::check(audio_control==4&&audio_volume==unsigned((pos&15)==15?0:(pos&8)?4:6),"terminal note envelope and inter-note silence");
                     if(mate)++mate_music;else ++draw_music;
                 }
-                if(w.first==9&&(state("ui_game")&4)){Machine::check((w.second&0xf1)==0xf0,"thinking changes only beige BK luminance");++thinking_writes;}
+                 if(w.first==9&&(state("ui_game")&4)){Machine::check(w.second==0xf8||w.second==0xfa,"thinking uses only normal and lighter beige BK");++thinking_writes;}
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
                 if(w.first==1)m.drawing=!(w.second&2)&&!state("refreshing");
-                if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
-                    if(last&&m.frames>700&&!state("refreshing")&&state("rank")==18){if(m.clock-last!=264*76)std::fprintf(stderr,"frame %u period %llu game %u dirty %u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_game"),state("ui_dirty"));Machine::check(m.clock-last==264*76,"stable CPU frame through computer work");++periods;}
+                 if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
+                    if((state("ui_game")&68)==4&&(state("ui_game")&1)!=state("flipped")){
+                        for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==m.ram[18][at],"every thinking frame restores the exact physical root board");
+                        Machine::check(state("ui_ep")==m.ram[18][33]&&state("ui_joy")==m.ram[18][32],"speculative history never leaks across a frame");
+                        for(unsigned depth=1;depth<=state("ai_ply");++depth){
+                            Machine::check(depth<=6,"bounded six-ply cartridge stack");
+                            const auto& parent=m.ram[17+depth];const auto& cached=m.ram[18+depth];
+                            RulesBoard root{};for(unsigned at=0;at<64;++at)root[at]=uint8_t((parent[at/2]>>(4*(at&1)))&15);
+                            const SearchMove move{parent[34],parent[35]};
+                            const bool black=bool(state("ui_game")&1)!=bool((depth-1)&1);
+                            Machine::check(rules_legal(root,move.first,move.second,black,parent[32]&15,parent[33]),"every searched tree edge is independently legal");
+                            const auto child=search_apply(root,move,parent[33]);
+                            for(unsigned at=0;at<32;++at)Machine::check(cached[at]==unsigned(child[2*at]|(child[2*at+1]<<4)),"cached node matches independent move application, including special moves");
+                            Machine::check((cached[32]&15)==search_rights(parent[32]&15,move)&&cached[33]==search_ep(root,move),"tree node uses independently predicted castling rights and en-passant history");
+                        }
+                    }
+                    if(last&&m.frames>700&&!state("refreshing")&&state("rank")==18){if(m.clock-last!=264*76)std::fprintf(stderr,"frame %u period %llu game %u dirty %u phase%u root%u/%u candidate%u/%u valid%u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_game"),state("ui_dirty"),state("startup_phase"),state("ui_pending"),state("ui_promotion"),state("ui_selected"),state("ui_cursor"),state("ui_valid"));Machine::check(m.clock-last==264*76,"stable CPU frame through computer work");++periods;}
                     last=m.clock;++m.frames;
                 }m.sync=next;}
             }
@@ -42,7 +58,7 @@ int main(int argc,char**argv){
     };
     auto board=[&](){RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.riot[at/2]>>(4*(at&1)))&15);return b;};
     auto settled=[&](){return !state("refreshing")&&state("ui_dirty")==255&&!(state("ui_game")&28)&&(state("ui_ep")==255||state("ui_ep")<64)&&((state("ui_reset")&2)||(state("ui_game")&2)||(state("ui_game")&1)!=state("flipped")||(state("ui_game")&32));};
-    auto wait=[&](){for(unsigned n=0;n<5000&&!settled();++n)frames(1);Machine::check(settled(),"bounded computer search/commit/redraw");};
+    auto wait=[&](){for(unsigned n=0;n<50000&&!settled();++n)frames(1);Machine::check(settled(),"bounded computer search/commit/redraw");};
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);wait();};
     auto go=[&](unsigned to){while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?(view?32:16):(view?16:32));while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?(view?128:64):(view?64:128));};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);wait();};
@@ -55,8 +71,14 @@ int main(int argc,char**argv){
         return b;
     };
     frames(1000);wait();Machine::check(!(state("ui_game")&128),"unmodified production turn mode");
+    std::printf("Initial turn ready: view %u, frame %u\n",unsigned(view),m.frames);
     Machine::check((state("ui_game")&1)==unsigned(view),"White starts and computer White opens for Black player");
-    if(view)Machine::check(state("ui_last")==112&&state("ui_last_to")==32,"computer White opens with first legal pawn double step");
+    if(view){
+        RulesBoard opening{};const unsigned back[]={2,3,4,5,6,4,3,2};
+        for(unsigned file=0;file<8;++file){opening[file]=uint8_t(back[file]);opening[8+file]=1;opening[48+file]=9;opening[56+file]=uint8_t(back[file]|8);}
+        const auto move=search_best(opening,false,15,255);
+        Machine::check((state("ui_last")&63)==move.first&&state("ui_last_to")==move.second,"computer White opens with independently rated move");
+    }
     go(view?60:4);fire();Machine::check(state("ui_selected")==255&&(state("ui_game")&1)==unsigned(view),"opponent piece cannot be selected on human turn");
     // Three full human/computer turns, independently predicting each reply.
     for(unsigned turn=0;turn<3;++turn){
@@ -69,10 +91,11 @@ int main(int argc,char**argv){
         const unsigned ep=state("ui_ep");b=expected(b,move,ep);
         unsigned next_ep=255;if((before[move.first]&7)==1&&std::abs(int(move.second)-int(move.first))==16)next_ep=move.second;
         // Rights are consumed on real commit; the opening sequence avoids castling.
-        auto reply=first(b,!view,state("ui_joy")&15,next_ep);auto result=expected(b,reply,next_ep);
+        auto reply=search_best(b,!view,state("ui_joy")&15,next_ep);auto result=expected(b,reply,next_ep);
         m.fire_button=0;frames(1);m.fire_button=255;
         bool saw_computer=false;
-        for(unsigned n=0;n<5000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
+        for(unsigned n=0;n<50000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
+        if(board()!=result)std::fprintf(stderr,"turn %u expected %u -> %u actual %u -> %u ply%u candidate%u/%u valid%u phase%u frames%u\n",turn,reply.first,reply.second,state("ui_last")&63,state("ui_last_to"),state("ai_ply"),state("ui_selected"),state("ui_cursor"),state("ui_valid"),state("startup_phase"),m.frames);
         Machine::check(saw_computer&&settled()&&board()==result,"alternating human/computer moves match independent legal oracle");
         Machine::check(state("ui_cursor")==reply.first,"cursor relocates to computer move's source square");
     }
@@ -105,9 +128,9 @@ int main(int argc,char**argv){
         state("refreshing")=1;state("rank")=state("startup_phase")=state("offset")=0;m.riot.at(sy.at("offset")-127)=0;
         frames(30);wait();fire();Machine::check(state("ui_selected")==from,"production human special-move selection");go(to);
         Machine::check(state("ui_valid")==0xc6,"production human castle/en-passant destination is legal");
-        auto after_human=expected(b,{from,to},ep);auto reply=first(after_human,!view,rights,255);auto result=expected(after_human,reply,255);
+        auto after_human=expected(b,{from,to},ep);auto reply=search_best(after_human,!view,rights,255);auto result=expected(after_human,reply,255);
         m.fire_button=0;frames(1);m.fire_button=255;bool saw_computer=false;
-        for(unsigned n=0;n<5000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
+        for(unsigned n=0;n<50000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
         Machine::check(saw_computer&&settled()&&board()==result,"human castle/en-passant completes redraws and hands turn to computer");
         Machine::check(state("ui_cursor")==reply.first&&state("ui_selected")==255,"special move leaves usable cursor on computer reply's source");
         if(mode<2){extra_square(rook,0);extra_square(landing,color|2);}else{extra_square(victim,0);}
@@ -127,36 +150,52 @@ int main(int argc,char**argv){
         Machine::check((state("ui_game")&66)==66&&state("ui_promotion")==king&&board()==expected(b,{from,to},255),"real mating move reaches visible terminal result without computer reply");
     }
     // Force isolated production positions, then let the actual computer search.
-    auto fixture=[&](RulesBoard b,bool black,unsigned ep=255,unsigned interrupt=0,bool human=false){
+    auto fixture=[&](RulesBoard b,bool black,unsigned ep=255,unsigned interrupt=0,bool human=false,unsigned level=1){
         const unsigned music_begin=mate_music+draw_music;
         wait();for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
         state("ui_cursor")=27;state("ui_selected")=state("ui_last")=state("ui_last_to")=255;
         state("ui_ep")=uint8_t(ep);state("ui_joy")=255;state("ui_pending")=state("ui_promotion")=state("ui_reset")=0;
         state("ui_game")=uint8_t(black);state("ui_hover")=255;state("ui_valid")=0;
+        state("ui_level")=uint8_t(level);state("ui_notice")=0;
         const bool facing=human?black:!black;
         state("flipped")=uint8_t(facing);m.console_switches=facing?247:255;
         state("refreshing")=1;state("rank")=state("startup_phase")=state("offset")=0;m.riot.at(sy.at("offset")-127)=0;
-        auto move=first(b,black,15,ep);auto result=human?b:expected(b,move,ep);
+        auto move=human||!level?first(b,black,15,ep):search_best(b,black,15,ep,level);auto result=human?b:expected(b,move,ep);
         for(unsigned n=0;n<30&&state("refreshing");++n)frames(1);
         Machine::check(!state("refreshing"),"bounded production fixture rebuild");
         for(unsigned n=0;n<10&&!(state("ui_game")&4);++n)frames(1);
         if(interrupt){
+            if(interrupt>=3){
+                const unsigned depth=interrupt==5?level:1;
+                for(unsigned n=0;n<10000&&!(state("ai_ply")==depth&&state("ui_valid")==3);++n)frames(1);
+                Machine::check(state("ai_ply")==depth&&state("ui_valid")==3,"interrupt a suspended child-node king-safety scan at requested depth");
+            }
             Machine::check(state("ui_game")&4,"interrupt live computer search");
-            if(interrupt==1){
+            if(interrupt==5){
+                m.console_switches&=253;frames(35);
+                Machine::check(state("ui_level")==unsigned((level+1)%7)&&state("ui_notice")&&board()==b&&!(state("ui_game")&28),"SELECT cancels deep search without changing board/turn and debounces held switch");
+                m.console_switches|=2;m.console_switches^=8;frames(150);wait();
+            }else if(interrupt&1){
                 m.console_switches^=8;frames(30);wait();
                 Machine::check(board()==b&&state("ui_cursor")==27&&state("ui_selected")==255&&!(state("ui_game")&28)&&(state("ui_game")&1)==unsigned(black),"view handoff aborts search, restores cursor and preserves turn/board");
             }else{
                 m.console_switches&=254;frames(60);m.console_switches|=1;frames(30);wait();
-                Machine::check((state("ui_reset")&2)&&!(state("ui_game")&28)&&state("ui_selected")==255,"RESET safely interrupts computer search into manual sandbox");
+                Machine::check(!(state("ui_reset")&2)&&!(state("ui_game")&28)&&state("ui_selected")==255&&state("ui_level")==level,"RESET safely interrupts search into a normal game, preserving level");
             }
             return;
         }
         // A pending human Fire/direction during thinking must not become an AI move.
         if(state("ui_game")&4){m.fire_button=0;m.joystick=127;frames(3);m.fire_button=255;m.joystick=255;}
-        for(unsigned n=0;n<5000;++n){frames(1);if(settled()&&((state("ui_game")&2)||(human&&(state("ui_game")&32))||(state("ui_game")&1)!=unsigned(black)))break;}
-        Machine::check(settled()&&board()==result,"computer fixture chooses independently predicted legal move");
-        Machine::check(state("ui_cursor")==unsigned(move.first==64?27:move.first),"completed computer move relocates cursor to source; no-move result preserves cursor");
-        Machine::check(bool(state("ui_game")&2)==(move.first==64),"no legal move stops computer without mutating board");
+        for(unsigned n=0;n<50000;++n){frames(1);if(settled()&&((state("ui_game")&2)||(human&&(state("ui_game")&32))||(state("ui_game")&1)!=unsigned(black)))break;}
+        if(!level&&!human&&move.first<64){
+            move={state("ui_last")&63,state("ui_last_to")};
+            Machine::check(rules_legal(b,move.first,move.second,black,15,ep),"random level chooses an independently legal move");result=expected(b,move,ep);
+        }
+        if(board()!=result)std::fprintf(stderr,"fixture side%u expected %u -> %u actual %u -> %u\n",unsigned(black),move.first,move.second,state("ui_last")&63,state("ui_last_to"));
+        Machine::check(settled()&&board()==result,"computer fixture chooses independently predicted rated/minimax move");
+        Machine::check(state("ui_cursor")==unsigned(move.first==64||human?27:move.first),"completed computer move relocates cursor to source; no-move result preserves cursor");
+        const bool reply_end=!human&&move.first<64&&first(result,!black,search_rights(15,move),search_ep(b,move)).first==64;
+        Machine::check(bool(state("ui_game")&2)==(move.first==64||reply_end),"no legal move or a mating computer move reaches terminal state");
         if(move.first==64){
             unsigned king=64;for(unsigned at=0;at<64;++at)if(b[at]==(black?6:14))king=at;
             const bool mate=rules_attacked(b,king,black?0:8);
@@ -172,6 +211,7 @@ int main(int argc,char**argv){
                 if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
                 const unsigned bank=banks[rank+(row>=4)];
                 Machine::check(m.ram[bank][base[row]+glyph[col]]==(bits&255),"terminal king has rotated mate or upright stalemate artwork");
+                if(m.ram[bank][base[row]+color[col]]!=unsigned(mate?0x46:0x22))std::fprintf(stderr,"terminal color side%u mate%u king%u view%u row%u actual%u expected%u notice%u game%u selected%u\n",unsigned(black),unsigned(mate),king,state("flipped"),row,m.ram[bank][base[row]+color[col]],mate?0x46:0x22,state("ui_notice"),state("ui_game"),state("ui_selected"));
                 Machine::check(m.ram[bank][base[row]+color[col]]==unsigned(mate?0x46:0x22),"terminal king status color");
             }
             };
@@ -180,7 +220,9 @@ int main(int argc,char**argv){
             Machine::check(board()==before&&(state("ui_game")&2)&&settled(),"terminal state remains stable and ignores move input");
             m.console_switches^=8;frames(30);wait();Machine::check(board()==before&&bool(state("ui_game")&64)==mate,"terminal result survives viewpoint flip");
             verify_king();
-            m.console_switches^=8;frames(30);wait();verify_king();
+             m.console_switches^=8;frames(30);wait();verify_king();
+             m.console_switches&=253;frames(1);m.console_switches|=2;frames(150);wait();
+             Machine::check(board()==before&&state("ui_promotion")==king,"level selection preserves terminal king identity and final position");verify_king();
             frames(160);Machine::check(state("ui_sound")==0&&audio_volume==0&&mate_music+draw_music-music_begin==128,"result tune plays once for 128 frames, survives flips, then becomes silent");
             const unsigned music_end=mate_music+draw_music;frames(32);Machine::check(mate_music+draw_music==music_end,"terminal tune does not restart");
         }
@@ -196,26 +238,95 @@ int main(int argc,char**argv){
         fixture(end,black!=0,255,0,true);
         fixture(end,black!=0);
     }
+    // Tactical witnesses are not merely legality checks: win the free queen,
+    // reject poisoned material, and prefer a forced mate over quiet moves.
+    RulesBoard prize{};prize[60]=14;prize[4]=6;prize[35]=10;prize[27]=5;
+    Machine::check(search_best(prize,false,15,255)==SearchMove{35,27},"reference wins the undefended queen");
+    RulesBoard bait{};bait[60]=14;bait[4]=6;bait[35]=13;bait[27]=1;bait[3]=2;
+    Machine::check(search_best(bait,false,15,255,2)!=SearchMove{35,27},"level-two reference rejects queen-for-pawn recapture trap");
+    RulesBoard mate_one{};mate_one[21]=14;mate_one[22]=13;mate_one[7]=6;
+    Machine::check(search_best(mate_one,false,15,255)==SearchMove{22,14},"reference finds mate in one");
+    for(auto position:{prize,bait,mate_one}){
+        const unsigned level=position==bait?2:1;
+        fixture(position,false,255,0,false,level);
+        RulesBoard mirrored{};for(unsigned at=0;at<64;++at)if(position[at])mirrored[63-at]=uint8_t(position[at]^8);
+        fixture(mirrored,true,255,0,false,level);
+    }
+    RulesBoard castle_search{};castle_search[60]=14;castle_search[4]=6;castle_search[56]=castle_search[63]=10;
+    fixture(castle_search,false);
+    RulesBoard castle_black{};for(unsigned at=0;at<64;++at)if(castle_search[at])castle_black[at^56]=uint8_t(castle_search[at]^8);
+    fixture(castle_black,true);
+    fixture(prize,false,255,3);
+    fixture(prize,false,255,4);
     fixture(stale,true,255,1);
     fixture(stale,true,255,2);
-    // RESET keeps the interactive promotion fixture in manual test mode.
-    m.console_switches|=1;frames(60);wait();
-    Machine::check(state("ui_reset")&2,"RESET enters manual promotion sandbox");
-    auto b=board();frames(300);Machine::check(board()==b&&!(state("ui_game")&28),"sandbox does not launch computer");
+    RulesBoard sparse{};sparse[0]=6;sparse[63]=14;
+    fixture(sparse,false,255,0,false,3);
+    fixture(sparse,true,255,0,false,4);
+    for(unsigned level=3;level<=6;++level)fixture(prize,false,255,5,false,level);
+    fixture(prize,false,255,0,false,0);
+    fixture(prize,true,255,0,false,0);
+    // RESET no longer exposes a promotion shortcut, and retains difficulty.
+    m.console_switches|=9;frames(40);m.console_switches&=254;frames(30);m.console_switches|=1;wait();
+    Machine::check(!(state("ui_reset")&2)&&state("ui_level")==0,"RESET starts a normal White-first game and retains difficulty");
+    auto b=board();frames(300);Machine::check(board()==b&&!(state("ui_game")&28),"reset opening awaits the White human, without a sandbox");
+    for(unsigned press=1;press<=7;++press){
+        m.console_switches&=253;frames(35);
+        Machine::check(state("ui_level")==press%7&&state("ui_notice")&&board()==b,"SELECT cycles every level exactly once while held, preserving board");
+        m.console_switches|=2;frames(150);wait();
+        Machine::check(!state("ui_notice")&&state("ui_selected")==255&&board()==b,"brief level banner expires and restores playable board");
+    }
     Machine::check(mate_music&&draw_music,"both terminal scores have been exercised");
     Machine::check(thinking_writes,"thinking writes beige BK during bounded work");
-    // Exercise the actual palette-selection routine at every phase, including
-    // two complete wraps. No legal-search duration is assumed by this test.
-    const unsigned palette[]={0xf8,0xfa,0xf0,0xf2,0xf4,0xf6};
+    // Exercise actual raster BK writes at every phase, independent of search
+    // duration. Each rank receives a horizontal-blank write exactly 20 lines
+    // after the previous rank, with normal BK restored after the board.
     for(unsigned phase=0;phase<256;++phase)for(unsigned flags:{4u,0u,32u,66u}){
-        state("ui_game")=uint8_t(flags);state("ui_flash")=uint8_t(phase%96);
+         state("ui_game")=uint8_t(flags);state("ui_flash")=uint8_t(phase%160);
         m.drawing=false;m.ram_on=false;m.bank=4;m.riot[127]=0x17;m.riot[126]=0xff;
         cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("prepare_board")));unsigned background=0;
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){
             Machine::check(n<10000,"bounded board palette setup");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes){if(w.first==9)background=w.second;if(w.first==2)m.clock+=(76-m.clock%76)%76;}
         }
-        Machine::check(background==unsigned(flags==4?palette[(phase%96)>>4]:0xf8),"exact six-color thinking cycle, 16 frames per color, idle/human/mate beige restoration");
+         Machine::check(background==0xf8,"raster setup always starts with normal beige");
+         m.ram_on=false;m.bank=4;m.riot[127]=0x17;m.riot[126]=0xff;
+         cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("draw_board")));
+         std::vector<std::pair<uint64_t,unsigned>> bands;
+         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){
+             Machine::check(n<20000,"bounded band raster");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
+             for(auto w:m.writes){if(w.first==9)bands.push_back({m.clock,w.second});if(w.first==2)m.clock+=(76-m.clock%76)%76;}
+         }
+         Machine::check(bands.size()==10&&bands.back().second==0xf8,"nine rank colors and final background restoration");
+         for(unsigned rank=0;rank<9;++rank){
+             const unsigned expected=flags==4&&rank==(phase%160)/16?0xfa:0xf8;
+             Machine::check(bands[rank].second==expected,"one lighter-beige rank advances every 16 frames; idle/human/mate remain normal beige");
+             if(rank)Machine::check(bands[rank].first-bands[rank-1].first==20*76,"band transitions keep exact scanline phase, without seams");
+         }
     }
-    std::printf("computer CPU: view %u, three alternating turns, cancel, human castles/en-passant with extra-square pixels and responsive cursor, source-cursor relocation, promotion, mate/stalemate scores on either side, real mating input, rotated king, six-color thinking BK, RESET sandbox, %u stable periods: ok\n",unsigned(view),periods);
+    // Direct evaluator witnesses isolate pin/skewer/check terms from tree
+    // ordering. The host uses coordinates and whole boards, not ROM ray state.
+    RulesBoard pin{};pin[0]=2;pin[24]=11;pin[56]=14;pin[7]=6;
+    RulesBoard skewer{};skewer[0]=2;skewer[24]=13;skewer[56]=10;skewer[60]=14;skewer[7]=6;
+    for(auto position:{pin,skewer,prize,bait,mate_one})for(unsigned black=0;black<2;++black){
+        for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(position[at*2]|(position[at*2+1]<<4));
+        state("ui_game")=uint8_t(black);state("ai_ply")=0;state("startup_phase")=4;
+        state("offset")=0;m.riot.at(sy.at("offset")-127)=0;
+        state("ui_pixels")=0;m.riot.at(sy.at("ui_pixels")-127)=0;
+        unsigned king=64;for(unsigned at=0;at<64;++at)if(position[at]==(black?6:14))king=at;
+        state("ui_hover")=uint8_t(king<64&&rules_attacked(position,king,black?0:8)?2:0);
+        for(unsigned slice=0;state("startup_phase")!=5;++slice){
+            Machine::check(slice<100,"bounded sliced position evaluation");
+            m.drawing=false;m.ram_on=false;m.bank=5;m.riot[127]=0x17;m.riot[126]=0xff;
+            m.timer=true;m.timer_start=m.clock;m.loaded=100;m.divisor=64;
+            cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("ai_evaluate")));
+            for(unsigned n=0;cpu.GetPC()!=0x1800;++n){
+                Machine::check(n<10000,"bounded evaluator slice");const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
+            }
+        }
+        const unsigned packed=state("offset")|(unsigned(m.riot.at(sy.at("offset")-127))<<8);
+        const int score=packed>=32768?int(packed)-65536:int(packed);
+        Machine::check(score==search_evaluate(position,black!=0),"material/center/check/pin/skewer rating matches independent geometry for either side");
+    }
+    std::printf("computer CPU: view %u, independent rated minimax, queen capture, poisoned pawn, mate in one, random legal moves, six-ply descent and SELECT cancellation, speculative castle/en-passant/promotion and exact frame-boundary rollback, reply-scan interruptions, three alternating turns, cancel, human castles/en-passant with extra-square pixels and responsive cursor, source-cursor relocation, promotion, mate/stalemate scores on either side, real mating input, rotated king, descending thinking band, opening-only RESET, %u stable periods: ok\n",unsigned(view),periods);
 }

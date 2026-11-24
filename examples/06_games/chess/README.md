@@ -22,25 +22,34 @@ No experimental build flags are needed.
   rather than flashing between those colors. The cursor
   carries the selected glyph: green for legal destinations, red for illegal ones,
   without flashing. An empty idle cursor retains its amber X.
-- Game Reset alternates between the standard opening and an otherwise empty
-  board with White on e7 and Black on e2, plus opposing knights on d8 and d1
-  for capture-promotion testing. Holding RESET counts as one press.
-  Selection, accents and move history clear; the viewpoint is preserved.
-  This promotion fixture remains manual: no turns or computer moves interfere
-  with interface testing. Reset again restores the normal White-first game.
+- Game Reset always restores the standard White-first opening. Selection,
+  accents and move history clear; viewpoint and skill level are preserved.
+  Holding RESET counts as one press.
+- Game Select cycles skill **0 → 1 → … → 6 → 0**, once per press, and briefly
+  displays **Level N** across the board. The default is **Level 1**. Changing
+  skill cancels selection/thinking without changing the board or turn; a move
+  already being committed finishes first.
 - COLOR puts White at the bottom; B&W puts Black at the bottom. The bottom
   color is player-owned; the computer plays the other color. White moves first,
   so the computer opens when B&W selects Black. Coordinates reverse and move
   marks stay. Changing sides cancels a pending selection/computer search without
   changing whose turn it is.
 - Successful moves alternate turns. Cancellation and rejected moves do not.
-  The computer chooses the first fully legal move in board order, thinking
-  across frames; it automatically promotes to a Queen. It is a functional
-  opponent, not yet a strategically strong one. Input is ignored while it thinks.
-- The beige background cycles `$F8 → $FA → $F0 → $F2 → $F4 → $F6`
-  (16 frames per color) while the rules engine is working
-  (computer thinking or checking whether the next player has a legal move).
-  It returns to the normal beige when work finishes.
+  Level 0 chooses randomly among legal moves. Levels 1–6 search one through six
+  plies using alpha-beta minimax and the same position rating: material (pawn 100,
+  knight 300, bishop 310, rook 500, queen 900), a small center bonus, checks,
+  absolute pins and slider skewers. Mate takes priority over ordinary scores;
+  stalemate scores zero. Equal scores retain board order. The computer always
+  promotes to a Queen. This is a simple engine, not a strong chess opponent.
+  Thinking is sliced across stable frames. Higher levels can take extremely
+  long—already Level 2 can take minutes. Reset, Select and viewpoint changes
+  can cancel thinking. There is no fixed-duration thinking animation.
+- While the rules engine is working (computer thinking or checking the next
+  player's legal moves), a lighter-beige `$FA` band steps down the board over
+  the normal `$F8` background. It is one board rank (20 scanlines) high and
+  advances every 16 frames, with a short gap before wrapping. Horizontal-blank
+  writes keep it full-width without seams; dark-green squares and piece colors
+  stay unchanged. The band disappears when work finishes.
 - Checkmate turns the defeated king **90 degrees sideways and red**. Stalemate
   leaves that side's king upright and amber. Neither result accepts more moves;
   Game Reset remains available, and changing viewpoints preserves the result.
@@ -54,10 +63,9 @@ No experimental build flags are needed.
   captures. Further Up presses cycle Queen → Rook → Bishop → Knight → Queen;
   Fire commits the choice. Returning to the source shows the pawn; Fire there
   cancels. Holding Up does not advance through multiple choices.
-- Text announcements, repetition/fifty-move draws, and strategic search are not
-  implemented yet.
+- Repetition and fifty-move draws are not implemented yet.
 
-The selected source flashes intentionally between blue and green. Movement blips, rising
+The selected source has steady alternating blue/green rows. Movement blips, rising
 selection/falling placement sweeps, rejection buzzes, and neutral cancellation
 clicks use TIA channel 0. Every successful move, including a computer move,
 relocates the cursor to that piece's former square; no source stipple remains.
@@ -96,6 +104,10 @@ recopying the executable templates.
 - `rules.c26`: bounded legality scan and virtual special-move board overlays.
 - `computer.c26`: sliced legal-move/status search, mate/stalemate classification,
   turn handoff and source-cursor relocation. Both human and computer turns are checked.
+- `search.c26`: random legal moves, sliced alpha-beta minimax, speculative special
+  moves, explicit depth stack, and per-frame board/history rollback.
+- `evaluate.c26`: shared material, center, check, pin and skewer rating.
+- `levels.c26`: Select debounce, search cancellation and readable Level N artwork.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
 - `make_kernel.pl`: generates the independent 76-cycle scanline templates.
 - `build.pl`: generates the kernel/loading data and links twice to resolve the
@@ -120,8 +132,11 @@ keeps generated wait-screen rows in visual binary notation.
 Move commits run in VBLANK; extra rook/capture-square redraws drain before
 another move is accepted. Castling rights use the saved joystick's unused low
 nibble. En passant history shares a byte with pending special-square redraws.
-RIOT usage is 123/128 bytes, including 22 hardware-stack bytes. Computer
-candidate state reuses controller scratch; rendering RAM is unchanged.
+RIOT usage is 127/128 bytes, including 22 hardware-stack bytes. Computer
+candidate state reuses controller/render-build scratch. The 18 rendering RAM
+banks are unchanged; banks 18–24 hold the root and six possible descendant
+boards/history plus suspended search frames (45 bytes per bank). Every
+search slice restores the real board and history before raster setup or input.
 
 For an out-of-tree build from the repository root:
 

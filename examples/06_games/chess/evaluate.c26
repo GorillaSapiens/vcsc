@@ -1,0 +1,85 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Shared rating for every searched level: material (centipawns), center control,
+// check (-20 for the side to move), absolute pins and slider skewers. Terminal
+// mate/draw scores are supplied by the tree after a full legal-move probe.
+bank5 const uint8_t ai_worth_lo[8] := {0,100,244,44,54,132,0,0};
+bank5 const uint8_t ai_worth_hi[8] := {0,0,1,1,1,3,0,0};
+bank5 const uint8_t ai_threat[8] := {0,8,40,24,24,72,255,0};
+bank5 const uint8_t ai_steps[8] := {247,248,249,255,1,7,8,9};
+bank5 const uint8_t ai_directions[8] := {1,2,4,8,16,32,64,128};
+bank5 const uint8_t ai_center[64] := {
+    0,0,0,0,0,0,0,0,
+    0,1,1,1,1,1,1,0,
+    0,1,2,2,2,2,1,0,
+    0,1,2,3,3,2,1,0,
+    0,1,2,3,3,2,1,0,
+    0,1,2,2,2,2,1,0,
+    0,1,1,1,1,1,1,0,
+    0,0,0,0,0,0,0,0
+};
+// ui_colors[0..1] is an unsigned contribution; ui_piece supplies its owner.
+// Sign follows the node's side to move. No machine stack recursion is used.
+bank5 void ai_add(void) {
+    asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm asl a;asm asl a;asm asl a;
+    asm eor.z ui_piece;asm and #8;asm beq @subtract;
+    asm clc;asm lda.z offset;asm adc.z ui_colors;asm sta.z offset;
+    asm lda.z offset + 1;asm adc.z ui_colors + 1;asm sta.z offset + 1;asm rts;
+    asm @subtract:;asm sec;asm lda.z offset;asm sbc.z ui_colors;asm sta.z offset;
+    asm lda.z offset + 1;asm sbc.z ui_colors + 1;asm sta.z offset + 1;
+}
+inline void ai_next_ray(void) {
+    ui_pixels[6] := 0;ui_pixels[2]++;
+    if (ui_pixels[2] == 8) { ui_pixels[2] := 0;ui_pixels[1]++; }
+}
+bank5 void ai_evaluate(void) {
+    // pixels: stage, source, direction, ray square, first enemy, slider, active.
+    while (1) {
+        if (INTIM < 28 || (INTIM & 128)) { return; }
+        if (!ui_pixels[0]) {
+            if (ui_pixels[1] == 64) {
+                ui_pixels[0] := 1;ui_pixels[1] := 0;ui_pixels[2] := 0;ui_pixels[6] := 0;
+            } else {
+                ui_square := ui_pixels[1];ai_get();
+                asm lda.z ui_piece;asm and #7;asm tax;
+                asm lda ai_worth_lo,x;asm sta.z ui_colors;
+                asm lda ai_worth_hi,x;asm sta.z ui_colors + 1;
+                ai_add();
+                if ((ui_piece & 7) && (ui_piece & 7) != 6) {
+                    ui_colors[0] := ai_center[ui_square];ui_colors[1] := 0;ai_add();
+                }
+                ui_pixels[1]++;asm jmp @next_unit;
+            }
+        }
+        if (ui_pixels[1] == 64) {
+            if (ui_hover & 2) {
+                asm sec;asm lda.z offset;asm sbc #20;asm sta.z offset;
+                asm lda.z offset + 1;asm sbc #0;asm sta.z offset + 1;
+            }
+            ai_phase := 5;return;
+        }
+        if (!ui_pixels[6]) {
+            ui_square := ui_pixels[1];ai_get();kind := ui_piece & 7;
+            if (kind != 2 && kind != 4 && kind != 5) { ui_pixels[1]++;asm jmp @next_unit; }
+            value := ai_directions[ui_pixels[2]];
+            if (kind == 2 && !(value & 90)) { ai_next_ray();asm jmp @next_unit; }
+            if (kind == 4 && !(value & 165)) { ai_next_ray();asm jmp @next_unit; }
+            ui_pixels[5] := ui_piece;ui_pixels[3] := ui_pixels[1];ui_pixels[4] := 0;ui_pixels[6] := 1;
+        }
+        value := ai_directions[ui_pixels[2]];cell := ui_pixels[3] & 7;
+        if ((!cell && (value & 41)) || (cell == 7 && (value & 148))) { ai_next_ray();asm jmp @next_unit; }
+        ui_pixels[3] += ai_steps[ui_pixels[2]];
+        if (ui_pixels[3] >= 64) { ai_next_ray();asm jmp @next_unit; }
+        ui_square := ui_pixels[3];ai_get();
+        if (!ui_piece) { asm jmp @next_unit; }
+        if (!((ui_piece ^ ui_pixels[5]) & 8)) { ai_next_ray();asm jmp @next_unit; }
+        if (!ui_pixels[4]) { ui_pixels[4] := ui_piece;asm jmp @next_unit; }
+        kind := ui_piece & 7;ui_colors[0] := 0;ui_colors[1] := 0;
+        if (kind == 6) { ui_colors[0] := ai_threat[ui_pixels[4] & 7]; }
+        else {
+            ui_colors[3] := ai_threat[ui_pixels[4] & 7];
+            if (ui_colors[3] > ai_threat[kind]) { ui_colors[0] := ai_threat[kind]; }
+        }
+        ui_piece := ui_pixels[5];ai_add();ai_next_ray();
+        asm @next_unit:;
+    }
+}

@@ -22,7 +22,8 @@ uint8_t ui_last_to;
 // ui_joy's unused low nibble stores castling rights: black Q/K, white Q/K.
 // EP stores the last double-step pawn, or pending special-square redraws.
 uint8_t ui_ep;
-// Bit 0: RESET held; bit 1: two-pawn promotion-position setup active.
+// Bit 0: RESET held; bit 1: test-only manual rules fixture; bit 3: SELECT held;
+// bit 4: pending SELECT edge (a committing move must finish before handoff).
 uint8_t ui_reset;
 // Pending promotion artwork: 0, or Queen/Rook/Bishop/Knight (5/2/4/3).
 uint8_t ui_promotion;
@@ -33,6 +34,9 @@ uint8_t ui_hover;
 // Bit 5: human turn has a legal move; bit 6: classifying no-move/checkmate.
 // Bit 7 is reserved for the test harness's manual rules-analysis mode.
 uint8_t ui_game;
+uint8_t ui_level;
+uint8_t ui_notice;
+uint8_t ui_rng;
 uint8_t ui_colors[6];
 uint8_t ui_pixels[10];
 // The banked VSYNC prologue supplies the frame-boundary alignment stalls.
@@ -41,7 +45,7 @@ inline void ui_end_overscan(void) {
 }
 bank3 void ui_initialize(void) {
     ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
-    ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;AUDV0 := 0;AUDV1 := 0;
+    ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;AUDV0 := 0;AUDV1 := 0;
     ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := 0;
 }
 
@@ -79,6 +83,7 @@ bank0 void ui_end_music(void) {
     ui_fire++;ui_sound--;
 }
 bank3 void ui_animate(void) {
+    if (ui_notice) { return; }
     if (ui_game & 30) { return; }
     if (ui_flash & 63) { ui_flash--; }
     if (ui_dirty != 255 || (ui_flash & 63)) { return; }
@@ -123,6 +128,7 @@ bank3 void ui_sample_joy(void) {
     asm @same_joy:;
 }
 bank3 void ui_tick(void) {
+    if (ui_notice) { return; }
     if (!(ui_game & 128) && !(ui_reset & 2)) {
         if ((ui_game & 30) || (ui_game & 1) != flipped) { return; }
     }

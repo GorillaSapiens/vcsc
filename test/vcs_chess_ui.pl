@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 600
+# timeout: 1200
 # expectstdout: vcs_chess_ui ok
 # expectexit: 0
 use strict;use warnings;
@@ -20,6 +20,12 @@ for my$case(@cases){
  $result=~/Native splash progress: \d+ frames, all 16 cells in order: ok/ or die"missing native splash progress evidence\n$result";
  if($case->[0]eq'normal'){$result=~/independent UI CPU: .*: ok/&&$result=~/Rules ROM: 40960 candidate moves/&&$result=~/Promotion: .*: ok/&&$result=~/Special moves: .*: ok/&&$result=~/RESET: .*: ok/ or die"missing CPU evidence\n$result";}
 }
+for my$view(0,1){for my$level(0,6){
+ local$ENV{TEST_LEVEL}=$level;local$ENV{FLIPPED}=$view;
+ open my$f,'-|',$^X,"$repo/test/chess/build_ui.pl",$repo,"$tmp/level-$view-$level"or die$!;
+ local$/;my$result=<$f>//'';close$f or die"native level banner failed\n$result";
+ $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die$result;
+}}
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/chess.bin");length($normal)==16384 or die'production ROM size';
 $normal eq rom("$tmp/bw/chess.bin")or die'viewpoint must not be baked into separate ROMs';

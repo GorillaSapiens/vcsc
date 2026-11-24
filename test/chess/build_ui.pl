@@ -13,14 +13,28 @@ $s=~s/include "((?:ui|rules|renderer)\.c26)"/load("$example\/$1")/ge;
 if(!$ENV{TEST_GAME}){
  $s=~s/ui_game := 0;/ui_game := 128;/ or die'manual analysis mode';
 }
+if(defined$ENV{TEST_LEVEL}){
+ my$level=$ENV{TEST_LEVEL};$level=~/\A[0-6]\z/ or die'level fixture';
+ my$previous=($level+6)%7;
+ $s=~s/ui_level := 1;/ui_level := $previous;/ or die'initial fixture level';
+ my$levels=load("$example/levels.c26");
+ # Hold Select after startup and freeze only the announcement timeout, allowing
+ # an ordinary bounded native capture to inspect every glyph/louvre.
+ $levels=~s/\bSWCHB\b/(SWCHB \& 253)/g;
+ $levels=~s/ui_notice--;/\/\/ Test fixture holds the banner.\n/ or die'notice timer';
+ $s=~s/include "levels.c26"/$levels/ or die'level controls';
+}
 if($ENV{TEST_UI}){
+  # Search owns renderer offset while thinking; scripted input needs a distinct
+  # saturating byte so an AI score cannot restart the control sequence.
+  $s.="uint8_t ui_script_clock;\n";
  $s=~s/asm lda SWCHA;/ui_script_joy();/ or die'scripted joystick sample';
  $s=~s/\bSWCHA\b/ui_script_joy()/g;$s=~s/\bINPT4\b/ui_script_button()/g;
-  my$counter='if (offset < 300) { offset++; }';
+  my$counter='if (ui_script_clock < 250) { ui_script_clock++; }';
   if($ENV{TEST_GAME}){$counter="if ((ui_game & 32) && !(ui_game & 28)) { $counter }";}
   $s=~s/(bank3 void ui_tick\(void\) \{)/$1 $counter/ or die'script counter';
-  $s.='bank3 uint8_t ui_script_joy(void) { asm lda.z offset + 1;asm bne @idle;asm lda.z offset;asm cmp #12;asm beq @right;asm cmp #30;asm beq @right;asm cmp #48;asm beq @right;asm cmp #148;asm bne @idle;return 239;asm @right:;return 223;asm @idle:;return 255; }'."\n";
-  $s.='bank3 uint8_t ui_script_button(void) { asm lda.z offset + 1;asm bne @idle;asm lda.z offset;asm cmp #66;asm beq @pressed;asm cmp #230;asm bne @idle;asm @pressed:;return 0;asm @idle:;return 255; }'."\n";
+  $s.='bank3 uint8_t ui_script_joy(void) { asm lda.z ui_script_clock;asm cmp #12;asm beq @right;asm cmp #30;asm beq @right;asm cmp #48;asm beq @right;asm cmp #148;asm bne @idle;return 239;asm @right:;return 223;asm @idle:;return 255; }'."\n";
+  $s.='bank3 uint8_t ui_script_button(void) { asm lda.z ui_script_clock;asm cmp #66;asm beq @pressed;asm cmp #230;asm bne @idle;asm @pressed:;return 0;asm @idle:;return 255; }'."\n";
 }
 if($ENV{TEST_FLIP}){
  $s=~s/ui_audio\(\);//g;
@@ -36,6 +50,7 @@ if($ENV{TEST_ACCENTS}){
  read_view();if (requested_view) { board[13] := 2;board[15] := 160;ui_last := 88; } }';
 }
 if($ENV{TEST_SPECIAL}){
+  $s.="uint8_t ui_script_clock;\n";
  my$mode=$ENV{TEST_SPECIAL};$mode=~/\A[1-4]\z/ or die'special mode';
  my$black=$ENV{FLIPPED}?1:0;my$color=$black?0:8;my@board=(0)x64;$board[4]=6;$board[60]=14;
  my($from,$to,$ep);
@@ -45,18 +60,19 @@ if($ENV{TEST_SPECIAL}){
  $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
  my$turn=$ENV{TEST_GAME}?"ui_game := $black;":'';
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();$init $turn ui_cursor := $to;ui_selected := $from;ui_ep := $ep;read_view();/ or die'special board';
- $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (offset < 300) { offset++; }/ or die'special counter';
+  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (ui_script_clock < 250) { ui_script_clock++; }/ or die'special counter';
  $s=~s/\bINPT4\b/ui_special_button()/g;
- $s.="bank3 uint8_t ui_special_button(void) { if (offset == 40) { return 0; }return 255; }\n";
+  $s.="bank3 uint8_t ui_special_button(void) { if (ui_script_clock == 40) { return 0; }return 255; }\n";
 }
 if($ENV{TEST_RESET}){
- $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (offset < 300) { offset++; }/ or die'reset fixture counter';
+ $s.="uint8_t ui_reset_fixture;\n";
+ $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (ui_reset_fixture < 250) { ui_reset_fixture++; }/ or die'reset fixture counter';
  $s=~s/\bSWCHB\b/ui_reset_switch()/g;
  my$base=$ENV{FLIPPED}?247:255;
  if($ENV{TEST_RESET}==2){
-  $s.="bank0 uint8_t ui_reset_switch(void) { if (ui_reset & 2) { ui_reset |= 4; }else { if (ui_reset & 4) { return $base; } }if (offset >= 40) { return ".($base&254)."; }return $base; }\n";
+  $s.="bank0 uint8_t ui_reset_switch(void) { if ((ui_reset_fixture >= 40 && ui_reset_fixture < 80) || (ui_reset_fixture >= 160 && ui_reset_fixture < 200)) { return ".($base&254)."; }return $base; }\n";
  }else{
-  $s.="bank0 uint8_t ui_reset_switch(void) { if (offset >= 40 || (ui_reset & 2)) { return ".($base&254)."; }return $base; }\n";
+  $s.="bank0 uint8_t ui_reset_switch(void) { if (ui_reset_fixture >= 40 && ui_reset_fixture < 80) { return ".($base&254)."; }return $base; }\n";
  }
 }
 if($ENV{TEST_PROMOTION}){

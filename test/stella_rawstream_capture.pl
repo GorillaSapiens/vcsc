@@ -57,10 +57,14 @@ my$b=spawn("$work/build.log",'make','--no-print-directory','-C',"$repo/test/raws
 waitpid($b,0);my$status=$?;delete$children{$b};
 $status==0 or die"converter build failed: $work/build.log\n";
 close$lock;
+my$timeout=$ENV{VCSC_RAWSTREAM_TIMEOUT}//60;
+my$max_bytes=$ENV{VCSC_RAWSTREAM_MAX_BYTES}//536870912;
+$timeout=~/\A\d+\z/&&$timeout>=1&&$timeout<=180 or die'invalid bounded RawStream timeout';
+$max_bytes=~/\A\d+\z/&&$max_bytes>=1&&$max_bytes<=2147483648 or die'invalid bounded RawStream byte limit';
 my$pid=spawn(undef,$stella,'-rawstream',$raw,@command);
 my$extract=spawn($log,$converter,'--input',$raw,'--frames',$frames,'--output-dir',$images,
-   '--prefix','frame_','--follow','--finish-selected','--timeout','60','--max-bytes','536870912');
-my$deadline=time()+60;
+   '--prefix','frame_','--follow','--finish-selected','--timeout',$timeout,'--max-bytes',$max_bytes);
+my$deadline=time()+$timeout;
 while(1) {
    my$r=waitpid($extract,WNOHANG);
    if($r==$extract) {
@@ -84,7 +88,7 @@ while(1) {
       exit 0;
    }
    if(waitpid($pid,WNOHANG)==$pid){my$s=$?;delete$children{$pid};die"Stella exited before capture completed (status $s); recording: $raw; converter: $log\n";}
-   if(time()>$deadline || (-e$raw&&-s$raw>536870912)) {
+    if(time()>$deadline || (-e$raw&&-s$raw>$max_bytes)) {
       die"RawStream capture deadline/size limit exceeded; recording: $raw; converter: $log\n";
    }
    sleep .01;

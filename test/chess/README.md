@@ -31,11 +31,28 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   reader banks.
 
 - Production turns/computer: White-first starts in both viewpoints, three full
-  human/computer turns per side against an independent first-legal-move oracle,
+  human/computer turns per side against an independent recursive minimax oracle,
   cancellation, rejection, ownership, source-cursor relocation, automatic promotion,
   en passant, no-legal-move positions, busy input, viewpoint/reset interruption
-  and the manual promotion sandbox. No assertion uses the computer's own move
+  and opening-only Reset with retained difficulty. No assertion uses the computer's own move
   generator as its expected result.
+  The host oracle makes complete board copies and rates leaf positions with
+  independent geometric pin/skewer rays, rather than ROM state transitions. Tactical
+  cases win an undefended queen, reject a queen-for-pawn recapture trap, and
+  find mate in one, all for both colors. Every thinking-frame boundary checks
+  exact root board/history rollback; cached child boards, castling rights and
+  en-passant history are compared with independent move application. Castling,
+  en passant and promotion are exercised inside speculative search too.
+  Reset and view changes also interrupt a suspended child king-safety scan.
+  Levels 3–6 descend to their requested depth; Select cancels those live scans,
+  wraps 6 to 0, preserves the position and debounces a held switch. Sparse
+  positions exercise complete Level 3/4 searches; Level 0 moves are independently
+  checked for legality on both sides. Direct sliced-evaluator witnesses compare
+  material/center/check/pin/skewer scores with independent geometry for either
+  color. Select cycles every level and expires its banner; terminal selections
+  preserve the defeated king and one-shot result tune.
+  A production Reset/select/carry/flip witness checks that cancelling selection
+  on a viewpoint change preserves the entire logical board and source artwork.
   Human castles on both sides and en passant in both directions must drain
   extra-square redraws after handing off the turn, receive a computer reply,
   and retain responsive input. CPU checks inspect actual rook/victim raster
@@ -45,13 +62,20 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   rotated/upright king raster bytes and status colors, stable terminal frames,
   ignored move input, view changes and RESET. Eight native terminal cases check
   the exact sideways red king or upright amber king. All fifteen production
-  native cases verify the thinking background and restored beige. The CPU gate
-  exercises 256 thinking steps: F8, FA, F0, F2, F4, F6, 16 frames per color,
-  with multiple 96-frame wraps and F8 restoration outside thinking mode. FC/FE
-  are excluded. Terminal audio checks every note, envelope and gap of the mate
+   native cases verify the descending thinking band and restored beige. The CPU
+   gate exercises 256 phase samples: one FA rank over F8, 16 frames per step,
+   a gap before the 160-frame wrap, and F8 outside thinking mode. Actual raster
+   writes must remain exactly 20 scanlines apart for all phases and idle paths.
+   Native raw frames check 20-line band geometry, matching left/right edges,
+   unchanged green squares, and downward motion. Other beige luminances are
+   excluded. Terminal audio checks every note, envelope and gap of the mate
   fanfare and stalemate wah-wah, exactly 128 frames once, then silence; flips do
   not restart the score. Source-square raster checks ensure no old stipple or
   parked cursor remains after relocation.
+  Native search captures use explicit 2,000/20,000/40,000-frame targets, bounded
+  to 180 seconds and 2 GiB per capture via the RawStream adapter's validated
+  timeout/byte-limit overrides; other tests retain the 60-second/512-MiB defaults.
+  Only the final three PNGs are decoded, while all frame periods are checked.
 
 - Independent 6507/3E bus model (`machine.hpp`) and real-input CPU oracle
   (`ui_cpu.cpp`), including page-crossing RAM-port corruption guards.
@@ -64,15 +88,17 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   and rooks, captured-rook rights, both en passant directions/colors, actual
   double-step opportunities, expiry, rejection/cancellation, flips, and all
   extra-square redraws.
-- Thirty native cases: both initial views, ordinary move, flip round trip,
+- Thirty-four native cases: both initial views, ordinary move, flip round trip,
   simultaneous accents in both views, and eight special-move fixtures. Each
   checks 86,400 exact board/label pixels across three captured images. RESET
-  fixtures check the promotion setup (two pawns and opposing capture targets)
-  and a reset round trip in both viewpoints.
+   fixtures check the standard opening and repeated Reset in both viewpoints.
+   Four additional banner captures check exact Level 0/6 glyphs, per-louvre
+   color and screen-space readability in both viewpoints (only the fixture's
+   announcement timeout is frozen).
   Eight promotion fixtures verify exact green Queen/Rook/Bishop/Knight previews
   in both viewpoints. CPU input checks cover forward and both capture directions,
   all committed choices, wraparound, held Up, source cancellation, flips, prior
-  move metadata, and the kingless RESET position.
+   move metadata, and isolated promotion test positions.
   All six piece types in both colors are checked through hover, selection,
   both flash phases, carried-cursor movement and cancellation: owned hover and
   carried glyphs are solid; the selected source has steady alternating green/blue
