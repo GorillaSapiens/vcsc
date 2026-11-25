@@ -76,7 +76,7 @@ int main(int argc,char**argv){
     const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
     const unsigned base[]={1,118,235,352,469,0,117,234,351};
     // Independent operand locations for the rescheduled 117-byte pair.
-    const unsigned glyph[]={9,70,17,5,25,84,38,93};
+    const unsigned glyph[]={9,70,17,5,25,85,38,93};
     const unsigned color[]={13,74,3,58,29,91,36,103};
     const unsigned art[8][9]={
         {0,0,0,0,0,0,0,0,0},{0,0,0,24,60,60,24,60,126},

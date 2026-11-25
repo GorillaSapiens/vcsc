@@ -548,7 +548,15 @@ bank1 void draw_refresh(void) {
     asm sta WSYNC;
 }
 
-bank3 void ui_begin_frame(void) { vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view(); }
+bank3 void ui_begin_frame(void) {
+    vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view();
+    // A viewpoint rebuild reuses the glyph buffer. Restart any half-built
+    // corner glyph rather than storing its overwritten pixels afterward.
+    asm lda.z ui_notice;asm bpl @level_buffer_ready;
+    asm lda.z refreshing;asm beq @level_buffer_ready;
+    asm lda #128;asm sta.z ui_notice;
+    asm @level_buffer_ready:;
+}
 
 include "kernel.c26"
 include "renderer.c26"

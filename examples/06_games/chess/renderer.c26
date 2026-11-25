@@ -157,6 +157,7 @@ bank3 void ui_prepare_group(void) {
     ui_build_rows();startup_phase++;
 }
 bank6 void ui_pump(void) {
+    if (ui_notice & 128) { ui_level_patch();return; }
     if (ui_notice) { return; }
     // A sliced computer search may have just used most of this VBLANK. Defer
     // even the first glyph-building step until the next adequate work window.
@@ -177,10 +178,10 @@ bank6 void ui_pump(void) {
     if (ui_dirty == 255 && !(ui_game & 28)) { ui_repeat := 2; }
 }
 inline void ir_square_color(void) {
-    kind := CHESS_BLUE;
-    if (ui_piece) { kind := 0;if (ui_piece & 8) { kind := 14; } }
-    if (rank >= 16 || slot == 8) { kind := 0xd4;return; }
-    if (ui_notice && rank == 6 && slot >= 1 && slot <= 6) { kind := 0x8e;return; }
+    asm ldx #136;asm lda.z ui_piece;asm beq @piece_ink_ready;
+    asm ldx #0;asm and #8;asm beq @piece_ink_ready;asm ldx #14;
+    asm @piece_ink_ready:;asm stx.z kind;
+    if (rank >= 16 || slot == 8) { ui_label_color();return; }
     if (ui_last != 255 && ui_square == ui_last_to) {
         kind := 0x80;if (ui_last & 64) { kind := 0x8e; }
     }
@@ -205,9 +206,11 @@ bank0 void ui_empty_cursor_color(void) {
     asm @source_tint:;asm sta.z kind;asm @ordinary_cursor:;
 }
 bank5 void ui_color_prepare(void) {
-    if (!refreshing) {
-        rank := ui_square;if (flipped) { rank := 63 - rank; }rank &= 56;rank >>= 2;
-    }
+    asm lda.z refreshing;asm bne @square_rank_ready;
+    asm lda.z slot;asm cmp #8;asm beq @square_rank_ready;
+    asm lda.z ui_square;asm ldx.z flipped;asm beq @square_rank_native;asm eor #63;
+    asm @square_rank_native:;asm and #56;asm lsr a;asm lsr a;asm sta.z rank;
+    asm @square_rank_ready:;
     ir_square_color();
 }
 bank7 void ui_store(void) {
@@ -251,11 +254,6 @@ bank0 void ui_flip_build(void) {
             asm lda #<ui_fallen_king;asm sta.z operand;asm lda #>ui_fallen_king;asm sta.z operand + 1;
             asm ldy #0;
         }
-        if (ui_notice && rank == 6 && slot >= 1 && slot <= 6) {
-            asm lda #<ui_level_font;asm sta.z operand;asm lda #>ui_level_font;asm sta.z operand + 1;
-            asm ldx.z slot;asm dex;asm lda ui_level_base,x;asm tay;asm cpx #5;asm bne @level_art;
-            asm ldx.z ui_level;asm lda ui_level_digits,x;asm tay;asm @level_art:;
-        }
     } else {
         ui_piece := 0;
         if (rank == 16) {
@@ -273,7 +271,7 @@ bank0 void ui_flip_build(void) {
     asm @ir_read_art:;asm ldx #0;
     asm @ir_art_row:;asm lda (operand),y;asm sta ui_pixels,x;asm iny;asm inx;asm cpx.z source;asm bcc.same @ir_art_row;
     if (rank == 16 && slot == 8) {
-        asm lda #0;asm ldx #8;asm @ir_corner:;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_corner;
+        ui_level_corner();
     }
     asm ldx #8;asm lda.z slot;asm cmp #8;asm beq.same @ir_margin;
     asm and #3;asm cmp #1;asm beq.same @ir_shift_left;asm cmp #2;asm beq.same @ir_art_done;

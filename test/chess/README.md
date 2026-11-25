@@ -105,8 +105,14 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   positions exercise complete Level 3/4 searches; Level 0 moves are independently
   checked for legality on both sides. Direct sliced-evaluator witnesses compare
   material/center/check/pin/skewer scores with independent geometry for either
-  color. Select cycles every level and expires its banner; terminal selections
-  preserve the defeated king and one-shot result tune.
+  color. Select cycles every level and updates its permanent corner; terminal
+  selections preserve the defeated king and one-shot result tune.
+  `level_cpu.cpp` independently cycles all seven levels in both viewpoints,
+  checking one corner write per change, the supplied nine-row artwork, `$88`
+  ink, unchanged board/file-label/kernel bytes, stable CPU frame periods, and
+  no wait-screen refresh. A view change interrupts a prepared corner glyph;
+  the resulting footer RAM must match a fresh full-board rebuild byte for byte.
+  Native level fixtures check all seven corner glyphs in both viewpoints.
   A production Reset/select/carry/flip witness checks that cancelling selection
   on a viewpoint change preserves the entire logical board and source artwork.
   Human castles on both sides and en passant in both directions must drain
@@ -146,13 +152,13 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   and rooks, captured-rook rights, both en passant directions/colors, actual
   double-step opportunities, expiry, rejection/cancellation, flips, and all
   extra-square redraws.
-- Thirty-four native cases: both initial views, ordinary move, flip round trip,
+- Native UI cases cover both initial views, ordinary move, flip round trip,
   simultaneous accents in both views, and eight special-move fixtures. Each
   checks 86,400 exact board/label pixels across three captured images. RESET
    fixtures check the standard opening and repeated Reset in both viewpoints.
-   Four additional banner captures check exact Level 0/6 glyphs, per-louvre
-   color and screen-space readability in both viewpoints (only the fixture's
-   announcement timeout is frozen).
+   Fourteen additional corner captures check exact Level 0–6 glyphs, per-louvre
+   blue ink and screen-space readability in both viewpoints, without freezing
+   or extending any production timer.
   Eight promotion fixtures verify exact green Queen/Rook/Bishop/Knight previews
   in both viewpoints. CPU input checks cover forward and both capture directions,
   all committed choices, wraparound, held Up, source cancellation, flips, prior

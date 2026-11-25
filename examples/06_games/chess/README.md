@@ -45,7 +45,9 @@ No experimental build flags are needed.
   accents and move history clear; viewpoint and skill level are preserved.
   Holding RESET counts as one press.
 - Game Select cycles skill **0 → 1 → … → 6 → 0**, once per press, and briefly
-  displays **Level N** across the board. The default is **Level 1**. Changing
+  updates the persistent **L/digit** glyph in the lower-left corner. Only that
+  glyph is patched: no board overlay, PLEASE WAIT screen or full-board redraw
+  is needed. The default is **Level 1**. Changing
   skill cancels selection/thinking without changing the board or turn; a move
   already being committed finishes first.
 - COLOR puts White at the bottom; B&W puts Black at the bottom. The bottom
@@ -116,11 +118,15 @@ An idle empty-square X uses `$22`; illegal/legal carried-piece colors are
 Tanks red `$46` / green `$C6`. Cursor color overrides only its own square.
 Empty glyphs use the opening progress bar's blue (`$88`) as their invisible
 ink color; this does not change either checkerboard background color.
+The lower-left level indicator uses the supplied nine-row L/digit artwork in
+that same blue, remaining upright in both viewpoints.
 
 The raster leaves margin for delayed playfield writes (Stella's `pesco` TIA
 profile) without late piece-color transitions. Rank numbers sit four pixels
 farther left to allow earlier sprite reuse; their shapes and all board/piece
 positions are unchanged. Scanlines remain 76 cycles and frames 262 lines.
+The margin's color handoff is at cycle 28 and bitmap replacement at cycle 31,
+allowing the level digit's fourth pixel without changing any RESP phase.
 
 The supplied `splash.png` is preserved. A monotonic 16-cell progress bar tracks
 bounded initialization work, with the accepted LOADING caption underneath.
@@ -137,7 +143,7 @@ recopying the executable templates.
 - `search.c26`: random legal moves, sliced alpha-beta minimax, speculative special
   moves, explicit depth stack, and per-frame board/history rollback.
 - `evaluate.c26`: shared material, center, check, pin and skewer rating.
-- `levels.c26`: Select debounce, search cancellation and readable Level N artwork.
+- `levels.c26`: Select debounce, search cancellation and persistent blue level artwork.
 - `navigation/*.dot`: editable, fixed-position destination/control graphs.
 - `make_navigation.pl` / `navigation_tables.c26`: checked packed graph tables.
 - `navigation.c26`: bounded graph lookup, bishop diagonal starts, screen-space projection and knight

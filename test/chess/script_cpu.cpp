@@ -38,7 +38,7 @@ int main(int argc,char**argv){
             if(next==148)expected=239;
             if(next==66||next==230)expected&=254;
         }
-        m.drawing=false;m.ram_on=false;m.bank=special?6:0;
+        m.drawing=false;m.ram_on=false;m.bank=0;
         m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);
         cpu.SetPC(uint16_t(sy.at(special?"ui_special_input":promotion?"ui_promotion_input":"ui_script_input")));
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){

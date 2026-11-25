@@ -121,7 +121,7 @@ int main(int argc,char**argv){
     auto extra_square=[&](unsigned square,unsigned piece){
         const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
         const unsigned base[]={1,118,235,352,469,0,117,234,351};
-        const unsigned glyph[]={9,70,17,5,25,84,38,93};
+        const unsigned glyph[]={9,70,17,5,25,85,38,93};
         const unsigned color[]={13,74,3,58,29,91,36,103};
         const unsigned rook[]={90,90,60,60,60,60,60,126,126};
         const unsigned screen=view?63-square:square,col=screen%8,rank=screen/8*2;
@@ -189,8 +189,9 @@ int main(int argc,char**argv){
             }
             Machine::check(state("ui_game")&4,"interrupt live computer search");
             if(interrupt==5){
-                m.console_switches&=253;frames(35);
+                m.console_switches&=253;frames(1);
                 Machine::check(state("ui_level")==unsigned((level+1)%7)&&state("ui_notice")&&board()==b&&!(state("ui_game")&28),"SELECT cancels deep search without changing board/turn and debounces held switch");
+                frames(34);Machine::check(state("ui_level")==unsigned((level+1)%7),"held SELECT does not repeat after corner update");
                 m.console_switches|=2;m.console_switches^=8;frames(150);wait();
             }else if(interrupt&1){
                 m.console_switches^=8;frames(30);wait();
@@ -218,7 +219,7 @@ int main(int argc,char**argv){
             const bool mate=rules_attacked(b,king,black?0:8);
             Machine::check(bool(state("ui_game")&64)==mate&&state("ui_promotion")==king,"physical attack scan distinguishes mate from stalemate for either player");
             const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
-            const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={9,70,17,5,25,84,38,93},color[]={13,74,3,58,29,91,36,103};
+            const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={9,70,17,5,25,85,38,93},color[]={13,74,3,58,29,91,36,103};
             const unsigned upright[]={24,24,126,126,24,60,24,60,126};
             auto verify_king=[&](){
             const unsigned screen=state("flipped")?63-king:king,col=screen%8,rank=screen/8*2;
@@ -289,9 +290,9 @@ int main(int argc,char**argv){
     auto b=board();frames(300);Machine::check(board()==b&&!(state("ui_game")&28),"reset opening awaits the White human, without a sandbox");
     for(unsigned press=1;press<=7;++press){
         m.console_switches&=253;frames(35);
-        Machine::check(state("ui_level")==press%7&&state("ui_notice")&&board()==b,"SELECT cycles every level exactly once while held, preserving board");
+        Machine::check(state("ui_level")==press%7&&!state("ui_notice")&&board()==b,"SELECT cycles every level exactly once while held, preserving board and completing corner update");
         m.console_switches|=2;frames(150);wait();
-        Machine::check(!state("ui_notice")&&state("ui_selected")==255&&board()==b,"brief level banner expires and restores playable board");
+        Machine::check(!state("ui_notice")&&state("ui_selected")==255&&board()==b,"persistent level corner leaves board playable");
     }
     Machine::check(mate_music&&draw_music,"both terminal scores have been exercised");
      Machine::check(thinking_writes,"thinking writes background colors during bounded work");

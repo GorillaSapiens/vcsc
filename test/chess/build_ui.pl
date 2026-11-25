@@ -18,10 +18,9 @@ if(defined$ENV{TEST_LEVEL}){
  my$previous=($level+6)%7;
  $s=~s/ui_level := 1;/ui_level := $previous;/ or die'initial fixture level';
  my$levels=load("$example/levels.c26");
- # Hold Select after startup and freeze only the announcement timeout, allowing
- # an ordinary bounded native capture to inspect every glyph/louvre.
- $levels=~s/\bSWCHB\b/(SWCHB \& 253)/g;
- $levels=~s/ui_notice--;/\/\/ Test fixture holds the banner.\n/ or die'notice timer';
+ # Hold Select after startup; the corner persists without a frozen timer.
+  $levels=~s/asm lda SWCHB;/asm lda SWCHB;asm and #253;/g;
+  $levels=~s/(?<!lda )\bSWCHB\b/(SWCHB \& 253)/g;
  $s=~s/include "levels.c26"/$levels/ or die'level controls';
 }
 if($ENV{TEST_UI}){
@@ -72,7 +71,7 @@ if($ENV{TEST_SPECIAL}){
   $s=~s/INPT4 & 128/requested_view \& 1/ or die'special fire sample';
   # Only Fire is synthetic here; joystick sampling remains on the real port.
   $s=~s/ui_tick\(\);ui_animate\(\);/ui_special_input();ui_tick();ui_animate();/ or die'special counter';
-  $s.='bank6 void ui_special_input(void) {
+   $s.='bank0 void ui_special_input(void) {
    asm lda.z ui_script_clock;asm cmp #250;asm bcs @clock_done;asm inc.z ui_script_clock;asm @clock_done:;
    asm lda #1;asm sta.z requested_view;asm lda.z ui_script_clock;asm cmp #40;asm bne @done;
    asm dec.z requested_view;asm @done:;
@@ -81,7 +80,11 @@ if($ENV{TEST_SPECIAL}){
 if($ENV{TEST_RESET}){
  $s.="uint8_t ui_reset_fixture;\n";
  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (ui_reset_fixture < 250) { ui_reset_fixture++; }/ or die'reset fixture counter';
- $s=~s/\bSWCHB\b/ui_reset_switch()/g;
+  # Preserve the register-only SELECT test using the fixture's return in A.
+  my$levels=load("$example/levels.c26");
+  $levels=~s/asm lda SWCHB;/ui_reset_switch();/ or die'reset Select read';
+  $s=~s/include "levels.c26"/$levels/ or die'reset level controls';
+  $s=~s/\bSWCHB\b/ui_reset_switch()/g;
  my$base=$ENV{FLIPPED}?247:255;
   if($ENV{TEST_RESET}==2){
    $s.="bank0 uint8_t ui_reset_switch(void) { asm lda.z ui_reset_fixture;asm cmp #40;asm bcc \@ready;asm cmp #80;asm bcc \@pressed;asm cmp #160;asm bcc \@ready;asm cmp #200;asm bcs \@ready;asm \@pressed:;return ".($base&254).";asm \@ready:;return $base; }\n";

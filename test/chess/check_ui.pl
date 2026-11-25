@@ -94,11 +94,8 @@ my@files=([qw(00 00 18 04 1c 24 1c 00)],[qw(20 20 38 24 24 24 38 00)],
  [qw(00 00 18 24 3c 20 1c 00)],[qw(08 14 10 38 10 10 10 00)],
  [qw(00 18 24 24 1c 04 18 00)],[qw(20 20 38 24 24 24 24 00)]);
 my@xart=(0,102,66,24,60,24,66,102,0);my$checked=0;
-my@level_letters=([0,64,64,64,64,64,124,0,0],[0,0,56,68,124,64,60,0,0],
- [0,0,68,68,68,40,16,0,0],[0,48,16,16,16,16,56,0,0]);
-my@level_digits=([0,56,68,76,84,100,56,0,0],[0,16,48,16,16,16,56,0,0],
- [0,56,68,4,24,32,124,0,0],[0,120,4,56,4,68,56,0,0],
- [0,8,24,40,72,124,8,0,0],[0,124,64,120,4,68,56,0,0],[0,56,64,120,68,68,56,0,0]);
+my@corner_digits=([15,9,9,9,15],[6,6,6,6,6],[15,1,15,8,15],
+ [15,1,15,1,15],[9,9,15,1,1],[15,8,15,1,15],[15,8,15,9,15]);
 for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf("$out/frame_%08d.png",$frame));$w==160 or die'capture width';
  my($top)=grep{substr($rgb,($_*$w+40)*3,3)eq$pf}0..$h-1;defined$top or die'checkerboard absent';
  my@variants;
@@ -111,7 +108,13 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
    for my$c(0..8){next if$c<8&&$c%2!=$parity;next if$c==8&&$parity!=1;
     my$origin=$c==8?10:28+16*$c;my$bit=$x-$origin;next if$bit<0||$bit>=8;
      my($bits,$ink)=(0,0xd4);
-    if($r==8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$c<8&&$gy<8;}
+     if($r==8){
+      if($c<8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$gy<8;}
+      else{my$level=defined$ENV{TEST_LEVEL}?$ENV{TEST_LEVEL}:1;
+       my@rows=(32,32,56,0,map{$_<<2}@{$corner_digits[$level]});
+       $bits=($rows[$gy]<<2)&255;$ink=$ENV{TEST_LOUVRE}?0xd4:0x88;
+      }
+     }
      elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<5 if$gy<7;}
     else{my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};my$p=$board[$sq];$bits=$art[$p&7][$gy];$ink=$p&8?14:0;
        if($ENV{TEST_UI}&&!$ENV{TEST_GAME}&&$sq==43){$ink=0x8e;}
@@ -140,10 +143,6 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
          $bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
         }
         }
-        if(defined$ENV{TEST_LEVEL}&&$r==3&&$c>=1&&$c<=6){
-         my@glyphs=(@level_letters[0,1,2,1,3],$level_digits[$ENV{TEST_LEVEL}]);
-         $bits=$glyphs[$c-1][$gy];$ink=0x8e;
-     }
     }
      if($ENV{TEST_LOUVRE}&&$r<8&&$c<8){my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};$bits=60;$ink=((($sq+$gy)&15)<<4)|14;}
      $expected=color($ink) if$bits&(128>>$bit);

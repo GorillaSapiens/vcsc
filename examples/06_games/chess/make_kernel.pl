@@ -12,8 +12,8 @@ $return//=0x1800;
   my$p=sub{my($col,$op)=@_;$op//=0xa9;$color[$col]=@code+1;$ld->($op,0);};
   # Keep the accepted RESP phases, but prefetch d's glyph in X and NUSIZ=4
   # across the even/odd boundary. This frees the odd line's late PF0 window.
-  # Rank labels finish four pixels earlier so their color may change at 27;
-  # the bitmap is not replaced until cycle 30, after the entire sprite copy.
+  # Margin ink lasts through cycle 28 for the four-pixel level digit;
+  # the bitmap changes at 31, before file b, with unchanged RESP phases.
   $c=0;$ld->(0xa9,0);$p->(2,0xa0);$g->(3,0xa2);
   $st->(0x85,13,0);
   $g->(0);$st->(0x85,27,0);$p->(0);$st->(0x85,6,0);
@@ -31,7 +31,9 @@ $return//=0x1800;
   $p->(8,0xa0);$st->(0x84,6,0);$g->(1,0xa0);$st->(0x86,28,0);
   $p->(1,0xa2);$emit->(0xea);$c+=2;$st->(0x85,17,1);
   $c==24 or die'odd first RESP1 phase';
-  $st->(0x86,6,0);$st->(0x84,27,0);$g->(5,0xa2);$st->(0x85,16,1);
+  $st->(0x86,6,1);$c==28 or die'margin ink handoff';
+  $st->(0x84,27,0);$c==31 or die'file b bitmap handoff';
+  $g->(5,0xa2);$st->(0x85,16,0);
   $c==36 or die'odd first RESP0 phase';
   $st->(0x85,4,0);$p->(5);$g->(7,0xa0);$st->(0x85,17,0);
   $c==46 or die'odd second RESP1 phase';

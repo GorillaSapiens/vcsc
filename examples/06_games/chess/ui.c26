@@ -35,6 +35,7 @@ uint8_t ui_hover;
 // Bit 7 is reserved for the test harness's manual rules-analysis mode.
 uint8_t ui_game;
 uint8_t ui_level;
+// Persistent level corner: 0=idle, 128=build, 144=store the prepared glyph.
 uint8_t ui_notice;
 uint8_t ui_rng;
 uint8_t ui_colors[6];
