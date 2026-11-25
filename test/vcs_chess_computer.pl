@@ -22,11 +22,13 @@ for my$view(0,1){
 {
  local$ENV{TEST_GAME}=1;local$ENV{TEST_UI}=1;local$ENV{FLIPPED}=0;
  my$result=run($^X,"$repo/test/chess/build_ui.pl",$repo,"$out/human-and-reply");
+ $result=~/Fixture controls: game, 65536 state combinations, exact inputs and preserved scratch: ok/ or die$result;
  $result=~/[1-9][0-9]{3,} stable 262-line frames/ or die$result;
 }
 for my$view(0,1){for my$castle(1,2){
  local$ENV{TEST_GAME}=1;local$ENV{TEST_SPECIAL}=$castle;local$ENV{FLIPPED}=$view;
  my$result=run($^X,"$repo/test/chess/build_ui.pl",$repo,"$out/human-castle-$view-$castle");
+ $result=~/Fixture controls: special, 65536 state combinations, exact inputs and preserved scratch: ok/ or die$result;
  $result=~/[1-9][0-9]{3,} stable 262-line frames/ or die$result;
 }}
 for my$view(0,1){for my$human(0,1){for my$end(1,2){

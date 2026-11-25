@@ -28,13 +28,22 @@ if($ENV{TEST_UI}){
   # Search owns renderer offset while thinking; scripted input needs a distinct
   # saturating byte so an AI score cannot restart the control sequence.
   $s.="uint8_t ui_script_clock;\n";
- $s=~s/asm lda SWCHA;/ui_script_joy();/ or die'scripted joystick sample';
- $s=~s/\bSWCHA\b/ui_script_joy()/g;$s=~s/\bINPT4\b/ui_script_button()/g;
-  my$counter='if (ui_script_clock < 250) { ui_script_clock++; }';
-  if($ENV{TEST_GAME}){$counter="if ((ui_game & 32) && !(ui_game & 28)) { $counter }";}
-  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 $counter/ or die'script counter';
-  $s.='bank3 uint8_t ui_script_joy(void) { asm lda.z ui_script_clock;asm cmp #12;asm beq @right;asm cmp #30;asm beq @right;asm cmp #48;asm beq @right;asm cmp #148;asm bne @idle;return 239;asm @right:;return 223;asm @idle:;return 255; }'."\n";
-  $s.='bank3 uint8_t ui_script_button(void) { asm lda.z ui_script_clock;asm cmp #66;asm beq @pressed;asm cmp #230;asm bne @idle;asm @pressed:;return 0;asm @idle:;return 255; }'."\n";
+  # requested_view is dead after the raster and resampled by poll_view next
+  # frame. Cache joystick bits 4..7 and active-low Fire in bit 0 here, rather
+  # than adding calls/return-value plumbing to the nearly full input bank.
+  # ui_sample_joy masks off the low nibble, preserving castling rights.
+  ($s=~s/\bSWCHA\b/requested_view/g)==2 or die'scripted joystick samples';
+  $s=~s/INPT4 & 128/requested_view \& 1/ or die'scripted fire sample';
+  my$counter='asm lda.z ui_script_clock;asm cmp #250;asm bcs @script_clock_done;asm inc.z ui_script_clock;asm @script_clock_done:;';
+  if($ENV{TEST_GAME}){$counter='asm lda.z ui_game;asm and #60;asm cmp #32;asm bne @script_clock_done;'.$counter;}
+  $s=~s/ui_tick\(\);ui_animate\(\);/ui_script_input();ui_tick();ui_animate();/ or die'script counter';
+  $s.='bank0 void ui_script_input(void) { '.$counter.'
+    asm lda.z ui_script_clock;asm cmp #12;asm beq @right;asm cmp #30;asm beq @right;asm cmp #48;asm beq @right;asm cmp #148;asm bne @idle;
+    asm lda #239;asm bne @joy;asm @right:;asm lda #223;asm bne @joy;asm @idle:;asm lda #255;
+    asm @joy:;asm sta.z requested_view;
+    asm lda.z ui_script_clock;asm cmp #66;asm beq @fire;asm cmp #230;asm bne @done;
+    asm @fire:;asm dec.z requested_view;asm @done:;
+   }'."\n";
 }
 if($ENV{TEST_FLIP}){
  $s=~s/ui_audio\(\);//g;
@@ -60,9 +69,14 @@ if($ENV{TEST_SPECIAL}){
  $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
  my$turn=$ENV{TEST_GAME}?"ui_game := $black;":'';
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();$init $turn ui_cursor := $to;ui_selected := $from;ui_ep := $ep;read_view();/ or die'special board';
-  $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (ui_script_clock < 250) { ui_script_clock++; }/ or die'special counter';
- $s=~s/\bINPT4\b/ui_special_button()/g;
-  $s.="bank3 uint8_t ui_special_button(void) { if (ui_script_clock == 40) { return 0; }return 255; }\n";
+  $s=~s/INPT4 & 128/requested_view \& 1/ or die'special fire sample';
+  # Only Fire is synthetic here; joystick sampling remains on the real port.
+  $s=~s/ui_tick\(\);ui_animate\(\);/ui_special_input();ui_tick();ui_animate();/ or die'special counter';
+  $s.='bank6 void ui_special_input(void) {
+   asm lda.z ui_script_clock;asm cmp #250;asm bcs @clock_done;asm inc.z ui_script_clock;asm @clock_done:;
+   asm lda #1;asm sta.z requested_view;asm lda.z ui_script_clock;asm cmp #40;asm bne @done;
+   asm dec.z requested_view;asm @done:;
+  }'."\n";
 }
 if($ENV{TEST_RESET}){
  $s.="uint8_t ui_reset_fixture;\n";
@@ -79,12 +93,16 @@ if($ENV{TEST_PROMOTION}){
  my$choice=$ENV{TEST_PROMOTION};$choice=~/\A[1-4]\z/ or die'promotion choice';
  my$black=$ENV{FLIPPED}?1:0;my$from=$black?52:12;my$to=$black?60:4;
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();asm ldx #31;asm lda #0;asm \@promotion_clear:;asm sta board,x;asm dex;asm bpl.same \@promotion_clear;board[6] := 9;board[26] := 1;ui_reset := 2;ui_selected := $from;ui_cursor := $to;read_view();/ or die'promotion fixture';
- $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (offset < 300) { offset++; }/ or die'promotion counter';
- $s=~s/asm lda SWCHA;/ui_promotion_joy();/ or die'promotion joystick sample';
- $s=~s/\bSWCHA\b/ui_promotion_joy()/g;
- my$press=join(' || ',map{'offset == '.(60+40*$_)}0..$choice-2);
- $press='0' if$choice==1;
- $s.="bank3 uint8_t ui_promotion_joy(void) { if ($press) { return 239; }return 255; }\n";
+  $s=~s/ui_tick\(\);ui_animate\(\);/ui_promotion_input();ui_tick();ui_animate();/ or die'promotion counter';
+  ($s=~s/\bSWCHA\b/requested_view/g)==2 or die'promotion joystick samples';
+  my$press=join('',map{'asm cpx #'.(60+40*$_).';asm beq @pressed;'}0..$choice-2);
+  $s.='bank0 void ui_promotion_input(void) {
+   asm lda.z offset + 1;asm beq @advance;asm cmp #1;asm bne @clock_done;
+   asm lda.z offset;asm cmp #44;asm bcs @clock_done;
+   asm @advance:;asm inc.z offset;asm bne @clock_done;asm inc.z offset + 1;asm @clock_done:;
+   asm lda #255;asm ldx.z offset + 1;asm bne @done;asm ldx.z offset;
+   '.$press.'asm jmp @done;asm @pressed:;asm lda #239;asm @done:;asm sta.z requested_view;
+  }'."\n";
 }
 if($ENV{TEST_HOVER}){
  my$square=($ENV{FLIPPED}?0:56)+$ENV{TEST_HOVER};
@@ -102,12 +120,24 @@ my@source;
 if($ENV{TEST_LOUVRE}){
  # Test the real generated RAM kernel with filled glyphs and a distinct hue
  # for every louvre in each logical square, including both halves of file d.
- my$fill='asm lda.z rank;asm cmp #16;asm bcs @test_original;asm lda.z slot;asm cmp #8;asm bcs @test_original;asm and #3;asm cmp #1;asm beq @test_left;asm cmp #2;asm beq @test_center;asm lda #30;asm bne @test_fill;asm @test_left:;asm lda #120;asm bne @test_fill;asm @test_center:;asm lda #60;asm bne @test_fill;asm @test_original:;asm lda ui_pixels,x;asm @test_fill:;asm sta (write_port),y;';
- $s=~s/asm lda ui_pixels,x;asm sta \(write_port\),y;/$fill/ or die'louvre fill';
- $s=~s/asm lda.z refreshing;asm bne \@ir_row_color_default;.*?asm \@ir_row_color_ready:;asm sta \(write_port\),y;/if (rank < 16 \&\& slot < 8) { asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14; }else { asm lda.z kind; }asm sta (write_port),y;/s or die'louvre color store';
+ # Prepare the diagnostic pixels where normal colors are prepared, not inside
+ # the fixed-bank RAM-port writer. Neither its size nor its row loop must grow.
+ my$fill='kind := 0xd4;
+  asm lda.z rank;asm cmp #16;asm bcs @done;asm lda.z slot;asm cmp #8;asm bcs @done;
+  asm and #3;asm cmp #1;asm beq @left;asm cmp #2;asm beq @center;
+  asm lda #30;asm bne @fill;asm @left:;asm lda #120;asm bne @fill;asm @center:;asm lda #60;
+  asm @fill:;asm ldx #8;asm @row:;asm sta ui_pixels,x;asm dex;asm bpl @row;asm @done:;';
+ $s=~s/ir_square_color\(\);/$fill/ or die'louvre fill';
+ $s=~s/asm lda.z refreshing;asm bne \@ir_row_color_default;.*?asm \@ir_row_color_ready:;asm sta \(write_port\),y;/asm lda.z rank;asm cmp #16;asm bcs \@test_coordinate_color;asm lda.z slot;asm cmp #8;asm bcs \@test_coordinate_color;asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14;asm bne \@test_color_ready;asm \@test_coordinate_color:;asm lda.z kind;asm \@test_color_ready:;asm sta (write_port),y;/s or die'louvre color store';
 }
 {
  open my$f,'>',"$out/fixture.c26"or die$!;print$f $s;close$f or die$!;@source=("$out/fixture.c26");
 }
 system($^X,"$example/build.pl",$out,@source)==0 or die'production build';
+if($ENV{TEST_UI}||$ENV{TEST_SPECIAL}||$ENV{TEST_PROMOTION}){
+ system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+  '-I',"$repo/simulator/mos6502","$repo/test/chess/script_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/script-cpu")==0 or die'fixture input checker compile';
+ my$mode=$ENV{TEST_SPECIAL}?'special':$ENV{TEST_PROMOTION}?"promotion-$ENV{TEST_PROMOTION}":$ENV{TEST_GAME}?'game':'manual';
+ system("$out/script-cpu","$out/vcs_chess.3e.bin","$out/chess.map",$mode)==0 or die'fixture input truth table';
+}
 system($^X,"$repo/test/chess/check_ui.pl",$repo,$out)==0 or die'UI checks';

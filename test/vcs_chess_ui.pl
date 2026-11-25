@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 1200
+# timeout: 2400
 # expectstdout: vcs_chess_ui ok
 # expectexit: 0
 use strict;use warnings;
@@ -18,6 +18,7 @@ for my$case(@cases){
  local$/;my$result=<$f>//'';close$f or die"independent UI $case->[0] failed\n$result";
  $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die"missing native evidence\n$result";
  $result=~/Native splash progress: \d+ frames, all 16 cells in order: ok/ or die"missing native splash progress evidence\n$result";
+ if($case->[2]||$case->[5]||$case->[7]){$result=~/Fixture controls: .*65536 state combinations, exact inputs and preserved scratch: ok/ or die"missing fixture input truth table\n$result";}
  if($case->[0]eq'normal'){$result=~/independent UI CPU: .*: ok/&&$result=~/Rules ROM: 40960 candidate moves/&&$result=~/Promotion: .*: ok/&&$result=~/Special moves: .*: ok/&&$result=~/RESET: .*: ok/ or die"missing CPU evidence\n$result";}
 }
 for my$view(0,1){for my$level(0,6){

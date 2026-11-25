@@ -196,7 +196,8 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
    if($board_seen&&$ENV{TEST_GAME}){
     my(undef,undef,undef,undef,$width,$height)=unpack('Q<Vvvvv',$b);my$pixels=substr($b,20,$width*$height);
      my$solid=substr($pixels,21*160,184*160);my$color=substr($solid,0,1);
-     if(length($solid)==184*160&&$solid eq$color x(184*160)){
+     my$is_solid=length($solid)==184*160&&$solid eq$color x(184*160);
+     if($is_solid){
       ++$solid_frames;
       if($solid_last==$frame-1){
        if($solid_color ne$color){$solid_run%60==0 or die"thinking color changed early at frame $frame";++$solid_changes;$solid_run=0;}
@@ -204,7 +205,7 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
       ++$solid_run;$solid_color=$color;$solid_last=$frame;
      }
      my$greens=($pixels=~tr/\xd4//);
-    if($width==160&&$greens>5000){
+     if($width==160&&$greens>5000&&!$is_solid){
      my($top)=grep{ord(substr($pixels,$_ * 160+40,1))==0xd4}0..$height-1;
       defined$top&&$top+180<=$height or die'board geometry';
      for my$row(0..179){
@@ -219,7 +220,9 @@ close$f;$frames>=1000 or die'bounded capture missing frames';
 $board_seen&&$splash_frames>100 or die'missing native splash progress coverage';
 if($ENV{TEST_GAME}){
  $background{0xf8}or die'normal beige not restored';
-   if(!$ENV{TEST_END}){$solid_frames or die'missing solid thinking screen';}
+   # The untouched White-bottom opening waits for human input: its mobility
+   # probe keeps the board visible and must not be mistaken for a computer turn.
+   if(!$ENV{TEST_END}&&($ENV{FLIPPED}||$ENV{TEST_UI}||$ENV{TEST_SPECIAL})){$solid_frames or die'missing solid thinking screen';}
    if($ENV{FLIPPED}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){$solid_changes or die'missing random thinking color changes';}
    print"Native thinking: $solid_frames solid frames, $solid_changes slow color changes, normal board restored: ok\n";
 }

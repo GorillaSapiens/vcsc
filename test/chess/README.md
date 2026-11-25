@@ -15,6 +15,21 @@ checks both starting viewpoints with real CPU input, and captures exact native
 pixels/timing including the computer's White opening. No experimental renderer or timing-probe code is
 needed. All captures are bounded and use installed Stella, not a modified emulator.
 
+Scripted move, special-move and promotion fixtures prepare their controls after
+drawing, immediately before the ordinary input worker. They reuse the now-dead
+`requested_view` byte (resampled next frame), avoiding input-helper growth in
+the production ROM's tightly packed bank 3. Joystick bits retain their normal
+high-nibble encoding; active-low Fire uses bit 0 of the cache. Special-move
+fixtures leave joystick reads on the physical port. The saturating script clock,
+input events and turn gating are unchanged; no production function is relocated.
+`script_cpu.cpp` independently checks all 65,536 clock/turn combinations for the
+move/special-move modes and all 65,536 values of the promotion clock, including
+saturation, exact button/direction values, and preservation
+of the board, history and suspended scratch. The normal production-ROM CPU gates
+continue to exercise the real hardware input paths.
+The complete UI suite has a 40-minute overall budget for its two-pass fixture
+builds and exhaustive checks; per-capture time/byte limits remain unchanged.
+
 ## Retained coverage
 
 - Source cursors use the last mover's blue highlight in both viewpoints, while
@@ -39,7 +54,10 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
 
 - `test/vcs_chess_louvre_colors.pl` exercises the production RAM kernel with
   nine different row colors inside every square, including file d. Test-only
-  filled bars expose every louvre row. An independent native pixel oracle checks
+  filled bars expose every louvre row. They are prepared before the fixed-bank
+  RAM-port writer, avoiding extra per-row glyph logic in that crowded bank;
+  the diagnostic color store uses compact register-only guards. An independent
+  native pixel oracle checks
   the hue of each row, both viewpoints and flip rebuilds, plus 262-line timing.
   Run `perl test/vcs_chess_louvre_colors.pl . "$HOME/chess-louvre-tests"` with a
   fresh output directory. Each case contains a standalone preview `vcs_chess.3e.bin`.
