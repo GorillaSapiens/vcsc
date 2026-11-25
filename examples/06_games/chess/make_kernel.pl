@@ -9,27 +9,38 @@ $return//=0x1800;
  my$ld=sub{my($op,$v)=@_;$emit->($op,$v);$c+=2;};
  my$st=sub{my($op,$reg,$abs)=@_;$emit->($op+($abs?8:0),0x40+$reg);$emit->(0)if$abs;$c+=$abs?4:3;};
  my$g=sub{my($col,$op)=@_;$op//=0xa9;$glyph[$col]=@code+1;$ld->($op,0);};
- my$p=sub{my($col,$op)=@_;$color[$col]=@code+1;$ld->($op,0);};
- # Same RESP/NUSIZ schedule as the centered diagnostic. The margin GRP
-  # store is one cycle shorter, paying for d's immediate color plus a NOP.
- $c=0;$ld->(0xa9,0);$p->(2,0xa0);$emit->(0xea);$c+=2;
- $st->(0x85,13,0);$p->(0,0xa2);
- $g->(0);$st->(0x85,27,0);$st->(0x86,6,0);
+  my$p=sub{my($col,$op)=@_;$op//=0xa9;$color[$col]=@code+1;$ld->($op,0);};
+  # Keep the accepted RESP phases, but prefetch d's glyph in X and NUSIZ=4
+  # across the even/odd boundary. This frees the odd line's late PF0 window.
+  # Rank labels finish four pixels earlier so their color may change at 27;
+  # the bitmap is not replaced until cycle 30, after the entire sprite copy.
+  $c=0;$ld->(0xa9,0);$p->(2,0xa0);$g->(3,0xa2);
+  $st->(0x85,13,0);
+  $g->(0);$st->(0x85,27,0);$p->(0);$st->(0x85,6,0);
  $g->(2);$st->(0x85,28,0);$st->(0x84,7,0);
  $c==27 or die'independent even RESP0';$st->(0x85,16,0);
- $g->(4,0xa2);$st->(0x86,27,0);$p->(4,0xa9);$st->(0x85,17,1);$st->(0x85,6,0);
- $p->(6,0xa2);$g->(6,0xa0);$st->(0x84,28,0);$st->(0x86,7,0);
+  $g->(4);$st->(0x85,27,0);$p->(4,0xa9);$st->(0x85,17,1);$st->(0x85,6,0);
+  $c==44 or die'even RESP1/palette phase';
+  $p->(6);$g->(6,0xa0);$st->(0x84,28,0);$st->(0x85,7,0);
  $ld->(0xa9,6);$st->(0x85,4,0);
- push@edge,@code+1;$ld->(0xa9,0);$st->(0x85,13,0);$st->(0x85,16,0);
-  $g->(8);$st->(0x85,27,0);$p->(3,0xa0);$emit->(0xea);$c+=2;
+  push@edge,@code+1;$ld->(0xa9,0);$st->(0x85,13,0);$st->(0x85,16,0);
+  $c==67 or die'even cleanup RESP0 phase';
+   $g->(8);$st->(0x85,27,0);$p->(3,0xa0);$ld->(0xa9,4);
  $c==76 or die"independent even line $c";
- $c=0;$st->(0x85,13,0);$g->(3);$st->(0x85,28,0);$st->(0x84,7,0);
- $p->(8,0xa9);$st->(0x85,6,0);$g->(1);$p->(1,0xa0);$st->(0x85,17,1);
- $p->(5,0xa2);$st->(0x84,6,0);$st->(0x85,27,0);$st->(0x85,16,1);
- $ld->(0xa9,4);$st->(0x85,4,0);$p->(7,0xa0);$st->(0x85,17,0);
- $g->(5);$st->(0x85,27,0);$st->(0x86,6,0);
- $g->(7);$st->(0x85,28,0);$st->(0x85,16,0);$st->(0x84,7,0);
- push@edge,@code+1;$ld->(0xa9,0);$st->(0x85,13,0);$st->(0x85,17,0);
+  $c=0;$st->(0x85,13,0);$st->(0x84,7,0);
+  $p->(8,0xa0);$st->(0x84,6,0);$g->(1,0xa0);$st->(0x86,28,0);
+  $p->(1,0xa2);$emit->(0xea);$c+=2;$st->(0x85,17,1);
+  $c==24 or die'odd first RESP1 phase';
+  $st->(0x86,6,0);$st->(0x84,27,0);$g->(5,0xa2);$st->(0x85,16,1);
+  $c==36 or die'odd first RESP0 phase';
+  $st->(0x85,4,0);$p->(5);$g->(7,0xa0);$st->(0x85,17,0);
+  $c==46 or die'odd second RESP1 phase';
+  $st->(0x86,27,0);$st->(0x85,6,0);
+  push@edge,@code+1;$ld->(0xa9,0);$p->(7,0xa2);$st->(0x84,28,0);$st->(0x85,16,0);
+  $c==62 or die'odd cleanup RESP0 phase';
+  $st->(0x85,13,0);$c==65 or die'odd reflected PF0 deadline';
+  $st->(0x86,7,0);$c==68 or die'file h color deadline';
+  $emit->(0xea);$c+=2;$st->(0x85,17,0);
  my$end=@code;$emit->(0x24,0x40);$c+=3;$c==76 or die'independent odd line';
  my$stride=@code;$stride==117 or die"independent stride $stride";
  my@even=(0);for(0..3){push@even,@code;} # entry at $1001

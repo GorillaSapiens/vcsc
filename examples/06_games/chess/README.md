@@ -114,6 +114,13 @@ White/Black pieces normally use `$0E` /
 `$00`; last-move accents use `$8E` / `$80`. Rank/file labels use PF `$D4`.
 An idle empty-square X uses `$22`; illegal/legal carried-piece colors are
 Tanks red `$46` / green `$C6`. Cursor color overrides only its own square.
+Empty glyphs use the opening progress bar's blue (`$88`) as their invisible
+ink color; this does not change either checkerboard background color.
+
+The raster leaves margin for delayed playfield writes (Stella's `pesco` TIA
+profile) without late piece-color transitions. Rank numbers sit four pixels
+farther left to allow earlier sprite reuse; their shapes and all board/piece
+positions are unchanged. Scanlines remain 76 cycles and frames 262 lines.
 
 The supplied `splash.png` is preserved. A monotonic 16-cell progress bar tracks
 bounded initialization work, with the accepted LOADING caption underneath.

@@ -17,12 +17,13 @@ int main(int argc,char**argv){
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,store_start=0,max_store=0,last_frame=0;unsigned boards=0,periods=0;
     bool previous_board=false;std::vector<unsigned> tones,volumes,controls;unsigned volume=0,control=0;
-    unsigned bar_level=0,last_bar_level=0,bar_writes=16,bar_frames=0,bar_steps=0;
+    unsigned bar_level=0,last_bar_level=0,bar_writes=16,bar_frames=0,bar_steps=0,pf_ink=0;
     auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
         while(m.frames<target){
             if(++instructions>=20000000){std::fprintf(stderr,"stalled pc=%04x bank=%u ram=%u frame=%u rank=%u phase=%u offset=%u\n",cpu.GetPC(),m.bank,m.ram_bank,m.frames,state("rank"),state("startup_phase"),state("offset"));Machine::check(false,"bounded frame work");}
             const unsigned pc=cpu.GetPC()&8191;
-            if(!m.ram_on&&m.bank==1&&pc==sy.at("ir_splash_progress")){
+             if(!m.ram_on&&m.bank==1&&pc==sy.at("ir_splash_progress")){
+                 Machine::check(pf_ink==0x88,"opening progress blue matches ordinary blank ink");
                 Machine::check(bar_writes==16,"complete eight-line splash bar");
                 bar_level=state("ui_repeat");
                 Machine::check(bar_level<=16&&bar_level>=last_bar_level&&bar_level<=last_bar_level+1,"splash progress never retreats or skips cells");
@@ -37,7 +38,8 @@ int main(int argc,char**argv){
                 if(dest>=0x1400&&dest<0x1800)Machine::check((base&255)+cpu.GetY()<256,"3E patch writes must not page-cross (dummy-read corruption)");
             }
             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
-            for(auto w:m.writes){
+             for(auto w:m.writes){
+                 if(w.first==8)pf_ink=w.second;
                 if(bar_writes<16&&(w.first==14||w.first==15)){
                     const unsigned expected=w.first==14?(bar_level>=8?255:(255u<<(8-bar_level))&255):(bar_level<=8?0:(1u<<(bar_level-8))-1);
                     Machine::check(w.first==(bar_writes%2?15u:14u)&&w.second==expected,"actual TIA splash bar matches monotonic progress");++bar_writes;
@@ -73,8 +75,9 @@ int main(int argc,char**argv){
     };
     const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
     const unsigned base[]={1,118,235,352,469,0,117,234,351};
-    const unsigned glyph[]={10,72,16,62,24,96,37,102};
-    const unsigned color[]={8,74,3,57,28,79,35,92};
+    // Independent operand locations for the rescheduled 117-byte pair.
+    const unsigned glyph[]={9,70,17,5,25,84,38,93};
+    const unsigned color[]={13,74,3,58,29,91,36,103};
     const unsigned art[8][9]={
         {0,0,0,0,0,0,0,0,0},{0,0,0,24,60,60,24,60,126},
         {90,90,60,60,60,60,60,126,126},{28,62,126,110,30,62,60,126,126},
@@ -91,7 +94,7 @@ int main(int argc,char**argv){
         for(unsigned square=0;square<64;++square){
             const unsigned screen=state("flipped")?63-square:square,col=screen%8,rank=screen/8*2;
             const unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
-            unsigned tint=piece&8?14:0;
+            unsigned tint=piece?piece&8?14:0:0x88;
             if(state("ui_last")!=255&&square==state("ui_last_to"))tint=state("ui_last")&64?0x8e:0x80;
             const unsigned selected=state("ui_selected"),cursor=state("ui_cursor");
             const bool owned=(piece&7)&&bool(piece&8)!=bool(state("flipped"))&&movable;

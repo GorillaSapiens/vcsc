@@ -177,7 +177,8 @@ bank6 void ui_pump(void) {
     if (ui_dirty == 255 && !(ui_game & 28)) { ui_repeat := 2; }
 }
 inline void ir_square_color(void) {
-    kind := 0;if (ui_piece & 8) { kind := 14; }
+    kind := CHESS_BLUE;
+    if (ui_piece) { kind := 0;if (ui_piece & 8) { kind := 14; } }
     if (rank >= 16 || slot == 8) { kind := 0xd4;return; }
     if (ui_notice && rank == 6 && slot >= 1 && slot <= 6) { kind := 0x8e;return; }
     if (ui_last != 255 && ui_square == ui_last_to) {
@@ -278,8 +279,9 @@ bank0 void ui_flip_build(void) {
     asm and #3;asm cmp #1;asm beq.same @ir_shift_left;asm cmp #2;asm beq.same @ir_art_done;
     asm @ir_shift_right:;asm lda ui_pixels,x;asm lsr a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_shift_right;asm rts;
     asm @ir_shift_left:;asm lda ui_pixels,x;asm asl a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_shift_left;asm rts;
-    // Margin bits must stay in PF0's ignored low nibble.
-    asm @ir_margin:;asm lda ui_pixels,x;asm lsr a;asm lsr a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_margin;
+    // Rank digits finish four pixels earlier, before its color is reused.
+    // PF0 is now cleared from a constant, not the margin bitmap in A.
+    asm @ir_margin:;asm lda ui_pixels,x;asm asl a;asm asl a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_margin;
     asm @ir_art_done:;
 }
 bank5 void ui_flip_work(void) {
@@ -320,8 +322,8 @@ bank7 void draw_board(void) {
     asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;
     asm ldx.z rank;asm lda ir_draw_edge,x;
     // The old descending band is gone; retain its exact 43-cycle edge delay.
-    asm ldx #8;asm @edge_padding:;asm dex;asm bne.same @edge_padding;asm nop;
-    asm sta.z PF0;asm bit.z $40;asm jmp $1001;
+    asm ldx #8;asm @edge_padding:;asm dex;asm bne.same @edge_padding;
+    asm sta.z PF0;asm nop;asm bit.z $40;asm jmp $1001;
     // Second trailing blank line: late writes preserve the old rank,
     // while preparing the next rank to start directly with graphics.
     asm ir_next:;asm .export ir_next;

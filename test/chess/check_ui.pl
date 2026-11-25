@@ -2,7 +2,7 @@
 # CC0-1.0. Native pixels/timing for the nine-row independent-color UI.
 use strict;use warnings;use Cwd qw(abs_path);use JSON::PP;use Compress::Zlib qw(compress crc32 uncompress);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
-if(!defined$ENV{TEST_LEVEL}&&!$ENV{TEST_LOUVRE}&&!$ENV{TEST_GAME}&&!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
+if(!defined$ENV{TEST_TIA_TYPE}&&!defined$ENV{TEST_LEVEL}&&!$ENV{TEST_LOUVRE}&&!$ENV{TEST_GAME}&&!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
  system("$out/cpu","$out/vcs_chess.3e.bin","$out/chess.map")==0 or die'CPU integration check';
@@ -28,11 +28,14 @@ vcsc_xvfb_assert_ready($display,$pid);
 local$ENV{DISPLAY}=$display;local$ENV{SDL_VIDEODRIVER}='x11';local$ENV{SDL_AUDIODRIVER}='dummy';local$ENV{VCSC_KEEP_RAWSTREAM}=1;
 my$helper=load("$repo/test/stella_png_sequence.pl");$helper=~s/\n\@ARGV>=2.*\z//s or die'PNG helper';eval$helper;die$@if$@;
 my$capture_frame=$ENV{TEST_GAME}?($ENV{TEST_END}?2000:$ENV{TEST_UI}?40000:20000):1000;
+my$tia=$ENV{TEST_TIA_TYPE}//'standard';
+$tia=~/\A(?:standard|koolaidman|cosmicark|flashmenu|pesco|quickstep|matchie|indy500|heman)\z/ or die'unknown TIA profile';
 local$ENV{VCSC_RAWSTREAM_TIMEOUT}=$ENV{TEST_GAME}?180:60;
 local$ENV{VCSC_RAWSTREAM_MAX_BYTES}=$ENV{TEST_GAME}?2147483648:536870912;
 run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"$out/user"),
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
- '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
+  '-dev.settings','1','-dev.tia.type',$tia,'-dev.tv.jitter','0',
+  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
  '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$ENV{FLIPPED}?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$out/user",
  '--capture-frames',join(',',map{$capture_frame+$_}0..2),'--capture-dir',$out,"$out/vcs_chess.3e.bin");
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
@@ -109,7 +112,7 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
     my$origin=$c==8?10:28+16*$c;my$bit=$x-$origin;next if$bit<0||$bit>=8;
      my($bits,$ink)=(0,0xd4);
     if($r==8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$c<8&&$gy<8;}
-    elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<1 if$gy<7;}
+     elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<5 if$gy<7;}
     else{my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};my$p=$board[$sq];$bits=$art[$p&7][$gy];$ink=$p&8?14:0;
        if($ENV{TEST_UI}&&!$ENV{TEST_GAME}&&$sq==43){$ink=0x8e;}
        if($ENV{TEST_ACCENTS}&&$sq==31){$ink=$ENV{FLIPPED}?0x8e:0x80;}

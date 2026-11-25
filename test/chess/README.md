@@ -32,6 +32,24 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 
 ## Retained coverage
 
+- Ordinary empty glyphs retain progress-bar blue `$88` in every louvre, while
+  black pieces remain black and cursor/history/status colors keep their normal
+  overrides. The CPU oracle checks the actual opening bar's COLUPF value as well
+  as empty-square operands; a blank bitmap still contributes no visible pixels.
+
+- `test/vcs_chess_tia.pl` runs the exact native pixel/timing oracle under Stella's
+  `pesco` delayed-playfield profile: both viewpoints, independent louvre colors
+  in both viewpoints, and d2–d3 followed by Nb8–c6. The reply catches a late
+  h-file color transition from empty d2's black ink to h2's white pawn. The
+  rescheduled kernel writes odd-line PF0 at cycle 65 and h's color at 68;
+  all RESP phases, 76-cycle lines and inline RAM-bank switches are retained.
+  Rank digits move four pixels left (x10–12 rather than x14–16), allowing
+  their color to be reused before the bitmap without changing their shapes
+  or any board/piece coordinates. The oracle expects that exact layout, with
+  no pixel exemptions or relaxed tolerances. `TEST_TIA_TYPE` selects a profile
+  for `build_ui.pl` / `check_ui.pl`; the default is explicitly `standard`.
+  Emulator profiles do not replace physical-console verification.
+
 - Source cursors use the last mover's blue highlight in both viewpoints, while
   ordinary empty cursors stay amber. The CPU pixel/color oracle covers returning
   to the source, leaving it again, and the no-history sentinel at square 63;

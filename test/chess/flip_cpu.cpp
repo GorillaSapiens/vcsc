@@ -40,7 +40,7 @@ int main(int argc,char**argv){
     Machine::check(state("flipped")==1&&!state("refreshing"),"view flip completes");
     Machine::check(std::equal(original.begin(),original.end(),m.riot.begin()),"flip preserves all pieces in logical board");
     const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
-    const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={10,72,16,62,24,96,37,102};
+    const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={9,70,17,5,25,84,38,93};
     const unsigned pawn[]={0,0,0,24,60,60,24,60,126};
     const unsigned screen=63-52,col=screen%8,rank=screen/8*2;
     for(unsigned row=0;row<9;++row){unsigned bits=pawn[row];if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
