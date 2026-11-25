@@ -9,7 +9,7 @@
 
 <!-- This file is covered under CC0-1.0. See examples/LICENSE.txt. -->
 
-Build with `make`; run with `make play` (Stella, classic **3E**, **16K ROM**).
+Build `vcs_chess.3e.bin` with `make`; run with `make play` (Stella, classic **3E**, **16K ROM**).
 No experimental build flags are needed.
 
 ## Controls and rules
@@ -38,7 +38,9 @@ No experimental build flags are needed.
   the source show steady alternating green and blue move-accent louvre rows,
   rather than flashing between those colors. The cursor
   carries the selected glyph: green for legal destinations, red for illegal ones,
-  without flashing. An empty idle cursor retains its amber X.
+  without flashing. An empty idle cursor normally uses an amber X; at the last
+  move's source it uses that mover's highlight blue (dark for Black, light for
+  White), independent of the viewpoint.
 - Game Reset always restores the standard White-first opening. Selection,
   accents and move history clear; viewpoint and skill level are preserved.
   Holding RESET counts as one press.
@@ -52,21 +54,25 @@ No experimental build flags are needed.
   marks stay. Changing sides cancels a pending selection/computer search without
   changing whose turn it is.
 - Successful moves alternate turns. Cancellation and rejected moves do not.
-  Level 0 chooses randomly among legal moves. Levels 1–6 search one through six
+  Level 0 tries random source/destination candidates and immediately accepts the
+  first fully legal move, without evaluating it. After 1,024 draws without a
+  legal result, it falls back to complete legal-move enumeration/reservoir
+  sampling, so immobile and very constrained positions still terminate correctly.
+  Levels 1–6 search one through six
   plies using alpha-beta minimax and the same position rating: material (pawn 100,
   knight 300, bishop 310, rook 500, queen 900), a small center bonus, checks,
   absolute pins and slider skewers. Mate takes priority over ordinary scores;
   stalemate scores zero. Equal scores retain board order. The computer always
   promotes to a Queen. This is a simple engine, not a strong chess opponent.
   Thinking is sliced across stable frames. Higher levels can take extremely
-  long—already Level 2 can take minutes. Reset, Select and viewpoint changes
+  long at deeper levels. Reset, Select and viewpoint changes
   can cancel thinking. There is no fixed-duration thinking animation.
-- While the rules engine is working (computer thinking or checking the next
-  player's legal moves), a lighter-beige `$FA` band steps down the board over
-  the normal `$F8` background. It is one board rank (20 scanlines) high and
-  advances every 16 frames, with a short gap before wrapping. Horizontal-blank
-  writes keep it full-width without seams; dark-green squares and piece colors
-  stay unchanged. The band disappears when work finishes.
+- Computer thinking replaces the board with a solid background, choosing a
+  random LFSR color on entry and every 60 frames (about once per second).
+  Playfield, players, missiles and ball are disabled. Two timer-budgeted search
+  quanta reclaim the visible interval while keeping stable 262-line native
+  frames and responsive console switches. The board and its normal colors
+  return after thinking; human legal-move checks keep the board visible.
 - Checkmate turns the defeated king **90 degrees sideways and red**. Stalemate
   leaves that side's king upright and amber. Neither result accepts more moves;
   Game Reset remains available, and changing viewpoints preserves the result.
@@ -163,7 +169,7 @@ For an out-of-tree build from the repository root:
 
 ```sh
 perl examples/06_games/chess/build.pl "$HOME/chess-build"
-stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-build/chess.bin"
+stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-build/vcs_chess.3e.bin"
 ```
 
 `VCSC` and `VCS_DIR` select a different compiler and VCS library directory.
@@ -177,6 +183,7 @@ From the repository root:
 perl test/vcs_chess_ui.pl . NEW_TEST_DIRECTORY
 perl test/vcs_chess_computer.pl . NEW_COMPUTER_TEST_DIRECTORY
 perl test/vcs_chess_navigation.pl . NEW_NAVIGATION_TEST_DIRECTORY
+perl test/vcs_chess_random.pl . NEW_RANDOM_TEST_DIRECTORY
 perl test/vcs_chess_glyph_colors.pl . NEW_DIAGNOSTIC_DIRECTORY
 ```
 

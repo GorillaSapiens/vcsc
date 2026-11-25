@@ -17,6 +17,17 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
 
 ## Retained coverage
 
+- Source cursors use the last mover's blue highlight in both viewpoints, while
+  ordinary empty cursors stay amber. The CPU pixel/color oracle covers returning
+  to the source, leaving it again, and the no-history sentinel at square 63;
+  native move/special-move captures check both blue shades too.
+
+- `test/vcs_chess_random.pl` checks the production level-zero sampler over its
+  full 65,535-state LFSR period and every source/destination pair's equal mapping
+  multiplicity. Hundreds of seeded searches cover early legal exits, bounded
+  exhaustive fallback, pinned-piece rejection, castling/en-passant/promotion,
+  mate/stalemate, exact board/history preservation and bounded VBLANK slices.
+
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,
@@ -31,7 +42,7 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   filled bars expose every louvre row. An independent native pixel oracle checks
   the hue of each row, both viewpoints and flip rebuilds, plus 262-line timing.
   Run `perl test/vcs_chess_louvre_colors.pl . "$HOME/chess-louvre-tests"` with a
-  fresh output directory. Each case contains a standalone preview `chess.bin`.
+  fresh output directory. Each case contains a standalone preview `vcs_chess.3e.bin`.
   File d now uses a patched immediate LDY plus NOP (four cycles, three bytes),
   rather than a four-cycle absolute read shared within each half-square.
 - Artwork source audit: one visual bitmap row per line and a single `bank0 bank5`
@@ -71,13 +82,15 @@ needed. All captures are bounded and use installed Stella, not a modified emulat
   rotated/upright king raster bytes and status colors, stable terminal frames,
   ignored move input, view changes and RESET. Eight native terminal cases check
   the exact sideways red king or upright amber king. All fifteen production
-   native cases verify the descending thinking band and restored beige. The CPU
-   gate exercises 256 phase samples: one FA rank over F8, 16 frames per step,
-   a gap before the 160-frame wrap, and F8 outside thinking mode. Actual raster
-   writes must remain exactly 20 scanlines apart for all phases and idle paths.
-   Native raw frames check 20-line band geometry, matching left/right edges,
-   unchanged green squares, and downward motion. Other beige luminances are
-   excluded. Terminal audio checks every note, envelope and gap of the mate
+   native cases verify solid thinking screens and restored beige. The CPU
+   gate checks every graphics enable/delay register is cleared, the exact LFSR
+   color and 60-frame cadence, and unchanged normal-board raster timing.
+   Native raw frames check full-width uniform color, slow updates, restored
+   green squares/artwork and exactly 262 lines through both transitions. The
+   instruction-granularity CPU timer model expects 266 raw lines for the solid
+   path and 264 for the board; native timing remains authoritative at 262 for
+   both, with no relaxed transition checks. Terminal audio checks every note,
+   envelope and gap of the mate
   fanfare and stalemate wah-wah, exactly 128 frames once, then silence; flips do
   not restart the score. Source-square raster checks ensure no old stipple or
   parked cursor remains after relocation.

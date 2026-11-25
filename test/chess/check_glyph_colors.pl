@@ -17,7 +17,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
  '-turbo','1','-audio.enabled','0','-bs','3E','-tv','color','-exitlauncher','0','-confirmexit','0','-userdir',"$out/user",
- '--capture-frames','700,701,702','--capture-dir',$out,"$out/chess.bin");
+ '--capture-frames','700,701,702','--capture-dir',$out,"$out/vcs_chess.3e.bin");
 my$manifest=JSON::PP->new->decode(load("$out/glyphs.json"));my@spots=@{$manifest->{spots}};
 for my$p(@spots){
  @{$p->{bitmap}}==8 or die'glyph bitmap must have eight rows';

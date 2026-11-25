@@ -100,7 +100,10 @@ int main(int argc,char**argv){
             if(square==selected)tint=0xc6;
             if(square==cursor&&square!=selected){
                 if(overlay)tint=selected==255?0xc6:state("ui_valid");
-                else if(!hidden)tint=!(piece&7)?0x22:state("ui_valid");
+                else if(!hidden){
+                    tint=!(piece&7)?0x22:state("ui_valid");
+                    if(!(piece&7)&&state("ui_last")!=255&&square==(state("ui_last")&63))tint=state("ui_last")&64?0x8e:0x80;
+                }
             }
             for(unsigned row=0;row<9;++row){
                 const unsigned row_tint=square==selected&&(row&1)?(piece&8?0x8e:0x80):tint;
@@ -293,7 +296,12 @@ int main(int argc,char**argv){
         m.riot.at(sy.at("offset")-127)=0;state("startup_phase")=0;
         for(unsigned i=0;i<25&&state("refreshing");++i)frames(1);
         Machine::check(!state("refreshing"),"bounded collision fixture rebuild");verify();
+        if(from==0&&to==1){
+            go(24);verify();frames(40);verify();
+            go(26);verify();frames(40);verify();
+        }
     }
+    RulesBoard empty{};fixture(empty,false);go(63);verify();frames(40);verify();
     check_rules_rom(m,cpu,sy);
     std::printf("independent UI CPU: %u glyph/color pairs, %u steady periods, max atomic store %llu cycles; real input, sounds, flips, all same-rank file pairs: ok\n",checks,periods,static_cast<unsigned long long>(max_store));
 }

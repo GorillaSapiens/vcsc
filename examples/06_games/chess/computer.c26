@@ -7,7 +7,6 @@
 bank0 void ui_computer(void) {
     if (ui_notice) { return; }
     if ((ui_game & 128) || (ui_reset & 2) || (ui_game & 2)) { return; }
-    if (ui_game & 4) { ui_flash++;if (ui_flash == 160) { ui_flash := 0; } }
     if (ui_game & 64) {
         // The existing attack scan runs against the physical board (mode 2),
         // not a hypothetical move. No legal moves + attacked king is mate.

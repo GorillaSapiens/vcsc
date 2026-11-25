@@ -5,11 +5,11 @@ my($repo,$out)=@ARGV;$repo=abs_path($repo);$out=abs_path($out);
 if(!defined$ENV{TEST_LEVEL}&&!$ENV{TEST_LOUVRE}&&!$ENV{TEST_GAME}&&!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_FLIP}&&!$ENV{TEST_ACCENTS}&&!$ENV{TEST_SPECIAL}&&!$ENV{TEST_RESET}&&!$ENV{TEST_PROMOTION}&&!$ENV{TEST_HOVER}&&!$ENV{FLIPPED}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
- system("$out/cpu","$out/chess.bin","$out/chess.map")==0 or die'CPU integration check';
+ system("$out/cpu","$out/vcs_chess.3e.bin","$out/chess.map")==0 or die'CPU integration check';
 }
 require "$repo/test/stella_test_lib.pl";
 sub load{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
-my$layout=load("$out/chess.map");my$rom_bytes=load("$out/chess.bin");
+my$layout=load("$out/chess.map");my$rom_bytes=load("$out/vcs_chess.3e.bin");
 for my$object(['ui_art',72],['ui_art_base',8]){
  my($name,$size)=@$object;my%copy;
  while($layout=~/^\s+region=bank(\d+)\s+bank=bank\d+\s+load=\$([0-9A-Fa-f]+)\s+size=\$[0-9A-Fa-f]+\s+layout=RODATA\.bank\d+\.__vcsc_object\$\Q$name\E\s*$/mg){
@@ -34,7 +34,7 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
  '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0',
  '-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software',
  '-turbo','1','-audio.enabled','0','-bs','3E','-tv',$ENV{FLIPPED}?'bw':'color','-exitlauncher','0','-confirmexit','0','-userdir',"$out/user",
- '--capture-frames',join(',',map{$capture_frame+$_}0..2),'--capture-dir',$out,"$out/chess.bin");
+ '--capture-frames',join(',',map{$capture_frame+$_}0..2),'--capture-dir',$out,"$out/vcs_chess.3e.bin");
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b))}
 my($bk,$pf)=map{color($_)}(0xf8,0xd4);
@@ -117,7 +117,12 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
        if(defined$computer_from&&$sq==$computer_to){$ink=$board[$sq]&8?0x8e:0x80;}
        if(!$ENV{TEST_END}&&$sq==$cursor_square&&!$hidden){
         $bits=$xart[$gy];$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
-        $ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);
+         $ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);
+         if($selected_square==255&&!($p&7)){
+          if(defined$computer_from&&$sq==$computer_from){$ink=$board[$computer_to]&8?0x8e:0x80;}
+          elsif($ENV{TEST_UI}&&!$ENV{TEST_GAME}&&$sq==51){$ink=0x8e;}
+          elsif($ENV{TEST_SPECIAL}&&!$ENV{TEST_GAME}&&$sq==$special_from){$ink=$ENV{FLIPPED}?0x80:0x8e;}
+         }
        }
         if($sq==$selected_square){$bits=$art[$p&7][$gy];$ink=$gy&1?($p&8?0x8e:0x80):0xc6;}
        if($sq==$cursor_square&&$sq!=$selected_square){
@@ -151,7 +156,8 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
 }
 my@raw=glob("$out/rawstream-*/capture.raw");@raw==1 or die'raw capture count';
 open my$f,'<:raw',$raw[0]or die$!;my($last,$frames);$frames=0;
-my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);my%background;my%band_rows;my$band_frames=0;
+my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);my%background;
+my($solid_frames,$solid_changes,$solid_run,$solid_color,$solid_last)=(0,0,0,undef,0);
 # Independently decode the supplied monochrome artwork, not generated strips.
 my$png_source=load("$repo/examples/06_games/chess/splash.png");my$compressed='';
 substr($png_source,16,13)eq pack('NNCCCCC',48,96,1,0,0,0,0)or die'splash geometry';
@@ -189,17 +195,23 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
    if($board_seen){my$p=ord(substr($b,20+24*160,1));++$background{$p};}
    if($board_seen&&$ENV{TEST_GAME}){
     my(undef,undef,undef,undef,$width,$height)=unpack('Q<Vvvvv',$b);my$pixels=substr($b,20,$width*$height);
-    my$greens=($pixels=~tr/\xd4//);
+     my$solid=substr($pixels,21*160,184*160);my$color=substr($solid,0,1);
+     if(length($solid)==184*160&&$solid eq$color x(184*160)){
+      ++$solid_frames;
+      if($solid_last==$frame-1){
+       if($solid_color ne$color){$solid_run%60==0 or die"thinking color changed early at frame $frame";++$solid_changes;$solid_run=0;}
+      }else{$solid_run=0;}
+      ++$solid_run;$solid_color=$color;$solid_last=$frame;
+     }
+     my$greens=($pixels=~tr/\xd4//);
     if($width==160&&$greens>5000){
      my($top)=grep{ord(substr($pixels,$_ * 160+40,1))==0xd4}0..$height-1;
-     defined$top&&$top+180<=$height or die'band board geometry';my@bright;
+      defined$top&&$top+180<=$height or die'board geometry';
      for my$row(0..179){
       my$left=ord(substr($pixels,($top+$row)*160,1));my$right=ord(substr($pixels,($top+$row)*160+159,1));
-      ($left==0xf8||$left==0xfa)&&$left==$right or die"thinking band seam/color at frame $frame row $row";
-      push@bright,$row if$left==0xfa;
-      if($row<160){my$x=int($row/20)%2?24:40;ord(substr($pixels,($top+$row)*160+$x,1))==0xd4 or die'thinking band changed dark-green squares';}
+       $left==0xf8&&$left==$right or die"normal board background at frame $frame row $row";
+       if($row<160){my$x=int($row/20)%2?24:40;ord(substr($pixels,($top+$row)*160+$x,1))==0xd4 or die'restored board changed dark-green squares';}
      }
-     if(@bright){@bright==20&&$bright[0]%20==0&&$bright[-1]==$bright[0]+19 or die"nonuniform thinking band at frame $frame: @bright";++$band_rows{$bright[0]/20};++$band_frames;}
     }
    }
 }
@@ -207,11 +219,9 @@ close$f;$frames>=1000 or die'bounded capture missing frames';
 $board_seen&&$splash_frames>100 or die'missing native splash progress coverage';
 if($ENV{TEST_GAME}){
  $background{0xf8}or die'normal beige not restored';
- !$background{0xfc}&&!$background{0xfe}or die'excluded thinking luminance';
-  !$background{0xf0}&&!$background{0xf2}&&!$background{0xf4}&&!$background{0xf6}or die'old global thinking pulse remains';
-  if(!$ENV{TEST_END}){$band_frames or die'missing thinking band';}
-  if($ENV{FLIPPED}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){keys(%band_rows)==9 or die'missing complete downward thinking band motion';}
-  print"Native thinking: descending beige band, seamless full-width transitions, unchanged green squares, normal beige restored: ok\n";
+   if(!$ENV{TEST_END}){$solid_frames or die'missing solid thinking screen';}
+   if($ENV{FLIPPED}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){$solid_changes or die'missing random thinking color changes';}
+   print"Native thinking: $solid_frames solid frames, $solid_changes slow color changes, normal board restored: ok\n";
 }
 print"Native splash progress: $splash_frames frames, all 16 cells in order: ok\n";
 sub chunk{my($tag,$data)=@_;return pack('N',length$data).$tag.$data.pack('N',crc32($tag.$data))}

@@ -1152,6 +1152,8 @@ for my $path (@test_files) {
    # Graph-navigation behavioral audit: regenerate editable DOT inputs and
    # compare execution to their semantics, without a pinned compiler ROM golden.
    next if basename($path) eq 'vcs_chess_navigation.pl';
+   # Public-ROM random-play behavior and PRNG arithmetic, not a compiler golden.
+   next if basename($path) eq 'vcs_chess_random.pl';
    # This public-ROM behavioral witness derives editable initial scene inputs,
    # has no pinned artwork/RGB golden, and independently checks input transitions.
    # The separate static banked-renderer gates retain their exact assertions.

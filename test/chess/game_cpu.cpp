@@ -17,7 +17,8 @@ int main(int argc,char**argv){
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     const bool view=std::atoi(argv[3])!=0;m.console_switches=view?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;unsigned periods=0,thinking_writes=0,mate_music=0,draw_music=0,audio_control=0,audio_volume=0;
-    auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
+     bool solid_frame=false;
+     auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
         while(m.frames<target){
             Machine::check(++instructions<30000000,"bounded computer work");
             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
@@ -31,10 +32,13 @@ int main(int argc,char**argv){
                     Machine::check(audio_control==4&&audio_volume==unsigned((pos&15)==15?0:(pos&8)?4:6),"terminal note envelope and inter-note silence");
                     if(mate)++mate_music;else ++draw_music;
                 }
-                 if(w.first==9&&(state("ui_game")&4)){Machine::check(w.second==0xf8||w.second==0xfa,"thinking uses only normal and lighter beige BK");++thinking_writes;}
+                 if(w.first==9&&(state("ui_game")&4))++thinking_writes;
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
-                if(w.first==1)m.drawing=!(w.second&2)&&!state("refreshing");
+                 if(w.first==1){
+                     if(!(w.second&2))solid_frame=!state("refreshing")&&(state("ui_game")&68)==4&&(state("ui_game")&1)!=state("flipped");
+                     m.drawing=!(w.second&2)&&!state("refreshing")&&!solid_frame;
+                 }
                  if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
                     if((state("ui_game")&68)==4&&(state("ui_game")&1)!=state("flipped")){
                         for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==m.ram[18][at],"every thinking frame restores the exact physical root board");
@@ -51,7 +55,11 @@ int main(int argc,char**argv){
                             Machine::check((cached[32]&15)==search_rights(parent[32]&15,move)&&cached[33]==search_ep(root,move),"tree node uses independently predicted castling rights and en-passant history");
                         }
                     }
-                    if(last&&m.frames>700&&!state("refreshing")&&state("rank")==18){if(m.clock-last!=264*76)std::fprintf(stderr,"frame %u period %llu game %u dirty %u phase%u root%u/%u candidate%u/%u valid%u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_game"),state("ui_dirty"),state("startup_phase"),state("ui_pending"),state("ui_promotion"),state("ui_selected"),state("ui_cursor"),state("ui_valid"));Machine::check(m.clock-last==264*76,"stable CPU frame through computer work");++periods;}
+                     // This instruction-level timer model adds one line per
+                     // visible quantum; native Stella independently requires
+                     // exactly 262 lines in BOTH paths, including transitions.
+                     const unsigned raw_lines=solid_frame?266:264;
+                     if(last&&m.frames>700&&!state("refreshing")&&state("rank")==18){if(m.clock-last!=raw_lines*76)std::fprintf(stderr,"frame %u period %llu game %u dirty %u phase%u root%u/%u candidate%u/%u valid%u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_game"),state("ui_dirty"),state("startup_phase"),state("ui_pending"),state("ui_promotion"),state("ui_selected"),state("ui_cursor"),state("ui_valid"));Machine::check(m.clock-last==raw_lines*76,"stable CPU frame through computer work");++periods;}
                     last=m.clock;++m.frames;
                 }m.sync=next;}
             }
@@ -286,10 +294,8 @@ int main(int argc,char**argv){
         Machine::check(!state("ui_notice")&&state("ui_selected")==255&&board()==b,"brief level banner expires and restores playable board");
     }
     Machine::check(mate_music&&draw_music,"both terminal scores have been exercised");
-    Machine::check(thinking_writes,"thinking writes beige BK during bounded work");
-    // Exercise actual raster BK writes at every phase, independent of search
-    // duration. Each rank receives a horizontal-blank write exactly 20 lines
-    // after the previous rank, with normal BK restored after the board.
+     Machine::check(thinking_writes,"thinking writes background colors during bounded work");
+     // Normal board colors/scanline phase are independent of search state.
     for(unsigned phase=0;phase<256;++phase)for(unsigned flags:{4u,0u,32u,66u}){
          state("ui_game")=uint8_t(flags);state("ui_flash")=uint8_t(phase%160);
         m.drawing=false;m.ram_on=false;m.bank=4;m.riot[127]=0x17;m.riot[126]=0xff;
@@ -297,7 +303,7 @@ int main(int argc,char**argv){
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){
             Machine::check(n<10000,"bounded board palette setup");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes){if(w.first==9)background=w.second;if(w.first==2)m.clock+=(76-m.clock%76)%76;}
-        }
+     }
          Machine::check(background==0xf8,"raster setup always starts with normal beige");
          m.ram_on=false;m.bank=4;m.riot[127]=0x17;m.riot[126]=0xff;
          cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("draw_board")));
@@ -308,12 +314,30 @@ int main(int argc,char**argv){
          }
          Machine::check(bands.size()==10&&bands.back().second==0xf8,"nine rank colors and final background restoration");
          for(unsigned rank=0;rank<9;++rank){
-             const unsigned expected=flags==4&&rank==(phase%160)/16?0xfa:0xf8;
-             Machine::check(bands[rank].second==expected,"one lighter-beige rank advances every 16 frames; idle/human/mate remain normal beige");
+              Machine::check(bands[rank].second==0xf8,"normal board always uses beige, without the obsolete thinking band");
              if(rank)Machine::check(bands[rank].first-bands[rank-1].first==20*76,"band transitions keep exact scanline phase, without seams");
          }
     }
-    // Direct evaluator witnesses isolate pin/skewer/check terms from tree
+     state("ui_flash")=0;state("ui_rng")=165;
+     unsigned rng=165,color_changes=0;
+     const auto before_palette=board();
+     for(unsigned frame=0;frame<180;++frame){
+         std::map<unsigned,unsigned> tia;
+         m.drawing=false;m.ram_on=false;m.bank=3;m.riot[127]=0x17;m.riot[126]=0xff;
+         cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("ui_thinking_prepare")));
+         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){
+             Machine::check(n<1000,"bounded solid-screen setup");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
+             for(auto w:m.writes)tia[w.first]=w.second;
+         }
+         for(unsigned reg:{0x0du,0x0eu,0x0fu,0x1bu,0x1cu,0x1du,0x1eu,0x1fu,0x25u,0x26u,0x27u})
+             Machine::check(tia.count(reg)&&tia[reg]==0,"solid screen disables every playfield, player, missile, ball and delay latch");
+         Machine::check(tia.count(9)==unsigned(frame%60==0),"BK changes only once per 60 thinking frames");
+         if(frame%60==0){rng=(rng>>1)^((rng&1)?184:0);Machine::check(tia[9]==(rng&254),"BK uses the next LFSR color");++color_changes;}
+         Machine::check(state("ui_rng")==rng&&state("ui_flash")==((frame+1)%60)&&state("requested_view")==2,"bounded cadence and two visible quanta");
+         Machine::check(board()==before_palette,"thinking colors never alter the chess position");
+     }
+     Machine::check(color_changes==3,"three randomized colors in three seconds");
+     // Direct evaluator witnesses isolate pin/skewer/check terms from tree
     // ordering. The host uses coordinates and whole boards, not ROM ray state.
     RulesBoard pin{};pin[0]=2;pin[24]=11;pin[56]=14;pin[7]=6;
     RulesBoard skewer{};skewer[0]=2;skewer[24]=13;skewer[56]=10;skewer[60]=14;skewer[7]=6;
@@ -337,5 +361,5 @@ int main(int argc,char**argv){
         const int score=packed>=32768?int(packed)-65536:int(packed);
         Machine::check(score==search_evaluate(position,black!=0),"material/center/check/pin/skewer rating matches independent geometry for either side");
     }
-    std::printf("computer CPU: view %u, independent rated minimax, queen capture, poisoned pawn, mate in one, random legal moves, six-ply descent and SELECT cancellation, speculative castle/en-passant/promotion and exact frame-boundary rollback, reply-scan interruptions, three alternating turns, cancel, human castles/en-passant with extra-square pixels and responsive cursor, source-cursor relocation, promotion, mate/stalemate scores on either side, real mating input, rotated king, descending thinking band, opening-only RESET, %u stable periods: ok\n",unsigned(view),periods);
+     std::printf("computer CPU: view %u, independent rated minimax, queen capture, poisoned pawn, mate in one, random legal moves, six-ply descent and SELECT cancellation, speculative castle/en-passant/promotion and exact frame-boundary rollback, reply-scan interruptions, three alternating turns, cancel, human castles/en-passant with extra-square pixels and responsive cursor, source-cursor relocation, promotion, mate/stalemate scores on either side, real mating input, rotated king, solid random thinking colors, opening-only RESET, %u stable periods: ok\n",unsigned(view),periods);
 }

@@ -20,12 +20,12 @@ my$s=load($source//"$here/chess.c26");
 $s=~s{include "(\w+\.c26)"}{my$n=$1;my$dir=$n=~/^(?:kernel|frame|wait|navigation_tables)\.c26$/?$out:-f"$here/$n"?$here:undef;'include "'.(defined$dir?"$dir/":'').$n.'"'}ge;
 my$temp=tempdir('vcsc-chess-XXXXXX',DIR=>(-d'/tmp/opencode'?'/tmp/opencode':File::Spec->tmpdir),CLEANUP=>1);
 save("$temp/chess-source.c26",$s);
-sub compile{run($vcsc,'-I',$lib,'-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/chess.bin")}
+sub compile{run($vcsc,'-I',$lib,'-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/vcs_chess.3e.bin")}
 sub address{my$map=load("$out/chess.map");$map=~/^\s+\$([0-9a-fA-F]+)\s+ir_next\s+\//m or die'kernel return address';return hex$1}
 # Numeric return bytes avoid a false near-reference affinity between the RAM
 # template's ROM bank and fixed ROM. Assert that the checked fixup is stable.
 run($^X,"$here/make_kernel.pl","$out/kernel.c26",0x1800);compile();my$return=address();
 run($^X,"$here/make_kernel.pl","$out/kernel.c26",$return);compile();
 address()==$return or die'kernel return address moved';
-(-s "$out/chess.bin")==16384 or die'16K ROM size';
-print"$out/chess.bin\n";
+(-s "$out/vcs_chess.3e.bin")==16384 or die'16K ROM size';
+print"$out/vcs_chess.3e.bin\n";

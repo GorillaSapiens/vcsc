@@ -9,7 +9,7 @@
 
 ```sh
 CHECK=1 perl test/chess/glyph_colors.pl . "$HOME/chess-81-glyph-colors"
-stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-81-glyph-colors/chess.bin"
+stella -bs 3E -dev.tv.jitter 0 "$HOME/chess-81-glyph-colors/vcs_chess.3e.bin"
 ```
 
 Use a new output directory. This is a separate, static **12K 3E** diagnostic;

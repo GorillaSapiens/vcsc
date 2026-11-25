@@ -27,6 +27,6 @@ for my$view(0,1){for my$level(0,6){
  $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die$result;
 }}
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
-my$normal=rom("$tmp/normal/chess.bin");length($normal)==16384 or die'production ROM size';
-$normal eq rom("$tmp/bw/chess.bin")or die'viewpoint must not be baked into separate ROMs';
+my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'production ROM size';
+$normal eq rom("$tmp/bw/vcs_chess.3e.bin")or die'viewpoint must not be baked into separate ROMs';
 print"vcs_chess_ui ok\n";

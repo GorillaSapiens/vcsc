@@ -192,23 +192,23 @@ my@manifest_spots=map{my%p=%$_;$p{bitmap}=[map{my$b=sprintf('%08b',$_);$b=~tr/01
 save("$out/chess.c26",$s);save("$out/glyphs.json",JSON::PP->new->canonical->pretty->encode({spots=>\@manifest_spots,background=>0xf8,playfield=>0xd4}));
 save("$out/legend.txt",join('',map{my$r=$_;join(' ',map{my$p=$spots[$r*9+$_];sprintf('%-6s:%02X',$p->{glyph},$p->{color})}(8,0..7))."\n"}0..8));
 save("$out/palette.txt",join(' ',map{sprintf('%02X',$_->{color})}@spots)."\n");
-system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$out/chess.map","$out/chess.c26",'-o',"$out/chess.bin")==0 or die"compile\n";
+system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$out/chess.map","$out/chess.c26",'-o',"$out/vcs_chess.3e.bin")==0 or die"compile\n";
 my%address;my$map=load("$out/chess.map");
 while($map=~/^\s+\$([0-9A-Fa-f]{4})\s+(diag_blob_\d+)\s+\//gm){$address{$2}=hex$1;}
 my@ptr;for my$r(0..8){my$a=$address{"diag_blob_$r"}//die"missing data address $r";push@ptr,$a&255,$a>>8;}
 $s=$unlinked;my$table='asm .byte '.join(',',@ptr).';';$s=~s/\Q$source_table\E/$table/ or die'linked source table';
 for my$n(@return_labels){$map=~/^\s+\$([0-9A-Fa-f]{4})\s+$n\s+\//m or die"missing return $n";my$target=hex$1;$s=~s/([<>])\Q$n\E\b/$1 eq '<'?($target&255):($target>>8)/ge or die'return fixup';}
 save("$out/chess.c26",$s);
-system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$out/chess.map","$out/chess.c26",'-o',"$out/chess.bin")==0 or die"final compile\n";
+system("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$out/chess.map","$out/chess.c26",'-o',"$out/vcs_chess.3e.bin")==0 or die"final compile\n";
 my$final_map=load("$out/chess.map");for my$r(0..8){$final_map=~/^\s+\$([0-9A-Fa-f]{4})\s+diag_blob_$r\s+\//m&&hex($1)==$address{"diag_blob_$r"} or die'ROM placement changed after pointer fixup';}
 for my$n(@return_labels){
  $map=~/^\s+\$([0-9A-Fa-f]{4})\s+$n\s+\//m or die"missing first-pass $n";my$a=hex$1;
  $final_map=~/^\s+\$([0-9A-Fa-f]{4})\s+$n\s+\//m&&hex($1)==$a or die'fixed return moved after pointer fixup';
 }
-print"$out/chess.bin\n";
+print"$out/vcs_chess.3e.bin\n";
 if($ENV{CHECK}){
  system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
   '-I',"$repo/simulator/mos6502","$repo/test/chess/glyph_colors_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/cpu")==0 or die'CPU checker compile';
- system("$out/cpu","$out/chess.bin","$out/chess.map","$out/palette.txt")==0 or die'CPU check';
+ system("$out/cpu","$out/vcs_chess.3e.bin","$out/chess.map","$out/palette.txt")==0 or die'CPU check';
  system($^X,"$repo/test/chess/check_glyph_colors.pl",$repo,$out)==0 or die'native check';
 }

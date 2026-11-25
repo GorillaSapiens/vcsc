@@ -14,8 +14,8 @@ run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic',
 for my$view(0,1){
  my$dir="$out/view-$view";
  run($^X,"$repo/examples/06_games/chess/build.pl",$dir);
-  my$cpu=run("$out/cpu","$dir/chess.bin","$dir/chess.map",$view);$cpu=~/computer CPU: .*independent rated minimax.*exact frame-boundary rollback.*reply-scan interruptions.*: ok/ or die$cpu;
-  if(!$view){run("$out/flip-cpu","$dir/chess.bin","$dir/chess.map")=~/production carry\/flip: .*: ok/ or die'carry/flip regression';}
+  my$cpu=run("$out/cpu","$dir/vcs_chess.3e.bin","$dir/chess.map",$view);$cpu=~/computer CPU: .*independent rated minimax.*exact frame-boundary rollback.*reply-scan interruptions.*: ok/ or die$cpu;
+  if(!$view){run("$out/flip-cpu","$dir/vcs_chess.3e.bin","$dir/chess.map")=~/production carry\/flip: .*: ok/ or die'carry/flip regression';}
  local$ENV{TEST_GAME}=1;local$ENV{FLIPPED}=$view;
  my$native=run($^X,"$repo/test/chess/check_ui.pl",$repo,$dir);$native=~/[1-9][0-9]{3,} stable 262-line frames/ or die$native;
 }

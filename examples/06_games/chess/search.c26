@@ -1,7 +1,8 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Non-recursive, sliced alpha-beta negamax. Levels 1..6 are genuine ply limits;
-// level 0 uses reservoir sampling over all legal moves. Each depth owns one
-// cartridge RAM bank (18..24), including board/history and its suspended frame.
+// Level 0 tries random candidates first, with exhaustive reservoir fallback.
+// Each depth owns one cartridge RAM bank (18..24), including board/history
+// and its suspended frame.
 // Every slice restores bank 18's real board before raster/input can run.
 uint8_t ai_ply;
 alias ai_phase startup_phase
@@ -12,7 +13,8 @@ alias ai_beta write_port
 // (1=legal move found, 2=king checked, 4=source ownership already filtered),
 // score/alpha/beta signed 16-bit values.
 // Phases: 0 enumerate, 1 descend, 2 check setup, 3 check scan, 4 evaluate,
-// 5 return/commit, 6 random reservoir, 7 child bounds, 8 make/cache child.
+// 5 return/commit, 6 random reservoir, 7 child bounds, 8 make/cache child,
+// 9 level-zero early random probes.
 // Rules buffers stay live across slices.
 inline void ai_map_node(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm sta $3e; }
 inline void ai_copy_board(void) {
@@ -80,8 +82,51 @@ bank4 void ui_search_begin(void) {
     ai_ply := 0;ai_new_node();ui_glyph := 0;
     asm lda #207;asm sta.z operand;asm lda #138;asm sta.z operand + 1;
     asm lda #49;asm sta.z write_port;asm lda #117;asm sta.z write_port + 1;
+    if (!ui_level) {
+        asm lda.z ui_rng;asm sta.z operand;asm eor #165;asm sta.z operand + 1;
+        asm lda #0;asm sta.z write_port;asm lda #4;asm sta.z write_port + 1;
+        ai_phase := 9;
+    }
     ai_position_save();
 }
+// Level-zero-only aliases: alpha is a nonzero 16-bit LFSR, beta a 1024-draw
+// safety budget. Neither is needed by the level-zero reservoir fallback.
+// No new RIOT bytes or cartridge RAM banks are used.
+bank5 void ai_random_draw(void) {
+    // Maximal 16-bit LFSR. Accept 1..61440, giving each 12-bit pair
+    // exactly fifteen representatives, including pair zero.
+    asm lsr.z operand + 1;asm ror.z operand;asm bcc @drawn;
+    asm lda.z operand + 1;asm eor #180;asm sta.z operand + 1;
+    asm @drawn:;asm lda.z operand + 1;asm cmp #240;asm bcc @candidate;
+    asm bne @retry;asm lda.z operand;asm bne @retry;
+    asm @candidate:;asm lda.z operand;asm and #63;asm sta.z ui_cursor;
+    asm lda.z operand;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm sta.z value;
+    asm lda.z operand + 1;asm asl a;asm asl a;asm and #63;asm ora.z value;asm sta.z ui_selected;asm jmp @draw_done;
+    asm @retry:;asm lda #255;asm sta.z ui_selected;
+    asm @draw_done:;
+}
+inline void ai_random_step(void) {
+    asm @random_continue:;asm lda INTIM;asm bmi @return;asm cmp #40;asm bcc @return;
+    asm lda.z ui_valid;asm bne @validate;
+    // Failed random probes never become the source of a mate claim:
+    // exhausting the budget restarts the proven complete enumerator.
+    asm lda.z write_port;asm ora.z write_port + 1;asm bne @budget;
+    ai_random_exhausted();return;
+    asm @budget:;asm lda.z write_port;asm bne @decrement;
+    asm dec.z write_port + 1;asm @decrement:;asm dec.z write_port;
+    ai_random_draw();asm lda.z ui_selected;asm cmp #255;asm beq @random_continue;
+    asm @validate:;
+    // Random probes are root-only: ownership already matches the real turn.
+    ui_rules_step();asm lda.z ui_valid;asm cmp #64;asm bcc @return;
+    asm cmp #198;asm bne @invalid;
+    asm lda.z ui_selected;asm sta.z ui_pending;asm lda.z ui_cursor;asm sta.z ui_promotion;
+    asm lda #5;asm sta.z startup_phase;asm rts;
+    asm @invalid:;asm lda #0;asm sta.z ui_valid;asm jmp @random_continue;
+    asm @return:;
+}
+// Separate small helpers keep the sampler within the existing ROM-bank gaps.
+bank4 void ai_random_exhausted(void) { ai_new_node();ui_glyph := 0; }
+bank3 void ai_random_advance(void) { ai_next();ai_phase := 0; }
 // These nibble operations touch no suspended rules/evaluation buffers.
 bank5 void ai_get(void) {
     asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
@@ -172,8 +217,8 @@ bank4 void ai_update(void) {
     asm @advance:;ai_next();ai_phase := 0;
 }
 bank4 void ui_search_step(void) {
-    ui_flash++;if (ui_flash == 160) { ui_flash := 0; }
     if (INTIM < 40 || (INTIM & 128)) { return; }
+    if (ai_phase == 9) { ai_random_step();return; }
     if (ai_phase == 7) {
         // Set child bounds in their own slice, after the board copy is safe.
         asm lda.z operand;asm sta.z ui_colors;asm lda.z operand + 1;asm sta.z ui_colors + 1;
@@ -247,14 +292,19 @@ bank4 void ui_search_step(void) {
 bank4 void ui_random(void) {
     asm lda.z ui_rng;asm lsr a;asm bcc @no_tap;asm eor #184;asm @no_tap:;asm sta.z ui_rng;
 }
-bank4 void ai_random_choice(void) {
+bank1 void ai_random_choice(void) {
     // Count a candidate once, even when rejection sampling yields a frame.
-    if (!ui_valid) { ui_glyph++;ui_valid := 1; }
-    value := 255;ai_remainder();cell := 255;cell -= value;
-    ui_random();if (ui_rng > cell) { return; }
-    value := ui_rng;ai_remainder();
-    if (!value) { ui_pending := ui_selected;ui_promotion := ui_cursor; }
-    ai_next();ai_phase := 0;
+    asm lda.z ui_valid;asm bne @counted;asm inc.z ui_glyph;
+    asm lda #1;asm sta.z ui_valid;
+    asm @counted:;asm lda #255;asm sta.z value;
+    ai_remainder();asm lda #255;asm sec;asm sbc.z value;asm sta.z cell;
+    ui_random();asm lda.z cell;asm cmp.z ui_rng;asm bcc @return;
+    asm lda.z ui_rng;asm sta.z value;ai_remainder();
+    asm lda.z value;asm bne @advance;
+    asm lda.z ui_selected;asm sta.z ui_pending;asm lda.z ui_cursor;asm sta.z ui_promotion;
+    asm @advance:;
+    ai_random_advance();
+    asm @return:;
 }
 bank4 void ai_remainder(void) {
     // Eight bounded binary division steps, including a ninth carry bit.
