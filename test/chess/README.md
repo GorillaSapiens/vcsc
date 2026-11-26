@@ -21,11 +21,17 @@ drawing, immediately before the ordinary input worker. They reuse the now-dead
 the production ROM's tightly packed bank 3. Joystick bits retain their normal
 high-nibble encoding; active-low Fire uses bit 0 of the cache. Special-move
 fixtures leave joystick reads on the physical port. The saturating script clock,
-input events and turn gating are unchanged. Scripted-move native captures omit
+input events and turn gating are unchanged. Scripted native captures omit
 the audio worker (sound remains covered by the unmodified-ROM CPU gate), freeing
 space for their single bank-0 input helper without moving turn/raster code. The synthetic
 viewpoint-switch fixture likewise places its expanded switch sampler in fixed
 ROM; these are fixture-only changes, not changes to the playable ROM.
+Accent, special-move and promotion fixtures replace initial board data and
+controller constants rather than inlining setup loops into the startup bank.
+Initially selected fixtures explicitly queue their source redraw, just as a
+real pickup does; origins away from the destination cursor no longer animate.
+RESET fixtures keep SELECT released and reuse the RESET-held bit sampled by
+`poll_reset` when checking the level-input guard, avoiding redundant bank calls.
 `script_cpu.cpp` independently checks all 65,536 clock/turn combinations for the
 move/special-move modes and all 65,536 values of the promotion clock, including
 saturation, exact button/direction values, and preservation
