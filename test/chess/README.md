@@ -65,7 +65,9 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,
   including bishop diagonal-only starts, off-board no-ops and knight-origin
-  alternatives. Navigation must preserve the
+   alternatives. Another 512 idle steps verify axis wrapping. Independent
+   coordinate checks require queen diagonals to step inward/outward along the
+   same ray, including d1/g4 → f3 on either Down or Left. Navigation preserves the
   logical board/selection and stay within 1,100 CPU cycles. Input witnesses find
   paths through those graphs rather than assuming square-by-square dragging;
   on-graph illegal destinations still exercise red cursors and rejected Fire.

@@ -5,19 +5,20 @@
 // 4 encoded target, 5 table index, 6 origin file, 7 origin rank, 8 scratch,
 // 9 boundary-fallback attempted. No persistent RIOT state is added.
 bank2 void ui_cursor_step(void) {
-    // Ordinary unselected cursor still moves one square, screen-relative.
+    // Ordinary unselected cursor moves one square, wrapping each screen axis.
     asm ldx #0;asm lda.z value;asm and #16;asm beq @direction;
     asm inx;asm lda.z value;asm and #32;asm beq @direction;
     asm inx;asm lda.z value;asm and #64;asm beq @direction;asm inx;
     asm @direction:;asm lda.z flipped;asm beq @logical;asm txa;asm eor #1;asm tax;
     asm @logical:;asm lda.z ui_cursor;asm cpx #0;asm bne @down;
-    asm cmp #8;asm bcc @done;asm sec;asm sbc #8;asm sta.z ui_cursor;asm rts;
+    asm sec;asm sbc #8;asm and #63;asm sta.z ui_cursor;asm rts;
     asm @down:;asm cpx #1;asm bne @left;
-    asm cmp #56;asm bcs @done;asm clc;asm adc #8;asm sta.z ui_cursor;asm rts;
-    asm @left:;asm and #7;asm cpx #2;asm bne @right;
-    asm cmp #0;asm beq @done;asm dec.z ui_cursor;asm rts;
-    asm @right:;asm cmp #7;asm beq @done;asm inc.z ui_cursor;
-    asm @done:;
+    asm clc;asm adc #8;asm and #63;asm sta.z ui_cursor;asm rts;
+    asm @left:;asm cpx #2;asm bne @right;
+    asm sec;asm sbc #1;asm jmp @file_wrap;
+    asm @right:;asm clc;asm adc #1;
+    // Keep the old rank, replacing only the wrapped three-bit file.
+    asm @file_wrap:;asm eor.z ui_cursor;asm and #7;asm eor.z ui_cursor;asm sta.z ui_cursor;
 }
 bank1 void ui_nav_find(void) {
     asm ldx.z ui_pixels + 3;asm lda nav_end,x;asm sta.z ui_pixels + 8;

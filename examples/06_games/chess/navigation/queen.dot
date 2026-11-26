@@ -2,11 +2,9 @@
 digraph queen {
     layout=neato;
 
-    // Each distance forms a king-like ring. Cardinal nodes move outward
-    // or inward along their ray; their perpendicular inputs select corners.
-    // At a diagonal node, outward components advance along its diagonal;
-    // inward components select the neighboring cardinal nodes on this ring.
-    // Return to o through a cardinal ray; no diagonal input is required.
+    // Cardinal nodes step along their ray; perpendicular inputs select corners.
+    // At a diagonal node, either outward component advances along the diagonal,
+    // and either inward component retraces it, one square at a time, to o.
     o [pos="0,0!"];
     qu1 [pos="0,1!"];
     qu2 [pos="0,2!"];
@@ -85,67 +83,77 @@ digraph queen {
     qdr1 -> qdr2 -> qdr3 -> qdr4 -> qdr5 -> qdr6 -> qdr7 [label="down"];
     qdr1 -> qdr2 -> qdr3 -> qdr4 -> qdr5 -> qdr6 -> qdr7 [label="right"];
 
-    // King-style connections around each distance ring.
-    qul1 -> qu1 -> qur1 [label="right"];
-    qur1 -> qu1 -> qul1 [label="left"];
-    qdl1 -> qd1 -> qdr1 [label="right"];
-    qdr1 -> qd1 -> qdl1 [label="left"];
-    qul1 -> ql1 -> qdl1 [label="down"];
-    qdl1 -> ql1 -> qul1 [label="up"];
-    qur1 -> qr1 -> qdr1 [label="down"];
-    qdr1 -> qr1 -> qur1 [label="up"];
+    // Inward diagonal travel: both inward components preserve the ray.
+    qul7 -> qul6 -> qul5 -> qul4 -> qul3 -> qul2 -> qul1 -> o [label="down"];
+    qul7 -> qul6 -> qul5 -> qul4 -> qul3 -> qul2 -> qul1 -> o [label="right"];
+    qur7 -> qur6 -> qur5 -> qur4 -> qur3 -> qur2 -> qur1 -> o [label="down"];
+    qur7 -> qur6 -> qur5 -> qur4 -> qur3 -> qur2 -> qur1 -> o [label="left"];
+    qdl7 -> qdl6 -> qdl5 -> qdl4 -> qdl3 -> qdl2 -> qdl1 -> o [label="up"];
+    qdl7 -> qdl6 -> qdl5 -> qdl4 -> qdl3 -> qdl2 -> qdl1 -> o [label="right"];
+    qdr7 -> qdr6 -> qdr5 -> qdr4 -> qdr3 -> qdr2 -> qdr1 -> o [label="up"];
+    qdr7 -> qdr6 -> qdr5 -> qdr4 -> qdr3 -> qdr2 -> qdr1 -> o [label="left"];
 
-    qul2 -> qu2 -> qur2 [label="right"];
-    qur2 -> qu2 -> qul2 [label="left"];
-    qdl2 -> qd2 -> qdr2 [label="right"];
-    qdr2 -> qd2 -> qdl2 [label="left"];
-    qul2 -> ql2 -> qdl2 [label="down"];
-    qdl2 -> ql2 -> qul2 [label="up"];
-    qur2 -> qr2 -> qdr2 [label="down"];
-    qdr2 -> qr2 -> qur2 [label="up"];
+    // Perpendicular inputs leave cardinal rays for the diagonal at this distance.
+    qu1 -> qur1 [label="right"];
+    qu1 -> qul1 [label="left"];
+    qd1 -> qdr1 [label="right"];
+    qd1 -> qdl1 [label="left"];
+    ql1 -> qdl1 [label="down"];
+    ql1 -> qul1 [label="up"];
+    qr1 -> qdr1 [label="down"];
+    qr1 -> qur1 [label="up"];
 
-    qul3 -> qu3 -> qur3 [label="right"];
-    qur3 -> qu3 -> qul3 [label="left"];
-    qdl3 -> qd3 -> qdr3 [label="right"];
-    qdr3 -> qd3 -> qdl3 [label="left"];
-    qul3 -> ql3 -> qdl3 [label="down"];
-    qdl3 -> ql3 -> qul3 [label="up"];
-    qur3 -> qr3 -> qdr3 [label="down"];
-    qdr3 -> qr3 -> qur3 [label="up"];
+    qu2 -> qur2 [label="right"];
+    qu2 -> qul2 [label="left"];
+    qd2 -> qdr2 [label="right"];
+    qd2 -> qdl2 [label="left"];
+    ql2 -> qdl2 [label="down"];
+    ql2 -> qul2 [label="up"];
+    qr2 -> qdr2 [label="down"];
+    qr2 -> qur2 [label="up"];
 
-    qul4 -> qu4 -> qur4 [label="right"];
-    qur4 -> qu4 -> qul4 [label="left"];
-    qdl4 -> qd4 -> qdr4 [label="right"];
-    qdr4 -> qd4 -> qdl4 [label="left"];
-    qul4 -> ql4 -> qdl4 [label="down"];
-    qdl4 -> ql4 -> qul4 [label="up"];
-    qur4 -> qr4 -> qdr4 [label="down"];
-    qdr4 -> qr4 -> qur4 [label="up"];
+    qu3 -> qur3 [label="right"];
+    qu3 -> qul3 [label="left"];
+    qd3 -> qdr3 [label="right"];
+    qd3 -> qdl3 [label="left"];
+    ql3 -> qdl3 [label="down"];
+    ql3 -> qul3 [label="up"];
+    qr3 -> qdr3 [label="down"];
+    qr3 -> qur3 [label="up"];
 
-    qul5 -> qu5 -> qur5 [label="right"];
-    qur5 -> qu5 -> qul5 [label="left"];
-    qdl5 -> qd5 -> qdr5 [label="right"];
-    qdr5 -> qd5 -> qdl5 [label="left"];
-    qul5 -> ql5 -> qdl5 [label="down"];
-    qdl5 -> ql5 -> qul5 [label="up"];
-    qur5 -> qr5 -> qdr5 [label="down"];
-    qdr5 -> qr5 -> qur5 [label="up"];
+    qu4 -> qur4 [label="right"];
+    qu4 -> qul4 [label="left"];
+    qd4 -> qdr4 [label="right"];
+    qd4 -> qdl4 [label="left"];
+    ql4 -> qdl4 [label="down"];
+    ql4 -> qul4 [label="up"];
+    qr4 -> qdr4 [label="down"];
+    qr4 -> qur4 [label="up"];
 
-    qul6 -> qu6 -> qur6 [label="right"];
-    qur6 -> qu6 -> qul6 [label="left"];
-    qdl6 -> qd6 -> qdr6 [label="right"];
-    qdr6 -> qd6 -> qdl6 [label="left"];
-    qul6 -> ql6 -> qdl6 [label="down"];
-    qdl6 -> ql6 -> qul6 [label="up"];
-    qur6 -> qr6 -> qdr6 [label="down"];
-    qdr6 -> qr6 -> qur6 [label="up"];
+    qu5 -> qur5 [label="right"];
+    qu5 -> qul5 [label="left"];
+    qd5 -> qdr5 [label="right"];
+    qd5 -> qdl5 [label="left"];
+    ql5 -> qdl5 [label="down"];
+    ql5 -> qul5 [label="up"];
+    qr5 -> qdr5 [label="down"];
+    qr5 -> qur5 [label="up"];
 
-    qul7 -> qu7 -> qur7 [label="right"];
-    qur7 -> qu7 -> qul7 [label="left"];
-    qdl7 -> qd7 -> qdr7 [label="right"];
-    qdr7 -> qd7 -> qdl7 [label="left"];
-    qul7 -> ql7 -> qdl7 [label="down"];
-    qdl7 -> ql7 -> qul7 [label="up"];
-    qur7 -> qr7 -> qdr7 [label="down"];
-    qdr7 -> qr7 -> qur7 [label="up"];
+    qu6 -> qur6 [label="right"];
+    qu6 -> qul6 [label="left"];
+    qd6 -> qdr6 [label="right"];
+    qd6 -> qdl6 [label="left"];
+    ql6 -> qdl6 [label="down"];
+    ql6 -> qul6 [label="up"];
+    qr6 -> qdr6 [label="down"];
+    qr6 -> qur6 [label="up"];
+
+    qu7 -> qur7 [label="right"];
+    qu7 -> qul7 [label="left"];
+    qd7 -> qdr7 [label="right"];
+    qd7 -> qdl7 [label="left"];
+    ql7 -> qdl7 [label="down"];
+    ql7 -> qul7 [label="up"];
+    qr7 -> qdr7 [label="down"];
+    qr7 -> qur7 [label="up"];
 }

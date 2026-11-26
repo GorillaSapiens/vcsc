@@ -14,7 +14,8 @@ No experimental build flags are needed.
 
 ## Controls and rules
 
-- Left joystick moves the idle cursor one square at a time; Fire selects,
+- Left joystick moves the idle cursor one square at a time, wrapping top/bottom
+  and left/right edges in either viewpoint. Fire selects,
   places, or cancels on the source. Once selected, joystick presses
   navigate a piece-specific graph of possible destinations, not intervening
   board squares. Knight moves jump directly to landing squares; pawn Left/Right
@@ -22,7 +23,9 @@ No experimental build flags are needed.
   on the requested ray. Bishops require a diagonal joystick input to leave the
   origin; afterward, either outward cardinal component advances along the ray,
   and either inward component retreats. Returning to the origin requires another
-  diagonal to choose a ray. Queen rays have king-style connections. Other pieces
+   diagonal to choose a ray. Queen cardinal rays can branch onto diagonals;
+   once diagonal, either inward component retraces that ray one square toward
+   the origin, and either outward component advances one square. Other pieces
   do not require diagonal joystick inputs.
   Unavailable directions (including off-board destinations) give a brief buzz
   without moving the selected piece. At the knight's origin, an off-board
