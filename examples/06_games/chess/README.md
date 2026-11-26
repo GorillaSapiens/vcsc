@@ -40,7 +40,8 @@ No experimental build flags are needed.
   carries the selected glyph: green for legal destinations, red for illegal ones,
   without flashing. An empty idle cursor normally uses an amber X; at the last
   move's source it uses that mover's highlight blue (dark for Black, light for
-  White), independent of the viewpoint.
+   White), independent of the viewpoint. Leaving that source also restores the
+   destination piece's normal color; returning does not reapply its highlight.
 - Game Reset always restores the standard White-first opening. Selection,
   accents and move history clear; viewpoint and skill level are preserved.
   Holding RESET counts as one press.
@@ -75,8 +76,14 @@ No experimental build flags are needed.
   quanta reclaim the visible interval while keeping stable 262-line native
   frames and responsive console switches. The board and its normal colors
   return after thinking; human legal-move checks keep the board visible.
-- Checkmate turns the defeated king **90 degrees sideways and red**. Stalemate
-  leaves that side's king upright and amber. Neither result accepts more moves;
+  The human-turn status scan has its own cartridge-RAM context and never locks
+  cursor movement or piece selection, including while the human king is in
+  check. It yields to redraws and move commits; destinations still undergo the
+  normal full king-safety validation.
+- Check, checkmate, and stalemate use distinct king artwork. Only the top three
+  marker louvres are red; the lower six retain that king's normal player color.
+  Ending check restores the ordinary king artwork, even if the king did not move.
+  Neither terminal result accepts more moves;
   Game Reset remains available, and changing viewpoints preserves the result.
 - Ordinary moves, blocked paths, captures, and king safety are enforced.
 - Castle by moving the king two squares. King/rook history, empty paths, and
@@ -138,10 +145,12 @@ recopying the executable templates.
 - `chess.c26`: board, artwork/coordinate tables, splash, and view handling.
 - `ui.c26`: input, sound, selection and successful-move commit.
 - `rules.c26`: bounded legality scan and virtual special-move board overlays.
+- `kings.c26`: supplied status glyphs, split marker/body ink, and the independent
+  turn-entry physical check probe.
 - `computer.c26`: sliced legal-move/status search, mate/stalemate classification,
   turn handoff and source-cursor relocation. Both human and computer turns are checked.
 - `search.c26`: random legal moves, sliced alpha-beta minimax, speculative special
-  moves, explicit depth stack, and per-frame board/history rollback.
+  moves, explicit depth stack, and search boards separate from gameplay.
 - `evaluate.c26`: shared material, center, check, pin and skewer rating.
 - `levels.c26`: Select debounce, search cancellation and persistent blue level artwork.
 - `navigation/*.dot`: editable, fixed-position destination/control graphs.
@@ -172,11 +181,24 @@ keeps generated wait-screen rows in visual binary notation.
 Move commits run in VBLANK; extra rook/capture-square redraws drain before
 another move is accepted. Castling rights use the saved joystick's unused low
 nibble. En passant history shares a byte with pending special-square redraws.
-RIOT usage is 127/128 bytes, including 22 hardware-stack bytes. Computer
+RIOT and hardware-stack usage are checked by the linker. Computer
 candidate state reuses controller/render-build scratch. The 18 rendering RAM
 banks are unchanged; banks 18–24 hold the root and six possible descendant
-boards/history plus suspended search frames (45 bytes per bank). Every
-search slice restores the real board and history before raster setup or input.
+boards/history plus suspended search frames (45 bytes per bank). At search
+entry, the gameplay board is copied once to bank 18. Children are copied into
+their own banks before speculative moves; fixed-ROM accessors read/write those
+banks directly. The RIOT gameplay board is never modified by search, including
+between checkpoints. Only the shared castling/en-passant history aliases are
+restored before returning to frame/input handling. The chosen move is committed
+later through the normal gameplay path. No extra RAM bank is required.
+Child copying and move-making use separate slices. Banked rules units require
+34 timer ticks remaining; move-making requires 56, covering the longer castle
+path without running it into the video deadline.
+During human turns, otherwise-unused bank 24 holds the suspended mobility
+candidate and rules buffers. Only idle UI transfer buffers are borrowed; live
+source, cursor and validation phase are restored before input. A 32-tick rules
+floor reserves the context-save and raster handoff work. Moving, selecting,
+redrawing or committing a move takes precedence over this background scan.
 
 For an out-of-tree build from the repository root:
 

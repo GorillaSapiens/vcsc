@@ -35,12 +35,12 @@ if($ENV{TEST_UI}){
   $s=~s/INPT4 & 128/requested_view \& 1/ or die'scripted fire sample';
   my$counter='asm lda.z ui_script_clock;asm cmp #250;asm bcs @script_clock_done;asm inc.z ui_script_clock;asm @script_clock_done:;';
   if($ENV{TEST_GAME}){$counter='asm lda.z ui_game;asm and #60;asm cmp #32;asm bne @script_clock_done;'.$counter;}
-  $s=~s/ui_tick\(\);ui_animate\(\);/ui_script_input();ui_tick();ui_animate();/ or die'script counter';
-  $s.='bank0 void ui_script_input(void) { '.$counter.'
-    asm lda.z ui_script_clock;asm cmp #12;asm beq @right;asm cmp #30;asm beq @right;asm cmp #48;asm beq @right;asm cmp #148;asm bne @idle;
-    asm lda #239;asm bne @joy;asm @right:;asm lda #223;asm bne @joy;asm @idle:;asm lda #255;
+   $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_script_input();/ or die'script counter';
+   $s.='bank0 void ui_script_input(void) { '.$counter.'
+    asm lda.z ui_script_clock;asm cmp #12;asm beq.same @right;asm cmp #30;asm beq.same @right;asm cmp #48;asm beq.same @right;asm cmp #148;asm bne.same @idle;
+    asm lda #239;asm bne.same @joy;asm @right:;asm lda #223;asm bne.same @joy;asm @idle:;asm lda #255;
     asm @joy:;asm sta.z requested_view;
-    asm lda.z ui_script_clock;asm cmp #66;asm beq @fire;asm cmp #230;asm bne @done;
+    asm lda.z ui_script_clock;asm cmp #66;asm beq.same @fire;asm cmp #230;asm bne.same @done;
     asm @fire:;asm dec.z requested_view;asm @done:;
    }'."\n";
 }
@@ -65,12 +65,12 @@ if($ENV{TEST_SPECIAL}){
  if($mode<=2){$from=$black?4:60;$to=$from+($mode==1?2:-2);$board[$from+($mode==1?3:-4)]=$color|2;$ep=255;}
  else{$from=$black?35:27;$ep=$from+($mode==3?-1:1);$to=$ep+($black?8:-8);$board[$from]=$color|1;$board[$ep]=($color^8)|1;}
  my$init='asm ldx #31;asm lda #0;asm @fixture_clear:;asm sta board,x;asm dex;asm bpl.same @fixture_clear;';
- $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
+  $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
  my$turn=$ENV{TEST_GAME}?"ui_game := $black;":'';
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();$init $turn ui_cursor := $to;ui_selected := $from;ui_ep := $ep;read_view();/ or die'special board';
   $s=~s/INPT4 & 128/requested_view \& 1/ or die'special fire sample';
   # Only Fire is synthetic here; joystick sampling remains on the real port.
-  $s=~s/ui_tick\(\);ui_animate\(\);/ui_special_input();ui_tick();ui_animate();/ or die'special counter';
+   $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_special_input();/ or die'special counter';
    $s.='bank0 void ui_special_input(void) {
    asm lda.z ui_script_clock;asm cmp #250;asm bcs @clock_done;asm inc.z ui_script_clock;asm @clock_done:;
    asm lda #1;asm sta.z requested_view;asm lda.z ui_script_clock;asm cmp #40;asm bne @done;
@@ -87,7 +87,7 @@ if($ENV{TEST_RESET}){
   $s=~s/\bSWCHB\b/ui_reset_switch()/g;
  my$base=$ENV{FLIPPED}?247:255;
   if($ENV{TEST_RESET}==2){
-   $s.="bank0 uint8_t ui_reset_switch(void) { asm lda.z ui_reset_fixture;asm cmp #40;asm bcc \@ready;asm cmp #80;asm bcc \@pressed;asm cmp #160;asm bcc \@ready;asm cmp #200;asm bcs \@ready;asm \@pressed:;return ".($base&254).";asm \@ready:;return $base; }\n";
+    $s.="bank0 uint8_t ui_reset_switch(void) { uint8_t switches;asm lda.z ui_reset_fixture;asm cmp #40;asm bcc \@ready;asm cmp #80;asm bcc \@pressed;asm cmp #160;asm bcc \@ready;asm cmp #200;asm bcs \@ready;asm \@pressed:;asm lda #".($base&254).";asm bne \@result;asm \@ready:;asm lda #$base;asm \@result:;switches := \$A;return switches; }\n";
   }else{
    $s.="bank0 uint8_t ui_reset_switch(void) { asm lda.z ui_reset_fixture;asm cmp #40;asm bcc \@ready;asm cmp #80;asm bcs \@ready;return ".($base&254).";asm \@ready:;return $base; }\n";
  }
@@ -96,7 +96,7 @@ if($ENV{TEST_PROMOTION}){
  my$choice=$ENV{TEST_PROMOTION};$choice=~/\A[1-4]\z/ or die'promotion choice';
  my$black=$ENV{FLIPPED}?1:0;my$from=$black?52:12;my$to=$black?60:4;
  $s=~s/initialize_board\(\);read_view\(\);/initialize_board();asm ldx #31;asm lda #0;asm \@promotion_clear:;asm sta board,x;asm dex;asm bpl.same \@promotion_clear;board[6] := 9;board[26] := 1;ui_reset := 2;ui_selected := $from;ui_cursor := $to;read_view();/ or die'promotion fixture';
-  $s=~s/ui_tick\(\);ui_animate\(\);/ui_promotion_input();ui_tick();ui_animate();/ or die'promotion counter';
+   $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_promotion_input();/ or die'promotion counter';
   ($s=~s/\bSWCHA\b/requested_view/g)==2 or die'promotion joystick samples';
   my$press=join('',map{'asm cpx #'.(60+40*$_).';asm beq @pressed;'}0..$choice-2);
   $s.='bank0 void ui_promotion_input(void) {
@@ -115,9 +115,11 @@ if($ENV{TEST_END}){
  my$black=$ENV{TEST_END_HUMAN}?($ENV{FLIPPED}?1:0):($ENV{FLIPPED}?0:1);
  my@board=(0)x64;$board[$black?0:63]=$black?6:14;$board[$black?18:45]=$black?14:6;
  $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
- my$init='asm ldx #31;asm lda #0;asm @fixture_clear:;asm sta board,x;asm dex;asm bpl.same @fixture_clear;';
- $init.=join('',map{'board['.$_.'] := '.($board[2*$_]|($board[2*$_+1]<<4)).';'}grep{$board[2*$_]||$board[2*$_+1]}0..31);
- $s=~s/initialize_board\(\);read_view\(\);/initialize_board();$init ui_game := $black;read_view();/ or die'terminal fixture';
+ # Change only the fixture's initial board data, not production startup code
+ # or its call/stack/timing budget. No extra ROM bytes are needed.
+ my$bytes=join(',',map{$board[2*$_]|($board[2*$_+1]<<4)}0..31);
+ $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'terminal fixture board';
+ $s=~s/ui_game := 0;ui_check/ui_game := $black;ui_check/ or die'terminal side';
 }
 my@source;
 if($ENV{TEST_LOUVRE}){

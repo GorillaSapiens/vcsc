@@ -1,0 +1,25 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Bank 24 is free while the human is moving. The caller runs only when no UI
+// redraw/validation or commit is pending, so UI transfer buffers are dead.
+// Load/store the independent rules buffers; exchange live squares and phase.
+bank0 void ui_terminal_ready(void) {
+    asm lda.z ui_glyph;asm sta.z ui_promotion;asm sta.z ui_dirty;
+    asm lda.z ui_cursor;asm sta.z ui_dirty_next;
+    ui_terminal_finish();
+}
+bank3 void ui_terminal_finish(void) {
+    asm lda #0;asm sta.z ui_valid;asm sta.z ui_pending;asm sta.z ui_fire;
+    asm lda #255;asm sta.z ui_hover;asm sta.z ui_selected;
+    asm lda #128;asm sta.z ui_sound;asm lda #32;asm sta.z ui_flash;
+}
+bank7 void ui_mobility_swap(void) {
+    asm lda #24;asm sta $3e;asm ldx #15;asm bit.z ui_reset;asm bvs.same @save;
+    // build.pl asserts that the sixteen rules-buffer bytes are contiguous.
+    asm @load:;asm lda $1080,x;asm sta.zx ui_colors,x;asm dex;asm bpl @load;asm jmp @squares_begin;
+    asm @save:;asm lda.zx ui_colors,x;asm sta $1480,x;asm dex;asm bpl @save;
+    asm @squares_begin:;
+    asm ldx #1;asm @squares:;asm lda.zx ui_cursor,x;asm ldy $1090,x;
+    asm sta $1490,x;asm tya;asm sta.zx ui_cursor,x;asm dex;asm bpl @squares;
+    asm ldy.z ui_valid;asm lda $1092;asm sta.z ui_valid;asm sty $1492;
+    asm lda #0;asm sta $3f;
+}

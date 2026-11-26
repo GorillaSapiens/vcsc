@@ -47,7 +47,12 @@ int main(int argc,char**argv){
         Machine::check(m.ram[bank][base[row]+54]==((bits<<2)&255),"exact supplied nine-row L/digit artwork");
         Machine::check(m.ram[bank][base[row]+66]==0x88,"corner ink matches blank-square blue");
     }};
-    frames(1100);const auto board=m.riot;checking=true;artwork();
+    frames(1100);
+    // Black-bottom starts with a computer move. Wait for its actual completion
+    // rather than assuming that search finishes within the boot-frame delay.
+    for(unsigned n=0;n<50000&&((state("ui_game")&28)||state("ui_dirty")!=255||state("refreshing"));++n)frames(1);
+    Machine::check(!(state("ui_game")&28)&&state("ui_dirty")==255&&!state("refreshing"),"bounded initial turn before level-only checks");
+    const auto board=m.riot;checking=true;artwork();
     for(unsigned press=1;press<=7;++press){
         const auto first=m.ram[12],second=m.ram[15];
         m.console_switches|=2;frames(1);m.console_switches&=253;frames(100);

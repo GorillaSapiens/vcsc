@@ -35,15 +35,14 @@ inline void ui_rules_special(void) {
 bank3 const uint8_t ui_rule_rights_mask[8] := {254,255,255,255,252,255,255,253};
 inline void ui_rules_commit(void) {
     ui_square := ui_selected;ui_read();ui_pixels[0] := ui_piece;
-    ui_pixels[2] := ui_selected;ui_pixels[7] := 0;
-    while (ui_pixels[7] < 2) {
-        if (ui_pixels[2] < 8) { ui_joy &= ui_rule_rights_mask[ui_pixels[2]]; }
-        if (ui_pixels[2] >= 56) {
-            ui_colors[0] := ui_rule_rights_mask[ui_pixels[2] & 7];
-            ui_colors[0] <<= 1;ui_colors[0] <<= 1;ui_colors[0] |= 3;ui_joy &= ui_colors[0];
-        }
-        ui_pixels[2] := ui_cursor;ui_pixels[7]++;
-    }
+    // The same home-rank rights mask applies to source and destination.
+    asm ldx.z ui_selected;asm ldy #1;
+    asm @rights_square:;asm txa;asm cmp #8;asm bcc.same @black_rights;
+    asm cmp #56;asm bcc.same @rights_next;asm and #7;asm tax;
+    asm lda ui_rule_rights_mask,x;asm asl a;asm asl a;asm ora #3;asm bne.same @rights_mask;
+    asm @black_rights:;asm lda ui_rule_rights_mask,x;
+    asm @rights_mask:;asm and.z ui_joy;asm sta.z ui_joy;
+    asm @rights_next:;asm ldx.z ui_cursor;asm dey;asm bpl.same @rights_square;
     ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
     if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
         ui_ep := ui_selected & 56;if (ui_cursor > ui_selected) { ui_ep += 7; }
@@ -101,10 +100,16 @@ bank6 void ui_rules_fetch(void) {
     asm lda #0;asm sta.z ui_pixels + 3;asm rts;
     asm @not_source:;asm ldx.z ui_colors + 4;asm cpx #3;asm beq.same @physical;asm cmp.z ui_cursor;asm bne.same @physical;
     asm lda.z ui_pixels + 0;asm sta.z ui_pixels + 3;asm rts;
-    asm @physical:;asm lda.z ui_pixels + 2;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_pixels + 3;
-    asm lda.z ui_pixels + 2;asm and #1;asm beq.same @low;
-    asm lsr.z ui_pixels + 3;asm lsr.z ui_pixels + 3;asm lsr.z ui_pixels + 3;asm lsr.z ui_pixels + 3;
-    asm @low:;asm lda.z ui_pixels + 3;asm and #15;asm sta.z ui_pixels + 3;
+    asm @physical:;asm bit.z ui_reset;asm bpl.same @gameplay_board;asm bvc.same @search_board;
+    asm @gameplay_board:;
+    // LSR leaves the square's nibble selector in carry; LDA preserves it.
+    asm lda.z ui_pixels + 2;asm lsr a;asm tax;asm lda board,x;asm bcc.same @low;
+    asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm @low:;asm and #15;asm sta.z ui_pixels + 3;
+    asm rts;asm @search_board:;
+    // Search-mode is explicit, independent of whose hypothetical turn it is.
+    asm lda.z ui_pixels + 2;asm sta.z ui_square;asm ldy #6;ai_read_piece();
+    asm lda.z ui_piece;asm sta.z ui_pixels + 3;
 }
 
 // A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
@@ -167,10 +172,13 @@ bank6 void ui_rules_shape(void) {
 bank6 void ui_rules_step(void) {
     asm lda.z ui_valid;asm cmp #64;asm bcs @return;
     asm @work:;asm lda INTIM;asm bmi @return;asm cmp #24;asm bcc @return;
-    // Computer search must still undo its speculative board and restore
-    // history before raster setup. Human/UI validation keeps its old budget.
-    asm lda.z ui_game;asm and #4;asm beq @budget_ready;
-    asm lda INTIM;asm cmp #30;asm bcc @return;
+    // Banked reads add bridge/map cycles to a rules unit (including special
+    // move setup). Reserve that bounded unit plus the history-return margin.
+    asm bit.z ui_reset;asm bpl.same @budget_ready;
+    // CMP #24 left carry set: physical mobility gets a 32-tick floor;
+    // banked search gets 34. Both reserve their bounded return work.
+    asm bvc.same @budget_compare;asm adc #1;
+    asm @budget_compare:;asm cmp #34;asm bcc @return;
     asm @budget_ready:;
     asm lda.z ui_valid;asm beq @begin;asm cmp #1;asm beq @move_ray;
     asm cmp #2;asm beq @find_king;asm cmp #3;asm beq @attack_scan;asm jmp @attack_ray;

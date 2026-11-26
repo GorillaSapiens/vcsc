@@ -27,7 +27,7 @@ END{local$?;if($pid){kill'TERM',$pid;waitpid($pid,0)}}
 vcsc_xvfb_assert_ready($display,$pid);
 local$ENV{DISPLAY}=$display;local$ENV{SDL_VIDEODRIVER}='x11';local$ENV{SDL_AUDIODRIVER}='dummy';local$ENV{VCSC_KEEP_RAWSTREAM}=1;
 my$helper=load("$repo/test/stella_png_sequence.pl");$helper=~s/\n\@ARGV>=2.*\z//s or die'PNG helper';eval$helper;die$@if$@;
-my$capture_frame=$ENV{TEST_GAME}?($ENV{TEST_END}?2000:$ENV{TEST_UI}?40000:20000):1000;
+my$capture_frame=$ENV{TEST_GAME}?($ENV{TEST_END}?12000:$ENV{TEST_UI}?40000:20000):1000;
 my$tia=$ENV{TEST_TIA_TYPE}//'standard';
 $tia=~/\A(?:standard|koolaidman|cosmicark|flashmenu|pesco|quickstep|matchie|indy500|heman)\z/ or die'unknown TIA profile';
 local$ENV{VCSC_RAWSTREAM_TIMEOUT}=$ENV{TEST_GAME}?180:60;
@@ -137,11 +137,10 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
        }
        if($ENV{TEST_PROMOTION}&&$sq==$cursor_square){my@choices=(5,2,4,3);$bits=$art[$choices[$ENV{TEST_PROMOTION}-1]][$gy];$ink=0xc6;}
         if(defined$end_king&&$sq==$end_king){
-        $ink=$ENV{TEST_END}==2?0x46:0x22;
-        if($ENV{TEST_END}==2){
-         $bits=0;if($gy){for my$y(0..7){$bits|=(($art[6][8-$y]>>(8-$gy))&1)<<(7-$y);}}
+         $ink=$gy<3?0x46:($p&8?14:0);
+         my@king=($ENV{TEST_END}==2?(10,4,10):(14,10,14),24,126,24,24,24,126);
+         $bits=$king[$gy];
          $bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
-        }
         }
     }
      if($ENV{TEST_LOUVRE}&&$r<8&&$c<8){my$sq=$r*8+$c;$sq=63-$sq if$ENV{FLIPPED};$bits=60;$ink=((($sq+$gy)&15)<<4)|14;}

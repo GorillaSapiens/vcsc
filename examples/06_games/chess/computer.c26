@@ -5,27 +5,29 @@
 // selection/cursor; ui_repeat parks the old cursor during search, then holds
 // the chosen source square until the computer's redraws have drained.
 bank0 void ui_computer(void) {
-    if (ui_notice) { return; }
-    if ((ui_game & 128) || (ui_reset & 2) || (ui_game & 2)) { return; }
-    if (ui_game & 64) {
-        // The existing attack scan runs against the physical board (mode 2),
-        // not a hypothetical move. No legal moves + attacked king is mate.
-        ui_rules_step();
-        if (ui_valid < 64) { return; }
-        ui_game &= 1;ui_game |= 2;if (ui_valid == 0x46) { ui_game |= 64; }
-        ui_promotion := ui_pixels[5];ui_dirty := ui_promotion;ui_dirty_next := ui_cursor;
-        ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_selected := 255;
-        ui_fire := 0;ui_sound := 128;ui_flash := 32;return;
-    }
+    asm lda.z ui_notice;asm bne.same @computer_return;
+    asm lda.z ui_reset;asm and #2;asm bne.same @computer_return;
+    asm lda.z ui_game;asm and #130;asm bne.same @computer_return;
+    // Idle status/mobility gets the short handoff. Extra-square redraws and
+    // an atomic computer commit must drain before this context may borrow RAM.
+    asm lda.z ui_game;asm and #24;asm bne.same @computer_work;
+    asm lda.z ui_ep;asm cmp #64;asm bcc.same @idle_status;asm cmp #255;asm bne.same @computer_work;
+    asm @idle_status:;asm bit.z ui_check;asm bmi.same @human_or_status;
+    asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm bne.same @computer_work;
+    asm @human_or_status:;asm jmp ui_mobility;
+    asm @computer_return:;asm rts;asm @computer_work:;
     // Drain special-move squares for *either* side before starting the next
     // turn. Human input is already disabled after a human commit, so ui_tick
     // cannot be responsible for these queued rook/en-passant redraws.
-    if (ui_dirty == 255 && ui_ep >= 64 && ui_ep != 255) {
+    asm lda.z ui_dirty;asm cmp #255;asm bne.same @no_extra_square;
+    asm lda.z ui_ep;asm cmp #64;asm bcc.same @no_extra_square;asm cmp #255;asm beq.same @no_extra_square;
+    {
         ui_dirty := ui_ep & 63;
         if (ui_ep & 128) { ui_ep := 255; }
         else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
         return;
     }
+    asm @no_extra_square:;
     if (ui_game & 16) {
         if (ui_dirty != 255) { return; }
         ui_dirty := ui_cursor;ui_cursor := ui_repeat;ui_dirty_next := ui_cursor;
@@ -33,37 +35,73 @@ bank0 void ui_computer(void) {
         ui_pending := 0;ui_fire := 1;ui_repeat := 0;return;
     }
     if (ui_game & 8) { return; }
+    if (ui_game & 64) {
+        // The physical turn-entry probe already classified king safety.
+        ui_terminal_state();ui_terminal_ready();return;
+    }
     if (!(ui_game & 4)) {
-        if (((ui_game & 1) == flipped && (ui_game & 32)) || ui_dirty != 255 || ui_selected != 255 || (ui_ep >= 64 && ui_ep != 255)) { return; }
+        if (ui_dirty != 255 || ui_selected != 255 || (ui_ep >= 64 && ui_ep != 255)) { return; }
         ui_repeat := ui_cursor;ui_game |= 4;ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_pending := 0;ui_flash := 0;
-        if ((ui_game & 1) != flipped) { ui_search_begin();return; }
+        ui_search_begin();return;
+    }
+}
+// Human status probing owns a cartridge-RAM rules context, not the live
+// selection/cursor or rendering buffers. Tail-dispatched to retain stack depth.
+bank0 void ui_mobility(void) {
+    asm lda.z ui_game;asm and #32;asm bne.same @mobility_return;
+    asm lda.z ui_dirty;asm cmp #255;asm bne.same @mobility_return;
+    asm lda.z ui_pending;asm cmp #1;asm beq.same @mobility_return;
+    asm lda.z ui_ep;asm cmp #64;asm bcc.same @mobility_ready;asm cmp #255;asm beq.same @mobility_ready;
+    asm @mobility_return:;asm rts;asm @mobility_ready:;
+    asm bit.z ui_check;asm bpl.same @mobility_probe;asm jmp ui_status_scan;asm @mobility_probe:;
+    ui_mobility_swap();
+    if (!(ui_reset & 32)) {
+        ui_reset |= 32;ui_cursor := 0;ui_selected := 0;ui_valid := 0;
+    }
+    ui_reset |= 192;
+    if (ui_game & 64) {
+        ui_terminal_state();
+        asm jmp @mobility_done;
     }
     while (1) {
-        if (INTIM < 30 || (INTIM & 128)) { return; }
-        if (!ui_cursor && !ui_valid) {
-            ui_square := ui_selected;ui_read();
-            if (!(ui_piece & 7) || (((ui_piece & 8) != 0) == (ui_game & 1))) { ui_cursor := 63;ui_valid := 0x46; }
-        }
+        if (INTIM < 32 || (INTIM & 128)) { asm jmp @mobility_done; }
+        // 255 parks an owned source for one frame. Its validator starts in
+        // the next slice, rather than sharing a budget with ownership setup.
+        if (ui_cursor == 255) { ui_cursor := 0; }
+        else { if (!ui_cursor && !ui_valid) {
+            asm lda.z ui_selected;asm lsr a;asm tax;asm lda board,x;asm bcc.same @source_low;
+            asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+            asm @source_low:;asm tax;asm and #7;asm beq.same @skip_source;
+            asm lda.z flipped;asm eor #1;asm asl a;asm asl a;asm asl a;asm sta.z ui_piece;
+            asm txa;asm eor.z ui_piece;asm and #8;asm beq.same @source_owned;
+            asm @skip_source:;ui_cursor := 63;ui_valid := 0x46;
+            asm jmp @source_ready;
+            asm @source_owned:;ui_cursor := 255;asm jmp @mobility_done;
+            asm @source_ready:;
+        } }
         if (ui_valid < 64) { ui_rules_step(); }
-        if (ui_valid < 64) { return; }
+        if (ui_valid < 64) { asm jmp @mobility_done; }
         if (ui_valid == 0xc6) {
-            if ((ui_game & 1) == flipped) {
-                // Human mobility probe: restore control without playing its
-                // candidate. Cache the result until the board/turn changes.
-                ui_cursor := ui_repeat;ui_selected := 255;ui_game &= 1;ui_game |= 32;
-                ui_dirty := ui_cursor;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_repeat := 0;ui_fire := 1;ui_flash := 32;return;
-            }
+            ui_game |= 32;asm jmp @mobility_done;
         }
         ui_cursor++;ui_valid := 0;
         if (ui_cursor == 64) { ui_cursor := 0;ui_selected++; }
         if (ui_selected == 64) {
-            ui_no_moves();return;
+            ui_no_moves();asm jmp @mobility_done;
         }
     }
+    asm @mobility_done:;ui_mobility_swap();ui_reset &= 63;
+    if (ui_game & 2) { ui_terminal_ready(); }
+}
+bank0 void ui_terminal_state(void) {
+    asm lda.z ui_game;asm and #1;asm ora #2;asm ldx.z ui_valid;asm cpx #70;asm bne.same @terminal_kind;
+    asm ora #64;asm @terminal_kind:;asm sta.z ui_game;
+    asm lda.z ui_pixels + 5;asm sta.z ui_glyph;
 }
 inline void ui_no_moves(void) {
-    ui_cursor := ui_repeat;ui_selected := 255;ui_game |= 64;
-    ui_pixels[0] := 6;ui_pixels[4] := 0;
-    if (!(ui_game & 1)) { ui_pixels[0] := 14;ui_pixels[4] := 63; }
-    ui_colors[4] := 2;ui_colors[5] := 0;ui_valid := 2;
+    asm lda.z ui_repeat;asm sta.z ui_cursor;asm lda #255;asm sta.z ui_selected;
+    asm lda.z ui_game;asm ora #64;asm sta.z ui_game;
+    asm lda.z ui_check;asm and #63;asm sta.z ui_pixels + 5;
+    asm lda #198;asm ldx.z ui_check;asm cpx #64;asm bcs.same @no_move_result;asm lda #70;
+    asm @no_move_result:;asm sta.z ui_valid;
 }

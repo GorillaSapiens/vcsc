@@ -1,6 +1,7 @@
 // CC0-1.0. Independent truth table for cached native-fixture controls.
 #define VCSC_CHESS_ROM_BYTES 16384
 #include "machine.hpp"
+#include <algorithm>
 #include <map>
 #include <regex>
 #include <string>
@@ -40,17 +41,23 @@ int main(int argc,char**argv){
         }
         m.drawing=false;m.ram_on=false;m.bank=0;
         m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);
+        unsigned stack_low=0xfd;
         cpu.SetPC(uint16_t(sy.at(special?"ui_special_input":promotion?"ui_promotion_input":"ui_script_input")));
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){
             Machine::check(n<200,"bounded cached-input setup");m.writes.clear();const auto old=cycles;
             cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-old;
-            Machine::check(m.writes.empty(),"input setup never touches TIA, timers or mapper");
+            stack_low=std::min(stack_low,unsigned(cpu.GetS()));
+            Machine::check(m.writes.empty(),"input setup never touches TIA, timers or RAM mapper");
         }
         const unsigned actual=m.riot[clock_index]+(promotion?unsigned(m.riot[clock_index+1])*256:0);
         Machine::check(actual==next,"exact saturating clock and original turn gating");
         Machine::check(state("requested_view")==expected,"exact joystick nibble and active-low Fire pulse");
-        for(unsigned i=0;i<126;++i)if(i!=clock_index&&!(promotion&&i==clock_index+1)&&i!=sy.at("requested_view")-128)
+        Machine::check(stack_low>=0xea,"scripted controls fit the production 21-byte hardware-stack reservation");
+        for(unsigned i=0;i<((stack_low+1)&127);++i)if(i!=clock_index&&!(promotion&&i==clock_index+1)&&i!=sy.at("requested_view")-128)
+        {
+            if(m.riot[i]!=before[i])std::fprintf(stderr,"script changed $%02x: %02x -> %02x flags%u clock%u\n",i+128,before[i],m.riot[i],flags,clock);
             Machine::check(m.riot[i]==before[i],"script preserves board, history and suspended scratch");
+        }
         ++checked;
     }
     std::printf("Fixture controls: %s, %u state combinations, exact inputs and preserved scratch: ok\n",mode.c_str(),checked);

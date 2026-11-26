@@ -3,7 +3,8 @@
 // Level 0 tries random candidates first, with exhaustive reservoir fallback.
 // Each depth owns one cartridge RAM bank (18..24), including board/history
 // and its suspended frame.
-// Every slice restores bank 18's real board before raster/input can run.
+// Gameplay's RIOT board is never used as speculative storage. Search reads
+// and writes its own node banks directly; only two history aliases are restored.
 uint8_t ai_ply;
 alias ai_phase startup_phase
 alias ai_score offset
@@ -13,64 +14,53 @@ alias ai_beta write_port
 // (1=legal move found, 2=king checked, 4=source ownership already filtered),
 // score/alpha/beta signed 16-bit values.
 // Phases: 0 enumerate, 1 descend, 2 check setup, 3 check scan, 4 evaluate,
-// 5 return/commit, 6 random reservoir, 7 child bounds, 8 make/cache child,
+// 5 return/commit, 6 random reservoir, 7 child bounds, 8 make copied child,
 // 9 level-zero early random probes.
 // Rules buffers stay live across slices.
 inline void ai_map_node(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm sta $3e; }
-inline void ai_copy_board(void) {
-    // Four iterations, eight independent groups: bounded rollback, no pointer
-    // scratch or page-crossing cartridge write-port accesses.
-    asm ldx #3;asm @copy:;asm lda $1000,x;asm sta.zx board + 0,x;
-    asm lda $1004,x;asm sta.zx board + 4,x;
-    asm lda $1008,x;asm sta.zx board + 8,x;
-    asm lda $100c,x;asm sta.zx board + 12,x;
-    asm lda $1010,x;asm sta.zx board + 16,x;
-    asm lda $1014,x;asm sta.zx board + 20,x;
-    asm lda $1018,x;asm sta.zx board + 24,x;
-    asm lda $101c,x;asm sta.zx board + 28,x;
-    asm dex;asm bpl.same @copy;
-    asm lda $1020;asm sta.z ui_joy;asm lda $1021;asm sta.z ui_ep;
+bank7 void ai_history_load(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm jmp ai_history_read; }
+bank7 void ai_history_restore(void) { asm lda #18;asm jmp ai_history_read; }
+bank7 void ai_history_read(void) {
+    asm sta $3e;asm lda $1020;asm sta.z ui_joy;asm lda $1021;asm sta.z ui_ep;
+    asm ai_rom4:;asm .export ai_rom4;
+    asm lda #4;asm sta $3f;
 }
-bank7 void ai_position_load(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm jmp ai_load; }
-bank7 void ai_restore(void) { asm lda #18;asm jmp ai_load; }
-bank7 void ai_load(void) { asm sta $3e;ai_copy_board();asm lda #4;asm sta $3f; }
-bank7 void ai_position_save(void) {
-    ai_map_node();asm ldx #3;
-    asm @save:;asm lda.zx board + 0,x;asm sta $1400,x;
-    asm lda.zx board + 4,x;asm sta $1404,x;
-    asm lda.zx board + 8,x;asm sta $1408,x;
-    asm lda.zx board + 12,x;asm sta $140c,x;
-    asm lda.zx board + 16,x;asm sta $1410,x;
-    asm lda.zx board + 20,x;asm sta $1414,x;
-    asm lda.zx board + 24,x;asm sta $1418,x;
-    asm lda.zx board + 28,x;asm sta $141c,x;
+// Copy the real position exactly once, at search entry.
+bank7 void ai_root_save(void) {
+    asm lda #18;asm sta $3e;asm ldx #31;
+    asm @save:;asm lda.zx board,x;asm sta $1400,x;
     asm dex;asm bpl.same @save;
     asm lda.z ui_joy;asm sta $1420;asm lda.z ui_ep;asm sta $1421;
-    // Child caching tails directly into rollback: do not pay another bank-call
-    // bridge during the tight make/cache slice. Root initialization stays put.
-    asm lda.z startup_phase;asm cmp #7;asm bne @saved_root;asm jmp ai_restore;
-    asm @saved_root:;
-    asm lda #4;asm sta $3f;
+    asm jmp ai_rom4;
+}
+// A child gets its own board before making the speculative move. Registers
+// transfer each byte directly between RAM banks, never through gameplay RAM.
+bank7 void ai_child_begin(void) {
+    asm lda.z ai_ply;asm clc;asm adc #18;asm sta.z kind;
+    asm adc #1;asm sta.z value;asm inc.z ai_ply;asm ldx #33;
+    asm @child_copy:;asm lda.z kind;asm sta $3e;asm lda $1000,x;asm tay;
+    asm lda.z value;asm sta $3e;asm tya;asm sta $1400,x;asm dex;asm bpl.same @child_copy;
+    asm jmp ai_rom4;
+}
+bank7 void ai_history_save(void) {
+    ai_map_node();asm lda.z ui_joy;asm sta $1420;asm lda.z ui_ep;asm sta $1421;
+    asm jmp ai_history_restore;
 }
 bank7 void ai_context_save(void) {
     ai_map_node();
-    asm lda.z ui_selected;asm sta $1422;asm lda.z ui_cursor;asm sta $1423;
-    asm lda.z ui_pending;asm sta $1424;asm lda.z ui_promotion;asm sta $1425;
-    asm lda.z offset;asm sta $1426;asm lda.z offset + 1;asm sta $1427;
-    asm lda.z operand;asm sta $1428;asm lda.z operand + 1;asm sta $1429;
-    asm lda.z write_port;asm sta $142a;asm lda.z write_port + 1;asm sta $142b;
-    asm lda.z ui_hover;asm sta $142c;
-    asm lda #4;asm sta $3f;
+    asm ldy #10;asm @save_frame:;asm ldx ai_context_fields,y;
+    asm lda.zx $00,x;asm sta $1422,y;asm dey;asm bpl.same @save_frame;
+    asm jmp ai_rom4;
 }
 bank7 void ai_context_load(void) {
     ai_map_node();
-    asm lda $1022;asm sta.z ui_selected;asm lda $1023;asm sta.z ui_cursor;
-    asm lda $1024;asm sta.z ui_pending;asm lda $1025;asm sta.z ui_promotion;
-    asm lda $1026;asm sta.z offset;asm lda $1027;asm sta.z offset + 1;
-    asm lda $1028;asm sta.z operand;asm lda $1029;asm sta.z operand + 1;
-    asm lda $102a;asm sta.z write_port;asm lda $102b;asm sta.z write_port + 1;
-    asm lda $102c;asm sta.z ui_hover;
-    asm lda #4;asm sta $3f;
+    asm ldy #10;asm @load_frame:;asm ldx ai_context_fields,y;
+    asm lda $1022,y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
+    asm jmp ai_rom4;
+}
+bank7 void ai_context_fields(void) {
+    asm .byte ui_selected,ui_cursor,ui_pending,ui_promotion;
+    asm .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover;
 }
 inline void ai_new_node(void) {
     ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_hover := 0;ui_pending := 255;ui_promotion := 0;
@@ -87,7 +77,7 @@ bank4 void ui_search_begin(void) {
         asm lda #0;asm sta.z write_port;asm lda #4;asm sta.z write_port + 1;
         ai_phase := 9;
     }
-    ai_position_save();
+    ai_root_save();
 }
 // Level-zero-only aliases: alpha is a nonzero 16-bit LFSR, beta a 1024-draw
 // safety budget. Neither is needed by the level-zero reservoir fallback.
@@ -117,7 +107,7 @@ inline void ai_random_step(void) {
     ai_random_draw();asm lda.z ui_selected;asm cmp #255;asm beq @random_continue;
     asm @validate:;
     // Random probes are root-only: ownership already matches the real turn.
-    ui_rules_step();asm lda.z ui_valid;asm cmp #64;asm bcc @return;
+    ai_rules();asm lda.z ui_valid;asm cmp #64;asm bcc @return;
     asm cmp #198;asm bne @invalid;
     asm lda.z ui_selected;asm sta.z ui_pending;asm lda.z ui_cursor;asm sta.z ui_promotion;
     asm lda #5;asm sta.z startup_phase;asm rts;
@@ -125,26 +115,32 @@ inline void ai_random_step(void) {
     asm @return:;
 }
 // Separate small helpers keep the sampler within the existing ROM-bank gaps.
-bank4 void ai_random_exhausted(void) { ai_new_node();ui_glyph := 0; }
 bank3 void ai_random_advance(void) { ai_next();ai_phase := 0; }
 // These nibble operations touch no suspended rules/evaluation buffers.
-bank5 void ai_get(void) {
-    asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
-    asm lda.z ui_square;asm and #1;asm beq @low;
-    asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;
-    asm @low:;asm lda.z ui_piece;asm and #15;asm sta.z ui_piece;
+bank5 void ai_get(void) { asm ldy #5;ai_read_piece(); }
+bank4 void ai_peek(void) { asm ldy #4;ai_read_piece(); }
+bank7 void ai_read_piece(void) {
+    ai_map_node();
+    asm lda.z ui_square;asm lsr a;asm tax;asm lda $1000,x;asm bcc.same @low;
+    asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm @low:;asm and #15;asm sta.z ui_piece;
+    asm sty $3f;
 }
-bank4 void ai_peek(void) {
-    asm lda.z ui_square;asm lsr a;asm tax;asm lda board,x;asm sta.z ui_piece;
-    asm lda.z ui_square;asm and #1;asm beq @low;
-    asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;asm lsr.z ui_piece;
-    asm @low:;asm lda.z ui_piece;asm and #15;asm sta.z ui_piece;
+bank7 void ai_read_byte(void) {
+    ai_map_node();asm lda.z ui_square;asm lsr a;asm tax;
+    asm lda $1000,x;asm ldy #5;asm sty $3f;
+}
+bank7 void ai_write_byte(void) {
+    ai_map_node();asm lda.z ui_square;asm lsr a;asm tax;
+    asm lda.z value;asm sta $1400,x;asm lda #5;asm sta $3f;
 }
 bank5 void ai_put(void) {
-    asm lda.z ui_square;asm lsr a;asm tax;asm lda.z ui_square;asm and #1;asm beq @even;
+    ai_read_byte();asm sta.z value;
+    asm lda.z ui_square;asm and #1;asm beq @even;
     asm lda.z ui_piece;asm asl a;asm asl a;asm asl a;asm asl a;asm sta.z kind;
-    asm lda board,x;asm and #15;asm ora.z kind;asm sta board,x;asm rts;
-    asm @even:;asm lda board,x;asm and #240;asm ora.z ui_piece;asm sta board,x;
+    asm lda.z value;asm and #15;asm ora.z kind;asm sta.z value;asm jmp @put_done;
+    asm @even:;asm lda.z value;asm and #240;asm ora.z ui_piece;asm sta.z value;
+    asm @put_done:;ai_write_byte();
 }
 bank5 const uint8_t ai_rights_mask[8] := {254,255,255,255,252,255,255,253};
 inline void ai_rights(void) {
@@ -157,7 +153,7 @@ bank5 void ai_make(void) {
     ui_square := ui_selected;ai_get();ui_glyph := ui_piece;
     ui_square := ui_cursor;ai_get();
     // Register-only special-move geometry avoids promoted arithmetic temporaries
-    // and leaves enough VBLANK for child snapshot plus unconditional rollback.
+    // and leaves enough VBLANK for the bounded child-copy/make slice.
     asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @try_castle;
     asm lda.z ui_piece;asm bne @place;asm lda.z ui_selected;asm eor.z ui_cursor;asm and #7;asm beq @place;
     ui_square := ui_ep;ui_piece := 0;ai_put();asm jmp @place;
@@ -185,7 +181,9 @@ inline void ai_rules(void) {
     // Rules ownership follows this node, never the real game's turn. Restore
     // the real side even when the validator yields halfway through an attack ray.
     asm lda.z ai_ply;asm and #1;asm eor.z ui_game;asm sta.z ui_game;
+    asm lda.z ui_reset;asm ora #128;asm sta.z ui_reset;
     ui_rules_step();
+    asm lda.z ui_reset;asm and #127;asm sta.z ui_reset;
     asm lda.z ai_ply;asm and #1;asm eor.z ui_game;asm sta.z ui_game;
 }
 inline void ai_source_filter(void) {
@@ -242,12 +240,18 @@ bank4 void ui_search_step(void) {
         asm lda #0;asm sbc.z offset + 1;asm sta.z ui_colors + 1;
         ai_ply--;ai_context_load();ai_update();return;
     }
-    if (ai_ply) { ai_position_load(); }
+    if (ai_ply) { ai_history_load(); }
     if (ai_phase == 1) {
-        ai_context_save();ai_phase := 8;asm jmp @done;
+        // Copying and making are separate bounded units. Banked piece access
+        // must not turn one make/cache slice into a video-deadline overrun.
+        ai_context_save();ai_child_begin();ai_phase := 8;asm jmp @done;
     }
     if (ai_phase == 8) {
-        ai_make();ai_ply++;ai_phase := 7;ai_position_save();return;
+        // A castle touches four squares through banked read/write bridges.
+        // Run this indivisible make unit only with a larger bounded budget.
+        asm lda INTIM;asm cmp #56;asm bcs @make_ready;asm jmp @done;
+        asm @make_ready:;
+        ai_make();ai_phase := 7;ai_history_save();return;
     }
     if (ai_phase == 2) {
         ui_pixels[0] := 14;ui_pixels[4] := 63;
@@ -284,7 +288,7 @@ bank4 void ui_search_step(void) {
         }
         ai_next();
     }
-    asm @done:;ai_restore();
+    asm @done:;ai_history_restore();
 }
 // A maximal nonzero 8-bit LFSR supplies values 1..255. Reject the incomplete
 // remainder before reservoir selection, avoiding modulo bias. Input/frame
@@ -313,4 +317,10 @@ bank4 void ai_remainder(void) {
     asm cmp.z ui_glyph;asm bcc @bit_done;
     asm @subtract:;asm sec;asm sbc.z ui_glyph;
     asm @bit_done:;asm dex;asm bne.same @divide;asm sta.z value;
+}
+bank1 void ai_random_exhausted(void) {
+    // Root-only fallback: no minimax score is needed, and ui_glyph is still
+    // the zero reservoir count installed at entry (random probes don't use it).
+    ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_hover := 0;
+    ui_pending := 255;ui_promotion := 0;ai_phase := 2;
 }

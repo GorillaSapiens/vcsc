@@ -26,6 +26,7 @@ struct Machine {
    uint64_t board_start=0;
     uint64_t cpu_frame_period=0;
     bool drawing=false;
+    bool protect_gameplay_board=false;
     unsigned splash_loop=0,bitmap_rows=0,bitmap_writes=0;
      uint64_t bitmap_start=0;
      unsigned loading_loop=0,loading_rows=0,loading_writes=0;
@@ -61,7 +62,7 @@ struct Machine {
       if((a&0x3f)==0x3e&&!(a&0x80)) {ram_bank=v&31;ram_on=true;writes.emplace_back(0x3e,v);return;}
       if((a&0x3f)==0x3f&&!(a&0x80)) {bank=v%(rom.size()/2048-1);ram_on=false;return;}
       if((a&0x280)==0x280) {writes.emplace_back(a,v);return;}
-      if(a&0x80) {riot[a&127]=v;return;}
+      if(a&0x80) {check(!protect_gameplay_board||(a&127)>=32,"search wrote the gameplay board");riot[a&127]=v;return;}
       writes.emplace_back(a&63,v);
    }
     void run(const char* path) {

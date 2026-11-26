@@ -73,6 +73,6 @@ asm .byte 80,133,77,134,71,234,133,81,76,0,16;
 bank7 const uint8_t ir_banks[18] := {16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
 bank7 const uint8_t ir_lo[9] := {1,118,235,96,213,0,117,234,95};
 bank7 const uint8_t ir_hi[9] := {20,20,20,21,21,20,20,20,21};
-bank7 const uint8_t ir_glyph[9] := {9,70,17,5,25,85,38,93,54};
-bank7 const uint8_t ir_color[9] := {13,74,3,58,29,91,36,103,66};
+bank5 const uint8_t ir_glyph[9] := {9,70,17,5,25,85,38,93,54};
+bank5 const uint8_t ir_color[9] := {13,74,3,58,29,91,36,103,66};
 bank7 const uint8_t ir_edge[2] := {48,101};

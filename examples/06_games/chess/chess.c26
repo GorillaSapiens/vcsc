@@ -314,8 +314,6 @@ bank0 bank5 const uint8_t ui_art_base[8] := {0,9,18,27,36,45,54,63};
 include "ui.c26"
 
 include "rules.c26"
-include "search.c26"
-include "evaluate.c26"
 include "levels.c26"
 include "navigation.c26"
 include "navigation_tables.c26"
@@ -488,7 +486,8 @@ bank0 void poll_view(void) {
            if (ui_game & 24) { return; }
            if (ui_game & 28) { ui_cursor := ui_repeat;ui_selected := 255;ui_pending := 0;ui_game &= 3; }
            if (!(ui_game & 128) && !(ui_reset & 2) && !(ui_game & 2)) { ui_game &= 223;ui_selected := 255;ui_promotion := 0;ui_pending := 0; }
-           flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;
+            ui_reset &= 219;if (!(ui_game & 2)) { ui_game &= 191; }
+            flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;
            if (!(ui_game & 2)) { ui_fire := 0; }
            ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
        }
@@ -548,7 +547,7 @@ bank1 void draw_refresh(void) {
     asm sta WSYNC;
 }
 
-bank3 void ui_begin_frame(void) {
+bank0 void ui_begin_frame(void) {
     vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view();
     // A viewpoint rebuild reuses the glyph buffer. Restart any half-built
     // corner glyph rather than storing its overwritten pixels afterward.
@@ -560,3 +559,9 @@ bank3 void ui_begin_frame(void) {
 
 include "kernel.c26"
 include "renderer.c26"
+// Place the large fixed-ROM startup/raster routines before the small search
+// accessors, so the latter can fill the remaining bank-7 alignment gaps.
+include "search.c26"
+include "evaluate.c26"
+include "mobility.c26"
+include "kings.c26"

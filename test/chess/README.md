@@ -96,10 +96,23 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   independent geometric pin/skewer rays, rather than ROM state transitions. Tactical
   cases win an undefended queen, reject a queen-for-pawn recapture trap, and
   find mate in one, all for both colors. Every thinking-frame boundary checks
-  exact root board/history rollback; cached child boards, castling rights and
+  unchanged root board and restored history; cached child boards, castling rights and
   en-passant history are compared with independent move application. Castling,
   en passant and promotion are exercised inside speculative search too.
   Reset and view changes also interrupt a suspended child king-safety scan.
+  The bus oracle rejects every CPU write to gameplay's 32 RIOT bytes while
+  searching, not merely changes visible at frame boundaries. Search children
+  must match an exact parent copy before make, then an independently applied
+  legal move afterward. Direct evaluator fixtures put their position only in
+  search RAM and leave a different gameplay position intact.
+  `mobility_cpu.cpp` forces a checked human position in both viewpoints: cursor
+  movement must respond within two frames while the status scan is unresolved,
+  Fire must select the king, a destination that leaves it in check must remain
+  illegal, and the independent background scan must eventually finish. All
+  intervening board frames remain stable and gameplay RAM stays unchanged.
+  It also verifies the supplied check glyph's red marker/player-colored body
+  and removal of the marker when check ends without moving the king. Terminal
+  fixtures check the supplied mate/stalemate glyphs and split ink in both views.
   Levels 3–6 descend to their requested depth; Select cancels those live scans,
   wraps 6 to 0, preserves the position and debounces a held switch. Sparse
   positions exercise complete Level 3/4 searches; Level 0 moves are independently
