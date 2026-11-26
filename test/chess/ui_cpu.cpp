@@ -10,7 +10,9 @@
 int main(int argc,char**argv){
     if(argc!=3&&argc!=4)return 2;
     const bool bishop_only=argc==4&&std::string(argv[3])=="--bishop-only";
-    if(argc==4&&!bishop_only)return 2;
+    const bool selection_only=argc==4&&std::string(argv[3])=="--selection-only";
+    const bool focused=bishop_only||selection_only;
+    if(argc==4&&!focused)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
     rom.read(reinterpret_cast<char*>(m.rom.data()),m.rom.size());Machine::check(rom.gcount()==16384,"ROM size");
     std::map<std::string,unsigned> sy;std::ifstream map(argv[2]);std::string line;std::smatch match;
@@ -99,21 +101,21 @@ int main(int argc,char**argv){
             unsigned tint=piece?piece&8?14:0:0x88;
             if(state("ui_last")!=255&&square==state("ui_last_to"))tint=state("ui_last")&64?0x8e:0x80;
             const unsigned selected=state("ui_selected"),cursor=state("ui_cursor");
-            const bool owned=(piece&7)&&bool(piece&8)!=bool(state("flipped"))&&movable;
             const unsigned carried=selected==255?0:(m.riot[selected/2]>>(4*(selected&1)))&7;
-            const bool overlay=square==cursor&&(selected!=255||owned);
-            if(square==selected)tint=0xc6;
+            const bool overlay=square==cursor&&selected!=255;
+            if(square==selected)tint=(square!=cursor||hidden)?(piece&8?0x8e:0x80):0xc6;
             if(square==cursor&&square!=selected){
-                if(overlay)tint=selected==255?0xc6:state("ui_valid");
+                if(overlay)tint=state("ui_valid");
                 else if(!hidden){
                     tint=!(piece&7)?0x22:state("ui_valid");
                     if(!(piece&7)&&state("ui_last")!=255&&square==(state("ui_last")&63))tint=state("ui_last")&64?0x8e:0x80;
                 }
             }
             for(unsigned row=0;row<9;++row){
-                const unsigned row_tint=square==selected&&(row&1)?(piece&8?0x8e:0x80):tint;
+                const unsigned row_tint=tint;
                 unsigned kind=piece&7;
-                if(overlay)kind=selected==255?piece&7:state("ui_promotion")&&state("ui_valid")==0xc6?state("ui_promotion"):carried;
+                if(square==selected)kind=(square!=cursor||hidden)?7:piece&7;
+                else if(overlay)kind=state("ui_promotion")&&state("ui_valid")==0xc6?state("ui_promotion"):carried;
                 else if(!hidden&&square==cursor)kind=7;
                 unsigned bits=art[kind][row];
                 if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
@@ -122,7 +124,7 @@ int main(int argc,char**argv){
                 Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork without source stipple");
                 const unsigned at=base[row]+color[col];
                 if(m.ram[bank][at]!=row_tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],row_tint,m.frames);
-                Machine::check(m.ram[bank][at]==row_tint,"independent row tint, steady selected stripes and unchanged neighbors");++checks;
+                Machine::check(m.ram[bank][at]==row_tint,"whole-glyph blink ink without selected stripes and unchanged neighbors");++checks;
             }
         }
     };
@@ -136,7 +138,7 @@ int main(int argc,char**argv){
     frames(1000);
     Machine::check(bar_frames>100&&bar_steps==16&&last_bar_level==16&&bar_writes==16,"splash visibly fills all sixteen cells before gameplay");
     std::printf("Splash progress: %u displayed frames, all 16 cells in order, no backwards steps: ok\n",bar_frames);
-    if(!bishop_only){
+    if(!focused){
     verify();go(51);tones.clear();fire();frames(32);Machine::check(state("ui_selected")==51,"real-input white selection");
     Machine::check(tones.size()==24&&volume==0,"selection sweep duration");for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"rising selection pitch");
     tones.clear();controls.clear();volumes.clear();direction(32);
@@ -183,7 +185,7 @@ int main(int argc,char**argv){
         state("ui_last")=state("ui_last_to")=state("ui_selected")=255;state("ui_cursor")=27;
         state("ui_ep")=uint8_t(ep);state("ui_joy")=uint8_t(240|rights);state("ui_pending")=0;state("ui_valid")=0;state("ui_flash")=32;
         state("ui_promotion")=state("ui_reset")=0;state("ui_hover")=255;
-        if(bishop_only){state("ui_game")=128;state("ui_reset")=2;}
+        if(focused){state("ui_game")=128;state("ui_reset")=2;}
         state("flipped")=uint8_t(black);m.console_switches=black?247:255;state("refreshing")=1;state("rank")=state("offset")=state("startup_phase")=0;
         m.riot.at(sy.at("offset")-127)=0;
         for(unsigned i=0;i<25&&state("refreshing");++i)frames(1);
@@ -215,10 +217,11 @@ int main(int argc,char**argv){
         Machine::check(state("ui_selected")==255,"hovering over an owned piece does not select it");
         const unsigned target=unsigned(27+(black?1:-1)*(type==3?17:type==4?9:8));
         fire();verify();blink();go(target);verify();blink();
-        Machine::check(piece_at(27)==(color|type)&&!piece_at(target),"carried cursor and striped source do not mutate the board");
+        Machine::check(piece_at(27)==(color|type)&&!piece_at(target),"carried cursor and blinking source do not mutate the board");
         go(27);verify();blink();fire();verify();blink();
     }
-    std::puts("Piece cursor: all six kinds and both colors, solid owned hover, blue/green selected source, carried legal/illegal glyphs and cancellation: ok");
+    std::puts("Piece cursor: all six kinds and both colors, normal-color idle pieces, source blink while occupied and solid blue X while away, carried legal/illegal glyphs and cancellation: ok");
+    if(selection_only){std::printf("Selection CPU: both phases, all six pieces and both views, %u pixel/ink checks: ok\n",checks);return 0;}
     for(unsigned black=0;black<2;++black){
         RulesBoard b{};b[4]=6;b[60]=14;const unsigned source=black?2:61,color=black?0:8;
         b[source]=uint8_t(color|4);fixture(b,black!=0);go(source);fire();frames(32);

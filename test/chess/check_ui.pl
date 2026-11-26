@@ -130,10 +130,14 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
           elsif($ENV{TEST_SPECIAL}&&!$ENV{TEST_GAME}&&$sq==$special_from){$ink=$ENV{FLIPPED}?0x80:0x8e;}
          }
        }
-        if($sq==$selected_square){$bits=$art[$p&7][$gy];$ink=$gy&1?($p&8?0x8e:0x80):0xc6;}
+         if($sq==$selected_square){
+          my$origin_x=$sq!=$cursor_square||$hidden;
+          $bits=$origin_x?$xart[$gy]:$art[$p&7][$gy];$ink=$origin_x?($p&8?0x8e:0x80):0xc6;
+          if($origin_x){$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;}
+         }
        if($sq==$cursor_square&&$sq!=$selected_square){
         if($selected_square!=255){$bits=$art[$board[$selected_square]&7][$gy];$ink=0xc6;}
-        elsif(($p&7)&&!!($p&8)!=!!$ENV{FLIPPED}&&(!$ENV{TEST_HOVER}||$ENV{TEST_HOVER}==1)){$bits=$art[$p&7][$gy];$ink=0xc6;}
+         elsif(!$hidden&&($p&7)&&!!($p&8)!=!!$ENV{FLIPPED}&&(!$ENV{TEST_HOVER}||$ENV{TEST_HOVER}==1)){$ink=0xc6;}
        }
        if($ENV{TEST_PROMOTION}&&$sq==$cursor_square){my@choices=(5,2,4,3);$bits=$art[$choices[$ENV{TEST_PROMOTION}-1]][$gy];$ink=0xc6;}
         if(defined$end_king&&$sq==$end_king){

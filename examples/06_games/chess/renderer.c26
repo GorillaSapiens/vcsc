@@ -115,9 +115,10 @@ bank4 void ui_build(void) {
     if (ui_square == ui_cursor) {
         if (ui_selected == 255) {
             ui_glyph := 7;
-            if (ui_valid == 0xc6 && (ui_piece & 7) && ((ui_piece & 8) != 0) != flipped) { ui_glyph := ui_piece & 7; }
+            if (ui_flash & 128) { ui_glyph := ui_piece & 7; }
         } else { if (ui_promotion && ui_valid == 0xc6) { ui_glyph := ui_promotion; } }
-    }
+    } else { ui_glyph := ui_piece & 7; }
+    if (ui_square == ui_selected && (ui_square != ui_cursor || (ui_flash & 128))) { ui_glyph := 7; }
     if (flipped) { slot := 63 - slot; }slot &= 7;
 }
 bank5 void ui_build_rows(void) {
@@ -125,13 +126,12 @@ bank5 void ui_build_rows(void) {
     asm lda.z ui_piece;asm and #7;asm sta.z kind;
     asm lda.z refreshing;asm bne.same @art;
     asm lda.z ui_game;asm and #2;asm bne.same @art;
-    asm lda.z ui_square;asm cmp.z ui_cursor;asm bne.same @art;
-    asm lda.z ui_selected;asm cmp #255;asm bne.same @cursor;
-    asm lda.z ui_glyph;asm cmp #7;asm bne.same @cursor;asm bit.z ui_flash;asm bmi.same @art;
     asm @cursor:;asm lda.z ui_glyph;asm sta.z kind;
     asm @art:;asm ldx.z kind;asm lda ui_art_base,x;asm tay;
     asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
+    asm lda.z kind;asm cmp #6;asm bne.same @glyph_ready;
     ui_king_art();
+    asm @glyph_ready:;
     asm tya;asm clc;asm adc.z cell;asm tay;asm lda (operand),y;asm sta.z value;
     asm @align:;asm lda.z slot;asm and #3;asm cmp #1;asm beq.same @left;
     asm cmp #2;asm beq.same @store;asm lsr.z value;asm jmp @store;
@@ -175,10 +175,16 @@ inline void ir_square_color(void) {
     asm @last_ink:;asm sta.z kind;
     asm @last_ink_ready:;asm lda.z ui_game;asm and #2;asm bne @ink_done;
     asm lda.z refreshing;asm bne @ink_done;
-    asm lda.z ui_square;asm cmp.z ui_selected;asm beq.same @green_ink;
+    asm lda.z ui_square;asm cmp.z ui_selected;asm bne.same @destination_ink;
+    asm cmp.z ui_cursor;asm bne.same @source_ink;
+    asm bit.z ui_flash;asm bpl.same @green_ink;
+    asm @source_ink:;
+    asm lda.z ui_piece;asm and #8;asm beq.same @source_dark;
+    asm lda #142;asm bne.same @store_cursor_ink;
+    asm @source_dark:;asm lda #128;asm bne.same @store_cursor_ink;
+    asm @destination_ink:;
     asm cmp.z ui_cursor;asm bne @ink_done;
     asm lda.z ui_selected;asm cmp #255;asm bne.same @cursor_ink;
-    asm lda.z ui_glyph;asm cmp #7;asm bne.same @green_ink;
     asm bit.z ui_flash;asm bmi @ink_done;
     asm @cursor_ink:;asm lda #70;asm ldx.z ui_valid;asm cpx #198;asm bne.same @store_cursor_ink;
     asm @green_ink:;asm lda #198;
@@ -188,7 +194,7 @@ inline void ir_square_color(void) {
     ui_empty_cursor_color();
     asm @ink_done:;
 }
-bank5 void ui_empty_cursor_color(void) {
+bank2 void ui_empty_cursor_color(void) {
     asm ldx #34;
     // Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
     asm lda.z ui_last;asm eor.z ui_square;asm and #191;asm bne @cursor_tint;
@@ -202,6 +208,11 @@ bank5 void ui_color_prepare(void) {
     asm @square_rank_native:;asm and #56;asm lsr a;asm lsr a;asm sta.z rank;
     asm @square_rank_ready:;
     ir_square_color();
+    // During live redraws only the actual king glyph receives status ink.
+    asm lda.z refreshing;asm bne.same @status_ink;
+    asm lda.z ui_game;asm and #2;asm bne.same @status_ink;
+    asm lda.z ui_glyph;asm cmp #6;asm bne.same @normal_ink;
+    asm @status_ink:;
     asm jsr ui_king_status;
     asm bcc.same @normal_ink;asm lda.z ui_piece;asm and #8;asm beq.same @status_black;asm lda #14;
     asm @status_black:;asm ora #1;asm sta.z kind;asm @normal_ink:;
@@ -224,17 +235,9 @@ inline void ir_store(void) {
     asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
     asm clc;asm lda ir_lo,x;asm adc.z ui_colors + 3;asm sta.z write_port;
     asm lda ir_hi,x;asm adc #0;asm sta.z write_port + 1;
-    // Selected source: steady green/even and move-accent blue/odd louvres.
-    // Register-only selection leaves the glyph buffers and row index intact.
+    // Whole-glyph blink phases supply one ink; only king status splits rows.
     ui_king_ink();
     asm bcs @ir_row_color_ready;
-    asm lda.z refreshing;asm bne @ir_row_color_default;
-    asm lda.z ui_game;asm and #2;asm bne @ir_row_color_default;
-    asm lda.z ui_square;asm cmp.z ui_selected;asm bne @ir_row_color_default;
-    asm txa;asm and #1;asm beq @ir_row_color_default;
-    asm lda.z ui_piece;asm and #8;asm beq @ir_row_color_dark;
-    asm lda #142;asm bne @ir_row_color_ready;
-    asm @ir_row_color_dark:;asm lda #128;asm bne @ir_row_color_ready;
     asm @ir_row_color_default:;asm lda.z kind;
     asm @ir_row_color_ready:;asm sta (write_port),y;
     asm @ir_store_next:;asm inx;asm cpx #9;asm bcc.same @ir_store_row;

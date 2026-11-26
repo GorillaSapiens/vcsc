@@ -99,7 +99,8 @@ bank3 void ui_animate(void) {
     if (!(ui_piece & 7) && ui_selected == 255) { return; }
     ui_flash ^= 128;ui_flash |= 32;
     ui_dirty := ui_cursor;
-    if (ui_selected != ui_cursor) { ui_dirty_next := ui_selected; }
+    // A selected origin blinks only while the destination cursor is on it.
+    // Away from it, its solid highlight X needs no animation redraw.
 }
 
 inline void ui_read(void) {

@@ -72,6 +72,10 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
    `ui_cpu.cpp --bishop-only` integration witness exercises real joystick/Fire
    input in both views: cardinal staging, illegal intermediate-drop rejection,
    perpendicular entry onto a diagonal, ray travel, boundary buzz and cancellation.
+   `--selection-only` checks both blink phases for every piece and viewpoint:
+   idle X/normal-player piece, occupied-origin blue X/whole green piece,
+   solid blue origin X while the destination is elsewhere, steady
+   legal/illegal carried glyphs, unchanged neighboring squares and cancellation.
    Input witnesses find
   paths through those graphs rather than assuming square-by-square dragging;
   on-graph illegal destinations still exercise red cursors and rejected Fire.
@@ -183,9 +187,11 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   all committed choices, wraparound, held Up, source cancellation, flips, prior
    move metadata, and isolated promotion test positions.
   All six piece types in both colors are checked through hover, selection,
-  both flash phases, carried-cursor movement and cancellation: owned hover and
-  carried glyphs are solid; the selected source has steady alternating green/blue
-  louvre rows, verified across both flash phases and after viewpoint changes.
+   both flash phases, carried-cursor movement and cancellation: idle hover
+   alternates an X with the normal player-colored piece; the selected source
+   alternates a blue X with a whole green piece while the cursor is on it, then
+   stays a solid blue X while the cursor is away. Carried glyphs remain solid,
+   with no alternating-row stripes on the source.
   Four native hover cases distinguish movable knights from blocked bishops in
   both views. CPU checks compare hover availability against a full independent
   legal-move search and cover every opening back-rank piece/pawn, blocked Fire

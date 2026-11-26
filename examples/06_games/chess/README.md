@@ -36,11 +36,14 @@ No experimental build flags are needed.
   ray. On-board illegal moves are not skipped:
   the cursor turns red. Every reachable destination retains a route back to the
   origin for cancellation.
-  Hovering over an owned piece with at least one legal move shows its solid green
-  glyph. Blocked pieces (including pieces pinned with no king-safe move) retain
-  the flashing red X and cannot be selected. Selection makes
-  the source show steady alternating green and blue move-accent louvre rows,
-  rather than flashing between those colors. The cursor
+  Before pickup, the cursor alternates between an X and the piece in its normal
+  player color. The X is green for a selectable piece and red otherwise.
+  Blocked pieces (including pieces pinned with no king-safe move) cannot be
+  selected. After pickup, the original square alternates between a whole green
+  piece and an X in that piece's highlight blue (dark for Black, light for White)
+  while the destination cursor is still on the origin. Once it leaves, the origin
+  is a solid highlight-colored X; returning restores the alternation.
+  There are no alternating green/blue louvre stripes. The destination cursor
   carries the selected glyph: green for legal destinations, red for illegal ones,
   without flashing. An empty idle cursor normally uses an amber X; at the last
   move's source it uses that mover's highlight blue (dark for Black, light for
@@ -121,8 +124,8 @@ native frame period is 262 scanlines, including startup, moves and view changes.
 Each of the nine louvre rows in every square has its own immediate color
 operand in the RAM kernel, including file d. This supports multicolored pieces
 or animated color bands without changing visible scanline timing. The current
-renderer writes the same piece/status color to all nine rows except for the
-selected source's alternating green/blue stripes.
+ renderer writes one color to all nine rows, except for king status glyphs whose
+ top three marker rows are red. Selection blinks whole glyphs, not row colors.
 White/Black pieces normally use `$0E` /
 `$00`; last-move accents use `$8E` / `$80`. Rank/file labels use PF `$D4`.
 An idle empty-square X uses `$22`; illegal/legal carried-piece colors are
