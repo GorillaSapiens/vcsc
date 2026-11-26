@@ -21,7 +21,11 @@ drawing, immediately before the ordinary input worker. They reuse the now-dead
 the production ROM's tightly packed bank 3. Joystick bits retain their normal
 high-nibble encoding; active-low Fire uses bit 0 of the cache. Special-move
 fixtures leave joystick reads on the physical port. The saturating script clock,
-input events and turn gating are unchanged; no production function is relocated.
+input events and turn gating are unchanged. Scripted-move native captures omit
+the audio worker (sound remains covered by the unmodified-ROM CPU gate), freeing
+space for their single bank-0 input helper without moving turn/raster code. The synthetic
+viewpoint-switch fixture likewise places its expanded switch sampler in fixed
+ROM; these are fixture-only changes, not changes to the playable ROM.
 `script_cpu.cpp` independently checks all 65,536 clock/turn combinations for the
 move/special-move modes and all 65,536 values of the promotion clock, including
 saturation, exact button/direction values, and preservation
@@ -61,6 +65,9 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   exhaustive fallback, pinned-piece rejection, castling/en-passant/promotion,
   mate/stalemate, exact board/history preservation and bounded VBLANK slices.
 
+- `test/vcs_chess_temp_paths.pl` uses a compiler probe to require caller-selected
+  `TMPDIR` paths (including spaces) and cleanup after successful and failed builds.
+  This covers the standalone builder used by both `make` and the chess tests.
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,

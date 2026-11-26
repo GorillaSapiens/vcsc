@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # This file is covered under CC0-1.0. See examples/LICENSE.txt.
 # CC0-1.0. Standalone example build; no test or experimental dependencies.
-use strict;use warnings;use Cwd qw(abs_path);use FindBin;use File::Path qw(make_path);use File::Temp qw(tempdir);use File::Spec;
+use strict;use warnings;use Cwd qw(abs_path);use FindBin;use File::Path qw(make_path);use File::Temp qw(tempdir);
 my($out,$source)=@ARGV;$out//='.';make_path($out);$out=abs_path($out);
 my$here=$FindBin::Bin;my$vcsc=$ENV{VCSC}//"$here/../../../driver/vcsc";
 my$lib=abs_path($ENV{VCS_DIR}//"$here/../../../libraries/vcs");defined$lib or die'VCS library directory';
@@ -18,7 +18,8 @@ run($^X,"$here/make_wait.pl","$lib/fonts/big_ascii.c26","$out/wait.c26");
 run($^X,"$here/make_navigation.pl","$out/navigation_tables.c26");
 my$s=load($source//"$here/chess.c26");
 $s=~s{include "(\w+\.c26)"}{my$n=$1;my$dir=$n=~/^(?:kernel|frame|wait|navigation_tables)\.c26$/?$out:-f"$here/$n"?$here:undef;'include "'.(defined$dir?"$dir/":'').$n.'"'}ge;
-my$temp=tempdir('vcsc-chess-XXXXXX',DIR=>(-d'/tmp/opencode'?'/tmp/opencode':File::Spec->tmpdir),CLEANUP=>1);
+# Use the caller's TMPDIR (or the platform default), never another user's tree.
+my$temp=tempdir('vcsc-chess-XXXXXX',TMPDIR=>1,CLEANUP=>1);
 save("$temp/chess-source.c26",$s);
 sub compile{
  run($vcsc,'-I',$lib,'-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/vcs_chess.3e.bin");

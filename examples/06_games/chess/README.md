@@ -11,6 +11,8 @@
 
 Build `vcs_chess.3e.bin` with `make`; run with `make play` (Stella, classic **3E**, **16K ROM**).
 No experimental build flags are needed.
+Build scratch files use the caller's `TMPDIR`, or the platform's default temporary
+directory, and are cleaned up on success or failure. No user-specific path is required.
 
 ## Controls and rules
 

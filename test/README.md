@@ -60,10 +60,11 @@ markers up, and P0 at X159. Each lasts 16 emulated frames; the 96-frame sequence
 repeats. There are no joystick reads. Build either visible order from the root:
 
 ```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/vcsc-heart-sequence.XXXXXX")
 driver/vcsc -I libraries/vcs -DHEART_COMPOSITION_BELOW=0 \
-    test/fixtures/heart_score/composition_sequence.c26 -o /tmp/opencode/heart-above-sequence.bin
+    test/fixtures/heart_score/composition_sequence.c26 -o "$work/heart-above-sequence.bin"
 driver/vcsc -I libraries/vcs -DHEART_COMPOSITION_BELOW=1 \
-    test/fixtures/heart_score/composition_sequence.c26 -o /tmp/opencode/heart-below-sequence.bin
+    test/fixtures/heart_score/composition_sequence.c26 -o "$work/heart-below-sequence.bin"
 ```
 
 `vcs_heart_score_stella.pl` captures exact recorded frames
@@ -236,8 +237,9 @@ tests. Existing raw-period, CPU-state and pixel-reference checks are retained.
 For an inventory that maps public sources to their built ROMs and mapper profiles:
 
 ```sh
-perl test/vcs_examples_build.pl "$PWD" /tmp/opencode/example-audit \
-    --manifest /tmp/opencode/example-audit.tsv --shard 1/8
+work=$(mktemp -d "${TMPDIR:-/tmp}/vcsc-example-audit.XXXXXX")
+perl test/vcs_examples_build.pl "$PWD" "$work/roms" \
+    --manifest "$work/example-audit.tsv" --shard 1/8
 ```
 
 `--report-visible-boundaries` is an inspection mode: it prints start/end phases,

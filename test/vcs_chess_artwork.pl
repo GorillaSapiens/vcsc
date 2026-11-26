@@ -38,7 +38,15 @@ load("$repo/examples/06_games/chess/chess.c26") =~ /\bbank0\s+bank5\s+const\s+ui
 bitmap('chess.c26','ui_flip_labels',64);
 bitmap('chess.c26','ui_flip_files',64);
 bitmap('chess.c26',"splash_progress_$_",19) for 1..2;
-bitmap('renderer.c26','ui_fallen_king',9);
+my @status=split /\n/,bitmap('kings.c26','ui_status_art',27);
+my @markers=(['......X.','...X.X..','....X...'],
+             ['....X.X.','.....X..','....X.X.'],
+             ['....XXX.','....X.X.','....XXX.']);
+my @body=('...XX...','.XXXXXX.','...XX...','...XX...','...XX...','.XXXXXX.');
+for my $glyph (0..2) {
+    join('\n',@status[$glyph*9..$glyph*9+8]) eq join('\n',@{$markers[$glyph]},@body)
+        or die "king status glyph $glyph differs from supplied artwork\n";
+}
 my @caption=('')x5;
 for my $strip (0..5) {
     my @rows=split /\n/,bitmap('splash.c26',"splash_bitmap_$strip",101);

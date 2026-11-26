@@ -24,6 +24,13 @@ if(defined$ENV{TEST_LEVEL}){
  $s=~s/include "levels.c26"/$levels/ or die'level controls';
 }
 if($ENV{TEST_UI}){
+  # Native scripted captures check pixels/frames, not sound. Leave production
+  # audio coverage to the unmodified-ROM CPU gate and reclaim its ROM space for
+  # synthetic controls rather than moving real turn/raster code between banks.
+  $s=~s/ui_audio\(\);//g;
+  $s=~s/bank6 void ui_audio\(void\) \{.*?\n\}//s or die'scripted audio worker';
+  $s=~s/bank0 const uint8_t ui_(?:mate|draw)_notes\[8\] := \{[^}]*\};\n//g;
+  $s=~s/bank0 void ui_end_music\(void\) \{.*?\n\}//s or die'scripted end music';
   # Search owns renderer offset while thinking; scripted input needs a distinct
   # saturating byte so an AI score cannot restart the control sequence.
   $s.="uint8_t ui_script_clock;\n";
@@ -37,25 +44,29 @@ if($ENV{TEST_UI}){
   if($ENV{TEST_GAME}){$counter='asm lda.z ui_game;asm and #60;asm cmp #32;asm bne @script_clock_done;'.$counter;}
    $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_script_input();/ or die'script counter';
    $s.='bank0 void ui_script_input(void) { '.$counter.'
-    asm lda.z ui_script_clock;asm cmp #12;asm beq.same @right;asm cmp #30;asm beq.same @right;asm cmp #48;asm beq.same @right;asm cmp #148;asm bne.same @idle;
-    asm lda #239;asm bne.same @joy;asm @right:;asm lda #223;asm bne.same @joy;asm @idle:;asm lda #255;
+     asm lda.z ui_script_clock;asm cmp #12;asm beq.same @right;asm cmp #30;asm beq.same @right;asm cmp #48;asm beq.same @right;asm cmp #148;asm bne.same @idle;
+     asm lda #239;asm bne.same @joy;asm @right:;asm lda #223;asm bne.same @joy;asm @idle:;asm lda #255;
     asm @joy:;asm sta.z requested_view;
-    asm lda.z ui_script_clock;asm cmp #66;asm beq.same @fire;asm cmp #230;asm bne.same @done;
+     asm lda.z ui_script_clock;asm cmp #66;asm beq.same @fire;asm cmp #230;asm bne.same @done;
     asm @fire:;asm dec.z requested_view;asm @done:;
    }'."\n";
 }
 if($ENV{TEST_FLIP}){
  $s=~s/ui_audio\(\);//g;
  $s=~s/ui_computer\(\);/if (ui_sound < 4) { ui_sound++; }ui_computer();/ or die'flip counter';
- $s=~s/(refreshing := 0;read_view\(\);)/$1 if (ui_sound >= 2 && ui_sound < 4) { requested_view ^= 1; }/ or die'flip switch';
+ # Put the synthetic switch sample in fixed ROM, not the full production bank 0.
+ # The normal sampler's callers and the production polling schedule are retained.
+ $s=~s/bank0 void read_view\(void\)/bank7 void read_view(void)/ or die'flip sampler bank';
+ $s=~s/(requested_view := 0;if \(!\(SWCHB & 8\)\) \{ requested_view := 1; \})/$1 asm lda.z ui_sound;asm cmp #2;asm bcc \@flip_sample_done;asm cmp #4;asm bcs \@flip_sample_done;asm lda.z requested_view;asm eor #1;asm sta.z requested_view;asm \@flip_sample_done:;/ or die'flip switch';
 }
 if($ENV{TEST_ACCENTS}){
- $s=~s/initialize_board\(\);read_view\(\);/ui_accent_fixture();/ or die'accent fixture';
- $s.='bank0 void ui_accent_fixture(void) { initialize_board();
- cell := 0;while (cell < 32) { board[cell] := 0;cell++; }
- board[2] := 6;board[30] := 14;board[13] := 10;board[15] := 32;
- ui_cursor := 28;ui_selected := 26;ui_last := 24;ui_last_to := 31;
- read_view();if (requested_view) { board[13] := 2;board[15] := 160;ui_last := 88; } }';
+ # Keep the production startup path: replace initial data/constants rather than
+ # adding a large board-initialization helper to the nearly full ROM banks.
+ my@board=(0)x32;@board[2,30,13,15]=(6,14,$ENV{FLIPPED}?2:10,$ENV{FLIPPED}?160:32);
+ my$bytes=join(',',@board);my$last=$ENV{FLIPPED}?88:24;
+ $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'accent board';
+ $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := 28;ui_selected := 26;/ or die'accent selection';
+ $s=~s/ui_last := 255;ui_last_to := 255;/ui_last := $last;ui_last_to := 31;/ or die'accent history';
 }
 if($ENV{TEST_SPECIAL}){
   $s.="uint8_t ui_script_clock;\n";
@@ -133,7 +144,7 @@ if($ENV{TEST_LOUVRE}){
   asm lda #30;asm bne @fill;asm @left:;asm lda #120;asm bne @fill;asm @center:;asm lda #60;
   asm @fill:;asm ldx #8;asm @row:;asm sta ui_pixels,x;asm dex;asm bpl @row;asm @done:;';
  $s=~s/ir_square_color\(\);/$fill/ or die'louvre fill';
- $s=~s/asm lda.z refreshing;asm bne \@ir_row_color_default;.*?asm \@ir_row_color_ready:;asm sta \(write_port\),y;/asm lda.z rank;asm cmp #16;asm bcs \@test_coordinate_color;asm lda.z slot;asm cmp #8;asm bcs \@test_coordinate_color;asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14;asm bne \@test_color_ready;asm \@test_coordinate_color:;asm lda.z kind;asm \@test_color_ready:;asm sta (write_port),y;/s or die'louvre color store';
+  $s=~s/ui_king_ink\(\);\s*asm bcs \@ir_row_color_ready;.*?asm \@ir_row_color_ready:;asm sta \(write_port\),y;/asm lda.z rank;asm cmp #16;asm bcs \@test_coordinate_color;asm lda.z slot;asm cmp #8;asm bcs \@test_coordinate_color;asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14;asm bne \@test_color_ready;asm \@test_coordinate_color:;asm lda.z kind;asm \@test_color_ready:;asm sta (write_port),y;/s or die'louvre color store';
 }
 {
  open my$f,'>',"$out/fixture.c26"or die$!;print$f $s;close$f or die$!;@source=("$out/fixture.c26");

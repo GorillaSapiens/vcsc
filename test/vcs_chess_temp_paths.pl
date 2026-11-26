@@ -1,0 +1,59 @@
+#!/usr/bin/perl
+# runner: perl @FILE@ @REPO@ @TMP@
+# phase: e2e
+# expectstdout: vcs_chess_temp_paths ok
+# expectexit: 0
+use strict;
+use warnings;
+use Cwd qw(abs_path);
+use File::Path qw(make_path);
+use File::Spec;
+use IPC::Open3;
+use Symbol qw(gensym);
+
+my($repo,$out)=@ARGV;
+$repo=abs_path($repo);make_path($out);$out=abs_path($out);
+my$root=File::Spec->catdir($out,'caller temp directory');make_path($root);
+my$compiler=File::Spec->catfile($out,'compiler probe');
+open my$f,'>',$compiler or die "$compiler: $!";
+print$f '#!'.$^X."\n";
+print$f <<'PROBE';
+use strict;use warnings;use File::Basename qw(dirname);use File::Spec;
+my($source)=grep{/chess-source\.c26\z/}@ARGV;
+defined$source&&dirname(dirname($source)) eq $ENV{TMPDIR}
+    or die "builder ignored caller TMPDIR\n";
+-f$source or die "temporary source is missing\n";
+open my$trace,'>>',$ENV{CHESS_TEMP_TRACE} or die$!;
+print$trace "$source\n";close$trace or die$!;
+die "intentional compiler failure\n" if $ENV{CHESS_TEMP_FAIL};
+my($map,$rom);
+for my$i(0..$#ARGV-1){$map=$ARGV[$i+1] if $ARGV[$i] eq '-Map';$rom=$ARGV[$i+1] if $ARGV[$i] eq '-o';}
+open my$m,'>',$map or die$!;
+print$m "  \$0080 ui_colors /\n  \$0086 ui_pixels /\n  \$0090 ui_cursor /\n  \$0091 ui_selected /\n  \$1800 ir_next /\n";
+close$m or die$!;
+open my$r,'>:raw',$rom or die$!;print$r "\0"x16384;close$r or die$!;
+PROBE
+close$f or die$!;chmod 0755,$compiler or die$!;
+local$ENV{TMPDIR}=$root;
+local$ENV{VCSC}=$compiler;
+local$ENV{VCS_DIR}=File::Spec->catdir($repo,qw(libraries vcs));
+local$ENV{CHESS_TEMP_TRACE}=File::Spec->catfile($out,'source paths.txt');
+for my$fail(0,1){
+    local$ENV{CHESS_TEMP_FAIL}=$fail;
+    my$err=gensym;
+    my$pid=open3(my$in,my$stdout,$err,$^X,
+        File::Spec->catfile($repo,qw(examples 06_games chess build.pl)),
+        File::Spec->catdir($out,$fail?'failed build':'successful build'));
+    close$in;
+    my$text=do{local$/;<$stdout>//''};my$error=do{local$/;<$err>//''};
+    waitpid($pid,0);my$status=$?;
+    if($fail){$status!=0&&$error=~/intentional compiler failure/ or die "failure probe: $text$error";}
+    else{$status==0 or die "success probe: $text$error";}
+    opendir my$d,$root or die$!;
+    my@left=grep{$_ ne'.'&&$_ ne'..'}readdir$d;closedir$d;
+    @left==0 or die "temporary files remain after build: @left\n";
+}
+open my$trace,'<',$ENV{CHESS_TEMP_TRACE} or die$!;my@paths=<$trace>;
+@paths==3 or die "expected two compiler passes plus one failing pass\n";
+for(@paths){chomp;-e$_ and die "temporary source was not cleaned: $_\n";}
+print "vcs_chess_temp_paths ok\n";

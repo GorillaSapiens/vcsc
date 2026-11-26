@@ -1,12 +1,36 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Supplied king status artwork: three red marker rows, six ordinary ink rows.
 bank0 bank5 const uint8_t ui_status_art[27] := {
-    0b......X.,0b...X.X..,0b....X...,
-    0b...XX...,0b.XXXXXX.,0b...XX...,0b...XX...,0b...XX...,0b.XXXXXX.,
-    0b....X.X.,0b.....X..,0b....X.X.,
-    0b...XX...,0b.XXXXXX.,0b...XX...,0b...XX...,0b...XX...,0b.XXXXXX.,
-    0b....XXX.,0b....X.X.,0b....XXX.,
-    0b...XX...,0b.XXXXXX.,0b...XX...,0b...XX...,0b...XX...,0b.XXXXXX.,
+    // Check: red marker, then normal player-colored body.
+    0b......X.,
+    0b...X.X..,
+    0b....X...,
+    0b...XX...,
+    0b.XXXXXX.,
+    0b...XX...,
+    0b...XX...,
+    0b...XX...,
+    0b.XXXXXX.,
+    // Checkmate.
+    0b....X.X.,
+    0b.....X..,
+    0b....X.X.,
+    0b...XX...,
+    0b.XXXXXX.,
+    0b...XX...,
+    0b...XX...,
+    0b...XX...,
+    0b.XXXXXX.,
+    // Stalemate.
+    0b....XXX.,
+    0b....X.X.,
+    0b....XXX.,
+    0b...XX...,
+    0b.XXXXXX.,
+    0b...XX...,
+    0b...XX...,
+    0b...XX...,
+    0b.XXXXXX.,
 };
 // Preserve the normal artwork pointer/Y unless this actual king has status.
 inline void ui_king_art(void) {
