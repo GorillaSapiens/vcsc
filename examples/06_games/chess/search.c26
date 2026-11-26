@@ -318,7 +318,8 @@ bank4 void ai_remainder(void) {
     asm @subtract:;asm sec;asm sbc.z ui_glyph;
     asm @bit_done:;asm dex;asm bne.same @divide;asm sta.z value;
 }
-bank1 void ai_random_exhausted(void) {
+// The enlarged bishop coordinate table needs bank 1's remaining bytes.
+bank2 void ai_random_exhausted(void) {
     // Root-only fallback: no minimax score is needed, and ui_glyph is still
     // the zero reservoir count installed at entry (random probes don't use it).
     ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_hover := 0;

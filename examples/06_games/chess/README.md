@@ -20,18 +20,19 @@ No experimental build flags are needed.
   navigate a piece-specific graph of possible destinations, not intervening
   board squares. Knight moves jump directly to landing squares; pawn Left/Right
   chooses diagonal captures. Rook perpendicular presses jump to the first square
-  on the requested ray. Bishops require a diagonal joystick input to leave the
-  origin; afterward, either outward cardinal component advances along the ray,
-  and either inward component retreats. Returning to the origin requires another
-   diagonal to choose a ray. Queen cardinal rays can branch onto diagonals;
-   once diagonal, either inward component retraces that ray one square toward
-   the origin, and either outward component advances one square. Other pieces
-  do not require diagonal joystick inputs.
+  on the requested ray. Bishops leave the origin through an adjacent cardinal
+  square, then a perpendicular press joins a diagonal (for example, Up then
+  Right). The intermediate square is illegal: the cursor is red and Fire rejects
+  the move. On a diagonal, either outward cardinal component advances along the
+  ray, and either inward component retreats. Queen cardinal rays can branch onto
+  diagonals; once diagonal, inward/outward components likewise follow that ray.
+  No piece requires diagonal joystick input; combined inputs use cardinal priority
+  Up, Down, Left, Right.
   Unavailable directions (including off-board destinations) give a brief buzz
   without moving the selected piece. At the knight's origin, an off-board
   preferred jump tries the other landing square in that direction (Up UL→UR,
   Right RU→RD, Down DR→DL, Left LD→LU).
-  An off-board bishop diagonal stays put and buzzes, without choosing a different
+  An off-board bishop target stays put and buzzes, without choosing a different
   ray. On-board illegal moves are not skipped:
   the cursor turns red. Every reachable destination retains a route back to the
   origin for cancellation.
@@ -158,7 +159,7 @@ recopying the executable templates.
 - `levels.c26`: Select debounce, search cancellation and persistent blue level artwork.
 - `navigation/*.dot`: editable, fixed-position destination/control graphs.
 - `make_navigation.pl` / `navigation_tables.c26`: checked packed graph tables.
-- `navigation.c26`: bounded graph lookup, bishop diagonal starts, screen-space projection and knight
+- `navigation.c26`: bounded graph lookup, bishop cardinal staging, screen-space projection and knight
   edge fallbacks, using settled renderer scratch rather than new RIOT bytes.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
 - `make_kernel.pl`: generates the independent 76-cycle scanline templates.

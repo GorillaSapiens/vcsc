@@ -8,7 +8,9 @@
 #include "rules_oracle.hpp"
 #include "navigation_oracle.hpp"
 int main(int argc,char**argv){
-    if(argc!=3)return 2;
+    if(argc!=3&&argc!=4)return 2;
+    const bool bishop_only=argc==4&&std::string(argv[3])=="--bishop-only";
+    if(argc==4&&!bishop_only)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
     rom.read(reinterpret_cast<char*>(m.rom.data()),m.rom.size());Machine::check(rom.gcount()==16384,"ROM size");
     std::map<std::string,unsigned> sy;std::ifstream map(argv[2]);std::string line;std::smatch match;
@@ -134,6 +136,7 @@ int main(int argc,char**argv){
     frames(1000);
     Machine::check(bar_frames>100&&bar_steps==16&&last_bar_level==16&&bar_writes==16,"splash visibly fills all sixteen cells before gameplay");
     std::printf("Splash progress: %u displayed frames, all 16 cells in order, no backwards steps: ok\n",bar_frames);
+    if(!bishop_only){
     verify();go(51);tones.clear();fire();frames(32);Machine::check(state("ui_selected")==51,"real-input white selection");
     Machine::check(tones.size()==24&&volume==0,"selection sweep duration");for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"rising selection pitch");
     tones.clear();controls.clear();volumes.clear();direction(32);
@@ -174,11 +177,13 @@ int main(int argc,char**argv){
         m.console_switches|=1;frames(2);
     }
     std::puts("RESET: both views, held-switch debounce, opening-only boards, held Fire, cleared selection/history and flip preservation: ok");
+    }
     auto fixture=[&](const RulesBoard& b,bool black,unsigned rights=15,unsigned ep=255){
         settle();for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
         state("ui_last")=state("ui_last_to")=state("ui_selected")=255;state("ui_cursor")=27;
         state("ui_ep")=uint8_t(ep);state("ui_joy")=uint8_t(240|rights);state("ui_pending")=0;state("ui_valid")=0;state("ui_flash")=32;
         state("ui_promotion")=state("ui_reset")=0;state("ui_hover")=255;
+        if(bishop_only){state("ui_game")=128;state("ui_reset")=2;}
         state("flipped")=uint8_t(black);m.console_switches=black?247:255;state("refreshing")=1;state("rank")=state("offset")=state("startup_phase")=0;
         m.riot.at(sy.at("offset")-127)=0;
         for(unsigned i=0;i<25&&state("refreshing");++i)frames(1);
@@ -203,7 +208,7 @@ int main(int argc,char**argv){
         fire();Machine::check(state("ui_selected")==255,"pinned immobile piece cannot be selected");
     }
     std::puts("Hover mobility: every opening piece and pawn in both views, blocked selection, and king-safety-pinned knights: ok");
-    for(unsigned black=0;black<2;++black)for(unsigned type=1;type<=6;++type){
+    if(!bishop_only)for(unsigned black=0;black<2;++black)for(unsigned type=1;type<=6;++type){
         RulesBoard b{};b[4]=6;b[60]=14;const unsigned color=black?0:8;
         if(type==6)b[black?4:60]=0;
         b[27]=uint8_t(color|type);fixture(b,black!=0);go(28);go(27);verify();blink();
@@ -218,19 +223,18 @@ int main(int argc,char**argv){
         RulesBoard b{};b[4]=6;b[60]=14;const unsigned source=black?2:61,color=black?0:8;
         b[source]=uint8_t(color|4);fixture(b,black!=0);go(source);fire();frames(32);
         const unsigned target=black?source+9:source-9;
-        for(unsigned bit:{16u,32u,64u,128u}){
-            tones.clear();controls.clear();direction(bit);
-            Machine::check(state("ui_cursor")==source&&state("ui_selected")==source,"bishop origin rejects cardinal inputs in either view");
-            Machine::check(tones.size()==8&&controls==std::vector<unsigned>(8,8),"bishop cardinal start gives a brief buzz");
-        }
-        tones.clear();controls.clear();direction(80);
-        Machine::check(state("ui_cursor")==target,"bishop diagonal up-left leaves origin in either view");
-        Machine::check(std::find(controls.begin(),controls.end(),8)==controls.end(),"bishop diagonal start does not buzz");
-        direction(16);Machine::check(state("ui_cursor")==unsigned(black?target+9:target-9),"bishop cardinal input advances after diagonal start");
-        go(source);tones.clear();controls.clear();direction(96);
-        Machine::check(state("ui_cursor")==source&&tones.size()==8,"off-board bishop diagonal buzzes without switching rays");
+        tones.clear();controls.clear();direction(16);
+        Machine::check(state("ui_cursor")==unsigned(black?source+8:source-8)&&state("ui_selected")==source,"bishop cardinal input reaches intermediate square in either view");
+        Machine::check(state("ui_valid")!=0xc6,"bishop cardinal intermediate square is illegal");
+        fire();Machine::check(state("ui_selected")==source&&piece_at(source)==(color|4),"Fire rejects bishop intermediate square without committing");
+        direction(64);
+        Machine::check(state("ui_cursor")==target,"bishop perpendicular input joins diagonal in either view");
+        direction(16);Machine::check(state("ui_cursor")==unsigned(black?target+9:target-9),"bishop cardinal input advances along diagonal");
+        go(source);tones.clear();controls.clear();direction(32);
+        Machine::check(state("ui_cursor")==source&&tones.size()==8,"off-board bishop cardinal target buzzes without switching rays");
         go(source);fire();verify();
     }
+    if(bishop_only){std::puts("Bishop CPU: both views, cardinal staging, illegal Fire rejection, diagonal travel, boundary buzz and cancellation: ok");return 0;}
     auto move=[&](unsigned from,unsigned to){go(from);fire();Machine::check(state("ui_selected")==from,"special fixture real selection");go(to);if(state("ui_valid")!=0xc6)std::fprintf(stderr,"integration move %u -> %u invalid, selected%u cursor%u rights%x ep%u\n",from,to,state("ui_selected"),state("ui_cursor"),state("ui_joy")&15,state("ui_ep"));Machine::check(state("ui_valid")==0xc6,"special fixture legal destination");fire();verify();Machine::check(state("ui_selected")==255&&state("ui_cursor")==from,"special move completed with cursor on source");};
     for(unsigned black=0;black<2;++black)for(unsigned kingside=0;kingside<2;++kingside){
         const unsigned home=black?4:60,color=black?0:8,rook=home+(kingside?3:-4),landing=home+(kingside?1:-1),destination=home+(kingside?2:-2);

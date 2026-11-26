@@ -40,7 +40,7 @@ public:
         const std::pair<int,int> offset={int(screen%8)-int(origin%8),int(origin/8)-int(screen/8)};
         std::string node;for(auto& p:g.positions)if(p.second==offset){node=p.first;break;}
         if(node.empty())return current;
-        if(direction>=4&&!(type==4&&node=="o"))direction=direction<6?0:1;
+        if(direction>=4)direction=direction<6?0:1;
         auto project=[&](const std::string& target){const auto delta=g.positions.at(target);const int x=int(origin%8)+delta.first,y=int(origin/8)-delta.second;
             if(x<0||x>=8||y<0||y>=8)return 64u;
             const auto square=unsigned(y*8+x);return flipped?63-square:square;};

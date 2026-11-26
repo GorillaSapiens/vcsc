@@ -17,7 +17,7 @@ int main(int argc,char**argv){
         state("flipped")=uint8_t(view);state("ui_cursor")=uint8_t(current);
         state("ui_selected")=255;state("ui_square")=99;const auto board=m.riot;
         const unsigned bits[]={16,32,64,128};state("value")=uint8_t(255^bits[dir]);
-        m.ram_on=false;m.bank=2;m.drawing=false;m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("ui_cursor_step")));
+        m.ram_on=false;m.bank=3;m.drawing=false;m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("ui_cursor_step")));
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){Machine::check(n<300,"bounded idle cursor step");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
         const unsigned logical=dir^(view?1:0);unsigned expected=current;
         if(logical==0)expected=(current+56)%64;
@@ -35,7 +35,13 @@ int main(int argc,char**argv){
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){Machine::check(n<3000,"bounded navigation step");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
         const unsigned expected=oracle.step(source,current,type,view!=0,dir);
         if(state("ui_cursor")!=expected)std::fprintf(stderr,"navigation type%u view%u source%u current%u direction%u actual%u expected%u\n",type,view,source,current,dir,state("ui_cursor"),expected);
-        Machine::check(state("ui_cursor")==expected,"navigation agrees with DOT graphs, bishop diagonal starts and knight edge fallbacks");
+        Machine::check(state("ui_cursor")==expected,"navigation agrees with DOT graphs, bishop cardinal staging and knight edge fallbacks");
+        if(type==4&&source==current&&dir<4){
+            const unsigned origin=view?63-source:source;
+            const int x=int(origin%8)+(dir==2?-1:dir==3?1:0),y=int(origin/8)+(dir==0?-1:dir==1?1:0);
+            unsigned stage=current;if(x>=0&&x<8&&y>=0&&y<8){stage=unsigned(y*8+x);if(view)stage=63-stage;}
+            Machine::check(state("ui_cursor")==stage,"bishop starts with an adjacent cardinal square, not a diagonal jump");
+        }
         if(type==5&&dir<4){
             const unsigned origin=view?63-source:source,at=view?63-current:current;
             const int dx=int(at%8)-int(origin%8),dy=int(origin/8)-int(at/8);

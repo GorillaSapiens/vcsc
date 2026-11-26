@@ -2,10 +2,15 @@
 digraph bishop {
     layout=neato;
 
-    // Leaving o requires a diagonal joystick input. Once on a ray, either outward component
-    // advances, and either inward component retreats toward o.
-    // An off-board diagonal at o stays put; there is no bishop fallback.
+    // Cardinal input leaves o through an illegal intermediate square;
+    // perpendicular input joins a diagonal. Fire rejects intermediate squares.
+    // On a ray, either outward component advances and either inward one retreats.
+    // Off-board targets stay put; diagonal joystick input is never necessary.
     o [pos="0,0!"];
+    bd [pos="0,-1!"];
+    bu [pos="0,1!"];
+    bl [pos="-1,0!"];
+    br [pos="1,0!"];
     bul1 [pos="-1,1!"];
     bul2 [pos="-2,2!"];
     bul3 [pos="-3,3!"];
@@ -35,10 +40,23 @@ digraph bishop {
     bdr6 [pos="6,-6!"];
     bdr7 [pos="7,-7!"];
 
-    o -> bul1 [label="up-left"];
-    o -> bur1 [label="up-right"];
-    o -> bdr1 [label="down-right"];
-    o -> bdl1 [label="down-left"];
+    o -> bu [label="up"];
+    bu -> o [label="down"];
+    o -> bd [label="down"];
+    bd -> o [label="up"];
+    o -> bl [label="left"];
+    bl -> o [label="right"];
+    o -> br [label="right"];
+    br -> o [label="left"];
+
+    bl -> bul1 [label="up"];
+    bl -> bdl1 [label="down"];
+    br -> bur1 [label="up"];
+    br -> bdr1 [label="down"];
+    bu -> bul1 [label="left"];
+    bu -> bur1 [label="right"];
+    bd -> bdl1 [label="left"];
+    bd -> bdr1 [label="right"];
 
     bul1 -> bul2 -> bul3 -> bul4 -> bul5 -> bul6 -> bul7 [label="up"];
     bul1 -> bul2 -> bul3 -> bul4 -> bul5 -> bul6 -> bul7 [label="left"];

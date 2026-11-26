@@ -4,7 +4,8 @@
 // pixels: 0 old cursor, 1 encoded current x/y, 2 direction, 3 piece kind,
 // 4 encoded target, 5 table index, 6 origin file, 7 origin rank, 8 scratch,
 // 9 boundary-fallback attempted. No persistent RIOT state is added.
-bank2 void ui_cursor_step(void) {
+// Keep this beside selected navigation: bank 2 holds the expanded bishop table.
+bank3 void ui_cursor_step(void) {
     // Ordinary unselected cursor moves one square, wrapping each screen axis.
     asm ldx #0;asm lda.z value;asm and #16;asm beq @direction;
     asm inx;asm lda.z value;asm and #32;asm beq @direction;
@@ -41,7 +42,7 @@ bank2 void ui_nav_ray(void) {
     asm lda nav_ray_moves,x;asm sta.z ui_pixels + 4;
 }
 bank4 void ui_nav_queen(void) {
-    asm sec;asm lda.z ui_pixels + 5;asm sbc #83;asm asl a;asm asl a;asm ora.z ui_pixels + 2;asm tax;
+    asm sec;asm lda.z ui_pixels + 5;asm sbc #87;asm asl a;asm asl a;asm ora.z ui_pixels + 2;asm tax;
     asm lda nav_queen_moves,x;asm sta.z ui_pixels + 4;
 }
 bank1 void ui_nav_alternate(void) {
@@ -67,20 +68,6 @@ bank3 void ui_navigate(void) {
     asm ldy.z ui_selected;asm sty.z ui_pixels + 8;asm ldy #0;
     asm lsr.z ui_pixels + 8;asm bcc @piece;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
     asm @piece:;asm and #7;asm sta.z ui_pixels + 3;asm sty.z ui_pixels + 9;
-    // Only a bishop at o requires both joystick axes. Subsequent ray travel
-    // retains cardinal priority. Reject opposing-axis combinations as well.
-    asm cmp #4;asm bne @normal;asm lda.z ui_pixels + 1;asm bne @normal;
-    asm lda.z value;asm and #48;asm cmp #16;asm beq @bishop_down;
-    asm cmp #32;asm beq @bishop_up;asm rts;
-    asm @bishop_down:;asm lda #240;asm bne @bishop_vertical;
-    asm @bishop_up:;asm lda #16;
-    asm @bishop_vertical:;asm sta.z ui_pixels + 4;
-    asm lda.z value;asm and #192;asm cmp #64;asm beq @bishop_right;
-    asm cmp #128;asm beq @bishop_left;asm rts;
-    asm @bishop_right:;asm lda #1;asm bne @bishop_horizontal;
-    asm @bishop_left:;asm lda #15;
-    asm @bishop_horizontal:;asm ora.z ui_pixels + 4;asm sta.z ui_pixels + 4;asm jmp @project;
-    asm @normal:;
     ui_nav_find();if (ui_pixels[5] == 255) { return; }
     if (ui_pixels[3] == 5) { ui_nav_queen(); }
     else { if (ui_pixels[3] == 2 || ui_pixels[3] == 4) { ui_nav_ray(); }else { ui_nav_small(); } }

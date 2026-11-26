@@ -14,4 +14,7 @@ run($^X,"$repo/examples/06_games/chess/build.pl",$out);
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
  '-I',"$repo/simulator/mos6502","$repo/test/chess/navigation_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/navigation-cpu");
 run("$out/navigation-cpu","$out/vcs_chess.3e.bin","$out/chess.map");
+run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+ '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/ui-cpu");
+run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--bishop-only');
 print"vcs_chess_navigation ok\n";
