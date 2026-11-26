@@ -48,7 +48,9 @@ No experimental build flags are needed.
   without flashing. An empty idle cursor normally uses an amber X; at the last
   move's source it uses that mover's highlight blue (dark for Black, light for
    White), independent of the viewpoint. Leaving that source also restores the
-   destination piece's normal color; returning does not reapply its highlight.
+    destination piece's normal color. Returning to that empty origin uses the
+    red cursor ink because there is no selectable piece, and does not reapply
+    the destination highlight.
 - Game Reset always restores the standard White-first opening. Selection,
   accents and move history clear; viewpoint and skill level are preserved.
   Holding RESET counts as one press.

@@ -199,7 +199,11 @@ bank2 void ui_empty_cursor_color(void) {
     // Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
     asm lda.z ui_last;asm eor.z ui_square;asm and #191;asm bne @cursor_tint;
     asm ldx #128;asm bit.z ui_last;asm bvc @cursor_tint;asm ldx #142;
-    asm @cursor_tint:;asm stx.z kind;
+    // Departure retires ui_last_to. Revisiting the empty origin then uses red
+    // (nothing selectable), not the one-time post-move blue accent.
+    asm @cursor_tint:;asm lda.z ui_last_to;asm cmp #255;asm bne.same @store_tint;
+    asm cpx #34;asm beq.same @store_tint;asm ldx #70;
+    asm @store_tint:;asm stx.z kind;
 }
 bank5 void ui_color_prepare(void) {
     asm lda.z refreshing;asm bne @square_rank_ready;

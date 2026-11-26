@@ -108,7 +108,7 @@ int main(int argc,char**argv){
                 if(overlay)tint=state("ui_valid");
                 else if(!hidden){
                     tint=!(piece&7)?0x22:state("ui_valid");
-                    if(!(piece&7)&&state("ui_last")!=255&&square==(state("ui_last")&63))tint=state("ui_last")&64?0x8e:0x80;
+                    if(!(piece&7)&&state("ui_last")!=255&&square==(state("ui_last")&63))tint=state("ui_last_to")==255?0x46:(state("ui_last")&64?0x8e:0x80);
                 }
             }
             for(unsigned row=0;row<9;++row){
@@ -221,7 +221,18 @@ int main(int argc,char**argv){
         go(27);verify();blink();fire();verify();blink();
     }
     std::puts("Piece cursor: all six kinds and both colors, normal-color idle pieces, source blink while occupied and solid blue X while away, carried legal/illegal glyphs and cancellation: ok");
-    if(selection_only){std::printf("Selection CPU: both phases, all six pieces and both views, %u pixel/ink checks: ok\n",checks);return 0;}
+    if(selection_only){
+        for(unsigned view=0;view<2;++view){
+            RulesBoard b{};b[4]=6;b[60]=14;b[28]=uint8_t(view?2:10);fixture(b,view!=0);
+            state("ui_last")=uint8_t(27|(view?0:64));state("ui_last_to")=28;
+            state("ui_dirty")=27;state("ui_dirty_next")=28;state("ui_valid")=0;settle();verify();
+            direction(64);verify();
+            Machine::check(state("ui_last_to")==255,"origin departure retires the move accent");
+            go(27);verify();frames(80);verify();
+            Machine::check(state("ui_last")==unsigned(27|(view?0:64)),"revisited empty origin retains move history but shows an unselectable red X");
+        }
+        std::printf("Selection CPU: both phases, all six pieces and both views, revisited-origin red ink, %u pixel/ink checks: ok\n",checks);return 0;
+    }
     for(unsigned black=0;black<2;++black){
         RulesBoard b{};b[4]=6;b[60]=14;const unsigned source=black?2:61,color=black?0:8;
         b[source]=uint8_t(color|4);fixture(b,black!=0);go(source);fire();frames(32);

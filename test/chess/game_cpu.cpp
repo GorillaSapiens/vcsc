@@ -132,10 +132,14 @@ int main(int argc,char**argv){
         Machine::check(state("ui_cursor")==reply.first,"cursor relocates to computer move's source square");
         const auto last=state("ui_last");
         Machine::check(state("ui_last_to")==reply.second,"destination accent remains while cursor is parked at origin");
-        destination_ink(reply.second,(result[reply.second]&8)?0x8e:0x80);
+         destination_ink(reply.second,(result[reply.second]&8)?0x8e:0x80);
+         destination_ink(reply.first,(result[reply.second]&8)?0x8e:0x80);
         tap(reply.first<56?(view?16:32):(view?32:16));
         Machine::check(state("ui_last_to")==255&&state("ui_last")==last,"leaving origin retires destination accent but preserves last-mover cursor tint");
-        destination_ink(reply.second,(result[reply.second]&8)?14:0);
+         destination_ink(reply.second,(result[reply.second]&8)?14:0);
+         go(reply.first);
+         destination_ink(reply.first,0x46);
+         Machine::check(state("ui_last_to")==255&&state("ui_last")==last,"revisiting empty origin keeps accents retired and uses red cursor ink");
     }
     // Human special moves must drain extra-square redraws after the turn flips,
     // even though human input is now disabled. Check actual cartridge glyphs.

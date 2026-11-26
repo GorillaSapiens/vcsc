@@ -76,6 +76,8 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
    idle X/normal-player piece, occupied-origin blue X/whole green piece,
    solid blue origin X while the destination is elsewhere, steady
    legal/illegal carried glyphs, unchanged neighboring squares and cancellation.
+   A post-move witness verifies initial blue origin ink, departure retiring the
+   destination accent, and unselectable red cursor ink on returning to the empty origin.
    Input witnesses find
   paths through those graphs rather than assuming square-by-square dragging;
   on-graph illegal destinations still exercise red cursors and rejected Fire.
