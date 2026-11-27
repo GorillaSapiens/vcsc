@@ -162,7 +162,6 @@ bank6 void ui_pump(void) {
     }
     if (startup_phase < 14) { ui_prepare_group();return; }
     ui_color_prepare();ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
-    if (ui_dirty == 255 && !(ui_game & 28)) { ui_repeat := 2; }
 }
 inline void ir_square_color(void) {
     asm ldx #136;asm lda.z ui_piece;asm beq @piece_ink_ready;
@@ -378,21 +377,25 @@ bank7 void main(void) {
         } else {
             // Dispatch at the top level so the search does not add a nested
             // bank-call frame to the already stack-bounded rules validator.
-            asm lda.z ui_game;asm and #68;asm cmp #4;asm bne @computer_tick;
+            asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @computer_tick;
             asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @computer_tick;
             ui_search_step();asm jmp @computer_done;
             asm @computer_tick:;ui_computer();asm @computer_done:;
-            if (!(ui_game & 4)) { ui_pump(); }
+            // Patch/commit underneath the solid screen, but never overlap
+            // transfer buffers with an active search or response-cache slice.
+            asm lda.z ui_game;asm and #28;asm cmp #4;asm beq @pump_done;
+            ui_pump();asm @pump_done:;
             asm lda.z ui_game;asm and #68;asm cmp #4;asm bne @normal_board;
-            asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @normal_board;
             ui_thinking_prepare();vcs_ntsc_end_vblank();
             // Two 92-line visible quanta. Keep calls at main's stack depth;
             // gameplay's board stays untouched; only history aliases return.
             asm @thinking_quantum:;TIM64T := 109;
             asm @thinking_step:;
             asm lda INTIM;asm bmi @thinking_wait;asm cmp #40;asm bcc @thinking_wait;
-            asm lda.z ui_game;asm and #68;asm cmp #4;asm bne @thinking_wait;
+            asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @thinking_wait;
+            asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @human_cache;
             ui_search_step();asm jmp @thinking_step;
+            asm @human_cache:;ui_mobility();asm jmp @thinking_step;
             asm @thinking_wait:;vcs_ntsc_finish_deadline();asm sta WSYNC;
             asm dec.z requested_view;asm bne @thinking_quantum;
             asm jmp @board_done;

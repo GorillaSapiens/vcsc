@@ -162,7 +162,7 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
 my@raw=glob("$out/rawstream-*/capture.raw");@raw==1 or die'raw capture count';
 open my$f,'<:raw',$raw[0]or die$!;my($last,$frames);$frames=0;
 my($splash_level,$splash_steps,$splash_frames,$board_seen)=(0,0,0,0);my%background;
-my($solid_frames,$solid_changes,$solid_run,$solid_color,$solid_last)=(0,0,0,undef,0);
+my($solid_frames,$solid_changes,$solid_run,$solid_color,$solid_last,$solid_spans)=(0,0,0,undef,0,0);
 # Independently decode the supplied monochrome artwork, not generated strips.
 my$png_source=load("$repo/examples/06_games/chess/splash.png");my$compressed='';
 substr($png_source,16,13)eq pack('NNCCCCC',48,96,1,0,0,0,0)or die'splash geometry';
@@ -206,7 +206,7 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
       ++$solid_frames;
       if($solid_last==$frame-1){
        if($solid_color ne$color){$solid_run%60==0 or die"thinking color changed early at frame $frame";++$solid_changes;$solid_run=0;}
-      }else{$solid_run=0;}
+       }else{$solid_run=0;++$solid_spans;}
       ++$solid_run;$solid_color=$color;$solid_last=$frame;
      }
      my$greens=($pixels=~tr/\xd4//);
@@ -225,9 +225,15 @@ close$f;$frames>=1000 or die'bounded capture missing frames';
 $board_seen&&$splash_frames>100 or die'missing native splash progress coverage';
 if($ENV{TEST_GAME}){
  $background{0xf8}or die'normal beige not restored';
-   # The untouched White-bottom opening waits for human input: its mobility
-   # probe keeps the board visible and must not be mistaken for a computer turn.
-   if(!$ENV{TEST_END}&&($ENV{FLIPPED}||$ENV{TEST_UI}||$ENV{TEST_SPECIAL})){$solid_frames or die'missing solid thinking screen';}
+   # Both computer search and the human turn-entry availability cache use the
+   # same solid screen; all work must finish before normal control resumes.
+   if(!$ENV{TEST_END}){$solid_frames or die'missing solid thinking screen';}
+   if(!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_SPECIAL}){
+    $solid_spans==1 or die"thinking interrupted by an intermediate board ($solid_spans spans)";
+   }
+   if($ENV{TEST_UI}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){
+    $solid_spans==2 or die"expected initial cache plus one uninterrupted move/reply handoff ($solid_spans spans)";
+   }
    if($ENV{FLIPPED}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){$solid_changes or die'missing random thinking color changes';}
    print"Native thinking: $solid_frames solid frames, $solid_changes slow color changes, normal board restored: ok\n";
 }

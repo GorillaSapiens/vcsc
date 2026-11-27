@@ -1,4 +1,4 @@
-// CC0-1.0. Real-input witness: an unresolved check scan never owns the cursor.
+// CC0-1.0. Real-input witness: precomputed check mobility keeps the cursor live.
 #define VCSC_CHESS_ROM_BYTES 16384
 #include "machine.hpp"
 #include <map>
@@ -15,19 +15,21 @@ int main(int argc,char**argv){
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     const bool view=std::atoi(argv[3])!=0;m.console_switches=view?247:255;
-    mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;bool checking=false;
+    mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;bool checking=false,solid_frame=false;
     auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
         while(m.frames<target){
             Machine::check(++instructions<30000000,"bounded mobility frames");m.writes.clear();const auto before=cycles;
             cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(const auto&w:m.writes){
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
-                if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
+                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
+                 if(w.first==1&&!(w.second&2))solid_frame=(state("ui_game")&68)==4;
                 if(w.first==0){const bool next=w.second&2;if(next&&!m.sync){
                     if(checking){
-                        if(m.clock-last!=264*76)std::fprintf(stderr,"mobility frame%u period%llu flags%u candidate%u/%u valid%u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_game"),state("ui_selected"),state("ui_cursor"),state("ui_valid"));
-                        Machine::check(m.clock-last==264*76,"stable board frames during concurrent mobility/input");
-                        Machine::check(!(state("ui_game")&4),"human mobility never locks UI as computer search");
+                        const unsigned lines=solid_frame?266:264;
+                        if(m.clock-last!=lines*76)std::fprintf(stderr,"mobility frame%u period%llu flags%u candidate%u/%u valid%u\n",m.frames,static_cast<unsigned long long>(m.clock-last),state("ui_game"),state("ui_selected"),state("ui_cursor"),state("ui_valid"));
+                        Machine::check(m.clock-last==lines*76,"stable CPU board/thinking frames across cache invalidation");
+                        if(state("ui_game")&4)Machine::check(state("ui_selected")==255,"cache rebuild never selects a gameplay piece");
                     }
                     last=m.clock;++m.frames;
                 }m.sync=next;}
@@ -64,17 +66,19 @@ int main(int argc,char**argv){
         Machine::check(m.ram[banks[rank+(row>=4)]][base[row]+ink[col]]==unsigned(row<3?0x46:color?14:0),"check marker is red and body retains player color");
     }
     Machine::check(state("ui_dirty")==255,"initial cursor redraw finishes");frames(1);checking=true;m.protect_gameplay_board=true;
-    // Pin the independent probe to a known unresolved candidate; its next
-    // slice must not replace the user's cursor or consume joystick input.
-    state("ui_reset")|=32;m.ram[24][0x90]=0;m.ram[24][0x91]=uint8_t(view?0:rook);m.ram[24][0x92]=0;
-    state("ui_game")&=223;
+    Machine::check((state("ui_game")&36)==32,"whole-position cache completes before human control resumes");
+    for(unsigned from=0;from<64;++from){
+        bool legal=false;
+        if((b[from]&7)&&bool(b[from]&8)!=view)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view,15,255);
+        Machine::check(m.ram[24][from]==unsigned(legal?198:70),"complete cached mobility matches independent checked-position oracle");
+    }
     m.joystick=127;frames(2);m.joystick=255;
     if(state("ui_cursor")!=king)std::fprintf(stderr,"checked input cursor%u expected%u dirty%u game%u check%u reset%u selected%u valid%u\n",state("ui_cursor"),king,state("ui_dirty"),state("ui_game"),state("ui_check"),state("ui_reset"),state("ui_selected"),state("ui_valid"));
-    Machine::check(state("ui_cursor")==king,"cursor responds within two frames while checked and scan unresolved");
+    Machine::check(state("ui_cursor")==king,"cursor responds within two frames while checked");
     for(unsigned n=0;n<200&&(state("ui_dirty")!=255||state("ui_valid")!=0xc6);++n)frames(1);
-    Machine::check(state("ui_valid")==0xc6,"checked king can be selected after ordinary hover validation");
+    Machine::check(state("ui_valid")==0xc6,"checked king can be selected from cached hover availability");
     m.fire_button=0;frames(1);m.fire_button=255;frames(1);
-    Machine::check(state("ui_selected")==king,"Fire selects the checked king without waiting for whole-position mobility");
+    Machine::check(state("ui_selected")==king,"Fire selects the checked king without another whole-position scan");
     const unsigned illegal=view?11:52;
     Machine::check(!rules_legal(b,king,illegal,view),"staying on the checking file is independently illegal");
     for(unsigned n=0;n<200&&state("ui_dirty")!=255;++n)frames(1);
@@ -95,6 +99,7 @@ int main(int argc,char**argv){
     state("ui_reset")&=223;state("ui_pending")=0;
     for(unsigned n=0;n<1000&&(state("ui_check")>=128||state("ui_dirty")!=255||!(state("ui_game")&32));++n)frames(1);
     Machine::check(state("ui_check")==unsigned(king|64),"safe king is detected after the checking piece disappears");
+    Machine::check((state("ui_game")&36)==32&&m.ram[24][rook]==198,"ending check rebuilds formerly immobile rook availability before input");
     const unsigned normal_art[]={24,24,126,126,24,60,24,60,126};
     for(unsigned row=0;row<9;++row){
         unsigned bits=normal_art[row];if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;

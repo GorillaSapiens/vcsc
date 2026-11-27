@@ -31,8 +31,8 @@ bank0 void ui_computer(void) {
     if (ui_game & 16) {
         if (ui_dirty != 255) { return; }
         ui_dirty := ui_cursor;ui_cursor := ui_repeat;ui_dirty_next := ui_cursor;
-        ui_game &= 3;ui_selected := 255;ui_valid := 0;ui_hover := 255;
-        ui_pending := 0;ui_fire := 1;ui_repeat := 0;return;
+        ui_game := (ui_game & 3) | 4;ui_selected := 255;ui_valid := 0;ui_hover := 255;
+        ui_pending := 0;ui_fire := 1;return;
     }
     if (ui_game & 8) { return; }
     if (ui_game & 64) {
@@ -45,15 +45,17 @@ bank0 void ui_computer(void) {
         ui_search_begin();return;
     }
 }
-// Human status probing owns a cartridge-RAM rules context, not the live
-// selection/cursor or rendering buffers. Tail-dispatched to retain stack depth.
+// Human turn-entry probing owns a cartridge-RAM rules context, not the live
+// selection/cursor. Cache all sources before input; tail dispatch bounds stack.
 bank0 void ui_mobility(void) {
-    asm lda.z ui_game;asm and #32;asm bne.same @mobility_return;
-    asm lda.z ui_dirty;asm cmp #255;asm bne.same @mobility_return;
-    asm lda.z ui_pending;asm cmp #1;asm beq.same @mobility_return;
+    asm lda.z ui_game;asm and #36;asm cmp #32;asm beq.same @mobility_return;
     asm lda.z ui_ep;asm cmp #64;asm bcc.same @mobility_ready;asm cmp #255;asm beq.same @mobility_ready;
     asm @mobility_return:;asm rts;asm @mobility_ready:;
     asm bit.z ui_check;asm bpl.same @mobility_probe;asm jmp ui_status_scan;asm @mobility_probe:;
+    // Switch/difficulty interrupts share the search's parked-cursor handoff.
+    asm lda.z ui_game;asm and #4;asm bne @cache_parked;asm lda.z ui_cursor;asm sta.z ui_repeat;
+    asm lda #0;asm sta.z ui_flash;asm @cache_parked:;
+    ui_game |= 4;
     ui_mobility_swap();
     if (!(ui_reset & 32)) {
         ui_reset |= 32;ui_cursor := 0;ui_selected := 0;ui_valid := 0;
@@ -72,8 +74,8 @@ bank0 void ui_mobility(void) {
             asm lda.z ui_selected;asm lsr a;asm tax;asm lda board,x;asm bcc.same @source_low;
             asm lsr a;asm lsr a;asm lsr a;asm lsr a;
             asm @source_low:;asm tax;asm and #7;asm beq.same @skip_source;
-            asm lda.z flipped;asm eor #1;asm asl a;asm asl a;asm asl a;asm sta.z ui_piece;
-            asm txa;asm eor.z ui_piece;asm and #8;asm beq.same @source_owned;
+            asm lda.z flipped;asm asl a;asm asl a;asm asl a;asm sta.z ui_piece;
+            asm txa;asm eor.z ui_piece;asm and #8;asm bne.same @source_owned;
             asm @skip_source:;ui_cursor := 63;ui_valid := 0x46;
             asm jmp @source_ready;
             asm @source_owned:;ui_cursor := 255;asm jmp @mobility_done;
@@ -81,14 +83,18 @@ bank0 void ui_mobility(void) {
         } }
         if (ui_valid < 64) { ui_rules_step(); }
         if (ui_valid < 64) { asm jmp @mobility_done; }
-        if (ui_valid == 0xc6) {
-            ui_game |= 32;asm jmp @mobility_done;
-        }
-        ui_cursor++;ui_valid := 0;
-        if (ui_cursor == 64) { ui_cursor := 0;ui_selected++; }
-        if (ui_selected == 64) {
-            ui_no_moves();asm jmp @mobility_done;
-        }
+        asm lda.z ui_valid;asm cmp #198;asm bne @cache_advance;
+        asm lda.z ui_game;asm ora #32;asm sta.z ui_game;asm lda #63;asm sta.z ui_cursor;
+        asm @cache_advance:;asm inc.z ui_cursor;asm lda.z ui_cursor;asm cmp #64;asm bne @cache_target;
+        ui_mobility_swap();
+        // The source-complete command returns A=0 after restoring ROM bank 0.
+        asm sta.z ui_cursor;asm inc.z ui_selected;
+        asm @cache_target:;asm lda #0;asm sta.z ui_valid;
+        asm lda.z ui_selected;asm cmp #64;asm bne @cache_continue;
+        if (!(ui_game & 32)) { ui_no_moves(); }
+        // The parked-cursor alias becomes the input repeat clock again here.
+        ui_game &= 251;ui_repeat := 0;asm jmp @mobility_done;
+        asm @cache_continue:;
     }
     asm @mobility_done:;ui_mobility_swap();ui_reset &= 63;
     if (ui_game & 2) { ui_terminal_ready(); }

@@ -60,24 +60,35 @@ inline void ui_rules_commit(void) {
     if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) { ui_ep := ui_cursor; }
 }
 
-// Reuse the full king-safety validator, including special moves, without
-// selecting or moving the hovered piece. Each call stays within VBLANK.
+// Normal hover reads the complete turn-entry cache. Manual analysis fixtures
+// retain the sliced king-safety validator below, without selecting a piece.
 bank6 void ui_rules_hover(void) {
+    asm bit.z ui_game;asm bmi @hover_slow;asm lda.z ui_reset;asm and #2;asm bne @hover_slow;
+    // Post-move origin redraws must drain before the computer can start;
+    // they do not need availability for the side no longer on move.
+    asm lda.z ui_game;asm eor.z flipped;asm and #27;asm bne @hover_reject;
+    asm lda.z ui_game;asm and #36;asm cmp #32;asm beq @cache_ready;asm rts;
+    // Search is idle on a human turn; reuse its fixed-ROM byte reader.
+    asm @cache_ready:;asm lda #6;asm sta.z ai_ply;asm lda.z ui_cursor;asm asl a;asm sta.z ui_square;
+    ai_read_byte();asm sta.z ui_valid;asm rts;
+    asm @hover_slow:;
     if (ui_hover == 255) {
-        ui_square := ui_cursor;ui_read();
-        if (!(ui_piece & 7) || (((ui_piece & 8) != 0) == flipped)) { ui_valid := 0x46;return; }
+        asm lda.z ui_cursor;asm lsr a;asm tax;asm lda board,x;asm bcc @hover_low;
+        asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+        asm @hover_low:;asm tax;asm and #7;asm beq @hover_reject;
+        asm txa;asm ldx.z flipped;asm beq @hover_owner;asm eor #8;
+        asm @hover_owner:;asm and #8;asm bne @hover_owned;
+        asm @hover_reject:;asm lda #70;asm sta.z ui_valid;asm rts;
+        asm @hover_owned:;
         ui_hover := 0;
     }
-    while (1) {
-        if (INTIM < 28 || (INTIM & 128)) { return; }
-        ui_selected := ui_cursor;ui_cursor := ui_hover;
-        ui_rules_step();
-        ui_cursor := ui_selected;ui_selected := 255;
-        if (ui_valid < 64 || ui_valid == 0xc6) { return; }
-        ui_hover++;
-        if (ui_hover == 64) { return; }
-        ui_valid := 0;
-    }
+    asm @hover_next:;asm lda INTIM;asm bmi @hover_done;asm cmp #28;asm bcc @hover_done;
+    asm lda.z ui_cursor;asm sta.z ui_selected;asm lda.z ui_hover;asm sta.z ui_cursor;
+    ui_rules_step();
+    asm lda.z ui_selected;asm sta.z ui_cursor;asm lda #255;asm sta.z ui_selected;
+    asm lda.z ui_valid;asm cmp #64;asm bcc @hover_done;asm cmp #198;asm beq @hover_done;
+    asm inc.z ui_hover;asm lda.z ui_hover;asm cmp #64;asm beq @hover_done;
+    asm lda #0;asm sta.z ui_valid;asm jmp @hover_next;asm @hover_done:;
 }
 
 bank6 void ui_rules_fetch(void) {

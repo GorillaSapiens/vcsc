@@ -12,7 +12,9 @@ int main(int argc,char**argv){
     const bool bishop_only=argc==4&&std::string(argv[3])=="--bishop-only";
     const bool selection_only=argc==4&&std::string(argv[3])=="--selection-only";
     const bool audio_only=argc==4&&std::string(argv[3])=="--audio-only";
-    const bool focused=bishop_only||selection_only||audio_only;
+    const bool hover_cache_only=argc==4&&std::string(argv[3])=="--hover-cache-only";
+    const bool joystick_only=argc==4&&std::string(argv[3])=="--joystick-only";
+    const bool focused=bishop_only||selection_only||audio_only||hover_cache_only||joystick_only;
     if(argc==4&&!focused)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
     rom.read(reinterpret_cast<char*>(m.rom.data()),m.rom.size());Machine::check(rom.gcount()==16384,"ROM size");
@@ -21,12 +23,13 @@ int main(int argc,char**argv){
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,store_start=0,max_store=0,last_frame=0;unsigned boards=0,periods=0;
-    bool previous_board=false;std::vector<unsigned> tones,volumes,controls;unsigned volume=0,control=0;
-    unsigned bar_level=0,last_bar_level=0,bar_writes=16,bar_frames=0,bar_steps=0,pf_ink=0;
+    bool previous_board=false,solid_frame=false;std::vector<unsigned> tones,volumes,controls;unsigned volume=0,control=0;
+    unsigned bar_level=0,last_bar_level=0,bar_writes=16,bar_frames=0,bar_steps=0,pf_ink=0,rules_calls=0;
     auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
         while(m.frames<target){
             if(++instructions>=20000000){std::fprintf(stderr,"stalled pc=%04x bank=%u ram=%u frame=%u rank=%u phase=%u offset=%u\n",cpu.GetPC(),m.bank,m.ram_bank,m.frames,state("rank"),state("startup_phase"),state("offset"));Machine::check(false,"bounded frame work");}
-            const unsigned pc=cpu.GetPC()&8191;
+             const unsigned pc=cpu.GetPC()&8191;
+             if(!m.ram_on&&m.bank==6&&pc==sy.at("ui_rules_step"))++rules_calls;
              if(!m.ram_on&&m.bank==1&&pc==sy.at("ir_splash_progress")){
                  Machine::check(pf_ink==0x88,"opening progress blue matches ordinary blank ink");
                 Machine::check(bar_writes==16,"complete eight-line splash bar");
@@ -54,9 +57,12 @@ int main(int argc,char**argv){
                 if(w.first==0x17&&volume){tones.push_back(w.second);volumes.push_back(volume);controls.push_back(control);}
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
-                if(w.first==1)m.drawing=boards&&!(w.second&2)&&!state("refreshing");
+                if(w.first==1){
+                    if(!(w.second&2))solid_frame=(state("ui_game")&68)==4;
+                    m.drawing=boards&&!(w.second&2)&&!state("refreshing")&&!solid_frame;
+                }
                 if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
-                    const bool board=boards&&!state("refreshing");
+                    const bool board=boards&&!state("refreshing")&&!solid_frame;
                     if(board&&previous_board){
                         if(m.clock-last_frame!=264*76)std::fprintf(stderr,"frame %u period %llu dirty %u phase %u\n",m.frames,static_cast<unsigned long long>(m.clock-last_frame),state("ui_dirty"),state("startup_phase"));
                         Machine::check(m.clock-last_frame==264*76,"stable independent CPU board period");++periods;
@@ -139,6 +145,63 @@ int main(int argc,char**argv){
     frames(1000);
     Machine::check(bar_frames>100&&bar_steps==16&&last_bar_level==16&&bar_writes==16,"splash visibly fills all sixteen cells before gameplay");
     std::printf("Splash progress: %u displayed frames, all 16 cells in order, no backwards steps: ok\n",bar_frames);
+    if(joystick_only){
+        unsigned presses=0;
+        for(unsigned view=0;view<2;++view){
+            state("ui_game")=128;state("ui_reset")=2;m.console_switches=view?247:255;frames(40);settle();
+            state("ui_game")=uint8_t(view);state("ui_reset")=0;state("ui_check")=192;
+            for(unsigned n=0;n<1200&&(state("ui_game")&36)!=32;++n)frames(1);
+            Machine::check((state("ui_game")&36)==32,"joystick timing uses the normal cached human-turn input path");settle();
+            for(unsigned bit:{16u,32u,64u,128u})for(unsigned hold:{1u,4u,8u,12u,18u})for(unsigned phase:{0u,1u,3u,5u,7u}){
+                go(27);settle();frames(24);
+                state("ui_flash")=32;state("ui_dirty")=27;state("ui_valid")=70;state("startup_phase")=0;
+                frames(phase);const unsigned from=state("ui_cursor");
+                m.joystick=uint8_t(255^bit);frames(hold);m.joystick=255;frames(60);settle();
+                const int delta=(bit==16?-8:bit==32?8:bit==64?-1:1)*(view?-1:1);
+                if(state("ui_cursor")!=unsigned(int(from)+delta))std::fprintf(stderr,"joystick view%u bit%u hold%u phase%u from%u got%u expected%d\n",view,bit,hold,phase,from,state("ui_cursor"),int(from)+delta);
+                Machine::check(state("ui_cursor")==unsigned(int(from)+delta),"short joystick press moves exactly once across redraw phases");++presses;
+            }
+            go(27);settle();frames(24);unsigned previous=state("ui_cursor");std::vector<unsigned> steps;
+            m.joystick=127;
+            for(unsigned n=0;n<120;++n){frames(1);if(state("ui_cursor")!=previous){steps.push_back(m.frames);previous=state("ui_cursor");}}
+            m.joystick=255;frames(40);settle();
+            Machine::check(steps.size()>=3,"holding a direction still auto-repeats");
+            Machine::check(steps[1]-steps[0]>=20,"first repeat waits a full twenty frames after the initial step");
+            for(unsigned i=2;i<steps.size();++i)Machine::check(steps[i]-steps[i-1]>=8,"held repeats retain their eight-frame minimum across redraws");
+            const unsigned stopped=state("ui_cursor");frames(60);Machine::check(state("ui_cursor")==stopped,"release stops auto-repeat without phantom queued movement");
+        }
+        std::printf("Joystick CPU: %u short presses, both views, four directions, redraw phase sweep, initial/repeat delays and release: ok\n",presses);return 0;
+    }
+    if(hover_cache_only){
+        for(unsigned view=0;view<2;++view){
+            state("ui_game")=128;m.console_switches=view?247:255;frames(40);settle();
+            RulesBoard b{};b[4]=6;b[60]=14;
+            const unsigned queen=view?0:56;b[queen]=uint8_t(view?5:13);b[view?12:52]=uint8_t(view?10:2);
+            for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
+            state("ui_game")=uint8_t(view);state("ui_reset")=0;state("ui_check")=192;
+            state("ui_valid")=0;state("ui_hover")=255;state("ui_selected")=255;state("ui_cursor")=uint8_t(queen+1);
+            state("ui_pending")=0;state("ui_last")=state("ui_last_to")=state("ui_ep")=255;
+            state("ui_dirty")=state("ui_dirty_next")=255;state("ui_joy")=240;
+            state("flipped")=uint8_t(view);state("refreshing")=1;state("rank")=state("offset")=state("startup_phase")=0;
+            m.riot.at(sy.at("offset")-127)=0;
+            unsigned elapsed=0;do{frames(1);++elapsed;}while(elapsed<1200&&(state("refreshing")||(state("ui_game")&36)!=32));
+            Machine::check(elapsed<1200,"bounded complete human-turn mobility precomputation");settle();
+            for(unsigned from=0;from<64;++from){
+                bool legal=false;
+                if((b[from]&7)&&bool(b[from]&8)!=bool(view))for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view!=0,0,255,false);
+                Machine::check(m.ram[24][from]==unsigned(legal?198:70),"all 64 cached source colors match independent king-safe legality");
+            }
+            const unsigned before=rules_calls;
+            for(unsigned revisit=0;revisit<3;++revisit){
+                const unsigned start=m.frames;direction(view?128:64);
+                Machine::check(m.frames-start<=24&&state("ui_cursor")==queen&&state("ui_valid")==70,"checked immobile queen cursor/red highlight is bounded on first visit and revisits");
+                Machine::check(state("ui_selected")==255&&rules_calls==before,"hover uses cache without running the legal-move validator");
+                direction(view?64:128);
+            }
+            std::printf("Hover cache: view %u, 64 exact source colors, three responsive immobile-queen visits, zero hover rule calls: ok\n",view);
+        }
+        return 0;
+    }
     if(audio_only){
         auto clear_audio=[&](){tones.clear();controls.clear();volumes.clear();};
         auto buzz=[&](unsigned length){
@@ -165,7 +228,37 @@ int main(int argc,char**argv){
             Machine::check(state("ui_check")==unsigned(view?4:60),"independent rook position detects the human king in check");buzz(31);
             clear_audio();frames(120);Machine::check(tones.empty(),"check buzz plays once, not continuously while checked");
         }
-        std::puts("Audio CPU: both views, rejected ownership/immobility, held-Fire edge, 31-frame low check buzz and silence: ok");return 0;
+        // Execute the production audio worker once per simulated audio frame,
+        // holding every thinking/handoff phase longer than either whole cue.
+        Machine probe;probe.rom=m.rom;Machine::active=&probe;
+        mos6502 audio_cpu(Machine::rd,Machine::wr,Machine::tick);uint64_t audio_cycles=0;
+        auto audio_state=[&](const char*n)->uint8_t&{return probe.riot.at(sy.at(n)-128);};
+        unsigned audio_volume=0;std::vector<unsigned> deferred_tones;
+        auto audio_frame=[&](){
+            probe.bank=6;probe.ram_on=false;probe.riot[127]=0x17;probe.riot[126]=0xff;
+            audio_cpu.SetS(0xfd);audio_cpu.SetPC(uint16_t(sy.at("ui_audio")));
+            for(unsigned n=0;audio_cpu.GetPC()!=0x1800;++n){
+                Machine::check(n<200,"bounded production audio worker");probe.writes.clear();const auto before=audio_cycles;
+                audio_cpu.Run(1,audio_cycles,mos6502::INST_COUNT);probe.clock+=audio_cycles-before;
+                for(auto w:probe.writes){if(w.first==0x19)audio_volume=w.second;if(w.first==0x17)deferred_tones.push_back(w.second);}
+            }
+        };
+        for(unsigned view=0;view<2;++view)for(unsigned cue:{88u,127u}){
+            audio_state("ui_sound")=uint8_t(cue);audio_volume=4;deferred_tones.clear();
+            for(unsigned phase:{4u,12u,20u,36u,64u}){
+                audio_state("ui_game")=uint8_t(phase|view);
+                for(unsigned n=0;n<80;++n){audio_frame();
+                    Machine::check(audio_volume==0&&deferred_tones.empty()&&audio_state("ui_sound")==cue,"thinking stays silent and preserves the entire queued placement/check cue");}
+            }
+            audio_state("ui_game")=uint8_t(32|view);
+            const unsigned duration=cue==88?24:31;
+            for(unsigned n=0;n<duration;++n){audio_frame();Machine::check(audio_volume==4,"queued cue plays at full volume after response caching");}
+            Machine::check(deferred_tones.size()==duration&&audio_state("ui_sound")==0,"queued cue retains its full duration after thinking");
+            for(unsigned n=0;n<duration;++n)Machine::check(cue==88?deferred_tones[n]==8+n:(deferred_tones[n]==24||deferred_tones[n]==28),"deferred placement sweep and check buzz retain their distinct pitches");
+            audio_frame();Machine::check(audio_volume==0,"deferred cue ends in silence");
+        }
+        Machine::active=&m;
+        std::puts("Audio CPU: both views, rejected ownership/immobility, held-Fire edge, 31-frame low check buzz, silent thinking and full deferred cues: ok");return 0;
     }
     if(!focused){
     verify();go(51);tones.clear();fire();frames(32);Machine::check(state("ui_selected")==51,"real-input white selection");

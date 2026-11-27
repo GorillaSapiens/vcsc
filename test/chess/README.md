@@ -131,10 +131,20 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   legal move afterward. Direct evaluator fixtures put their position only in
   search RAM and leave a different gameplay position intact.
   `mobility_cpu.cpp` forces a checked human position in both viewpoints: cursor
-  movement must respond within two frames while the status scan is unresolved,
+  all cached source colors must match the independent rules oracle, then cursor
+  movement must respond within two frames after turn-entry precomputation,
   Fire must select the king, a destination that leaves it in check must remain
-  illegal, and the independent background scan must eventually finish. All
-  intervening board frames remain stable and gameplay RAM stays unchanged.
+  illegal, and invalidating the cache must trigger a bounded rebuild. All
+  intervening board/thinking frames remain stable and gameplay RAM stays unchanged.
+  `ui_cpu.cpp --hover-cache-only` also revisits an immobile queen three times in
+  both checked viewpoints, requires bounded highlight updates and verifies that
+  hover makes zero calls to the legal-move validator.
+  `ui_cpu.cpp --joystick-only` sweeps 200 short presses across all four directions,
+  both viewpoints and five redraw phases on the normal cached-input path. Every
+  press must move exactly one square; held input must retain the 20-frame initial
+  and eight-frame repeat minimums, and releasing it must stop further movement.
+  Native opening captures require a single uninterrupted thinking span across
+  the computer move and human-response cache, with the same 60-frame color clock.
   It also verifies the supplied check glyph's red marker/player-colored body
   and removal of the marker when check ends without moving the king. Terminal
   fixtures check the supplied mate/stalemate glyphs and split ink in both views.
@@ -184,6 +194,11 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 - All live glyph/color operands, neighboring-square colors, both flash phases,
   every same-rank source/destination file pair, both colors and both viewpoints.
 - Exact audio sweeps/click/buzz, buffered controls, clamping, moves and captures.
+  The audio-only CPU gate holds search, commit, handoff and response-cache phases
+  longer than a complete cue, requiring silence and an unchanged sound counter.
+  Only after readiness may the full 24-frame placement sweep or 31-frame check
+  buzz play, with its original pitches. Production gameplay also rejects audible
+  volume writes during thinking; terminal tunes retain their separate coverage.
 - Independent host rules model (`rules_oracle.hpp`), comparing 40,960 candidate
   moves against ROM execution, read-only validation, and bounded work slices.
 - Special-move real-input cases: both castles/colors, moved-and-returned kings

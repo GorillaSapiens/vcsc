@@ -233,7 +233,8 @@ bank4 void ui_search_step(void) {
             ui_square := ui_selected;ai_peek();
             if ((ui_piece & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) { ui_promotion := 5; }
             ui_dirty := ui_repeat;ui_dirty_next := 255;ui_repeat := ui_selected;
-            ui_game ^= 12;ui_pending := 1;ai_phase := 0;return;
+            // Retain the thinking bit through commit and human-response caching.
+            ui_game ^= 8;ui_pending := 1;ai_phase := 0;return;
         }
         // Negate child score before restoring the parent's register frame.
         asm sec;asm lda #0;asm sbc.z offset;asm sta.z ui_colors;

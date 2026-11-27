@@ -20,12 +20,13 @@ int main(int argc,char**argv){
      bool solid_frame=false;
      auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
         while(m.frames<target){
-            m.protect_gameplay_board=(state("ui_game")&4)!=0;
+             m.protect_gameplay_board=(state("ui_game")&28)==4;
             Machine::check(++instructions<30000000,"bounded computer work");
             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes){
                 if(w.first==0x15)audio_control=w.second;
-                if(w.first==0x19)audio_volume=w.second;
+                 if(w.first==0x19)audio_volume=w.second;
+                 if(w.first==0x19&&(state("ui_game")&4))Machine::check(w.second==0,"computer search, commit and response caching remain silent until ready");
                 if(w.first==0x17&&(state("ui_game")&2)){
                     const unsigned victory[]={29,23,19,14,19,14,11,7},wah[]={14,15,19,23,14,15,23,29};
                     const unsigned pos=state("ui_fire");const bool mate=state("ui_game")&64;
@@ -37,12 +38,12 @@ int main(int argc,char**argv){
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
                  if(w.first==1){
-                     if(!(w.second&2))solid_frame=!state("refreshing")&&(state("ui_game")&68)==4&&(state("ui_game")&1)!=state("flipped");
+                     if(!(w.second&2))solid_frame=!state("refreshing")&&(state("ui_game")&68)==4;
                      m.drawing=!(w.second&2)&&!state("refreshing")&&!solid_frame;
                  }
                   if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
                      Machine::check(!(state("ui_reset")&128),"search-board rules mode never leaks into frame/input handling");
-                    if((state("ui_game")&68)==4&&(state("ui_game")&1)!=state("flipped")){
+                    if((state("ui_game")&92)==4&&(state("ui_game")&1)!=state("flipped")){
                         for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==m.ram[18][at],"every thinking frame leaves the gameplay board at the exact root position");
                         Machine::check(state("ui_ep")==m.ram[18][33]&&state("ui_joy")==m.ram[18][32],"speculative history never leaks across a frame");
                         for(unsigned depth=1;depth<=state("ai_ply");++depth){
@@ -75,8 +76,18 @@ int main(int argc,char**argv){
         }
     };
     auto board=[&](){RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.riot[at/2]>>(4*(at&1)))&15);return b;};
+    auto cache=[&](){
+        Machine::check((state("ui_game")&36)==32,"human turn has a complete availability cache");
+        const auto b=board();
+        for(unsigned from=0;from<64;++from){bool legal=false;
+            if((b[from]&7)&&bool(b[from]&8)!=view)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view,state("ui_joy")&15,state("ui_ep"));
+            Machine::check(m.ram[24][from]==unsigned(legal?198:70),"turn-entry cache tracks actual committed position, castling rights and en-passant history");
+        }
+    };
     auto settled=[&](){return !state("refreshing")&&state("ui_dirty")==255&&!(state("ui_game")&28)&&(state("ui_ep")==255||state("ui_ep")<64)&&((state("ui_reset")&2)||(state("ui_game")&2)||(state("ui_game")&1)!=state("flipped")||(state("ui_game")&32));};
-    auto wait=[&](){for(unsigned n=0;n<50000&&!settled();++n)frames(1);Machine::check(settled(),"bounded computer search/commit/redraw");};
+    auto wait=[&](){for(unsigned n=0;n<50000&&!settled();++n)frames(1);
+        if(!settled())std::fprintf(stderr,"wait frame%u game%u reset%u dirty%u next%u cursor%u selected%u valid%u check%u cache%u/%u/%u pending%u phase%u\n",m.frames,state("ui_game"),state("ui_reset"),state("ui_dirty"),state("ui_dirty_next"),state("ui_cursor"),state("ui_selected"),state("ui_valid"),state("ui_check"),m.ram[24][0x90],m.ram[24][0x91],m.ram[24][0x92],state("ui_pending"),state("startup_phase"));
+        Machine::check(settled(),"bounded computer search/commit/redraw");};
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);wait();};
     NavigationOracle navigation;
     auto go=[&](unsigned to){
@@ -95,6 +106,7 @@ int main(int argc,char**argv){
     frames(1000);wait();Machine::check(!(state("ui_game")&128),"unmodified production turn mode");
     std::printf("Initial turn ready: view %u, frame %u\n",unsigned(view),m.frames);
     Machine::check((state("ui_game")&1)==unsigned(view),"White starts and computer White opens for Black player");
+    cache();
     if(view){
         RulesBoard opening{};const unsigned back[]={2,3,4,5,6,4,3,2};
         for(unsigned file=0;file<8;++file){opening[file]=uint8_t(back[file]);opening[8+file]=1;opening[48+file]=9;opening[56+file]=uint8_t(back[file]|8);}
@@ -129,6 +141,7 @@ int main(int argc,char**argv){
         for(unsigned n=0;n<50000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
         if(board()!=result)std::fprintf(stderr,"turn %u expected %u -> %u actual %u -> %u ply%u candidate%u/%u valid%u phase%u frames%u\n",turn,reply.first,reply.second,state("ui_last")&63,state("ui_last_to"),state("ai_ply"),state("ui_selected"),state("ui_cursor"),state("ui_valid"),state("startup_phase"),m.frames);
         Machine::check(saw_computer&&settled()&&board()==result,"alternating human/computer moves match independent legal oracle");
+        cache();
         Machine::check(state("ui_cursor")==reply.first,"cursor relocates to computer move's source square");
         const auto last=state("ui_last");
         Machine::check(state("ui_last_to")==reply.second,"destination accent remains while cursor is parked at origin");

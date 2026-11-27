@@ -30,6 +30,9 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   diagonals; once diagonal, inward/outward components likewise follow that ray.
   No piece requires diagonal joystick input; combined inputs use cardinal priority
   Up, Down, Left, Right.
+  A fresh direction press moves immediately. Holding it waits 20 video frames
+  (about a third of a second) before repeating, then allows at most one step per
+  eight frames. Redraw completion never shortens this delay; release stops repeat.
   Fire on an opponent's piece or a piece with no legal moves gives a rejection
   buzz without selecting it. Holding Fire does not repeat the sound.
   A newly detected check gives a longer low buzz (31 frames, about half a second).
@@ -84,16 +87,22 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   Thinking is sliced across stable frames. Higher levels can take extremely
   long at deeper levels. Reset, Select and viewpoint changes
   can cancel thinking. There is no fixed-duration thinking animation.
-- Computer thinking replaces the board with a solid background, choosing a
+- Thinking replaces the board with a solid background, choosing a
   random LFSR color on entry and every 60 frames (about once per second).
   Playfield, players, missiles and ball are disabled. Two timer-budgeted search
   quanta reclaim the visible interval while keeping stable 262-line native
   frames and responsive console switches. The board and its normal colors
-  return after thinking; human legal-move checks keep the board visible.
-  The human-turn status scan has its own cartridge-RAM context and never locks
-  cursor movement or piece selection, including while the human king is in
-  check. It yields to redraws and move commits; destinations still undergo the
-  normal full king-safety validation.
+  return after thinking. Before human control resumes, the turn-entry scan
+  caches whether each piece has any legal move, including king safety while
+  in check. Idle cursor movement reads that cache rather than searching again,
+  so even an immobile queen responds promptly on first entry and revisits.
+  Selected destinations still undergo the normal full king-safety validation.
+  Moves, Reset, viewpoint changes and difficulty changes invalidate the cache.
+  Computer move search, commit and human-response caching share one continuous
+  thinking screen, with no intermediate board frame or restart of its color clock.
+  The computer's placement sound waits until response caching finishes; if the
+  human king is in check, the queued check buzz takes its place. Thinking does
+  not consume any of the queued sound's duration.
 - Check, checkmate, and stalemate use distinct king artwork. Only the top three
   marker louvres are red; the lower six retain that king's normal player color.
   Ending check restores the ordinary king artwork, even if the king did not move.
@@ -208,11 +217,13 @@ later through the normal gameplay path. No extra RAM bank is required.
 Child copying and move-making use separate slices. Banked rules units require
 34 timer ticks remaining; move-making requires 56, covering the longer castle
 path without running it into the video deadline.
-During human turns, otherwise-unused bank 24 holds the suspended mobility
-candidate and rules buffers. Only idle UI transfer buffers are borrowed; live
-source, cursor and validation phase are restored before input. A 32-tick rules
-floor reserves the context-save and raster handoff work. Moving, selecting,
-redrawing or committing a move takes precedence over this background scan.
+At human turn entry, otherwise-unused bank 24 holds the suspended mobility
+candidate/rules buffers at $1080–$1092 and 64 availability colors at $1000–$103f.
+The scan stops after the first legal destination for each owned source, or
+proves that none exists. It fills the entire cache during the thinking screen
+before input resumes. Live source, cursor and validation phase are restored
+between slices; a 32-tick rules floor reserves the context-save/raster handoff.
+Search may reuse bank 24 on the next turn; every new human turn refills the cache.
 
 For an out-of-tree build from the repository root:
 

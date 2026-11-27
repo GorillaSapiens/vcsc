@@ -16,7 +16,7 @@ bank0 void ui_level_corner(void) {
     asm ldx #0;asm @corner_row:;asm lda ui_level_corner_art,y;asm sta ui_pixels,x;
     asm iny;asm inx;asm cpx #9;asm bcc @corner_row;
 }
-bank0 void ui_label_color(void) {
+bank2 void ui_label_color(void) {
     asm lda #212;asm ldx.z rank;asm cpx #16;asm bne @label_ink;
     asm ldx.z slot;asm cpx #8;asm bne @label_ink;asm lda #136;
     asm @label_ink:;asm sta.z kind;
@@ -41,7 +41,7 @@ bank4 void poll_level(void) {
     if (!(SWCHB & 1)) { ui_reset &= 239;return; }
     if ((ui_reset & 16) && !(ui_game & 24)) {
         if (!(ui_game & 4) && ui_pending == 1 && ui_selected != 255) { return; }
-        asm lda.z ui_reset;asm and #239;asm sta.z ui_reset;
+        asm lda.z ui_reset;asm and #207;asm sta.z ui_reset;
         asm inc.z ui_level;asm lda.z ui_level;asm cmp #7;asm bne @level_number;
         asm lda #0;asm sta.z ui_level;asm @level_number:;
         if (ui_game & 4) { ui_cursor := ui_repeat; }

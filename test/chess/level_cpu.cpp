@@ -15,7 +15,7 @@ int main(int argc,char**argv){
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     m.console_switches=std::atoi(argv[3])?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;
-    unsigned stores=0;bool checking=false;
+    unsigned stores=0;bool checking=false,solid_frame=false;
     auto frames=[&](unsigned n){unsigned target=m.frames+n,instructions=0;
         while(m.frames<target){
             Machine::check(++instructions<30000000,"bounded level frames");
@@ -28,11 +28,12 @@ int main(int argc,char**argv){
             m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(const auto&w:m.writes){
                 if(w.first==2)m.clock+=(76-m.clock%76)%76;
-                if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
+                 if(w.first>=0x294&&w.first<=0x297){const unsigned d[]={1,8,64,1024};m.timer=true;m.timer_start=m.clock;m.loaded=w.second;m.divisor=d[w.first-0x294];}
+                 if(w.first==1&&!(w.second&2))solid_frame=(state("ui_game")&68)==4;
                 if(w.first==0){const bool next=w.second&2;if(next&&!m.sync){
-                    // The instruction timer model adds two lines; native
-                    // captures independently require exactly 262 lines.
-                    if(checking)Machine::check(m.clock-last==264*76,"stable CPU level frames");
+                    // Native captures require 262 lines in both paths; this
+                    // instruction timer adds one extra line per visible quantum.
+                    if(checking)Machine::check(m.clock-last==(solid_frame?266:264)*76,"stable CPU level board/thinking frames");
                     last=m.clock;++m.frames;
                 }m.sync=next;}
             }

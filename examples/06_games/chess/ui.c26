@@ -64,6 +64,9 @@ bank3 void ui_initialize(void) {
 bank6 void ui_audio(void) {
     if (!ui_sound) { AUDV0 := 0;return; }
     if (ui_game & 2) { ui_end_music();return; }
+    // Commit may queue the placement sweep, or status may replace it with a
+    // check buzz. Keep the full cue pending until thinking/classification ends.
+    if (ui_game & 68) { AUDV0 := 0;return; }
     AUDC0 := 4;AUDV0 := 4;
     if (ui_sound & 32) {
         if (ui_sound & 64) { AUDC0 := 8;AUDF0 := 24 + (ui_sound & 4); }
@@ -134,7 +137,8 @@ bank3 void ui_sample_joy(void) {
     // borrowing rendering scratch that may still be live between frames.
     asm lda SWCHA;asm eor.z ui_joy;asm and #240;asm beq.same @same_joy;
     asm eor.z ui_joy;asm sta.z ui_joy;
-    if (ui_pending != 1 && (ui_joy & 240) != 240) { ui_pending := ui_joy & 240; }
+    asm and #240;asm cmp #240;asm beq.same @same_joy;
+    asm ldx.z ui_pending;asm cpx #1;asm beq.same @same_joy;asm sta.z ui_pending;
     asm @same_joy:;
 }
 bank3 void ui_tick(void) {
@@ -149,6 +153,8 @@ bank3 void ui_tick(void) {
     if (INPT4 & 128) { ui_fire := 0; }
     else { if (!ui_fire) { ui_fire := 1;ui_pending := 1; } }
     ui_sample_joy();
+    // Repeat time is elapsed video frames, not available redraw/input slots.
+    asm lda.z ui_repeat;asm beq @repeat_clock_ready;asm dec.z ui_repeat;asm @repeat_clock_ready:;
     if (ui_dirty != 255) {
         if (ui_valid >= 64 && startup_phase < 14) { ui_prepare_group(); }
         return;
@@ -179,11 +185,12 @@ bank3 void ui_tick(void) {
         return;
     }
     value := SWCHA;
-    if (ui_pending) { value := ui_pending;ui_pending := 0;ui_repeat := 0; }
+    if (ui_pending) { value := ui_pending;ui_pending := 0;asm lda #20;asm jmp @direction_ready; }
     else { if (ui_promotion && ui_valid == 0xc6 && !(value & 16)) { ui_repeat := 0;return; } }
     if ((value & 240) == 240) { ui_repeat := 0;return; }
-    if (ui_repeat) { ui_repeat--;return; }
-    ui_repeat := 10;ui_square := ui_cursor;
+    if (ui_repeat) { return; }
+    asm lda #8;
+    asm @direction_ready:;asm sta.z ui_repeat;ui_square := ui_cursor;
     if (!(value & 16) && ui_promotion && ui_valid == 0xc6) {
         if (ui_promotion == 5) { ui_promotion := 2; }
         else { if (ui_promotion == 2) { ui_promotion := 4; }
@@ -232,7 +239,8 @@ bank3 void ui_apply_move(void) {
     ui_dirty := ui_cursor;ui_selected := 255;
     asm lda.z ui_check;asm cmp #64;asm bcc.same @was_checked;asm lda #64;
     asm @was_checked:;asm ora #128;asm sta.z ui_check;
-    ui_flash := 32;ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
+    if (!(ui_game & 4)) { ui_flash := 32; }
+    ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
     asm lda.z ui_game;asm bmi.same @manual_move;
     asm lda.z ui_reset;asm and #2;asm bne.same @manual_move;
     asm lda.z ui_reset;asm and #223;asm sta.z ui_reset;
