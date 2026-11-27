@@ -30,6 +30,9 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   diagonals; once diagonal, inward/outward components likewise follow that ray.
   No piece requires diagonal joystick input; combined inputs use cardinal priority
   Up, Down, Left, Right.
+  Fire on an opponent's piece or a piece with no legal moves gives a rejection
+  buzz without selecting it. Holding Fire does not repeat the sound.
+  A newly detected check gives a longer low buzz (31 frames, about half a second).
   Unavailable directions (including off-board destinations) give a brief buzz
   without moving the selected piece. At the knight's origin, an off-board
   preferred jump tries the other landing square in that direction (Up UL→UR,

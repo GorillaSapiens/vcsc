@@ -11,7 +11,8 @@ int main(int argc,char**argv){
     if(argc!=3&&argc!=4)return 2;
     const bool bishop_only=argc==4&&std::string(argv[3])=="--bishop-only";
     const bool selection_only=argc==4&&std::string(argv[3])=="--selection-only";
-    const bool focused=bishop_only||selection_only;
+    const bool audio_only=argc==4&&std::string(argv[3])=="--audio-only";
+    const bool focused=bishop_only||selection_only||audio_only;
     if(argc==4&&!focused)return 2;
     Machine m;Machine::active=&m;std::ifstream rom(argv[1],std::ios::binary);
     rom.read(reinterpret_cast<char*>(m.rom.data()),m.rom.size());Machine::check(rom.gcount()==16384,"ROM size");
@@ -138,6 +139,34 @@ int main(int argc,char**argv){
     frames(1000);
     Machine::check(bar_frames>100&&bar_steps==16&&last_bar_level==16&&bar_writes==16,"splash visibly fills all sixteen cells before gameplay");
     std::printf("Splash progress: %u displayed frames, all 16 cells in order, no backwards steps: ok\n",bar_frames);
+    if(audio_only){
+        auto clear_audio=[&](){tones.clear();controls.clear();volumes.clear();};
+        auto buzz=[&](unsigned length){
+            Machine::check(tones.size()==length&&controls==std::vector<unsigned>(length,8)&&volumes==std::vector<unsigned>(length,4)&&volume==0,"low rejection/check buzz duration, waveform, volume and final silence");
+            for(auto pitch:tones)Machine::check(pitch==24||pitch==28,"low buzz divider");
+        };
+        for(unsigned view=0;view<2;++view){
+            state("ui_game")=128;m.console_switches=view?247:255;frames(40);
+            for(unsigned square:{view?56u:0u,view?0u:56u}){
+                go(square);frames(100);Machine::check(state("ui_valid")!=198,"opponent or immobile rook cannot be picked up");
+                clear_audio();m.fire_button=0;frames(80);m.fire_button=255;frames(20);
+                Machine::check(state("ui_selected")==255,"rejected pickup leaves selection empty");buzz(12);
+            }
+        }
+        for(unsigned view=0;view<2;++view){
+            state("ui_game")=128;m.console_switches=view?247:255;frames(40);settle();
+            for(unsigned i=0;i<32;++i)m.riot[i]=0;
+            auto piece=[&](unsigned square,unsigned kind){m.riot[square/2]|=uint8_t(kind<<(4*(square&1)));};
+            piece(4,6);piece(60,14);piece(view?12:52,view?10:2);
+            state("ui_game")=uint8_t(view);state("ui_reset")=0;state("ui_check")=192;
+            state("ui_valid")=0;state("ui_hover")=255;state("ui_selected")=255;
+            state("ui_dirty")=255;state("ui_dirty_next")=255;state("ui_ep")=255;
+            state("ui_pending")=0;state("ui_sound")=0;clear_audio();frames(600);
+            Machine::check(state("ui_check")==unsigned(view?4:60),"independent rook position detects the human king in check");buzz(31);
+            clear_audio();frames(120);Machine::check(tones.empty(),"check buzz plays once, not continuously while checked");
+        }
+        std::puts("Audio CPU: both views, rejected ownership/immobility, held-Fire edge, 31-frame low check buzz and silence: ok");return 0;
+    }
     if(!focused){
     verify();go(51);tones.clear();fire();frames(32);Machine::check(state("ui_selected")==51,"real-input white selection");
     Machine::check(tones.size()==24&&volume==0,"selection sweep duration");for(unsigned i=0;i<24;++i)Machine::check(tones[i]==24-i,"rising selection pitch");

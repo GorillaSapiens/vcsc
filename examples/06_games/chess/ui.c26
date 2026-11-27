@@ -60,6 +60,7 @@ bank3 void ui_initialize(void) {
 // AUDF is a divider: decreasing it raises the pitch. Bit 6 marks the
 // descending placement sweep; bit 7 marks the short movement blip.
 // Bit 5 selects feedback: alone = neutral cancel, with bit 6 = rejection.
+// Rejection lasts 12 frames ($6c); newly detected check uses 31 frames ($7f).
 bank6 void ui_audio(void) {
     if (!ui_sound) { AUDV0 := 0;return; }
     if (ui_game & 2) { ui_end_music();return; }
@@ -164,7 +165,7 @@ bank3 void ui_tick(void) {
             if (ui_selected == 255) {
                 if (ui_valid == 0xc6 && (ui_piece & 7) && ((!flipped && (ui_piece & 8)) || (flipped && !(ui_piece & 8)))) {
                     ui_selected := ui_cursor;ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 24;ui_valid := 0;ui_promotion := 0;
-                }
+                } else { ui_sound := 108; }
             } else {
                 if (ui_selected == ui_cursor) {
                     ui_selected := 255;ui_dirty := ui_cursor;ui_flash := 32;ui_valid := 0;ui_hover := 255;ui_sound := 38;ui_promotion := 0;

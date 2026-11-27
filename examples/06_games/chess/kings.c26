@@ -81,6 +81,8 @@ bank0 void ui_status_scan(void) {
     asm @suspend:;ui_mobility_swap();
     asm lda.z ui_reset;asm and #31;asm sta.z ui_reset;
     asm lda.z ui_check;asm cmp #64;asm bcs.same @done;
-    asm sta.z ui_dirty;asm lda #0;asm sta.z ui_valid;asm lda #255;asm sta.z ui_hover;
+    asm sta.z ui_dirty;asm lda #127;asm sta.z ui_sound;
+    // ui_mobility_swap leaves X=$ff after exchanging its two square bytes.
+    asm lda #0;asm sta.z ui_valid;asm stx.z ui_hover;
     asm @done:;
 }

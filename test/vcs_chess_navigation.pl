@@ -18,4 +18,5 @@ run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic',
  '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/ui-cpu");
 run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--bishop-only');
 run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--selection-only');
+run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--audio-only');
 print"vcs_chess_navigation ok\n";
