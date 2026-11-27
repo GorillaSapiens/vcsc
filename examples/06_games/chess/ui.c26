@@ -52,6 +52,7 @@ inline void ui_end_overscan(void) {
     vcs_ntsc_finish_deadline();asm lda #0;WSYNC := $A;
 }
 bank3 void ui_initialize(void) {
+    chess_ram_symbols();
     asm .def kind startup_scratch;
     asm .def source startup_scratch + 1;
     asm .def next_rank startup_scratch + 2;

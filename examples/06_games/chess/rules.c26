@@ -69,7 +69,7 @@ bank6 void ui_rules_hover(void) {
     asm lda.z ui_game;asm eor.z flipped;asm and #27;asm bne @hover_reject;
     asm lda.z ui_game;asm and #36;asm cmp #32;asm beq @cache_ready;asm rts;
     // Search is idle on a human turn; reuse its fixed-ROM byte reader.
-    asm @cache_ready:;asm lda #6;asm sta.z ai_ply;asm lda.z ui_cursor;asm asl a;asm sta.z ui_square;
+    asm @cache_ready:;asm lda #CHESS_SEARCH_LAST_PLY;asm sta.z ai_ply;asm lda.z ui_cursor;asm asl a;asm sta.z ui_square;
     ai_read_byte();asm sta.z ui_valid;asm rts;
     asm @hover_slow:;
     if (ui_hover == 255) {

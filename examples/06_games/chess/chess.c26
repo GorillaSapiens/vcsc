@@ -2,6 +2,7 @@
 // Interactive chess: independent-color nine-row louvres, castling and en passant.
 instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=8)
 include "frame.c26"
+include "ram_layout.c26"
 // Progress-bar playfield masks, indexed by completed initialization chunks.
 // Each X fills one cell; the final three entries hold the completed bar.
 bank1 const uint8_t splash_progress_1[19] := {

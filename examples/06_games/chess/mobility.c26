@@ -16,17 +16,17 @@ bank3 void ui_terminal_finish(void) {
 // $1280..$12bf holds one exact availability color per source square.
 // Search reuses the first 45 cache bytes; every new human turn refills them.
 bank7 void ui_mobility_swap(void) {
-    asm lda #11;asm sta $3e;
+    asm lda #CHESS_CACHE_BANK;asm sta CHESS_RAM_SELECT;
     // Cursor 64 is the source-complete command, never a playable square.
     asm ldx.z ui_cursor;asm cpx #64;asm bne @exchange;
-    asm ldx.z ui_selected;asm lda.z ui_valid;asm sta $1680,x;asm jmp @restore_rom;
+    asm ldx.z ui_selected;asm lda.z ui_valid;asm sta CHESS_CACHE_WRITE,x;asm jmp @restore_rom;
     asm @exchange:;asm ldx #15;asm bit.z ui_reset;asm bvs @save;
     // build.pl asserts that the sixteen rules-buffer bytes are contiguous.
-    asm @load:;asm lda $1300,x;asm sta.zx ui_colors,x;asm dex;asm bpl @load;asm jmp @squares_begin;
-    asm @save:;asm lda.zx ui_colors,x;asm sta $1700,x;asm dex;asm bpl @save;
+    asm @load:;asm lda CHESS_CONTEXT_READ,x;asm sta.zx ui_colors,x;asm dex;asm bpl @load;asm jmp @squares_begin;
+    asm @save:;asm lda.zx ui_colors,x;asm sta CHESS_CONTEXT_WRITE,x;asm dex;asm bpl @save;
     asm @squares_begin:;
-    asm ldx #1;asm @squares:;asm lda.zx ui_cursor,x;asm ldy $1310,x;
-    asm sta $1710,x;asm tya;asm sta.zx ui_cursor,x;asm dex;asm bpl @squares;
-    asm ldy.z ui_valid;asm lda $1312;asm sta.z ui_valid;asm sty $1712;
-    asm @restore_rom:;asm lda #0;asm sta $3f;
+    asm ldx #1;asm @squares:;asm lda.zx ui_cursor,x;asm ldy CHESS_CONTEXT_SQUARES_READ,x;
+    asm sta CHESS_CONTEXT_SQUARES_WRITE,x;asm tya;asm sta.zx ui_cursor,x;asm dex;asm bpl @squares;
+    asm ldy.z ui_valid;asm lda CHESS_CONTEXT_PHASE_READ;asm sta.z ui_valid;asm sty CHESS_CONTEXT_PHASE_WRITE;
+    asm @restore_rom:;asm lda #0;asm sta CHESS_ROM_SELECT;
 }

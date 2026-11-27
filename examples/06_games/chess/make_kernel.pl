@@ -2,7 +2,14 @@
 # This file is covered under CC0-1.0. See examples/LICENSE.txt.
 # CC0-1.0. Generate the accepted 76-cycle, nine-louvre independent-color kernel.
 use strict;use warnings;
+use FindBin;
 my($output)=@ARGV;@ARGV==1 or die"usage: $0 OUTPUT\n";
+open my$layout,'<',"$FindBin::Bin/ram_layout.c26" or die"RAM layout: $!";
+my$layout_text=do{local$/;<$layout>};close$layout;
+$layout_text=~/asm CHESS_RAM_WRITE = \$([0-9a-f]+);/i or die'RAM write-port base';
+my$write_base=hex$1;
+$layout_text=~/asm CHESS_RAM_READ = \$([0-9a-f]+);/i or die'RAM read-port base';
+my$read_base=hex$1;
  my(@code,@glyph,@color,@edge);my$c;
  my$emit=sub{push@code,@_};
  my$ld=sub{my($op,$v)=@_;$emit->($op,$v);$c+=2;};
@@ -53,12 +60,12 @@ my($output)=@ARGV;@ARGV==1 or die"usage: $0 OUTPUT\n";
  my@base=(1,118,235,352,469,0,117,234,351,
            473,590,707,824,0,117,234,351,468);
  my$bytes=sub{my@b=@_;my$t='';while(@b){$t.='asm .byte '.join(',',splice(@b,0,16)).";\n";}return$t;};
- my$data='';
+ my$data='enum chess_ram_window { CHESS_RAM_READ_HIGH := '.($read_base>>8)." };\n";
  $data.="bank2 void ir_templates(void) {\nasm ir_row:;asm .export ir_row;\n".$bytes->(@code).
          "asm ir_return:;asm .byte \$4c,<ir_next,>ir_next;\n}\n";
  $data.='bank7 const uint8_t ir_banks[18] := {'.join(',',@banks)."};\n";
  $data.='bank7 const uint8_t ir_lo[18] := {'.join(',',map{$_&255}@base)."};\n";
- $data.='bank7 const uint8_t ir_hi[18] := {'.join(',',map{0x14+($_>>8)}@base)."};\n";
+ $data.='bank7 const uint8_t ir_hi[18] := {'.join(',',map{($write_base+$_)>>8}@base)."};\n";
  $data.="bank7 const uint8_t ir_first[4] := {0,4,9,12};\n";
  $data.="bank7 const uint8_t ir_count[4] := {4,5,3,6};\n";
  $data.='bank5 const uint8_t ir_glyph[9] := {'.join(',',@glyph)."};\n";

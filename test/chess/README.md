@@ -87,6 +87,8 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   with a compile-time assertion that work storage never overlaps rendering code.
   The gameplay oracle additionally forbids search/cache writes into rendering
   code and validates every speculative tree edge against independent chess rules.
+  `test/vcs_chess_ram_symbols.pl` independently expands the canonical assembler
+  equates and requires byte-identical symbolic/literal production builds.
 
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT

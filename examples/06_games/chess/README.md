@@ -223,6 +223,13 @@ state reuses controller/render-build scratch.
 
 ### Cartridge RAM: fourteen 1 KiB banks
 
+`ram_layout.c26` is the canonical definition of mapper registers, RAM windows,
+search/cache banks and work-field addresses. Its assembler equates emit no
+bytes. Write-port aliases and context fields derive from the read-port bases;
+the kernel generator reads the same window bases for its encoded pointer bytes.
+`vcs_chess_ram_symbols.pl` checks that symbolic and independently expanded literal
+builds produce exactly the same ROM.
+
 Rendering heads share banks 0–3 in pairs; bank 4 holds the remaining head. Each
 pair contains a four-row head at offset 1 and a three-row head at offset 473.
 The shorter head moves one unchanged row into its tail. Tails occupy banks

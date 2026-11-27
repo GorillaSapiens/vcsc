@@ -1,8 +1,8 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Nine-row independent glyph/color raster.
 // All scratch is reused from the old renderer: no new persistent RIOT bytes.
-inline void select_rank(void) { asm ldx.z rank;asm lda ir_banks,x;asm sta $3e; }
-bank4 void select_rom(void) { asm lda #4;asm sta $3f; }
+inline void select_rank(void) { asm ldx.z rank;asm lda ir_banks,x;asm sta CHESS_RAM_SELECT; }
+bank4 void select_rom(void) { asm lda #4;asm sta CHESS_ROM_SELECT; }
 // Indexed writes into a 3E write port must NEVER cross a page: the 6502's
 // dummy read would write the open bus into the wrong-page RAM byte.
 inline void ir_poke(void) {
@@ -28,7 +28,9 @@ bank2 void ir_copy_read(void) {
     asm lda.z offset;asm cmp #112;asm bne @done;
     source := 5;
     if ((rank & 1) && !cell) {
-        ui_pixels[3] := 76;ui_pixels[4] := 0;ui_pixels[5] := 16;source := 6;
+        ui_pixels[3] := 76;
+        asm lda #<CHESS_RAM_READ;asm sta.z ui_pixels + 4;asm lda #>CHESS_RAM_READ;asm sta.z ui_pixels + 5;
+        source := 6;
     } else {
         asm lda.z rank;asm and #3;asm tax;
         asm lda.z cell;asm clc;asm adc #1;asm cmp ir_count,x;asm bne @done;
@@ -36,7 +38,7 @@ bank2 void ir_copy_read(void) {
         asm lda ir_return + 1;asm sta.z ui_pixels + 4;asm lda ir_return + 2;asm sta.z ui_pixels + 5;
         source := 6;
         if (!(rank & 1)) {
-            ui_pixels[3] := 133;ui_pixels[4] := 62;ui_pixels[5] := 76;
+            ui_pixels[3] := 133;asm lda #CHESS_RAM_SELECT;asm sta.z ui_pixels + 4;ui_pixels[5] := 76;
             asm lda ir_return + 1;asm sta.z ui_pixels + 6;asm lda ir_return + 2;asm sta.z ui_pixels + 7;
             source := 8;
         }
@@ -83,7 +85,7 @@ bank7 void ir_setup_write(void) {
     asm lda.z operand;asm sta.z write_port;asm lda.z operand + 1;asm sta.z write_port + 1;
     value := ui_colors[0];asm ldy ir_edge + 1;ir_poke();
     cell++;
-    asm lda #2;asm sta $3f;
+    asm lda #2;asm sta CHESS_ROM_SELECT;
 }
 bank7 void startup_work(void) {
     if (rank == 18 || INTIM < 35) { return; }
@@ -234,17 +236,17 @@ bank5 void ui_color_prepare(void) {
 }
 bank7 void ui_store(void) {
     ir_store();rank++;
-    asm lda #6;asm sta $3f;
+    asm lda #6;asm sta CHESS_ROM_SELECT;
 }
 inline void ir_store(void) {
     // ui_colors[4] selects one of the two row-address tables; [5] is the
     // first row in the tail. Both bytes are renderer-only scratch here.
     ui_colors[4] := 0;ui_colors[5] := 4;
     if (rank & 2) { ui_colors[4] := 9;ui_colors[5] := 3; }
-    asm ldx.z rank;asm lda ir_banks,x;asm sta.z ui_colors;asm sta $3e;
+    asm ldx.z rank;asm lda ir_banks,x;asm sta.z ui_colors;asm sta CHESS_RAM_SELECT;
     asm inx;asm lda ir_banks,x;asm sta.z ui_colors + 1;asm ldx #0;
     asm @ir_store_row:;asm cpx.z ui_colors + 5;asm bne.same @ir_store_bank_ready;
-    asm lda.z ui_colors + 1;asm sta $3e;
+    asm lda.z ui_colors + 1;asm sta CHESS_RAM_SELECT;
     asm @ir_store_bank_ready:;
     // Keep Y zero: a page-crossing store's dummy read is itself a write on 3E.
     asm txa;asm clc;asm adc.z ui_colors + 4;asm tay;
@@ -322,7 +324,7 @@ bank4 void prepare_board(void) {
 // Reuse that byte for normal board BK, never suspended search/rules scratch.
 bank7 void draw_board(void) {
     asm .callstackextra 2;
-        asm lda #0;asm sta $3e;
+        asm lda #0;asm sta CHESS_RAM_SELECT;
     asm ldx #0;asm ldy #14;asm lda #0;asm sta WSYNC;
     asm ldx #10;asm @entry_delay:;asm dex;asm bne.same @entry_delay;
     asm nop;asm nop;asm lda #195;asm sta.z PF2;asm bit.z $40;
@@ -345,7 +347,7 @@ bank7 void draw_board(void) {
     asm ir_next:;asm .export ir_next;
     asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;asm ldy.z rank;asm lda ir_draw_edge,y;asm sta.z value;
     asm iny;asm sty.z rank;asm cpy #9;asm bcs @ir_finish_rank;
-    asm lda ir_draw_banks,y;asm sta $3e;
+    asm lda ir_draw_banks,y;asm sta CHESS_RAM_SELECT;
     asm ldx ir_draw_pf1,y;asm lda ir_draw_ball,y;asm sta.z next_rank;
     asm lda ir_draw_pf2,y;asm ldy.z next_rank;
     asm nop;
@@ -359,7 +361,7 @@ asm ir_done:;asm .export ir_done;
 }
 bank7 const uint8_t ir_draw_banks[9] := {0,0,1,1,2,2,3,3,4};
 bank7 const uint8_t ir_entry_lo[9] := {1,217,1,217,1,217,1,217,1};
-bank7 const uint8_t ir_entry_hi[9] := {16,17,16,17,16,17,16,17,16};
+bank7 const uint8_t ir_entry_hi[9] := {CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH};
 bank7 const uint8_t ir_draw_pf1[9] := {3,60,3,60,3,60,3,60,0};
 bank7 const uint8_t ir_draw_pf2[9] := {195,60,195,60,195,60,195,60,0};
 bank7 const uint8_t ir_draw_ball[9] := {2,0,2,0,2,0,2,0,0};
