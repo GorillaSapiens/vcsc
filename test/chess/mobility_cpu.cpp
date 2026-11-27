@@ -1,6 +1,7 @@
 // CC0-1.0. Real-input witness: precomputed check mobility keeps the cursor live.
 #define VCSC_CHESS_ROM_BYTES 16384
 #include "machine.hpp"
+#include "ram_layout.hpp"
 #include <map>
 #include <regex>
 #include <string>
@@ -55,22 +56,21 @@ int main(int argc,char**argv){
     Machine::check(!state("refreshing"),"fixture rebuild finishes");
     for(unsigned n=0;n<500&&(state("ui_dirty")!=255||state("ui_check")>=128);++n)frames(1);
     Machine::check(state("ui_check")==king,"physical status probe identifies the checked human king");
-    const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
-    const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={9,70,17,5,25,85,38,93},ink[]={13,74,3,58,29,91,36,103};
+    const unsigned glyph[]={9,70,17,5,25,85,38,93},ink[]={13,74,3,58,29,91,36,103};
     const unsigned check_art[]={2,20,8,24,126,24,24,24,126};
     const unsigned screen=view?63-king:king,col=screen%8,rank=screen/8*2;
     for(unsigned row=0;row<9;++row){
         unsigned bits=check_art[row];if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
-        Machine::check(m.ram[banks[rank+(row>=4)]][base[row]+glyph[col]]==(bits&255),"checked king uses supplied marker and body glyph");
-        if(m.ram[banks[rank+(row>=4)]][base[row]+ink[col]]!=unsigned(row<3?0x46:color?14:0))std::fprintf(stderr,"king ink row%u actual%u expected%u\n",row,m.ram[banks[rank+(row>=4)]][base[row]+ink[col]],unsigned(row<3?0x46:color?14:0));
-        Machine::check(m.ram[banks[rank+(row>=4)]][base[row]+ink[col]]==unsigned(row<3?0x46:color?14:0),"check marker is red and body retains player color");
+        Machine::check(m.ram[render_bank(rank,row)][render_offset(rank,row)+glyph[col]]==(bits&255),"checked king uses supplied marker and body glyph");
+        if(m.ram[render_bank(rank,row)][render_offset(rank,row)+ink[col]]!=unsigned(row<3?0x46:color?14:0))std::fprintf(stderr,"king ink row%u actual%u expected%u\n",row,m.ram[render_bank(rank,row)][render_offset(rank,row)+ink[col]],unsigned(row<3?0x46:color?14:0));
+        Machine::check(m.ram[render_bank(rank,row)][render_offset(rank,row)+ink[col]]==unsigned(row<3?0x46:color?14:0),"check marker is red and body retains player color");
     }
     Machine::check(state("ui_dirty")==255,"initial cursor redraw finishes");frames(1);checking=true;m.protect_gameplay_board=true;
     Machine::check((state("ui_game")&36)==32,"whole-position cache completes before human control resumes");
     for(unsigned from=0;from<64;++from){
         bool legal=false;
         if((b[from]&7)&&bool(b[from]&8)!=view)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view,15,255);
-        Machine::check(m.ram[24][from]==unsigned(legal?198:70),"complete cached mobility matches independent checked-position oracle");
+        Machine::check(m.ram[11][0x280+from]==unsigned(legal?198:70),"complete cached mobility matches independent checked-position oracle");
     }
     m.joystick=127;frames(2);m.joystick=255;
     if(state("ui_cursor")!=king)std::fprintf(stderr,"checked input cursor%u expected%u dirty%u game%u check%u reset%u selected%u valid%u\n",state("ui_cursor"),king,state("ui_dirty"),state("ui_game"),state("ui_check"),state("ui_reset"),state("ui_selected"),state("ui_valid"));
@@ -88,7 +88,7 @@ int main(int argc,char**argv){
     m.fire_button=0;frames(1);m.fire_button=255;frames(1);
     Machine::check(state("ui_selected")==king,"illegal checked move is rejected without losing selection");
     for(unsigned n=0;n<5000&&!(state("ui_game")&34);++n)frames(1);
-    if((state("ui_game")&34)!=32)std::fprintf(stderr,"mobility stalled flags%u reset%u dirty%u pending%u candidate%u/%u valid%u\n",state("ui_game"),state("ui_reset"),state("ui_dirty"),state("ui_pending"),m.ram[24][0x91],m.ram[24][0x90],m.ram[24][0x92]);
+    if((state("ui_game")&34)!=32)std::fprintf(stderr,"mobility stalled flags%u reset%u dirty%u pending%u candidate%u/%u valid%u\n",state("ui_game"),state("ui_reset"),state("ui_dirty"),state("ui_pending"),m.ram[11][0x311],m.ram[11][0x310],m.ram[11][0x312]);
     Machine::check((state("ui_game")&34)==32,"background scan eventually proves a legal escape without reporting mate");
     for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==unsigned(b[2*i]|(b[2*i+1]<<4)),"input and status scan never mutate gameplay position");
     // A non-king block/capture can end check while the king stays put. Replay
@@ -99,12 +99,12 @@ int main(int argc,char**argv){
     state("ui_reset")&=223;state("ui_pending")=0;
     for(unsigned n=0;n<1000&&(state("ui_check")>=128||state("ui_dirty")!=255||!(state("ui_game")&32));++n)frames(1);
     Machine::check(state("ui_check")==unsigned(king|64),"safe king is detected after the checking piece disappears");
-    Machine::check((state("ui_game")&36)==32&&m.ram[24][rook]==198,"ending check rebuilds formerly immobile rook availability before input");
+    Machine::check((state("ui_game")&36)==32&&m.ram[11][0x280+rook]==198,"ending check rebuilds formerly immobile rook availability before input");
     const unsigned normal_art[]={24,24,126,126,24,60,24,60,126};
     for(unsigned row=0;row<9;++row){
         unsigned bits=normal_art[row];if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
-        Machine::check(m.ram[banks[rank+(row>=4)]][base[row]+glyph[col]]==(bits&255),"ending check restores the unmoved king's normal artwork");
-        Machine::check(m.ram[banks[rank+(row>=4)]][base[row]+ink[col]]==unsigned(color?14:0),"ending check removes the red marker ink");
+        Machine::check(m.ram[render_bank(rank,row)][render_offset(rank,row)+glyph[col]]==(bits&255),"ending check restores the unmoved king's normal artwork");
+        Machine::check(m.ram[render_bank(rank,row)][render_offset(rank,row)+ink[col]]==unsigned(color?14:0),"ending check removes the red marker ink");
     }
     std::printf("Mobility CPU: view %u, checked cursor and selection remain live, illegal escape rejected, status completes, stable frames: ok\n",unsigned(view));
 }

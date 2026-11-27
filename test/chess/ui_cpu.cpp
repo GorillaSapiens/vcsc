@@ -2,6 +2,7 @@
 #define VCSC_CHESS_MACHINE_ONLY
 #define VCSC_CHESS_ROM_BYTES 16384
 #include "machine.hpp"
+#include "ram_layout.hpp"
 #include <map>
 #include <regex>
 #include <string>
@@ -84,8 +85,6 @@ int main(int argc,char**argv){
         while(state("ui_cursor")/8!=square/8)direction(state("ui_cursor")/8>square/8?(state("flipped")?32:16):(state("flipped")?16:32));
         while(state("ui_cursor")%8!=square%8)direction(state("ui_cursor")%8>square%8?(state("flipped")?128:64):(state("flipped")?64:128));
     };
-    const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
-    const unsigned base[]={1,118,235,352,469,0,117,234,351};
     // Independent operand locations for the rescheduled 117-byte pair.
     const unsigned glyph[]={9,70,17,5,25,85,38,93};
     const unsigned color[]={13,74,3,58,29,91,36,103};
@@ -126,10 +125,10 @@ int main(int argc,char**argv){
                 else if(!hidden&&square==cursor)kind=7;
                 unsigned bits=art[kind][row];
                 if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
-                const unsigned bank=banks[rank+(row>=4)],offset=base[row]+glyph[col];
+                const unsigned bank=render_bank(rank,row),offset=render_offset(rank,row)+glyph[col];
                 if(m.ram[bank][offset]!=(bits&255))std::fprintf(stderr,"glyph square%u row%u actual%02x expected%02x cursor%u hidden%u frame%u\n",square,row,m.ram[bank][offset],bits&255,state("ui_cursor"),hidden,m.frames);
                 Machine::check(m.ram[bank][offset]==(bits&255),"full nine-row live artwork without source stipple");
-                const unsigned at=base[row]+color[col];
+                const unsigned at=render_offset(rank,row)+color[col];
                 if(m.ram[bank][at]!=row_tint)std::fprintf(stderr,"color square%u row%u actual%02x expected%02x frame%u\n",square,row,m.ram[bank][at],row_tint,m.frames);
                 Machine::check(m.ram[bank][at]==row_tint,"whole-glyph blink ink without selected stripes and unchanged neighbors");++checks;
             }
@@ -189,7 +188,7 @@ int main(int argc,char**argv){
             for(unsigned from=0;from<64;++from){
                 bool legal=false;
                 if((b[from]&7)&&bool(b[from]&8)!=bool(view))for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view!=0,0,255,false);
-                Machine::check(m.ram[24][from]==unsigned(legal?198:70),"all 64 cached source colors match independent king-safe legality");
+                Machine::check(m.ram[11][0x280+from]==unsigned(legal?198:70),"all 64 cached source colors match independent king-safe legality");
             }
             const unsigned before=rules_calls;
             for(unsigned revisit=0;revisit<3;++revisit){

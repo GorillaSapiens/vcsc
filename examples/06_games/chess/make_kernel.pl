@@ -42,24 +42,25 @@ my($output)=@ARGV;@ARGV==1 or die"usage: $0 OUTPUT\n";
   $st->(0x85,13,0);$c==65 or die'odd reflected PF0 deadline';
   $st->(0x86,7,0);$c==68 or die'file h color deadline';
   $emit->(0xea);$c+=2;$st->(0x85,17,0);
- my$end=@code;$emit->(0x24,0x40);$c+=3;$c==76 or die'independent odd line';
+ my$end=@code;$end==115 or die'row endpoint patch offset';
+ $emit->(0x24,0x40);$c+=3;$c==76 or die'independent odd line';
  my$stride=@code;$stride==117 or die"independent stride $stride";
- my@even=(0);for(0..3){push@even,@code;} # entry at $1001
- splice@even,1+3*$stride+$end,2,0x85,0x3e; # same 3-cycle budget; switch inline
- push@even,0x4c,'<ir_next','>ir_next';
- my@odd;for(0..3){push@odd,@code;}
- splice@odd,3*$stride+$end,2,0x4c,'<ir_next','>ir_next';
- @odd==469 or die'independent rotated boundary';
- push@odd,@code;splice@odd,469+$end,2,0x4c,0,0x10;
- @even==472&&@odd==587 or die'independent templates';
- my@banks=(16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15);
- my@base=(1,118,235,352,469,0,117,234,351);
+ # A shared row is copied at startup. Paired heads occupy bytes 0..471 and
+ # 472..826. Their tails rotate at 469 and 824 respectively: the shorter
+ # second head moves one unchanged row into its tail, keeping the inline
+ # STA $3e / JMP boundary at the same CPU address on both sides.
+ my@banks=map{(int($_/2),5+$_)}0..8;
+ my@base=(1,118,235,352,469,0,117,234,351,
+           473,590,707,824,0,117,234,351,468);
  my$bytes=sub{my@b=@_;my$t='';while(@b){$t.='asm .byte '.join(',',splice(@b,0,16)).";\n";}return$t;};
  my$data='';
- $data.="bank2 void ir_templates(void) {\nasm ir_even:;asm .export ir_even;\n".$bytes->(@even)."asm ir_odd:;asm .export ir_odd;\n".$bytes->(@odd)."}\n";
+ $data.="bank2 void ir_templates(void) {\nasm ir_row:;asm .export ir_row;\n".$bytes->(@code).
+         "asm ir_return:;asm .byte \$4c,<ir_next,>ir_next;\n}\n";
  $data.='bank7 const uint8_t ir_banks[18] := {'.join(',',@banks)."};\n";
- $data.='bank7 const uint8_t ir_lo[9] := {'.join(',',map{$_&255}@base)."};\n";
- $data.='bank7 const uint8_t ir_hi[9] := {'.join(',',map{0x14+($_>>8)}@base)."};\n";
+ $data.='bank7 const uint8_t ir_lo[18] := {'.join(',',map{$_&255}@base)."};\n";
+ $data.='bank7 const uint8_t ir_hi[18] := {'.join(',',map{0x14+($_>>8)}@base)."};\n";
+ $data.="bank7 const uint8_t ir_first[4] := {0,4,9,12};\n";
+ $data.="bank7 const uint8_t ir_count[4] := {4,5,3,6};\n";
  $data.='bank5 const uint8_t ir_glyph[9] := {'.join(',',@glyph)."};\n";
  $data.='bank5 const uint8_t ir_color[9] := {'.join(',',map{defined$_?$_:0}@color)."};\n";
  $data.='bank7 const uint8_t ir_edge[2] := {'.join(',',@edge)."};\n";

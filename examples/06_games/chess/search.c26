@@ -1,10 +1,10 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Non-recursive, sliced alpha-beta negamax. Levels 1..6 are genuine ply limits;
 // Level 0 tries random candidates first, with exhaustive reservoir fallback.
-// Each depth owns one cartridge RAM bank (18..24), including board/history
-// and its suspended frame.
+// Each depth owns 45 bytes at offset $280 in rendering banks 5..11,
+// including board/history and its suspended frame. Slots occupy raster gaps.
 // Gameplay's RIOT board is never used as speculative storage. Search reads
-// and writes its own node banks directly; only two history aliases are restored.
+// and writes its own slots directly; only two history aliases are restored.
 uint8_t ai_ply;
 alias ai_phase startup_phase
 alias ai_score offset
@@ -17,45 +17,45 @@ alias ai_beta write_port
 // 5 return/commit, 6 random reservoir, 7 child bounds, 8 make copied child,
 // 9 level-zero early random probes.
 // Rules buffers stay live across slices.
-inline void ai_map_node(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm sta $3e; }
-bank7 void ai_history_load(void) { asm lda.z ai_ply;asm clc;asm adc #18;asm jmp ai_history_read; }
-bank7 void ai_history_restore(void) { asm lda #18;asm jmp ai_history_read; }
+inline void ai_map_node(void) { asm lda.z ai_ply;asm clc;asm adc #5;asm sta $3e; }
+bank7 void ai_history_load(void) { asm lda.z ai_ply;asm clc;asm adc #5;asm jmp ai_history_read; }
+bank7 void ai_history_restore(void) { asm lda #5;asm jmp ai_history_read; }
 bank7 void ai_history_read(void) {
-    asm sta $3e;asm lda $1020;asm sta.z ui_joy;asm lda $1021;asm sta.z ui_ep;
+    asm sta $3e;asm lda $12a0;asm sta.z ui_joy;asm lda $12a1;asm sta.z ui_ep;
     asm ai_rom4:;asm .export ai_rom4;
     asm lda #4;asm sta $3f;
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {
-    asm lda #18;asm sta $3e;asm ldx #31;
-    asm @save:;asm lda.zx board,x;asm sta $1400,x;
+    asm lda #5;asm sta $3e;asm ldx #31;
+    asm @save:;asm lda.zx board,x;asm sta $1680,x;
     asm dex;asm bpl.same @save;
-    asm lda.z ui_joy;asm sta $1420;asm lda.z ui_ep;asm sta $1421;
+    asm lda.z ui_joy;asm sta $16a0;asm lda.z ui_ep;asm sta $16a1;
     asm jmp ai_rom4;
 }
 // A child gets its own board before making the speculative move. Registers
 // transfer each byte directly between RAM banks, never through gameplay RAM.
 bank7 void ai_child_begin(void) {
-    asm lda.z ai_ply;asm clc;asm adc #18;asm sta.z kind;
+    asm lda.z ai_ply;asm clc;asm adc #5;asm sta.z kind;
     asm adc #1;asm sta.z value;asm inc.z ai_ply;asm ldx #33;
-    asm @child_copy:;asm lda.z kind;asm sta $3e;asm lda $1000,x;asm tay;
-    asm lda.z value;asm sta $3e;asm tya;asm sta $1400,x;asm dex;asm bpl.same @child_copy;
+    asm @child_copy:;asm lda.z kind;asm sta $3e;asm lda $1280,x;asm tay;
+    asm lda.z value;asm sta $3e;asm tya;asm sta $1680,x;asm dex;asm bpl.same @child_copy;
     asm jmp ai_rom4;
 }
 bank7 void ai_history_save(void) {
-    ai_map_node();asm lda.z ui_joy;asm sta $1420;asm lda.z ui_ep;asm sta $1421;
+    ai_map_node();asm lda.z ui_joy;asm sta $16a0;asm lda.z ui_ep;asm sta $16a1;
     asm jmp ai_history_restore;
 }
 bank7 void ai_context_save(void) {
     ai_map_node();
     asm ldy #10;asm @save_frame:;asm ldx ai_context_fields,y;
-    asm lda.zx $00,x;asm sta $1422,y;asm dey;asm bpl.same @save_frame;
+    asm lda.zx $00,x;asm sta $16a2,y;asm dey;asm bpl.same @save_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_load(void) {
     ai_map_node();
     asm ldy #10;asm @load_frame:;asm ldx ai_context_fields,y;
-    asm lda $1022,y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
+    asm lda $12a2,y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_fields(void) {
@@ -121,18 +121,18 @@ bank5 void ai_get(void) { asm ldy #5;ai_read_piece(); }
 bank4 void ai_peek(void) { asm ldy #4;ai_read_piece(); }
 bank7 void ai_read_piece(void) {
     ai_map_node();
-    asm lda.z ui_square;asm lsr a;asm tax;asm lda $1000,x;asm bcc.same @low;
+    asm lda.z ui_square;asm lsr a;asm tax;asm lda $1280,x;asm bcc.same @low;
     asm lsr a;asm lsr a;asm lsr a;asm lsr a;
     asm @low:;asm and #15;asm sta.z ui_piece;
     asm sty $3f;
 }
 bank7 void ai_read_byte(void) {
     ai_map_node();asm lda.z ui_square;asm lsr a;asm tax;
-    asm lda $1000,x;asm ldy #5;asm sty $3f;
+    asm lda $1280,x;asm ldy #5;asm sty $3f;
 }
 bank7 void ai_write_byte(void) {
     ai_map_node();asm lda.z ui_square;asm lsr a;asm tax;
-    asm lda.z value;asm sta $1400,x;asm lda #5;asm sta $3f;
+    asm lda.z value;asm sta $1680,x;asm lda #5;asm sta $3f;
 }
 bank5 void ai_put(void) {
     ai_read_byte();asm sta.z value;

@@ -1,6 +1,7 @@
 // Production-ROM regression: carry a piece, change viewpoint, do not commit.
 #define VCSC_CHESS_ROM_BYTES 16384
 #include "machine.hpp"
+#include "ram_layout.hpp"
 #include <map>
 #include <regex>
 #include <string>
@@ -39,12 +40,11 @@ int main(int argc,char**argv){
     for(unsigned n=0;n<40;++n){frames(1);if(state("flipped")==1&&!state("refreshing")&&state("rank")==18)break;}
     Machine::check(state("flipped")==1&&!state("refreshing"),"view flip completes");
     Machine::check(std::equal(original.begin(),original.end(),m.riot.begin()),"flip preserves all pieces in logical board");
-    const unsigned banks[]={16,1,17,3,0,5,2,7,4,9,6,11,8,13,10,14,12,15};
-    const unsigned base[]={1,118,235,352,469,0,117,234,351},glyph[]={9,70,17,5,25,85,38,93};
+    const unsigned glyph[]={9,70,17,5,25,85,38,93};
     const unsigned pawn[]={0,0,0,24,60,60,24,60,126};
     const unsigned screen=63-52,col=screen%8,rank=screen/8*2;
     for(unsigned row=0;row<9;++row){unsigned bits=pawn[row];if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
-        const auto actual=m.ram[banks[rank+(row>=4)]][base[row]+glyph[col]];
+        const auto actual=m.ram[render_bank(rank,row)][render_offset(rank,row)+glyph[col]];
         if(actual!=(bits&255))std::fprintf(stderr,"source row %u: actual %u expected %u, selected %u game %u glyph %u phase %u\n",row,actual,bits&255,state("ui_selected"),state("ui_game"),state("ui_glyph"),state("startup_phase"));
         Machine::check(actual==(bits&255),"flipped source still displays original pawn");
     }

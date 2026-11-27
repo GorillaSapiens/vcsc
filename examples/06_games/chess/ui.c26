@@ -24,7 +24,7 @@ uint8_t ui_last_to;
 uint8_t ui_ep;
 // Bit 0: RESET held; bit 1: test-only manual rules fixture; bit 3: SELECT held;
 // bit 4: pending SELECT edge (a committing move must finish before handoff).
-// Bit 5: a separate human mobility context is initialized in bank 24.
+// Bit 5: the human mobility context is initialized in rendering-bank slack.
 // Bit 2: finish the cursor redraw after clearing a departed move's destination.
 // Bits 7/6: bounded rules work: 128=search board, 192=physical mobility.
 // Both transient mode bits are cleared before returning to raster/input.

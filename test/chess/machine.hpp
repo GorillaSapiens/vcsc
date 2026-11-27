@@ -6,6 +6,7 @@
 #include <fstream>
 #include <vector>
 #include "mos6502.h"
+#include "ram_layout.hpp"
 #ifndef VCSC_CHESS_ROM_BYTES
 #define VCSC_CHESS_ROM_BYTES 8192
 #endif
@@ -26,7 +27,8 @@ struct Machine {
    uint64_t board_start=0;
     uint64_t cpu_frame_period=0;
     bool drawing=false;
-    bool protect_gameplay_board=false;
+     bool protect_gameplay_board=false;
+     bool protect_render_code=false;
     unsigned splash_loop=0,bitmap_rows=0,bitmap_writes=0;
      uint64_t bitmap_start=0;
      unsigned loading_loop=0,loading_rows=0,loading_writes=0;
@@ -58,8 +60,22 @@ struct Machine {
    }
    void write(unsigned a,uint8_t v) {
       a&=8191;
-      if(a>=0x1000) {check(!drawing,"visible cartridge RAM mutation");if(ram_on&&a>=0x1400&&a<0x1800)ram[ram_bank][a-0x1400]=v;return;}
-      if((a&0x3f)==0x3e&&!(a&0x80)) {ram_bank=v&31;ram_on=true;writes.emplace_back(0x3e,v);return;}
+       if(a>=0x1000) {
+          check(!drawing,"visible cartridge RAM mutation");
+          if(ram_on&&a>=0x1400&&a<0x1800){
+             const unsigned at=a-0x1400;
+             if(VCSC_CHESS_ROM_BYTES==16384){
+                check(render_storage(ram_bank,at)||work_storage(ram_bank,at),"RAM writes stay within the packed allocation map");
+                if(protect_render_code)check(work_storage(ram_bank,at),"search/cache never overwrites shared raster code");
+             }
+             ram[ram_bank][at]=v;
+          }
+          return;
+       }
+       if((a&0x3f)==0x3e&&!(a&0x80)) {
+          if(VCSC_CHESS_ROM_BYTES==16384)check((v&63)<14,"production uses only fourteen cartridge RAM banks");
+          ram_bank=v&31;ram_on=true;writes.emplace_back(0x3e,v);return;
+       }
       if((a&0x3f)==0x3f&&!(a&0x80)) {bank=v%(rom.size()/2048-1);ram_on=false;return;}
       if((a&0x280)==0x280) {writes.emplace_back(a,v);return;}
       if(a&0x80) {check(!protect_gameplay_board||(a&127)>=32,"search wrote the gameplay board");riot[a&127]=v;return;}

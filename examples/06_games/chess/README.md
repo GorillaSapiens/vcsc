@@ -185,7 +185,8 @@ recopying the executable templates.
 - `navigation.c26`: bounded graph lookup, bishop cardinal staging, screen-space projection and knight
   edge fallbacks, using settled renderer scratch rather than new RIOT bytes.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
-- `make_kernel.pl`: generates the independent 76-cycle scanline templates.
+- `make_kernel.pl`: generates one independent 76-cycle row template and the
+  paired-head/rotated-tail address tables. Startup expands the row into RAM.
 - `make_opening.pl` / `opening*.c26`: certify the standard opening's 20 legal
   moves and generate a compact source-cache loader, disabled for custom boards.
 - `build.pl`: generates the kernel/loading data and compiles/links once. Kernel
@@ -216,26 +217,52 @@ keeps generated wait-screen rows in visual binary notation.
 Move commits run in VBLANK; extra rook/capture-square redraws drain before
 another move is accepted. Castling rights use the saved joystick's unused low
 nibble. En passant history shares a byte with pending special-square redraws.
-RIOT and hardware-stack usage are checked by the linker. Computer
-candidate state reuses controller/render-build scratch. The 18 rendering RAM
-banks are unchanged; banks 18–24 hold the root and six possible descendant
-boards/history plus suspended search frames (45 bytes per bank). At search
-entry, the gameplay board is copied once to bank 18. Children are copied into
-their own banks before speculative moves; fixed-ROM accessors read/write those
-banks directly. The RIOT gameplay board is never modified by search, including
+RIOT and hardware-stack usage are checked by the linker: 106 bytes of objects
+and 21 bytes of stack, leaving one of the 128 bytes free. Computer candidate
+state reuses controller/render-build scratch.
+
+### Cartridge RAM: fourteen 1 KiB banks
+
+Rendering heads share banks 0–3 in pairs; bank 4 holds the remaining head. Each
+pair contains a four-row head at offset 1 and a three-row head at offset 473.
+The shorter head moves one unchanged row into its tail. Tails occupy banks
+5–13, rotating their first chronological row to offset 469 or 824 so execution
+continues at exactly the same address after the inline bank switch. No extra
+raster instructions are needed. All nine louvre rows and their timing remain
+unchanged.
+
+| RAM bank(s) | Rendering bytes per bank | Search/cache bytes per bank |
+| --- | ---: | ---: |
+| 0–3 | 827 (including the two entry-padding bytes) | 0 |
+| 4 | 472 (including entry padding) | 0 |
+| 5, 7, 9 | 587 | 45 |
+| 6, 8, 10 | 704 | 45 |
+| 11 | 587 | 45 during search; 83 during human turns |
+| 12 | 704 | 0 |
+| 13 | 587 | 0 |
+
+The seven search nodes occupy offsets `$280–$2AC` in existing rendering banks
+5–11. Keeping one slot per existing bank preserves the original accessor cycle
+costs, without allocating any search-only banks or extra RIOT pointer bytes.
+At search entry, the gameplay board is copied once to bank 5's slot. Children
+are copied into their own slots before speculative moves; fixed-ROM accessors
+read/write those slots directly. The RIOT gameplay board is never modified by search, including
 between checkpoints. Only the shared castling/en-passant history aliases are
 restored before returning to frame/input handling. The chosen move is committed
 later through the normal gameplay path. No extra RAM bank is required.
 Child copying and move-making use separate slices. Banked rules units require
 34 timer ticks remaining; move-making requires 56, covering the longer castle
 path without running it into the video deadline.
-At human turn entry, otherwise-unused bank 24 holds the suspended mobility
-candidate/rules buffers at $1080–$1092 and 64 availability colors at $1000–$103f.
+At human turn entry, bank 11's slack holds the suspended mobility candidate/rules
+buffers at `$1300–$1312` and 64 availability colors at `$1280–$12BF` (read-port
+addresses). These reuse the deepest search slot and remain disjoint from raster
+code. CPU tests enforce the fourteen-bank limit, allocation boundaries, and
+search/cache isolation from rendering code.
 The scan stops after the first legal destination for each owned source, or
 proves that none exists. It fills the entire cache during the thinking screen
 before input resumes. Live source, cursor and validation phase are restored
 between slices; a 32-tick rules floor reserves the context-save/raster handoff.
-Search may reuse bank 24 on the next turn; every new human turn refills the cache,
+Search may reuse that slot on the next turn; every new human turn refills the cache,
 except the certified opening, whose generated loader supplies the same entries.
 
 For an out-of-tree build from the repository root:

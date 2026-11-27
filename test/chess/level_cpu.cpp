@@ -44,7 +44,7 @@ int main(int argc,char**argv){
     const unsigned base[]={1,118,235,352,469,0,117,234,351};
     auto artwork=[&](){for(unsigned row=0;row<9;++row){
         const unsigned bits=row<4?unsigned(row==3?0:row==2?56:32):rows[state("ui_level")][row-4]<<2;
-        const unsigned bank=row<4?12:15;
+        const unsigned bank=row<4?4:13;
         Machine::check(m.ram[bank][base[row]+54]==((bits<<2)&255),"exact supplied nine-row L/digit artwork");
         Machine::check(m.ram[bank][base[row]+66]==0x88,"corner ink matches blank-square blue");
     }};
@@ -55,14 +55,14 @@ int main(int argc,char**argv){
     Machine::check(!(state("ui_game")&28)&&state("ui_dirty")==255&&!state("refreshing"),"bounded initial turn before level-only checks");
     const auto board=m.riot;checking=true;artwork();
     for(unsigned press=1;press<=7;++press){
-        const auto first=m.ram[12],second=m.ram[15];
+        const auto first=m.ram[4],second=m.ram[13];
         m.console_switches|=2;frames(1);m.console_switches&=253;frames(100);
         Machine::check(state("ui_level")==((1+press)%7)&&!state("ui_notice")&&!state("refreshing"),"corner updates once while SELECT held");
         for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==board[i],"level preserves board");
         Machine::check(stores==press,"one corner write per level change");artwork();
-        for(unsigned bank:{12u,15u})for(unsigned at=0;at<1024;++at){
-            bool corner=false;for(unsigned row=0;row<9;++row)if((row<4?12u:15u)==bank&&(at==base[row]+54||at==base[row]+66))corner=true;
-            if(!corner)Machine::check(m.ram[bank][at]==(bank==12?first:second)[at],"corner update preserves every file-label/kernel byte");
+        for(unsigned bank:{4u,13u})for(unsigned at=0;at<1024;++at){
+            bool corner=false;for(unsigned row=0;row<9;++row)if((row<4?4u:13u)==bank&&(at==base[row]+54||at==base[row]+66))corner=true;
+            if(!corner)Machine::check(m.ram[bank][at]==(bank==4?first:second)[at],"corner update preserves every file-label/kernel byte");
         }
     }
     // View changes legitimately use the wait screen. Interrupt a built glyph
@@ -74,10 +74,10 @@ int main(int argc,char**argv){
         Machine::check(state("ui_notice")==phase,"reach built corner awaiting storage");
         m.console_switches^=8;frames(300);
         Machine::check(!state("ui_notice")&&!state("refreshing"),"view interruption drains corner update");artwork();
-        const auto first=m.ram[12],second=m.ram[15];
+        const auto first=m.ram[4],second=m.ram[13];
         state("rank")=0;state("refreshing")=1;state("offset")=0;state("startup_phase")=0;
         frames(300);
-        Machine::check(m.ram[12]==first&&m.ram[15]==second,"interrupted corner matches exact full-rebuild rank bytes");
+        Machine::check(m.ram[4]==first&&m.ram[13]==second,"interrupted corner matches exact full-rebuild rank bytes");
     }
     std::puts("Level CPU: persistent blue corner and held SELECT: ok");
 }

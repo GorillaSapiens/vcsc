@@ -80,6 +80,14 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   or failure. The builder compiles once; symbolic fixed-window relocations need
   no address-fixup pass. The generic example smoke gate compiles chess directly
   and applies its usual size, signature, round-trip and visible-boundary checks.
+
+- The shared CPU bus oracle rejects production RAM selections outside banks 0–13
+  and writes outside the packed rendering/search/cache allocation map.
+  `ram_layout.hpp` independently computes paired-head and rotated-tail addresses,
+  with a compile-time assertion that work storage never overlaps rendering code.
+  The gameplay oracle additionally forbids search/cache writes into rendering
+  code and validates every speculative tree edge against independent chess rules.
+
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,
