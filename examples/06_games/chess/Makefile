@@ -12,7 +12,13 @@ splash.c26: splash.png make_splash.pl
 navigation_tables.c26: make_navigation.pl $(wildcard navigation/*.dot)
 	$(PERL) make_navigation.pl $@
 
-vcs_chess.3e.bin: chess.c26 ui.c26 rules.c26 renderer.c26 computer.c26 search.c26 evaluate.c26 levels.c26 navigation.c26 navigation_tables.c26 make_kernel.pl make_wait.pl build.pl splash.c26 $(VCS_DIR)/3E/mapper.c26 $(VCS_DIR)/frame_ntsc.c26 $(VCS_DIR)/color_ntsc.c26 $(VCS_DIR)/fonts/big_ascii.c26
+opening.c26: make_opening.pl chess.c26
+	$(PERL) make_opening.pl chess.c26 $@
+
+opening_config.c26: opening.c26
+	$(PERL) make_opening.pl chess.c26 opening.c26
+
+vcs_chess.3e.bin: chess.c26 ui.c26 rules.c26 renderer.c26 computer.c26 search.c26 evaluate.c26 levels.c26 mobility.c26 kings.c26 navigation.c26 navigation_tables.c26 opening.c26 opening_config.c26 make_kernel.pl make_wait.pl build.pl splash.c26 $(VCS_DIR)/3E/mapper.c26 $(VCS_DIR)/frame_ntsc.c26 $(VCS_DIR)/color_ntsc.c26 $(VCS_DIR)/fonts/big_ascii.c26
 	VCSC="$(VCSC)" VCS_DIR="$(VCS_DIR)" $(PERL) build.pl .
 
 play: all

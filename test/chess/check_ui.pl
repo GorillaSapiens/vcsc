@@ -10,7 +10,7 @@ if(!defined$ENV{TEST_TIA_TYPE}&&!defined$ENV{TEST_LEVEL}&&!$ENV{TEST_LOUVRE}&&!$
 require "$repo/test/stella_test_lib.pl";
 sub load{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$layout=load("$out/chess.map");my$rom_bytes=load("$out/vcs_chess.3e.bin");
-for my$object(['ui_art',72],['ui_art_base',8]){
+for my$object(['ui_art',72]){
  my($name,$size)=@$object;my%copy;
  while($layout=~/^\s+region=bank(\d+)\s+bank=bank\d+\s+load=\$([0-9A-Fa-f]+)\s+size=\$[0-9A-Fa-f]+\s+layout=RODATA\.bank\d+\.__vcsc_object\$\Q$name\E\s*$/mg){
   $copy{$1}=substr($rom_bytes,$1*2048+(hex($2)&2047),$size);
@@ -227,12 +227,14 @@ if($ENV{TEST_GAME}){
  $background{0xf8}or die'normal beige not restored';
    # Both computer search and the human turn-entry availability cache use the
    # same solid screen; all work must finish before normal control resumes.
-   if(!$ENV{TEST_END}){$solid_frames or die'missing solid thinking screen';}
+   if(!$ENV{TEST_END}&&($ENV{FLIPPED}||$ENV{TEST_UI}||$ENV{TEST_SPECIAL})){$solid_frames or die'missing solid thinking screen';}
    if(!$ENV{TEST_END}&&!$ENV{TEST_UI}&&!$ENV{TEST_SPECIAL}){
-    $solid_spans==1 or die"thinking interrupted by an intermediate board ($solid_spans spans)";
+    my$expected=$ENV{FLIPPED}?1:0;
+    $solid_spans==$expected or die"expected $expected opening thinking spans ($solid_spans spans)";
    }
    if($ENV{TEST_UI}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){
-    $solid_spans==2 or die"expected initial cache plus one uninterrupted move/reply handoff ($solid_spans spans)";
+    my$expected=$ENV{FLIPPED}?2:1;
+    $solid_spans==$expected or die"expected $expected uninterrupted move/reply handoffs ($solid_spans spans)";
    }
    if($ENV{FLIPPED}&&!$ENV{TEST_END}&&!$ENV{TEST_SPECIAL}){$solid_changes or die'missing random thinking color changes';}
    print"Native thinking: $solid_frames solid frames, $solid_changes slow color changes, normal board restored: ok\n";

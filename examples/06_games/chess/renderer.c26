@@ -127,7 +127,8 @@ bank5 void ui_build_rows(void) {
     asm lda.z refreshing;asm bne.same @art;
     asm lda.z ui_game;asm and #2;asm bne.same @art;
     asm @cursor:;asm lda.z ui_glyph;asm sta.z kind;
-    asm @art:;asm ldx.z kind;asm lda ui_art_base,x;asm tay;
+    // Nine rows per piece: compute the offset instead of duplicating a table.
+    asm @art:;asm lda.z kind;asm asl a;asm asl a;asm asl a;asm clc;asm adc.z kind;asm tay;
     asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
     asm lda.z kind;asm cmp #6;asm bne.same @glyph_ready;
     ui_king_art();
@@ -251,7 +252,7 @@ bank0 void ui_flip_build(void) {
         ui_read();
         asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
         value := ui_piece & 7;
-        asm ldx.z value;asm lda ui_art_base,x;asm tay;
+        asm lda.z value;asm asl a;asm asl a;asm asl a;asm clc;asm adc.z value;asm tay;
         ui_king_art();
     } else {
         ui_piece := 0;

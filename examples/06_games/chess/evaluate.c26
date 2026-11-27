@@ -34,7 +34,10 @@ inline void ai_next_ray(void) {
 bank5 void ai_evaluate(void) {
     // pixels: stage, source, direction, ray square, first enemy, slider, active.
     while (1) {
-        if (INTIM < 28 || (INTIM & 128)) { return; }
+        // Compact equivalent of INTIM < 28 || (INTIM & 128), leaving space for
+        // the generated opening cache loader without changing search work.
+        asm lda INTIM;asm cmp #28;asm bcc @evaluate_return;
+        asm and #128;asm beq @evaluate_ready;asm @evaluate_return:;asm rts;asm @evaluate_ready:;
         if (!ui_pixels[0]) {
             if (ui_pixels[1] == 64) {
                 ui_pixels[0] := 1;ui_pixels[1] := 0;ui_pixels[2] := 0;ui_pixels[6] := 0;
@@ -44,9 +47,9 @@ bank5 void ai_evaluate(void) {
                 asm lda ai_worth_lo,x;asm sta.z ui_colors;
                 asm lda ai_worth_hi,x;asm sta.z ui_colors + 1;
                 ai_add();
-                if ((ui_piece & 7) && (ui_piece & 7) != 6) {
-                    ui_colors[0] := ai_center[ui_square];ui_colors[1] := 0;ai_add();
-                }
+                asm lda.z ui_piece;asm and #7;asm beq @no_center;asm cmp #6;asm beq @no_center;
+                ui_colors[0] := ai_center[ui_square];ui_colors[1] := 0;ai_add();
+                asm @no_center:;
                 ui_pixels[1]++;asm jmp @next_unit;
             }
         }

@@ -108,7 +108,7 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   rather than a four-cycle absolute read shared within each half-square.
 - Artwork source audit: one visual bitmap row per line and a single `bank0 bank5`
   declaration for piece/cursor artwork. Every UI/native build also checks that
-  the ROM contains identical physical `ui_art` and `ui_art_base` copies in both
+  the ROM contains identical physical `ui_art` copies in both
   reader banks.
 
 - Production turns/computer: White-first starts in both viewpoints, three full
@@ -194,6 +194,13 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 - All live glyph/color operands, neighboring-square colors, both flash phases,
   every same-rank source/destination file pair, both colors and both viewpoints.
 - Exact audio sweeps/click/buzz, buffered controls, clamping, moves and captures.
+  Opening regressions compare all 64 compiled source colors and all 20 legal
+  opening moves with the independent rules oracle, and require no thinking,
+  mobility exchanges or status scans for White startup and Reset. Black startup
+  must still scan the computer's resulting position. Native captures require
+  zero White opening spans, one Black opening span, and one White move/reply span.
+  `vcs_chess_opening.pl` checks generated-file freshness and rejects use of the
+  opening certificate for custom boards or manual fixtures.
   The audio-only CPU gate holds search, commit, handoff and response-cache phases
   longer than a complete cue, requiring silence and an unchanged sound counter.
   Only after readiness may the full 24-frame placement sweep or 31-frame check

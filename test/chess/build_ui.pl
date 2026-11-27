@@ -11,7 +11,7 @@ $s=~s/include "((?:ui|rules|renderer)\.c26)"/load("$example\/$1")/ge;
 # Historical UI/rules fixtures intentionally exercise both sides manually.
 # Production turn handling and computer play have their own unmodified-ROM gate.
 if(!$ENV{TEST_GAME}){
- $s=~s/ui_game := 0;/ui_game := 128;/ or die'manual analysis mode';
+ $s=~s/ui_game := UI_OPENING_CACHED \* 32;/ui_game := 128;/ or die'manual analysis mode';
 }
 if(defined$ENV{TEST_LEVEL}){
  my$level=$ENV{TEST_LEVEL};$level=~/\A[0-6]\z/ or die'level fixture';
@@ -44,7 +44,7 @@ if($ENV{TEST_UI}){
   $s=~s/INPT4 & 128/requested_view \& 1/ or die'scripted fire sample';
   my$counter='asm lda.z ui_script_clock;asm cmp #250;asm bcs @script_clock_done;asm inc.z ui_script_clock;asm @script_clock_done:;';
   if($ENV{TEST_GAME}){$counter='asm lda.z ui_game;asm and #60;asm cmp #32;asm bne @script_clock_done;'.$counter;}
-   $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_script_input();/ or die'script counter';
+   $s=~s/\bui_tick\(\);/ui_script_input();ui_tick();/ or die'script counter';
    $s.='bank0 void ui_script_input(void) { '.$counter.'
      asm lda.z ui_script_clock;asm cmp #12;asm beq.same @right;asm cmp #30;asm beq.same @right;asm cmp #48;asm beq.same @right;asm cmp #148;asm bne.same @idle;
      asm lda #239;asm bne.same @joy;asm @right:;asm lda #223;asm bne.same @joy;asm @idle:;asm lda #255;
@@ -85,7 +85,7 @@ if($ENV{TEST_SPECIAL}){
   $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := $to;ui_selected := $from;/ or die'special selection';
   $s=~s/ui_dirty_next := 255;ui_fire := 0;/ui_dirty_next := $from;ui_fire := 0;/ or die'special origin redraw';
   $s=~s/ui_ep := 255;ui_promotion := 0;/ui_ep := $ep;ui_promotion := 0;/ or die'special en passant';
-  if($ENV{TEST_GAME}){$s=~s/ui_game := 0;/ui_game := $black;/ or die'special turn';}
+  if($ENV{TEST_GAME}){$s=~s/ui_game := UI_OPENING_CACHED \* 32;/ui_game := $black;/ or die'special turn';}
   $s=~s/INPT4 & 128/requested_view \& 1/ or die'special fire sample';
   # Only Fire is synthetic here; joystick sampling remains on the real port.
    $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_special_input();/ or die'special counter';
@@ -146,7 +146,7 @@ if($ENV{TEST_END}){
  # or its call/stack/timing budget. No extra ROM bytes are needed.
  my$bytes=join(',',map{$board[2*$_]|($board[2*$_+1]<<4)}0..31);
  $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'terminal fixture board';
- $s=~s/ui_game := 0;ui_check/ui_game := $black;ui_check/ or die'terminal side';
+ $s=~s/ui_game := UI_OPENING_CACHED \* 32;/ui_game := $black;/ or die'terminal side';
 }
 my@source;
 if($ENV{TEST_LOUVRE}){

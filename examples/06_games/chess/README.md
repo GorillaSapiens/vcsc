@@ -97,7 +97,11 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   in check. Idle cursor movement reads that cache rather than searching again,
   so even an immobile queen responds promptly on first entry and revisits.
   Selected destinations still undergo the normal full king-safety validation.
-  Moves, Reset, viewpoint changes and difficulty changes invalidate the cache.
+  Moves, viewpoint changes and difficulty changes invalidate the cache. The
+  standard opening is certified at build time: startup and Reset load its 64
+  source colors and safe-king status directly, so White's first turn needs no
+  thinking scan. Black still needs fresh responses after the computer's opening
+  move. Custom starting boards and manual fixtures retain runtime validation.
   Computer move search, commit and human-response caching share one continuous
   thinking screen, with no intermediate board frame or restart of its color clock.
   The computer's placement sound waits until response caching finishes; if the
@@ -182,8 +186,12 @@ recopying the executable templates.
   edge fallbacks, using settled renderer scratch rather than new RIOT bytes.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
 - `make_kernel.pl`: generates the independent 76-cycle scanline templates.
+- `make_opening.pl` / `opening*.c26`: certify the standard opening's 20 legal
+  moves and generate a compact source-cache loader, disabled for custom boards.
 - `build.pl`: generates the kernel/loading data and links twice to resolve the
-  template's fixed-ROM return bytes, asserting that the address remains stable.
+  template's fixed-ROM return bytes and opening writer address, asserting that
+  both remain stable. The opening writer uses direct fixed-ROM calls, not new
+  bank-call trampolines. Scratch aliases share one startup zero record, not bytes.
 - `make_splash.pl` / `make_wait.pl`: accepted splash and wait-screen data.
 
 ### Editing artwork
@@ -223,7 +231,8 @@ The scan stops after the first legal destination for each owned source, or
 proves that none exists. It fills the entire cache during the thinking screen
 before input resumes. Live source, cursor and validation phase are restored
 between slices; a 32-tick rules floor reserves the context-save/raster handoff.
-Search may reuse bank 24 on the next turn; every new human turn refills the cache.
+Search may reuse bank 24 on the next turn; every new human turn refills the cache,
+except the certified opening, whose generated loader supplies the same entries.
 
 For an out-of-tree build from the repository root:
 

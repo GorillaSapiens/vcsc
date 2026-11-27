@@ -309,8 +309,17 @@ bank0 bank5 const uint8_t ui_art[72] := {
     0b.XX..XX.,
     0b........,
 };
-bank0 bank5 const uint8_t ui_art_base[8] := {0,9,18,27,36,45,54,63};
 
+// Pack startup scratch into one zero-table record, without sharing live bytes.
+uint8_t startup_scratch[7];
+alias kind startup_scratch[0]
+alias source startup_scratch[1]
+alias next_rank startup_scratch[2]
+alias cell startup_scratch[3]
+alias value startup_scratch[4]
+alias slot startup_scratch[5]
+alias startup_phase startup_scratch[6]
+include "opening_config.c26"
 include "ui.c26"
 
 include "rules.c26"
@@ -323,13 +332,6 @@ uint8_t flipped;
 uint8_t refreshing;
 uint8_t requested_view;
 uint8_t rank;
-uint8_t cell;
-uint8_t kind;
-uint8_t value;
-uint8_t source;
-uint8_t slot;
-uint8_t next_rank;
-uint8_t startup_phase;
 uint16_t offset;
 uint16_t operand;
 uint8_t *write_port;
@@ -562,6 +564,7 @@ include "renderer.c26"
 // Place the large fixed-ROM startup/raster routines before the small search
 // accessors, so the latter can fill the remaining bank-7 alignment gaps.
 include "search.c26"
+include "opening.c26"
 include "evaluate.c26"
 include "mobility.c26"
 include "kings.c26"

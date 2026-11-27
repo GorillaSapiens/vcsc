@@ -17,12 +17,16 @@ int main(int argc,char**argv){
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     const bool view=std::atoi(argv[3])!=0;m.console_switches=view?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;unsigned periods=0,thinking_writes=0,mate_music=0,draw_music=0,audio_control=0,audio_volume=0;
-     bool solid_frame=false;
+      bool solid_frame=false;unsigned mobility_exchanges=0,status_scans=0;
+      bool watch_reset=false;unsigned reset_thinking=0,reset_exchanges=0,reset_scans=0;
      auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
         while(m.frames<target){
              m.protect_gameplay_board=(state("ui_game")&28)==4;
             Machine::check(++instructions<30000000,"bounded computer work");
-            m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
+             if(cpu.GetPC()==sy.at("ui_mobility_swap"))++mobility_exchanges;
+             if(m.bank==0&&!m.ram_on&&cpu.GetPC()==sy.at("ui_status_scan"))++status_scans;
+             if(watch_reset&&m.bank==3&&!m.ram_on&&cpu.GetPC()==sy.at("ui_initialize")){watch_reset=false;reset_thinking=thinking_writes;reset_exchanges=mobility_exchanges;reset_scans=status_scans;}
+             m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes){
                 if(w.first==0x15)audio_control=w.second;
                  if(w.first==0x19)audio_volume=w.second;
@@ -76,11 +80,11 @@ int main(int argc,char**argv){
         }
     };
     auto board=[&](){RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.riot[at/2]>>(4*(at&1)))&15);return b;};
-    auto cache=[&](){
+    auto cache=[&](bool black){
         Machine::check((state("ui_game")&36)==32,"human turn has a complete availability cache");
         const auto b=board();
         for(unsigned from=0;from<64;++from){bool legal=false;
-            if((b[from]&7)&&bool(b[from]&8)!=view)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view,state("ui_joy")&15,state("ui_ep"));
+            if((b[from]&7)&&bool(b[from]&8)!=black)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,black,state("ui_joy")&15,state("ui_ep"));
             Machine::check(m.ram[24][from]==unsigned(legal?198:70),"turn-entry cache tracks actual committed position, castling rights and en-passant history");
         }
     };
@@ -106,7 +110,13 @@ int main(int argc,char**argv){
     frames(1000);wait();Machine::check(!(state("ui_game")&128),"unmodified production turn mode");
     std::printf("Initial turn ready: view %u, frame %u\n",unsigned(view),m.frames);
     Machine::check((state("ui_game")&1)==unsigned(view),"White starts and computer White opens for Black player");
-    cache();
+    cache(view);
+    if(!view){
+        if(thinking_writes||mobility_exchanges||status_scans)std::fprintf(stderr,"opening counters: thinking%u exchange%u status%u check%u game%u\n",thinking_writes,mobility_exchanges,status_scans,state("ui_check"),state("ui_game"));
+        Machine::check(!thinking_writes&&!mobility_exchanges&&!status_scans,"White opening uses the compiled cache without thinking, status scans or mobility validation");
+        const auto opening=board();unsigned moves=0;for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to)moves+=rules_legal(opening,from,to,false,15,255);
+        Machine::check(moves==20&&state("ui_check")==124,"compiled opening agrees with all twenty independent legal moves and both safe kings");
+    }else Machine::check(thinking_writes&&mobility_exchanges&&status_scans,"Black opening still computes fresh responses after computer White's move");
     if(view){
         RulesBoard opening{};const unsigned back[]={2,3,4,5,6,4,3,2};
         for(unsigned file=0;file<8;++file){opening[file]=uint8_t(back[file]);opening[8+file]=1;opening[48+file]=9;opening[56+file]=uint8_t(back[file]|8);}
@@ -141,7 +151,7 @@ int main(int argc,char**argv){
         for(unsigned n=0;n<50000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
         if(board()!=result)std::fprintf(stderr,"turn %u expected %u -> %u actual %u -> %u ply%u candidate%u/%u valid%u phase%u frames%u\n",turn,reply.first,reply.second,state("ui_last")&63,state("ui_last_to"),state("ai_ply"),state("ui_selected"),state("ui_cursor"),state("ui_valid"),state("startup_phase"),m.frames);
         Machine::check(saw_computer&&settled()&&board()==result,"alternating human/computer moves match independent legal oracle");
-        cache();
+        cache(view);
         Machine::check(state("ui_cursor")==reply.first,"cursor relocates to computer move's source square");
         const auto last=state("ui_last");
         Machine::check(state("ui_last_to")==reply.second,"destination accent remains while cursor is parked at origin");
@@ -323,9 +333,12 @@ int main(int argc,char**argv){
     fixture(prize,false,255,0,false,0);
     fixture(prize,true,255,0,false,0);
     // RESET no longer exposes a promotion shortcut, and retains difficulty.
-    m.console_switches|=9;frames(40);m.console_switches&=254;frames(30);m.console_switches|=1;wait();
+    m.console_switches|=9;frames(40);
+    watch_reset=true;
+    m.console_switches&=254;frames(30);m.console_switches|=1;wait();
     Machine::check(!(state("ui_reset")&2)&&state("ui_level")==0,"RESET starts a normal White-first game and retains difficulty");
     auto b=board();frames(300);Machine::check(board()==b&&!(state("ui_game")&28),"reset opening awaits the White human, without a sandbox");
+    cache(false);Machine::check(!watch_reset&&thinking_writes==reset_thinking&&mobility_exchanges==reset_exchanges&&status_scans==reset_scans,"White RESET reloads the compiled cache without thinking or legality scans");
     for(unsigned press=1;press<=7;++press){
         m.console_switches&=253;frames(35);
         Machine::check(state("ui_level")==press%7&&!state("ui_notice")&&board()==b,"SELECT cycles every level exactly once while held, preserving board and completing corner update");

@@ -29,7 +29,7 @@ die "intentional compiler failure\n" if $ENV{CHESS_TEMP_FAIL};
 my($map,$rom);
 for my$i(0..$#ARGV-1){$map=$ARGV[$i+1] if $ARGV[$i] eq '-Map';$rom=$ARGV[$i+1] if $ARGV[$i] eq '-o';}
 open my$m,'>',$map or die$!;
-print$m "  \$0080 ui_colors /\n  \$0086 ui_pixels /\n  \$0090 ui_cursor /\n  \$0091 ui_selected /\n  \$1800 ir_next /\n";
+print$m "  \$0080 ui_colors /\n  \$0086 ui_pixels /\n  \$0090 ui_cursor /\n  \$0091 ui_selected /\n  \$00A0 startup_scratch /\n  \$1800 ir_next /\n  \$1900 ui_opening_write /\n";
 close$m or die$!;
 open my$r,'>:raw',$rom or die$!;print$r "\0"x16384;close$r or die$!;
 PROBE
