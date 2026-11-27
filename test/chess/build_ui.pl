@@ -23,7 +23,7 @@ if(defined$ENV{TEST_LEVEL}){
   $levels=~s/(?<!lda )\bSWCHB\b/(SWCHB \& 253)/g;
  $s=~s/include "levels.c26"/$levels/ or die'level controls';
 }
-if($ENV{TEST_UI}||$ENV{TEST_SPECIAL}||$ENV{TEST_PROMOTION}||$ENV{TEST_RESET}){
+if($ENV{TEST_UI}||$ENV{TEST_SPECIAL}||$ENV{TEST_PROMOTION}||$ENV{TEST_RESET}||$ENV{TEST_FLIP}){
   # Native scripted captures check pixels/frames, not sound. Leave production
   # audio coverage to the unmodified-ROM CPU gate and reclaim its ROM space for
   # synthetic controls rather than moving real turn/raster code between banks.
@@ -56,9 +56,10 @@ if($ENV{TEST_UI}){
 if($ENV{TEST_FLIP}){
  $s=~s/ui_audio\(\);//g;
  $s=~s/ui_computer\(\);/if (ui_sound < 4) { ui_sound++; }ui_computer();/ or die'flip counter';
- # Put the synthetic switch sample in fixed ROM, not the full production bank 0.
+ # Put the synthetic switch sample in the space reclaimed from fixture audio,
+ # not the full production bank 0 or the opening loader's fixed-ROM bank.
  # The normal sampler's callers and the production polling schedule are retained.
- $s=~s/bank0 void read_view\(void\)/bank7 void read_view(void)/ or die'flip sampler bank';
+ $s=~s/bank0 void read_view\(void\)/bank6 void read_view(void)/ or die'flip sampler bank';
  $s=~s/(requested_view := 0;if \(!\(SWCHB & 8\)\) \{ requested_view := 1; \})/$1 asm lda.z ui_sound;asm cmp #2;asm bcc \@flip_sample_done;asm cmp #4;asm bcs \@flip_sample_done;asm lda.z requested_view;asm eor #1;asm sta.z requested_view;asm \@flip_sample_done:;/ or die'flip switch';
 }
 if($ENV{TEST_ACCENTS}){

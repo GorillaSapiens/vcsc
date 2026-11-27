@@ -192,6 +192,10 @@ recopying the executable templates.
   template's fixed-ROM return bytes and opening writer address, asserting that
   both remain stable. The opening writer uses direct fixed-ROM calls, not new
   bank-call trampolines. Scratch aliases share one startup zero record, not bytes.
+  Use this builder (or `make`), not a direct single compiler invocation: the
+  checked-in generated fragments can contain unresolved address placeholders.
+  In-place builds keep temporary generated fragments outside the source tree,
+  so building a ROM does not change reviewed assembly or its allowlist hashes.
 - `make_splash.pl` / `make_wait.pl`: accepted splash and wait-screen data.
 
 ### Editing artwork

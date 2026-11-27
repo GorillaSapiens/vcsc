@@ -24,8 +24,9 @@ fixtures leave joystick reads on the physical port. The saturating script clock,
 input events and turn gating are unchanged. Scripted native captures omit
 the audio worker (sound remains covered by the unmodified-ROM CPU gate), freeing
 space for their single bank-0 input helper without moving turn/raster code. The synthetic
-viewpoint-switch fixture likewise places its expanded switch sampler in fixed
-ROM; these are fixture-only changes, not changes to the playable ROM.
+viewpoint-switch fixture places its expanded switch sampler in bank 6's reclaimed
+audio space, leaving the opening cache's fixed-ROM budget untouched. These are
+fixture-only changes, not changes to the playable ROM.
 Accent, special-move and promotion fixtures replace initial board data and
 controller constants rather than inlining setup loops into the startup bank.
 Initially selected fixtures explicitly queue their source redraw, just as a
@@ -73,7 +74,11 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 
 - `test/vcs_chess_temp_paths.pl` uses a compiler probe to require caller-selected
   `TMPDIR` paths (including spaces) and cleanup after successful and failed builds.
-  This covers the standalone builder used by both `make` and the chess tests.
+  This covers the standalone builder used by both `make` and the chess tests,
+  including in-place builds in a copied source tree: generated includes must stay
+  in caller-owned temporary storage and no copied source may change, on success
+  or failure. The generic example smoke gate also uses this two-pass builder,
+  then applies its usual size, signature, round-trip and visible-boundary checks.
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,
