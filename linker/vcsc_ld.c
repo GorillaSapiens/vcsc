@@ -2152,6 +2152,31 @@ static int c26_e0_bank_directly_visible(const linker_config_t *cfg,
    return (s >> 1) == (t >> 1);
 }
 
+//! @brief Return whether target is CPU-visible without changing mapper state.
+//!
+//! The validated 3F/3E/3EX topology gives its fixed final window descriptor $ff.
+//! Visibility is directional: fixed code cannot assume which lower bank is
+//! selected. Keep this separate from inline-target bankcall ABI handling.
+static int c26_bank_directly_visible(const linker_config_t *cfg,
+                                     const cartridge_bank_t *source,
+                                     const cartridge_bank_t *target)
+{
+   if (!cfg || !target)
+      return 0;
+   if ((c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) ||
+        c26_topology_is_3ex(cfg)) &&
+       target->startup && (target->start & 0x1fffu) == 0x1800u &&
+       target->has_bankcall_descriptor && target->bankcall_descriptor == 0xff)
+      return 1;
+   if (!source)
+      return 0;
+   if (source == target)
+      return 1;
+   if (c26_e0_bank_directly_visible(cfg, source, target))
+      return 1;
+   return 0;
+}
+
 //! @brief Return whether the C26 topology is Wickstead Design WD.
 static int c26_topology_is_wd(const linker_config_t *cfg)
 {
@@ -8581,8 +8606,9 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
    if (item_count == 0)
       goto cleanup;
 
-   /* Classify symbolic relocations before addresses exist.  Data, branch, and
-      direct JMP edges are hard same-bank constraints.  Direct JSR edges remain
+   /* Classify symbolic relocations before addresses exist. Unless the target is
+      guaranteed visible, data/branch/direct JMP edges require co-location.
+      Direct JSR edges remain
       weighted soft preferences because the legacy common trampoline table can
       implement them.  Mapper-changing one-way JMPs are reserved exclusively
       for the reset/vector bridge and are never synthesized from user code. */
@@ -8624,6 +8650,13 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                /* A replicated function is a soft preference only.  Runtime
                   relocation selects a source-bank-local copy when present and
                   otherwise uses the primary copy through a trampoline. */
+               if (source_item >= 0 && target_item >= 0 &&
+                   items[target_item].directly_pinned &&
+                   c26_bank_directly_visible(cfg,
+                                              items[source_item].directly_pinned
+                                                 ? items[source_item].pin_bank : NULL,
+                                              items[target_item].pin_bank))
+                  continue;
                bank_placement_add_edge(&edges, &edge_count,
                   source_item, target_item,
                   BANK_JSR_ENTRY_SIZE,
@@ -8669,8 +8702,11 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                   ? items[source_item].pin_bank : NULL;
                const cartridge_bank_t *target_fixed = items[target_item].directly_pinned
                   ? items[target_item].pin_bank : NULL;
+               int visible = target_fixed &&
+                  c26_bank_directly_visible(cfg, source_fixed, target_fixed);
                if (control == O26_RTYPE_CONTROL_JMP &&
-                   source_fixed && target_fixed && source_fixed != target_fixed) {
+                   source_fixed && target_fixed && source_fixed != target_fixed &&
+                   !visible) {
                   fprintf(stderr,
                           "vcsc-ld: cross-bank JMP from layout '%s' in %s to layout '%s' in %s is unsupported; ordinary JMP targets must remain in the same bank (mapper-changing one-way JMP is reserved for reset/startup)\n",
                           source_layout->name, source_fixed->name,
@@ -8678,9 +8714,7 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                           target_fixed->name);
                   exit(1);
                }
-               if (control == O26_RTYPE_CONTROL_JMP ||
-                   !(source_fixed && target_fixed &&
-                     c26_e0_bank_directly_visible(cfg, source_fixed, target_fixed)))
+               if (!visible)
                   bank_placement_union(items, source_item, target_item);
             }
             else if (target_item >= 0) {
@@ -8691,24 +8725,23 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                const cartridge_bank_t *target_fixed = items[target_item].directly_pinned
                   ? items[target_item].pin_bank : NULL;
                if (source_bank &&
-                   (control == O26_RTYPE_CONTROL_JMP ||
-                    !(target_fixed &&
-                      c26_e0_bank_directly_visible(cfg, source_bank, target_fixed))))
+                   !(target_fixed &&
+                     c26_bank_directly_visible(cfg, source_bank, target_fixed)))
                   bank_placement_pin_item(&items[target_item], source_bank,
                                           NULL, 1);
             }
             else if (source_item >= 0 && target.fixed_bank) {
                const cartridge_bank_t *source_fixed = items[source_item].directly_pinned
                   ? items[source_item].pin_bank : items[source_item].configured_bank;
-               if (control == O26_RTYPE_CONTROL_JMP ||
-                   !c26_e0_bank_directly_visible(cfg, source_fixed, target.fixed_bank))
+               if (!c26_bank_directly_visible(cfg, source_fixed, target.fixed_bank))
                   bank_placement_pin_item(&items[source_item], target.fixed_bank,
                                           NULL, 1);
             }
          }
       }
 
-      /* Retained short branches are also hard same-bank edges. */
+      /* Retained short branches require co-location unless visibility is known;
+         final range/page validation still applies to directly visible targets. */
       for (j = 0; j < obj->branch_count; ++j) {
          const branch_t *branch = &obj->branches[j];
          const object_layout_t *source =
@@ -8717,7 +8750,11 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
             find_layout_for_value(obj, branch->segid, branch->target);
          int source_item = bank_placement_find_item(items, item_count, source);
          int target_item = bank_placement_find_item(items, item_count, target);
-         if (source_item >= 0 && target_item >= 0)
+         if (source_item >= 0 && target_item >= 0 &&
+             !(items[source_item].directly_pinned &&
+               items[target_item].directly_pinned &&
+               c26_bank_directly_visible(cfg, items[source_item].pin_bank,
+                                          items[target_item].pin_bank)))
             bank_placement_union(items, source_item, target_item);
       }
    }
@@ -10785,8 +10822,8 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
       return (uint16_t)address;
    }
 
-   if (different_bank && control != O26_RTYPE_CONTROL_JMP &&
-       c26_e0_bank_directly_visible(cfg, source_bank, different_bank))
+   if (different_bank &&
+       c26_bank_directly_visible(cfg, source_bank, different_bank))
       return target->address;
 
    if (!different_bank)

@@ -2,8 +2,7 @@
 # This file is covered under CC0-1.0. See examples/LICENSE.txt.
 # CC0-1.0. Generate the accepted 76-cycle, nine-louvre independent-color kernel.
 use strict;use warnings;
-my($output,$return)=@ARGV;defined$output or die"usage: $0 OUTPUT [RETURN_ADDRESS]\n";
-$return//=0x1800;
+my($output)=@ARGV;@ARGV==1 or die"usage: $0 OUTPUT\n";
  my(@code,@glyph,@color,@edge);my$c;
  my$emit=sub{push@code,@_};
  my$ld=sub{my($op,$v)=@_;$emit->($op,$v);$c+=2;};
@@ -64,5 +63,4 @@ $return//=0x1800;
  $data.='bank5 const uint8_t ir_glyph[9] := {'.join(',',@glyph)."};\n";
  $data.='bank5 const uint8_t ir_color[9] := {'.join(',',map{defined$_?$_:0}@color)."};\n";
  $data.='bank7 const uint8_t ir_edge[2] := {'.join(',',@edge)."};\n";
-$data=~s/<ir_next/$return&255/ge;$data=~s/>ir_next/$return>>8/ge;
 open my$f,'>',$output or die$!;print$f "// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n",$data;close$f or die$!;

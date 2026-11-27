@@ -38,7 +38,7 @@ move/special-move modes and all 65,536 values of the promotion clock, including
 saturation, exact button/direction values, and preservation
 of the board, history and suspended scratch. The normal production-ROM CPU gates
 continue to exercise the real hardware input paths.
-The complete UI suite has a 40-minute overall budget for its two-pass fixture
+The complete UI suite has a 40-minute overall budget for its fixture
 builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 
 ## Retained coverage
@@ -77,8 +77,9 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   This covers the standalone builder used by both `make` and the chess tests,
   including in-place builds in a copied source tree: generated includes must stay
   in caller-owned temporary storage and no copied source may change, on success
-  or failure. The generic example smoke gate also uses this two-pass builder,
-  then applies its usual size, signature, round-trip and visible-boundary checks.
+  or failure. The builder compiles once; symbolic fixed-window relocations need
+  no address-fixup pass. The generic example smoke gate compiles chess directly
+  and applies its usual size, signature, round-trip and visible-boundary checks.
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,

@@ -316,24 +316,9 @@ for my $entry (@examples) {
       push @renderer,$local_startup;
    }
    push @cmd,$source,@renderer,'-o',$bin;
-   my$chess=$dir eq '06_games/chess'&&$file eq 'chess.c26';
-   if($chess){
-      # This public example resolves fixed-ROM writer/return addresses in two
-      # links. Exercise its real build recipe, then run the same ROM checks.
-      # Keep its correctly named ROM in the flat shard corpus so the ordinary
-      # disassembler round-trip pass discovers it along with every other ROM.
-      $bin=File::Spec->catfile($tmp,'vcs_chess.3e.bin');
-      $map=File::Spec->catfile($tmp,'chess.map');
-      @cmd=($^X,File::Spec->catfile($source_dir,'build.pl'),$tmp);
-   }
    my($rc,$sig,$out,$err)=capture(@cmd);
    $rc==0 && !$sig or die "$dir build failed\nstdout:\n$out\nstderr:\n$err";
-   if($chess){
-      (my$messages=$out)=~s/^MEMORY USAGE\n(?:  [^\n]+\n)+//mg;
-      $messages eq "$bin\n" or die "$dir wrote unexpected builder stdout:\n$out";
-   }else{
-      without_cartridge_usage($out) eq '' or die "$dir wrote unexpected stdout:\n$out";
-   }
+   without_cartridge_usage($out) eq '' or die "$dir wrote unexpected stdout:\n$out";
    $err eq '' or die "$dir wrote stderr:\n$err";
    my $rom=read_file($bin);
    check_visible_boundary($profile,$bin,$source);

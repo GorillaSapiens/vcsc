@@ -10,6 +10,10 @@ sub load{open my$f,'<',$_[0]or die$!;local$/;return<$f>}
 sub generate{system($^X,"$example/make_opening.pl",$_[0],"$out/opening.c26")==0 or die'opening generation';}
 generate("$example/chess.c26");
 for(qw(opening.c26 opening_config.c26)){load("$out/$_")eq load("$example/$_")or die"stale generated $_";}
+system($^X,"$example/make_kernel.pl","$out/kernel.c26")==0 or die'kernel generation';
+load("$out/kernel.c26")eq load("$example/kernel.c26")or die'stale generated symbolic kernel';
+load("$out/kernel.c26")=~/<ir_next/&&load("$out/kernel.c26")=~/>ir_next/ or die'kernel return must remain symbolic';
+load("$out/opening.c26")=~/jsr ui_opening_write/ or die'opening call must remain symbolic';
 load("$out/opening_config.c26")=~/UI_OPENING_CACHED := 1/ or die'opening cache disabled';
 my$s=load("$example/chess.c26");$s=~s/0x32,0x54/0x30,0x54/ or die'custom board fixture';
 open my$f,'>',"$out/custom.c26"or die$!;print $f $s;close$f or die$!;

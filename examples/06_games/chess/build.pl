@@ -38,14 +38,6 @@ sub compile{
  my@controls=map{$map=~/^\s+\$([0-9a-fA-F]+)\s+\Q$_\E\s+\//m or die"mobility control $_";hex$1}qw(ui_cursor ui_selected);
  $controls[1]==$controls[0]+1 or die'noncontiguous mobility source/cursor';
 }
-sub address{my$map=load("$out/chess.map");$map=~/^\s+\$([0-9a-fA-F]+)\s+ir_next\s+\//m or die'kernel return address';return hex$1}
-# Numeric return bytes avoid a false near-reference affinity between the RAM
-# template's ROM bank and fixed ROM. Assert that the checked fixup is stable.
-run($^X,"$here/make_kernel.pl","$generated/kernel.c26",0x1800);compile();my$return=address();
-my$map=load("$out/chess.map");$map=~/^\s+\$([0-9a-fA-F]+)\s+ui_opening_write\s+\//m or die'opening writer address';my$writer=hex$1;
-run($^X,"$here/make_opening.pl",$source//"$here/chess.c26","$generated/opening.c26",$writer);
-run($^X,"$here/make_kernel.pl","$generated/kernel.c26",$return);compile();
-address()==$return or die'kernel return address moved';
-load("$out/chess.map")=~/^\s+\$([0-9a-fA-F]+)\s+ui_opening_write\s+\//m && hex($1)==$writer or die'opening writer address moved';
+run($^X,"$here/make_kernel.pl","$generated/kernel.c26");compile();
 (-s "$out/vcs_chess.3e.bin")==16384 or die'16K ROM size';
 print"$out/vcs_chess.3e.bin\n";

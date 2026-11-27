@@ -188,12 +188,12 @@ recopying the executable templates.
 - `make_kernel.pl`: generates the independent 76-cycle scanline templates.
 - `make_opening.pl` / `opening*.c26`: certify the standard opening's 20 legal
   moves and generate a compact source-cache loader, disabled for custom boards.
-- `build.pl`: generates the kernel/loading data and links twice to resolve the
-  template's fixed-ROM return bytes and opening writer address, asserting that
-  both remain stable. The opening writer uses direct fixed-ROM calls, not new
-  bank-call trampolines. Scratch aliases share one startup zero record, not bytes.
-  Use this builder (or `make`), not a direct single compiler invocation: the
-  checked-in generated fragments can contain unresolved address placeholders.
+- `build.pl`: generates the kernel/loading data and compiles/links once. Kernel
+  return bytes use `<ir_next` / `>ir_next`, and opening writes call
+  `ui_opening_write` symbolically. The linker resolves these fixed-window
+  references without address patching or bank-call trampolines. Scratch aliases
+  share one startup zero record, not bytes. The checked-in generated fragments
+  also support the normal direct-compiler example smoke test.
   In-place builds keep temporary generated fragments outside the source tree,
   so building a ROM does not change reviewed assembly or its allowlist hashes.
 - `make_splash.pl` / `make_wait.pl`: accepted splash and wait-screen data.
