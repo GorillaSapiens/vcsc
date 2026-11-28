@@ -49,19 +49,22 @@ my@art=([0,0,0,0,0,0,0,0,0],map{$pieces{$_}}qw(pawn rook knight bishop queen kin
 my@back=(2,3,4,5,6,4,3,2);my@board=(@back,(1)x8,(0)x32,(9)x8,map{$_|8}@back);
 my$cursor_square=27;
 my$completed_depth;
+my$checker_dir=$ENV{VCSC_CHESS_CHECKER_DIR}//$out;
 sub computer_move{
  my($black,$rights,$ep)=@_;
- if(!-x"$out/search-oracle"){
+  if(!-x"$checker_dir/search-oracle"){
   system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
-   '-I',"$repo/simulator/mos6502","$repo/test/chess/search_oracle.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/search-oracle")==0 or die'host search oracle compile';
+    '-I',"$repo/simulator/mos6502","$repo/test/chess/search_oracle.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$checker_dir/search-oracle")==0 or die'host search oracle compile';
  }
   if(!defined$completed_depth){
-   system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
-    '-I',"$repo/simulator/mos6502","$repo/test/chess/native_search_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/native-search-cpu")==0 or die'native search depth witness compile';
-   $completed_depth=run("$out/native-search-cpu","$out/vcs_chess.3e.bin","$out/chess.map",$ENV{FLIPPED}?1:0);
+   if(!-x"$checker_dir/native-search-cpu"){
+    system($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
+     '-I',"$repo/simulator/mos6502","$repo/test/chess/native_search_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$checker_dir/native-search-cpu")==0 or die'native search depth witness compile';
+   }
+   $completed_depth=run("$checker_dir/native-search-cpu","$out/vcs_chess.3e.bin","$out/chess.map",$ENV{FLIPPED}?1:0);
    $completed_depth=~/\A([0-6])\s*\z/ or die'native completed depth';$completed_depth=$1;
   }
-  my$result=run("$out/search-oracle",join('',map{sprintf('%x',$_)}@board),$black,$rights,$ep,$completed_depth);
+  my$result=run("$checker_dir/search-oracle",join('',map{sprintf('%x',$_)}@board),$black,$rights,$ep,$completed_depth);
  $result=~/\A(\d+) (\d+)\s*\z/ or die'host search result';my($from,$to)=($1,$2);$from<64 or die'expected computer move';
  my$p=$board[$from];
  if(($p&7)==1){$board[$ep]=0 if!$board[$to]&&($from%8)!=($to%8);$p=($p&8)|5 if$to<8||$to>=56;}

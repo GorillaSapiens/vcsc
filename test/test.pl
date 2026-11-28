@@ -761,7 +761,7 @@ sub ruvcsc_generic_in_directory {
    }
 
    my $expected_exit = defined($meta->{expectexit}) ? $meta->{expectexit} : 0;
-   if ($exit_code != $expected_exit) {
+    if ($signal || $exit_code != $expected_exit) {
       return fail_result("command exit code $exit_code signal $signal expected $expected_exit\n" . join(' ', @cmd) . "\n" . $stderr);
    }
 

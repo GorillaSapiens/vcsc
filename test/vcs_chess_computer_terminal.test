@@ -1,0 +1,5 @@
+# runner: perl @TEST_ROOT@/vcs_chess_computer.pl @REPO@ @TMP@ terminal
+# phase: e2e
+# timeout: 1200
+# expectstdout: vcs_chess_computer ok
+# expectexit: 0

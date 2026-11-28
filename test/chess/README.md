@@ -137,7 +137,18 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   the ROM contains identical physical `ui_art` copies in both
   reader banks.
 
-- Production turns/computer: White-first starts in both viewpoints, three full
+- Production turns/computer:
+  The runner divides this coverage into production, human-move and terminal
+  groups (`vcs_chess_computer.pl`, `vcs_chess_computer_human.test`, and
+  `vcs_chess_computer_terminal.test`). They use separate temporary directories
+  and may run concurrently, rather than sharing one serial 20-minute deadline.
+  No cases are dropped. Running `vcs_chess_computer.pl REPO OUT` without a group
+  still executes everything. Stage start/completion timings go to stderr so a
+  timeout's retained diagnostics identify the active build/check. Each group
+  reuses its host oracle/checker executables across native fixtures, but every
+  fixture still runs its independent CPU, pixel and frame-timing checks.
+
+  White-first starts in both viewpoints, three full
   human/computer turns per side against an independent recursive minimax oracle,
   cancellation, rejection, ownership, source-cursor relocation, automatic promotion,
   en passant, no-legal-move positions, busy input, viewpoint/reset interruption
