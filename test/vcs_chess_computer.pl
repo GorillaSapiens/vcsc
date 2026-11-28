@@ -52,9 +52,11 @@ for my$view(0,1){for my$castle(1,2){
 }
 if($group eq'all'||$group eq'terminal'){
 for my$view(0,1){for my$human(0,1){for my$end(1,2){
- local$ENV{TEST_GAME}=1;local$ENV{TEST_END}=$end;local$ENV{TEST_END_HUMAN}=$human;local$ENV{FLIPPED}=$view;
- my$result=run($^X,"$repo/test/chess/build_ui.pl",$repo,"$out/terminal-$view-$human-$end");
+for my$origin(0,1){next if$origin&&$human;
+  local$ENV{TEST_GAME}=1;local$ENV{TEST_END}=$end;local$ENV{TEST_END_HUMAN}=$human;local$ENV{FLIPPED}=$view;
+  local$ENV{TEST_END_ORIGIN}=$origin;
+  my$result=run($^X,"$repo/test/chess/build_ui.pl",$repo,"$out/terminal-$view-$human-$end".($origin?'-origin':''));
  $result=~/[1-9][0-9]{3,} stable 262-line frames/&&$result=~/Native thinking:/ or die$result;
-}}}
+}}}}
 }
 print"vcs_chess_computer ok\n";

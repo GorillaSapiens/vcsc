@@ -64,6 +64,7 @@ bank3 void ui_initialize(void) {
     ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
     ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;ui_pause := 0;AUDV0 := 0;AUDV1 := 0;
     ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := UI_OPENING_CACHED * 32;
+    asm jsr ai_reversal_clear;
     if (!UI_OPENING_CACHED) { ui_check := 192; }
     if (UI_OPENING_CACHED) { ui_opening_seed();ui_opening_green(); }
 }
@@ -240,6 +241,8 @@ bank3 void ui_apply_move(void) {
     asm sta.z ui_dirty;asm lda #255;asm sta.z ui_last_to;asm rts;
     asm @commit_ready:;
     ui_rules_commit();
+    asm lda.z ui_game;asm and #4;asm beq @human_commit;
+    asm jsr ai_reversal_remember;asm @human_commit:;
     ui_square := ui_selected;ui_read();
     ui_last := ui_selected;if (ui_piece & 8) { ui_last |= 64; }
     ui_last_to := ui_cursor;

@@ -562,6 +562,7 @@ bank0 void ui_begin_frame(void) {
 
 include "kernel.c26"
 include "renderer.c26"
+include "reversal.c26"
 include "mobility.c26"
 // Place the large fixed-ROM startup/raster routines before the small search
 // accessors, so the latter can fill the remaining bank-7 alignment gaps.

@@ -142,12 +142,21 @@ if($ENV{TEST_HOVER}){
 if($ENV{TEST_END}){
  my$black=$ENV{TEST_END_HUMAN}?($ENV{FLIPPED}?1:0):($ENV{FLIPPED}?0:1);
  my@board=(0)x64;$board[$black?0:63]=$black?6:14;$board[$black?18:45]=$black?14:6;
- $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
+  $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
+  if($ENV{TEST_END_ORIGIN}&&$ENV{TEST_END}==1){
+   @board=(0)x64;$board[$black?0:63]=$black?6:14;$board[$black?10:53]=$black?14:6;$board[$black?17:46]=$black?12:4;
+  }
  # Change only the fixture's initial board data, not production startup code
  # or its call/stack/timing budget. No extra ROM bytes are needed.
  my$bytes=join(',',map{$board[2*$_]|($board[2*$_+1]<<4)}0..31);
  $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'terminal fixture board';
- $s=~s/ui_game := UI_OPENING_CACHED \* 32;/ui_game := $black;/ or die'terminal side';
+  $s=~s/ui_game := UI_OPENING_CACHED \* 32;/ui_game := $black;/ or die'terminal side';
+  if($ENV{TEST_END_ORIGIN}){
+   my$from=$black?($ENV{TEST_END}==1?24:10):($ENV{TEST_END}==1?39:53);
+   my$to=$black?($ENV{TEST_END}==1?17:9):($ENV{TEST_END}==1?46:54);my$last=$from|($black?64:0);
+   $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := $from;ui_selected := 255;/ or die'terminal origin cursor';
+   $s=~s/ui_last := 255;ui_last_to := 255;/ui_last := $last;ui_last_to := $to;/ or die'terminal move history';
+  }
 }
 my@source;
 if($ENV{TEST_LOUVRE}){

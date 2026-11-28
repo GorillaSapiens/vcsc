@@ -7,7 +7,7 @@ bank0 void ui_terminal_ready(void) {
     asm lda.z ui_cursor;asm sta.z ui_dirty_next;
     ui_terminal_finish();
 }
-bank3 void ui_terminal_finish(void) {
+bank5 void ui_terminal_finish(void) {
     asm lda #0;asm sta.z ui_valid;asm sta.z ui_pending;asm sta.z ui_fire;
     asm lda #255;asm sta.z ui_hover;asm sta.z ui_selected;
     asm lda #128;asm sta.z ui_sound;asm lda #32;asm sta.z ui_flash;

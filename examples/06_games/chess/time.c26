@@ -63,6 +63,7 @@ bank2 void ai_control(void) {
         ai_candidate();asm @generated:;asm rts;
     asm @not_generate:;
     asm lda.z startup_phase;asm cmp #10;asm bne @not_update;
+    asm jsr ai_reversal_score;
     ai_update();return;
     asm @not_update:;
     asm lda.z ai_ply;asm bne @deadline;asm lda.z startup_phase;asm cmp #1;asm bne @deadline;

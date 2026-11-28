@@ -78,11 +78,16 @@ if($ENV{TEST_HOVER}){$cursor_square=($ENV{FLIPPED}?0:56)+$ENV{TEST_HOVER};}
 if($ENV{TEST_UI}){$board[51]=0;$board[43]=9;$cursor_square=51;}
 if($ENV{TEST_GAME}&&$ENV{TEST_UI}){($computer_from,$computer_to)=computer_move(1,15,255);}
 my$selected_square=255;
-my$end_king;
+my($end_king,$end_from,$end_to,$end_ink);
 if($ENV{TEST_END}){
  my$black=$ENV{TEST_END_HUMAN}?($ENV{FLIPPED}?1:0):($ENV{FLIPPED}?0:1);
  @board=(0)x64;$end_king=$black?0:63;$board[$end_king]=$black?6:14;$board[$black?18:45]=$black?14:6;
- $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
+  $board[$black?($ENV{TEST_END}==2?9:17):($ENV{TEST_END}==2?54:46)]=$black?13:5;
+  if($ENV{TEST_END_ORIGIN}){
+   if($ENV{TEST_END}==1){@board=(0)x64;$board[$end_king]=$black?6:14;$board[$black?10:53]=$black?14:6;$board[$black?17:46]=$black?12:4;}
+   $end_from=$black?($ENV{TEST_END}==1?24:10):($ENV{TEST_END}==1?39:53);
+   $end_to=$black?($ENV{TEST_END}==1?17:9):($ENV{TEST_END}==1?46:54);$end_ink=$black?0x8e:0x80;$cursor_square=$end_from;
+  }
 }
 if($ENV{TEST_PROMOTION}){@board=(0)x64;$board[12]=9;$board[52]=1;$selected_square=$ENV{FLIPPED}?52:12;$cursor_square=$ENV{FLIPPED}?60:4;}
 if($ENV{TEST_RESET}){$cursor_square=27;}
@@ -130,7 +135,9 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
        if($ENV{TEST_UI}&&!$ENV{TEST_GAME}&&$sq==43){$ink=0x8e;}
        if($ENV{TEST_ACCENTS}&&$sq==31){$ink=$ENV{FLIPPED}?0x8e:0x80;}
        if($ENV{TEST_SPECIAL}&&!$ENV{TEST_GAME}&&$sq==$special_to){$ink=$ENV{FLIPPED}?0x80:0x8e;}
-       if(defined$computer_from&&$sq==$computer_to){$ink=$board[$sq]&8?0x8e:0x80;}
+        if(defined$computer_from&&$sq==$computer_to){$ink=$board[$sq]&8?0x8e:0x80;}
+        if(defined$end_to&&$sq==$end_to){$ink=$end_ink;}
+        if(defined$end_from&&$sq==$end_from){$bits=$xart[$gy];$ink=$end_ink;$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;}
        if(!$ENV{TEST_END}&&$sq==$cursor_square&&!$hidden){
         $bits=$xart[$gy];$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
          $ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);

@@ -37,6 +37,29 @@ int main(int argc,char**argv){
         Machine::check(bool(state("ai_stop"))==bool(level),"deadline expires on the exact final frame; random level has no clock");
         call("ai_clock",2);Machine::check(remaining()==0,"expired clock saturates");
     }
+    call("ai_reversal_clear",7);
+    for(unsigned i=46;i<50;++i)Machine::check(m.ram[9][i]==255,"reset clears both computer-move histories");
+    for(unsigned black=0;black<2;++black){
+        const unsigned from=black?6:57,to=black?21:42;
+        state("ui_game")=uint8_t(black);state("ui_selected")=uint8_t(from);state("ui_cursor")=uint8_t(to);
+        call("ai_reversal_remember",7);
+        Machine::check(m.ram[9][46+black*2]==from&&m.ram[9][47+black*2]==to,"committed computer move retains its own color's source/destination");
+        Machine::check(m.ram[9][46+(1-black)*2]==(black?57:255),"committing one color does not overwrite the other color's history");
+        for(unsigned ply=0;ply<2;++ply)for(int score:{100,-1,29999,-29999}){
+            state("ai_ply")=uint8_t(ply);state("ui_selected")=uint8_t(to);state("ui_cursor")=uint8_t(from);
+            m.riot.at(sy.at("ui_colors")-128)=uint8_t(score);
+            m.riot.at(sy.at("ui_colors")-127)=uint8_t(unsigned(score)>>8);
+            call("ai_reversal_score",7);
+            const int actual=int16_t(unsigned(state("ui_colors"))+(unsigned(m.riot.at(sy.at("ui_colors")-127))<<8));
+            const int expected=score-(!ply&&std::abs(score)<29000?16:0);
+            Machine::check(actual==expected,"reversal penalty is modest, signed, root-only and preserves mate distances");
+        }
+        state("ai_ply")=0;state("ui_selected")=uint8_t(to+1);state("ui_cursor")=uint8_t(from);
+        state("ui_colors")=100;m.riot.at(sy.at("ui_colors")-127)=0;
+        call("ai_reversal_score",7);
+        Machine::check(state("ui_colors")==100&&!m.riot.at(sy.at("ui_colors")-127),"ordinary development is not charged a reversal penalty");
+    }
+    call("ai_reversal_clear",7);
     // Turn-entry visibility delay is separate from the engine's frame clock.
     state("ui_pause")=15;state("ui_dirty")=12;state("ui_dirty_next")=255;state("ui_ep")=255;
     call("ui_pause_tick",5);Machine::check(state("ui_pause")==15,"post-move pause waits for ordinary redraws");

@@ -68,14 +68,13 @@ bank5 void ai_evaluate(void) {
                 asm sec;asm lda.z offset;asm sbc #20;asm sta.z offset;
                 asm lda.z offset + 1;asm sbc #0;asm sta.z offset + 1;
             }
-            // Keep the first rated pass affordable: one extra exchange ply,
-            // then two on deeper iterations, within the absolute six-ply cap.
+            // Search capture and recapture even on the first rated pass:
+            // stopping after QxN alone misvalues a pawn-defended knight.
+            // Two exchange plies remain within the absolute six-ply cap.
             ai_phase := 5;
             asm lda.z ai_ply;asm cmp #6;asm bcs @evaluated;
-            asm lda.z ai_depth;asm cmp #1;asm bne @two_extra;
-            asm lda #2;asm jmp @extension_limit;
-            asm @two_extra:;asm clc;asm adc #2;
-            asm @extension_limit:;asm cmp.z ai_ply;asm bcc @evaluated;asm beq @evaluated;
+            asm lda.z ai_depth;asm clc;asm adc #2;
+            asm cmp.z ai_ply;asm bcc @evaluated;asm beq @evaluated;
             asm @extend:;ai_phase := 11;asm @evaluated:;return;
         asm @next_unit:;
     }

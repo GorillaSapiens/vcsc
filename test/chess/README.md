@@ -43,6 +43,20 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 
 ## Retained coverage
 
+- Terminal redraws retain the final move's origin cross and both mover-specific
+  blue shades. Real human moves create mate and bishop stalemate; independent
+  cartridge-RAM checks cover both viewpoints and rebuilding the opposite view.
+  Native `TEST_END_ORIGIN` fixtures independently check exact final-origin and
+  destination pixels for mate and stalemate while retaining 262-line timing.
+
+- A root-only 16-centipawn preference discourages immediately undoing the last
+  committed computer move. Independent CPU tests cover both color histories,
+  reset, ordinary moves, signed penalties, deeper-ply exclusion and exact mate
+  scores. The full-board Level 2 e4/Nf6, Qf3 fixture must complete a rated pass
+  without unnecessarily undeveloping the pawn-defended knight. Capture analysis
+  includes a recapture even on the first iteration; the independent recursive
+  oracle applies the root history preference separately from positional scoring.
+
 - A human commit holds the fully redrawn board for fifteen frames before search
   entry. The timed CPU witness checks ordinary/queued/special redraw gating and
   an exact saturating countdown separate from the search clock. Production input

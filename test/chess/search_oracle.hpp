@@ -68,13 +68,14 @@ static int search_node(const RulesBoard& b,bool black,unsigned rights,unsigned e
     if(found)return best;
     return checked?-30000+int(ply):0;
 }
-static SearchMove search_best(const RulesBoard& b,bool black,unsigned rights,unsigned ep,unsigned level=1) {
+static SearchMove search_best(const RulesBoard& b,bool black,unsigned rights,unsigned ep,unsigned level=1,SearchMove previous={64,64}) {
     SearchMove best{64,64};int best_score=-30001;
     for(unsigned index=0;index<64;++index)for(unsigned to=0;to<64;++to){
         const unsigned from=index^(black?6:57);
         if(!rules_legal(b,from,to,black,rights,ep))continue;
         const auto move=SearchMove{from,to};
-        const int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),level-1,1,-30001,-best_score,level==1?2:level+2);
+        int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),level-1,1,-30001,-best_score,level+2);
+        if(from==previous.second&&to==previous.first&&std::abs(score)<29000)score-=16;
         if(score>best_score){best_score=score;best={from,to};}
     }
     return best;

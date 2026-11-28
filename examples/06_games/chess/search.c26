@@ -26,7 +26,10 @@ inline void ai_map_node(void) {
     asm lda.z ai_ply;asm lsr a;asm lsr a;asm clc;asm adc #>CHESS_NODE_READ;asm sta.z next_rank;
     asm lda.z ai_ply;asm ror a;asm ror a;asm ror a;asm and #192;asm sta.z source;
 }
-bank7 void ai_history_load(void) { ai_map_node();asm jmp ai_history_read; }
+// Context/copy operations run at a shallow call depth and share this mapper.
+// Hot piece/byte accessors keep it inline to preserve their stack bound.
+bank7 void ai_map_context(void) { ai_map_node(); }
+bank7 void ai_history_load(void) { ai_map_context();asm jmp ai_history_read; }
 bank7 void ai_history_restore(void) {
     asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
     asm lda #<CHESS_NODE_READ;asm sta.z source;asm lda #>CHESS_NODE_READ;asm sta.z next_rank;
@@ -48,25 +51,25 @@ bank7 void ai_root_save(void) {
 // A child gets its own board before making the speculative move. Registers
 // transfer each byte directly between RAM banks, never through gameplay RAM.
 bank7 void ai_child_begin(void) {
-    ai_map_node();asm lda.z source;asm clc;asm adc #64;asm sta.z cell;
+    ai_map_context();asm lda.z source;asm clc;asm adc #64;asm sta.z cell;
     asm lda.z next_rank;asm adc #4;asm sta.z value;asm inc.z ai_ply;asm ldy #33;
     asm @child_copy:;asm lda (source),y;asm sta (cell),y;asm dey;asm bpl.same @child_copy;
     asm jmp ai_rom4;
 }
 bank7 void ai_history_save(void) {
-    ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
+    ai_map_context();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
     asm ldy #32;asm lda.z ui_joy;asm sta (source),y;asm iny;asm lda.z ui_ep;asm sta (source),y;
     asm jmp ai_history_restore;
 }
 bank7 void ai_context_save(void) {
-    ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
+    ai_map_context();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
     asm lda.z source;asm clc;asm adc #34;asm sta.z source;
     asm ldy #11;asm @save_frame:;asm ldx ai_context_fields,y;
     asm lda.zx $00,x;asm sta (source),y;asm dey;asm bpl.same @save_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_load(void) {
-    ai_map_node();
+    ai_map_context();
     asm lda.z source;asm clc;asm adc #34;asm sta.z source;
     asm ldy #11;asm @load_frame:;asm ldx ai_context_fields,y;
     asm lda (source),y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
@@ -384,6 +387,7 @@ bank4 void ai_remainder(void) {
 bank2 void ai_random_exhausted(void) {
     // Root-only fallback: no minimax score is needed, and ui_glyph is still
     // the zero reservoir count installed at entry (random probes don't use it).
-    ai_first_source();ui_cursor := 0;ui_valid := 0;ui_hover := 0;
-    ui_pending := 255;ui_promotion := 0;ai_phase := 2;
+    ai_first_source();ui_pending := 255;
+    asm lda #0;asm sta.z ui_cursor;asm sta.z ui_valid;asm sta.z ui_hover;asm sta.z ui_promotion;
+    asm lda #2;asm sta.z startup_phase;
 }

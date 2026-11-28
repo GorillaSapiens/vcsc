@@ -1,0 +1,29 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// A modest root-only preference, never a legality ban. Sixteen centipawns
+// discourages undoing the last computer move, but is smaller than a pawn.
+// Keep separate histories for both colors and update only at actual commit.
+bank7 void ai_reversal_clear(void) {
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm lda #255;asm ldx #3;
+    asm @clear:;asm sta CHESS_REVERSAL_WRITE,x;asm dex;asm bpl @clear;
+    asm lda #3;asm sta CHESS_ROM_SELECT;
+}
+bank7 void ai_reversal_remember(void) {
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm lda.z ui_game;asm and #1;asm asl a;asm tax;
+    asm lda.z ui_selected;asm sta CHESS_REVERSAL_WRITE,x;
+    asm lda.z ui_cursor;asm sta CHESS_REVERSAL_WRITE + 1,x;
+    asm lda #3;asm sta CHESS_ROM_SELECT;
+}
+bank7 void ai_reversal_score(void) {
+    asm lda.z ai_ply;asm bne @done;
+    // Leave proven mate distances exact, including unavoidable losing mates.
+    asm lda.z ui_colors + 1;asm cmp #117;asm beq @done;asm cmp #138;asm beq @done;
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm lda.z ui_game;asm and #1;asm asl a;asm tax;
+    asm lda CHESS_REVERSAL_READ,x;asm cmp.z ui_cursor;asm bne @done;
+    asm lda CHESS_REVERSAL_READ + 1,x;asm cmp.z ui_selected;asm bne @done;
+    asm sec;asm lda.z ui_colors;asm sbc #16;asm sta.z ui_colors;
+    asm lda.z ui_colors + 1;asm sbc #0;asm sta.z ui_colors + 1;
+    asm @done:;asm lda #2;asm sta CHESS_ROM_SELECT;
+}

@@ -60,8 +60,10 @@ inline void ai_generate(void) {
 // the speculative board and node side, never physical gameplay occupancy.
 inline void ai_candidate(void) {
     ui_square := ui_cursor;asm ldy #2;asm jsr ai_read_piece;
-    asm lda.z ui_piece;asm beq @empty;
-    asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm asl a;asm asl a;asm asl a;
+    // The fixed-ROM reader leaves the nibble in A. Only side bit 0 survives
+    // the shifts and final AND #8, so no intermediate side mask is needed.
+    asm beq @empty;
+    asm lda.z ui_game;asm eor.z ai_ply;asm asl a;asm asl a;asm asl a;
     asm eor.z ui_piece;asm and #8;asm bne @reject;
     // Pawns cannot capture straight ahead.
     asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @done;

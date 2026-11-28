@@ -139,8 +139,12 @@ bank4 void ui_build(void) {
 bank5 void ui_build_rows(void) {
     asm @row:;asm lda #0;asm sta.z value;asm ldx.z cell;asm cpx #9;asm bcs @align;
     asm lda.z ui_piece;asm and #7;asm sta.z kind;
-    asm lda.z refreshing;asm bne.same @art;
-    asm lda.z ui_game;asm and #2;asm bne.same @art;
+    asm lda.z ui_game;asm and #2;asm beq @live_art;
+    // Game over has no interactive cursor, but the final move still has a
+    // steady origin marker, including after a complete viewpoint rebuild.
+    asm lda.z ui_square;asm eor.z ui_last;asm and #191;asm bne @art;
+    asm lda #7;asm sta.z kind;asm jmp @art;
+    asm @live_art:;asm lda.z refreshing;asm bne.same @art;
     asm @cursor:;asm lda.z ui_glyph;asm sta.z kind;
     // Nine rows per piece: compute the offset instead of duplicating a table.
     asm @art:;asm lda.z kind;asm asl a;asm asl a;asm asl a;asm clc;asm adc.z kind;asm tay;
@@ -188,7 +192,10 @@ inline void ir_square_color(void) {
     asm lda.z ui_square;asm cmp.z ui_last_to;asm bne.same @last_ink_ready;
     asm lda #128;asm bit.z ui_last;asm bvc.same @last_ink;asm lda #142;
     asm @last_ink:;asm sta.z kind;
-    asm @last_ink_ready:;asm lda.z ui_game;asm and #2;asm bne @ink_done;
+    asm @last_ink_ready:;asm lda.z ui_game;asm and #2;asm beq @live_ink;
+    asm lda.z ui_square;asm eor.z ui_last;asm and #191;asm bne @ink_done;
+    ui_empty_cursor_color();asm jmp @ink_done;
+    asm @live_ink:;
     asm lda.z refreshing;asm bne @ink_done;
     asm lda.z ui_square;asm cmp.z ui_selected;asm bne.same @destination_ink;
     asm cmp.z ui_cursor;asm bne.same @source_ink;

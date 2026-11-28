@@ -18,8 +18,9 @@ while($layout=~/asm (CHESS_\w+) = ([^;]+);/g){
   $expr=~/\A\s*\d+(?:\s*[+*-]\s*\d+)*\s*\z/ or die"unsupported layout expression: $expr";
   $value{$name}=eval $expr;die$@ if$@;
 }
-keys(%value)==24 or die'RAM allocation definitions missing';
+keys(%value)==26 or die'RAM allocation definitions missing';
 $value{CHESS_NODE_READ}==0x1000&&$value{CHESS_CACHE_READ}==0x1180&&$value{CHESS_CONTEXT_PHASE_WRITE}==0x15d2 or die'packed allocation changed';
+$value{CHESS_REVERSAL_READ}==0x102e&&$value{CHESS_REVERSAL_WRITE}==0x142e or die'reversal history overlaps the root frame';
 my$copy="$out/literal-source";
 find({no_chdir=>1,wanted=>sub{
  return unless -f$_&&/\.(?:c26|pl|dot)\z/;

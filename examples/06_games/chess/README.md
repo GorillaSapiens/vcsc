@@ -97,8 +97,12 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   move: developing another minor piece is preferred to shuffling the first.
   Castled king placement receives the same bonus. Rooks and queens receive no
   activity bonus, so moving them early is not rewarded merely for activity.
-  Bounded quiescence searches captures, en passant and promotions for one extra
-  ply on the first iteration and two on deeper iterations. Checked nodes search
+   A 16-centipawn root penalty discourages immediately undoing that color's last
+   committed computer move. It is not a ban: material and mate take precedence,
+   and proven mate distances stay exact. Human moves do not overwrite this history;
+   reset clears it. Level zero remains random.
+   Bounded quiescence searches captures, en passant and promotions for two extra
+   plies, including the first iteration so a capture includes its recapture. Checked nodes search
   all evasions rather than standing pat; extension horizons and the absolute
   six-ply limit still bound the search.
   This replaces the old explicit pin/skewer rating with actual exchange search.
@@ -155,6 +159,9 @@ selection/falling placement sweeps, rejection buzzes, and neutral cancellation
 clicks use TIA channel 0. Every successful move, including a computer move,
 relocates the cursor to that piece's former square; no source stipple remains.
 The destination-piece accent lasts until the next successful move.
+The final move's blue origin cross and destination accent remain visible after
+mate or stalemate, including after a viewpoint change; no interactive cursor
+or selection is enabled in the terminal state.
 Checkmate plays a rising eight-note fanfare; stalemate plays two falling
 wah-wah phrases. Each result tune plays once for about two seconds, then goes
 silent. Reset stops the tune; changing viewpoints does not restart it.
@@ -284,6 +291,9 @@ The seven search nodes use 64-byte slots in the work array. Each stores 46
 live bytes. Five bytes after the existing suspended human context hold the
 remaining frame budget, retained move and completed depth. The deadline flag
 borrows the drained redraw queue during search; commit/cancellation reclaims it.
+Four unused root-slot bytes at offsets 46–49 retain each color's last committed
+computer move. They do not overlap the 46-byte suspended frame or human cache,
+and require no additional RIOT or cartridge RAM allocation.
 Accessors reuse two adjacent startup-scratch bytes as a pointer,
 without allocating extra RIOT bytes. At search entry, the gameplay board is
 copied once to slot zero. Children
