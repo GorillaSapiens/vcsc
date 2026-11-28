@@ -86,16 +86,31 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   is the first fully validated legal move. If none has yet been found, legality
   scanning must finish rather than inventing a move or declaring a false mate.
   Proven mates and completion of the six-ply storage limit may finish early.
-  Commit, redraw and human-response caching follow the search budget.
+   After a human move, all move redraws (including castling/en-passant squares)
+   finish, then the board remains visible for 15 frames (a quarter second)
+   before thinking begins. This pause does not consume the search budget.
+   Commit, redraw and human-response caching follow the search budget.
   Material values remain pawn 100, knight 300, bishop 310, rook 500, queen 900.
   Development/center bonuses favor minor pieces; pawns gain advancement bonuses.
+  Knights and bishops receive a 24-centipawn bonus for leaving their original
+  home squares. This is a position bonus, not a reward accumulated on every
+  move: developing another minor piece is preferred to shuffling the first.
+  Castled king placement receives the same bonus. Rooks and queens receive no
+  activity bonus, so moving them early is not rewarded merely for activity.
   Bounded quiescence searches captures, en passant and promotions for one extra
   ply on the first iteration and two on deeper iterations. Checked nodes search
   all evasions rather than standing pat; extension horizons and the absolute
   six-ply limit still bound the search.
   This replaces the old explicit pin/skewer rating with actual exchange search.
   Mate takes priority over ordinary scores; stalemate scores zero. Equal scores
-  retain board order. The computer always promotes to a Queen. Thinking remains
+   retain deterministic source order, starting at a home knight (g8 for Black,
+   b1 for White); destinations remain in board order. This also keeps the legal
+   timeout fallback away from an arbitrary a-rook shuffle. Direct pawn, knight,
+   king and sliding-piece candidates avoid scanning impossible destinations.
+   King-safety scans probe outward from the king, stopping each ray at its first
+   occupant. A known adjacent check needs only king moves or captures of that
+   checker; en-passant possibilities retain the full validated scan.
+   The computer always promotes to a Queen. Thinking remains
   sliced across stable frames and can be canceled by Reset, Select or viewpoint
   changes. This remains a small engine, not a strong chess opponent.
 - Thinking replaces the board with a solid background, choosing a
@@ -230,8 +245,8 @@ keeps generated wait-screen rows in visual binary notation.
 Move commits run in VBLANK; extra rook/capture-square redraws drain before
 another move is accepted. Castling rights use the saved joystick's unused low
 nibble. En passant history shares a byte with pending special-square redraws.
-RIOT and hardware-stack usage are checked by the linker: 106 bytes of objects
-and 21 bytes of stack, leaving one of the 128 bytes free. Computer candidate
+RIOT and hardware-stack usage are checked by the linker: 104 bytes of objects
+and 22 bytes of stack, leaving two of the 128 bytes free. Computer candidate
 state reuses controller/render-build scratch.
 
 ### Cartridge RAM: ten 1 KiB banks
@@ -265,7 +280,7 @@ binding is write-only. Addressing suffixes preserve instruction widths and cycle
 | Nine rank arrays (currently banks 0–8) | 1024 | 0 |
 | Work array (currently bank 9) | 0 | 472 reserved |
 
-The seven search nodes use 64-byte slots in the work array. Each stores 45
+The seven search nodes use 64-byte slots in the work array. Each stores 46
 live bytes. Five bytes after the existing suspended human context hold the
 remaining frame budget, retained move and completed depth. The deadline flag
 borrows the drained redraw queue during search; commit/cancellation reclaims it.

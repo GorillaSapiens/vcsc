@@ -49,5 +49,5 @@ $map=~/^\s+\$([0-9a-f]+)\s+ir_draw_banks\s+\//mi or die'bank relocation table';m
 my$rom=load("$out/symbolic/vcs_chess.3e.bin");
 substr($rom,7*2048+($address&2047),9)eq pack('C*',@high) or die'bank table lost linker relocations';
 ($address&255)<=247 or die'indexed bank table crosses a page';
-$map=~/^\s+ram\s+used=127 bytes .*objects=106 bytes hardware-stack=21 bytes/m or die'RIOT budget changed';
+$map=~/^\s+ram\s+used=126 bytes .*objects=104 bytes hardware-stack=22 bytes/m or die'RIOT budget changed';
 print"chess RAM symbols preserve exact ROM bytes\n";

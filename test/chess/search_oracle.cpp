@@ -17,6 +17,6 @@ int main(int argc,char** argv) {
     const unsigned depth=argc==6?unsigned(std::atoi(argv[5])):1;
     SearchMove move{64,64};
     if(depth)move=search_best(board,black,rights,ep,depth);
-    else for(unsigned from=0;from<64&&move.first==64;++from)for(unsigned to=0;to<64&&move.first==64;++to)if(rules_legal(board,from,to,black,rights,ep))move={from,to};
+    else for(unsigned index=0;index<64&&move.first==64;++index)for(unsigned to=0;to<64&&move.first==64;++to){const unsigned from=index^(black?6:57);if(rules_legal(board,from,to,black,rights,ep))move={from,to};}
     std::printf("%u %u\n",move.first,move.second);
 }

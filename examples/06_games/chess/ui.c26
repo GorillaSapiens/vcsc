@@ -41,6 +41,7 @@ uint8_t ui_game;
 uint8_t ui_level;
 // Persistent level corner: 0=idle, 128=build, 144=store the prepared glyph.
 uint8_t ui_notice;
+uint8_t ui_pause;
 uint8_t ui_rng;
 // 0..63: checked king; 64..127: safe king; 128..191: retire old marker;
 // 192: start physical status probe; 255: probe suspended in cartridge RAM.
@@ -61,7 +62,7 @@ bank3 void ui_initialize(void) {
     asm .def slot startup_scratch + 5;
     asm .def startup_phase startup_scratch + 6;
     ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
-    ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;AUDV0 := 0;AUDV1 := 0;
+    ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;ui_pause := 0;AUDV0 := 0;AUDV1 := 0;
     ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := UI_OPENING_CACHED * 32;
     if (!UI_OPENING_CACHED) { ui_check := 192; }
     if (UI_OPENING_CACHED) { ui_opening_seed();ui_opening_green(); }
@@ -253,6 +254,8 @@ bank3 void ui_apply_move(void) {
     ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
     asm lda.z ui_game;asm bmi.same @manual_move;
     asm lda.z ui_reset;asm and #2;asm bne.same @manual_move;
+    asm lda.z ui_game;asm and #4;asm bne @pause_ready;
+    asm lda #15;asm sta.z ui_pause;asm @pause_ready:;
     asm lda.z ui_reset;asm and #223;asm sta.z ui_reset;
     asm lda.z ui_game;asm eor #1;asm and #223;asm sta.z ui_game;
     asm and #8;asm beq.same @manual_move;

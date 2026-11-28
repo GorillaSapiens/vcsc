@@ -36,7 +36,9 @@ static int search_evaluate(const RulesBoard& b,bool black) {
         const int sign=bool(piece&8)!=black?1:-1,type=piece&7;
         const int center=int(std::min({at%8,7-at%8,at/8,7-at/8}));
         const int progress=type==1?2*int((piece&8)?7-at/8:at/8):0;
-        value+=sign*(worth[type]+weight[type]*center+progress);
+        const unsigned home=(piece&8)?at^56:at;
+        const int development=((type==3&&home!=1&&home!=6)||(type==4&&home!=2&&home!=5)||(type==6&&(home==2||home==6)))?24:0;
+        value+=sign*(worth[type]+(type==5?0:weight[type]*center)+progress+development);
         if(piece==(black?6:14))king=at;
     }
     if(king<64&&rules_attacked(b,king,black?0:8))value-=20;
@@ -53,7 +55,8 @@ static int search_node(const RulesBoard& b,bool black,unsigned rights,unsigned e
         found=true;
         if(!checked){best=search_evaluate(b,black);if(best>=beta)return best;alpha=std::max(alpha,best);}
     }
-    for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to){
+    for(unsigned index=0;index<64;++index)for(unsigned to=0;to<64;++to){
+        const unsigned from=index^(black?6:57);
         if(!rules_legal(b,from,to,black,rights,ep))continue;
         found=true;
         const bool pawn=(b[from]&7)==1;
@@ -67,7 +70,8 @@ static int search_node(const RulesBoard& b,bool black,unsigned rights,unsigned e
 }
 static SearchMove search_best(const RulesBoard& b,bool black,unsigned rights,unsigned ep,unsigned level=1) {
     SearchMove best{64,64};int best_score=-30001;
-    for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to){
+    for(unsigned index=0;index<64;++index)for(unsigned to=0;to<64;++to){
+        const unsigned from=index^(black?6:57);
         if(!rules_legal(b,from,to,black,rights,ep))continue;
         const auto move=SearchMove{from,to};
         const int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),level-1,1,-30001,-best_score,level==1?2:level+2);

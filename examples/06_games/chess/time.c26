@@ -41,7 +41,7 @@ inline void ai_fallback(void) {
     asm @done:;
 }
 inline void ai_iteration(void) {
-    if (ai_stop || ui_pending == 255) { return; }
+    asm lda.z ui_dirty_next;asm bne @complete;asm lda.z ui_pending;asm cmp #255;asm beq @complete;
     asm ldx #2;asm lda.z ui_pending;asm jsr ai_time_write;
     asm inx;asm lda.z ui_promotion;asm jsr ai_time_write;
     asm inx;asm lda.z ai_depth;asm jsr ai_time_write;
@@ -57,26 +57,21 @@ inline void ai_iteration(void) {
     asm @complete:;
 }
 bank2 void ai_control(void) {
-    if (ai_phase == 0 && !ai_stop) {
+    asm lda.z startup_phase;asm bne @not_generate;asm lda.z ui_dirty_next;asm bne @not_generate;
         ai_generate();
-        // Mobility was established before entering quiescence. Do not spend
-        // a full king-safety scan on quiet moves that cannot extend this node.
-        if ((ui_hover & 10) == 8 && ui_cursor < 64) {
-            ui_square := ui_cursor;asm ldy #2;asm jsr ai_read_piece;
-            if (ui_piece) { return; }
-            asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @quiet;
-            asm lda.z ui_cursor;asm cmp #8;asm bcc @candidate;asm cmp #56;asm bcs @candidate;
-            asm lda.z ui_ep;asm cmp #64;asm bcs @quiet;
-            asm lda.z ui_cursor;asm eor.z ui_selected;asm and #7;asm bne @candidate;
-            asm @quiet:;ui_valid := 70;asm @candidate:;
-        }
-        return;
-    }
-    if (ai_phase == 10) { ai_update();return; }
-    if (!ai_ply && ai_phase == 1) { ai_fallback(); }
-    if (ai_stop) { ai_timeout();return; }
-    if (ai_phase == 1) { return; }
+        asm lda.z ui_cursor;asm cmp #64;asm bcs @generated;
+        ai_candidate();asm @generated:;asm rts;
+    asm @not_generate:;
+    asm lda.z startup_phase;asm cmp #10;asm bne @not_update;
+    ai_update();return;
+    asm @not_update:;
+    asm lda.z ai_ply;asm bne @deadline;asm lda.z startup_phase;asm cmp #1;asm bne @deadline;
+    ai_fallback();asm @deadline:;
+    asm lda.z ui_dirty_next;asm beq @not_expired;
+    ai_timeout();return;
+    asm @not_expired:;asm lda.z startup_phase;asm cmp #1;asm beq @finished;
     ai_iteration();
+    asm @finished:;
 }
 // Only fixed ROM can execute while cartridge RAM occupies the switch window.
 // Register-only bridges return to ROM 2, preserving X and the transferred A.

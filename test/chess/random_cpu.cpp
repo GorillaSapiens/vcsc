@@ -36,7 +36,7 @@ int main(int argc,char**argv){
         for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
         state("ui_rng")=uint8_t(seed);state("ui_level")=0;state("ui_game")=uint8_t(4|unsigned(black));state("flipped")=uint8_t(!black);
         state("ui_joy")=uint8_t(240|rights);state("ui_ep")=uint8_t(ep);state("ui_reset")=0;state("ui_repeat")=27;
-        call("ui_search_begin",2);Machine::check(state("startup_phase")==9&&word("write_port")==1024&&word("operand"),"level zero starts bounded random probing");
+        call("ui_search_begin",4);Machine::check(state("startup_phase")==9&&word("write_port")==1024&&word("operand"),"level zero starts bounded random probing");
         if(force_fallback)put_word("write_port",0);
         if(forced_pair<4096){
             const unsigned previous=(forced_pair&32768)?((forced_pair^0xb400)<<1)|1:forced_pair<<1;

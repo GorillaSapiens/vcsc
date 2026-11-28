@@ -37,6 +37,17 @@ int main(int argc,char**argv){
         Machine::check(bool(state("ai_stop"))==bool(level),"deadline expires on the exact final frame; random level has no clock");
         call("ai_clock",2);Machine::check(remaining()==0,"expired clock saturates");
     }
+    // Turn-entry visibility delay is separate from the engine's frame clock.
+    state("ui_pause")=15;state("ui_dirty")=12;state("ui_dirty_next")=255;state("ui_ep")=255;
+    call("ui_pause_tick",5);Machine::check(state("ui_pause")==15,"post-move pause waits for ordinary redraws");
+    state("ui_dirty")=255;state("ui_dirty_next")=13;
+    call("ui_pause_tick",5);Machine::check(state("ui_pause")==15,"post-move pause waits for queued redraws");
+    state("ui_dirty_next")=255;state("ui_ep")=131;
+    call("ui_pause_tick",5);Machine::check(state("ui_pause")==15&&!state("value"),"post-move pause lets special squares drain first");
+    state("ui_ep")=255;
+    for(unsigned frame=0;frame<15;++frame){call("ui_pause_tick",5);Machine::check(state("ui_pause")==14-frame&&state("value"),"post-move pause lasts exactly fifteen complete board frames");}
+    call("ui_pause_tick",5);Machine::check(!state("ui_pause"),"post-move pause saturates at zero");
+    Machine::check(!m.ram[9][467]&&!m.ram[9][468],"post-move pause never starts or consumes the search clock");
     // Exhaustively compare the ROM generator with independent coordinate math.
     // It may yield on its timer floor, but may never jump over a candidate.
     for(unsigned black=0;black<2;++black)for(unsigned ply=0;ply<2;++ply)
@@ -65,11 +76,73 @@ int main(int argc,char**argv){
             start=expected+1;if(start<64)state("ui_cursor")=uint8_t(start);
         }
     }
+    // Compare outward king probes independently at edges and in the center,
+    // with either color and with friendly/enemy blockers on sliding rays.
+    auto pixel=[&](unsigned i)->uint8_t&{return m.riot.at(sy.at("ui_pixels")-128+i);};
+    auto color=[&](unsigned i)->uint8_t&{return m.riot.at(sy.at("ui_colors")-128+i);};
+    for(unsigned king:{0u,4u,7u,27u,36u,56u,60u,63u})
+    for(unsigned black=0;black<2;++black)for(unsigned type=1;type<=6;++type)
+    for(unsigned enemy=0;enemy<64;++enemy)for(unsigned blocked=0;blocked<3;++blocked){
+        if(enemy==king)continue;
+        RulesBoard position{};position[king]=uint8_t(black?6:14);position[enemy]=uint8_t(type|(black?8:0));
+        if(blocked){
+            const unsigned middle=((king/8+enemy/8)/2)*8+(king%8+enemy%8)/2;
+            if(middle!=king&&middle!=enemy)position[middle]=uint8_t(1|((bool(blocked==1)^bool(black))?8:0));
+        }
+        for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(position[2*i]|(position[2*i+1]<<4));
+        state("ui_reset")=0;state("ui_valid")=2;
+        pixel(0)=uint8_t(black?6:14);pixel(4)=uint8_t(black?0:63);color(4)=2;color(5)=0;
+        for(unsigned slices=0;state("ui_valid")<64;++slices){
+            Machine::check(slices<20,"bounded outward attack scan");call("ui_rules_step",6);
+        }
+        const bool attacked=rules_attacked(position,king,black?0:8);
+        if((state("ui_valid")==70)!=attacked)std::fprintf(stderr,"attack mismatch: king %u black %u type %u enemy %u blocker %u valid %u expected %u\n",king,black,type,enemy,blocked,state("ui_valid"),unsigned(attacked));
+        Machine::check((state("ui_valid")==70)==attacked,"outward king-safety probes match independent attack oracle");
+    }
+    // The occupancy/quiescence prefilter must preserve every independently
+    // legal candidate, including both slot parities and special pawn moves.
+    unsigned witnesses=0,promotions=0,en_passant=0;uint32_t seed=0x735291u;
+    for(unsigned fixture=0;fixture<26;++fixture){
+        RulesBoard position{};unsigned ep=255;
+        if(fixture<24){
+            position[4]=6;position[60]=14;
+            for(unsigned at=0;at<64;++at){
+                seed=seed*1664525u+1013904223u;
+                if(at!=4&&at!=60&&(seed>>28)<5)position[at]=uint8_t(1+(seed%5)+((seed&256)?8:0));
+            }
+            // Explicit promotion opportunities in addition to random boards.
+            position[8]=9;position[55]=1;
+        }else{
+            position[4]=6;position[60]=14;
+            if(fixture==24){position[28]=9;position[27]=1;ep=27;}
+            else{position[35]=1;position[36]=9;ep=36;}
+        }
+        for(unsigned black=0;black<2;++black)for(unsigned ply=0;ply<2;++ply){
+            for(unsigned i=0;i<32;++i)m.ram[9][ply*64+i]=uint8_t(position[2*i]|(position[2*i+1]<<4));
+            for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to){
+                if(!rules_legal(position,from,to,black,15,ep))continue;
+                const bool pawn=(position[from]&7)==1;
+                const bool special=pawn&&!position[to]&&from%8!=to%8;
+                for(unsigned quiet=0;quiet<2;++quiet){
+                    if(quiet&&!position[to]&&!special)continue;
+                    state("ui_game")=uint8_t(4|(black^ply));state("ai_ply")=uint8_t(ply);
+                    state("ui_selected")=uint8_t(from);state("ui_cursor")=uint8_t(to);
+                    state("ui_hover")=uint8_t(((position[from]&7)<<5)|(quiet?8:0));
+                    state("ui_ep")=uint8_t(ep);state("ui_valid")=0;
+                    state("ai_stop")=0;state("startup_phase")=0;
+                    call("ai_control",2);
+                    Machine::check(state("ui_cursor")==to&&state("ui_valid")==0,"prefilter preserves independently legal normal/capture candidates");
+                    ++witnesses;if(pawn&&(to<8||to>=56))++promotions;if(special)++en_passant;
+                }
+            }
+        }
+    }
+    Machine::check(witnesses>1000&&promotions&&en_passant>=8,"prefilter coverage includes promotions and both en-passant colors/parities");
     RulesBoard b{};b[4]=6;b[60]=14;b[8]=1;b[48]=9;b[57]=11;
     auto begin=[&](){
         for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
         state("ui_level")=1;state("ui_game")=4;state("flipped")=1;state("ui_joy")=240;state("ui_ep")=255;state("ui_reset")=0;state("ui_repeat")=27;
-        call("ui_search_begin",2);
+        call("ui_search_begin",4);
     };
     auto retained=[&](){return SearchMove{m.ram[9][469],m.ram[9][470]};};
     auto step=[&](){
@@ -77,6 +150,25 @@ int main(int argc,char**argv){
         for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==uint8_t(b[2*i]|(b[2*i+1]<<4)),"search never changes the physical board");
         Machine::check(state("ui_joy")==240&&state("ui_ep")==255,"speculative history is restored");
     };
+    auto evaluate=[&](RulesBoard position){
+        const auto saved=b;b=position;begin();
+        state("startup_phase")=4;state("offset")=0;m.riot.at(sy.at("offset")-127)=0;
+        state("ui_hover")=0;state("ui_pixels")=0;m.riot.at(sy.at("ui_pixels")-127)=0;
+        for(unsigned i=0;state("startup_phase")==4;++i){Machine::check(i<100,"bounded development evaluation");call("ai_evaluate",5);}
+        const int score=int16_t(unsigned(state("offset"))+(unsigned(m.riot.at(sy.at("offset")-127))<<8));
+        Machine::check(score==search_evaluate(position,false),"ROM development score agrees with independent positional evaluator");
+        b=saved;return score;
+    };
+    RulesBoard development{};development[4]=6;development[60]=14;development[57]=11;development[62]=11;development[58]=12;development[61]=12;
+    const auto developed=search_apply(development,{57,42},255);
+    const auto redeveloped=search_apply(developed,{42,45},255);
+    Machine::check(evaluate(developed)>evaluate(development),"developing a home knight earns a positional bonus");
+    Machine::check(evaluate(redeveloped)==evaluate(developed),"repeated knight moves earn no additional development bonus");
+    Machine::check(evaluate(search_apply(developed,{62,45},255))>evaluate(redeveloped),"developing the second knight beats shuffling the first");
+    auto queen=development;queen[59]=13;
+    Machine::check(evaluate(search_apply(queen,{59,43},255))==evaluate(queen),"early queen activity earns no center-development bonus");
+    auto castle=development;castle[63]=10;castle[61]=castle[62]=0;
+    Machine::check(evaluate(search_apply(castle,{60,62},255))>evaluate(castle),"castled king placement earns a positional bonus");
     begin();
     for(unsigned depth=1;depth<=2;++depth){
         unsigned slices=0;while(m.ram[9][471]<depth){Machine::check(++slices<100000,"small fixture completes iterative search");step();}

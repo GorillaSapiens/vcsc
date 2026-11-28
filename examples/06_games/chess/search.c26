@@ -2,7 +2,7 @@
 // Non-recursive, sliced iterative-deepening alpha-beta negamax.
 // Level 0 tries random candidates first, with exhaustive reservoir fallback.
 // Each depth owns a 64-byte slot in the linker-allocated work bank,
-// including its 45-byte board/history and suspended frame.
+// including its 46-byte board/history and suspended frame.
 // Gameplay's RIOT board is never used as speculative storage. Search reads
 // and writes its own slots directly; only two history aliases are restored.
 uint8_t ai_ply;
@@ -15,8 +15,8 @@ alias ai_alpha operand
 alias ai_beta write_port
 // Frame: selected/cursor candidate, pending/promotion best move, hover flags
 // (1=legal move found, 2=king checked, 4=source ownership already filtered,
-// 8=quiescence, bits 5..7=source kind for geometric generation),
-// score/alpha/beta signed 16-bit values.
+// 8=quiescence, 16=known unblockable adjacent check, bits 5..7=source kind),
+// score/alpha/beta signed 16-bit values, and an adjacent checker square.
 // Phases: 0 enumerate, 1 descend, 2 check setup, 3 check scan, 4 evaluate,
 // 5 return/commit, 6 random reservoir, 7 child bounds, 8 make copied child,
 // 9 random probes, 10 parent update, 11 quiescence setup, 12 leaf dispatch.
@@ -43,7 +43,7 @@ bank7 void ai_root_save(void) {
     asm @save:;asm lda.zx board,x;asm sta CHESS_NODE_WRITE,x;
     asm dex;asm bpl.same @save;
     asm lda.z ui_joy;asm sta CHESS_NODE_RIGHTS_WRITE;asm lda.z ui_ep;asm sta CHESS_NODE_EP_WRITE;
-    asm lda #2;asm sta CHESS_ROM_SELECT;
+    asm lda #4;asm sta CHESS_ROM_SELECT;
 }
 // A child gets its own board before making the speculative move. Registers
 // transfer each byte directly between RAM banks, never through gameplay RAM.
@@ -61,28 +61,28 @@ bank7 void ai_history_save(void) {
 bank7 void ai_context_save(void) {
     ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
     asm lda.z source;asm clc;asm adc #34;asm sta.z source;
-    asm ldy #10;asm @save_frame:;asm ldx ai_context_fields,y;
+    asm ldy #11;asm @save_frame:;asm ldx ai_context_fields,y;
     asm lda.zx $00,x;asm sta (source),y;asm dey;asm bpl.same @save_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_load(void) {
     ai_map_node();
     asm lda.z source;asm clc;asm adc #34;asm sta.z source;
-    asm ldy #10;asm @load_frame:;asm ldx ai_context_fields,y;
+    asm ldy #11;asm @load_frame:;asm ldx ai_context_fields,y;
     asm lda (source),y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_fields(void) {
     asm .byte ui_selected,ui_cursor,ui_pending,ui_promotion;
-    asm .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover;
+    asm .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover,ui_glyph;
 }
 inline void ai_new_node(void) {
-    ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_hover := 0;ui_pending := 255;ui_promotion := 0;
+    ai_first_source();ui_cursor := 0;ui_valid := 0;ui_hover := 0;ui_pending := 255;ui_promotion := 0;
     // -30001, the sentinel below all real scores (mate is +/-30000).
     asm lda #207;asm sta.z offset;asm lda #138;asm sta.z offset + 1;
     ai_phase := 2;
 }
-bank2 void ui_search_begin(void) {
+bank4 void ui_search_begin(void) {
     ai_time_begin();
     ai_ply := 0;ai_new_node();ui_glyph := 0;
     asm lda #207;asm sta.z operand;asm lda #138;asm sta.z operand + 1;
@@ -138,7 +138,7 @@ bank7 void ai_read_piece(void) {
     ai_map_node();
     asm sty.z slot;asm lda.z ui_square;asm lsr a;asm tay;asm lda (source),y;asm ldy.z slot;asm bcc.same @low;
     asm lsr a;asm lsr a;asm lsr a;asm lsr a;
-    asm @low:;asm and #15;asm sta.z ui_piece;
+    asm @low:;asm and #15;asm sta.z ui_piece;asm sta.z ui_pixels + 3;
     asm sty CHESS_ROM_SELECT;
 }
 bank7 void ai_read_byte(void) {
@@ -212,8 +212,20 @@ bank5 void ai_source_filter(void) {
     asm @skip_source:;asm lda #63;asm sta.z ui_cursor;asm lda #70;asm sta.z ui_valid;
     asm @source_ready:;ui_hover |= 4;
 }
-inline void ai_next(void) {
-    ui_valid := 0;ui_cursor++;if (ui_cursor == 64) { ui_cursor := 0;ui_selected++;ui_hover &= 27; }
+inline void ai_first_source(void) {
+    asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;asm lda #6;asm bcs @first;
+    asm lda #57;asm @first:;asm sta.z ui_selected;
+}
+bank5 void ai_next(void) {
+    ui_valid := 0;ui_cursor++;if (ui_cursor == 64) {
+        ui_cursor := 0;
+        // Start with a home knight; rotate the complete order for White.
+        // XOR permutes all squares bijectively; 64 is the exhausted sentinel.
+        asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;asm lda #6;asm bcs @mask;
+        asm lda #57;asm @mask:;asm sta.z value;
+        asm lda.z ui_selected;asm eor.z value;asm clc;asm adc #1;asm cmp #64;asm bcs @source_ready;
+        asm eor.z value;asm @source_ready:;asm sta.z ui_selected;ui_hover &= 27;
+    }
 }
 // Signed 16-bit comparisons, register-only: ui_colors[0..1] is the returned
 // child value, offset the best, operand alpha, write_port beta.
@@ -233,7 +245,8 @@ inline void ai_update(void) {
     asm @advance:;ai_next();ai_phase := 0;
 }
 bank4 void ui_search_step(void) {
-    if (INTIM < 40 || (INTIM & 128)) { return; }
+    asm lda INTIM;asm bmi @early_return;asm cmp #28;asm bcs @slice_ready;
+    asm @early_return:;asm rts;asm @slice_ready:;
     if (ai_stop) { ai_control(); }
     if (ai_phase == 9) { ai_random_step();return; }
     if (ai_phase == 7) {
@@ -262,37 +275,45 @@ bank4 void ui_search_step(void) {
         ai_ply--;ai_context_load();ai_phase := 10;ai_control();return;
     }
     if (ai_ply) { ai_history_load(); }
-    if (ai_phase == 1) {
+    asm lda.z startup_phase;asm cmp #1;asm bne @not_descend;
+        asm lda INTIM;asm cmp #32;asm bcc @done;
         if (!ai_ply) { ai_control(); }
         // Copying and making are separate bounded units. Banked piece access
         // must not turn one make/cache slice into a video-deadline overrun.
         ai_context_save();ai_child_begin();ai_phase := 8;asm jmp @done;
-    }
-    if (ai_phase == 8) {
+    asm @not_descend:;asm cmp #8;asm bne @not_make;
         // A castle touches four squares through banked read/write bridges.
         // Run this indivisible make unit only with a larger bounded budget.
-        asm lda INTIM;asm cmp #56;asm bcs @make_ready;asm jmp @done;
+        asm ldx #40;asm lda.z ui_colors + 5;asm beq @make_budget;asm ldx #56;
+        asm @make_budget:;asm stx.z value;
+        asm lda INTIM;asm cmp.z value;asm bcs @make_ready;asm jmp @done;
         asm @make_ready:;
         ai_make();ai_phase := 7;ai_history_save();return;
-    }
-    if (ai_phase == 2) {
+    asm @not_make:;asm cmp #2;asm bne @not_check_setup;
         ui_pixels[0] := 14;ui_pixels[4] := 63;
         asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm beq @white_king;
         ui_pixels[0] := 6;ui_pixels[4] := 0;
-        asm @white_king:;ui_colors[4] := 2;ui_colors[5] := 0;ui_valid := 2;ai_phase := 3;
-    }
-    if (ai_phase == 3) {
-        ai_rules();if (ui_valid >= 64) { ui_hover := 0;if (ui_valid == 0x46) { ui_hover := 2; }ui_valid := 0;ai_phase := 0; }
+        asm @white_king:;asm lda #2;asm sta.z ui_colors + 4;asm sta.z ui_valid;
+        asm lda #0;asm sta.z ui_colors + 5;asm lda #3;asm sta.z startup_phase;
+    asm @not_check_setup:;asm cmp #3;asm bne @not_check;
+        ai_rules();
+        asm lda.z ui_valid;asm cmp #64;asm bcc @done;
+        asm ldx #0;asm cmp #70;asm bne @check_ready;asm ldx #2;
+        asm lda.z ui_level;asm beq @check_ready;
+        // Sharing a 2x2 block proves the checker is adjacent: no interposition
+        // can stop it. Other checks retain the complete normal enumeration.
+        asm lda.z ui_pixels + 7;asm eor.z ui_pixels + 5;asm and #54;asm bne @check_ready;
+        asm lda.z ui_pixels + 7;asm sta.z ui_glyph;asm ldx #18;
+        asm @check_ready:;asm stx.z ui_hover;asm lda #0;asm sta.z ui_valid;asm sta.z startup_phase;
         asm jmp @done;
-    }
-    if (ai_phase == 11 || ai_phase == 12) { ai_leaf();asm jmp @done; }
-    if (ai_phase == 4) {
-        ai_evaluate();
-        asm jmp @done;
-    }
-    if (ai_phase == 6) { ai_random_choice();asm jmp @done; }
+    asm @not_check:;asm cmp #11;asm bcc @not_leaf;asm cmp #13;asm bcs @not_leaf;
+    ai_leaf();asm jmp @done;asm @not_leaf:;
+    asm lda.z startup_phase;asm cmp #4;asm bne @not_evaluate;
+    ai_evaluate();asm jmp @done;asm @not_evaluate:;
+    asm cmp #6;asm bne @not_random;
+    ai_random_choice();asm jmp @done;asm @not_random:;
     while (1) {
-        if (INTIM < 32 || (INTIM & 128)) { asm jmp @done; }
+        asm lda INTIM;asm bmi @done;asm cmp #32;asm bcc @done;
         if (ui_selected == 64) {
             if (!(ui_hover & 1)) {
                 ai_score := 0;
@@ -306,7 +327,18 @@ bank4 void ui_search_step(void) {
         }
         if (!ui_cursor && !ui_valid && !(ui_hover & 4)) { ai_source_filter(); }
         if (!ui_valid) {
+            asm lda.z ui_hover;asm and #240;asm cmp #208;asm beq @normal_candidates;
+            asm and #16;asm beq @normal_candidates;
+            asm lda.z ui_ep;asm cmp.z ui_glyph;asm beq @normal_candidates;
+            // An unblockable adjacent check permits only king moves or a
+            // capture of this checker. Generate that one target directly.
+            asm lda.z ui_glyph;asm cmp.z ui_cursor;asm bcs @checker_candidate;
+            asm lda #64;asm bne @store_candidate;
+            asm @checker_candidate:;asm lda.z ui_glyph;
+            asm @store_candidate:;asm sta.z ui_cursor;asm jmp @candidate_ready;
+            asm @normal_candidates:;
             ai_control();
+            asm @candidate_ready:;
             if (ui_cursor == 64) { ui_cursor := 63;ai_next();continue; }
             if (INTIM < 40 || (INTIM & 128)) { asm jmp @done; }
         }
@@ -352,6 +384,6 @@ bank4 void ai_remainder(void) {
 bank2 void ai_random_exhausted(void) {
     // Root-only fallback: no minimax score is needed, and ui_glyph is still
     // the zero reservoir count installed at entry (random probes don't use it).
-    ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_hover := 0;
+    ai_first_source();ui_cursor := 0;ui_valid := 0;ui_hover := 0;
     ui_pending := 255;ui_promotion := 0;ai_phase := 2;
 }

@@ -1,0 +1,17 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Short fixed-ROM components follow the raster and mapper bridges so they
+// fill linker-managed alignment gaps, without assigning ROM addresses.
+bank6 const uint8_t ui_attack_file[16] := {1,255,1,255,0,0,1,255,255,1,254,2,254,2,255,1};
+bank6 const uint8_t ui_attack_kind[16] := {4,4,4,4,2,2,2,2,3,3,3,3,3,3,3,3};
+bank6 const uint8_t ui_attack_step[16] := {9,7,249,247,8,248,1,255,239,241,246,250,6,10,15,17};
+// Tail transfer from ui_rules_fetch: no extra machine-stack frame.
+bank7 void ui_rules_physical(void) {
+    asm bit.z ui_reset;asm bpl @gameplay_board;asm bvc ui_rules_search_read;
+    asm @gameplay_board:;
+    asm lda.z ui_pixels + 2;asm lsr a;asm tax;asm lda board,x;asm bcc.same @low;
+    asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm @low:;asm and #15;asm sta.z ui_pixels + 3;
+}
+bank7 void ui_rules_search_read(void) {
+    asm lda.z ui_pixels + 2;asm sta.z ui_square;asm ldy #6;asm jmp ai_read_piece;
+}

@@ -5,6 +5,8 @@
 // selection/cursor; ui_repeat parks the old cursor during search, then holds
 // the chosen source square until the computer's redraws have drained.
 bank0 void ui_computer(void) {
+    asm lda.z ui_pause;asm beq @pause_done;
+    ui_pause_tick();asm lda.z value;asm bne.same @computer_return;asm @pause_done:;
     asm lda.z ui_notice;asm bne.same @computer_return;
     asm lda.z ui_reset;asm and #2;asm bne.same @computer_return;
     asm lda.z ui_game;asm and #130;asm bne.same @computer_return;
@@ -34,16 +36,31 @@ bank0 void ui_computer(void) {
         ui_game := (ui_game & 3) | 4;ui_selected := 255;ui_valid := 0;ui_hover := 255;
         ui_pending := 0;ui_fire := 1;return;
     }
-    if (ui_game & 8) { return; }
+    asm lda.z ui_game;asm and #8;asm beq @not_committing;asm rts;asm @not_committing:;
     if (ui_game & 64) {
         // The physical turn-entry probe already classified king safety.
         ui_terminal_state();ui_terminal_ready();return;
     }
     if (!(ui_game & 4)) {
-        if (ui_dirty != 255 || ui_selected != 255 || (ui_ep >= 64 && ui_ep != 255)) { return; }
+        asm lda.z ui_dirty;asm and.z ui_selected;asm cmp #255;asm bne @entry_return;
+        asm lda.z ui_ep;asm cmp #64;asm bcc @entry_ready;asm cmp #255;asm beq @entry_ready;
+        asm @entry_return:;asm rts;asm @entry_ready:;
         ui_repeat := ui_cursor;ui_game |= 4;ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_pending := 0;ui_flash := 0;
         ui_search_begin();return;
     }
+}
+// ui_computer runs once per normal board frame. Keep the completed position
+// visible for fifteen whole frames after all ordinary/special redraws drain.
+// A nonzero value holds entry. Transfer the result through shared scratch:
+// a void bank bridge need not preserve the callee's A register or flags.
+bank5 void ui_pause_tick(void) {
+    asm lda.z ui_pause;asm beq @done;
+    asm lda.z ui_dirty;asm and.z ui_dirty_next;asm cmp #255;asm bne @hold;
+    // Let the normal computer worker queue the remaining castle/EP square.
+    asm lda.z ui_ep;asm cmp #64;asm bcc @count;asm cmp #255;asm beq @count;
+    asm lda #0;asm beq @done;
+    asm @count:;asm dec.z ui_pause;
+    asm @hold:;asm lda #1;asm @done:;asm sta.z value;
 }
 // Human turn-entry probing owns a cartridge-RAM rules context, not the live
 // selection/cursor. Cache all sources before input; tail dispatch bounds stack.

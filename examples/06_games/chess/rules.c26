@@ -64,13 +64,7 @@ inline void ui_rules_commit(void) {
 // retain the sliced king-safety validator below, without selecting a piece.
 bank6 void ui_rules_hover(void) {
     asm bit.z ui_game;asm bmi @hover_slow;asm lda.z ui_reset;asm and #2;asm bne @hover_slow;
-    // Post-move origin redraws must drain before the computer can start;
-    // they do not need availability for the side no longer on move.
-    asm lda.z ui_game;asm eor.z flipped;asm and #27;asm bne @hover_reject;
-    asm lda.z ui_game;asm and #36;asm cmp #32;asm beq @cache_ready;asm rts;
-    // Search is idle on a human turn; reuse its fixed-ROM byte reader.
-    asm @cache_ready:;asm lda #CHESS_SEARCH_LAST_PLY;asm sta.z ai_ply;asm lda.z ui_cursor;asm asl a;asm sta.z ui_square;
-    ai_read_byte();asm sta.z ui_valid;asm rts;
+    ui_rules_cached_hover();return;
     asm @hover_slow:;
     if (ui_hover == 255) {
         asm lda.z ui_cursor;asm lsr a;asm tax;asm lda board,x;asm bcc @hover_low;
@@ -90,39 +84,43 @@ bank6 void ui_rules_hover(void) {
     asm inc.z ui_hover;asm lda.z ui_hover;asm cmp #64;asm beq @hover_done;
     asm lda #0;asm sta.z ui_valid;asm jmp @hover_next;asm @hover_done:;
 }
+bank2 void ui_rules_cached_hover(void) {
+    // Post-move origin redraws must drain before the computer can start;
+    // they do not need availability for the side no longer on move.
+    asm lda.z ui_game;asm eor.z flipped;asm and #27;asm bne @hover_reject;
+    asm lda.z ui_game;asm and #36;asm cmp #32;asm beq @cache_ready;asm rts;
+    // Search is idle on a human turn; reuse its fixed-ROM byte reader.
+    asm @cache_ready:;asm lda #CHESS_SEARCH_LAST_PLY;asm sta.z ai_ply;asm lda.z ui_cursor;asm asl a;asm sta.z ui_square;
+    ai_read_byte();asm sta.z ui_valid;asm rts;
+    asm @hover_reject:;asm lda #70;asm sta.z ui_valid;
+}
 
 bank6 void ui_rules_fetch(void) {
-    if (ui_colors[4] && ui_colors[4] != 2) {
-        if (ui_colors[5] == 1 && ui_pixels[2] == ui_ep) { ui_pixels[3] := 0;return; }
-        if (ui_colors[5] == 2) {
+    asm lda.z ui_colors + 4;asm beq @raw;asm cmp #2;asm bne @virtual;
+    asm @raw:;asm jmp ui_rules_physical;
+    asm @virtual:;
+        asm lda.z ui_colors + 5;asm cmp #1;asm bne @not_ep;
+        asm lda.z ui_pixels + 2;asm cmp.z ui_ep;asm bne @not_ep;
+        asm lda #0;asm sta.z ui_pixels + 3;asm rts;
+        asm @not_ep:;asm lda.z ui_colors + 5;asm cmp #2;asm bne @ordinary;
             ui_pixels[8] := ui_selected;ui_pixels[8] += ui_cursor;ui_pixels[8] >>= 1;
-            if (ui_colors[4] == 3 && ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := ui_pixels[0];return; }
+            asm lda.z ui_colors + 4;asm cmp #3;asm bne @castle_rook;
+            asm lda.z ui_pixels + 2;asm cmp.z ui_pixels + 8;asm bne @castle_rook;
+            asm lda.z ui_pixels + 0;asm sta.z ui_pixels + 3;asm rts;
+            asm @castle_rook:;
             if (ui_colors[4] == 4) {
                 if (ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := (ui_pixels[0] & 8) | 2;return; }
                 if (ui_cursor > ui_selected) {
                     if (ui_pixels[2] == (ui_selected | 7)) { ui_pixels[3] := 0;return; }
                 } else { if (ui_pixels[2] == (ui_selected & 56)) { ui_pixels[3] := 0;return; } }
             }
-        }
-    }
-    if (ui_colors[4] == 2) { asm jmp @physical; }
-    asm lda.z ui_colors + 4;asm beq.same @physical;
+        asm @ordinary:;
     asm lda.z ui_pixels + 2;asm cmp.z ui_selected;asm bne.same @not_source;
     asm lda #0;asm sta.z ui_pixels + 3;asm rts;
     asm @not_source:;asm ldx.z ui_colors + 4;asm cpx #3;asm beq.same @physical;asm cmp.z ui_cursor;asm bne.same @physical;
     asm lda.z ui_pixels + 0;asm sta.z ui_pixels + 3;asm rts;
-    asm @physical:;asm bit.z ui_reset;asm bpl.same @gameplay_board;asm bvc.same @search_board;
-    asm @gameplay_board:;
-    // LSR leaves the square's nibble selector in carry; LDA preserves it.
-    asm lda.z ui_pixels + 2;asm lsr a;asm tax;asm lda board,x;asm bcc.same @low;
-    asm lsr a;asm lsr a;asm lsr a;asm lsr a;
-    asm @low:;asm and #15;asm sta.z ui_pixels + 3;
-    asm rts;asm @search_board:;
-    // Search-mode is explicit, independent of whose hypothetical turn it is.
-    asm lda.z ui_pixels + 2;asm sta.z ui_square;asm ldy #6;ai_read_piece();
-    asm lda.z ui_piece;asm sta.z ui_pixels + 3;
+    asm @physical:;asm jmp ui_rules_physical;
 }
-
 // A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
 // Pawn attack geometry deliberately differs from pawn movement geometry.
 bank6 void ui_rules_shape(void) {
@@ -226,15 +224,24 @@ bank6 void ui_rules_step(void) {
     asm lda.z ui_pixels + 0;asm and #8;asm beq.same @find_forward;asm dec.z ui_pixels + 4;asm jmp @work;
     asm @find_forward:;asm inc.z ui_pixels + 4;asm jmp @work;
     asm @king_found:;asm lda.z ui_pixels + 4;asm sta.z ui_pixels + 5;asm lda #0;asm sta.z ui_pixels + 4;asm lda #3;asm sta.z ui_valid;asm jmp @work;
-    asm @attack_scan:;asm lda.z ui_pixels + 4;asm cmp #64;asm bcs @legal;asm sta.z ui_pixels + 2;ui_rules_fetch();
-    asm lda.z ui_pixels + 3;asm and #7;asm beq.same @next_attacker;
-    asm lda.z ui_pixels + 3;asm eor.z ui_pixels + 0;asm and #8;asm beq.same @next_attacker;
-    asm lda.z ui_pixels + 4;asm sta.z ui_pixels + 9;asm lda.z ui_pixels + 5;asm sta.z ui_pixels + 8;
-    ui_rules_shape();asm cmp #0;asm beq.same @next_attacker;asm lda.z ui_pixels + 6;asm beq @reject;
-    asm lda #4;asm sta.z ui_valid;
-    asm @attack_ray:;asm lda.z ui_pixels + 7;asm cmp.z ui_pixels + 5;asm beq @reject;
-    asm sta.z ui_pixels + 2;ui_rules_fetch();asm lda.z ui_pixels + 3;asm and #7;asm bne.same @next_attacker;
-    asm clc;asm lda.z ui_pixels + 7;asm adc.z ui_pixels + 6;asm sta.z ui_pixels + 7;asm jmp @work;
+    asm @attack_scan:;asm lda.z ui_pixels + 4;asm cmp #16;asm bcs @legal;
+    asm lda.z ui_pixels + 5;asm sta.z ui_pixels + 7;asm lda #4;asm sta.z ui_valid;
+    asm @attack_ray:;asm ldx.z ui_pixels + 4;
+    asm lda.z ui_pixels + 7;asm and #7;asm clc;asm adc ui_attack_file,x;asm cmp #8;asm bcs @next_attacker;
+    asm lda.z ui_pixels + 7;asm clc;asm adc ui_attack_step,x;asm cmp #64;asm bcs @next_attacker;
+    asm sta.z ui_pixels + 7;asm sta.z ui_pixels + 2;ui_rules_fetch();
+    asm lda.z ui_pixels + 3;asm and #7;asm bne @occupied;
+    asm lda.z ui_pixels + 4;asm cmp #8;asm bcs @next_attacker;asm jmp @work;
+    asm @occupied:;asm lda.z ui_pixels + 3;asm eor.z ui_pixels + 0;asm and #8;asm beq @next_attacker;
+    asm ldx.z ui_pixels + 4;asm lda.z ui_pixels + 3;asm and #7;
+    asm cmp ui_attack_kind,x;asm beq @reject;asm cpx #8;asm bcs @next_attacker;
+    asm cmp #5;asm beq @reject;asm cmp #6;asm beq @adjacent;
+    asm lsr a;asm bne @next_attacker;asm lda ui_attack_kind,x;asm cmp #4;asm bne @next_attacker;
+    // Pawn must lie above the king when Black, below it when White.
+    asm lda.z ui_pixels + 7;asm cmp.z ui_pixels + 5;asm lda.z ui_pixels + 3;asm and #8;
+    asm beq @black_attacker;asm bcc @next_attacker;asm bcs @adjacent;
+    asm @black_attacker:;asm bcs @next_attacker;
+    asm @adjacent:;asm lda.z ui_pixels + 5;asm clc;asm adc ui_attack_step,x;asm cmp.z ui_pixels + 7;asm beq @reject;
     asm @next_attacker:;asm inc.z ui_pixels + 4;asm lda #3;asm sta.z ui_valid;asm jmp @work;
     asm @legal:;asm lda.z ui_colors + 5;asm cmp #2;asm bne.same @finished;
     asm lda.z ui_colors + 4;asm cmp #4;asm beq.same @finished;asm inc.z ui_colors + 4;

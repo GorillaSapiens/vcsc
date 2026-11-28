@@ -43,6 +43,22 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 
 ## Retained coverage
 
+- A human commit holds the fully redrawn board for fifteen frames before search
+  entry. The timed CPU witness checks ordinary/queued/special redraw gating and
+  an exact saturating countdown separate from the search clock. Production input
+  tests observe actual search-entry frame numbers and forbid a thinking screen
+  while the pause is active; both viewpoints retain native video checks.
+
+- The production gameplay witness defends a full-board Scholar's Mate threat
+  after e4/e5, Qf3/Nc6, Bc4, plus its color-swapped rotation. Level 1 must finish
+  a rated iteration within its real 900-frame search budget and leave no mating
+  reply. This tests an actual threat fixture, not an exact reconstruction of a
+  reported game. Both viewing orientations use the same independent rules oracle.
+  Timed CPU coverage exhaustively checks geometric generation, compares outward
+  attack probes at edge/center king squares with friendly/enemy blockers, and
+  separately preserves legal occupancy-filter candidates across colors, slot
+  parity, promotions, en passant and capture-only quiescence.
+
 - Ordinary empty glyphs retain progress-bar blue `$88` in every louvre, while
   black pieces remain black and cursor/history/status colors keep their normal
   overrides. The CPU oracle checks the actual opening bar's COLUPF value as well
@@ -202,6 +218,11 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   clock gating and saturation, exhaustive geometry for both colors and ply
   parities, completed-iteration equivalence, an interrupted speculative subtree,
   pre-first-iteration fallback and entry-level rejection of a poisoned pawn.
+  Development evaluation witnesses compare home-piece development, repeated
+  knight moves, second-knight development, early queen activity and castled
+  king placement against the independent host scorer. A full-board Scholar's
+  Mate threat is also checked in the production frame loop: unlike sparse
+  puzzles, it requires a completed rated pass within Level 1's time budget.
   `level_cpu.cpp` independently cycles all seven levels in both viewpoints,
   checking one corner write per change, the supplied nine-row artwork, `$88`
   ink, unchanged board/file-label/kernel bytes, stable CPU frame periods, and

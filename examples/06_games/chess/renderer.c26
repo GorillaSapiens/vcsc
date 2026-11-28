@@ -80,7 +80,9 @@ bank7 void ir_setup_write(void) {
     asm lda #2;asm sta CHESS_ROM_SELECT;
 }
 bank7 void startup_work(void) {
-    if (rank == 18 || INTIM < 35) { return; }
+    asm lda.z rank;asm cmp #18;asm beq @startup_return;
+    asm lda INTIM;asm cmp #35;asm bcs @startup_ready;
+    asm @startup_return:;asm rts;asm @startup_ready:;
     // Count bounded work units, not rank: startup revisits the even half
     // after copying the odd half. These input bytes are idle until gameplay.
     asm inc.z ui_pending;
@@ -91,20 +93,22 @@ bank7 void startup_work(void) {
         ir_start_copy();return;
     }
     if (startup_phase == 1) {
-        ir_setup();
-        asm lda.z rank;asm and #3;asm tax;asm lda.z cell;asm cmp ir_count,x;asm bne @setup_return;
-            offset := 0;
-            if (!(rank & 1)) { asm inc.z rank;startup_phase := 0; }
-            else { asm dec.z rank;startup_phase := 2; }
-        asm @setup_return:;
-        return;
+        ir_start_setup();return;
     }
     if (startup_phase == 2) { slot := offset;ui_flip_build();startup_phase := 3;return; }
     ui_color_prepare();ui_store();asm dec.z rank;asm inc.z offset;startup_phase := 2;
-    if (offset == 9) {
+    asm lda.z offset + 1;asm bne @startup_done;asm lda.z offset;asm cmp #9;asm bne @startup_done;
         asm inc.z rank;asm inc.z rank;offset := 0;startup_phase := 0;
         if (rank == 18) { ui_repeat := 16; }
-    }
+    asm @startup_done:;
+}
+bank5 void ir_start_setup(void) {
+    ir_setup();
+    asm lda.z rank;asm and #3;asm tax;asm lda.z cell;asm cmp ir_count,x;asm bne @setup_return;
+    offset := 0;
+    if (!(rank & 1)) { asm inc.z rank;startup_phase := 0; }
+    else { asm dec.z rank;startup_phase := 2; }
+    asm @setup_return:;
 }
 // The copy orchestration executes in ROM 4; only ir_copy touches mapped RAM.
 bank4 void ir_start_copy(void) {
@@ -295,11 +299,17 @@ bank0 void ui_flip_build(void) {
     asm @ir_art_done:;
 }
 bank5 void ui_flip_work(void) {
-    while (rank < 18 && INTIM > 40 && INTIM < 128) {
-        slot := offset;ui_flip_build();ui_color_prepare();ui_store();rank--;offset++;
-        if (offset == 9) { rank += 2;offset := 0; }
-    }
-    if (rank == 18) { startup_phase := 0;ui_dirty := ui_cursor;ui_dirty_next := ui_selected; }
+    asm @flip_next:;asm lda.z rank;asm cmp #18;asm bcs @flip_done;
+    asm lda INTIM;asm bmi @flip_done;asm cmp #41;asm bcc @flip_done;
+        asm lda.z offset;asm sta.z slot;ui_flip_build();ui_color_prepare();ui_store();
+        asm dec.z rank;asm inc.z offset;asm bne @offset_ready;asm inc.z offset + 1;
+        asm @offset_ready:;asm lda.z offset + 1;asm bne @flip_next;
+        asm lda.z offset;asm cmp #9;asm bne @flip_next;
+        asm inc.z rank;asm inc.z rank;asm lda #0;asm sta.z offset;asm sta.z offset + 1;
+    asm jmp @flip_next;asm @flip_done:;
+    asm lda.z rank;asm cmp #18;asm bne @flip_return;
+    asm lda #0;asm sta.z startup_phase;asm lda.z ui_cursor;asm sta.z ui_dirty;
+    asm lda.z ui_selected;asm sta.z ui_dirty_next;asm @flip_return:;
 }
 
 bank4 void prepare_board(void) {
@@ -409,7 +419,7 @@ bank7 void main(void) {
             // gameplay's board stays untouched; only history aliases return.
             asm @thinking_quantum:;TIM64T := 109;
             asm @thinking_step:;
-            asm lda INTIM;asm bmi @thinking_wait;asm cmp #40;asm bcc @thinking_wait;
+            asm lda INTIM;asm bmi @thinking_wait;asm cmp #28;asm bcc @thinking_wait;
             asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @thinking_wait;
             asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @human_cache;
             ui_search_step();asm jmp @thinking_step;

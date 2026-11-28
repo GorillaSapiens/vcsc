@@ -1,34 +1,80 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Enumerate only geometrically reachable destinations before invoking the
-// expensive banked king-safety validator. Retain board order for reproducibility.
-// Blockers, ownership, castling rights and en passant remain the rules engine's
-// responsibility. No legal move can be pruned by this geometry-only filter.
+// expensive banked king-safety validator. Destinations remain in board order.
+// Geometry is followed by cheap destination occupancy/pawn rejection. Ray
+// blockers, castling rights and exact en passant remain the rules engine's
+// responsibility; neither prefilter may prune a legal candidate.
+bank2 const uint8_t ai_jump_candidates[26] := {
+    7,8,9,16,240,247,248,249,
+    239,241,246,250,6,10,15,17,
+    247,248,249,254,255,1,2,7,8,9
+};
 inline void ai_generate(void) {
     asm @next:;asm lda INTIM;asm bmi @done;asm cmp #44;asm bcc @done;
     asm lda.z ui_cursor;asm cmp #64;asm beq @done;
+    // Direct sorted candidates for pawns, knights and kings (including castles).
+    asm lda.z ui_hover;asm and #224;asm cmp #32;asm beq @pawn;
+    asm cmp #96;asm beq @knight;asm cmp #192;asm bne @coordinate;
+    asm ldx #16;asm ldy #10;asm bne @jump_candidate;
+    asm @knight:;asm ldx #8;asm ldy #8;asm bne @jump_candidate;
+    asm @pawn:;asm ldy #4;
+    asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;asm ldx #0;asm bcs @pawn_list;
+    asm ldx #4;asm @pawn_list:;
+    asm @jump_candidate:;asm lda.z ui_selected;asm clc;asm adc ai_jump_candidates,x;
+    asm cmp #64;asm bcs @jump_next;asm cmp.z ui_cursor;asm bcs @jump_found;
+    asm @jump_next:;asm inx;asm dey;asm bne @jump_candidate;
+    asm lda #64;asm sta.z ui_cursor;asm jmp @done;
+    asm @jump_found:;asm sta.z ui_cursor;
+    // The delta lists already establish rank geometry. Only file wrap remains.
     asm and #7;asm sta.z cell;asm lda.z ui_selected;asm and #7;
     asm sec;asm sbc.z cell;asm bcs @file_positive;asm eor #255;asm adc #1;
     asm @file_positive:;asm sta.z cell;
+    asm ldx #3;asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @file_limit;asm dex;
+    asm @file_limit:;asm cpx.z cell;asm bcc @skip;asm beq @skip;asm jmp @done;
+    // Rook/bishop/queen: at most three files on each other rank, or all files
+    // on the source rank for rook/queen. Jump directly between those files.
+    asm @coordinate:;
     asm lda.z ui_selected;asm and #56;asm sta.z value;
-    asm lda.z ui_cursor;asm and #56;asm sec;asm sbc.z value;asm sta.z kind;
+    asm lda.z ui_cursor;asm and #56;asm sta.z ui_colors;asm sec;asm sbc.z value;
     asm bcs @rank_positive;asm eor #255;asm adc #1;
-    asm @rank_positive:;asm sta.z value;asm ora.z cell;asm beq @skip;
-    asm lda.z ui_hover;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
-    asm cmp #1;asm beq @pawn;asm cmp #3;asm beq @knight;asm cmp #6;asm beq @king;
-    // Rook/queen straight rays.
-    asm cmp #4;asm beq @diagonal;
-    asm ldx.z cell;asm beq @done;asm ldx.z value;asm beq @done;asm cmp #2;asm beq @skip;
-    asm @diagonal:;asm lda.z cell;asm asl a;asm asl a;asm asl a;asm cmp.z value;asm beq @done;asm bne @skip;
-    asm @pawn:;asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;
-    asm lda.z kind;asm bcs @pawn_forward;asm eor #255;asm clc;asm adc #1;
-    asm @pawn_forward:;asm cmp #8;asm beq @pawn_one;asm cmp #16;asm bne @skip;
-    asm lda.z cell;asm beq @done;asm bne @skip;
-    asm @pawn_one:;asm lda.z cell;asm cmp #2;asm bcc @done;asm bcs @skip;
-    asm @knight:;asm lda.z cell;asm cmp #1;asm bne @knight_two;
-    asm lda.z value;asm cmp #16;asm beq @done;asm bne @skip;
-    asm @knight_two:;asm cmp #2;asm bne @skip;asm lda.z value;asm cmp #8;asm beq @done;asm bne @skip;
-    asm @king:;asm lda.z value;asm cmp #9;asm bcs @skip;
-    asm lda.z cell;asm cmp #2;asm bcc @done;asm bne @skip;asm lda.z value;asm beq @done;
+    asm @rank_positive:;asm lsr a;asm lsr a;asm lsr a;asm sta.z value;
+    asm lda.z ui_hover;asm and #224;asm sta.z kind;
+    asm lda.z value;asm bne @other_rank;
+    asm lda.z kind;asm cmp #128;asm beq @next_rank;
+    asm lda.z ui_selected;asm cmp.z ui_cursor;asm bne @done;asm beq @skip;
+    asm @other_rank:;asm lda.z ui_selected;asm and #7;asm sta.z cell;
+    asm lda.z kind;asm cmp #64;asm beq @straight;
+    asm lda.z cell;asm sec;asm sbc.z value;asm bcc @straight;
+    asm ora.z ui_colors;asm cmp.z ui_cursor;asm bcs @ray_found;
+    asm @straight:;asm lda.z kind;asm cmp #128;asm beq @right;
+    asm lda.z cell;asm ora.z ui_colors;asm cmp.z ui_cursor;asm bcs @ray_found;
+    asm @right:;asm lda.z kind;asm cmp #64;asm beq @next_rank;
+    asm lda.z cell;asm clc;asm adc.z value;asm cmp #8;asm bcs @next_rank;
+    asm ora.z ui_colors;asm cmp.z ui_cursor;asm bcs @ray_found;
+    asm @next_rank:;asm lda.z ui_colors;asm clc;asm adc #8;asm sta.z ui_cursor;asm jmp @next;
+    asm @ray_found:;asm sta.z ui_cursor;asm jmp @done;
     asm @skip:;asm inc.z ui_cursor;asm jmp @next;
+    asm @done:;
+}
+// Cheap occupancy rejection before the full king-safety validator. This uses
+// the speculative board and node side, never physical gameplay occupancy.
+inline void ai_candidate(void) {
+    ui_square := ui_cursor;asm ldy #2;asm jsr ai_read_piece;
+    asm lda.z ui_piece;asm beq @empty;
+    asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm asl a;asm asl a;asm asl a;
+    asm eor.z ui_piece;asm and #8;asm bne @reject;
+    // Pawns cannot capture straight ahead.
+    asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @done;
+    asm lda.z ui_cursor;asm eor.z ui_selected;asm and #7;asm beq @reject;asm bne @done;
+    asm @empty:;
+    asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @quiet_test;
+    asm lda.z ui_cursor;asm eor.z ui_selected;asm and #7;asm beq @quiet_test;
+    // Empty pawn diagonals require an en-passant victim. Full validation checks
+    // its exact square and ownership; do not prune a possible special move.
+    asm lda.z ui_ep;asm cmp #64;asm bcc @done;asm bcs @reject;
+    asm @quiet_test:;asm lda.z ui_hover;asm and #10;asm cmp #8;asm bne @done;
+    asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @reject;
+    asm lda.z ui_cursor;asm cmp #8;asm bcc @done;asm cmp #56;asm bcs @done;
+    asm @reject:;ui_valid := 70;
     asm @done:;
 }
