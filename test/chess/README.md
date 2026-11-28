@@ -143,8 +143,10 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   en passant, no-legal-move positions, busy input, viewpoint/reset interruption
   and opening-only Reset with retained difficulty. No assertion uses the computer's own move
   generator as its expected result.
-  The host oracle makes complete board copies and rates leaf positions with
-  independent geometric pin/skewer rays, rather than ROM state transitions. Tactical
+  The host oracle makes complete board copies and independently computes material,
+  development, pawn progress and capture/evasion quiescence, rather than following
+  ROM state transitions. Completed depth selects the reference search; depth zero
+  denotes the independently enumerated first-legal deadline fallback. Tactical
   cases win an undefended queen, reject a queen-for-pawn recapture trap, and
   find mate in one, all for both colors. Every thinking-frame boundary checks
   unchanged root board and restored history; cached child boards, castling rights and
@@ -171,16 +173,24 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   and eight-frame repeat minimums, and releasing it must stop further movement.
   Native opening captures require a single uninterrupted thinking span across
   the computer move and human-response cache, with the same 60-frame color clock.
+  `native_search_cpu.cpp` certifies a scripted fixture's completed search depth
+  and independently checks its chosen move. Native expected pixels still come
+  from the host rules/search oracle, now at that completed depth rather than
+  assuming that every difficulty means a fixed ply count.
   It also verifies the supplied check glyph's red marker/player-colored body
   and removal of the marker when check ends without moving the king. Terminal
   fixtures check the supplied mate/stalemate glyphs and split ink in both views.
-  Levels 3–6 descend to their requested depth; Select cancels those live scans,
+  Levels 3–6 enter a deeper suspended child scan; Select cancels those live scans,
   wraps 6 to 0, preserves the position and debounces a held switch. Sparse
-  positions exercise complete Level 3/4 searches; Level 0 moves are independently
+  positions exercise time-budgeted Level 3/4 searches; Level 0 moves are independently
   checked for legality on both sides. Direct sliced-evaluator witnesses compare
-  material/center/check/pin/skewer scores with independent geometry for either
+  material/development/check scores with independent geometry for either
   color. Select cycles every level and updates its permanent corner; terminal
   selections preserve the defeated king and one-shot result tune.
+  `vcs_chess_timed_search.pl` additionally checks every tick of all six budgets,
+  clock gating and saturation, exhaustive geometry for both colors and ply
+  parities, completed-iteration equivalence, an interrupted speculative subtree,
+  pre-first-iteration fallback and entry-level rejection of a poisoned pawn.
   `level_cpu.cpp` independently cycles all seven levels in both viewpoints,
   checking one corner write per change, the supplied nine-row artwork, `$88`
   ink, unchanged board/file-label/kernel bytes, stable CPU frame periods, and

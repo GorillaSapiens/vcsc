@@ -78,15 +78,26 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   first fully legal move, without evaluating it. After 1,024 draws without a
   legal result, it falls back to complete legal-move enumeration/reservoir
   sampling, so immobile and very constrained positions still terminate correctly.
-  Levels 1–6 search one through six
-  plies using alpha-beta minimax and the same position rating: material (pawn 100,
-  knight 300, bishop 310, rook 500, queen 900), a small center bonus, checks,
-  absolute pins and slider skewers. Mate takes priority over ordinary scores;
-  stalemate scores zero. Equal scores retain board order. The computer always
-  promotes to a Queen. This is a simple engine, not a strong chess opponent.
-  Thinking is sliced across stable frames. Higher levels can take extremely
-  long at deeper levels. Reset, Select and viewpoint changes
-  can cancel thinking. There is no fixed-duration thinking animation.
+  Levels 1–6 use iterative-deepening alpha-beta search with nominal 60 Hz
+  search budgets of **15 s, 30 s, 45 s, 2 min 45 s, 3 min 15 s, and 12 min**.
+  The clock advances once per video frame, not once per search quantum. On
+  expiry, the last completed iteration supplies the move; a partial deeper
+  result never replaces it. Before the first completed iteration, the fallback
+  is the first fully validated legal move. If none has yet been found, legality
+  scanning must finish rather than inventing a move or declaring a false mate.
+  Proven mates and completion of the six-ply storage limit may finish early.
+  Commit, redraw and human-response caching follow the search budget.
+  Material values remain pawn 100, knight 300, bishop 310, rook 500, queen 900.
+  Development/center bonuses favor minor pieces; pawns gain advancement bonuses.
+  Bounded quiescence searches captures, en passant and promotions for one extra
+  ply on the first iteration and two on deeper iterations. Checked nodes search
+  all evasions rather than standing pat; extension horizons and the absolute
+  six-ply limit still bound the search.
+  This replaces the old explicit pin/skewer rating with actual exchange search.
+  Mate takes priority over ordinary scores; stalemate scores zero. Equal scores
+  retain board order. The computer always promotes to a Queen. Thinking remains
+  sliced across stable frames and can be canceled by Reset, Select or viewpoint
+  changes. This remains a small engine, not a strong chess opponent.
 - Thinking replaces the board with a solid background, choosing a
   random LFSR color on entry and every 60 frames (about once per second).
   Playfield, players, missiles and ball are disabled. Two timer-budgeted search
@@ -178,7 +189,9 @@ recopying the executable templates.
   turn handoff and source-cursor relocation. Both human and computer turns are checked.
 - `search.c26`: random legal moves, sliced alpha-beta minimax, speculative special
   moves, explicit depth stack, and search boards separate from gameplay.
-- `evaluate.c26`: shared material, center, check, pin and skewer rating.
+- `time.c26`: per-level frame budgets, iteration retention and deadline handoff.
+- `generate.c26`: timer-bounded piece geometry before full legality validation.
+- `evaluate.c26`: material/development rating and bounded capture/evasion search.
 - `levels.c26`: Select debounce, search cancellation and persistent blue level artwork.
 - `navigation/*.dot`: editable, fixed-position destination/control graphs.
 - `make_navigation.pl` / `navigation_tables.c26`: checked packed graph tables.
@@ -189,8 +202,8 @@ recopying the executable templates.
   single-bank rank address tables. Startup expands the row into RAM.
 - `make_opening.pl` / `opening*.c26`: certify the standard opening's 20 legal
   moves and generate a compact source-cache loader, disabled for custom boards.
-- `build.pl`: generates the kernel/loading data and compiles/links once. Kernel
-  return bytes use `<ir_next` / `>ir_next`, and opening writes call
+- `build.pl`: generates the kernel/loading data and compiles/links once. The kernel
+  return uses the named `JMP ir_next` instruction, and opening writes call
   `ui_opening_write` symbolically. The linker resolves these fixed-window
   references without address patching or bank-call trampolines. Scratch aliases
   share one startup zero record, not bytes. The checked-in generated fragments
@@ -217,8 +230,8 @@ keeps generated wait-screen rows in visual binary notation.
 Move commits run in VBLANK; extra rook/capture-square redraws drain before
 another move is accepted. Castling rights use the saved joystick's unused low
 nibble. En passant history shares a byte with pending special-square redraws.
-RIOT and hardware-stack usage are checked by the linker: 105 bytes of objects
-and 21 bytes of stack, leaving two of the 128 bytes free. Computer candidate
+RIOT and hardware-stack usage are checked by the linker: 106 bytes of objects
+and 21 bytes of stack, leaving one of the 128 bytes free. Computer candidate
 state reuses controller/render-build scratch.
 
 ### Cartridge RAM: ten 1 KiB banks
@@ -250,10 +263,13 @@ binding is write-only. Addressing suffixes preserve instruction widths and cycle
 | RAM bank(s) | Rendering bytes per bank | Search/cache bytes per bank |
 | --- | ---: | ---: |
 | Nine rank arrays (currently banks 0–8) | 1024 | 0 |
-| Work array (currently bank 9) | 0 | 467 reserved |
+| Work array (currently bank 9) | 0 | 472 reserved |
 
 The seven search nodes use 64-byte slots in the work array. Each stores 45
-live bytes. Accessors reuse two adjacent startup-scratch bytes as a pointer,
+live bytes. Five bytes after the existing suspended human context hold the
+remaining frame budget, retained move and completed depth. The deadline flag
+borrows the drained redraw queue during search; commit/cancellation reclaims it.
+Accessors reuse two adjacent startup-scratch bytes as a pointer,
 without allocating extra RIOT bytes. At search entry, the gameplay board is
 copied once to slot zero. Children
 are copied into their own slots before speculative moves; fixed-ROM accessors

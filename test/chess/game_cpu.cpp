@@ -105,6 +105,9 @@ int main(int argc,char**argv){
         while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?(view?128:64):(view?64:128));};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);wait();};
     auto first=[&](RulesBoard b,bool black,unsigned rights,unsigned ep){for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to)if(rules_legal(b,from,to,black,rights,ep))return std::pair<unsigned,unsigned>{from,to};return std::pair<unsigned,unsigned>{64,64};};
+    // Difficulty now selects elapsed time, not depth. Independently rate the
+    // completed depth; depth zero denotes the validated first-legal fallback.
+    auto rated=[&](RulesBoard b,bool black,unsigned rights,unsigned ep){const unsigned depth=m.ram[9][471];return depth?search_best(b,black,rights,ep,depth):first(b,black,rights,ep);};
     auto expected=[&](RulesBoard b,std::pair<unsigned,unsigned> move,unsigned ep){
         if(move.first==64)return b;
         const unsigned from=move.first,to=move.second,p=b[from];b[from]=0;
@@ -123,9 +126,10 @@ int main(int argc,char**argv){
         Machine::check(moves==20&&state("ui_check")==124,"compiled opening agrees with all twenty independent legal moves and both safe kings");
     }else Machine::check(thinking_writes&&mobility_exchanges&&status_scans,"Black opening still computes fresh responses after computer White's move");
     if(view){
+        Machine::check(m.ram[9][471]>=1,"entry-level opening completes a rated iteration within its budget");
         RulesBoard opening{};const unsigned back[]={2,3,4,5,6,4,3,2};
         for(unsigned file=0;file<8;++file){opening[file]=uint8_t(back[file]);opening[8+file]=1;opening[48+file]=9;opening[56+file]=uint8_t(back[file]|8);}
-        const auto move=search_best(opening,false,15,255);
+        const auto move=rated(opening,false,15,255);
         Machine::check((state("ui_last")&63)==move.first&&state("ui_last_to")==move.second,"computer White opens with independently rated move");
     }
     go(view?60:4);fire();Machine::check(state("ui_selected")==255&&(state("ui_game")&1)==unsigned(view),"opponent piece cannot be selected on human turn");
@@ -149,11 +153,13 @@ int main(int argc,char**argv){
         const unsigned ep=state("ui_ep");b=expected(b,move,ep);
         unsigned next_ep=255;if((before[move.first]&7)==1&&std::abs(int(move.second)-int(move.first))==16)next_ep=move.second;
         // Rights are consumed on real commit; the opening sequence avoids castling.
-        auto reply=search_best(b,!view,state("ui_joy")&15,next_ep);auto result=expected(b,reply,next_ep);
+        const auto reply_rights=state("ui_joy")&15;
         m.fire_button=0;frames(1);m.fire_button=255;
         bool saw_computer=false;
         for(unsigned n=0;n<50000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
-        if(board()!=result)std::fprintf(stderr,"turn %u expected %u -> %u actual %u -> %u ply%u candidate%u/%u valid%u phase%u frames%u\n",turn,reply.first,reply.second,state("ui_last")&63,state("ui_last_to"),state("ai_ply"),state("ui_selected"),state("ui_cursor"),state("ui_valid"),state("startup_phase"),m.frames);
+        Machine::check(m.ram[9][471]>=1,"entry-level alternating-turn corpus completes a rated iteration within fifteen seconds");
+        auto reply=rated(b,!view,reply_rights,next_ep);auto result=expected(b,reply,next_ep);
+        if(board()!=result){std::fprintf(stderr,"turn %u expected %u -> %u actual %u -> %u depth%u ply%u candidate%u/%u valid%u phase%u frames%u rights%u ep%u board ",turn,reply.first,reply.second,state("ui_last")&63,state("ui_last_to"),m.ram[9][471],state("ai_ply"),state("ui_selected"),state("ui_cursor"),state("ui_valid"),state("startup_phase"),m.frames,reply_rights,next_ep);for(auto p:b)std::fprintf(stderr,"%x",p);std::fputc('\n',stderr);}
         Machine::check(saw_computer&&settled()&&board()==result,"alternating human/computer moves match independent legal oracle");
         cache(view);
         Machine::check(state("ui_cursor")==reply.first,"cursor relocates to computer move's source square");
@@ -195,9 +201,10 @@ int main(int argc,char**argv){
         state("refreshing")=1;state("rank")=state("startup_phase")=state("offset")=0;m.riot.at(sy.at("offset")-127)=0;
         frames(30);wait();fire();Machine::check(state("ui_selected")==from,"production human special-move selection");go(to);
         Machine::check(state("ui_valid")==0xc6,"production human castle/en-passant destination is legal");
-        auto after_human=expected(b,{from,to},ep);auto reply=search_best(after_human,!view,rights,255);auto result=expected(after_human,reply,255);
+        auto after_human=expected(b,{from,to},ep);
         m.fire_button=0;frames(1);m.fire_button=255;bool saw_computer=false;
         for(unsigned n=0;n<50000;++n){frames(1);if(state("ui_game")&28)saw_computer=true;if(saw_computer&&settled()&&(state("ui_game")&1)==unsigned(view))break;}
+        auto reply=rated(after_human,!view,rights,255);auto result=expected(after_human,reply,255);
         Machine::check(saw_computer&&settled()&&board()==result,"human castle/en-passant completes redraws and hands turn to computer");
         Machine::check(state("ui_cursor")==reply.first&&state("ui_selected")==255,"special move leaves usable cursor on computer reply's source");
         if(mode<2){extra_square(rook,0);extra_square(landing,color|2);}else{extra_square(victim,0);}
@@ -227,13 +234,13 @@ int main(int argc,char**argv){
         const bool facing=human?black:!black;
         state("flipped")=uint8_t(facing);m.console_switches=facing?247:255;
         state("refreshing")=1;state("rank")=state("startup_phase")=state("offset")=0;m.riot.at(sy.at("offset")-127)=0;
-        auto move=human||!level?first(b,black,15,ep):search_best(b,black,15,ep,level);auto result=human?b:expected(b,move,ep);
+        auto move=first(b,black,15,ep);auto result=human?b:expected(b,move,ep);
         for(unsigned n=0;n<30&&state("refreshing");++n)frames(1);
         Machine::check(!state("refreshing"),"bounded production fixture rebuild");
         for(unsigned n=0;!human&&n<1000&&!(state("ui_game")&4)&&!(state("ui_game")&2);++n)frames(1);
         if(interrupt){
             if(interrupt>=3){
-                const unsigned depth=interrupt==5?level:1;
+                const unsigned depth=interrupt==5?2:1;
                 for(unsigned n=0;n<10000&&!(state("ai_ply")==depth&&state("ui_valid")==3);++n)frames(1);
                 Machine::check(state("ai_ply")==depth&&state("ui_valid")==3,"interrupt a suspended child-node king-safety scan at requested depth");
             }
@@ -255,6 +262,7 @@ int main(int argc,char**argv){
         // A pending human Fire/direction during thinking must not become an AI move.
         if(state("ui_game")&4){m.fire_button=0;m.joystick=127;frames(3);m.fire_button=255;m.joystick=255;}
         for(unsigned n=0;n<50000;++n){frames(1);if(settled()&&((state("ui_game")&2)||(human&&(state("ui_game")&32))||(state("ui_game")&1)!=unsigned(black)))break;}
+        if(level&&!human){move=rated(b,black,15,ep);result=expected(b,move,ep);}
         if(!level&&!human&&move.first<64){
             move={state("ui_last")&63,state("ui_last_to")};
             Machine::check(rules_legal(b,move.first,move.second,black,15,ep),"random level chooses an independently legal move");result=expected(b,move,ep);
@@ -403,7 +411,7 @@ int main(int argc,char**argv){
         state("ui_pixels")=0;m.riot.at(sy.at("ui_pixels")-127)=0;
         unsigned king=64;for(unsigned at=0;at<64;++at)if(position[at]==(black?6:14))king=at;
         state("ui_hover")=uint8_t(king<64&&rules_attacked(position,king,black?0:8)?2:0);
-        for(unsigned slice=0;state("startup_phase")!=5;++slice){
+        for(unsigned slice=0;state("startup_phase")==4;++slice){
             Machine::check(slice<100,"bounded sliced position evaluation");
             m.drawing=false;m.ram_on=false;m.bank=5;m.riot[127]=0x17;m.riot[126]=0xff;
             m.timer=true;m.timer_start=m.clock;m.loaded=100;m.divisor=64;
@@ -414,7 +422,7 @@ int main(int argc,char**argv){
         }
         const unsigned packed=state("offset")|(unsigned(m.riot.at(sy.at("offset")-127))<<8);
         const int score=packed>=32768?int(packed)-65536:int(packed);
-        Machine::check(score==search_evaluate(position,black!=0),"material/center/check/pin/skewer rating matches independent geometry for either side");
+        Machine::check(score==search_evaluate(position,black!=0),"material/development/check rating matches independent geometry for either side");
         Machine::check(board()==gameplay,"evaluator reads its separate position without touching gameplay");
     }
      std::printf("computer CPU: view %u, independent rated minimax, queen capture, poisoned pawn, mate in one, random legal moves, six-ply descent and SELECT cancellation, speculative castle/en-passant/promotion, immutable gameplay board and exact frame-boundary history, reply-scan interruptions, three alternating turns, cancel, human castles/en-passant with extra-square pixels and responsive cursor, source-cursor relocation, promotion, mate/stalemate scores on either side, real mating input, rotated king, solid random thinking colors, opening-only RESET, %u stable periods: ok\n",unsigned(view),periods);

@@ -6,13 +6,17 @@
 #include "rules_oracle.hpp"
 #include "search_oracle.hpp"
 int main(int argc,char** argv) {
-    if(argc!=5)return 2;
+    if(argc!=5&&argc!=6)return 2;
     const std::string text=argv[1];if(text.size()!=64)return 2;
     RulesBoard board{};
     for(unsigned at=0;at<64;++at){
         const auto p=std::string("0123456789abcdef").find(text[at]);if(p>15)return 2;
         board[at]=uint8_t(p);
     }
-    const auto move=search_best(board,std::atoi(argv[2])!=0,unsigned(std::atoi(argv[3])),unsigned(std::atoi(argv[4])));
+    const bool black=std::atoi(argv[2])!=0;const unsigned rights=unsigned(std::atoi(argv[3])),ep=unsigned(std::atoi(argv[4]));
+    const unsigned depth=argc==6?unsigned(std::atoi(argv[5])):1;
+    SearchMove move{64,64};
+    if(depth)move=search_best(board,black,rights,ep,depth);
+    else for(unsigned from=0;from<64&&move.first==64;++from)for(unsigned to=0;to<64&&move.first==64;++to)if(rules_legal(board,from,to,black,rights,ep))move={from,to};
     std::printf("%u %u\n",move.first,move.second);
 }

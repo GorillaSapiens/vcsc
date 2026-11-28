@@ -1,0 +1,34 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Enumerate only geometrically reachable destinations before invoking the
+// expensive banked king-safety validator. Retain board order for reproducibility.
+// Blockers, ownership, castling rights and en passant remain the rules engine's
+// responsibility. No legal move can be pruned by this geometry-only filter.
+inline void ai_generate(void) {
+    asm @next:;asm lda INTIM;asm bmi @done;asm cmp #44;asm bcc @done;
+    asm lda.z ui_cursor;asm cmp #64;asm beq @done;
+    asm and #7;asm sta.z cell;asm lda.z ui_selected;asm and #7;
+    asm sec;asm sbc.z cell;asm bcs @file_positive;asm eor #255;asm adc #1;
+    asm @file_positive:;asm sta.z cell;
+    asm lda.z ui_selected;asm and #56;asm sta.z value;
+    asm lda.z ui_cursor;asm and #56;asm sec;asm sbc.z value;asm sta.z kind;
+    asm bcs @rank_positive;asm eor #255;asm adc #1;
+    asm @rank_positive:;asm sta.z value;asm ora.z cell;asm beq @skip;
+    asm lda.z ui_hover;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm lsr a;
+    asm cmp #1;asm beq @pawn;asm cmp #3;asm beq @knight;asm cmp #6;asm beq @king;
+    // Rook/queen straight rays.
+    asm cmp #4;asm beq @diagonal;
+    asm ldx.z cell;asm beq @done;asm ldx.z value;asm beq @done;asm cmp #2;asm beq @skip;
+    asm @diagonal:;asm lda.z cell;asm asl a;asm asl a;asm asl a;asm cmp.z value;asm beq @done;asm bne @skip;
+    asm @pawn:;asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;
+    asm lda.z kind;asm bcs @pawn_forward;asm eor #255;asm clc;asm adc #1;
+    asm @pawn_forward:;asm cmp #8;asm beq @pawn_one;asm cmp #16;asm bne @skip;
+    asm lda.z cell;asm beq @done;asm bne @skip;
+    asm @pawn_one:;asm lda.z cell;asm cmp #2;asm bcc @done;asm bcs @skip;
+    asm @knight:;asm lda.z cell;asm cmp #1;asm bne @knight_two;
+    asm lda.z value;asm cmp #16;asm beq @done;asm bne @skip;
+    asm @knight_two:;asm cmp #2;asm bne @skip;asm lda.z value;asm cmp #8;asm beq @done;asm bne @skip;
+    asm @king:;asm lda.z value;asm cmp #9;asm bcs @skip;
+    asm lda.z cell;asm cmp #2;asm bcc @done;asm bne @skip;asm lda.z value;asm beq @done;
+    asm @skip:;asm inc.z ui_cursor;asm jmp @next;
+    asm @done:;
+}

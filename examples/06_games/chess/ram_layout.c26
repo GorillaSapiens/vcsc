@@ -5,7 +5,8 @@
 // field offsets tied to the same allocation.
 // Linker-owned allocations: nine executable 1K ranks and a bank-aligned work
 // object. Its seventh search slot overlays the idle human-response cache;
-// nineteen context bytes follow. No application-assigned physical bank IDs.
+// nineteen context bytes and five search-control bytes follow. No application-
+// assigned physical bank IDs.
 noinit swapram uint8_t chess_rank_0[1024];
 noinit swapram uint8_t chess_rank_1[1024];
 noinit swapram uint8_t chess_rank_2[1024];
@@ -15,7 +16,7 @@ noinit swapram uint8_t chess_rank_5[1024];
 noinit swapram uint8_t chess_rank_6[1024];
 noinit swapram uint8_t chess_rank_7[1024];
 noinit swapram uint8_t chess_rank_8[1024];
-noinit swapram uint8_t chess_work[467];
+noinit swapram uint8_t chess_work[472];
 inline void chess_ram_symbols(void) {
 asm .segmentalign "BSS.swapram.__vcsc_noinit$.__vcsc_object$chess_work", 1024;
 asm CHESS_RAM_SELECT = $3e;
@@ -40,4 +41,6 @@ asm CHESS_CONTEXT_SQUARES_READ = CHESS_CONTEXT_READ + 16;
 asm CHESS_CONTEXT_SQUARES_WRITE = CHESS_CONTEXT_SQUARES_READ + CHESS_RAM_PORT_DELTA;
 asm CHESS_CONTEXT_PHASE_READ = CHESS_CONTEXT_SQUARES_READ + 2;
 asm CHESS_CONTEXT_PHASE_WRITE = CHESS_CONTEXT_PHASE_READ + CHESS_RAM_PORT_DELTA;
+asm CHESS_AI_READ = CHESS_CONTEXT_PHASE_READ + 1;
+asm CHESS_AI_WRITE = CHESS_AI_READ + CHESS_RAM_PORT_DELTA;
 }

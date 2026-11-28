@@ -10,7 +10,7 @@ constexpr bool render_storage(unsigned bank,unsigned at) {
     return bank<9&&at<1024;
 }
 constexpr bool work_storage(unsigned bank,unsigned at) {
-    return bank==9&&at<467;
+    return bank==9&&at<472;
 }
 // The two ownership sets must never overlap, even where a tail is rotated.
 constexpr bool disjoint_ram_layout() {

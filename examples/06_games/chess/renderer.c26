@@ -61,6 +61,7 @@ bank7 void ir_copy(void) {
     asm clc;asm lda.z offset;asm adc.z source;asm sta.z offset;
     asm cmp.z value;asm bcc.same @done;
     asm lda #0;asm sta.z offset;asm inc.z offset + 1;asm @done:;
+    asm lda #4;asm sta CHESS_ROM_SELECT;
 }
 bank2 void ir_setup(void) {
     next_rank := 0;if (rank < 16 && !(rank & 2)) { next_rank := 192; }
@@ -87,16 +88,7 @@ bank7 void startup_work(void) {
     // ceil(855 / 16) keeps the sixteen-step splash bar monotonic.
     if (ui_pending == 54) { ui_pending := 0;asm inc.z ui_repeat; }
     if (!startup_phase) {
-        ui_colors[1] := 2;
-        asm @copy_chunk:;
-        ir_copy_read();ir_copy();
-        asm lda.z rank;asm and #3;asm tax;
-        asm lda.z offset + 1;asm cmp ir_count,x;asm beq @copy_complete;
-        asm dec.z ui_colors + 1;asm bne @copy_chunk;asm jmp @ir_start_return;
-        asm @copy_complete:;
-            cell := 0;startup_phase := 1;
-        asm @ir_start_return:;
-        return;
+        ir_start_copy();return;
     }
     if (startup_phase == 1) {
         ir_setup();
@@ -113,6 +105,19 @@ bank7 void startup_work(void) {
         asm inc.z rank;asm inc.z rank;offset := 0;startup_phase := 0;
         if (rank == 18) { ui_repeat := 16; }
     }
+}
+// The copy orchestration executes in ROM 4; only ir_copy touches mapped RAM.
+bank4 void ir_start_copy(void) {
+        ui_colors[1] := 2;
+        asm @copy_chunk:;
+        ir_copy_read();ir_copy();
+        asm lda.z rank;asm and #3;asm tax;
+        asm lda.z offset + 1;asm cmp ir_count,x;asm beq @copy_complete;
+        asm dec.z ui_colors + 1;asm bne @copy_chunk;asm jmp @ir_start_return;
+        asm @copy_complete:;
+            cell := 0;startup_phase := 1;
+        asm @ir_start_return:;
+        return;
 }
 
 bank4 void ui_build(void) {
@@ -375,12 +380,13 @@ bank3 void ui_thinking_prepare(void) {
 }
 bank7 void main(void) {
     ui_boot();
-    while (rank < 18) {
+    asm @splash_frame:;
         vcs_ntsc_vsync();vcs_ntsc_begin_vblank();prepare_splash();startup_work();vcs_ntsc_end_vblank();draw_splash();
         vcs_ntsc_begin_overscan();startup_work();
-        if (rank == 18) { vcs_ntsc_finish_deadline(); }
-        else { ui_end_overscan();asm lda #0;WSYNC := $A; }
-    }
+        asm lda.z rank;asm cmp #18;asm beq @splash_complete;
+        ui_end_overscan();asm lda #0;WSYNC := $A;
+        asm jmp @splash_frame;
+    asm @splash_complete:;vcs_ntsc_finish_deadline();
     refreshing := 0;ui_dirty := ui_cursor;ui_valid := 0;startup_phase := 0;offset := 0;ui_repeat := 0;ui_pending := 0;
     while (1) {
         ui_begin_frame();
@@ -391,7 +397,7 @@ bank7 void main(void) {
             // bank-call frame to the already stack-bounded rules validator.
             asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @computer_tick;
             asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @computer_tick;
-            ui_search_step();asm jmp @computer_done;
+            ai_clock();ui_search_step();asm jmp @computer_done;
             asm @computer_tick:;ui_computer();asm @computer_done:;
             // Patch/commit underneath the solid screen, but never overlap
             // transfer buffers with an active search or response-cache slice.

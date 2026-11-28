@@ -29,49 +29,48 @@ static unsigned search_ep(const RulesBoard& b,SearchMove move) {
     return (b[move.first]&7)==1&&std::abs(int(move.second)-int(move.first))==16?move.second:255;
 }
 static int search_evaluate(const RulesBoard& b,bool black) {
-    constexpr int worth[]={0,100,500,300,310,900,0,0},threat[]={0,8,40,24,24,72,255,0};
+    constexpr int worth[]={0,100,500,300,310,900,0,0},weight[]={0,2,0,8,4,1,0,0};
     int value=0;unsigned king=64;
     for(unsigned at=0;at<64;++at){
         const auto piece=b[at];if(!piece)continue;
         const int sign=bool(piece&8)!=black?1:-1,type=piece&7;
-        value+=sign*(worth[type]+(type==6?0:int(std::min({at%8,7-at%8,at/8,7-at/8}))));
+        const int center=int(std::min({at%8,7-at%8,at/8,7-at/8}));
+        const int progress=type==1?2*int((piece&8)?7-at/8:at/8):0;
+        value+=sign*(worth[type]+weight[type]*center+progress);
         if(piece==(black?6:14))king=at;
-        if(type!=2&&type!=4&&type!=5)continue;
-        for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
-            if((!dx&&!dy)||(type==2&&dx&&dy)||(type==4&&(!dx||!dy)))continue;
-            unsigned first=0;
-            for(int x=int(at%8)+dx,y=int(at/8)+dy;x>=0&&x<8&&y>=0&&y<8;x+=dx,y+=dy){
-                const unsigned p=b[unsigned(y*8+x)];if(!p)continue;
-                if((p&8)==(piece&8))break;
-                if(!first){first=p;continue;}
-                if((p&7)==6)value+=sign*threat[first&7];
-                else if(threat[first&7]>threat[p&7])value+=sign*threat[p&7];
-                break;
-            }
-        }
     }
     if(king<64&&rules_attacked(b,king,black?0:8))value-=20;
     return value;
 }
-static int search_node(const RulesBoard& b,bool black,unsigned rights,unsigned ep,unsigned remaining,unsigned ply,int alpha,int beta) {
+static int search_node(const RulesBoard& b,bool black,unsigned rights,unsigned ep,unsigned remaining,unsigned ply,int alpha,int beta,unsigned horizon=6) {
     int best=-30001;bool found=false;
+    unsigned king=64;for(unsigned at=0;at<64;++at)if(b[at]==(black?6:14))king=at;
+    const bool checked=rules_attacked(b,king,black?0:8);
+    if(!remaining){
+        bool legal=false;for(unsigned from=0;from<64&&!legal;++from)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,black,rights,ep);
+        if(!legal)return checked?-30000+int(ply):0;
+        if(ply>=6||ply>=horizon)return search_evaluate(b,black);
+        found=true;
+        if(!checked){best=search_evaluate(b,black);if(best>=beta)return best;alpha=std::max(alpha,best);}
+    }
     for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to){
         if(!rules_legal(b,from,to,black,rights,ep))continue;
-        found=true;if(!remaining)return search_evaluate(b,black);
+        found=true;
+        const bool pawn=(b[from]&7)==1;
+        if(!remaining&&!checked&&!b[to]&&!(pawn&&(to<8||to>=56||from%8!=to%8)))continue;
         const auto move=SearchMove{from,to};
-        const int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),remaining-1,ply+1,-beta,-alpha);
+        const int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),remaining?remaining-1:0,ply+1,-beta,-alpha,horizon);
         best=std::max(best,score);alpha=std::max(alpha,score);if(alpha>=beta)return best;
     }
     if(found)return best;
-    unsigned king=64;for(unsigned at=0;at<64;++at)if(b[at]==(black?6:14))king=at;
-    return rules_attacked(b,king,black?0:8)?-30000+int(ply):0;
+    return checked?-30000+int(ply):0;
 }
 static SearchMove search_best(const RulesBoard& b,bool black,unsigned rights,unsigned ep,unsigned level=1) {
     SearchMove best{64,64};int best_score=-30001;
     for(unsigned from=0;from<64;++from)for(unsigned to=0;to<64;++to){
         if(!rules_legal(b,from,to,black,rights,ep))continue;
         const auto move=SearchMove{from,to};
-        const int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),level-1,1,-30001,-best_score);
+        const int score=-search_node(search_apply(b,move,ep),!black,search_rights(rights,move),search_ep(b,move),level-1,1,-30001,-best_score,level==1?2:level+2);
         if(score>best_score){best_score=score;best={from,to};}
     }
     return best;

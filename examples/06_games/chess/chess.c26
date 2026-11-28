@@ -565,6 +565,8 @@ include "renderer.c26"
 // Place the large fixed-ROM startup/raster routines before the small search
 // accessors, so the latter can fill the remaining bank-7 alignment gaps.
 include "search.c26"
+include "time.c26"
+include "generate.c26"
 include "opening.c26"
 include "evaluate.c26"
 include "mobility.c26"

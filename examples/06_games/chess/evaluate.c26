@@ -1,12 +1,9 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
-// Shared rating for every searched level: material (centipawns), center control,
-// check (-20 for the side to move), absolute pins and slider skewers. Terminal
-// mate/draw scores are supplied by the tree after a full legal-move probe.
+// Cheap material/development rating. Exchanges are resolved by quiescence,
+// rather than expensive speculative pin/skewer bonuses at every leaf.
 bank5 const uint8_t ai_worth_lo[8] := {0,100,244,44,54,132,0,0};
 bank5 const uint8_t ai_worth_hi[8] := {0,0,1,1,1,3,0,0};
-bank5 const uint8_t ai_threat[8] := {0,8,40,24,24,72,255,0};
-bank5 const uint8_t ai_steps[8] := {247,248,249,255,1,7,8,9};
-bank5 const uint8_t ai_directions[8] := {1,2,4,8,16,32,64,128};
+bank5 const uint8_t ai_position_shift[8] := {0,1,0,3,2,0,0,0};
 bank5 const uint8_t ai_center[64] := {
     0,0,0,0,0,0,0,0,
     0,1,1,1,1,1,1,0,
@@ -27,62 +24,74 @@ bank5 void ai_add(void) {
     asm @subtract:;asm sec;asm lda.z offset;asm sbc.z ui_colors;asm sta.z offset;
     asm lda.z offset + 1;asm sbc.z ui_colors + 1;asm sta.z offset + 1;
 }
-inline void ai_next_ray(void) {
-    ui_pixels[6] := 0;ui_pixels[2]++;
-    if (ui_pixels[2] == 8) { ui_pixels[2] := 0;ui_pixels[1]++; }
-}
 bank5 void ai_evaluate(void) {
-    // pixels: stage, source, direction, ray square, first enemy, slider, active.
     while (1) {
         // Compact equivalent of INTIM < 28 || (INTIM & 128), leaving space for
         // the generated opening cache loader without changing search work.
         asm lda INTIM;asm cmp #28;asm bcc @evaluate_return;
         asm and #128;asm beq @evaluate_ready;asm @evaluate_return:;asm rts;asm @evaluate_ready:;
-        if (!ui_pixels[0]) {
-            if (ui_pixels[1] == 64) {
-                ui_pixels[0] := 1;ui_pixels[1] := 0;ui_pixels[2] := 0;ui_pixels[6] := 0;
-            } else {
+        if (ui_pixels[1] != 64) {
                 ui_square := ui_pixels[1];ai_get();
                 asm lda.z ui_piece;asm and #7;asm tax;
                 asm lda ai_worth_lo,x;asm sta.z ui_colors;
                 asm lda ai_worth_hi,x;asm sta.z ui_colors + 1;
                 ai_add();
-                asm lda.z ui_piece;asm and #7;asm beq @no_center;asm cmp #6;asm beq @no_center;
-                ui_colors[0] := ai_center[ui_square];ui_colors[1] := 0;ai_add();
+                asm lda.z ui_piece;asm and #7;asm beq @no_center;asm cmp #6;asm beq @no_center;asm cmp #2;asm beq @no_center;
+                asm tax;asm lda ai_position_shift,x;asm tax;asm lda.z ui_square;asm tay;
+                asm lda ai_center,y;asm cpx #0;asm beq @position_ready;
+                asm @position_shift:;asm asl a;asm dex;asm bne @position_shift;
+                asm @position_ready:;asm sta.z ui_colors;asm lda #0;asm sta.z ui_colors + 1;ai_add();
+                asm lda.z ui_piece;asm and #7;asm cmp #1;asm bne @no_center;
+                // Pawn progress is mirrored by owner, independent of viewpoint.
+                asm lda.z ui_piece;asm and #8;asm beq @black_pawn;
+                asm lda.z ui_square;asm eor #56;asm jmp @pawn_progress;
+                asm @black_pawn:;asm lda.z ui_square;
+                asm @pawn_progress:;asm and #56;asm lsr a;asm lsr a;asm sta.z ui_colors;ai_add();
                 asm @no_center:;
                 ui_pixels[1]++;asm jmp @next_unit;
-            }
         }
-        if (ui_pixels[1] == 64) {
             if (ui_hover & 2) {
                 asm sec;asm lda.z offset;asm sbc #20;asm sta.z offset;
                 asm lda.z offset + 1;asm sbc #0;asm sta.z offset + 1;
             }
-            ai_phase := 5;return;
-        }
-        if (!ui_pixels[6]) {
-            ui_square := ui_pixels[1];ai_get();kind := ui_piece & 7;
-            if (kind != 2 && kind != 4 && kind != 5) { ui_pixels[1]++;asm jmp @next_unit; }
-            value := ai_directions[ui_pixels[2]];
-            if (kind == 2 && !(value & 90)) { ai_next_ray();asm jmp @next_unit; }
-            if (kind == 4 && !(value & 165)) { ai_next_ray();asm jmp @next_unit; }
-            ui_pixels[5] := ui_piece;ui_pixels[3] := ui_pixels[1];ui_pixels[4] := 0;ui_pixels[6] := 1;
-        }
-        value := ai_directions[ui_pixels[2]];cell := ui_pixels[3] & 7;
-        if ((!cell && (value & 41)) || (cell == 7 && (value & 148))) { ai_next_ray();asm jmp @next_unit; }
-        ui_pixels[3] += ai_steps[ui_pixels[2]];
-        if (ui_pixels[3] >= 64) { ai_next_ray();asm jmp @next_unit; }
-        ui_square := ui_pixels[3];ai_get();
-        if (!ui_piece) { asm jmp @next_unit; }
-        if (!((ui_piece ^ ui_pixels[5]) & 8)) { ai_next_ray();asm jmp @next_unit; }
-        if (!ui_pixels[4]) { ui_pixels[4] := ui_piece;asm jmp @next_unit; }
-        kind := ui_piece & 7;ui_colors[0] := 0;ui_colors[1] := 0;
-        if (kind == 6) { ui_colors[0] := ai_threat[ui_pixels[4] & 7]; }
-        else {
-            ui_colors[3] := ai_threat[ui_pixels[4] & 7];
-            if (ui_colors[3] > ai_threat[kind]) { ui_colors[0] := ai_threat[kind]; }
-        }
-        ui_piece := ui_pixels[5];ai_add();ai_next_ray();
+            // Keep the first rated pass affordable: one extra exchange ply,
+            // then two on deeper iterations, within the absolute six-ply cap.
+            ai_phase := 5;
+            asm lda.z ai_ply;asm cmp #6;asm bcs @evaluated;
+            asm lda.z ai_depth;asm cmp #1;asm bne @two_extra;
+            asm lda #2;asm jmp @extension_limit;
+            asm @two_extra:;asm clc;asm adc #2;
+            asm @extension_limit:;asm cmp.z ai_ply;asm bcc @evaluated;asm beq @evaluated;
+            asm @extend:;ai_phase := 11;asm @evaluated:;return;
         asm @next_unit:;
     }
+}
+bank5 void ai_leaf(void) {
+    if (ai_phase == 12) {
+        if (ui_hover & 8) {
+            // Original validated operands distinguish EP and quiet promotion.
+            asm lda.z ui_hover;asm and #2;asm bne @search_child;
+            asm lda.z ui_pixels + 1;asm bne @search_child;
+            asm lda.z ui_colors + 5;asm cmp #1;asm beq @search_child;
+            asm lda.z ui_pixels;asm and #7;asm cmp #1;asm bne @quiet_skip;
+            asm lda.z ui_cursor;asm cmp #8;asm bcc @search_child;asm cmp #56;asm bcs @search_child;
+            asm @quiet_skip:;ai_next();ai_phase := 0;return;
+        } else {
+            if (ai_ply >= ai_depth) { ai_score := 0;ui_pixels[0] := 0;ui_pixels[1] := 0;ai_phase := 4;return; }
+        }
+        asm @search_child:;ai_phase := 1;return;
+    }
+    // A checked king cannot stand pat: search every legal evasion instead.
+    asm lda.z ui_hover;asm and #2;asm bne @checked;
+    // Stand-pat beta cutoff, using signed high-byte comparisons.
+    asm lda.z offset + 1;asm eor #128;asm sta.z value;
+    asm lda.z write_port + 1;asm eor #128;asm cmp.z value;asm bcc @cut;asm bne @alpha;
+    asm lda.z offset;asm cmp.z write_port;asm bcs @cut;
+    asm @alpha:;asm lda.z operand + 1;asm eor #128;asm cmp.z value;asm bcc @raise;asm bne @scan;
+    asm lda.z operand;asm cmp.z offset;asm bcs @scan;
+    asm @raise:;asm lda.z offset;asm sta.z operand;asm lda.z offset + 1;asm sta.z operand + 1;asm jmp @scan;
+    asm @checked:;asm lda #207;asm sta.z offset;asm lda #138;asm sta.z offset + 1;
+    asm @scan:;ui_hover := (ui_hover & 3) | 8;
+    ui_selected := 0;ui_cursor := 0;ui_valid := 0;ai_phase := 0;return;
+    asm @cut:;ai_phase := 5;
 }

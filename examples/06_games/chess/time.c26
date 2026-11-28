@@ -1,0 +1,90 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Nominal 60 Hz turn budgets: 15, 30, 45, 165, 195 and 720 seconds.
+// Work-bank tail: remaining frames (16 bits), retained from/to, completed depth.
+// The retained move belongs ONLY to a completed iteration (or the first legal
+// root fallback before depth one completes). Speculative scores never replace it.
+bank2 const uint8_t ai_frames_lo[7] := {0,132,8,140,172,180,192};
+bank2 const uint8_t ai_frames_hi[7] := {0,3,7,10,38,45,168};
+bank2 void ai_time_begin(void) {
+    asm ldy.z ui_level;asm lda ai_frames_lo,y;asm ldx #0;asm jsr ai_time_write;
+    asm ldy.z ui_level;asm lda ai_frames_hi,y;asm inx;asm jsr ai_time_write;
+    asm lda #255;asm inx;asm jsr ai_time_write;
+    asm lda #0;asm ldx #4;asm jsr ai_time_write;asm sta.z ui_dirty_next;
+    asm lda #1;asm sta.z ai_depth;
+}
+// Called once per frame at main's stack depth, never once per search quantum.
+// Does not borrow the live rules/evaluation buffers or history aliases.
+bank2 void ai_clock(void) {
+    asm lda.z ui_level;asm beq @done;
+    asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @done;
+    asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @done;
+    asm ldx #0;asm jsr ai_time_read;asm bne @low;
+    asm inx;asm jsr ai_time_read;asm beq @expired;
+    asm sec;asm sbc #1;asm jsr ai_time_write;
+    asm dex;asm lda #0;
+    asm @low:;asm sec;asm sbc #1;asm jsr ai_time_write;asm bne @done;
+    asm inx;asm jsr ai_time_read;asm bne @done;
+    asm @expired:;asm lda #1;asm sta.z ui_dirty_next;
+    asm @done:;
+}
+inline void ai_timeout(void) {
+    asm ldx #2;asm jsr ai_time_read;asm cmp #255;asm beq @done;
+    asm sta.z ui_pending;asm inx;asm jsr ai_time_read;asm sta.z ui_promotion;
+    asm lda #0;asm sta.z ai_ply;asm lda #5;asm sta.z startup_phase;
+    asm @done:;
+}
+// A fully validated root move is usable even before depth one completes.
+inline void ai_fallback(void) {
+    asm ldx #2;asm jsr ai_time_read;asm cmp #255;asm bne @done;
+    asm lda.z ui_selected;asm jsr ai_time_write;
+    asm inx;asm lda.z ui_cursor;asm jsr ai_time_write;
+    asm @done:;
+}
+inline void ai_iteration(void) {
+    if (ai_stop || ui_pending == 255) { return; }
+    asm ldx #2;asm lda.z ui_pending;asm jsr ai_time_write;
+    asm inx;asm lda.z ui_promotion;asm jsr ai_time_write;
+    asm inx;asm lda.z ai_depth;asm jsr ai_time_write;
+    // Six plies fit the existing seven-slot stack. A proven mate can finish
+    // early; otherwise deepen until time expires or the allocated limit is met.
+    asm lda.z ai_depth;asm cmp #6;asm beq @complete;
+    asm lda.z offset + 1;asm cmp #117;asm bne @deepen;
+    asm lda.z offset;asm cmp #42;asm bcc @deepen;asm cmp #49;asm bcc @complete;
+    asm @deepen:;
+    ai_depth++;ai_new_node();
+    asm lda #207;asm sta.z operand;asm lda #138;asm sta.z operand + 1;
+    asm lda #49;asm sta.z write_port;asm lda #117;asm sta.z write_port + 1;
+    asm @complete:;
+}
+bank2 void ai_control(void) {
+    if (ai_phase == 0 && !ai_stop) {
+        ai_generate();
+        // Mobility was established before entering quiescence. Do not spend
+        // a full king-safety scan on quiet moves that cannot extend this node.
+        if ((ui_hover & 10) == 8 && ui_cursor < 64) {
+            ui_square := ui_cursor;asm ldy #2;asm jsr ai_read_piece;
+            if (ui_piece) { return; }
+            asm lda.z ui_hover;asm and #224;asm cmp #32;asm bne @quiet;
+            asm lda.z ui_cursor;asm cmp #8;asm bcc @candidate;asm cmp #56;asm bcs @candidate;
+            asm lda.z ui_ep;asm cmp #64;asm bcs @quiet;
+            asm lda.z ui_cursor;asm eor.z ui_selected;asm and #7;asm bne @candidate;
+            asm @quiet:;ui_valid := 70;asm @candidate:;
+        }
+        return;
+    }
+    if (ai_phase == 10) { ai_update();return; }
+    if (!ai_ply && ai_phase == 1) { ai_fallback(); }
+    if (ai_stop) { ai_timeout();return; }
+    if (ai_phase == 1) { return; }
+    ai_iteration();
+}
+// Only fixed ROM can execute while cartridge RAM occupies the switch window.
+// Register-only bridges return to ROM 2, preserving X and the transferred A.
+bank7 void ai_time_read(void) {
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm lda CHESS_AI_READ,x;asm ldy #2;asm sty CHESS_ROM_SELECT;asm cmp #0;
+}
+bank7 void ai_time_write(void) {
+    asm tay;asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm tya;asm sta CHESS_AI_WRITE,x;asm ldy #2;asm sty CHESS_ROM_SELECT;asm cmp #0;
+}
