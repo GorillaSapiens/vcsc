@@ -240,6 +240,13 @@ the trailing blank. This stays within the existing two-byte assembly stack
 allowance. No raster bank transition or instruction fetch from the RAM write
 window is needed. All nine louvre rows, artwork and colors are retained.
 
+`kernel.c26` contains real assembler mnemonics, including the explicitly named
+unofficial NMOS `SAX` instruction (`A & X` stored to PF0). The builder enables
+these mnemonics with `-Wa,--illegals`; direct compiler invocations need the same
+flag. The `INC` instructions deliberately read open bus and strobe RESP1 twice.
+Their hardware mirror is declared explicitly because the ordinary C `RESP1`
+binding is write-only. Addressing suffixes preserve instruction widths and cycles.
+
 | RAM bank(s) | Rendering bytes per bank | Search/cache bytes per bank |
 | --- | ---: | ---: |
 | Nine rank arrays (currently banks 0–8) | 1024 | 0 |

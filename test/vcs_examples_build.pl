@@ -266,7 +266,7 @@ for my $entry (@examples) {
    my $profile=profile_from_source($source);
    my $source_text=source_closure_text($source);
    my @extra;
-   push @extra,'-Wa,--illegals' if $file eq 'vcsc_diagnostic.c26';
+   push @extra,'-Wa,--illegals' if $file eq 'vcsc_diagnostic.c26' || $file eq 'chess.c26';
    # Pending mapper diagnostics still use an explicit fixed-inline opt-in until
    # their mapper profiles are migrated to the descriptor ABI.
    if ($source_text =~ m{renderers/enhanced_multisprite_asymmetric/enhanced_multisprite\.c26}) {

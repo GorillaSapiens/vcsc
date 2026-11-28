@@ -1,6 +1,12 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Nine-row independent glyph/color raster.
 // All scratch is reused from the old renderer: no new persistent RIOT bytes.
+// Runtime patch DATA: the copied BIT padding becomes PHA, or a final JMP.
+// These opcode values are written into RAM, not executed as inline byte data.
+enum chess_patch_instruction {
+    IR_OPCODE_PHA := 0x48,
+    IR_OPCODE_JMP_ABSOLUTE := 0x4c
+};
 inline void select_rank(void) { asm lda.z rank;asm lsr a;asm tax;asm lda ir_draw_banks,x;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT; }
 bank4 void select_rom(void) { asm lda #4;asm sta CHESS_ROM_SELECT; }
 // Indexed writes into a 3E write port must NEVER cross a page: the 6502's
@@ -35,8 +41,8 @@ bank2 void ir_copy_read(void) {
     asm lda.z rank;asm and #1;asm bne @tail_end;
     asm lda.z cell;asm bne @done;asm lda #1;asm sta.z source;asm jmp @done;
     asm @tail_end:;asm lda.z cell;asm cmp #2;asm bcc @done;asm cmp #4;asm beq @jump_end;
-    ui_pixels[0] := 72;source := 1;asm jmp @done;
-    asm @jump_end:;ui_pixels[0] := 76;
+    ui_pixels[0] := IR_OPCODE_PHA;source := 1;asm jmp @done;
+    asm @jump_end:;ui_pixels[0] := IR_OPCODE_JMP_ABSOLUTE;
     asm lda ir_return + 1;asm sta.z ui_pixels + 1;asm lda ir_return + 2;asm sta.z ui_pixels + 2;
     source := 3;
     asm @done:;

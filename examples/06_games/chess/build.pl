@@ -26,7 +26,8 @@ $s=~s{include "(\w+\.c26)"}{my$n=$1;my$dir=$n=~/^(?:kernel|frame|wait|navigation
 my$temp=tempdir('vcsc-chess-XXXXXX',TMPDIR=>1,CLEANUP=>1);
 save("$temp/chess-source.c26",$s);
 sub compile{
- run($vcsc,'-I',$lib,'-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/vcs_chess.3e.bin");
+  # The RAM kernel explicitly uses the unofficial NMOS SAX mnemonic.
+  run($vcsc,'-I',$lib,'-Wa,--illegals','-Map',"$out/chess.map","$temp/chess-source.c26",'-o',"$out/vcs_chess.3e.bin");
  my$map=load("$out/chess.map");
  # C aliases have no linker symbols. Preserve their debugger/test map names.
  $map=~/^\s+\$([0-9a-fA-F]+)\s+startup_scratch\s+\//m or die'startup scratch address';my$scratch=hex$1;

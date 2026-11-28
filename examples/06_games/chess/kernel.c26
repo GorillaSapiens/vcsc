@@ -1,16 +1,69 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 enum chess_ram_window { CHESS_RAM_READ_HIGH := 16 };
+// TIA bindings select the $40 write mirror; .z/.a preserve widths and phases.
 bank2 void ir_templates(void) {
+// RESP1's $51 mirror: reads return open bus; BOTH INC writes strobe it.
+// Use a hardware equate, not the write-only C RESP1 object, for this RMW.
+asm IR_RESP1_STROBE = $51;
 asm ir_row:;asm .export ir_row;
-asm .byte 234,160,0,162,0,135,77,169,0,133,91,169,0,133,70,169;
-asm .byte 0,133,92,132,71,133,80,169,0,133,91,169,0,141,81,0;
-asm .byte 133,70,169,0,160,0,132,92,133,71,169,6,133,68,169,0;
-asm .byte 133,77,133,80,169,0,133,91,160,0,169,4,133,77,132,71;
-asm .byte 160,0,132,70,160,0,134,92,162,0,238,81,0,142,70,0;
-asm .byte 132,91,162,0,133,80,133,68,169,0,160,0,133,81,134,91;
-asm .byte 133,70,169,0,162,0,132,92,133,80,133,77,134,71,230,81;
-asm .byte 36,64;
-asm ir_return:;asm .byte $4c,<ir_next,>ir_next;
+asm nop;
+asm ldy #0;
+asm ldx #0;
+// Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.
+asm SAX.z PF0;
+asm lda #0;
+asm sta.z GRP0;
+asm lda #0;
+asm sta.z COLUP0;
+asm lda #0;
+asm sta.z GRP1;
+asm sty.z COLUP1;
+asm sta.z RESP0;
+asm lda #0;
+asm sta.z GRP0;
+asm lda #0;
+asm sta.a RESP1;
+asm sta.z COLUP0;
+asm lda #0;
+asm ldy #0;
+asm sty.z GRP1;
+asm sta.z COLUP1;
+asm lda #6;
+asm sta.z NUSIZ0;
+asm lda #0;
+asm sta.z PF0;
+asm sta.z RESP0;
+asm lda #0;
+asm sta.z GRP0;
+asm ldy #0;
+asm lda #4;
+asm sta.z PF0;
+asm sty.z COLUP1;
+asm ldy #0;
+asm sty.z COLUP0;
+asm ldy #0;
+asm stx.z GRP1;
+asm ldx #0;
+asm inc.a IR_RESP1_STROBE;
+asm stx.a COLUP0;
+asm sty.z GRP0;
+asm ldx #0;
+asm sta.z RESP0;
+asm sta.z NUSIZ0;
+asm lda #0;
+asm ldy #0;
+asm sta.z RESP1;
+asm stx.z GRP0;
+asm sta.z COLUP0;
+asm lda #0;
+asm ldx #0;
+asm sty.z GRP1;
+asm sta.z RESP0;
+asm sta.z PF0;
+asm stx.z COLUP1;
+asm inc.z IR_RESP1_STROBE;
+asm bit.z $40;
+asm ir_return:;asm jmp ir_next;
 }
 bank7 const uint8_t ir_lo[9] := {255,113,227,85,199,57,171,28,141};
 bank7 const uint8_t ir_hi[9] := {19,20,20,21,21,22,22,23,23};

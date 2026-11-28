@@ -94,6 +94,11 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   exercise SAX, double-write sprite strobes and the two PHA padding instructions.
   The final JMP stays inside the RAM window; an RTS at $13FF would fetch the
   cartridge write port during its dummy read and corrupt the next frame.
+  `test/vcs_chess_kernel_mnemonics.pl` compares the entire 16 KiB ROM against
+  an independently frozen pre-cleanup byte stream. Example instructions must
+  remain named mnemonics, with explicit `-Wa,--illegals` opt-in for SAX; raw
+  instruction bytes exist only in that test oracle. Runtime opcode patch data
+  in the renderer uses named constants rather than unexplained decimal values.
 
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
