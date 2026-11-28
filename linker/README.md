@@ -65,7 +65,7 @@ The linker also accepts this positional form:
   - `__irqbrk`
 - automatically selects among three stock startup paths: simple blanket RIOT
   clear, DATA/runtime-init with blanket RIOT clear, and full table-driven zeroing
-  for `noinit` or split/non-RIOT BSS
+  for RIOT `noinit` or initialized split/non-RIOT BSS
 - generates only the linker startup tables required by the selected path
 - writes same-stem `.map`, `.sym`, `.lst`, and `.cfg` sidecars by default
 
@@ -163,11 +163,15 @@ size; each zero record contains runtime write address and size. Consequently a
 split-address object is allocated once but initialized through its write alias.
 Compiler-owned BSS/zero-page layouts carrying the `.__vcsc_noinit$` marker are
 still allocated as ordinary writable storage but are deliberately omitted from
-ZERO records. Their contents therefore survive stock startup. Any such layout
-also makes both blanket RIOT-clear paths unsafe, so the linker selects the full
+ZERO records. Their contents therefore survive stock startup. Such layouts
+normally make both blanket RIOT-clear paths unsafe, so the linker selects the full
 table-driven startup; this lets neighboring ordinary RIOT BSS clear normally
 without touching `noinit` storage. Split-address `noinit` layouts retain their
 normal read/write aliases and likewise receive no ZERO record.
+Logical `$swapram` noinit storage is an exception: its mapper window is separate
+from RIOT and cannot be touched by a blanket RIOT clear. It does not by itself
+require the full startup walker. Memory-usage reports count these allocations
+only in their logical region, never as overlapping RIOT CPU addresses.
 
 The map's `STARTUP INITIALIZATION` section reports each object's load, readable
 runtime address, writable runtime address, size, and `split=yes` when the aliases

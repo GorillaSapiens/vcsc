@@ -15,11 +15,11 @@ while($layout=~/asm (CHESS_\w+) = ([^;]+);/g){
  my($name,$expr)=($1,$2);
  $expr=~s/\$([0-9a-f]+)/hex($1)/gei;
  $expr=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:die"unknown $1"/ge;
- $expr=~/\A\s*\d+(?:\s*[+-]\s*\d+)*\s*\z/ or die"unsupported layout expression: $expr";
- my$total=0;while($expr=~/([+-]?)\s*(\d+)/g){$total+=($1 eq'-'?-1:1)*$2;}$value{$name}=$total;
+  $expr=~/\A\s*\d+(?:\s*[+*-]\s*\d+)*\s*\z/ or die"unsupported layout expression: $expr";
+  $value{$name}=eval $expr;die$@ if$@;
 }
-keys(%value)==25 or die'RAM allocation definitions missing';
-$value{CHESS_CACHE_BANK}==11&&$value{CHESS_NODE_READ}==0x1280&&$value{CHESS_CONTEXT_PHASE_WRITE}==0x1712 or die'packed allocation changed';
+keys(%value)==22 or die'RAM allocation definitions missing';
+$value{CHESS_NODE_READ}==0x1000&&$value{CHESS_CACHE_READ}==0x1180&&$value{CHESS_CONTEXT_PHASE_WRITE}==0x15d2 or die'packed allocation changed';
 my$copy="$out/literal-source";
 find({no_chdir=>1,wanted=>sub{
  return unless -f$_&&/\.(?:c26|pl|dot)\z/;
@@ -38,4 +38,16 @@ local$ENV{VCSC}="$repo/driver/vcsc";local$ENV{VCS_DIR}="$repo/libraries/vcs";
 run($^X,"$example/build.pl","$out/symbolic");
 run($^X,"$copy/build.pl","$out/literal");
 load("$out/symbolic/vcs_chess.3e.bin")eq load("$out/literal/vcs_chess.3e.bin") or die'symbolic operands changed ROM bytes';
+my$map=load("$out/symbolic/chess.map");my(@high,%bank);
+for my$i(0..8){
+ $map=~/BSS\.swapram\.__vcsc_noinit\$\.__vcsc_object\$chess_rank_$i\s+logical=\$([0-9a-f]+) swapram-bank=(\d+) swapram-offset=\$0000 size=\$0400/i or die"linker-owned rank $i";
+ push@high,hex($1)>>8;$bank{$2}++ and die'duplicate rank bank';
+}
+$map=~/BSS\.swapram\.__vcsc_noinit\$\.__vcsc_object\$chess_work\s+logical=\$[0-9a-f]+ swapram-bank=(\d+) swapram-offset=\$0000 size=\$01D3/i or die'linker-owned work object';
+!$bank{$1}&&keys(%bank)==9 or die'work/raster overlap';
+$map=~/^\s+\$([0-9a-f]+)\s+ir_draw_banks\s+\//mi or die'bank relocation table';my$address=hex$1;
+my$rom=load("$out/symbolic/vcs_chess.3e.bin");
+substr($rom,7*2048+($address&2047),9)eq pack('C*',@high) or die'bank table lost linker relocations';
+($address&255)<=247 or die'indexed bank table crosses a page';
+$map=~/^\s+ram\s+used=126 bytes .*objects=105 bytes hardware-stack=21 bytes/m or die'RIOT budget changed';
 print"chess RAM symbols preserve exact ROM bytes\n";

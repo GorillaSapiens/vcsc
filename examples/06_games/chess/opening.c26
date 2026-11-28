@@ -12,7 +12,7 @@ bank5 void ui_opening_green(void) {
     asm ldx #57;asm jsr ui_opening_write;asm ldx #62;asm jsr ui_opening_write;
 }
 bank7 void ui_opening_write(void) {
-    asm ldy #CHESS_CACHE_BANK;asm sty CHESS_RAM_SELECT;asm cpx #63;asm bne @opening_one;
+    asm tay;asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;asm tya;asm cpx #63;asm bne @opening_one;
     asm @opening_fill:;asm sta CHESS_CACHE_WRITE,x;asm dex;asm bne @opening_fill;
     asm @opening_one:;asm sta CHESS_CACHE_WRITE,x;asm ldy.z ui_glyph;asm sty CHESS_ROM_SELECT;
 }

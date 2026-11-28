@@ -3,17 +3,28 @@
 // Inlined into ui_initialize solely to emit assembler constants: no bytes,
 // storage, or runtime instructions. Derived names keep both port aliases and
 // field offsets tied to the same allocation.
+// Linker-owned allocations: nine executable 1K ranks and a bank-aligned work
+// object. Its seventh search slot overlays the idle human-response cache;
+// nineteen context bytes follow. No application-assigned physical bank IDs.
+noinit swapram uint8_t chess_rank_0[1024];
+noinit swapram uint8_t chess_rank_1[1024];
+noinit swapram uint8_t chess_rank_2[1024];
+noinit swapram uint8_t chess_rank_3[1024];
+noinit swapram uint8_t chess_rank_4[1024];
+noinit swapram uint8_t chess_rank_5[1024];
+noinit swapram uint8_t chess_rank_6[1024];
+noinit swapram uint8_t chess_rank_7[1024];
+noinit swapram uint8_t chess_rank_8[1024];
+noinit swapram uint8_t chess_work[467];
 inline void chess_ram_symbols(void) {
+asm .segmentalign "BSS.swapram.__vcsc_noinit$.__vcsc_object$chess_work", 1024;
 asm CHESS_RAM_SELECT = $3e;
 asm CHESS_ROM_SELECT = $3f;
 asm CHESS_RAM_READ = $1000;
 asm CHESS_RAM_WRITE = $1400;
 asm CHESS_RAM_PORT_DELTA = CHESS_RAM_WRITE - CHESS_RAM_READ;
-asm CHESS_SEARCH_FIRST_BANK = 5;
 asm CHESS_SEARCH_LAST_PLY = 6;
-asm CHESS_CACHE_BANK = CHESS_SEARCH_FIRST_BANK + CHESS_SEARCH_LAST_PLY;
-asm CHESS_WORK_OFFSET = $280;
-asm CHESS_NODE_READ = CHESS_RAM_READ + CHESS_WORK_OFFSET;
+asm CHESS_NODE_READ = CHESS_RAM_READ;
 asm CHESS_NODE_WRITE = CHESS_NODE_READ + CHESS_RAM_PORT_DELTA;
 asm CHESS_NODE_RIGHTS_READ = CHESS_NODE_READ + 32;
 asm CHESS_NODE_RIGHTS_WRITE = CHESS_NODE_RIGHTS_READ + CHESS_RAM_PORT_DELTA;
@@ -21,9 +32,9 @@ asm CHESS_NODE_EP_READ = CHESS_NODE_RIGHTS_READ + 1;
 asm CHESS_NODE_EP_WRITE = CHESS_NODE_EP_READ + CHESS_RAM_PORT_DELTA;
 asm CHESS_NODE_FRAME_READ = CHESS_NODE_EP_READ + 1;
 asm CHESS_NODE_FRAME_WRITE = CHESS_NODE_FRAME_READ + CHESS_RAM_PORT_DELTA;
-asm CHESS_CACHE_READ = CHESS_NODE_READ;
-asm CHESS_CACHE_WRITE = CHESS_NODE_WRITE;
-asm CHESS_CONTEXT_READ = CHESS_CACHE_READ + $80;
+asm CHESS_CACHE_READ = CHESS_NODE_READ + CHESS_SEARCH_LAST_PLY * 64;
+asm CHESS_CACHE_WRITE = CHESS_CACHE_READ + CHESS_RAM_PORT_DELTA;
+asm CHESS_CONTEXT_READ = CHESS_CACHE_READ + 64;
 asm CHESS_CONTEXT_WRITE = CHESS_CONTEXT_READ + CHESS_RAM_PORT_DELTA;
 asm CHESS_CONTEXT_SQUARES_READ = CHESS_CONTEXT_READ + 16;
 asm CHESS_CONTEXT_SQUARES_WRITE = CHESS_CONTEXT_SQUARES_READ + CHESS_RAM_PORT_DELTA;

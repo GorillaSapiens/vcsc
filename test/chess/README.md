@@ -81,14 +81,19 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   no address-fixup pass. The generic example smoke gate compiles chess directly
   and applies its usual size, signature, round-trip and visible-boundary checks.
 
-- The shared CPU bus oracle rejects production RAM selections outside banks 0–13
+- The shared CPU bus oracle rejects production RAM selections outside banks 0–9
   and writes outside the packed rendering/search/cache allocation map.
-  `ram_layout.hpp` independently computes paired-head and rotated-tail addresses,
+  `ram_layout.hpp` independently computes the nine single-bank rank addresses,
   with a compile-time assertion that work storage never overlaps rendering code.
   The gameplay oracle additionally forbids search/cache writes into rendering
   code and validates every speculative tree edge against independent chess rules.
   `test/vcs_chess_ram_symbols.pl` independently expands the canonical assembler
-  equates and requires byte-identical symbolic/literal production builds.
+  equates and requires byte-identical symbolic/literal production builds. It
+  checks all ten linker allocations, the relocated bank table and its hard
+  page-containment contract, and the RIOT/stack budget. The native gates also
+  exercise SAX, double-write sprite strobes and the two PHA padding instructions.
+  The final JMP stays inside the RAM window; an RTS at $13FF would fetch the
+  cartridge write port during its dummy read and corrupt the next frame.
 
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT

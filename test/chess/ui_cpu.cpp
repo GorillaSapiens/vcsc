@@ -85,9 +85,9 @@ int main(int argc,char**argv){
         while(state("ui_cursor")/8!=square/8)direction(state("ui_cursor")/8>square/8?(state("flipped")?32:16):(state("flipped")?16:32));
         while(state("ui_cursor")%8!=square%8)direction(state("ui_cursor")%8>square%8?(state("flipped")?128:64):(state("flipped")?64:128));
     };
-    // Independent operand locations for the rescheduled 117-byte pair.
-    const unsigned glyph[]={9,70,17,5,25,85,38,93};
-    const unsigned color[]={13,74,3,58,29,91,36,103};
+    // Independent operand locations for the rescheduled 114-byte pair.
+    const unsigned glyph[]={8,69,16,4,24,83,37,91};
+    const unsigned color[]={12,73,2,57,28,89,35,101};
     const unsigned art[8][9]={
         {0,0,0,0,0,0,0,0,0},{0,0,0,24,60,60,24,60,126},
         {90,90,60,60,60,60,60,126,126},{28,62,126,110,30,62,60,126,126},
@@ -188,7 +188,7 @@ int main(int argc,char**argv){
             for(unsigned from=0;from<64;++from){
                 bool legal=false;
                 if((b[from]&7)&&bool(b[from]&8)!=bool(view))for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,view!=0,0,255,false);
-                Machine::check(m.ram[11][0x280+from]==unsigned(legal?198:70),"all 64 cached source colors match independent king-safe legality");
+                Machine::check(m.ram[9][384+from]==unsigned(legal?198:70),"all 64 cached source colors match independent king-safe legality");
             }
             const unsigned before=rules_calls;
             for(unsigned revisit=0;revisit<3;++revisit){

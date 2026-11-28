@@ -20,8 +20,10 @@ my$read_base=hex$1;
   # across the even/odd boundary. This frees the odd line's late PF0 window.
   # Margin ink lasts through cycle 28 for the four-pixel level digit;
   # the bitmap changes at 31, before file b, with unchanged RESP phases.
-  $c=0;$ld->(0xa9,0);$p->(2,0xa0);$g->(3,0xa2);
-  $st->(0x85,13,0);
+  # SAX clears PF0's displayed high nibble: A has only edge/bank bits there,
+  # while file d's right-shifted seven-bit artwork is below 64. Keep its cycle.
+  $c=0;$emit->(0xea);$c+=2;$p->(2,0xa0);$g->(3,0xa2);
+  $st->(0x87,13,0);
   $g->(0);$st->(0x85,27,0);$p->(0);$st->(0x85,6,0);
  $g->(2);$st->(0x85,28,0);$st->(0x84,7,0);
  $c==27 or die'independent even RESP0';$st->(0x85,16,0);
@@ -35,7 +37,8 @@ my$read_base=hex$1;
  $c==76 or die"independent even line $c";
   $c=0;$st->(0x85,13,0);$st->(0x84,7,0);
   $p->(8,0xa0);$st->(0x84,6,0);$g->(1,0xa0);$st->(0x86,28,0);
-  $p->(1,0xa2);$emit->(0xea);$c+=2;$st->(0x85,17,1);
+  # INC writes RESP1 twice. Its final strobe has exactly the old NOP+STA phase.
+  $p->(1,0xa2);$emit->(0xee,0x51,0);$c+=6;
   $c==24 or die'odd first RESP1 phase';
   $st->(0x86,6,1);$c==28 or die'margin ink handoff';
   $st->(0x84,27,0);$c==31 or die'file b bitmap handoff';
@@ -48,26 +51,24 @@ my$read_base=hex$1;
   $c==62 or die'odd cleanup RESP0 phase';
   $st->(0x85,13,0);$c==65 or die'odd reflected PF0 deadline';
   $st->(0x86,7,0);$c==68 or die'file h color deadline';
-  $emit->(0xea);$c+=2;$st->(0x85,17,0);
- my$end=@code;$end==115 or die'row endpoint patch offset';
+  $emit->(0xe6,0x51);$c+=5;
+ my$end=@code;$end==112 or die'row endpoint patch offset';
  $emit->(0x24,0x40);$c+=3;$c==76 or die'independent odd line';
- my$stride=@code;$stride==117 or die"independent stride $stride";
- # A shared row is copied at startup. Paired heads occupy bytes 0..471 and
- # 472..826. Their tails rotate at 469 and 824 respectively: the shorter
- # second head moves one unchanged row into its tail, keeping the inline
- # STA $3e / JMP boundary at the same CPU address on both sides.
- my@banks=map{(int($_/2),5+$_)}0..8;
- my@base=(1,118,235,352,469,0,117,234,351,
-           473,590,707,824,0,117,234,351,468);
+ my$stride=@code;$stride==114 or die"independent stride $stride";
+  # Drop the first NOP, use PHA for two BIT pads, and end in JMP:
+  # 9*114 - 1 - 2 + 1 = 1024. JMP avoids RTS fetching the write port at $1400.
+ # Base -1 keeps all patch offsets relative to the shared row's omitted NOP.
+ # Startup still copies four/five rows in separate bounded phases, but both
+ # halves now occupy the same linker-allocated RAM bank without a transition.
+  my@base=map{$_*$stride-1-($_>6?$_-6:0)}0..8;
  my$bytes=sub{my@b=@_;my$t='';while(@b){$t.='asm .byte '.join(',',splice(@b,0,16)).";\n";}return$t;};
  my$data='enum chess_ram_window { CHESS_RAM_READ_HIGH := '.($read_base>>8)." };\n";
  $data.="bank2 void ir_templates(void) {\nasm ir_row:;asm .export ir_row;\n".$bytes->(@code).
          "asm ir_return:;asm .byte \$4c,<ir_next,>ir_next;\n}\n";
- $data.='bank7 const uint8_t ir_banks[18] := {'.join(',',@banks)."};\n";
- $data.='bank7 const uint8_t ir_lo[18] := {'.join(',',map{$_&255}@base)."};\n";
- $data.='bank7 const uint8_t ir_hi[18] := {'.join(',',map{($write_base+$_)>>8}@base)."};\n";
- $data.="bank7 const uint8_t ir_first[4] := {0,4,9,12};\n";
- $data.="bank7 const uint8_t ir_count[4] := {4,5,3,6};\n";
+ $data.='bank7 const uint8_t ir_lo[9] := {'.join(',',map{$_&255}@base)."};\n";
+ $data.='bank7 const uint8_t ir_hi[9] := {'.join(',',map{($write_base+$_)>>8}@base)."};\n";
+ $data.="bank7 const uint8_t ir_first[4] := {0,4,0,4};\n";
+ $data.="bank7 const uint8_t ir_count[4] := {4,5,4,5};\n";
  $data.='bank5 const uint8_t ir_glyph[9] := {'.join(',',@glyph)."};\n";
  $data.='bank5 const uint8_t ir_color[9] := {'.join(',',map{defined$_?$_:0}@color)."};\n";
  $data.='bank7 const uint8_t ir_edge[2] := {'.join(',',@edge)."};\n";

@@ -1,7 +1,7 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Nine-row independent glyph/color raster.
 // All scratch is reused from the old renderer: no new persistent RIOT bytes.
-inline void select_rank(void) { asm ldx.z rank;asm lda ir_banks,x;asm sta CHESS_RAM_SELECT; }
+inline void select_rank(void) { asm lda.z rank;asm lsr a;asm tax;asm lda ir_draw_banks,x;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT; }
 bank4 void select_rom(void) { asm lda #4;asm sta CHESS_ROM_SELECT; }
 // Indexed writes into a 3E write port must NEVER cross a page: the 6502's
 // dummy read would write the open bus into the wrong-page RAM byte.
@@ -12,70 +12,55 @@ inline void ir_poke(void) {
 }
 
 // Rank selects a head/tail half; cell selects its chronological row. The
-// second head in a shared bank has three rows rather than four. All raster
-// instructions and the two-line louvre timing remain identical.
+// four/five-row startup phases now share one complete 1K rank bank.
 inline void ir_row_index(void) {
     asm lda.z rank;asm and #3;asm tax;asm lda ir_first,x;
     asm clc;asm adc.z cell;asm tax;
 }
-// Copy eight bytes of the shared 117-byte row, with its final chunk installing
-// the equal-cycle inline bank switch or JMP. No per-build numeric return fixup.
+// Omit row zero's NOP; rows six/seven use PHA padding; row eight ends in JMP.
+// The complete rank is 1024 bytes, with no instruction at the write-port edge.
 bank2 void ir_copy_read(void) {
     asm lda.z offset + 1;asm sta.z cell;
-    asm ldx.z offset;asm ldy #0;
+    asm ldy #114;asm lda.z rank;asm and #1;asm bne @tail_length;
+    asm lda.z cell;asm bne @length_ready;asm dey;asm jmp @length_ready;
+    asm @tail_length:;asm lda.z cell;asm cmp #2;asm bcc @length_ready;
+    asm iny;asm cmp #4;asm beq @length_ready;asm dey;asm dey;
+    asm @length_ready:;asm sty.z value;
+    asm ldx.z offset;asm lda.z rank;asm and #1;asm bne @copy_ready;
+    asm lda.z cell;asm bne @copy_ready;asm inx;asm @copy_ready:;asm ldy #0;
     asm @read:;asm lda ir_row,x;asm sta ui_pixels,y;asm inx;asm iny;asm cpy #8;asm bne.same @read;
     source := 8;
     asm lda.z offset;asm cmp #112;asm bne @done;
-    source := 5;
-    if ((rank & 1) && !cell) {
-        ui_pixels[3] := 76;
-        asm lda #<CHESS_RAM_READ;asm sta.z ui_pixels + 4;asm lda #>CHESS_RAM_READ;asm sta.z ui_pixels + 5;
-        source := 6;
-    } else {
-        asm lda.z rank;asm and #3;asm tax;
-        asm lda.z cell;asm clc;asm adc #1;asm cmp ir_count,x;asm bne @done;
-        ui_pixels[3] := 76;
-        asm lda ir_return + 1;asm sta.z ui_pixels + 4;asm lda ir_return + 2;asm sta.z ui_pixels + 5;
-        source := 6;
-        if (!(rank & 1)) {
-            ui_pixels[3] := 133;asm lda #CHESS_RAM_SELECT;asm sta.z ui_pixels + 4;ui_pixels[5] := 76;
-            asm lda ir_return + 1;asm sta.z ui_pixels + 6;asm lda ir_return + 2;asm sta.z ui_pixels + 7;
-            source := 8;
-        }
-    }
+    source := 2;
+    asm lda.z rank;asm and #1;asm bne @tail_end;
+    asm lda.z cell;asm bne @done;asm lda #1;asm sta.z source;asm jmp @done;
+    asm @tail_end:;asm lda.z cell;asm cmp #2;asm bcc @done;asm cmp #4;asm beq @jump_end;
+    ui_pixels[0] := 72;source := 1;asm jmp @done;
+    asm @jump_end:;ui_pixels[0] := 76;
+    asm lda ir_return + 1;asm sta.z ui_pixels + 1;asm lda ir_return + 2;asm sta.z ui_pixels + 2;
+    source := 3;
     asm @done:;
 }
 bank7 void ir_copy(void) {
-    // Two eight-byte chunks fit the existing 35-tick startup work floor.
-    // Do not run the second chunk past the current half's final row.
-    ui_colors[1] := 2;
-    asm @chunk:;
-    ir_copy_read();
     ir_row_index();
     asm clc;asm lda ir_lo,x;asm adc.z offset;asm sta.z write_port;
     asm lda ir_hi,x;asm adc #0;asm sta.z write_port + 1;
+    asm lda.z rank;asm and #1;asm bne @copy_address_ready;asm lda.z cell;asm bne @copy_address_ready;
+    asm inc.z write_port;asm bne @copy_address_ready;asm inc.z write_port + 1;asm @copy_address_ready:;
     select_rank();asm ldy #0;asm ldx #0;
     // Port writes use Y=0, including chunks straddling a page boundary.
     asm @write:;asm lda ui_pixels,x;asm sta (write_port),y;asm inc.z write_port;
     asm bne.same @carry;asm inc.z write_port + 1;asm @carry:;
     asm inx;asm cpx.z source;asm bne.same @write;
     asm clc;asm lda.z offset;asm adc.z source;asm sta.z offset;
-    asm cmp #117;asm bcc.same @done;
+    asm cmp.z value;asm bcc.same @done;
     asm lda #0;asm sta.z offset;asm inc.z offset + 1;asm @done:;
-    asm lda.z rank;asm and #3;asm tax;
-    asm lda.z offset + 1;asm cmp ir_count,x;asm beq @return;
-    asm dec.z ui_colors + 1;asm bne @chunk;asm @return:;
 }
 bank2 void ir_setup(void) {
     next_rank := 0;if (rank < 16 && !(rank & 2)) { next_rank := 192; }
     ir_row_index();
     asm lda ir_lo,x;asm sta.z operand;asm lda ir_hi,x;asm sta.z operand + 1;
     ui_colors[0] := next_rank;
-    asm lda.z rank;asm and #1;asm bne @write;
-    asm lda.z rank;asm and #3;asm tax;
-    asm lda.z cell;asm clc;asm adc #1;asm cmp ir_count,x;asm bne @write;
-    asm ldx.z rank;asm inx;asm lda ir_banks,x;asm ora.z next_rank;asm sta.z ui_colors;
-    asm @write:;
     asm jmp ir_setup_write;
 }
 bank7 void ir_setup_write(void) {
@@ -91,14 +76,18 @@ bank7 void startup_work(void) {
     if (rank == 18 || INTIM < 35) { return; }
     // Count bounded work units, not rank: startup revisits the even half
     // after copying the odd half. These input bytes are idle until gameplay.
-    ui_pending++;
+    asm inc.z ui_pending;
     // 612 paired-copy units + 81 row setups + 162 artwork/color units.
     // ceil(855 / 16) keeps the sixteen-step splash bar monotonic.
-    if (ui_pending == 54) { ui_pending := 0;ui_repeat++; }
+    if (ui_pending == 54) { ui_pending := 0;asm inc.z ui_repeat; }
     if (!startup_phase) {
-        ir_copy();
+        ui_colors[1] := 2;
+        asm @copy_chunk:;
+        ir_copy_read();ir_copy();
         asm lda.z rank;asm and #3;asm tax;
-        asm lda.z offset + 1;asm cmp ir_count,x;asm bne @ir_start_return;
+        asm lda.z offset + 1;asm cmp ir_count,x;asm beq @copy_complete;
+        asm dec.z ui_colors + 1;asm bne @copy_chunk;asm jmp @ir_start_return;
+        asm @copy_complete:;
             cell := 0;startup_phase := 1;
         asm @ir_start_return:;
         return;
@@ -107,15 +96,15 @@ bank7 void startup_work(void) {
         ir_setup();
         asm lda.z rank;asm and #3;asm tax;asm lda.z cell;asm cmp ir_count,x;asm bne @setup_return;
             offset := 0;
-            if (!(rank & 1)) { rank++;startup_phase := 0; }
-            else { rank--;startup_phase := 2; }
+            if (!(rank & 1)) { asm inc.z rank;startup_phase := 0; }
+            else { asm dec.z rank;startup_phase := 2; }
         asm @setup_return:;
         return;
     }
     if (startup_phase == 2) { slot := offset;ui_flip_build();startup_phase := 3;return; }
-    ui_color_prepare();ui_store();rank--;offset++;startup_phase := 2;
+    ui_color_prepare();ui_store();asm dec.z rank;asm inc.z offset;startup_phase := 2;
     if (offset == 9) {
-        rank += 2;offset := 0;startup_phase := 0;
+        asm inc.z rank;asm inc.z rank;offset := 0;startup_phase := 0;
         if (rank == 18) { ui_repeat := 16; }
     }
 }
@@ -239,15 +228,10 @@ bank7 void ui_store(void) {
     asm lda #6;asm sta CHESS_ROM_SELECT;
 }
 inline void ir_store(void) {
-    // ui_colors[4] selects one of the two row-address tables; [5] is the
-    // first row in the tail. Both bytes are renderer-only scratch here.
+    // Startup phases still split after row four, but both select the same bank.
     ui_colors[4] := 0;ui_colors[5] := 4;
-    if (rank & 2) { ui_colors[4] := 9;ui_colors[5] := 3; }
-    asm ldx.z rank;asm lda ir_banks,x;asm sta.z ui_colors;asm sta CHESS_RAM_SELECT;
-    asm inx;asm lda ir_banks,x;asm sta.z ui_colors + 1;asm ldx #0;
-    asm @ir_store_row:;asm cpx.z ui_colors + 5;asm bne.same @ir_store_bank_ready;
-    asm lda.z ui_colors + 1;asm sta CHESS_RAM_SELECT;
-    asm @ir_store_bank_ready:;
+    select_rank();asm ldx #0;
+    asm @ir_store_row:;
     // Keep Y zero: a page-crossing store's dummy read is itself a write on 3E.
     asm txa;asm clc;asm adc.z ui_colors + 4;asm tay;
     asm clc;asm lda ir_lo,y;asm adc.z ui_colors + 2;asm sta.z write_port;
@@ -324,11 +308,11 @@ bank4 void prepare_board(void) {
 // Reuse that byte for normal board BK, never suspended search/rules scratch.
 bank7 void draw_board(void) {
     asm .callstackextra 2;
-        asm lda #0;asm sta CHESS_RAM_SELECT;
+        asm lda ir_draw_banks;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
     asm ldx #0;asm ldy #14;asm lda #0;asm sta WSYNC;
     asm ldx #10;asm @entry_delay:;asm dex;asm bne.same @entry_delay;
     asm nop;asm nop;asm lda #195;asm sta.z PF2;asm bit.z $40;
-    asm lda #3;asm sta.z PF1;asm lda #2;asm sta.z ENABL;asm jmp ir_lead_blank;
+    asm lda #3;asm sta.z PF1;asm lda #2;asm sta.a ENABL;asm nop;asm nop;asm nop;asm nop;asm jmp ir_lead_blank;
 
         // First trailing blank line: retain this rank's checkerboard.
     asm ir_lead_blank:;
@@ -336,32 +320,31 @@ bank7 void draw_board(void) {
     asm lda.z requested_view;asm sta.z COLUBK;
     asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;
     asm ldx.z rank;asm lda ir_draw_edge,x;
-    // Compute the packed head entry inside the existing padding budget.
-    // 18 added cycles, 20 fewer loop cycles, and a compensating NOP.
-    asm tay;asm lda ir_entry_lo,x;asm sta.z write_port;
-    asm lda ir_entry_hi,x;asm sta.z write_port + 1;asm tya;
-    asm ldx #4;asm @edge_padding:;asm dex;asm bne.same @edge_padding;asm nop;
-    asm sta.z PF0;asm bit.z $40;asm jmp (write_port);
+    asm ldx #5;asm @edge_padding:;asm dex;asm bne.same @edge_padding;asm nop;asm nop;asm nop;
+    asm sta.z PF0;asm nop;asm nop;asm bit.z $40;asm jmp CHESS_RAM_READ;
     // Second trailing blank line: late writes preserve the old rank,
     // while preparing the next rank to start directly with graphics.
     asm ir_next:;asm .export ir_next;
     asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;asm ldy.z rank;asm lda ir_draw_edge,y;asm sta.z value;
     asm iny;asm sty.z rank;asm cpy #9;asm bcs @ir_finish_rank;
-    asm lda ir_draw_banks,y;asm sta CHESS_RAM_SELECT;
+    asm lda ir_draw_banks,y;asm lsr a;asm lsr a;asm sta.z CHESS_RAM_SELECT;
     asm ldx ir_draw_pf1,y;asm lda ir_draw_ball,y;asm sta.z next_rank;
     asm lda ir_draw_pf2,y;asm ldy.z next_rank;
-    asm nop;
-    asm sta.z PF2;asm lda.z value;asm sta.z PF0;asm stx.z PF1;asm .byte 140,95,0;asm jmp ir_lead_blank;
-    asm @ir_finish_rank:;asm sta WSYNC;asm jmp ir_done;
+    asm sta.z PF2;asm lda.z value;asm sta.z PF0;asm stx.z PF1;asm sty.z ENABL;asm pla;asm pla;asm jmp ir_lead_blank;
+    asm @ir_finish_rank:;asm pla;asm pla;asm sta WSYNC;asm jmp ir_done;
 asm ir_done:;asm .export ir_done;
     asm lda #0;asm sta.z GRP0;asm sta.z GRP1;asm sta.z GRP0;
     asm sta.z PF0;asm sta.z PF1;asm sta.z PF2;asm sta HMCLR;
     asm lda #248;asm sta.z COLUBK;
     asm .repeat 2;asm sta WSYNC;asm .endrepeat;
+    // Linker projections, not hand-assigned RAM bank numbers. Alignment of
+    // each full-bank array makes the CPU entry offset zero in every bank.
 }
-bank7 const uint8_t ir_draw_banks[9] := {0,0,1,1,2,2,3,3,4};
-bank7 const uint8_t ir_entry_lo[9] := {1,217,1,217,1,217,1,217,1};
-bank7 const uint8_t ir_entry_hi[9] := {CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH,CHESS_RAM_READ_HIGH+1,CHESS_RAM_READ_HIGH};
+bank7 void ir_bank_table(void) {
+    asm .pagecontain;
+    asm ir_draw_banks:;asm .export ir_draw_banks;
+    asm .byte >chess_rank_0,>chess_rank_1,>chess_rank_2,>chess_rank_3,>chess_rank_4,>chess_rank_5,>chess_rank_6,>chess_rank_7,>chess_rank_8;
+}
 bank7 const uint8_t ir_draw_pf1[9] := {3,60,3,60,3,60,3,60,0};
 bank7 const uint8_t ir_draw_pf2[9] := {195,60,195,60,195,60,195,60,0};
 bank7 const uint8_t ir_draw_ball[9] := {2,0,2,0,2,0,2,0,0};

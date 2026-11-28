@@ -9568,10 +9568,15 @@ static int startup_data_is_safe(const linker_config_t *cfg, const input_set_t *i
          if (lay->size == 0)
             continue;
 
-         /* A blanket RIOT clear cannot preserve any noinit byte, even if the
-            object itself lives in ordinary RIOT RAM. */
-         if (layout_is_noinit(lay))
+         /* A blanket RIOT clear cannot preserve RIOT noinit bytes. Logical
+            swapram is a distinct mapper window and is never touched by that
+            clear; it needs neither a ZERO record nor the generic walker. */
+         if (layout_is_noinit(lay)) {
+            const memory_region_t *mem = startup_simple_layout_run_memory(cfg, lay);
+            if (mem && mem->swapram)
+               continue;
             return 0;
+         }
 
          if (startup_layout_needs_zero(lay) &&
              !startup_simple_memory_is_riot(startup_simple_layout_run_memory(cfg, lay)))
@@ -12815,6 +12820,8 @@ static uint32_t memory_region_runtime_used_bytes(const linker_config_t *cfg,
             lay_start = lay->swapram_logical;
          }
          else {
+            if (lay->is_swapram)
+               continue;
             lay_start = lay->run_addr;
          }
          lay_end = lay_start + lay->size;

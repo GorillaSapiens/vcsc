@@ -41,12 +41,11 @@ int main(int argc,char**argv){
     };
     const unsigned rows[][5]={{15,9,9,9,15},{6,6,6,6,6},{15,1,15,8,15},
         {15,1,15,1,15},{9,9,15,1,1},{15,8,15,1,15},{15,8,15,9,15}};
-    const unsigned base[]={1,118,235,352,469,0,117,234,351};
     auto artwork=[&](){for(unsigned row=0;row<9;++row){
         const unsigned bits=row<4?unsigned(row==3?0:row==2?56:32):rows[state("ui_level")][row-4]<<2;
-        const unsigned bank=row<4?4:13;
-        Machine::check(m.ram[bank][base[row]+54]==((bits<<2)&255),"exact supplied nine-row L/digit artwork");
-        Machine::check(m.ram[bank][base[row]+66]==0x88,"corner ink matches blank-square blue");
+        const unsigned bank=8,base=render_offset(16,row);
+        Machine::check(m.ram[bank][base+53]==((bits<<2)&255),"exact supplied nine-row L/digit artwork");
+        Machine::check(m.ram[bank][base+65]==0x88,"corner ink matches blank-square blue");
     }};
     frames(1100);
     // Black-bottom starts with a computer move. Wait for its actual completion
@@ -61,7 +60,7 @@ int main(int argc,char**argv){
         for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==board[i],"level preserves board");
         Machine::check(stores==press,"one corner write per level change");artwork();
         for(unsigned bank:{4u,13u})for(unsigned at=0;at<1024;++at){
-            bool corner=false;for(unsigned row=0;row<9;++row)if((row<4?4u:13u)==bank&&(at==base[row]+54||at==base[row]+66))corner=true;
+            bool corner=false;for(unsigned row=0;row<9;++row)if(bank==8&&(at==render_offset(16,row)+53||at==render_offset(16,row)+65))corner=true;
             if(!corner)Machine::check(m.ram[bank][at]==(bank==4?first:second)[at],"corner update preserves every file-label/kernel byte");
         }
     }

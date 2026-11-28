@@ -1,8 +1,8 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Non-recursive, sliced alpha-beta negamax. Levels 1..6 are genuine ply limits;
 // Level 0 tries random candidates first, with exhaustive reservoir fallback.
-// Each depth owns 45 bytes at offset $280 in rendering banks 5..11,
-// including board/history and its suspended frame. Slots occupy raster gaps.
+// Each depth owns a 64-byte slot in the linker-allocated work bank,
+// including its 45-byte board/history and suspended frame.
 // Gameplay's RIOT board is never used as speculative storage. Search reads
 // and writes its own slots directly; only two history aliases are restored.
 uint8_t ai_ply;
@@ -17,17 +17,25 @@ alias ai_beta write_port
 // 5 return/commit, 6 random reservoir, 7 child bounds, 8 make copied child,
 // 9 level-zero early random probes.
 // Rules buffers stay live across slices.
-inline void ai_map_node(void) { asm lda.z ai_ply;asm clc;asm adc #CHESS_SEARCH_FIRST_BANK;asm sta CHESS_RAM_SELECT; }
-bank7 void ai_history_load(void) { asm lda.z ai_ply;asm clc;asm adc #CHESS_SEARCH_FIRST_BANK;asm jmp ai_history_read; }
-bank7 void ai_history_restore(void) { asm lda #CHESS_SEARCH_FIRST_BANK;asm jmp ai_history_read; }
+inline void ai_map_node(void) {
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm lda.z ai_ply;asm lsr a;asm lsr a;asm clc;asm adc #>CHESS_NODE_READ;asm sta.z next_rank;
+    asm lda.z ai_ply;asm ror a;asm ror a;asm ror a;asm and #192;asm sta.z source;
+}
+bank7 void ai_history_load(void) { ai_map_node();asm jmp ai_history_read; }
+bank7 void ai_history_restore(void) {
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
+    asm lda #<CHESS_NODE_READ;asm sta.z source;asm lda #>CHESS_NODE_READ;asm sta.z next_rank;
+    asm jmp ai_history_read;
+}
 bank7 void ai_history_read(void) {
-    asm sta CHESS_RAM_SELECT;asm lda CHESS_NODE_RIGHTS_READ;asm sta.z ui_joy;asm lda CHESS_NODE_EP_READ;asm sta.z ui_ep;
+    asm ldy #32;asm lda (source),y;asm sta.z ui_joy;asm iny;asm lda (source),y;asm sta.z ui_ep;
     asm ai_rom4:;asm .export ai_rom4;
     asm lda #4;asm sta CHESS_ROM_SELECT;
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {
-    asm lda #CHESS_SEARCH_FIRST_BANK;asm sta CHESS_RAM_SELECT;asm ldx #31;
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;asm ldx #31;
     asm @save:;asm lda.zx board,x;asm sta CHESS_NODE_WRITE,x;
     asm dex;asm bpl.same @save;
     asm lda.z ui_joy;asm sta CHESS_NODE_RIGHTS_WRITE;asm lda.z ui_ep;asm sta CHESS_NODE_EP_WRITE;
@@ -36,26 +44,28 @@ bank7 void ai_root_save(void) {
 // A child gets its own board before making the speculative move. Registers
 // transfer each byte directly between RAM banks, never through gameplay RAM.
 bank7 void ai_child_begin(void) {
-    asm lda.z ai_ply;asm clc;asm adc #CHESS_SEARCH_FIRST_BANK;asm sta.z kind;
-    asm adc #1;asm sta.z value;asm inc.z ai_ply;asm ldx #33;
-    asm @child_copy:;asm lda.z kind;asm sta CHESS_RAM_SELECT;asm lda CHESS_NODE_READ,x;asm tay;
-    asm lda.z value;asm sta CHESS_RAM_SELECT;asm tya;asm sta CHESS_NODE_WRITE,x;asm dex;asm bpl.same @child_copy;
+    ai_map_node();asm lda.z source;asm clc;asm adc #64;asm sta.z cell;
+    asm lda.z next_rank;asm adc #4;asm sta.z value;asm inc.z ai_ply;asm ldy #33;
+    asm @child_copy:;asm lda (source),y;asm sta (cell),y;asm dey;asm bpl.same @child_copy;
     asm jmp ai_rom4;
 }
 bank7 void ai_history_save(void) {
-    ai_map_node();asm lda.z ui_joy;asm sta CHESS_NODE_RIGHTS_WRITE;asm lda.z ui_ep;asm sta CHESS_NODE_EP_WRITE;
+    ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
+    asm ldy #32;asm lda.z ui_joy;asm sta (source),y;asm iny;asm lda.z ui_ep;asm sta (source),y;
     asm jmp ai_history_restore;
 }
 bank7 void ai_context_save(void) {
-    ai_map_node();
+    ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
+    asm lda.z source;asm clc;asm adc #34;asm sta.z source;
     asm ldy #10;asm @save_frame:;asm ldx ai_context_fields,y;
-    asm lda.zx $00,x;asm sta CHESS_NODE_FRAME_WRITE,y;asm dey;asm bpl.same @save_frame;
+    asm lda.zx $00,x;asm sta (source),y;asm dey;asm bpl.same @save_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_load(void) {
     ai_map_node();
+    asm lda.z source;asm clc;asm adc #34;asm sta.z source;
     asm ldy #10;asm @load_frame:;asm ldx ai_context_fields,y;
-    asm lda CHESS_NODE_FRAME_READ,y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
+    asm lda (source),y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
     asm jmp ai_rom4;
 }
 bank7 void ai_context_fields(void) {
@@ -121,18 +131,19 @@ bank5 void ai_get(void) { asm ldy #5;ai_read_piece(); }
 bank4 void ai_peek(void) { asm ldy #4;ai_read_piece(); }
 bank7 void ai_read_piece(void) {
     ai_map_node();
-    asm lda.z ui_square;asm lsr a;asm tax;asm lda CHESS_NODE_READ,x;asm bcc.same @low;
+    asm sty.z slot;asm lda.z ui_square;asm lsr a;asm tay;asm lda (source),y;asm ldy.z slot;asm bcc.same @low;
     asm lsr a;asm lsr a;asm lsr a;asm lsr a;
     asm @low:;asm and #15;asm sta.z ui_piece;
     asm sty CHESS_ROM_SELECT;
 }
 bank7 void ai_read_byte(void) {
-    ai_map_node();asm lda.z ui_square;asm lsr a;asm tax;
-    asm lda CHESS_NODE_READ,x;asm ldy #5;asm sty CHESS_ROM_SELECT;
+    ai_map_node();asm lda.z ui_square;asm lsr a;asm tay;
+    asm lda (source),y;asm ldy #5;asm sty CHESS_ROM_SELECT;
 }
 bank7 void ai_write_byte(void) {
-    ai_map_node();asm lda.z ui_square;asm lsr a;asm tax;
-    asm lda.z value;asm sta CHESS_NODE_WRITE,x;asm lda #5;asm sta CHESS_ROM_SELECT;
+    ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
+    asm lda.z ui_square;asm lsr a;asm tay;
+    asm lda.z value;asm sta (source),y;asm lda #5;asm sta CHESS_ROM_SELECT;
 }
 bank5 void ai_put(void) {
     ai_read_byte();asm sta.z value;

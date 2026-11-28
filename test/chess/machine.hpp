@@ -73,7 +73,7 @@ struct Machine {
           return;
        }
        if((a&0x3f)==0x3e&&!(a&0x80)) {
-          if(VCSC_CHESS_ROM_BYTES==16384)check((v&63)<14,"production uses only fourteen cartridge RAM banks");
+           if(VCSC_CHESS_ROM_BYTES==16384)check((v&63)<10,"production uses only ten cartridge RAM banks");
           ram_bank=v&31;ram_on=true;writes.emplace_back(0x3e,v);return;
        }
       if((a&0x3f)==0x3f&&!(a&0x80)) {bank=v%(rom.size()/2048-1);ram_on=false;return;}

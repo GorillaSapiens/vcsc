@@ -186,7 +186,7 @@ recopying the executable templates.
   edge fallbacks, using settled renderer scratch rather than new RIOT bytes.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
 - `make_kernel.pl`: generates one independent 76-cycle row template and the
-  paired-head/rotated-tail address tables. Startup expands the row into RAM.
+  single-bank rank address tables. Startup expands the row into RAM.
 - `make_opening.pl` / `opening*.c26`: certify the standard opening's 20 legal
   moves and generate a compact source-cache loader, disabled for custom boards.
 - `build.pl`: generates the kernel/loading data and compiles/links once. Kernel
@@ -217,53 +217,50 @@ keeps generated wait-screen rows in visual binary notation.
 Move commits run in VBLANK; extra rook/capture-square redraws drain before
 another move is accepted. Castling rights use the saved joystick's unused low
 nibble. En passant history shares a byte with pending special-square redraws.
-RIOT and hardware-stack usage are checked by the linker: 106 bytes of objects
-and 21 bytes of stack, leaving one of the 128 bytes free. Computer candidate
+RIOT and hardware-stack usage are checked by the linker: 105 bytes of objects
+and 21 bytes of stack, leaving two of the 128 bytes free. Computer candidate
 state reuses controller/render-build scratch.
 
-### Cartridge RAM: fourteen 1 KiB banks
+### Cartridge RAM: ten 1 KiB banks
 
 `ram_layout.c26` is the canonical definition of mapper registers, RAM windows,
-search/cache banks and work-field addresses. Its assembler equates emit no
-bytes. Write-port aliases and context fields derive from the read-port bases;
+work-field addresses and ten `noinit swapram` arrays. The linker allocates
+physical banks; fixed-ROM code derives mapper selections from symbol relocations,
+not assigned bank numbers. Its assembler equates emit no bytes. Write-port
+aliases and context fields derive from the read-port bases;
 the kernel generator reads the same window bases for its encoded pointer bytes.
 `vcs_chess_ram_symbols.pl` checks that symbolic and independently expanded literal
 builds produce exactly the same ROM.
 
-Rendering heads share banks 0–3 in pairs; bank 4 holds the remaining head. Each
-pair contains a four-row head at offset 1 and a three-row head at offset 473.
-The shorter head moves one unchanged row into its tail. Tails occupy banks
-5–13, rotating their first chronological row to offset 469 or 824 so execution
-continues at exactly the same address after the inline bank switch. No extra
-raster instructions are needed. All nine louvre rows and their timing remain
-unchanged.
+Each complete rendering rank fits exactly one 1 KiB bank. The shared row is
+114 bytes, using SAX and equal-phase double-write sprite strobes. Startup omits
+the first NOP, replaces two BIT pads with PHA, and replaces the final BIT with
+JMP: `9 * 114 - 1 - 2 + 1 = 1024`. Fixed ROM removes the two pushed bytes in
+the trailing blank. This stays within the existing two-byte assembly stack
+allowance. No raster bank transition or instruction fetch from the RAM write
+window is needed. All nine louvre rows, artwork and colors are retained.
 
 | RAM bank(s) | Rendering bytes per bank | Search/cache bytes per bank |
 | --- | ---: | ---: |
-| 0–3 | 827 (including the two entry-padding bytes) | 0 |
-| 4 | 472 (including entry padding) | 0 |
-| 5, 7, 9 | 587 | 45 |
-| 6, 8, 10 | 704 | 45 |
-| 11 | 587 | 45 during search; 83 during human turns |
-| 12 | 704 | 0 |
-| 13 | 587 | 0 |
+| Nine rank arrays (currently banks 0–8) | 1024 | 0 |
+| Work array (currently bank 9) | 0 | 467 reserved |
 
-The seven search nodes occupy offsets `$280–$2AC` in existing rendering banks
-5–11. Keeping one slot per existing bank preserves the original accessor cycle
-costs, without allocating any search-only banks or extra RIOT pointer bytes.
-At search entry, the gameplay board is copied once to bank 5's slot. Children
+The seven search nodes use 64-byte slots in the work array. Each stores 45
+live bytes. Accessors reuse two adjacent startup-scratch bytes as a pointer,
+without allocating extra RIOT bytes. At search entry, the gameplay board is
+copied once to slot zero. Children
 are copied into their own slots before speculative moves; fixed-ROM accessors
 read/write those slots directly. The RIOT gameplay board is never modified by search, including
 between checkpoints. Only the shared castling/en-passant history aliases are
 restored before returning to frame/input handling. The chosen move is committed
-later through the normal gameplay path. No extra RAM bank is required.
+later through the normal gameplay path.
 Child copying and move-making use separate slices. Banked rules units require
 34 timer ticks remaining; move-making requires 56, covering the longer castle
 path without running it into the video deadline.
-At human turn entry, bank 11's slack holds the suspended mobility candidate/rules
-buffers at `$1300–$1312` and 64 availability colors at `$1280–$12BF` (read-port
-addresses). These reuse the deepest search slot and remain disjoint from raster
-code. CPU tests enforce the fourteen-bank limit, allocation boundaries, and
+At human turn entry, the work bank holds suspended mobility candidate/rules
+buffers at offsets 448–466 and 64 availability colors at offsets 384–447.
+The colors reuse the deepest search slot and remain disjoint from raster
+code. CPU tests enforce the ten-bank limit, allocation boundaries, and
 search/cache isolation from rendering code.
 The scan stops after the first legal destination for each owned source, or
 proves that none exists. It fills the entire cache during the thinking screen

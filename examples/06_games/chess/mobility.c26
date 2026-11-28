@@ -1,5 +1,5 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
-// Rendering bank 11 has spare space at offset $280. The caller runs only when no UI
+// The linker-owned work bank overlays the idle deepest search slot. Run only when no UI
 // redraw/validation or commit is pending, so UI transfer buffers are dead.
 // Load/store the independent rules buffers; exchange live squares and phase.
 bank0 void ui_terminal_ready(void) {
@@ -12,11 +12,11 @@ bank3 void ui_terminal_finish(void) {
     asm lda #255;asm sta.z ui_hover;asm sta.z ui_selected;
     asm lda #128;asm sta.z ui_sound;asm lda #32;asm sta.z ui_flash;
 }
-// The suspended human rules context occupies $1300..$1312 in bank 11.
-// $1280..$12bf holds one exact availability color per source square.
+// The suspended human rules context follows the seven 64-byte search slots.
+// The last slot holds one exact availability color per source square.
 // Search reuses the first 45 cache bytes; every new human turn refills them.
 bank7 void ui_mobility_swap(void) {
-    asm lda #CHESS_CACHE_BANK;asm sta CHESS_RAM_SELECT;
+    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
     // Cursor 64 is the source-complete command, never a playable square.
     asm ldx.z ui_cursor;asm cpx #64;asm bne @exchange;
     asm ldx.z ui_selected;asm lda.z ui_valid;asm sta CHESS_CACHE_WRITE,x;asm jmp @restore_rom;

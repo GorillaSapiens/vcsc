@@ -98,6 +98,24 @@ forbid_re($simple->{sym}, qr/^__(?:copy|zero|init)_table\s+/m,
           'generic startup table symbol in compact case');
 require_tia_clear($simple, 'compact startup');
 
+my $noinit_swapram = build_case('noinit_swapram', <<'SOURCE');
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+noinit swapram uint8_t preserved[1024];
+uint8_t live;
+bank3 void main(void) {
+   asm lda #>preserved;asm sta.z live;
+   while (1) { }
+}
+SOURCE
+require_re($noinit_swapram->{sym}, qr/^__vcsc_startup_simple\s+/m,
+           'compact RIOT-only startup beside cartridge noinit');
+forbid_re($noinit_swapram->{map}, qr/^\s+(?:ZERO|COPY)\s+\S*preserved/m,
+          'initialization of preserved cartridge storage');
+require_re($noinit_swapram->{map}, qr/^\s+swapram\s+used=1024 bytes.*objects=1024 bytes/m,
+           'logical cartridge RAM accounting');
+require_re($noinit_swapram->{map}, qr/^\s+ram\s+used=\d+ bytes.*objects=1 bytes/m,
+           'RIOT accounting excludes logical cartridge addresses');
+
 my $noinit_riot = build_case('noinit_riot', <<'SOURCE');
 include "vcs.c26"
 noinit uint8_t preserved;

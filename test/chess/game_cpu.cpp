@@ -50,11 +50,11 @@ int main(int argc,char**argv){
                   if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
                      Machine::check(!(state("ui_reset")&128),"search-board rules mode never leaks into frame/input handling");
                     if((state("ui_game")&92)==4&&(state("ui_game")&1)!=state("flipped")){
-                        for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==m.ram[5][0x280+at],"every thinking frame leaves the gameplay board at the exact root position");
-                        Machine::check(state("ui_ep")==m.ram[5][0x2a1]&&state("ui_joy")==m.ram[5][0x2a0],"speculative history never leaks across a frame");
+                         for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==m.ram[9][at],"every thinking frame leaves the gameplay board at the exact root position");
+                         Machine::check(state("ui_ep")==m.ram[9][33]&&state("ui_joy")==m.ram[9][32],"speculative history never leaks across a frame");
                         for(unsigned depth=1;depth<=state("ai_ply");++depth){
                             Machine::check(depth<=6,"bounded six-ply cartridge stack");
-                            const auto* parent=m.ram[4+depth].data()+0x280;const auto* cached=m.ram[5+depth].data()+0x280;
+                             const auto* parent=m.ram[9].data()+64*(depth-1);const auto* cached=m.ram[9].data()+64*depth;
                             RulesBoard root{};for(unsigned at=0;at<64;++at)root[at]=uint8_t((parent[at/2]>>(4*(at&1)))&15);
                             const SearchMove move{parent[34],parent[35]};
                             const bool black=bool(state("ui_game")&1)!=bool((depth-1)&1);
@@ -90,12 +90,12 @@ int main(int argc,char**argv){
         const auto b=board();
         for(unsigned from=0;from<64;++from){bool legal=false;
             if((b[from]&7)&&bool(b[from]&8)!=black)for(unsigned to=0;to<64&&!legal;++to)legal=rules_legal(b,from,to,black,state("ui_joy")&15,state("ui_ep"));
-            Machine::check(m.ram[11][0x280+from]==unsigned(legal?198:70),"turn-entry cache tracks actual committed position, castling rights and en-passant history");
+            Machine::check(m.ram[9][384+from]==unsigned(legal?198:70),"turn-entry cache tracks actual committed position, castling rights and en-passant history");
         }
     };
     auto settled=[&](){return !state("refreshing")&&state("ui_dirty")==255&&!(state("ui_game")&28)&&(state("ui_ep")==255||state("ui_ep")<64)&&((state("ui_reset")&2)||(state("ui_game")&2)||(state("ui_game")&1)!=state("flipped")||(state("ui_game")&32));};
     auto wait=[&](){for(unsigned n=0;n<50000&&!settled();++n)frames(1);
-        if(!settled())std::fprintf(stderr,"wait frame%u game%u reset%u dirty%u next%u cursor%u selected%u valid%u check%u cache%u/%u/%u pending%u phase%u\n",m.frames,state("ui_game"),state("ui_reset"),state("ui_dirty"),state("ui_dirty_next"),state("ui_cursor"),state("ui_selected"),state("ui_valid"),state("ui_check"),m.ram[11][0x310],m.ram[11][0x311],m.ram[11][0x312],state("ui_pending"),state("startup_phase"));
+        if(!settled())std::fprintf(stderr,"wait frame%u game%u reset%u dirty%u next%u cursor%u selected%u valid%u check%u cache%u/%u/%u pending%u phase%u\n",m.frames,state("ui_game"),state("ui_reset"),state("ui_dirty"),state("ui_dirty_next"),state("ui_cursor"),state("ui_selected"),state("ui_valid"),state("ui_check"),m.ram[9][464],m.ram[9][465],m.ram[9][466],state("ui_pending"),state("startup_phase"));
         Machine::check(settled(),"bounded computer search/commit/redraw");};
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);wait();};
     NavigationOracle navigation;
@@ -131,7 +131,7 @@ int main(int argc,char**argv){
     go(view?60:4);fire();Machine::check(state("ui_selected")==255&&(state("ui_game")&1)==unsigned(view),"opponent piece cannot be selected on human turn");
     // Three full human/computer turns, independently predicting each reply.
     auto destination_ink=[&](unsigned square,unsigned ink){
-        const unsigned color[]={13,74,3,58,29,91,36,103};
+        const unsigned color[]={12,73,2,57,28,89,35,101};
         const unsigned screen=view?63-square:square,col=screen%8,rank=screen/8*2;
         for(unsigned row=0;row<9;++row)Machine::check(m.ram[render_bank(rank,row)][render_offset(rank,row)+color[col]]==ink,"last destination has exact expected ink on every louvre");
     };
@@ -171,8 +171,8 @@ int main(int argc,char**argv){
     // Human special moves must drain extra-square redraws after the turn flips,
     // even though human input is now disabled. Check actual cartridge glyphs.
     auto extra_square=[&](unsigned square,unsigned piece){
-        const unsigned glyph[]={9,70,17,5,25,85,38,93};
-        const unsigned color[]={13,74,3,58,29,91,36,103};
+        const unsigned glyph[]={8,69,16,4,24,83,37,91};
+        const unsigned color[]={12,73,2,57,28,89,35,101};
         const unsigned rook[]={90,90,60,60,60,60,60,126,126};
         const unsigned screen=view?63-square:square,col=screen%8,rank=screen/8*2;
         for(unsigned row=0;row<9;++row){
@@ -269,7 +269,7 @@ int main(int argc,char**argv){
              const bool mate=rules_attacked(b,king,black?0:8);
              if(bool(state("ui_game")&64)!=mate||state("ui_promotion")!=king)std::fprintf(stderr,"terminal mismatch side%u human%u mate%u king%u game%u promotion%u check%u valid%u\n",unsigned(black),unsigned(human),unsigned(mate),king,state("ui_game"),state("ui_promotion"),state("ui_check"),state("ui_valid"));
             Machine::check(bool(state("ui_game")&64)==mate&&state("ui_promotion")==king,"physical attack scan distinguishes mate from stalemate for either player");
-            const unsigned glyph[]={9,70,17,5,25,85,38,93},color[]={13,74,3,58,29,91,36,103};
+            const unsigned glyph[]={8,69,16,4,24,83,37,91},color[]={12,73,2,57,28,89,35,101};
              const unsigned mate_art[]={10,4,10,24,126,24,24,24,126};
              const unsigned stale_art[]={14,10,14,24,126,24,24,24,126};
             auto verify_king=[&](){
@@ -396,7 +396,7 @@ int main(int argc,char**argv){
     RulesBoard skewer{};skewer[0]=2;skewer[24]=13;skewer[56]=10;skewer[60]=14;skewer[7]=6;
     for(auto position:{pin,skewer,prize,bait,mate_one})for(unsigned black=0;black<2;++black){
         const auto gameplay=board();
-        for(unsigned at=0;at<32;++at)m.ram[5][0x280+at]=uint8_t(position[at*2]|(position[at*2+1]<<4));
+        for(unsigned at=0;at<32;++at)m.ram[9][at]=uint8_t(position[at*2]|(position[at*2+1]<<4));
         m.protect_gameplay_board=true;
         state("ui_game")=uint8_t(black);state("ai_ply")=0;state("startup_phase")=4;
         state("offset")=0;m.riot.at(sy.at("offset")-127)=0;

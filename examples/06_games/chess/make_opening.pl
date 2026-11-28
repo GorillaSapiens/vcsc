@@ -40,7 +40,7 @@ print$o "    asm lda #5;asm sta.z ui_glyph;asm ldx #55;asm lda #198;\n";
 print$o "    asm \@opening_pawns:;asm jsr ui_opening_write;asm dex;asm cpx #47;asm bne \@opening_pawns;\n";
 print$o "    asm ldx #57;asm jsr ui_opening_write;asm ldx #62;asm jsr ui_opening_write;\n}\n";
 print$o "bank7 void ui_opening_write(void) {\n";
-print$o "    asm ldy #CHESS_CACHE_BANK;asm sty CHESS_RAM_SELECT;asm cpx #63;asm bne \@opening_one;\n";
+print$o "    asm tay;asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;asm tya;asm cpx #63;asm bne \@opening_one;\n";
 print$o "    asm \@opening_fill:;asm sta CHESS_CACHE_WRITE,x;asm dex;asm bne \@opening_fill;\n";
 print$o "    asm \@opening_one:;asm sta CHESS_CACHE_WRITE,x;asm ldy.z ui_glyph;asm sty CHESS_ROM_SELECT;\n}\n";
 close$o or die$!;
