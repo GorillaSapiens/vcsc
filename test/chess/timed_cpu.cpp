@@ -61,14 +61,14 @@ int main(int argc,char**argv){
     }
     call("ai_reversal_clear",7);
     // Turn-entry visibility delay is separate from the engine's frame clock.
-    state("ui_pause")=15;state("ui_dirty")=12;state("ui_dirty_next")=255;state("ui_ep")=255;
-    call("ui_pause_tick",5);Machine::check(state("ui_pause")==15,"post-move pause waits for ordinary redraws");
+    state("ui_pause")=30;state("ui_dirty")=12;state("ui_dirty_next")=255;state("ui_ep")=255;
+    call("ui_pause_tick",5);Machine::check(state("ui_pause")==30,"post-move pause waits for ordinary redraws");
     state("ui_dirty")=255;state("ui_dirty_next")=13;
-    call("ui_pause_tick",5);Machine::check(state("ui_pause")==15,"post-move pause waits for queued redraws");
+    call("ui_pause_tick",5);Machine::check(state("ui_pause")==30,"post-move pause waits for queued redraws");
     state("ui_dirty_next")=255;state("ui_ep")=131;
-    call("ui_pause_tick",5);Machine::check(state("ui_pause")==15&&!state("value"),"post-move pause lets special squares drain first");
+    call("ui_pause_tick",5);Machine::check(state("ui_pause")==30&&!state("value"),"post-move pause lets special squares drain first");
     state("ui_ep")=255;
-    for(unsigned frame=0;frame<15;++frame){call("ui_pause_tick",5);Machine::check(state("ui_pause")==14-frame&&state("value"),"post-move pause lasts exactly fifteen complete board frames");}
+    for(unsigned frame=0;frame<30;++frame){call("ui_pause_tick",5);Machine::check(state("ui_pause")==29-frame&&state("value"),"post-move pause lasts exactly thirty complete board frames");}
     call("ui_pause_tick",5);Machine::check(!state("ui_pause"),"post-move pause saturates at zero");
     Machine::check(!m.ram[9][467]&&!m.ram[9][468],"post-move pause never starts or consumes the search clock");
     // Exhaustively compare the ROM generator with independent coordinate math.

@@ -56,25 +56,25 @@ bcd24_t score_score := 0;
 inline void prepare_game(void) {
    game_set_initial_palette();
    asm {
-       lda.z game_object_x + 0
-       eor.z game_player0_y
-       and #3
-       asl
-       asl
-       asl
-       clc
-       adc.z score_offsets + 1
-       sta.z game_player0_graphics
-       lda.z game_object_x + 1
-       eor.z game_player1_y
-       and #3
-       asl
-       asl
-       asl
-       ora #32
-       clc
-       adc.z score_offsets + 1
-       sta.z game_player1_graphics
+      lda.z game_object_x + 0
+      eor.z game_player0_y
+      and #3
+      asl
+      asl
+      asl
+      clc
+      adc.z score_offsets + 1
+      sta.z game_player0_graphics
+      lda.z game_object_x + 1
+      eor.z game_player1_y
+      and #3
+      asl
+      asl
+      asl
+      ora #32
+      clc
+      adc.z score_offsets + 1
+      sta.z game_player1_graphics
    }
    game_vblank();
 }
@@ -84,60 +84,60 @@ inline void prepare_probe_score(void) {
    // Restore high bytes only after every low-byte calculation is complete.
    // Digits 1/2: only digit*8 is needed because score_font is page-contained.
    asm {
-       lda score_score+2
-       tax
-       and #$f0
-       lsr
-       sta score_offsets
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       sta score_offsets+1
-       ; Digits 3/4 retain complete pointers.
-       lda score_score+1
-       tax
-       and #$f0
-       lsr
-       clc
-       adc score_pointers+7
-       sta score_pointers
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       clc
-       adc score_pointers+7
-       sta score_pointers+2
-       ; Digits 5/6 retain complete pointers.
-       lda score_score
-       tax
-       and #$f0
-       lsr
-       clc
-       adc score_pointers+7
-       sta score_pointers+4
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       clc
-       adc score_pointers+7
-       sta score_pointers+6
-       lda.z score_pointers + 1
-       sta.z score_pointers + 3
-       sta.z score_pointers + 5
-       sta.z score_pointers + 7
+      lda score_score+2
+      tax
+      and #$f0
+      lsr
+      sta score_offsets
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      sta score_offsets+1
+      ; Digits 3/4 retain complete pointers.
+      lda score_score+1
+      tax
+      and #$f0
+      lsr
+      clc
+      adc score_pointers+7
+      sta score_pointers
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      clc
+      adc score_pointers+7
+      sta score_pointers+2
+      ; Digits 5/6 retain complete pointers.
+      lda score_score
+      tax
+      and #$f0
+      lsr
+      clc
+      adc score_pointers+7
+      sta score_pointers+4
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      clc
+      adc score_pointers+7
+      sta score_pointers+6
+      lda.z score_pointers + 1
+      sta.z score_pointers + 3
+      sta.z score_pointers + 5
+      sta.z score_pointers + 7
    }
 }
 
 
 inline void initialize_probe_objects(void) {
-    score_score := 123456;
-    score_color := 0x0e;
+   score_score := 123456;
+   score_color := 0x0e;
    VBLANK := 2;
    COLUBK := 0x84;
    COLUPF := 0x2e;
@@ -150,12 +150,12 @@ inline void initialize_probe_objects(void) {
    game_PLAYER1_X := 130;
    game_MISSILE0_X := 50;
    game_MISSILE1_X := 110;
-    game_BALL_X := 80;
-    game_player0_y := 18;
-    game_player1_y := 78;
-    game_missile0_y := 34;
-    game_missile1_y := 62;
-    game_ball_y := 48;
+   game_BALL_X := 80;
+   game_player0_y := 18;
+   game_player1_y := 78;
+   game_missile0_y := 34;
+   game_missile1_y := 62;
+   game_ball_y := 48;
    game_player0_height := 7;
    game_player1_height := 7;
    game_missile0_height := 5;
@@ -210,16 +210,16 @@ inline void update_controls(void) {
 inline void finish_probe_gameplay(void) { game_overscan(); update_controls(); }
 bank0 void initialize_tables(void) {
    asm {
-       lda #>score_font
-       sta.z score_pointers + 1
-       lda #<score_font
-       sta.z score_pointers + 7
+      lda #>score_font
+      sta.z score_pointers + 1
+      lda #<score_font
+      sta.z score_pointers + 7
    }
    game_player0_graphics := animations;
    game_player1_graphics := animations;
    asm {
-       lda #<animations
-       sta.z score_offsets + 1
+      lda #<animations
+      sta.z score_offsets + 1
    }
 }
 // Application-owned composition, not a renderer callback. Save S inside this
@@ -227,51 +227,51 @@ bank0 void initialize_tables(void) {
 bank0 void draw_components(void) {
    game_save_stack();
 #if SCORE_BELOW
-       // Store the score before gameplay in ROM, but execute it afterward.
-       // The final JMP replaces the ordinary three-cycle BIT handoff exactly;
-       // the two routing jumps outside visible drawing are timer-absorbed.
-       asm {
-           jmp @gameplay_entry
-           @score_entry:
-       }
-       score_draw();
-       vcs_ntsc_begin_overscan();
-       asm {
-           jmp @visible_done
-           @gameplay_entry:
-       }
-       vcs_ntsc_end_vblank();
-       game_draw();
-       asm {
-           jmp @score_entry
-           @visible_done:
-       }
+   // Store the score before gameplay in ROM, but execute it afterward.
+   // The final JMP replaces the ordinary three-cycle BIT handoff exactly;
+   // the two routing jumps outside visible drawing are timer-absorbed.
+   asm {
+      jmp @gameplay_entry
+      @score_entry:
+   }
+   score_draw();
+   vcs_ntsc_begin_overscan();
+   asm {
+      jmp @visible_done
+      @gameplay_entry:
+   }
+   vcs_ntsc_end_vblank();
+   game_draw();
+   asm {
+      jmp @score_entry
+      @visible_done:
+   }
 #else
-       vcs_ntsc_end_vblank();
-       score_draw();
-       vcs_ntsc_component_handoff();
-       game_draw();
-       vcs_ntsc_begin_overscan();
+   vcs_ntsc_end_vblank();
+   score_draw();
+   vcs_ntsc_component_handoff();
+   game_draw();
+   vcs_ntsc_begin_overscan();
 #endif
    // Both components have returned; these score pointers are dead until next
    // VBLANK. prepare_game consumes the animation base before score preparation.
    asm {
-       lda #<animations
-       sta.z score_offsets + 1
-       lda #<score_font
-       sta.z score_pointers + 7
+      lda #<animations
+      sta.z score_offsets + 1
+      lda #<score_font
+      sta.z score_pointers + 7
    }
 }
 bank1 void run_game(void) {
-    initialize_probe_objects();
+   initialize_probe_objects();
    score_init();
    while (1) {
       vcs_ntsc_vsync();
-       vcs_ntsc_begin_vblank();
-        prepare_game();
-       score_vblank();
-       prepare_probe_score();
-       draw_components();
+      vcs_ntsc_begin_vblank();
+      prepare_game();
+      score_vblank();
+      prepare_probe_score();
+      draw_components();
       finish_probe_gameplay();
       score_overscan();
       vcs_ntsc_end_overscan();

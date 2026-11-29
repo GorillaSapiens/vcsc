@@ -100,476 +100,476 @@ require inline void TEMPLATE_init(void) {
    // dead after overscan restores the public Y coordinates. Authorize the
    // linker to share it with compiler-owned storage from disjoint frame phases.
    asm {
-       .ifndef __phaseworkspace$V1$TEMPLATE_workspace
-       __phaseworkspace$V1$TEMPLATE_workspace = 0
-       .export __phaseworkspace$V1$TEMPLATE_workspace
-       .endif
+      .ifndef __phaseworkspace$V1$TEMPLATE_workspace
+      __phaseworkspace$V1$TEMPLATE_workspace = 0
+      .export __phaseworkspace$V1$TEMPLATE_workspace
+      .endif
    }
 }
 
 require inline void TEMPLATE_vblank(void) {
    // The visible loop uses no hidden assembly subroutines.
    asm {
-       .callstackextra 0
-       ; Preserve application Y coordinates before the visible renderer mutates them.
-       lda.z TEMPLATE_player0_y
-       sta.z TEMPLATE_workspace + 1
-       lda.z TEMPLATE_player1_y
-       sta.z TEMPLATE_workspace + 2
-       lda.z TEMPLATE_ball_y
-       sta.z TEMPLATE_workspace + 7
-       ; Ball is committed through VDELBL one pair after the countdown decision.
-       ; Match the corrected 192-line direct-countdown coordinate convention.
-       clc
-       adc #1
-       sta.z TEMPLATE_ball_y
-       ; P0/P1 retain the existing score-handoff Y choreography. Height+1 thresholds
-       ; let CPY select rows 0..height while preserving the old balanced branches.
-       lda.z TEMPLATE_player0_height
-       clc
-       adc #1
-       sta.z TEMPLATE_workspace + 5
-       lda.z TEMPLATE_player1_height
-       clc
-       adc #1
-       sta.z TEMPLATE_workspace + 6
-       ; Ball positioning is a VBLANK responsibility. Apply its fine motion here;
-       ; after that HMOVE has completed, HMBL is cleared later in this callback so
-       ; only P0/P1 move at the visible-boundary HMOVE.
-       ; Keep the Ball strobe at the same cycle used by the retained five-object
-       ; schedule so its public X coordinate remains bit-for-bit compatible.
-       sta WSYNC
-       ldx #4
-       bit.z $00
-       lda.zx TEMPLATE_object_x,x
-       sec
-       @TEMPLATE_ball_divide_loop:
-       sbc #15
-       bcs.same @TEMPLATE_ball_divide_loop
-       sta.zx TEMPLATE_workspace,x
-       sta RESP0,x
-       ldy.zx TEMPLATE_workspace,x
-       lda TEMPLATE_reposition_table + 16 - 256,y
-       sta HMP0,x
-       lda #0
-       sta HMP0
-       sta HMP1
-       sta HMM0
-       sta HMM1
-       sta WSYNC
-       sta HMOVE
-       lda #0
-       sta ENAM0
-       sta ENAM1
-       ; Precompute packed P0/P1 position controls in constant time. Repeated
-       ; subtraction here made VBLANK coordinate-dependent and overran at the
-       ; right endpoint; the visible entry loops consume the packed step counts.
-       ldx.z TEMPLATE_object_x
-       lda.ax TEMPLATE_player_position_table,x
-       sta.z TEMPLATE_workspace + 3
-       ldx.z TEMPLATE_object_x + 1
-       lda.ax TEMPLATE_player_position_table,x
-       sta.z TEMPLATE_workspace + 4
-       ; The Ball HMOVE above has long since completed. Clear only HMBL now,
-       ; rather than strobing HMCLR immediately after HMOVE, so the later P0/P1
-       ; visible-entry HMOVE cannot move the Ball a second time.
-       lda #0
-       sta HMBL
-       ; Prepare the row counter and private Y state while output is blanked.
-       ; Ball and initial player color installation remain on the third visible
-       ; setup line so this callback stays within the existing VBLANK deadline.
-       lda #8
-       sta.z TEMPLATE_workspace
-       dec.z TEMPLATE_player0_y
-       dec.z TEMPLATE_player0_y
+      .callstackextra 0
+      ; Preserve application Y coordinates before the visible renderer mutates them.
+      lda.z TEMPLATE_player0_y
+      sta.z TEMPLATE_workspace + 1
+      lda.z TEMPLATE_player1_y
+      sta.z TEMPLATE_workspace + 2
+      lda.z TEMPLATE_ball_y
+      sta.z TEMPLATE_workspace + 7
+      ; Ball is committed through VDELBL one pair after the countdown decision.
+      ; Match the corrected 192-line direct-countdown coordinate convention.
+      clc
+      adc #1
+      sta.z TEMPLATE_ball_y
+      ; P0/P1 retain the existing score-handoff Y choreography. Height+1 thresholds
+      ; let CPY select rows 0..height while preserving the old balanced branches.
+      lda.z TEMPLATE_player0_height
+      clc
+      adc #1
+      sta.z TEMPLATE_workspace + 5
+      lda.z TEMPLATE_player1_height
+      clc
+      adc #1
+      sta.z TEMPLATE_workspace + 6
+      ; Ball positioning is a VBLANK responsibility. Apply its fine motion here;
+      ; after that HMOVE has completed, HMBL is cleared later in this callback so
+      ; only P0/P1 move at the visible-boundary HMOVE.
+      ; Keep the Ball strobe at the same cycle used by the retained five-object
+      ; schedule so its public X coordinate remains bit-for-bit compatible.
+      sta WSYNC
+      ldx #4
+      bit.z $00
+      lda.zx TEMPLATE_object_x,x
+      sec
+      @TEMPLATE_ball_divide_loop:
+      sbc #15
+      bcs.same @TEMPLATE_ball_divide_loop
+      sta.zx TEMPLATE_workspace,x
+      sta RESP0,x
+      ldy.zx TEMPLATE_workspace,x
+      lda TEMPLATE_reposition_table + 16 - 256,y
+      sta HMP0,x
+      lda #0
+      sta HMP0
+      sta HMP1
+      sta HMM0
+      sta HMM1
+      sta WSYNC
+      sta HMOVE
+      lda #0
+      sta ENAM0
+      sta ENAM1
+      ; Precompute packed P0/P1 position controls in constant time. Repeated
+      ; subtraction here made VBLANK coordinate-dependent and overran at the
+      ; right endpoint; the visible entry loops consume the packed step counts.
+      ldx.z TEMPLATE_object_x
+      lda.ax TEMPLATE_player_position_table,x
+      sta.z TEMPLATE_workspace + 3
+      ldx.z TEMPLATE_object_x + 1
+      lda.ax TEMPLATE_player_position_table,x
+      sta.z TEMPLATE_workspace + 4
+      ; The Ball HMOVE above has long since completed. Clear only HMBL now,
+      ; rather than strobing HMCLR immediately after HMOVE, so the later P0/P1
+      ; visible-entry HMOVE cannot move the Ball a second time.
+      lda #0
+      sta HMBL
+      ; Prepare the row counter and private Y state while output is blanked.
+      ; Ball and initial player color installation remain on the third visible
+      ; setup line so this callback stays within the existing VBLANK deadline.
+      lda #8
+      sta.z TEMPLATE_workspace
+      dec.z TEMPLATE_player0_y
+      dec.z TEMPLATE_player0_y
    }
 }
 
 require inline void TEMPLATE_draw(void) {
    // Visible handoff line 1 restores P1 after an optional score component.
    asm {
-       ldy.z TEMPLATE_workspace + 4
-       sty HMP1
-       tya
-       and #$0f
-       tax
-       @TEMPLATE_player1_position_loop:
-       dex
-       bne.same @TEMPLATE_player1_position_loop
-       sta RESP1
-       sta WSYNC
-       ; Visible handoff line 2 restores P0 at the matching phase.
-       ldy.z TEMPLATE_workspace + 3
-       sty HMP0
-       tya
-       and #$0f
-       tax
-       bit.z $00
-       @TEMPLATE_player0_position_loop:
-       dex
-       bne.same @TEMPLATE_player0_position_loop
-       sta RESP0
-       sta WSYNC
-       ; Restore gameplay state and stage the first half of the proven 192-line
-       ; pipeline. The final WSYNC establishes the same cycle-zero entry phase.
-       sta HMOVE
-       lda.z TEMPLATE_object_x + 2
-       sta NUSIZ0
-       lda.z TEMPLATE_object_x + 3
-       sta NUSIZ1
-       lda #1
-       sta VDELBL
-       sta VDELP0
-       ldx #0
-       ; A predecessor owns player reflection while it draws. Re-establish normal
-       ; gameplay orientation before any gameplay graphics can become visible.
-       stx REFP0
-       stx REFP1
-       stx GRP0
-       stx GRP1
-       stx PF0
-       stx PF1
-       stx PF2
-       stx CXCLR
-       dec.z TEMPLATE_ball_y
-       lda.z TEMPLATE_ball_height
-       cmp.z TEMPLATE_ball_y
-       lda #1
-       adc #0
-       sta ENABL
-       ldy.z TEMPLATE_player1_y
-       dey
-       sty.z TEMPLATE_player1_y
-       cpy.z TEMPLATE_workspace + 6
-       bcs.same @TEMPLATE_first_player1_zero
-       lda.iy (TEMPLATE_player1_graphics),y
-       jmp @TEMPLATE_first_player1_ready
-       @TEMPLATE_first_player1_zero:
-       lda #0
-       tay
-       @TEMPLATE_first_player1_ready:
-       sta GRP1
-       lda.ay TEMPLATE_player1_colors,y
-       sta COLUP1
-       ldy #0
-       lda.ay TEMPLATE_player0_colors,y
-       sta.z TEMPLATE_workspace + 3
-       sta COLUP0
-       ; End the visible setup line with the playfield still cleared.  Priming
-       ; only PF1/PF2 here exposed a malformed half-initialized row before the
-       ; first complete timed scanline.
-       sta WSYNC
-       bit.z $00
-       ; The first visible line is the P0 half of the normal two-line pipeline.
-       ; Do the non-display work before the playfield writes so the left and right
-       ; bytes reach the TIA at the same phases used by the steady-state loop.
-       lda.z TEMPLATE_workspace + 3
-       sta COLUP0
-       nop
-       lda.ax TEMPLATE_playfield,x
-       sta PF1
-       lda.ax TEMPLATE_playfield+1,x
-       sta PF2
-       ldy.z TEMPLATE_player0_y
-       dey
-       sty.z TEMPLATE_player0_y
-       cpy.z TEMPLATE_workspace + 5
-       dec.z TEMPLATE_ball_y
-       lda.ax TEMPLATE_playfield+2,x
-       sta PF2
-       lda.ax TEMPLATE_playfield+3,x
-       sta PF1
-       ; Fund the ten-cycle HBLANK graphics/color commit without moving either
-       ; right-playfield write.
-       nop
-       bcs.same @first_skipP0
-       lda.iy (TEMPLATE_player0_graphics),y
-       jmp @first_continueP0
-       @first_skipP0:
-       lda #0
-       tay
-       bit.z TEMPLATE_workspace + 5
-       @first_continueP0:
-       ; Carry the selected P0 graphics byte in A and its color-table index in Y
-       ; across the pair boundary; DEC/branch do not disturb either register.
-       dec.z TEMPLATE_workspace
-       jmp @continuerenderer
+      ldy.z TEMPLATE_workspace + 4
+      sty HMP1
+      tya
+      and #$0f
+      tax
+      @TEMPLATE_player1_position_loop:
+      dex
+      bne.same @TEMPLATE_player1_position_loop
+      sta RESP1
+      sta WSYNC
+      ; Visible handoff line 2 restores P0 at the matching phase.
+      ldy.z TEMPLATE_workspace + 3
+      sty HMP0
+      tya
+      and #$0f
+      tax
+      bit.z $00
+      @TEMPLATE_player0_position_loop:
+      dex
+      bne.same @TEMPLATE_player0_position_loop
+      sta RESP0
+      sta WSYNC
+      ; Restore gameplay state and stage the first half of the proven 192-line
+      ; pipeline. The final WSYNC establishes the same cycle-zero entry phase.
+      sta HMOVE
+      lda.z TEMPLATE_object_x + 2
+      sta NUSIZ0
+      lda.z TEMPLATE_object_x + 3
+      sta NUSIZ1
+      lda #1
+      sta VDELBL
+      sta VDELP0
+      ldx #0
+      ; A predecessor owns player reflection while it draws. Re-establish normal
+      ; gameplay orientation before any gameplay graphics can become visible.
+      stx REFP0
+      stx REFP1
+      stx GRP0
+      stx GRP1
+      stx PF0
+      stx PF1
+      stx PF2
+      stx CXCLR
+      dec.z TEMPLATE_ball_y
+      lda.z TEMPLATE_ball_height
+      cmp.z TEMPLATE_ball_y
+      lda #1
+      adc #0
+      sta ENABL
+      ldy.z TEMPLATE_player1_y
+      dey
+      sty.z TEMPLATE_player1_y
+      cpy.z TEMPLATE_workspace + 6
+      bcs.same @TEMPLATE_first_player1_zero
+      lda.iy (TEMPLATE_player1_graphics),y
+      jmp @TEMPLATE_first_player1_ready
+      @TEMPLATE_first_player1_zero:
+      lda #0
+      tay
+      @TEMPLATE_first_player1_ready:
+      sta GRP1
+      lda.ay TEMPLATE_player1_colors,y
+      sta COLUP1
+      ldy #0
+      lda.ay TEMPLATE_player0_colors,y
+      sta.z TEMPLATE_workspace + 3
+      sta COLUP0
+      ; End the visible setup line with the playfield still cleared.  Priming
+      ; only PF1/PF2 here exposed a malformed half-initialized row before the
+      ; first complete timed scanline.
+      sta WSYNC
+      bit.z $00
+      ; The first visible line is the P0 half of the normal two-line pipeline.
+      ; Do the non-display work before the playfield writes so the left and right
+      ; bytes reach the TIA at the same phases used by the steady-state loop.
+      lda.z TEMPLATE_workspace + 3
+      sta COLUP0
+      nop
+      lda.ax TEMPLATE_playfield,x
+      sta PF1
+      lda.ax TEMPLATE_playfield+1,x
+      sta PF2
+      ldy.z TEMPLATE_player0_y
+      dey
+      sty.z TEMPLATE_player0_y
+      cpy.z TEMPLATE_workspace + 5
+      dec.z TEMPLATE_ball_y
+      lda.ax TEMPLATE_playfield+2,x
+      sta PF2
+      lda.ax TEMPLATE_playfield+3,x
+      sta PF1
+      ; Fund the ten-cycle HBLANK graphics/color commit without moving either
+      ; right-playfield write.
+      nop
+      bcs.same @first_skipP0
+      lda.iy (TEMPLATE_player0_graphics),y
+      jmp @first_continueP0
+      @first_skipP0:
+      lda #0
+      tay
+      bit.z TEMPLATE_workspace + 5
+      @first_continueP0:
+      ; Carry the selected P0 graphics byte in A and its color-table index in Y
+      ; across the pair boundary; DEC/branch do not disturb either register.
+      dec.z TEMPLATE_workspace
+      jmp @continuerenderer
 
-       @kerloop:
-       @continuerenderer:
-       ; Commit P0 graphics and its matching row color during horizontal blank.
-       ; The matching two-cycle pad lives after the preceding right-playfield
-       ; writes, preserving both their phases and the exact 152-cycle pair.
-       sta GRP0
-       lda.ay TEMPLATE_player0_colors,y
-       sta COLUP0
-       @continuerenderer2:
-       lda #1
-       ldy.ax TEMPLATE_playfield,x
-       sty PF1
-       ldy.ax TEMPLATE_playfield+1,x
-       sty PF2
-       ldy.z TEMPLATE_ball_height
-       cpy.z TEMPLATE_ball_y
-       adc #0
-       sta ENABL
-       ldy.z TEMPLATE_player1_y
-       dey
-       lda.ax TEMPLATE_playfield+2,x
-       sta PF2
-       lda.ax TEMPLATE_playfield+3,x
-       sta PF1
-       @goback:
-       @startrenderer:
-       sty.z TEMPLATE_player1_y
-       cpy.z TEMPLATE_workspace + 6
-       bcs.same @skipP1
-       lda.iy (TEMPLATE_player1_graphics),y
-       jmp @continueP1
-       @skipP1:
-       lda #0
-       tay
-       bit.z TEMPLATE_workspace + 5
-       @continueP1:
-       ; Stage P1 until the next horizontal blank.  Writing GRP1 then updates the
-       ; immediate P1 graphics and transfers the delayed P0/Ball graphics before
-       ; the beam reaches the visible right edge.
-       sta.z TEMPLATE_workspace + 3
-       lda.ay TEMPLATE_player1_colors,y
-       sta COLUP1
-       lda.z TEMPLATE_workspace + 3
-       sta GRP1
+      @kerloop:
+      @continuerenderer:
+      ; Commit P0 graphics and its matching row color during horizontal blank.
+      ; The matching two-cycle pad lives after the preceding right-playfield
+      ; writes, preserving both their phases and the exact 152-cycle pair.
+      sta GRP0
+      lda.ay TEMPLATE_player0_colors,y
+      sta COLUP0
+      @continuerenderer2:
+      lda #1
+      ldy.ax TEMPLATE_playfield,x
+      sty PF1
+      ldy.ax TEMPLATE_playfield+1,x
+      sty PF2
+      ldy.z TEMPLATE_ball_height
+      cpy.z TEMPLATE_ball_y
+      adc #0
+      sta ENABL
+      ldy.z TEMPLATE_player1_y
+      dey
+      lda.ax TEMPLATE_playfield+2,x
+      sta PF2
+      lda.ax TEMPLATE_playfield+3,x
+      sta PF1
+      @goback:
+      @startrenderer:
+      sty.z TEMPLATE_player1_y
+      cpy.z TEMPLATE_workspace + 6
+      bcs.same @skipP1
+      lda.iy (TEMPLATE_player1_graphics),y
+      jmp @continueP1
+      @skipP1:
+      lda #0
+      tay
+      bit.z TEMPLATE_workspace + 5
+      @continueP1:
+      ; Stage P1 until the next horizontal blank.  Writing GRP1 then updates the
+      ; immediate P1 graphics and transfers the delayed P0/Ball graphics before
+      ; the beam reaches the visible right edge.
+      sta.z TEMPLATE_workspace + 3
+      lda.ay TEMPLATE_player1_colors,y
+      sta COLUP1
+      lda.z TEMPLATE_workspace + 3
+      sta GRP1
 
-       @p0renderer:
-       ; P0 half.  Move eleven cycles of P0 bookkeeping ahead of the playfield
-       ; writes and remove the old carry clear; every Ball ADC gets its carry from
-       ; the preceding direct Ball comparison.  The pair remains exactly 152 cycles.
-       lda.ax TEMPLATE_playfield,x
-       sta PF1
-       lda.ax TEMPLATE_playfield+1,x
-       sta PF2
-       ldy.z TEMPLATE_player0_y
-       dey
-       sty.z TEMPLATE_player0_y
-       cpy.z TEMPLATE_workspace + 5
-       dec.z TEMPLATE_ball_y
-       lda.ax TEMPLATE_playfield+2,x
-       sta PF2
-       lda.ax TEMPLATE_playfield+3,x
-       sta PF1
-       nop
-       bcs.same @skipP0
-       lda.iy (TEMPLATE_player0_graphics),y
-       jmp @continueP0
-       @skipP0:
-       lda #0
-       tay
-       bit.z TEMPLATE_workspace + 5
-       @continueP0:
-       ; Carry the selected P0 graphics byte in A and its color-table index in Y
-       ; across the pair boundary; DEC/branch do not disturb either register.
-       dec.z TEMPLATE_workspace
-       bne.same @continuerenderer
-       ; The row-ending fallthrough uses the same ten-cycle commit.  Its matching
-       ; pad already ran after the right-playfield writes, so GRP0 reaches the next
-       ; horizontal blank without changing the row-transition phase.
-       sta GRP0
-       lda.ay TEMPLATE_player0_colors,y
-       ; The sixteenth line of a row is a P1 half.  Draw the old row one last time,
-       ; advance X in the gap between the left and right playfield writes, and then
-       ; prepare the first P0 half of the next row without consuming a scanline.
-       @altrenderer:
-       ; The preceding P0 half left its next delayed color in A.  Install it before
-       ; drawing the boundary line so a row transition cannot skip a color-table
-       ; entry.  Load the Ball threshold in the old three-cycle transition slot;
-       ; CPY can then stage ENABL without stealing cycles from the reflected PF.
-       sta COLUP0
-       ldy.z TEMPLATE_ball_height
-       lda.ax TEMPLATE_playfield,x
-       sta PF1
-       lda.ax TEMPLATE_playfield+1,x
-       sta PF2
-       cpx #40
-       bne.same @terminalrenderer_not_equal
-       jmp @terminalrenderer
-       @terminalrenderer_not_equal:
-       ; Compare Ball before loading the reflected bytes.  Loads and stores do
-       ; not disturb carry, so the seven-cycle ENABL materialization can happen
-       ; immediately after the PF writes.  PF1/PF2 therefore land at the proven
-       ; cycles 45/48 instead of the corrupting early 38/41 schedule.
-       cpy.z TEMPLATE_ball_y
-       ldy.ax TEMPLATE_playfield+2,x
-       lda.ax TEMPLATE_playfield+3,x
-       sta.a PF1
-       sty PF2
-       lda #1
-       adc #0
-       sta ENABL
-       ; ADC above cannot carry out from 1+carry, so the four-byte row advance may
-       ; keep using the compact carry-clear ADC/TAX sequence.
-       txa
-       adc #4
-       tax
-       ldy.z TEMPLATE_player1_y
-       dey
-       sty.z TEMPLATE_player1_y
-       cpy.z TEMPLATE_workspace + 6
-       ; GRP1 transfers delayed P0 as well as changing P1.  ENABL is already
-       ; staged, so these balanced branches only select the P1 graphics byte.
-       bcc.same @transition_activeP1
-       ; The inactive and active paths are both eleven cycles.  The absolute STY
-       ; supplies the otherwise impossible one-cycle pad while also leaving Y=0
-       ; for the color lookup below.
-       ldy #0
-       sty.a GRP1
-       jmp @transition_continueP1
-       @transition_activeP1:
-       lda.iy (TEMPLATE_player1_graphics),y
-       sta GRP1
-       @transition_continueP1:
-       ; Preserve the P1 color in A before the playfield loads reuse Y.  The Ball
-       ; value is already staged.  This keeps the
-       ; four playfield writes at cycles 10, 17, 40, and 47, installs the correct
-       ; P1 color, and still enables the Ball well before its horizontal position.
-       lda.ay TEMPLATE_player1_colors,y
-       ; First P0 half after a row transition.  Its four playfield writes must land
-       ; at the same phases as every steady scanline.
-       ldy.ax TEMPLATE_playfield,x
-       sty PF1
-       ldy.ax TEMPLATE_playfield+1,x
-       sty PF2
-       sta COLUP1
-       ; ENABL was staged before the row-boundary GRP1. Preserve the old seven-cycle
-       ; slot so every beam-critical write remains at its proven phase.
-       bit.z $00
-       nop
-       nop
-       ldy.z TEMPLATE_player0_y
-       dey
-       lda.ax TEMPLATE_playfield+2,x
-       sta.a PF2
-       lda.ax TEMPLATE_playfield+3,x
-       sta PF1
-       ; Save the decremented P0 index only after the beam-critical writes.  The
-       ; absolute store also preserves the established row-transition phase.
-       sty.a TEMPLATE_player0_y
-       cpy.z TEMPLATE_workspace + 5
-       bcs.same @transition_skipP0
-       lda.iy (TEMPLATE_player0_graphics),y
-       jmp @transition_continueP0
-       @transition_skipP0:
-       lda #0
-       tay
-       bit.z TEMPLATE_workspace + 5
-       @transition_continueP0:
-       sta.a GRP0
-       lda.ay TEMPLATE_player0_colors,y
-       sta COLUP0
-       ; Fall directly into the first P1 half.  The remaining-pair counter is set
-       ; after the four display writes so this line reaches the same safe phases as
-       ; the steady lines without changing the total pair length.
-       @transition_firstP1:
-       lda.z TEMPLATE_ball_height
-       ldy.ax TEMPLATE_playfield,x
-       sty PF1
-       ldy.ax TEMPLATE_playfield+1,x
-       sty PF2
-       dec.z TEMPLATE_ball_y
-       cmp.z TEMPLATE_ball_y
-       lda #1
-       adc #0
-       sta ENABL
-       lda #7
-       ldy.ax TEMPLATE_playfield+2,x
-       sty PF2
-       ldy.ax TEMPLATE_playfield+3,x
-       sty PF1
-       sta.z TEMPLATE_workspace
-       ldy.z TEMPLATE_player1_y
-       dey
-       sty.z TEMPLATE_player1_y
-       cpy.z TEMPLATE_workspace + 6
-       bcc.same @transition_first_activeP1
-       lda #0
-       sta GRP1
-       bit.z TEMPLATE_workspace + 5
-       nop
-       bit.z TEMPLATE_workspace + 5
-       jmp @transition_first_doneP1
-       @transition_first_activeP1:
-       lda.iy (TEMPLATE_player1_graphics),y
-       sta GRP1
-       lda.ay TEMPLATE_player1_colors,y
-       sta COLUP1
-       @transition_first_doneP1:
-       ; Fall directly into a P0 half.  Duplicating this one body avoids the
-       ; three-cycle jump that would otherwise shift every later row.
-       lda.ax TEMPLATE_playfield,x
-       sta PF1
-       lda.ax TEMPLATE_playfield+1,x
-       sta PF2
-       ldy.z TEMPLATE_player0_y
-       dey
-       sty.z TEMPLATE_player0_y
-       cpy.z TEMPLATE_workspace + 5
-       dec.z TEMPLATE_ball_y
-       lda.ax TEMPLATE_playfield+2,x
-       sta PF2
-       lda.ax TEMPLATE_playfield+3,x
-       sta PF1
-       bcs.same @transition_follow_skipP0
-       lda.iy (TEMPLATE_player0_graphics),y
-       jmp @transition_follow_continueP0
-       @transition_follow_skipP0:
-       lda #0
-       tay
-       bit.z TEMPLATE_workspace + 5
-       @transition_follow_continueP0:
-       dec.z TEMPLATE_workspace
-       beq.same @continuerenderer_not_equal
-       jmp @continuerenderer
-       @continuerenderer_not_equal:
-       jmp @altrenderer
-       ; The final row needs no object setup for a following line.  Finish its
-       ; reflected right half, then WSYNC through the remainder of visible line
-       ; 231.  draw() therefore returns at cycle zero of the following line and the caller's
-       ; immediate VBLANK write cannot leave a partially drawn extra scanline.
-       @terminalrenderer:
-       ldy.ax TEMPLATE_playfield+2,x
-       lda.ax TEMPLATE_playfield+3,x
-       bit.z $00
-       nop
-       sty PF2
-       bit.z $00
-       sta.a PF1
-       sta WSYNC
+      @p0renderer:
+      ; P0 half.  Move eleven cycles of P0 bookkeeping ahead of the playfield
+      ; writes and remove the old carry clear; every Ball ADC gets its carry from
+      ; the preceding direct Ball comparison.  The pair remains exactly 152 cycles.
+      lda.ax TEMPLATE_playfield,x
+      sta PF1
+      lda.ax TEMPLATE_playfield+1,x
+      sta PF2
+      ldy.z TEMPLATE_player0_y
+      dey
+      sty.z TEMPLATE_player0_y
+      cpy.z TEMPLATE_workspace + 5
+      dec.z TEMPLATE_ball_y
+      lda.ax TEMPLATE_playfield+2,x
+      sta PF2
+      lda.ax TEMPLATE_playfield+3,x
+      sta PF1
+      nop
+      bcs.same @skipP0
+      lda.iy (TEMPLATE_player0_graphics),y
+      jmp @continueP0
+      @skipP0:
+      lda #0
+      tay
+      bit.z TEMPLATE_workspace + 5
+      @continueP0:
+      ; Carry the selected P0 graphics byte in A and its color-table index in Y
+      ; across the pair boundary; DEC/branch do not disturb either register.
+      dec.z TEMPLATE_workspace
+      bne.same @continuerenderer
+      ; The row-ending fallthrough uses the same ten-cycle commit.  Its matching
+      ; pad already ran after the right-playfield writes, so GRP0 reaches the next
+      ; horizontal blank without changing the row-transition phase.
+      sta GRP0
+      lda.ay TEMPLATE_player0_colors,y
+      ; The sixteenth line of a row is a P1 half.  Draw the old row one last time,
+      ; advance X in the gap between the left and right playfield writes, and then
+      ; prepare the first P0 half of the next row without consuming a scanline.
+      @altrenderer:
+      ; The preceding P0 half left its next delayed color in A.  Install it before
+      ; drawing the boundary line so a row transition cannot skip a color-table
+      ; entry.  Load the Ball threshold in the old three-cycle transition slot;
+      ; CPY can then stage ENABL without stealing cycles from the reflected PF.
+      sta COLUP0
+      ldy.z TEMPLATE_ball_height
+      lda.ax TEMPLATE_playfield,x
+      sta PF1
+      lda.ax TEMPLATE_playfield+1,x
+      sta PF2
+      cpx #40
+      bne.same @terminalrenderer_not_equal
+      jmp @terminalrenderer
+      @terminalrenderer_not_equal:
+      ; Compare Ball before loading the reflected bytes.  Loads and stores do
+      ; not disturb carry, so the seven-cycle ENABL materialization can happen
+      ; immediately after the PF writes.  PF1/PF2 therefore land at the proven
+      ; cycles 45/48 instead of the corrupting early 38/41 schedule.
+      cpy.z TEMPLATE_ball_y
+      ldy.ax TEMPLATE_playfield+2,x
+      lda.ax TEMPLATE_playfield+3,x
+      sta.a PF1
+      sty PF2
+      lda #1
+      adc #0
+      sta ENABL
+      ; ADC above cannot carry out from 1+carry, so the four-byte row advance may
+      ; keep using the compact carry-clear ADC/TAX sequence.
+      txa
+      adc #4
+      tax
+      ldy.z TEMPLATE_player1_y
+      dey
+      sty.z TEMPLATE_player1_y
+      cpy.z TEMPLATE_workspace + 6
+      ; GRP1 transfers delayed P0 as well as changing P1.  ENABL is already
+      ; staged, so these balanced branches only select the P1 graphics byte.
+      bcc.same @transition_activeP1
+      ; The inactive and active paths are both eleven cycles.  The absolute STY
+      ; supplies the otherwise impossible one-cycle pad while also leaving Y=0
+      ; for the color lookup below.
+      ldy #0
+      sty.a GRP1
+      jmp @transition_continueP1
+      @transition_activeP1:
+      lda.iy (TEMPLATE_player1_graphics),y
+      sta GRP1
+      @transition_continueP1:
+      ; Preserve the P1 color in A before the playfield loads reuse Y.  The Ball
+      ; value is already staged.  This keeps the
+      ; four playfield writes at cycles 10, 17, 40, and 47, installs the correct
+      ; P1 color, and still enables the Ball well before its horizontal position.
+      lda.ay TEMPLATE_player1_colors,y
+      ; First P0 half after a row transition.  Its four playfield writes must land
+      ; at the same phases as every steady scanline.
+      ldy.ax TEMPLATE_playfield,x
+      sty PF1
+      ldy.ax TEMPLATE_playfield+1,x
+      sty PF2
+      sta COLUP1
+      ; ENABL was staged before the row-boundary GRP1. Preserve the old seven-cycle
+      ; slot so every beam-critical write remains at its proven phase.
+      bit.z $00
+      nop
+      nop
+      ldy.z TEMPLATE_player0_y
+      dey
+      lda.ax TEMPLATE_playfield+2,x
+      sta.a PF2
+      lda.ax TEMPLATE_playfield+3,x
+      sta PF1
+      ; Save the decremented P0 index only after the beam-critical writes.  The
+      ; absolute store also preserves the established row-transition phase.
+      sty.a TEMPLATE_player0_y
+      cpy.z TEMPLATE_workspace + 5
+      bcs.same @transition_skipP0
+      lda.iy (TEMPLATE_player0_graphics),y
+      jmp @transition_continueP0
+      @transition_skipP0:
+      lda #0
+      tay
+      bit.z TEMPLATE_workspace + 5
+      @transition_continueP0:
+      sta.a GRP0
+      lda.ay TEMPLATE_player0_colors,y
+      sta COLUP0
+      ; Fall directly into the first P1 half.  The remaining-pair counter is set
+      ; after the four display writes so this line reaches the same safe phases as
+      ; the steady lines without changing the total pair length.
+      @transition_firstP1:
+      lda.z TEMPLATE_ball_height
+      ldy.ax TEMPLATE_playfield,x
+      sty PF1
+      ldy.ax TEMPLATE_playfield+1,x
+      sty PF2
+      dec.z TEMPLATE_ball_y
+      cmp.z TEMPLATE_ball_y
+      lda #1
+      adc #0
+      sta ENABL
+      lda #7
+      ldy.ax TEMPLATE_playfield+2,x
+      sty PF2
+      ldy.ax TEMPLATE_playfield+3,x
+      sty PF1
+      sta.z TEMPLATE_workspace
+      ldy.z TEMPLATE_player1_y
+      dey
+      sty.z TEMPLATE_player1_y
+      cpy.z TEMPLATE_workspace + 6
+      bcc.same @transition_first_activeP1
+      lda #0
+      sta GRP1
+      bit.z TEMPLATE_workspace + 5
+      nop
+      bit.z TEMPLATE_workspace + 5
+      jmp @transition_first_doneP1
+      @transition_first_activeP1:
+      lda.iy (TEMPLATE_player1_graphics),y
+      sta GRP1
+      lda.ay TEMPLATE_player1_colors,y
+      sta COLUP1
+      @transition_first_doneP1:
+      ; Fall directly into a P0 half.  Duplicating this one body avoids the
+      ; three-cycle jump that would otherwise shift every later row.
+      lda.ax TEMPLATE_playfield,x
+      sta PF1
+      lda.ax TEMPLATE_playfield+1,x
+      sta PF2
+      ldy.z TEMPLATE_player0_y
+      dey
+      sty.z TEMPLATE_player0_y
+      cpy.z TEMPLATE_workspace + 5
+      dec.z TEMPLATE_ball_y
+      lda.ax TEMPLATE_playfield+2,x
+      sta PF2
+      lda.ax TEMPLATE_playfield+3,x
+      sta PF1
+      bcs.same @transition_follow_skipP0
+      lda.iy (TEMPLATE_player0_graphics),y
+      jmp @transition_follow_continueP0
+      @transition_follow_skipP0:
+      lda #0
+      tay
+      bit.z TEMPLATE_workspace + 5
+      @transition_follow_continueP0:
+      dec.z TEMPLATE_workspace
+      beq.same @continuerenderer_not_equal
+      jmp @continuerenderer
+      @continuerenderer_not_equal:
+      jmp @altrenderer
+      ; The final row needs no object setup for a following line.  Finish its
+      ; reflected right half, then WSYNC through the remainder of visible line
+      ; 231.  draw() therefore returns at cycle zero of the following line and the caller's
+      ; immediate VBLANK write cannot leave a partially drawn extra scanline.
+      @terminalrenderer:
+      ldy.ax TEMPLATE_playfield+2,x
+      lda.ax TEMPLATE_playfield+3,x
+      bit.z $00
+      nop
+      sty PF2
+      bit.z $00
+      sta.a PF1
+      sta WSYNC
 
-       @endrenderer:
-       ; Clear display state while blank lines finish the 181-line component.
-       lda #0
-       sta PF0
-       sta PF1
-       sta PF2
-       sta GRP0
-       sta GRP1
-       sta ENAM0
-       sta ENAM1
-       sta ENABL
-       sta VDELBL
-       sta VDELP0
-       sta VDELP1
-       sta HMCLR
-       sta WSYNC
+      @endrenderer:
+      ; Clear display state while blank lines finish the 181-line component.
+      lda #0
+      sta PF0
+      sta PF1
+      sta PF2
+      sta GRP0
+      sta GRP1
+      sta ENAM0
+      sta ENAM1
+      sta ENABL
+      sta VDELBL
+      sta VDELP0
+      sta VDELP1
+      sta HMCLR
+      sta WSYNC
    }
 }
 
 require inline void TEMPLATE_overscan(void) {
    asm {
-       lda.z TEMPLATE_workspace + 1
-       sta.z TEMPLATE_player0_y
-       lda.z TEMPLATE_workspace + 2
-       sta.z TEMPLATE_player1_y
-       lda.z TEMPLATE_workspace + 7
-       sta.z TEMPLATE_ball_y
+      lda.z TEMPLATE_workspace + 1
+      sta.z TEMPLATE_player0_y
+      lda.z TEMPLATE_workspace + 2
+      sta.z TEMPLATE_player1_y
+      lda.z TEMPLATE_workspace + 7
+      sta.z TEMPLATE_ball_y
    }
 }

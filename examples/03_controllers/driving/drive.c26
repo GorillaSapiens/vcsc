@@ -31,7 +31,7 @@ const uint8_t drive_orbit_x[16] := {
    26, 27, 30, 33
 };
 const uint8_t drive_orbit_y[16] := {
-    2,  4,  8, 14,
+   2,  4,  8, 14,
    22, 30, 36, 40,
    42, 40, 36, 30,
    22, 14,  8,  4
@@ -104,46 +104,46 @@ inline void drive_position_players(void) {
    HMCLR := $A;
 
    asm {
-       sta WSYNC
-       ldx #0
-       bit.z CXM0P
-       lda #42
-       sec
-       @p0_divide:
-       sbc #15
-       bcs.same @p0_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #0
+      bit.z CXM0P
+      lda #42
+      sec
+      @p0_divide:
+      sbc #15
+      bcs.same @p0_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       ldx #1
-       bit.z CXM0P
-       lda #122
-       sec
-       @p1_divide:
-       sbc #15
-       bcs.same @p1_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #1
+      bit.z CXM0P
+      lda #122
+      sec
+      @p1_divide:
+      sbc #15
+      bcs.same @p1_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       sta HMOVE
-       sta WSYNC
-       sta HMCLR
+      sta WSYNC
+      sta HMOVE
+      sta WSYNC
+      sta HMCLR
    }
 }
 
@@ -156,46 +156,46 @@ inline void drive_position_missiles(void) {
    ENAM1 := 0;
 
    asm {
-       sta WSYNC
-       ldx #2
-       lda.z left_missile_position
-       nop
-       sec
-       @m0_divide:
-       sbc #15
-       bcs.same @m0_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #2
+      lda.z left_missile_position
+      nop
+      sec
+      @m0_divide:
+      sbc #15
+      bcs.same @m0_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       ldx #3
-       lda.z right_missile_position
-       nop
-       sec
-       @m1_divide:
-       sbc #15
-       bcs.same @m1_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #3
+      lda.z right_missile_position
+      nop
+      sec
+      @m1_divide:
+      sbc #15
+      bcs.same @m1_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       sta HMOVE
-       sta WSYNC
-       sta HMCLR
+      sta WSYNC
+      sta HMOVE
+      sta WSYNC
+      sta HMCLR
    }
 }
 
@@ -206,42 +206,42 @@ inline void drive_position_missiles(void) {
 // missile position.
 inline void drive_prepare_left_missile(void) {
    asm {
-       cpx.z left_missile_prepare_start
-       bne.same @check_end
-       lda #2
-       sta.z left_missile_current
-       jmp @done
-       @check_end:
-       cpx.z left_missile_prepare_end
-       bne.same @done
-       lda #0
-       sta.z left_missile_current
-       @done:
+      cpx.z left_missile_prepare_start
+      bne.same @check_end
+      lda #2
+      sta.z left_missile_current
+      jmp @done
+      @check_end:
+      cpx.z left_missile_prepare_end
+      bne.same @done
+      lda #0
+      sta.z left_missile_current
+      @done:
    }
 }
 
 inline void drive_prepare_right_missile(void) {
    asm {
-       cpx.z right_missile_prepare_start
-       bne.same @check_end
-       lda #2
-       sta.z right_missile_current
-       jmp @done
-       @check_end:
-       cpx.z right_missile_prepare_end
-       bne.same @done
-       lda #0
-       sta.z right_missile_current
-       @done:
+      cpx.z right_missile_prepare_start
+      bne.same @check_end
+      lda #2
+      sta.z right_missile_current
+      jmp @done
+      @check_end:
+      cpx.z right_missile_prepare_end
+      bne.same @done
+      lda #0
+      sta.z right_missile_current
+      @done:
    }
 }
 
 inline void drive_apply_missiles(void) {
    asm {
-       lda.z left_missile_current
-       sta ENAM0
-       lda.z right_missile_current
-       sta ENAM1
+      lda.z left_missile_current
+      sta ENAM0
+      lda.z right_missile_current
+      sta ENAM1
    }
 }
 
@@ -257,55 +257,55 @@ inline void drive_draw_scene(void) {
    right_missile_current := 0;
 
    asm {
-       ldx #0
-       @before_glyph:
-       sta WSYNC
+      ldx #0
+      @before_glyph:
+      sta WSYNC
    }
    drive_apply_missiles();
    drive_prepare_left_missile();
    drive_prepare_right_missile();
    asm {
-       inx
-       cpx #16
-       bne.same @before_glyph
+      inx
+      cpx #16
+      bne.same @before_glyph
 
-       ldy #15
-       @glyph_rows:
-       sta WSYNC
+      ldy #15
+      @glyph_rows:
+      sta WSYNC
    }
    drive_apply_missiles();
    asm {
-       lda.iy (left_glyph_pointer),y
-       sta GRP0
-       lda.iy (right_glyph_pointer),y
-       sta GRP1
+      lda.iy (left_glyph_pointer),y
+      sta GRP0
+      lda.iy (right_glyph_pointer),y
+      sta GRP1
    }
    drive_prepare_left_missile();
    drive_prepare_right_missile();
    asm {
-       inx
-       dey
-       bpl.same @glyph_rows
+      inx
+      dey
+      bpl.same @glyph_rows
 
-       lda #0
-       sta GRP0
-       sta GRP1
-       @after_glyph:
-       sta WSYNC
+      lda #0
+      sta GRP0
+      sta GRP1
+      @after_glyph:
+      sta WSYNC
    }
    drive_apply_missiles();
    drive_prepare_left_missile();
    drive_prepare_right_missile();
    asm {
-       inx
-       cpx #48
-       bne.same @after_glyph
-       ; Finish scene line 47 before blanking the orbit objects on the following
-       ; scanline.
-       sta WSYNC
-       lda #0
-       sta ENAM0
-       sta ENAM1
+      inx
+      cpx #48
+      bne.same @after_glyph
+      ; Finish scene line 47 before blanking the orbit objects on the following
+      ; scanline.
+      sta WSYNC
+      lda #0
+      sta ENAM0
+      sta ENAM1
    }
 }
 
@@ -368,11 +368,11 @@ void main(void) {
       // blank lines for that first WSYNC to complete.
       vcs_ntsc_wait_component_scanlines(71);
       drive_draw_scene();
-       // The scene returns early in the following blank line. Use the plain
-       // wait here: the calibrated component-tail delay would assert VBLANK
-       // at cycle 40, leaking a partly blue extra line into overscan. Without
-       // that delay the transition is at cycle 19, still inside HBLANK.
-       vcs_ntsc_wait_scanlines(72);
+      // The scene returns early in the following blank line. Use the plain
+      // wait here: the calibrated component-tail delay would assert VBLANK
+      // at cycle 40, leaking a partly blue extra line into overscan. Without
+      // that delay the transition is at cycle 19, still inside HBLANK.
+      vcs_ntsc_wait_scanlines(72);
 
       vcs_ntsc_begin_overscan();
       drive_sample_pair();

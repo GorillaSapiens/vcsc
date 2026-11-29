@@ -72,8 +72,8 @@ $source =~ /recommend uint8_t TEMPLATE_color := 0x0e;/
    or die "wide component lost mutable color support\n";
 $source =~ /VDELP0 := 1;.*VDELP1 := 1;/s
    or die "wide component lost the delayed-player pipeline\n";
-# Pin the complete raw source, including the byte-verified asm-block migration.
-sha256_hex(read_file($centered)) eq '89217e2d2142026bf5eb2e397bb441f25f6ea53e362ef19ed257d92c7062c8ab'
+# Pin the complete raw source, including asm blocks and three-space indentation.
+sha256_hex(read_file($centered)) eq '612e5d6813c8d30a9e05d099fb6c987316308a9f985050abbc7ace997d1e10bf'
    or die "centered six-glyph component changed while adding the wide profile\n";
 
 my($rc,$sig,$out,$err)=capture($driver,'-I',$vcs,'-Map',$map,$fixture,'-o',$bin);

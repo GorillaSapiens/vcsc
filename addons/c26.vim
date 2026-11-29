@@ -1,7 +1,8 @@
 " Vim syntax file
 " Language: VCSC C26
 " Maintainer: VCSC project
-" License: GPL-3.0-or-later
+" SPDX-License-Identifier: CC0-1.0
+" See LICENSE.txt in this directory.
 "
 " C26 is deliberately C-like, but it is not C.  This file follows the VCSC
 " lexer/parser rather than inheriting syntax/c.vim assumptions wholesale.

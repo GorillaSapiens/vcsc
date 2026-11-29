@@ -25,8 +25,8 @@ extern const uint8_t TEMPLATE_bad_colour[TEMPLATE_section_colours_must_be_bytes]
 #endif
 alias TEMPLATE_reverse8(x) ( \
    ((((x) & 1) << 7) | (((x) & 2) << 5) | (((x) & 4) << 3) | \
-     (((x) & 8) << 1) | (((x) & 16) >> 1) | (((x) & 32) >> 3) | \
-     (((x) & 64) >> 5) | (((x) & 128) >> 7)) )
+   (((x) & 8) << 1) | (((x) & 16) >> 1) | (((x) & 32) >> 3) | \
+   (((x) & 64) >> 5) | (((x) & 128) >> 7)) )
 alias TEMPLATE_left1 (((TEMPLATE_playfield_row`uint32_t) >> 24) & 255)
 alias TEMPLATE_left2 TEMPLATE_reverse8(((TEMPLATE_playfield_row`uint32_t) >> 16) & 255)
 alias TEMPLATE_right2 (((TEMPLATE_playfield_row`uint32_t) >> 8) & 255)
@@ -41,56 +41,56 @@ inline void TEMPLATE_first(void) {
    asm @first_pf_barrier:;
    COLUPF := TEMPLATE_pf_color;
    asm {
-       tsx
-       stx.a layers_saved_stack
-       ldx #<layers_event_data + 1
-       txs
+      tsx
+      stx.a layers_saved_stack
+      ldx #<layers_event_data + 1
+      txs
 
-       @first_pixels_barrier:
+      @first_pixels_barrier:
    }
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @first_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @first_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @first_p1_ready
-       @first_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @first_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      stx PF1
+      bcc.same @first_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @first_p1_ready
+      @first_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @first_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @first_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @first_p0_on
-       ldy #0
-       bcs.same @first_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @first_p0_on
+      ldy #0
+      bcs.same @first_p0_ready
 
-       @first_p0_on:
-       bit.a CXM0P
-       @first_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @first_odd_right_barrier:
+      @first_p0_on:
+      bit.a CXM0P
+      @first_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @first_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @first_odd_right1_barrier:;
@@ -99,80 +99,80 @@ inline void TEMPLATE_first(void) {
 #if TEMPLATE_number_of_scanlines > 2
 
    asm {
-       dec.z layers_run_remaining
-       bne.same @second_no_event
-       pla
-       sta.z layers_run_remaining
-       pla
-       sta.z layers_current_mask
-       @second_event_ready:
-       lsr
-       sta ENAM0
-       lda.ay layers_player0_colors,y
-       sta COLUP0
-       stx GRP0
+      dec.z layers_run_remaining
+      bne.same @second_no_event
+      pla
+      sta.z layers_run_remaining
+      pla
+      sta.z layers_current_mask
+      @second_event_ready:
+      lsr
+      sta ENAM0
+      lda.ay layers_player0_colors,y
+      sta COLUP0
+      stx GRP0
    }
 
    PF1 := TEMPLATE_left1;
 
 #if TEMPLATE_number_of_scanlines == 4
    asm {
-       .repeat 2
-       bit.a CXM0P
-       .endrepeat
-       nop
+      .repeat 2
+      bit.a CXM0P
+      .endrepeat
+      nop
 
-       @last_two_pixels_barrier:
+      @last_two_pixels_barrier:
    }
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @last_two_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @last_two_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @last_two_p1_ready
-       @second_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @second_event_ready
+      stx PF1
+      bcc.same @last_two_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @last_two_p1_ready
+      @second_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @second_event_ready
 
-       @last_two_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @last_two_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      @last_two_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @last_two_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @last_two_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @last_two_p0_on
-       ldy #0
-       bcs.same @last_two_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @last_two_p0_on
+      ldy #0
+      bcs.same @last_two_p0_ready
 
-       @last_two_p0_on:
-       bit.a CXM0P
-       @last_two_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @last_two_odd_right_barrier:
+      @last_two_p0_on:
+      bit.a CXM0P
+      @last_two_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @last_two_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @last_two_odd_right1_barrier:;
@@ -182,138 +182,138 @@ inline void TEMPLATE_first(void) {
    asm @init_count_barrier:;
    layers_section_remaining := TEMPLATE_number_of_scanlines / 2 - 2;
    asm {
-       bit.z $00
-       nop
-       @normal_pixels:
+      bit.z $00
+      nop
+      @normal_pixels:
    }
 
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @normal_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @normal_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @normal_p1_ready
-       @second_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @second_event_ready
+      stx PF1
+      bcc.same @normal_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @normal_p1_ready
+      @second_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @second_event_ready
 
-       @normal_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @normal_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      @normal_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @normal_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @normal_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @normal_p0_on
-       ldy #0
-       bcs.same @normal_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @normal_p0_on
+      ldy #0
+      bcs.same @normal_p0_ready
 
-       @loop_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @loop_event_ready
+      @loop_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @loop_event_ready
 
-       @normal_p0_on:
-       bit.a CXM0P
-       @normal_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @normal_odd_right_barrier:
+      @normal_p0_on:
+      bit.a CXM0P
+      @normal_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @normal_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @normal_odd_right1_barrier:;
    PF1 := TEMPLATE_right1;
 
    asm {
-       dec.z layers_run_remaining
-       bne.same @loop_no_event
-       pla
-       sta.z layers_run_remaining
-       pla
-       sta.z layers_current_mask
-       @loop_event_ready:
-       lsr
-       sta ENAM0
-       lda.ay layers_player0_colors,y
-       sta COLUP0
-       stx GRP0
+      dec.z layers_run_remaining
+      bne.same @loop_no_event
+      pla
+      sta.z layers_run_remaining
+      pla
+      sta.z layers_current_mask
+      @loop_event_ready:
+      lsr
+      sta ENAM0
+      lda.ay layers_player0_colors,y
+      sta COLUP0
+      stx GRP0
    }
 
    PF1 := TEMPLATE_left1;
    asm {
-       dec.z layers_section_remaining
-       beq.same @terminal
-       jmp @normal_pixels
-       @terminal:
-       nop
+      dec.z layers_section_remaining
+      beq.same @terminal
+      jmp @normal_pixels
+      @terminal:
+      nop
    }
 
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @last_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @last_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @last_p1_ready
-       @last_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @last_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      stx PF1
+      bcc.same @last_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @last_p1_ready
+      @last_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @last_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @last_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @last_p0_on
-       ldy #0
-       bcs.same @last_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @last_p0_on
+      ldy #0
+      bcs.same @last_p0_ready
 
-       @last_p0_on:
-       bit.a CXM0P
-       @last_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @last_odd_right_barrier:
+      @last_p0_on:
+      bit.a CXM0P
+      @last_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @last_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @last_odd_right1_barrier:;
@@ -326,18 +326,18 @@ inline void TEMPLATE_first(void) {
 inline void TEMPLATE_draw(void) {
 
    asm {
-       dec.z layers_run_remaining
-       bne.same @boundary_no_event
-       pla
-       sta.z layers_run_remaining
-       pla
-       sta.z layers_current_mask
-       @boundary_event_ready:
-       lsr
-       sta ENAM0
-       lda.ay layers_player0_colors,y
-       sta COLUP0
-       stx GRP0
+      dec.z layers_run_remaining
+      bne.same @boundary_no_event
+      pla
+      sta.z layers_run_remaining
+      pla
+      sta.z layers_current_mask
+      @boundary_event_ready:
+      lsr
+      sta ENAM0
+      lda.ay layers_player0_colors,y
+      sta COLUP0
+      stx GRP0
    }
 
    COLUBK := TEMPLATE_bk_color;
@@ -349,53 +349,53 @@ inline void TEMPLATE_draw(void) {
    asm @first_pixels_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @first_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @first_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @first_p1_ready
-       @boundary_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @boundary_event_ready
+      stx PF1
+      bcc.same @first_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @first_p1_ready
+      @boundary_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @boundary_event_ready
 
-       @first_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @first_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      @first_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @first_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @first_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @first_p0_on
-       ldy #0
-       bcs.same @first_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @first_p0_on
+      ldy #0
+      bcs.same @first_p0_ready
 
-       @first_p0_on:
-       bit.a CXM0P
-       @first_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @first_odd_right_barrier:
+      @first_p0_on:
+      bit.a CXM0P
+      @first_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @first_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @first_odd_right1_barrier:;
@@ -404,80 +404,80 @@ inline void TEMPLATE_draw(void) {
 #if TEMPLATE_number_of_scanlines > 2
 
    asm {
-       dec.z layers_run_remaining
-       bne.same @second_no_event
-       pla
-       sta.z layers_run_remaining
-       pla
-       sta.z layers_current_mask
-       @second_event_ready:
-       lsr
-       sta ENAM0
-       lda.ay layers_player0_colors,y
-       sta COLUP0
-       stx GRP0
+      dec.z layers_run_remaining
+      bne.same @second_no_event
+      pla
+      sta.z layers_run_remaining
+      pla
+      sta.z layers_current_mask
+      @second_event_ready:
+      lsr
+      sta ENAM0
+      lda.ay layers_player0_colors,y
+      sta COLUP0
+      stx GRP0
    }
 
    PF1 := TEMPLATE_left1;
 
 #if TEMPLATE_number_of_scanlines == 4
    asm {
-       .repeat 2
-       bit.a CXM0P
-       .endrepeat
-       nop
+      .repeat 2
+      bit.a CXM0P
+      .endrepeat
+      nop
 
-       @last_two_pixels_barrier:
+      @last_two_pixels_barrier:
    }
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @last_two_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @last_two_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @last_two_p1_ready
-       @second_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @second_event_ready
+      stx PF1
+      bcc.same @last_two_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @last_two_p1_ready
+      @second_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @second_event_ready
 
-       @last_two_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @last_two_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      @last_two_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @last_two_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @last_two_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @last_two_p0_on
-       ldy #0
-       bcs.same @last_two_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @last_two_p0_on
+      ldy #0
+      bcs.same @last_two_p0_ready
 
-       @last_two_p0_on:
-       bit.a CXM0P
-       @last_two_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @last_two_odd_right_barrier:
+      @last_two_p0_on:
+      bit.a CXM0P
+      @last_two_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @last_two_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @last_two_odd_right1_barrier:;
@@ -487,138 +487,138 @@ inline void TEMPLATE_draw(void) {
    asm @init_count_barrier:;
    layers_section_remaining := TEMPLATE_number_of_scanlines / 2 - 2;
    asm {
-       bit.z $00
-       nop
-       @normal_pixels:
+      bit.z $00
+      nop
+      @normal_pixels:
    }
 
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @normal_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @normal_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @normal_p1_ready
-       @second_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @second_event_ready
+      stx PF1
+      bcc.same @normal_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @normal_p1_ready
+      @second_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @second_event_ready
 
-       @normal_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @normal_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      @normal_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @normal_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @normal_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @normal_p0_on
-       ldy #0
-       bcs.same @normal_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @normal_p0_on
+      ldy #0
+      bcs.same @normal_p0_ready
 
-       @loop_no_event:
-       lda.z layers_current_mask
-       bit.a CXM0P
-       bit.z $00
-       jmp @loop_event_ready
+      @loop_no_event:
+      lda.z layers_current_mask
+      bit.a CXM0P
+      bit.z $00
+      jmp @loop_event_ready
 
-       @normal_p0_on:
-       bit.a CXM0P
-       @normal_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @normal_odd_right_barrier:
+      @normal_p0_on:
+      bit.a CXM0P
+      @normal_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @normal_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @normal_odd_right1_barrier:;
    PF1 := TEMPLATE_right1;
 
    asm {
-       dec.z layers_run_remaining
-       bne.same @loop_no_event
-       pla
-       sta.z layers_run_remaining
-       pla
-       sta.z layers_current_mask
-       @loop_event_ready:
-       lsr
-       sta ENAM0
-       lda.ay layers_player0_colors,y
-       sta COLUP0
-       stx GRP0
+      dec.z layers_run_remaining
+      bne.same @loop_no_event
+      pla
+      sta.z layers_run_remaining
+      pla
+      sta.z layers_current_mask
+      @loop_event_ready:
+      lsr
+      sta ENAM0
+      lda.ay layers_player0_colors,y
+      sta COLUP0
+      stx GRP0
    }
 
    PF1 := TEMPLATE_left1;
    asm {
-       dec.z layers_section_remaining
-       beq.same @terminal
-       jmp @normal_pixels
-       @terminal:
-       nop
+      dec.z layers_section_remaining
+      beq.same @terminal
+      jmp @normal_pixels
+      @terminal:
+      nop
    }
 
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.z layers_player1_counter
-       cpy.z layers_player1_limit
+      ldy.z layers_player1_counter
+      cpy.z layers_player1_limit
    }
    $X := TEMPLATE_pf_right1;
    asm @last_right_barrier:;
    PF2 := TEMPLATE_right2;
    asm {
-       stx PF1
-       bcc.same @last_p1_on
-       opAB #0
-       tay
-       lda.z layers_player1_blank_color
-       bcs.same @last_p1_ready
-       @last_p1_on:
-       opB3 (layers_player1_graphics),y
-       lda.ay layers_player1_colors,y
-       @last_p1_ready:
-       dec.z layers_player1_counter
-       dec.z layers_player0_counter
-       sta COLUP1
-       stx GRP1
-       lda.z layers_current_mask
-       sta ENABL
-       asl
-       sta ENAM1
+      stx PF1
+      bcc.same @last_p1_on
+      opAB #0
+      tay
+      lda.z layers_player1_blank_color
+      bcs.same @last_p1_ready
+      @last_p1_on:
+      opB3 (layers_player1_graphics),y
+      lda.ay layers_player1_colors,y
+      @last_p1_ready:
+      dec.z layers_player1_counter
+      dec.z layers_player0_counter
+      sta COLUP1
+      stx GRP1
+      lda.z layers_current_mask
+      sta ENABL
+      asl
+      sta ENAM1
    }
    PF1 := TEMPLATE_left1;
    asm @last_left_barrier:;
    PF2 := TEMPLATE_left2;
    asm {
-       ldy.a layers_player0_counter
-       cpy.z layers_player0_limit
-       bcc.same @last_p0_on
-       ldy #0
-       bcs.same @last_p0_ready
+      ldy.a layers_player0_counter
+      cpy.z layers_player0_limit
+      bcc.same @last_p0_on
+      ldy #0
+      bcs.same @last_p0_ready
 
-       @last_p0_on:
-       bit.a CXM0P
-       @last_p0_ready:
-       opB3 (layers_player0_graphics),y
-       @last_odd_right_barrier:
+      @last_p0_on:
+      bit.a CXM0P
+      @last_p0_ready:
+      opB3 (layers_player0_graphics),y
+      @last_odd_right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @last_odd_right1_barrier:;

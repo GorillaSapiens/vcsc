@@ -44,14 +44,14 @@ inline void vcs_ntsc_wait_visible_tail_scanlines(uint8_t scanlines) {
    }
 
    asm {
-       ldy #3
-       @return_delay:
-       dey
-       bne.same @return_delay
-       ; Keep this return phase independent of whether compiler-owned byte locals
-       ; use zero-page or absolute addressing.
-       nop
-       bit.z $00
+      ldy #3
+      @return_delay:
+      dey
+      bne.same @return_delay
+      ; Keep this return phase independent of whether compiler-owned byte locals
+      ; use zero-page or absolute addressing.
+      nop
+      bit.z $00
    }
 }
 
@@ -74,16 +74,16 @@ inline void vcs_ntsc_wait_component_scanlines(uint8_t scanlines) {
    // assembler to relax compiler-owned byte locals into zero page, preserving
    // the documented cycle-3 component entry.
    asm {
-       ldy #11
-       @delay:
-       dey
-       bne.same @delay
-       nop
-       nop
-       ; Keep this return phase independent of whether compiler-owned byte locals
-       ; use zero-page or absolute addressing.
-       nop
-       bit.z $00
+      ldy #11
+      @delay:
+      dey
+      bne.same @delay
+      nop
+      nop
+      ; Keep this return phase independent of whether compiler-owned byte locals
+      ; use zero-page or absolute addressing.
+      nop
+      bit.z $00
    }
 }
 
@@ -174,21 +174,21 @@ static uint8_t vcs_ntsc_overrun_phase := 0;
 // deadline loop into compiler-generated workspace and status plumbing.
 bank7 void vcs_ntsc_finish_deadline(void) {
    asm {
-       @wait:
-       lda TIMINT
-       bmi @overrun
-       lda INTIM
-       bmi @overrun
-       beq @done
-       bne @wait
-       @overrun:
-       lda vcs_ntsc_overrun_flags
-       ora vcs_ntsc_overrun_phase
-       sta vcs_ntsc_overrun_flags
-       ; The phase transition consumes A directly.  The normal path reaches
-       ; @done with A == 0 from INTIM; normalize only the overrun tail.
-       lda #0
-       @done:
+      @wait:
+      lda TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
+      beq @done
+      bne @wait
+      @overrun:
+      lda vcs_ntsc_overrun_flags
+      ora vcs_ntsc_overrun_phase
+      sta vcs_ntsc_overrun_flags
+      ; The phase transition consumes A directly.  The normal path reaches
+      ; @done with A == 0 from INTIM; normalize only the overrun tail.
+      lda #0
+      @done:
    }
 }
 #else
@@ -197,22 +197,22 @@ bank7 void vcs_ntsc_finish_deadline(void) {
 // only to express the RIOT polling loop exactly; it remains an optimizer barrier.
 bank7 void vcs_ntsc_finish_deadline(void) {
    asm {
-       @wait:
-       lda TIMINT
-       bmi @timint_overrun
-       ; X is caller-clobbered.  Reading INTIM into X preserves the zero already
-       ; in A, including the race where INTIM underflows between the TIMINT and
-       ; INTIM reads.
-       ldx INTIM
-       bmi @done
-       bne @wait
-       @done:
-       rts
-       ; TIMINT is exactly $80 when asserted; one-byte ASL normalizes it to zero.
-       ; This path is already an overrun, so its extra two cycles are irrelevant to
-       ; the normal deadline phase.
-       @timint_overrun:
-       asl
+      @wait:
+      lda TIMINT
+      bmi @timint_overrun
+      ; X is caller-clobbered.  Reading INTIM into X preserves the zero already
+      ; in A, including the race where INTIM underflows between the TIMINT and
+      ; INTIM reads.
+      ldx INTIM
+      bmi @done
+      bne @wait
+      @done:
+      rts
+      ; TIMINT is exactly $80 when asserted; one-byte ASL normalizes it to zero.
+      ; This path is already an overrun, so its extra two cycles are irrelevant to
+      ; the normal deadline phase.
+      @timint_overrun:
+      asl
    }
 }
 #endif
@@ -226,12 +226,12 @@ inline void vcs_ntsc_begin_vblank(void) {
    // at cycle 21. Keep those thirteen compensation cycles out of the asserted
    // pulse: restore the old callback entry phase only after VSYNC is low.
    asm {
-       bit.z $00
-       nop
-       nop
-       nop
-       nop
-       nop
+      bit.z $00
+      nop
+      nop
+      nop
+      nop
+      nop
    }
    VBLANK := 2;
    TIM64T := VCS_NTSC_VBLANK_TIM64T`uint8_t;
@@ -249,8 +249,8 @@ inline void vcs_ntsc_end_vblank(void) {
    // another zero here can cross the scanline boundary when the RIOT poll
    // returns late in a line, turning one frame into 263 scanlines.
    asm {
-       sta WSYNC
-       sta VBLANK
+      sta WSYNC
+      sta VBLANK
    }
 }
 

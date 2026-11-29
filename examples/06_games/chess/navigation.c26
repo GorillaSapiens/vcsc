@@ -6,260 +6,260 @@
 // 9 boundary-fallback attempted. No persistent RIOT state is added.
 // Keep this beside selected navigation: bank 2 holds the expanded bishop table.
 bank3 void ui_cursor_step(void) {
-    // Ordinary unselected cursor moves one square, wrapping each screen axis.
-    asm {
-        ldx #0
-        lda.z value
-        and #16
-        beq @direction
-        inx
-        lda.z value
-        and #32
-        beq @direction
-        inx
-        lda.z value
-        and #64
-        beq @direction
-        inx
-        @direction:
-        lda.z flipped
-        beq @logical
-        txa
-        eor #1
-        tax
-        @logical:
-        lda.z ui_cursor
-        cpx #0
-        bne @down
-        sec
-        sbc #8
-        and #63
-        sta.z ui_cursor
-        rts
-        @down:
-        cpx #1
-        bne @left
-        clc
-        adc #8
-        and #63
-        sta.z ui_cursor
-        rts
-        @left:
-        cpx #2
-        bne @right
-        sec
-        sbc #1
-        jmp @file_wrap
-        @right:
-        clc
-        adc #1
-        ; Keep the old rank, replacing only the wrapped three-bit file.
-        @file_wrap:
-        eor.z ui_cursor
-        and #7
-        eor.z ui_cursor
-        sta.z ui_cursor
-    }
+   // Ordinary unselected cursor moves one square, wrapping each screen axis.
+   asm {
+      ldx #0
+      lda.z value
+      and #16
+      beq @direction
+      inx
+      lda.z value
+      and #32
+      beq @direction
+      inx
+      lda.z value
+      and #64
+      beq @direction
+      inx
+      @direction:
+      lda.z flipped
+      beq @logical
+      txa
+      eor #1
+      tax
+      @logical:
+      lda.z ui_cursor
+      cpx #0
+      bne @down
+      sec
+      sbc #8
+      and #63
+      sta.z ui_cursor
+      rts
+      @down:
+      cpx #1
+      bne @left
+      clc
+      adc #8
+      and #63
+      sta.z ui_cursor
+      rts
+      @left:
+      cpx #2
+      bne @right
+      sec
+      sbc #1
+      jmp @file_wrap
+      @right:
+      clc
+      adc #1
+      ; Keep the old rank, replacing only the wrapped three-bit file.
+      @file_wrap:
+      eor.z ui_cursor
+      and #7
+      eor.z ui_cursor
+      sta.z ui_cursor
+   }
 }
 bank1 void ui_nav_find(void) {
-    asm {
-        ldx.z ui_pixels + 3
-        lda nav_end,x
-        sta.z ui_pixels + 8
-        lda nav_begin,x
-        sta.z ui_pixels + 5
-        ; Sorted coordinate codes permit a bounded binary lookup rather than
-        ; scanning 57 queen nodes inside the short input/overscan window.
-        @find:
-        lda.z ui_pixels + 5
-        cmp.z ui_pixels + 8
-        bcs @missing
-        clc
-        adc.z ui_pixels + 8
-        ror a
-        tax
-        lda nav_codes,x
-        cmp.z ui_pixels + 1
-        beq @found
-        bcc @lower
-        stx.z ui_pixels + 8
-        jmp @find
-        @lower:
-        inx
-        stx.z ui_pixels + 5
-        jmp @find
-        @missing:
-        ldx #255
-        @found:
-        stx.z ui_pixels + 5
-    }
+   asm {
+      ldx.z ui_pixels + 3
+      lda nav_end,x
+      sta.z ui_pixels + 8
+      lda nav_begin,x
+      sta.z ui_pixels + 5
+      ; Sorted coordinate codes permit a bounded binary lookup rather than
+      ; scanning 57 queen nodes inside the short input/overscan window.
+      @find:
+      lda.z ui_pixels + 5
+      cmp.z ui_pixels + 8
+      bcs @missing
+      clc
+      adc.z ui_pixels + 8
+      ror a
+      tax
+      lda nav_codes,x
+      cmp.z ui_pixels + 1
+      beq @found
+      bcc @lower
+      stx.z ui_pixels + 8
+      jmp @find
+      @lower:
+      inx
+      stx.z ui_pixels + 5
+      jmp @find
+      @missing:
+      ldx #255
+      @found:
+      stx.z ui_pixels + 5
+   }
 }
 bank0 void ui_nav_small(void) {
-    asm {
-        lda.z ui_pixels + 5
-        asl a
-        asl a
-        ora.z ui_pixels + 2
-        tax
-        lda nav_small_moves,x
-        sta.z ui_pixels + 4
-    }
+   asm {
+      lda.z ui_pixels + 5
+      asl a
+      asl a
+      ora.z ui_pixels + 2
+      tax
+      lda nav_small_moves,x
+      sta.z ui_pixels + 4
+   }
 }
 bank2 void ui_nav_ray(void) {
-    asm {
-        sec
-        lda.z ui_pixels + 5
-        sbc #25
-        asl a
-        asl a
-        ora.z ui_pixels + 2
-        tax
-        lda nav_ray_moves,x
-        sta.z ui_pixels + 4
-    }
+   asm {
+      sec
+      lda.z ui_pixels + 5
+      sbc #25
+      asl a
+      asl a
+      ora.z ui_pixels + 2
+      tax
+      lda nav_ray_moves,x
+      sta.z ui_pixels + 4
+   }
 }
 bank4 void ui_nav_queen(void) {
-    asm {
-        sec
-        lda.z ui_pixels + 5
-        sbc #87
-        asl a
-        asl a
-        ora.z ui_pixels + 2
-        tax
-        lda nav_queen_moves,x
-        sta.z ui_pixels + 4
-    }
+   asm {
+      sec
+      lda.z ui_pixels + 5
+      sbc #87
+      asl a
+      asl a
+      ora.z ui_pixels + 2
+      tax
+      lda nav_queen_moves,x
+      sta.z ui_pixels + 4
+   }
 }
 bank1 void ui_nav_alternate(void) {
-    asm {
-        ldx.z ui_pixels + 2
-        lda nav_knight_alt,x
-        sta.z ui_pixels + 4
-    }
+   asm {
+      ldx.z ui_pixels + 2
+      lda nav_knight_alt,x
+      sta.z ui_pixels + 4
+   }
 }
 bank3 void ui_navigate(void) {
-    // Cardinal priority matches ordinary cursor input: Up, Down, Left, Right.
-    asm {
-        ldx #0
-        lda.z value
-        and #16
-        beq @direction
-        inx
-        lda.z value
-        and #32
-        beq @direction
-        inx
-        lda.z value
-        and #64
-        beq @direction
-        inx
-        @direction:
-        stx.z ui_pixels + 2
-        lda.z ui_cursor
-        sta.z ui_pixels
-        sta.z ui_pixels + 8
-        lda.z ui_selected
-        ldx.z flipped
-        beq @origin
-        eor #63
-        @origin:
-        pha
-        and #7
-        sta.z ui_pixels + 6
-        pla
-        lsr a
-        lsr a
-        lsr a
-        sta.z ui_pixels + 7
-        lda.z ui_pixels + 8
-        ldx.z flipped
-        beq @cursor
-        eor #63
-        @cursor:
-        sta.z ui_pixels + 8
-        and #7
-        sec
-        sbc.z ui_pixels + 6
-        and #15
-        sta.z ui_pixels + 1
-        lda.z ui_pixels + 8
-        lsr a
-        lsr a
-        lsr a
-        sta.z ui_pixels + 8
-        sec
-        lda.z ui_pixels + 7
-        sbc.z ui_pixels + 8
-        asl a
-        asl a
-        asl a
-        asl a
-        ora.z ui_pixels + 1
-        sta.z ui_pixels + 1
-        ; Read the selected piece without borrowing the caller's old-square byte.
-        lda.z ui_selected
-        lsr a
-        tax
-        lda board,x
-        ldy.z ui_selected
-        sty.z ui_pixels + 8
-        ldy #0
-        lsr.z ui_pixels + 8
-        bcc @piece
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        @piece:
-        and #7
-        sta.z ui_pixels + 3
-        sty.z ui_pixels + 9
-    }
-    ui_nav_find();if (ui_pixels[5] == 255) { return; }
-    if (ui_pixels[3] == 5) { ui_nav_queen(); }
-    else { if (ui_pixels[3] == 2 || ui_pixels[3] == 4) { ui_nav_ray(); }else { ui_nav_small(); } }
-    asm {
-        @project:
-        lda.z ui_pixels + 4
-        and #15
-        cmp #8
-        bcc @positive_x
-        ora #240
-        @positive_x:
-        clc
-        adc.z ui_pixels + 6
-        cmp #8
-        bcs @offboard
-        sta.z ui_pixels + 8
-        lda.z ui_pixels + 4
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        cmp #8
-        bcc @positive_y
-        ora #240
-        @positive_y:
-        sta.z ui_pixels + 5
-        sec
-        lda.z ui_pixels + 7
-        sbc.z ui_pixels + 5
-        cmp #8
-        bcs @offboard
-        asl a
-        asl a
-        asl a
-        ora.z ui_pixels + 8
-        ldx.z flipped
-        beq @place
-        eor #63
-        @place:
-        sta.z ui_cursor
-        rts
-        @offboard:
-    }
-    if (ui_pixels[3] == 3 && !ui_pixels[1] && !ui_pixels[9]) {
-        ui_pixels[9] := 1;ui_nav_alternate();asm jmp @project;
-    }
+   // Cardinal priority matches ordinary cursor input: Up, Down, Left, Right.
+   asm {
+      ldx #0
+      lda.z value
+      and #16
+      beq @direction
+      inx
+      lda.z value
+      and #32
+      beq @direction
+      inx
+      lda.z value
+      and #64
+      beq @direction
+      inx
+      @direction:
+      stx.z ui_pixels + 2
+      lda.z ui_cursor
+      sta.z ui_pixels
+      sta.z ui_pixels + 8
+      lda.z ui_selected
+      ldx.z flipped
+      beq @origin
+      eor #63
+      @origin:
+      pha
+      and #7
+      sta.z ui_pixels + 6
+      pla
+      lsr a
+      lsr a
+      lsr a
+      sta.z ui_pixels + 7
+      lda.z ui_pixels + 8
+      ldx.z flipped
+      beq @cursor
+      eor #63
+      @cursor:
+      sta.z ui_pixels + 8
+      and #7
+      sec
+      sbc.z ui_pixels + 6
+      and #15
+      sta.z ui_pixels + 1
+      lda.z ui_pixels + 8
+      lsr a
+      lsr a
+      lsr a
+      sta.z ui_pixels + 8
+      sec
+      lda.z ui_pixels + 7
+      sbc.z ui_pixels + 8
+      asl a
+      asl a
+      asl a
+      asl a
+      ora.z ui_pixels + 1
+      sta.z ui_pixels + 1
+      ; Read the selected piece without borrowing the caller's old-square byte.
+      lda.z ui_selected
+      lsr a
+      tax
+      lda board,x
+      ldy.z ui_selected
+      sty.z ui_pixels + 8
+      ldy #0
+      lsr.z ui_pixels + 8
+      bcc @piece
+      lsr a
+      lsr a
+      lsr a
+      lsr a
+      @piece:
+      and #7
+      sta.z ui_pixels + 3
+      sty.z ui_pixels + 9
+   }
+   ui_nav_find();if (ui_pixels[5] == 255) { return; }
+   if (ui_pixels[3] == 5) { ui_nav_queen(); }
+   else { if (ui_pixels[3] == 2 || ui_pixels[3] == 4) { ui_nav_ray(); }else { ui_nav_small(); } }
+   asm {
+      @project:
+      lda.z ui_pixels + 4
+      and #15
+      cmp #8
+      bcc @positive_x
+      ora #240
+      @positive_x:
+      clc
+      adc.z ui_pixels + 6
+      cmp #8
+      bcs @offboard
+      sta.z ui_pixels + 8
+      lda.z ui_pixels + 4
+      lsr a
+      lsr a
+      lsr a
+      lsr a
+      cmp #8
+      bcc @positive_y
+      ora #240
+      @positive_y:
+      sta.z ui_pixels + 5
+      sec
+      lda.z ui_pixels + 7
+      sbc.z ui_pixels + 5
+      cmp #8
+      bcs @offboard
+      asl a
+      asl a
+      asl a
+      ora.z ui_pixels + 8
+      ldx.z flipped
+      beq @place
+      eor #63
+      @place:
+      sta.z ui_cursor
+      rts
+      @offboard:
+   }
+   if (ui_pixels[3] == 3 && !ui_pixels[1] && !ui_pixels[9]) {
+      ui_pixels[9] := 1;ui_nav_alternate();asm jmp @project;
+   }
 }

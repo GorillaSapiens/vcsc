@@ -338,7 +338,7 @@ bank7 uint16_t call_target7(void) {
 #ifdef SUPERCHIP_TEST
 bank0 void validate_superchip_startup(void) {
    if (diagnostic_superchip_data_head != 0x5A ||
-       diagnostic_superchip_data_tail != 0xA5) {
+      diagnostic_superchip_data_tail != 0xA5) {
       failure := 0xF0;
    }
    if (diagnostic_superchip_bss_head != 0 || diagnostic_superchip_count != 0) {
@@ -365,15 +365,15 @@ bank0 void poison_superchip_before_result(void) {
 
 bank0 void finish_all(void) {
    if (call_count != MAPPER_BANKS * MAPPER_BANKS ||
-       nested_count != 1 ||
-       source_seen != MAPPER_BANKS - 1 ||
-       signature != 0x40 + MAPPER_BANKS - 1 ||
-       stack_before != stack_after) {
+      nested_count != 1 ||
+      source_seen != MAPPER_BANKS - 1 ||
+      signature != 0x40 + MAPPER_BANKS - 1 ||
+      stack_before != stack_after) {
       failure := 0xFE;
    }
 #ifdef SUPERCHIP_TEST
    if (diagnostic_superchip_data_head != 0x5A || diagnostic_superchip_data_tail != 0xA5 ||
-       diagnostic_superchip_count != MAPPER_BANKS * MAPPER_BANKS + 1) {
+      diagnostic_superchip_count != MAPPER_BANKS * MAPPER_BANKS + 1) {
       failure := 0xFD;
    }
 #endif
@@ -490,7 +490,7 @@ bank0 void source_entry0(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC0;
    }
 }
@@ -563,7 +563,7 @@ bank1 void source_entry1(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC1;
    }
 }
@@ -637,7 +637,7 @@ bank2 void source_entry2(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC2;
    }
 }
@@ -708,7 +708,7 @@ bank3 void source_entry3(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC3;
    }
 }
@@ -782,7 +782,7 @@ bank4 void source_entry4(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC4;
    }
 }
@@ -853,7 +853,7 @@ bank5 void source_entry5(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC5;
    }
 }
@@ -924,7 +924,7 @@ bank6 void source_entry6(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC6;
    }
 }
@@ -995,7 +995,7 @@ bank7 void source_entry7(void) {
    $X := $S;
    stack_after := $X;
    if (signature != 0x40 + current_destination ||
-       stack_before != stack_after) {
+      stack_before != stack_after) {
       failure := 0xC7;
    }
 }

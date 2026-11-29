@@ -60,10 +60,10 @@ page const uint8_t game_player_position_table[160] := {
 page const uint8_t game_missile_enable[256] := {0x22,0x12};
 inline void game_init(void) {
    asm {
-       .ifndef __phaseworkspace$V1$game_workspace
-       __phaseworkspace$V1$game_workspace = 0
-       .export __phaseworkspace$V1$game_workspace
-       .endif
+      .ifndef __phaseworkspace$V1$game_workspace
+      __phaseworkspace$V1$game_workspace = 0
+      .export __phaseworkspace$V1$game_workspace
+      .endif
    }
 }
 inline void game_overscan(void) {

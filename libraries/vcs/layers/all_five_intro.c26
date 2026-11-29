@@ -21,9 +21,9 @@ page const uint8_t TEMPLATE_reposition[16] := {
 
 inline void TEMPLATE_establish(void) {
    asm {
-       sta WSYNC
-       ldx #4
-       bit.z $00
+      sta WSYNC
+      ldx #4
+      bit.z $00
    }
    TEMPLATE_position_all();
 }
@@ -36,41 +36,41 @@ uint8_t TEMPLATE_position[5];
 // lookup out of the visible setup so even X159 reaches WSYNC on the same line.
 inline void TEMPLATE_prepare_visible(void) {
    asm {
-       ldx #4
-       @prepare:
-       lda.zx layers_object_x,x
-       sec
-       ldy #0
-       @divide:
-       iny
-       sbc #15
-       bcs.same @divide
-       dey
-       sty.zx TEMPLATE_position,x
-       tay
-       lda TEMPLATE_reposition + 16 - 256,y
-       ldy.zx TEMPLATE_position,x
-       beq.same @pack
-       ; Later buckets reset one CPU cycle earlier, requiring three pixels of
-       ; compensating fine motion. Residues13/14 use the next coarse bucket so
-       ; the correction stays inside signed four-bit motion. The first bucket
-       ; retains its established RESP phase to avoid horizontal-blank clamping.
-       cmp #$90
-       beq.same @high_residue
-       cmp #$a0
-       beq.same @high_residue
-       sec
-       sbc #$30
-       jmp @pack
-       @high_residue:
-       inc.zx TEMPLATE_position,x
-       clc
-       adc #$c0
-       @pack:
-       ora.zx TEMPLATE_position,x
-       sta.zx TEMPLATE_position,x
-       dex
-       bpl.same @prepare
+      ldx #4
+      @prepare:
+      lda.zx layers_object_x,x
+      sec
+      ldy #0
+      @divide:
+      iny
+      sbc #15
+      bcs.same @divide
+      dey
+      sty.zx TEMPLATE_position,x
+      tay
+      lda TEMPLATE_reposition + 16 - 256,y
+      ldy.zx TEMPLATE_position,x
+      beq.same @pack
+      ; Later buckets reset one CPU cycle earlier, requiring three pixels of
+      ; compensating fine motion. Residues13/14 use the next coarse bucket so
+      ; the correction stays inside signed four-bit motion. The first bucket
+      ; retains its established RESP phase to avoid horizontal-blank clamping.
+      cmp #$90
+      beq.same @high_residue
+      cmp #$a0
+      beq.same @high_residue
+      sec
+      sbc #$30
+      jmp @pack
+      @high_residue:
+      inc.zx TEMPLATE_position,x
+      clc
+      adc #$c0
+      @pack:
+      ora.zx TEMPLATE_position,x
+      sta.zx TEMPLATE_position,x
+      dex
+      bpl.same @prepare
    }
 }
 
@@ -81,92 +81,92 @@ inline void TEMPLATE_prepare_visible(void) {
 // Does not prime vertical/TIA graphics state or own VBLANK.
 inline void TEMPLATE_establish_visible(void) {
    asm {
-       lda.z TEMPLATE_position + 4
-       sta.z HMBL
-       and #15
-       tax
-       cpx #0
-       beq.same @visible_ball_first
-       @visible_ball:
-       dex
-       bne.same @visible_ball
-       beq.same @visible_ball_reset
-       @visible_ball_first:
-       nop
-       @visible_ball_reset:
-       sta.z RESBL
-       sta.z WSYNC
-       bit.z $00
-       lda.z TEMPLATE_position + 3
-       sta.z HMM1
-       and #15
-       tax
-       cpx #0
-       beq.same @visible_missile1_first
-       @visible_missile1:
-       dex
-       bne.same @visible_missile1
-       beq.same @visible_missile1_reset
-       @visible_missile1_first:
-       nop
-       @visible_missile1_reset:
-       sta.z RESM1
-       sta.z WSYNC
-       bit.z $00
-       lda.z TEMPLATE_position + 2
-       sta.z HMM0
-       and #15
-       tax
-       cpx #0
-       beq.same @visible_missile0_first
-       @visible_missile0:
-       dex
-       bne.same @visible_missile0
-       beq.same @visible_missile0_reset
-       @visible_missile0_first:
-       nop
-       @visible_missile0_reset:
-       sta.z RESM0
-       sta.z WSYNC
-       bit.z $00
-       lda.z TEMPLATE_position + 1
-       sta.z HMP1
-       and #15
-       tax
-       cpx #0
-       beq.same @visible_player1_first
-       @visible_player1:
-       dex
-       bne.same @visible_player1
-       beq.same @visible_player1_reset
-       @visible_player1_first:
-       nop
-       @visible_player1_reset:
-       sta.z RESP1
-       sta.z WSYNC
-       bit.z $00
-       lda.z TEMPLATE_position
-       sta.z HMP0
-       and #15
-       tax
-       cpx #0
-       beq.same @visible_player0_first
-       @visible_player0:
-       dex
-       bne.same @visible_player0
-       beq.same @visible_player0_reset
-       @visible_player0_first:
-       nop
-       @visible_player0_reset:
-       sta.z RESP0
-       sta.z WSYNC
-       ; Keep the existing cycle15 return and NUSIZ write phases.
-       sta HMOVE
+      lda.z TEMPLATE_position + 4
+      sta.z HMBL
+      and #15
+      tax
+      cpx #0
+      beq.same @visible_ball_first
+      @visible_ball:
+      dex
+      bne.same @visible_ball
+      beq.same @visible_ball_reset
+      @visible_ball_first:
+      nop
+      @visible_ball_reset:
+      sta.z RESBL
+      sta.z WSYNC
+      bit.z $00
+      lda.z TEMPLATE_position + 3
+      sta.z HMM1
+      and #15
+      tax
+      cpx #0
+      beq.same @visible_missile1_first
+      @visible_missile1:
+      dex
+      bne.same @visible_missile1
+      beq.same @visible_missile1_reset
+      @visible_missile1_first:
+      nop
+      @visible_missile1_reset:
+      sta.z RESM1
+      sta.z WSYNC
+      bit.z $00
+      lda.z TEMPLATE_position + 2
+      sta.z HMM0
+      and #15
+      tax
+      cpx #0
+      beq.same @visible_missile0_first
+      @visible_missile0:
+      dex
+      bne.same @visible_missile0
+      beq.same @visible_missile0_reset
+      @visible_missile0_first:
+      nop
+      @visible_missile0_reset:
+      sta.z RESM0
+      sta.z WSYNC
+      bit.z $00
+      lda.z TEMPLATE_position + 1
+      sta.z HMP1
+      and #15
+      tax
+      cpx #0
+      beq.same @visible_player1_first
+      @visible_player1:
+      dex
+      bne.same @visible_player1
+      beq.same @visible_player1_reset
+      @visible_player1_first:
+      nop
+      @visible_player1_reset:
+      sta.z RESP1
+      sta.z WSYNC
+      bit.z $00
+      lda.z TEMPLATE_position
+      sta.z HMP0
+      and #15
+      tax
+      cpx #0
+      beq.same @visible_player0_first
+      @visible_player0:
+      dex
+      bne.same @visible_player0
+      beq.same @visible_player0_reset
+      @visible_player0_first:
+      nop
+      @visible_player0_reset:
+      sta.z RESP0
+      sta.z WSYNC
+      ; Keep the existing cycle15 return and NUSIZ write phases.
+      sta HMOVE
    }
    NUSIZ0 := TEMPLATE_player0_nusiz;
    asm {
-       nop
-       @visible_nusiz_barrier:
+      nop
+      @visible_nusiz_barrier:
    }
    NUSIZ1 := TEMPLATE_player1_nusiz;
 }
@@ -174,80 +174,80 @@ inline void TEMPLATE_establish_visible(void) {
 
 inline void TEMPLATE_position_all(void) {
    asm {
-       lda.zx layers_object_x,x
-       sec
-       @ball:
-       sbc #15
-       bcs.same @ball
-       nop
-       nop
-       sta RESP0,x
-       tay
-       lda TEMPLATE_reposition + 16 - 256,y
-       sta HMP0,x
-       sta WSYNC
-       ldx #3
-       bit.z $00
-       lda.zx layers_object_x,x
-       sec
-       @missile1:
-       sbc #15
-       bcs.same @missile1
-       nop
-       nop
-       sta RESP0,x
-       tay
-       lda TEMPLATE_reposition + 16 - 256,y
-       sta HMP0,x
-       sta WSYNC
-       ldx #2
-       bit.z $00
-       lda.zx layers_object_x,x
-       sec
-       @missile0:
-       sbc #15
-       bcs.same @missile0
-       nop
-       nop
-       sta RESP0,x
-       tay
-       lda TEMPLATE_reposition + 16 - 256,y
-       sta HMP0,x
-       sta WSYNC
-       ldx #1
-       bit.z $00
-       lda.zx layers_object_x,x
-       sec
-       @player1:
-       sbc #15
-       bcs.same @player1
-       nop
-       nop
-       sta RESP0,x
-       tay
-       lda TEMPLATE_reposition + 16 - 256,y
-       sta HMP0,x
-       sta WSYNC
-       ldx #0
-       bit.z $00
-       lda.zx layers_object_x,x
-       sec
-       @player0:
-       sbc #15
-       bcs.same @player0
-       nop
-       nop
-       sta RESP0,x
-       tay
-       lda TEMPLATE_reposition + 16 - 256,y
-       sta HMP0,x
-       sta WSYNC
-       sta HMOVE
+      lda.zx layers_object_x,x
+      sec
+      @ball:
+      sbc #15
+      bcs.same @ball
+      nop
+      nop
+      sta RESP0,x
+      tay
+      lda TEMPLATE_reposition + 16 - 256,y
+      sta HMP0,x
+      sta WSYNC
+      ldx #3
+      bit.z $00
+      lda.zx layers_object_x,x
+      sec
+      @missile1:
+      sbc #15
+      bcs.same @missile1
+      nop
+      nop
+      sta RESP0,x
+      tay
+      lda TEMPLATE_reposition + 16 - 256,y
+      sta HMP0,x
+      sta WSYNC
+      ldx #2
+      bit.z $00
+      lda.zx layers_object_x,x
+      sec
+      @missile0:
+      sbc #15
+      bcs.same @missile0
+      nop
+      nop
+      sta RESP0,x
+      tay
+      lda TEMPLATE_reposition + 16 - 256,y
+      sta HMP0,x
+      sta WSYNC
+      ldx #1
+      bit.z $00
+      lda.zx layers_object_x,x
+      sec
+      @player1:
+      sbc #15
+      bcs.same @player1
+      nop
+      nop
+      sta RESP0,x
+      tay
+      lda TEMPLATE_reposition + 16 - 256,y
+      sta HMP0,x
+      sta WSYNC
+      ldx #0
+      bit.z $00
+      lda.zx layers_object_x,x
+      sec
+      @player0:
+      sbc #15
+      bcs.same @player0
+      nop
+      nop
+      sta RESP0,x
+      tay
+      lda TEMPLATE_reposition + 16 - 256,y
+      sta HMP0,x
+      sta WSYNC
+      sta HMOVE
    }
    NUSIZ0 := TEMPLATE_player0_nusiz;
    asm {
-       nop
-       @nusiz_barrier:
+      nop
+      @nusiz_barrier:
    }
    NUSIZ1 := TEMPLATE_player1_nusiz;
 }

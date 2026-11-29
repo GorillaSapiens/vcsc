@@ -22,8 +22,8 @@ extern const uint8_t TEMPLATE_bad_colour[TEMPLATE_section_colours_must_be_bytes]
 
 alias TEMPLATE_reverse8(x) ( \
    ((((x) & 1) << 7) | (((x) & 2) << 5) | (((x) & 4) << 3) | \
-    (((x) & 8) << 1) | (((x) & 16) >> 1) | (((x) & 32) >> 3) | \
-    (((x) & 64) >> 5) | (((x) & 128) >> 7)) )
+   (((x) & 8) << 1) | (((x) & 16) >> 1) | (((x) & 32) >> 3) | \
+   (((x) & 64) >> 5) | (((x) & 128) >> 7)) )
 alias TEMPLATE_left1 (((TEMPLATE_playfield_row`uint32_t) >> 24) & 255)
 alias TEMPLATE_left2 TEMPLATE_reverse8(((TEMPLATE_playfield_row`uint32_t) >> 16) & 255)
 alias TEMPLATE_right2 (((TEMPLATE_playfield_row`uint32_t) >> 8) & 255)
@@ -43,16 +43,16 @@ require inline void TEMPLATE_draw(void) {
    // Eighteen cycles put the right-half stores at 48/53. Labels above/below
    // prevent equal constants from deleting loads and changing those phases.
    asm {
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       @right_barrier:
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      @right_barrier:
    }
    PF2 := TEMPLATE_right2;
    asm @right1_barrier:;
@@ -60,15 +60,15 @@ require inline void TEMPLATE_draw(void) {
    // Decrement BEFORE WSYNC: STA preserves Z. The taken exit branch returns
    // at 3; the untaken branch + ten-cycle pad + JMP resumes @line at 15.
    asm {
-       dex
-       sta WSYNC
-       beq.same @done
-       nop
-       nop
-       nop
-       nop
-       nop
-       jmp @line
-       @done:
+      dex
+      sta WSYNC
+      beq.same @done
+      nop
+      nop
+      nop
+      nop
+      nop
+      jmp @line
+      @done:
    }
 }

@@ -2,72 +2,72 @@
 enum chess_ram_window { CHESS_RAM_READ_HIGH := 16 };
 // TIA bindings select the $40 write mirror; .z/.a preserve widths and phases.
 bank2 void ir_templates(void) {
-// RESP1's $51 mirror: reads return open bus; BOTH INC writes strobe it.
-// Use a hardware equate, not the write-only C RESP1 object, for this RMW.
-asm {
-    IR_RESP1_STROBE = $51
-    ir_row:
-    .export ir_row
-    nop
-    ldy #0
-    ldx #0
-    ; Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.
-    SAX.z PF0
-    lda #0
-    sta.z GRP0
-    lda #0
-    sta.z COLUP0
-    lda #0
-    sta.z GRP1
-    sty.z COLUP1
-    sta.z RESP0
-    lda #0
-    sta.z GRP0
-    lda #0
-    sta.a RESP1
-    sta.z COLUP0
-    lda #0
-    ldy #0
-    sty.z GRP1
-    sta.z COLUP1
-    lda #6
-    sta.z NUSIZ0
-    lda #0
-    sta.z PF0
-    sta.z RESP0
-    lda #0
-    sta.z GRP0
-    ldy #0
-    lda #4
-    sta.z PF0
-    sty.z COLUP1
-    ldy #0
-    sty.z COLUP0
-    ldy #0
-    stx.z GRP1
-    ldx #0
-    inc.a IR_RESP1_STROBE
-    stx.a COLUP0
-    sty.z GRP0
-    ldx #0
-    sta.z RESP0
-    sta.z NUSIZ0
-    lda #0
-    ldy #0
-    sta.z RESP1
-    stx.z GRP0
-    sta.z COLUP0
-    lda #0
-    ldx #0
-    sty.z GRP1
-    sta.z RESP0
-    sta.z PF0
-    stx.z COLUP1
-    inc.z IR_RESP1_STROBE
-    bit.z $40
-    ir_return:
-    jmp ir_next
-}
+   // RESP1's $51 mirror: reads return open bus; BOTH INC writes strobe it.
+   // Use a hardware equate, not the write-only C RESP1 object, for this RMW.
+   asm {
+      IR_RESP1_STROBE = $51
+      ir_row:
+      .export ir_row
+      nop
+      ldy #0
+      ldx #0
+      ; Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.
+      SAX.z PF0
+      lda #0
+      sta.z GRP0
+      lda #0
+      sta.z COLUP0
+      lda #0
+      sta.z GRP1
+      sty.z COLUP1
+      sta.z RESP0
+      lda #0
+      sta.z GRP0
+      lda #0
+      sta.a RESP1
+      sta.z COLUP0
+      lda #0
+      ldy #0
+      sty.z GRP1
+      sta.z COLUP1
+      lda #6
+      sta.z NUSIZ0
+      lda #0
+      sta.z PF0
+      sta.z RESP0
+      lda #0
+      sta.z GRP0
+      ldy #0
+      lda #4
+      sta.z PF0
+      sty.z COLUP1
+      ldy #0
+      sty.z COLUP0
+      ldy #0
+      stx.z GRP1
+      ldx #0
+      inc.a IR_RESP1_STROBE
+      stx.a COLUP0
+      sty.z GRP0
+      ldx #0
+      sta.z RESP0
+      sta.z NUSIZ0
+      lda #0
+      ldy #0
+      sta.z RESP1
+      stx.z GRP0
+      sta.z COLUP0
+      lda #0
+      ldx #0
+      sty.z GRP1
+      sta.z RESP0
+      sta.z PF0
+      stx.z COLUP1
+      inc.z IR_RESP1_STROBE
+      bit.z $40
+      ir_return:
+      jmp ir_next
+   }
 }
 bank7 const uint8_t ir_lo[9] := {255,113,227,85,199,57,171,28,141};
 bank7 const uint8_t ir_hi[9] := {19,20,20,21,21,22,22,23,23};

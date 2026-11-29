@@ -74,7 +74,7 @@ bank1 void update_controls(void) {
       if (selected_score_digit & 0x80) { selected_score_digit := 5; }
    }
    score_color += 0x10;
-score_vertical:
+   score_vertical:
    if (!(SWCHA & 0x01)) {
       score_score += score_digit_weight[selected_score_digit];
    }

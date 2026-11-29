@@ -352,7 +352,7 @@ bank1 void run_matrix(void) {
    current_source := 3; source_entry3();
 
    if (call_count != 16 || nested_count != 1 || source_seen != 3 ||
-       current_destination != 3 || signature != 0x43 || stack_before != stack_after) {
+      current_destination != 3 || signature != 0x43 || stack_before != stack_after) {
       failure := 0xFE;
    }
 #ifdef SIMULATOR_TEST
@@ -376,7 +376,7 @@ void main(void) {
    stack_after := 0;
 
    if (jane_stella_signature[0] != 0xAD || jane_stella_signature[1] != 0xF1 ||
-       jane_stella_signature[2] != 0xFF || jane_stella_signature[3] != 0x60) {
+      jane_stella_signature[2] != 0xFF || jane_stella_signature[3] != 0x60) {
       failure := 0x01;
    }
 

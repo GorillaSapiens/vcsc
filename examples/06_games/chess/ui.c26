@@ -50,25 +50,25 @@ uint8_t ui_colors[6];
 uint8_t ui_pixels[10];
 // The banked VSYNC prologue supplies the frame-boundary alignment stalls.
 inline void ui_end_overscan(void) {
-    vcs_ntsc_finish_deadline();asm lda #0;WSYNC := $A;
+   vcs_ntsc_finish_deadline();asm lda #0;WSYNC := $A;
 }
 bank3 void ui_initialize(void) {
-    chess_ram_symbols();
-    asm {
-        .def kind startup_scratch
-        .def source startup_scratch + 1
-        .def next_rank startup_scratch + 2
-        .def cell startup_scratch + 3
-        .def value startup_scratch + 4
-        .def slot startup_scratch + 5
-        .def startup_phase startup_scratch + 6
-    }
-    ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
-    ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;ui_pause := 0;AUDV0 := 0;AUDV1 := 0;
-    ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := UI_OPENING_CACHED * 32;
-    asm jsr ai_reversal_clear;
-    if (!UI_OPENING_CACHED) { ui_check := 192; }
-    if (UI_OPENING_CACHED) { ui_opening_seed();ui_opening_green(); }
+   chess_ram_symbols();
+   asm {
+      .def kind startup_scratch
+      .def source startup_scratch + 1
+      .def next_rank startup_scratch + 2
+      .def cell startup_scratch + 3
+      .def value startup_scratch + 4
+      .def slot startup_scratch + 5
+      .def startup_phase startup_scratch + 6
+   }
+   ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
+   ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;ui_pause := 0;AUDV0 := 0;AUDV1 := 0;
+   ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := UI_OPENING_CACHED * 32;
+   asm jsr ai_reversal_clear;
+   if (!UI_OPENING_CACHED) { ui_check := 192; }
+   if (UI_OPENING_CACHED) { ui_opening_seed();ui_opening_green(); }
 }
 
 // AUDF is a divider: decreasing it raises the pitch. Bit 6 marks the
@@ -76,20 +76,20 @@ bank3 void ui_initialize(void) {
 // Bit 5 selects feedback: alone = neutral cancel, with bit 6 = rejection.
 // Rejection lasts 12 frames ($6c); newly detected check uses 31 frames ($7f).
 bank6 void ui_audio(void) {
-    if (!ui_sound) { AUDV0 := 0;return; }
-    if (ui_game & 2) { ui_end_music();return; }
-    // Commit may queue the placement sweep, or status may replace it with a
-    // check buzz. Keep the full cue pending until thinking/classification ends.
-    if (ui_game & 68) { AUDV0 := 0;return; }
-    AUDC0 := 4;AUDV0 := 4;
-    if (ui_sound & 32) {
-        if (ui_sound & 64) { AUDC0 := 8;AUDF0 := 24 + (ui_sound & 4); }
-        else { AUDV0 := 3;AUDF0 := 12; }
-    } else { if (ui_sound & 128) { AUDF0 := 8; }
-    else { if (ui_sound & 64) { AUDF0 := 32 - (ui_sound & 63); }
-           else { AUDF0 := ui_sound; } } }
-    ui_sound--;
-    if (!(ui_sound & 31)) { ui_sound := 0; }
+   if (!ui_sound) { AUDV0 := 0;return; }
+   if (ui_game & 2) { ui_end_music();return; }
+   // Commit may queue the placement sweep, or status may replace it with a
+   // check buzz. Keep the full cue pending until thinking/classification ends.
+   if (ui_game & 68) { AUDV0 := 0;return; }
+   AUDC0 := 4;AUDV0 := 4;
+   if (ui_sound & 32) {
+      if (ui_sound & 64) { AUDC0 := 8;AUDF0 := 24 + (ui_sound & 4); }
+      else { AUDV0 := 3;AUDF0 := 12; }
+   } else { if (ui_sound & 128) { AUDF0 := 8; }
+      else { if (ui_sound & 64) { AUDF0 := 32 - (ui_sound & 63); }
+         else { AUDF0 := ui_sound; } } }
+   ui_sound--;
+   if (!(ui_sound & 31)) { ui_sound := 0; }
 }
 // Eight 16-frame notes: rising major-triad fanfare, or two falling wah phrases.
 // TIA pure-tone divider: smaller values mean higher notes. No extra RIOT state;
@@ -97,49 +97,49 @@ bank6 void ui_audio(void) {
 bank0 const uint8_t ui_mate_notes[8] := {29,23,19,14,19,14,11,7};
 bank0 const uint8_t ui_draw_notes[8] := {14,15,19,23,14,15,23,29};
 bank0 void ui_end_music(void) {
-    AUDC0 := 4;AUDV0 := 6;
-    if (ui_fire & 8) { AUDV0 := 4; }
-    if ((ui_fire & 15) == 15) { AUDV0 := 0; }
-    // Do not borrow glyph/rules buffers while the terminal king is being patched.
-    asm {
-        lda.z ui_fire
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        tax
-        lda.z ui_game
-        and #64
-        beq @draw_note
-        lda ui_mate_notes,x
-        bne @note_ready
-        @draw_note:
-        lda ui_draw_notes,x
-        @note_ready:
-        sta.z AUDF0
-    }
-    ui_fire++;ui_sound--;
+   AUDC0 := 4;AUDV0 := 6;
+   if (ui_fire & 8) { AUDV0 := 4; }
+   if ((ui_fire & 15) == 15) { AUDV0 := 0; }
+   // Do not borrow glyph/rules buffers while the terminal king is being patched.
+   asm {
+      lda.z ui_fire
+      lsr a
+      lsr a
+      lsr a
+      lsr a
+      tax
+      lda.z ui_game
+      and #64
+      beq @draw_note
+      lda ui_mate_notes,x
+      bne @note_ready
+      @draw_note:
+      lda ui_draw_notes,x
+      @note_ready:
+      sta.z AUDF0
+   }
+   ui_fire++;ui_sound--;
 }
 bank3 void ui_animate(void) {
-    if (ui_notice) { return; }
-    if (ui_game & 30) { return; }
-    if (ui_flash & 63) { ui_flash--; }
-    if (ui_dirty != 255 || (ui_flash & 63)) { return; }
-    ui_square := ui_cursor;ui_read();
-    if (!(ui_piece & 7) && ui_selected == 255) { return; }
-    ui_flash ^= 128;ui_flash |= 32;
-    ui_dirty := ui_cursor;
-    // A selected origin blinks only while the destination cursor is on it.
-    // Away from it, its solid highlight X needs no animation redraw.
+   if (ui_notice) { return; }
+   if (ui_game & 30) { return; }
+   if (ui_flash & 63) { ui_flash--; }
+   if (ui_dirty != 255 || (ui_flash & 63)) { return; }
+   ui_square := ui_cursor;ui_read();
+   if (!(ui_piece & 7) && ui_selected == 255) { return; }
+   ui_flash ^= 128;ui_flash |= 32;
+   ui_dirty := ui_cursor;
+   // A selected origin blinks only while the destination cursor is on it.
+   // Away from it, its solid highlight X needs no animation redraw.
 }
 
 inline void ui_read(void) {
-    kind := ui_square;read_board();ui_piece := kind;
+   kind := ui_square;read_board();ui_piece := kind;
 }
 bank3 void ui_write(void) {
-    cell := ui_square >> 1;
-    if (ui_square & 1) { value := ui_piece;value <<= 1;value <<= 1;value <<= 1;value <<= 1;board[cell] := (board[cell] & 15) | value; }
-    else { board[cell] := (board[cell] & 240) | ui_piece; }
+   cell := ui_square >> 1;
+   if (ui_square & 1) { value := ui_piece;value <<= 1;value <<= 1;value <<= 1;value <<= 1;board[cell] := (board[cell] & 15) | value; }
+   else { board[cell] := (board[cell] & 240) | ui_piece; }
 }
 
 // Build two rows per blank interval, then write both half-rank banks in
@@ -159,225 +159,226 @@ bank3 void ui_write(void) {
 
 
 bank3 void ui_sample_joy(void) {
-    // XOR only the joystick nibble; preserve packed castling rights without
-    // borrowing rendering scratch that may still be live between frames.
-    asm {
-        lda SWCHA
-        eor.z ui_joy
-        and #240
-        beq.same @same_joy
-        eor.z ui_joy
-        sta.z ui_joy
-        and #240
-        cmp #240
-        beq.same @same_joy
-        ldx.z ui_pending
-        cpx #1
-        beq.same @same_joy
-        sta.z ui_pending
-        @same_joy:
-    }
+   // XOR only the joystick nibble; preserve packed castling rights without
+   // borrowing rendering scratch that may still be live between frames.
+   asm {
+      lda SWCHA
+      eor.z ui_joy
+      and #240
+      beq.same @same_joy
+      eor.z ui_joy
+      sta.z ui_joy
+      and #240
+      cmp #240
+      beq.same @same_joy
+      ldx.z ui_pending
+      cpx #1
+      beq.same @same_joy
+      sta.z ui_pending
+      @same_joy:
+   }
 }
 bank3 void ui_tick(void) {
-    asm {
-        lda.z ui_notice
-        bne.same @tick_return
-        lda.z ui_game
-        bmi.same @tick_ready
-        lda.z ui_reset
-        and #2
-        bne.same @tick_ready
-        lda.z ui_game
-        and #30
-        bne.same @tick_return
-        lda.z ui_game
-        and #1
-        cmp.z flipped
-        beq.same @tick_ready
-        @tick_return:
-        rts
-        @tick_ready:
-    }
-    // Sample edges even during a flash patch; a short Fire press or joystick
-    // tap must not disappear just because two glyph banks are being updated.
-    if (INPT4 & 128) { ui_fire := 0; }
-    else { if (!ui_fire) { ui_fire := 1;ui_pending := 1; } }
-    ui_sample_joy();
-    // Repeat time is elapsed video frames, not available redraw/input slots.
-    asm {
-        lda.z ui_repeat
-        beq @repeat_clock_ready
-        dec.z ui_repeat
-        @repeat_clock_ready:
-    }
-    if (ui_dirty != 255) {
-        if (ui_valid >= 64 && startup_phase < 14) { ui_prepare_group(); }
-        return;
-    }
-    if (ui_reset & 4) { ui_reset &= 251;ui_dirty := ui_cursor;return; }
-    if (ui_ep != 255 && ui_ep >= 64) {
-        ui_dirty := ui_ep & 63;
-        if (ui_ep & 128) { ui_ep := 255; }
-        else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
-        return;
-    }
-    if (ui_pending == 1) {
-            ui_pending := 0;ui_square := ui_cursor;ui_read();
-            if (ui_selected == 255) {
-                if (ui_valid == 0xc6 && (ui_piece & 7) && ((!flipped && (ui_piece & 8)) || (flipped && !(ui_piece & 8)))) {
-                    ui_selected := ui_cursor;ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 24;ui_valid := 0;ui_promotion := 0;
-                } else { ui_sound := 108; }
-            } else {
-                if (ui_selected == ui_cursor) {
-                    ui_selected := 255;ui_dirty := ui_cursor;ui_flash := 32;ui_valid := 0;ui_hover := 255;ui_sound := 38;ui_promotion := 0;
-                } else {
-                    if (ui_valid == 0xc6) {
-                        // Commit in VBLANK, not the shorter input/audio slot.
-                        ui_pending := 1;
-                    } else { ui_sound := 108; }
-                }
-            }
-        return;
-    }
-    value := SWCHA;
-    if (ui_pending) { value := ui_pending;ui_pending := 0;asm {
-        lda #20
-        jmp @direction_ready
-    } }
-    else { if (ui_promotion && ui_valid == 0xc6 && !(value & 16)) { ui_repeat := 0;return; } }
-    if ((value & 240) == 240) { ui_repeat := 0;return; }
-    if (ui_repeat) { return; }
-    asm {
-        lda #8
-        @direction_ready:
-        sta.z ui_repeat
-    }ui_square := ui_cursor;
-    if (!(value & 16) && ui_promotion && ui_valid == 0xc6) {
-        if (ui_promotion == 5) { ui_promotion := 2; }
-        else { if (ui_promotion == 2) { ui_promotion := 4; }
-        else { if (ui_promotion == 4) { ui_promotion := 3; }else { ui_promotion := 5; } } }
-        ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 131;return;
-    }
-    // Screen-relative direction; cursor is always a logical board square.
-    if (ui_selected != 255) { ui_navigate(); }
-    else { ui_cursor_step(); }
-    if (ui_square != ui_cursor) {
-        if (ui_cursor >= 8 && ui_cursor < 56) { ui_promotion := 0; }
-        ui_dirty := ui_square;ui_dirty_next := ui_cursor;
-        ui_flash := (ui_flash & 128) | 32;ui_sound := 131;
-        ui_valid := 0;ui_hover := 255;
-        if (ui_selected == 255) { ui_flash := 32; }
-        asm {
-            lda.z ui_last_to
-            cmp #255
-            beq.same @movement_done
-            jmp ui_leave_origin
-            @movement_done:
-        }
-    } else { if (ui_selected != 255) { ui_sound := 104; } }
+   asm {
+      lda.z ui_notice
+      bne.same @tick_return
+      lda.z ui_game
+      bmi.same @tick_ready
+      lda.z ui_reset
+      and #2
+      bne.same @tick_ready
+      lda.z ui_game
+      and #30
+      bne.same @tick_return
+      lda.z ui_game
+      and #1
+      cmp.z flipped
+      beq.same @tick_ready
+      @tick_return:
+      rts
+      @tick_ready:
+   }
+   // Sample edges even during a flash patch; a short Fire press or joystick
+   // tap must not disappear just because two glyph banks are being updated.
+   if (INPT4 & 128) { ui_fire := 0; }
+   else { if (!ui_fire) { ui_fire := 1;ui_pending := 1; } }
+   ui_sample_joy();
+   // Repeat time is elapsed video frames, not available redraw/input slots.
+   asm {
+      lda.z ui_repeat
+      beq @repeat_clock_ready
+      dec.z ui_repeat
+      @repeat_clock_ready:
+   }
+   if (ui_dirty != 255) {
+      if (ui_valid >= 64 && startup_phase < 14) { ui_prepare_group(); }
+      return;
+   }
+   if (ui_reset & 4) { ui_reset &= 251;ui_dirty := ui_cursor;return; }
+   if (ui_ep != 255 && ui_ep >= 64) {
+      ui_dirty := ui_ep & 63;
+      if (ui_ep & 128) { ui_ep := 255; }
+      else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
+      return;
+   }
+   if (ui_pending == 1) {
+      ui_pending := 0;ui_square := ui_cursor;ui_read();
+      if (ui_selected == 255) {
+         if (ui_valid == 0xc6 && (ui_piece & 7) && ((!flipped && (ui_piece & 8)) || (flipped && !(ui_piece & 8)))) {
+            ui_selected := ui_cursor;ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 24;ui_valid := 0;ui_promotion := 0;
+         } else { ui_sound := 108; }
+      } else {
+         if (ui_selected == ui_cursor) {
+            ui_selected := 255;ui_dirty := ui_cursor;ui_flash := 32;ui_valid := 0;ui_hover := 255;ui_sound := 38;ui_promotion := 0;
+         } else {
+            if (ui_valid == 0xc6) {
+               // Commit in VBLANK, not the shorter input/audio slot.
+               ui_pending := 1;
+            } else { ui_sound := 108; }
+         }
+      }
+      return;
+   }
+   value := SWCHA;
+   if (ui_pending) { value := ui_pending;ui_pending := 0;asm {
+         lda #20
+         jmp @direction_ready
+      } }
+   else { if (ui_promotion && ui_valid == 0xc6 && !(value & 16)) { ui_repeat := 0;return; } }
+   if ((value & 240) == 240) { ui_repeat := 0;return; }
+   if (ui_repeat) { return; }
+   asm {
+      lda #8
+      @direction_ready:
+      sta.z ui_repeat
+   }ui_square := ui_cursor;
+   if (!(value & 16) && ui_promotion && ui_valid == 0xc6) {
+      if (ui_promotion == 5) { ui_promotion := 2; }
+      else { if (ui_promotion == 2) { ui_promotion := 4; }
+         else { if (ui_promotion == 4) { ui_promotion := 3; }else { ui_promotion := 5; } } }
+      ui_dirty := ui_cursor;ui_flash := 32;ui_sound := 131;return;
+   }
+   // Screen-relative direction; cursor is always a logical board square.
+   if (ui_selected != 255) { ui_navigate(); }
+   else { ui_cursor_step(); }
+   if (ui_square != ui_cursor) {
+      if (ui_cursor >= 8 && ui_cursor < 56) { ui_promotion := 0; }
+      ui_dirty := ui_square;ui_dirty_next := ui_cursor;
+      ui_flash := (ui_flash & 128) | 32;ui_sound := 131;
+      ui_valid := 0;ui_hover := 255;
+      if (ui_selected == 255) { ui_flash := 32; }
+      asm {
+         lda.z ui_last_to
+         cmp #255
+         beq.same @movement_done
+         jmp ui_leave_origin
+         @movement_done:
+      }
+   } else { if (ui_selected != 255) { ui_sound := 104; } }
 }
 
 // The destination accent belongs to the cursor parked at the last origin.
 // Clear the destination, then erase the origin and draw the cursor last.
 bank3 void ui_leave_origin(void) {
-    asm {
-        lda.z ui_last
-        eor.z ui_square
-        and #191
-        bne.same @leave_done
-        lda.z ui_last_to
-        sta.z ui_dirty
-        lda.z ui_square
-        sta.z ui_dirty_next
-        lda #255
-        sta.z ui_last_to
-        lda.z ui_reset
-        ora #4
-        sta.z ui_reset
-        @leave_done:
-    }
+   asm {
+      lda.z ui_last
+      eor.z ui_square
+      and #191
+      bne.same @leave_done
+      lda.z ui_last_to
+      sta.z ui_dirty
+      lda.z ui_square
+      sta.z ui_dirty_next
+      lda #255
+      sta.z ui_last_to
+      lda.z ui_reset
+      ora #4
+      sta.z ui_reset
+      @leave_done:
+   }
 }
 
 bank3 void ui_apply_move(void) {
-    // Erase the previous destination accent before replacing it; retain Fire.
-    asm {
-        lda.z ui_last_to
-        cmp #255
-        beq.same @commit_ready
-        cmp.z ui_selected
-        beq.same @commit_ready
-        cmp.z ui_cursor
-        beq.same @commit_ready
-        sta.z ui_dirty
-        lda #255
-        sta.z ui_last_to
-        rts
-        @commit_ready:
-    }
-    ui_rules_commit();
-    asm {
-        lda.z ui_game
-        and #4
-        beq @human_commit
-        jsr ai_reversal_remember
-        @human_commit:
-    }
-    ui_square := ui_selected;ui_read();
-    ui_last := ui_selected;if (ui_piece & 8) { ui_last |= 64; }
-    ui_last_to := ui_cursor;
-    if (ui_promotion && (ui_piece & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) { ui_piece := (ui_piece & 8) | ui_promotion; }
-    ui_square := ui_cursor;ui_write();
-    ui_square := ui_selected;ui_piece := 0;ui_write();
-    ui_dirty_next := ui_cursor;ui_cursor := ui_selected;
-    ui_dirty := ui_cursor;ui_selected := 255;
-    asm {
-        lda.z ui_check
-        cmp #64
-        bcc.same @was_checked
-        lda #64
-        @was_checked:
-        ora #128
-        sta.z ui_check
-    }
-    if (!(ui_game & 4)) { ui_flash := 32; }
-    ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
-    asm {
-        lda.z ui_game
-        bmi.same @manual_move
-        lda.z ui_reset
-        and #2
-        bne.same @manual_move
-        lda.z ui_game
-        and #4
-        bne @pause_ready
-        lda #15
-        sta.z ui_pause
-        @pause_ready:
-        lda.z ui_reset
-        and #223
-        sta.z ui_reset
-        lda.z ui_game
-        eor #1
-        and #223
-        sta.z ui_game
-        and #8
-        beq.same @manual_move
-        lda.z ui_game
-        eor #24
-        sta.z ui_game
-        @manual_move:
-    }
+   // Erase the previous destination accent before replacing it; retain Fire.
+   asm {
+      lda.z ui_last_to
+      cmp #255
+      beq.same @commit_ready
+      cmp.z ui_selected
+      beq.same @commit_ready
+      cmp.z ui_cursor
+      beq.same @commit_ready
+      sta.z ui_dirty
+      lda #255
+      sta.z ui_last_to
+      rts
+      @commit_ready:
+   }
+   ui_rules_commit();
+   asm {
+      lda.z ui_game
+      and #4
+      beq @human_commit
+      jsr ai_reversal_remember
+      @human_commit:
+   }
+   ui_square := ui_selected;ui_read();
+   ui_last := ui_selected;if (ui_piece & 8) { ui_last |= 64; }
+   ui_last_to := ui_cursor;
+   if (ui_promotion && (ui_piece & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) { ui_piece := (ui_piece & 8) | ui_promotion; }
+   ui_square := ui_cursor;ui_write();
+   ui_square := ui_selected;ui_piece := 0;ui_write();
+   ui_dirty_next := ui_cursor;ui_cursor := ui_selected;
+   ui_dirty := ui_cursor;ui_selected := 255;
+   asm {
+      lda.z ui_check
+      cmp #64
+      bcc.same @was_checked
+      lda #64
+      @was_checked:
+      ora #128
+      sta.z ui_check
+   }
+   if (!(ui_game & 4)) { ui_flash := 32; }
+   ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
+   asm {
+      lda.z ui_game
+      bmi.same @manual_move
+      lda.z ui_reset
+      and #2
+      bne.same @manual_move
+      lda.z ui_game
+      and #4
+      bne @pause_ready
+      ; Half a second at NTSC rate, counted only after the move redraws drain.
+      lda #30
+      sta.z ui_pause
+      @pause_ready:
+      lda.z ui_reset
+      and #223
+      sta.z ui_reset
+      lda.z ui_game
+      eor #1
+      and #223
+      sta.z ui_game
+      and #8
+      beq.same @manual_move
+      lda.z ui_game
+      eor #24
+      sta.z ui_game
+      @manual_move:
+   }
 }
 // CC0-1.0. Flip only live glyphs and piece colors, never kernel templates,
 // playfield masks, positioning, bank links, or return addresses.
 inline void ui_flip_blank(uint8_t ticks) {
-    asm sta WSYNC;TIM64T := ticks;ui_flip_work();
-    asm {
-        @flip_wait:
-        lda TIMINT
-        bmi.same @flip_wait_done
-        lda INTIM
-        bne.same @flip_wait
-        @flip_wait_done:
-    }
+   asm sta WSYNC;TIM64T := ticks;ui_flip_work();
+   asm {
+      @flip_wait:
+      lda TIMINT
+      bmi.same @flip_wait_done
+      lda INTIM
+      bne.same @flip_wait
+      @flip_wait_done:
+   }
 }

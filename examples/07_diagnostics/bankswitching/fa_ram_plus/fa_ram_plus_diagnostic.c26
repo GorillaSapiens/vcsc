@@ -102,9 +102,9 @@ bank0 void simulator_done(void) {
 
 bank0 uint16_t bank0_probe(void) {
    if (current_destination != 0 ||
-       (current_source != 0 && current_source != 1 && current_source != 2) ||
-       fa_data != 0xA5 || fa_bss[0] != 0x11 ||
-       fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
+      (current_source != 0 && current_source != 1 && current_source != 2) ||
+      fa_data != 0xA5 || fa_bss[0] != 0x11 ||
+      fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
       failure := 0x30;
    }
    ram_count := ram_count + 1;
@@ -113,9 +113,9 @@ bank0 uint16_t bank0_probe(void) {
 
 bank1 uint16_t bank1_probe(void) {
    if (current_destination != 1 ||
-       (current_source != 0 && current_source != 1 && current_source != 2) ||
-       fa_data != 0xA5 || fa_bss[0] != 0x11 ||
-       fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
+      (current_source != 0 && current_source != 1 && current_source != 2) ||
+      fa_data != 0xA5 || fa_bss[0] != 0x11 ||
+      fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
       failure := 0x31;
    }
    ram_count := ram_count + 1;
@@ -124,9 +124,9 @@ bank1 uint16_t bank1_probe(void) {
 
 bank2 uint16_t bank2_probe(void) {
    if (current_destination != 2 ||
-       (current_source != 0 && current_source != 1 && current_source != 2) ||
-       fa_data != 0xA5 || fa_bss[0] != 0x11 ||
-       fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
+      (current_source != 0 && current_source != 1 && current_source != 2) ||
+      fa_data != 0xA5 || fa_bss[0] != 0x11 ||
+      fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
       failure := 0x32;
    }
    ram_count := ram_count + 1;
@@ -212,7 +212,7 @@ bank0 void main(void) {
    bank2_source();
 
    if (trace != 511`uint16_t || ram_count != 9 || fa_data != 0xA5 ||
-       fa_bss[0] != 0x11 || fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
+      fa_bss[0] != 0x11 || fa_bss[127] != 0x22 || fa_bss[254] != 0x33) {
       failure := 0x03;
    }
 

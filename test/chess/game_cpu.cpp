@@ -30,10 +30,10 @@ int main(int argc,char**argv){
              if(cpu.GetPC()==sy.at("ui_mobility_swap"))++mobility_exchanges;
              if(m.bank==0&&!m.ram_on&&cpu.GetPC()==sy.at("ui_status_scan"))++status_scans;
               if(watch_reset&&m.bank==3&&!m.ram_on&&cpu.GetPC()==sy.at("ui_initialize")){watch_reset=false;reset_thinking=thinking_writes;reset_exchanges=mobility_exchanges;reset_scans=status_scans;}
-              if(m.bank==5&&!m.ram_on&&cpu.GetPC()==sy.at("ui_pause_tick")&&state("ui_pause")==15&&state("ui_dirty")==255&&state("ui_dirty_next")==255&&(state("ui_ep")==255||state("ui_ep")<64)){watching_pause=true;pause_ready_frame=m.frames;}
+               if(m.bank==5&&!m.ram_on&&cpu.GetPC()==sy.at("ui_pause_tick")&&state("ui_pause")==30&&state("ui_dirty")==255&&state("ui_dirty_next")==255&&(state("ui_ep")==255||state("ui_ep")<64)){watching_pause=true;pause_ready_frame=m.frames;}
               if(m.bank==4&&!m.ram_on&&cpu.GetPC()==sy.at("ui_search_begin")){
                   const unsigned side=state("ui_game")&1;root_previous[side]={m.ram[9][46+side*2],m.ram[9][47+side*2]};
-                  if(watching_pause){Machine::check(!state("ui_pause")&&m.frames>=pause_ready_frame+15,"human move remains visible for a quarter second before search entry");watching_pause=false;++pause_witnesses;}
+                   if(watching_pause){Machine::check(!state("ui_pause")&&m.frames>=pause_ready_frame+30,"human move remains visible for half a second before search entry");watching_pause=false;++pause_witnesses;}
               }
              m.writes.clear();auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
             for(auto w:m.writes){

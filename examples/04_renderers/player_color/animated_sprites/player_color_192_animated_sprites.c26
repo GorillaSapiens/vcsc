@@ -1499,9 +1499,9 @@ void install_frames(void) {
    // Four packed bytes expand to the renderer's eight per-row TIA colors.
    for (uint8_t color_row0 := 0; color_row0 < 8; color_row0 += 2) {
       game_player0_colors[color_row0] :=
-         pico8_tia_palette[game_player0_graphics[color_row0 >> 1] & 0x0f];
+      pico8_tia_palette[game_player0_graphics[color_row0 >> 1] & 0x0f];
       game_player0_colors[color_row0 + 1] :=
-         pico8_tia_palette[game_player0_graphics[color_row0 >> 1] >> 4];
+      pico8_tia_palette[game_player0_graphics[color_row0 >> 1] >> 4];
    }
 
    // Install the selected eight-byte bitmap frame.
@@ -1541,9 +1541,9 @@ void install_frames(void) {
 
    for (uint8_t color_row1 := 0; color_row1 < 8; color_row1 += 2) {
       game_player1_colors[color_row1] :=
-         pico8_tia_palette[game_player1_graphics[color_row1 >> 1] & 0x0f];
+      pico8_tia_palette[game_player1_graphics[color_row1 >> 1] & 0x0f];
       game_player1_colors[color_row1 + 1] :=
-         pico8_tia_palette[game_player1_graphics[color_row1 >> 1] >> 4];
+      pico8_tia_palette[game_player1_graphics[color_row1 >> 1] >> 4];
    }
 
    if (sprite1 < 8) {

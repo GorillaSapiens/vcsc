@@ -5,278 +5,279 @@
 // selection/cursor; ui_repeat parks the old cursor during search, then holds
 // the chosen source square until the computer's redraws have drained.
 bank0 void ui_computer(void) {
-    asm {
-        lda.z ui_pause
-        beq @pause_done
-    }
-    ui_pause_tick();asm {
-        lda.z value
-        bne.same @computer_return
-        @pause_done:
-        lda.z ui_notice
-        bne.same @computer_return
-        lda.z ui_reset
-        and #2
-        bne.same @computer_return
-        lda.z ui_game
-        and #130
-        bne.same @computer_return
-        ; Idle status/mobility gets the short handoff. Extra-square redraws and
-        ; an atomic computer commit must drain before this context may borrow RAM.
-        lda.z ui_game
-        and #24
-        bne.same @computer_work
-        lda.z ui_ep
-        cmp #64
-        bcc.same @idle_status
-        cmp #255
-        bne.same @computer_work
-        @idle_status:
-        bit.z ui_check
-        bmi.same @human_or_status
-        lda.z ui_game
-        and #1
-        cmp.z flipped
-        bne.same @computer_work
-        @human_or_status:
-        jmp ui_mobility
-        @computer_return:
-        rts
-        @computer_work:
-        ; Drain special-move squares for *either* side before starting the next
-        ; turn. Human input is already disabled after a human commit, so ui_tick
-        ; cannot be responsible for these queued rook/en-passant redraws.
-        lda.z ui_dirty
-        cmp #255
-        bne.same @no_extra_square
-        lda.z ui_ep
-        cmp #64
-        bcc.same @no_extra_square
-        cmp #255
-        beq.same @no_extra_square
-    }
-    {
-        ui_dirty := ui_ep & 63;
-        if (ui_ep & 128) { ui_ep := 255; }
-        else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
-        return;
-    }
-    asm @no_extra_square:;
-    if (ui_game & 16) {
-        if (ui_dirty != 255) { return; }
-        ui_dirty := ui_cursor;ui_cursor := ui_repeat;ui_dirty_next := ui_cursor;
-        ui_game := (ui_game & 3) | 4;ui_selected := 255;ui_valid := 0;ui_hover := 255;
-        ui_pending := 0;ui_fire := 1;return;
-    }
-    asm {
-        lda.z ui_game
-        and #8
-        beq @not_committing
-        rts
-        @not_committing:
-    }
-    if (ui_game & 64) {
-        // The physical turn-entry probe already classified king safety.
-        ui_terminal_state();ui_terminal_ready();return;
-    }
-    if (!(ui_game & 4)) {
-        asm {
-            lda.z ui_dirty
-            and.z ui_selected
-            cmp #255
-            bne @entry_return
-            lda.z ui_ep
-            cmp #64
-            bcc @entry_ready
-            cmp #255
-            beq @entry_ready
-            @entry_return:
-            rts
-            @entry_ready:
-        }
-        ui_repeat := ui_cursor;ui_game |= 4;ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_pending := 0;ui_flash := 0;
-        ui_search_begin();return;
-    }
+   asm {
+      lda.z ui_pause
+      beq @pause_done
+   }
+   ui_pause_tick();asm {
+      lda.z value
+      bne.same @computer_return
+      @pause_done:
+      lda.z ui_notice
+      bne.same @computer_return
+      lda.z ui_reset
+      and #2
+      bne.same @computer_return
+      lda.z ui_game
+      and #130
+      bne.same @computer_return
+      ; Idle status/mobility gets the short handoff. Extra-square redraws and
+      ; an atomic computer commit must drain before this context may borrow RAM.
+      lda.z ui_game
+      and #24
+      bne.same @computer_work
+      lda.z ui_ep
+      cmp #64
+      bcc.same @idle_status
+      cmp #255
+      bne.same @computer_work
+      @idle_status:
+      bit.z ui_check
+      bmi.same @human_or_status
+      lda.z ui_game
+      and #1
+      cmp.z flipped
+      bne.same @computer_work
+      @human_or_status:
+      jmp ui_mobility
+      @computer_return:
+      rts
+      @computer_work:
+      ; Drain special-move squares for *either* side before starting the next
+      ; turn. Human input is already disabled after a human commit, so ui_tick
+      ; cannot be responsible for these queued rook/en-passant redraws.
+      lda.z ui_dirty
+      cmp #255
+      bne.same @no_extra_square
+      lda.z ui_ep
+      cmp #64
+      bcc.same @no_extra_square
+      cmp #255
+      beq.same @no_extra_square
+   }
+   {
+      ui_dirty := ui_ep & 63;
+      if (ui_ep & 128) { ui_ep := 255; }
+      else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
+      return;
+   }
+   asm @no_extra_square:;
+   if (ui_game & 16) {
+      if (ui_dirty != 255) { return; }
+      ui_dirty := ui_cursor;ui_cursor := ui_repeat;ui_dirty_next := ui_cursor;
+      ui_game := (ui_game & 3) | 4;ui_selected := 255;ui_valid := 0;ui_hover := 255;
+      ui_pending := 0;ui_fire := 1;return;
+   }
+   asm {
+      lda.z ui_game
+      and #8
+      beq @not_committing
+      rts
+      @not_committing:
+   }
+   if (ui_game & 64) {
+      // The physical turn-entry probe already classified king safety.
+      ui_terminal_state();ui_terminal_ready();return;
+   }
+   if (!(ui_game & 4)) {
+      asm {
+         lda.z ui_dirty
+         and.z ui_selected
+         cmp #255
+         bne @entry_return
+         lda.z ui_ep
+         cmp #64
+         bcc @entry_ready
+         cmp #255
+         beq @entry_ready
+         @entry_return:
+         rts
+         @entry_ready:
+      }
+      ui_repeat := ui_cursor;ui_game |= 4;ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_pending := 0;ui_flash := 0;
+      ui_search_begin();return;
+   }
 }
 // ui_computer runs once per normal board frame. Keep the completed position
-// visible for fifteen whole frames after all ordinary/special redraws drain.
+// visible for thirty whole NTSC frames (about half a second) after all
+// ordinary/special redraws drain.
 // A nonzero value holds entry. Transfer the result through shared scratch:
 // a void bank bridge need not preserve the callee's A register or flags.
 bank5 void ui_pause_tick(void) {
-    asm {
-        lda.z ui_pause
-        beq @done
-        lda.z ui_dirty
-        and.z ui_dirty_next
-        cmp #255
-        bne @hold
-        ; Let the normal computer worker queue the remaining castle/EP square.
-        lda.z ui_ep
-        cmp #64
-        bcc @count
-        cmp #255
-        beq @count
-        lda #0
-        beq @done
-        @count:
-        dec.z ui_pause
-        @hold:
-        lda #1
-        @done:
-        sta.z value
-    }
+   asm {
+      lda.z ui_pause
+      beq @done
+      lda.z ui_dirty
+      and.z ui_dirty_next
+      cmp #255
+      bne @hold
+      ; Let the normal computer worker queue the remaining castle/EP square.
+      lda.z ui_ep
+      cmp #64
+      bcc @count
+      cmp #255
+      beq @count
+      lda #0
+      beq @done
+      @count:
+      dec.z ui_pause
+      @hold:
+      lda #1
+      @done:
+      sta.z value
+   }
 }
 // Human turn-entry probing owns a cartridge-RAM rules context, not the live
 // selection/cursor. Cache all sources before input; tail dispatch bounds stack.
 bank0 void ui_mobility(void) {
-    asm {
-        lda.z ui_game
-        and #36
-        cmp #32
-        beq.same @mobility_return
-        lda.z ui_ep
-        cmp #64
-        bcc.same @mobility_ready
-        cmp #255
-        beq.same @mobility_ready
-        @mobility_return:
-        rts
-        @mobility_ready:
-        bit.z ui_check
-        bpl.same @mobility_probe
-        jmp ui_status_scan
-        @mobility_probe:
-        ; Switch/difficulty interrupts share the search's parked-cursor handoff.
-        lda.z ui_game
-        and #4
-        bne @cache_parked
-        lda.z ui_cursor
-        sta.z ui_repeat
-        lda #0
-        sta.z ui_flash
-        @cache_parked:
-    }
-    ui_game |= 4;
-    ui_mobility_swap();
-    if (!(ui_reset & 32)) {
-        ui_reset |= 32;ui_cursor := 0;ui_selected := 0;ui_valid := 0;
-    }
-    ui_reset |= 192;
-    if (ui_game & 64) {
-        ui_terminal_state();
-        asm jmp @mobility_done;
-    }
-    while (1) {
-        if (INTIM < 32 || (INTIM & 128)) { asm jmp @mobility_done; }
-        // 255 parks an owned source for one frame. Its validator starts in
-        // the next slice, rather than sharing a budget with ownership setup.
-        if (ui_cursor == 255) { ui_cursor := 0; }
-        else { if (!ui_cursor && !ui_valid) {
+   asm {
+      lda.z ui_game
+      and #36
+      cmp #32
+      beq.same @mobility_return
+      lda.z ui_ep
+      cmp #64
+      bcc.same @mobility_ready
+      cmp #255
+      beq.same @mobility_ready
+      @mobility_return:
+      rts
+      @mobility_ready:
+      bit.z ui_check
+      bpl.same @mobility_probe
+      jmp ui_status_scan
+      @mobility_probe:
+      ; Switch/difficulty interrupts share the search's parked-cursor handoff.
+      lda.z ui_game
+      and #4
+      bne @cache_parked
+      lda.z ui_cursor
+      sta.z ui_repeat
+      lda #0
+      sta.z ui_flash
+      @cache_parked:
+   }
+   ui_game |= 4;
+   ui_mobility_swap();
+   if (!(ui_reset & 32)) {
+      ui_reset |= 32;ui_cursor := 0;ui_selected := 0;ui_valid := 0;
+   }
+   ui_reset |= 192;
+   if (ui_game & 64) {
+      ui_terminal_state();
+      asm jmp @mobility_done;
+   }
+   while (1) {
+      if (INTIM < 32 || (INTIM & 128)) { asm jmp @mobility_done; }
+      // 255 parks an owned source for one frame. Its validator starts in
+      // the next slice, rather than sharing a budget with ownership setup.
+      if (ui_cursor == 255) { ui_cursor := 0; }
+      else { if (!ui_cursor && !ui_valid) {
             asm {
-                lda.z ui_selected
-                lsr a
-                tax
-                lda board,x
-                bcc.same @source_low
-                lsr a
-                lsr a
-                lsr a
-                lsr a
-                @source_low:
-                tax
-                and #7
-                beq.same @skip_source
-                lda.z flipped
-                asl a
-                asl a
-                asl a
-                sta.z ui_piece
-                txa
-                eor.z ui_piece
-                and #8
-                bne.same @source_owned
-                @skip_source:
+               lda.z ui_selected
+               lsr a
+               tax
+               lda board,x
+               bcc.same @source_low
+               lsr a
+               lsr a
+               lsr a
+               lsr a
+               @source_low:
+               tax
+               and #7
+               beq.same @skip_source
+               lda.z flipped
+               asl a
+               asl a
+               asl a
+               sta.z ui_piece
+               txa
+               eor.z ui_piece
+               and #8
+               bne.same @source_owned
+               @skip_source:
             }ui_cursor := 63;ui_valid := 0x46;
             asm {
-                jmp @source_ready
-                @source_owned:
+               jmp @source_ready
+               @source_owned:
             }ui_cursor := 255;asm {
-                jmp @mobility_done
-                @source_ready:
+               jmp @mobility_done
+               @source_ready:
             }
-        } }
-        if (ui_valid < 64) { ui_rules_step(); }
-        if (ui_valid < 64) { asm jmp @mobility_done; }
-        asm {
-            lda.z ui_valid
-            cmp #198
-            bne @cache_advance
-            lda.z ui_game
-            ora #32
-            sta.z ui_game
-            lda #63
-            sta.z ui_cursor
-            @cache_advance:
-            inc.z ui_cursor
-            lda.z ui_cursor
-            cmp #64
-            bne @cache_target
-        }
-        ui_mobility_swap();
-        // The source-complete command returns A=0 after restoring ROM bank 0.
-        asm {
-            sta.z ui_cursor
-            inc.z ui_selected
-            @cache_target:
-            lda #0
-            sta.z ui_valid
-            lda.z ui_selected
-            cmp #64
-            bne @cache_continue
-        }
-        if (!(ui_game & 32)) { ui_no_moves(); }
-        // The parked-cursor alias becomes the input repeat clock again here.
-        ui_game &= 251;ui_repeat := 0;asm {
-            jmp @mobility_done
-            @cache_continue:
-        }
-    }
-    asm @mobility_done:;ui_mobility_swap();ui_reset &= 63;
-    if (ui_game & 2) { ui_terminal_ready(); }
+         } }
+      if (ui_valid < 64) { ui_rules_step(); }
+      if (ui_valid < 64) { asm jmp @mobility_done; }
+      asm {
+         lda.z ui_valid
+         cmp #198
+         bne @cache_advance
+         lda.z ui_game
+         ora #32
+         sta.z ui_game
+         lda #63
+         sta.z ui_cursor
+         @cache_advance:
+         inc.z ui_cursor
+         lda.z ui_cursor
+         cmp #64
+         bne @cache_target
+      }
+      ui_mobility_swap();
+      // The source-complete command returns A=0 after restoring ROM bank 0.
+      asm {
+         sta.z ui_cursor
+         inc.z ui_selected
+         @cache_target:
+         lda #0
+         sta.z ui_valid
+         lda.z ui_selected
+         cmp #64
+         bne @cache_continue
+      }
+      if (!(ui_game & 32)) { ui_no_moves(); }
+      // The parked-cursor alias becomes the input repeat clock again here.
+      ui_game &= 251;ui_repeat := 0;asm {
+         jmp @mobility_done
+         @cache_continue:
+      }
+   }
+   asm @mobility_done:;ui_mobility_swap();ui_reset &= 63;
+   if (ui_game & 2) { ui_terminal_ready(); }
 }
 bank0 void ui_terminal_state(void) {
-    asm {
-        lda.z ui_game
-        and #1
-        ora #2
-        ldx.z ui_valid
-        cpx #70
-        bne.same @terminal_kind
-        ora #64
-        @terminal_kind:
-        sta.z ui_game
-        lda.z ui_pixels + 5
-        sta.z ui_glyph
-    }
+   asm {
+      lda.z ui_game
+      and #1
+      ora #2
+      ldx.z ui_valid
+      cpx #70
+      bne.same @terminal_kind
+      ora #64
+      @terminal_kind:
+      sta.z ui_game
+      lda.z ui_pixels + 5
+      sta.z ui_glyph
+   }
 }
 inline void ui_no_moves(void) {
-    asm {
-        lda.z ui_repeat
-        sta.z ui_cursor
-        lda #255
-        sta.z ui_selected
-        lda.z ui_game
-        ora #64
-        sta.z ui_game
-        lda.z ui_check
-        and #63
-        sta.z ui_pixels + 5
-        lda #198
-        ldx.z ui_check
-        cpx #64
-        bcs.same @no_move_result
-        lda #70
-        @no_move_result:
-        sta.z ui_valid
-    }
+   asm {
+      lda.z ui_repeat
+      sta.z ui_cursor
+      lda #255
+      sta.z ui_selected
+      lda.z ui_game
+      ora #64
+      sta.z ui_game
+      lda.z ui_check
+      and #63
+      sta.z ui_pixels + 5
+      lda #198
+      ldx.z ui_check
+      cpx #64
+      bcs.same @no_move_result
+      lda #70
+      @no_move_result:
+      sta.z ui_valid
+   }
 }

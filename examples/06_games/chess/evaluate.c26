@@ -5,263 +5,263 @@ bank5 const uint8_t ai_worth_lo[8] := {0,100,244,44,54,132,0,0};
 bank5 const uint8_t ai_worth_hi[8] := {0,0,1,1,1,3,0,0};
 bank5 const uint8_t ai_position_shift[8] := {0,1,0,3,2,0,0,0};
 bank5 const uint8_t ai_center[32] := {
-    0,0,0,0,0,0,0,0,
-    0,1,1,1,1,1,1,0,
-    0,1,2,2,2,2,1,0,
-    0,1,2,3,3,2,1,0
+   0,0,0,0,0,0,0,0,
+   0,1,1,1,1,1,1,0,
+   0,1,2,2,2,2,1,0,
+   0,1,2,3,3,2,1,0
 };
 // ui_colors[0..1] is an unsigned contribution; ui_piece supplies its owner.
 // Sign follows the node's side to move. No machine stack recursion is used.
 bank5 void ai_add(void) {
-    asm {
-        lda.z ui_game
-        eor.z ai_ply
-        and #1
-        asl a
-        asl a
-        asl a
-        eor.z ui_piece
-        and #8
-        beq @subtract
-        clc
-        lda.z offset
-        adc.z ui_colors
-        sta.z offset
-        lda.z offset + 1
-        adc.z ui_colors + 1
-        sta.z offset + 1
-        rts
-        @subtract:
-        sec
-        lda.z offset
-        sbc.z ui_colors
-        sta.z offset
-        lda.z offset + 1
-        sbc.z ui_colors + 1
-        sta.z offset + 1
-    }
+   asm {
+      lda.z ui_game
+      eor.z ai_ply
+      and #1
+      asl a
+      asl a
+      asl a
+      eor.z ui_piece
+      and #8
+      beq @subtract
+      clc
+      lda.z offset
+      adc.z ui_colors
+      sta.z offset
+      lda.z offset + 1
+      adc.z ui_colors + 1
+      sta.z offset + 1
+      rts
+      @subtract:
+      sec
+      lda.z offset
+      sbc.z ui_colors
+      sta.z offset
+      lda.z offset + 1
+      sbc.z ui_colors + 1
+      sta.z offset + 1
+   }
 }
 bank5 void ai_evaluate(void) {
-    while (1) {
-        // Compact equivalent of INTIM < 28 || (INTIM & 128), leaving space for
-        // the generated opening cache loader without changing search work.
-        asm {
-            lda INTIM
-            cmp #28
-            bcc @evaluate_return
-            and #128
-            beq @evaluate_ready
-            @evaluate_return:
-            rts
-            @evaluate_ready:
-        }
-        if (ui_pixels[1] != 64) {
-                ui_square := ui_pixels[1];ai_get();
-                asm {
-                    lda.z ui_piece
-                    and #7
-                    beq @empty
-                    tax
-                    lda ai_worth_lo,x
-                    sta.z ui_colors
-                    lda ai_worth_hi,x
-                    sta.z ui_colors + 1
-                    lda.z ui_piece
-                    and #7
-                    beq @no_center
-                    cmp #6
-                    beq @no_center
-                    cmp #2
-                    beq @no_center
-                    cmp #5
-                    beq @no_center
-                    tax
-                    lda ai_position_shift,x
-                    tax
-                    lda.z ui_square
-                    cmp #32
-                    bcc @center_row
-                    eor #56
-                    @center_row:
-                    tay
-                    lda ai_center,y
-                    cpx #0
-                    beq @position_ready
-                    @position_shift:
-                    asl a
-                    dex
-                    bne @position_shift
-                    @position_ready:
-                    clc
-                    adc.z ui_colors
-                    sta.z ui_colors
-                    lda.z ui_piece
-                    and #7
-                    cmp #1
-                    bne @no_center
-                    ; Pawn progress is mirrored by owner, independent of viewpoint.
-                    lda.z ui_piece
-                    and #8
-                    beq @black_pawn
-                    lda.z ui_square
-                    eor #56
-                    jmp @pawn_progress
-                    @black_pawn:
-                    lda.z ui_square
-                    @pawn_progress:
-                    and #56
-                    lsr a
-                    lsr a
-                    clc
-                    adc.z ui_colors
-                    sta.z ui_colors
-                    @no_center:
-                    ; Development is a position feature, not a per-move reward:
-                    ; shuffling an already developed piece cannot earn it again.
-                    ; Normalize Black's/White's home ranks to the same coordinates.
-                    lda.z ui_square
-                    sta.z value
-                    lda.z ui_piece
-                    and #8
-                    beq @home_normalized
-                    lda.z value
-                    eor #56
-                    sta.z value
-                    @home_normalized:
-                    lda.z ui_piece
-                    and #7
-                    cmp #3
-                    beq @knight_development
-                    cmp #4
-                    beq @bishop_development
-                    cmp #6
-                    bne @development_done
-                    ; Castled king squares, not simply leaving the king's home.
-                    lda.z value
-                    cmp #2
-                    beq @developed
-                    cmp #6
-                    beq @developed
-                    bne @development_done
-                    @knight_development:
-                    lda #1
-                    bne @minor_home
-                    @bishop_development:
-                    lda #2
-                    @minor_home:
-                    eor.z value
-                    beq @development_done
-                    cmp #7
-                    beq @development_done
-                    @developed:
-                    lda #24
-                    clc
-                    adc.z ui_colors
-                    sta.z ui_colors
-                    ; All per-piece low-byte contributions remain below 256, so
-                    ; material, placement and development need one signed add.
-                    @development_done:
-                }ai_add();asm @empty:;
-                ui_pixels[1]++;asm jmp @next_unit;
-        }
-            if (ui_hover & 2) {
-                asm {
-                    sec
-                    lda.z offset
-                    sbc #20
-                    sta.z offset
-                    lda.z offset + 1
-                    sbc #0
-                    sta.z offset + 1
-                }
-            }
-            // Search capture and recapture even on the first rated pass:
-            // stopping after QxN alone misvalues a pawn-defended knight.
-            // Two exchange plies remain within the absolute six-ply cap.
-            ai_phase := 5;
-            asm {
-                lda.z ai_ply
-                cmp #6
-                bcs @evaluated
-                lda.z ai_depth
-                clc
-                adc #2
-                cmp.z ai_ply
-                bcc @evaluated
-                beq @evaluated
-                @extend:
-            }ai_phase := 11;asm @evaluated:;return;
-        asm @next_unit:;
-    }
+   while (1) {
+      // Compact equivalent of INTIM < 28 || (INTIM & 128), leaving space for
+      // the generated opening cache loader without changing search work.
+      asm {
+         lda INTIM
+         cmp #28
+         bcc @evaluate_return
+         and #128
+         beq @evaluate_ready
+         @evaluate_return:
+         rts
+         @evaluate_ready:
+      }
+      if (ui_pixels[1] != 64) {
+         ui_square := ui_pixels[1];ai_get();
+         asm {
+            lda.z ui_piece
+            and #7
+            beq @empty
+            tax
+            lda ai_worth_lo,x
+            sta.z ui_colors
+            lda ai_worth_hi,x
+            sta.z ui_colors + 1
+            lda.z ui_piece
+            and #7
+            beq @no_center
+            cmp #6
+            beq @no_center
+            cmp #2
+            beq @no_center
+            cmp #5
+            beq @no_center
+            tax
+            lda ai_position_shift,x
+            tax
+            lda.z ui_square
+            cmp #32
+            bcc @center_row
+            eor #56
+            @center_row:
+            tay
+            lda ai_center,y
+            cpx #0
+            beq @position_ready
+            @position_shift:
+            asl a
+            dex
+            bne @position_shift
+            @position_ready:
+            clc
+            adc.z ui_colors
+            sta.z ui_colors
+            lda.z ui_piece
+            and #7
+            cmp #1
+            bne @no_center
+            ; Pawn progress is mirrored by owner, independent of viewpoint.
+            lda.z ui_piece
+            and #8
+            beq @black_pawn
+            lda.z ui_square
+            eor #56
+            jmp @pawn_progress
+            @black_pawn:
+            lda.z ui_square
+            @pawn_progress:
+            and #56
+            lsr a
+            lsr a
+            clc
+            adc.z ui_colors
+            sta.z ui_colors
+            @no_center:
+            ; Development is a position feature, not a per-move reward:
+            ; shuffling an already developed piece cannot earn it again.
+            ; Normalize Black's/White's home ranks to the same coordinates.
+            lda.z ui_square
+            sta.z value
+            lda.z ui_piece
+            and #8
+            beq @home_normalized
+            lda.z value
+            eor #56
+            sta.z value
+            @home_normalized:
+            lda.z ui_piece
+            and #7
+            cmp #3
+            beq @knight_development
+            cmp #4
+            beq @bishop_development
+            cmp #6
+            bne @development_done
+            ; Castled king squares, not simply leaving the king's home.
+            lda.z value
+            cmp #2
+            beq @developed
+            cmp #6
+            beq @developed
+            bne @development_done
+            @knight_development:
+            lda #1
+            bne @minor_home
+            @bishop_development:
+            lda #2
+            @minor_home:
+            eor.z value
+            beq @development_done
+            cmp #7
+            beq @development_done
+            @developed:
+            lda #24
+            clc
+            adc.z ui_colors
+            sta.z ui_colors
+            ; All per-piece low-byte contributions remain below 256, so
+            ; material, placement and development need one signed add.
+            @development_done:
+         }ai_add();asm @empty:;
+         ui_pixels[1]++;asm jmp @next_unit;
+      }
+      if (ui_hover & 2) {
+         asm {
+            sec
+            lda.z offset
+            sbc #20
+            sta.z offset
+            lda.z offset + 1
+            sbc #0
+            sta.z offset + 1
+         }
+      }
+      // Search capture and recapture even on the first rated pass:
+      // stopping after QxN alone misvalues a pawn-defended knight.
+      // Two exchange plies remain within the absolute six-ply cap.
+      ai_phase := 5;
+      asm {
+         lda.z ai_ply
+         cmp #6
+         bcs @evaluated
+         lda.z ai_depth
+         clc
+         adc #2
+         cmp.z ai_ply
+         bcc @evaluated
+         beq @evaluated
+         @extend:
+      }ai_phase := 11;asm @evaluated:;return;
+      asm @next_unit:;
+   }
 }
 bank5 void ai_leaf(void) {
-    if (ai_phase == 12) {
-        if (ui_hover & 8) {
-            // Original validated operands distinguish EP and quiet promotion.
-            asm {
-                lda.z ui_hover
-                and #2
-                bne @search_child
-                lda.z ui_pixels + 1
-                bne @search_child
-                lda.z ui_colors + 5
-                cmp #1
-                beq @search_child
-                lda.z ui_pixels
-                and #7
-                cmp #1
-                bne @quiet_skip
-                lda.z ui_cursor
-                cmp #8
-                bcc @search_child
-                cmp #56
-                bcs @search_child
-                @quiet_skip:
-            }ai_next();ai_phase := 0;return;
-        } else {
-            if (ai_ply >= ai_depth) { ai_score := 0;ui_pixels[0] := 0;ui_pixels[1] := 0;ai_phase := 4;return; }
-        }
-        asm @search_child:;ai_phase := 1;return;
-    }
-    // A checked king cannot stand pat: search every legal evasion instead.
-    asm {
-        lda.z ui_hover
-        and #2
-        bne @checked
-        ; Stand-pat beta cutoff, using signed high-byte comparisons.
-        lda.z offset + 1
-        eor #128
-        sta.z value
-        lda.z write_port + 1
-        eor #128
-        cmp.z value
-        bcc @cut
-        bne @alpha
-        lda.z offset
-        cmp.z write_port
-        bcs @cut
-        @alpha:
-        lda.z operand + 1
-        eor #128
-        cmp.z value
-        bcc @raise
-        bne @scan
-        lda.z operand
-        cmp.z offset
-        bcs @scan
-        @raise:
-        lda.z offset
-        sta.z operand
-        lda.z offset + 1
-        sta.z operand + 1
-        jmp @scan
-        @checked:
-        lda #207
-        sta.z offset
-        lda #138
-        sta.z offset + 1
-        @scan:
-    }ui_hover := (ui_hover & 19) | 8;
-    ai_first_source();ui_cursor := 0;ui_valid := 0;ai_phase := 0;return;
-    asm @cut:;ai_phase := 5;
+   if (ai_phase == 12) {
+      if (ui_hover & 8) {
+         // Original validated operands distinguish EP and quiet promotion.
+         asm {
+            lda.z ui_hover
+            and #2
+            bne @search_child
+            lda.z ui_pixels + 1
+            bne @search_child
+            lda.z ui_colors + 5
+            cmp #1
+            beq @search_child
+            lda.z ui_pixels
+            and #7
+            cmp #1
+            bne @quiet_skip
+            lda.z ui_cursor
+            cmp #8
+            bcc @search_child
+            cmp #56
+            bcs @search_child
+            @quiet_skip:
+         }ai_next();ai_phase := 0;return;
+      } else {
+         if (ai_ply >= ai_depth) { ai_score := 0;ui_pixels[0] := 0;ui_pixels[1] := 0;ai_phase := 4;return; }
+      }
+      asm @search_child:;ai_phase := 1;return;
+   }
+   // A checked king cannot stand pat: search every legal evasion instead.
+   asm {
+      lda.z ui_hover
+      and #2
+      bne @checked
+      ; Stand-pat beta cutoff, using signed high-byte comparisons.
+      lda.z offset + 1
+      eor #128
+      sta.z value
+      lda.z write_port + 1
+      eor #128
+      cmp.z value
+      bcc @cut
+      bne @alpha
+      lda.z offset
+      cmp.z write_port
+      bcs @cut
+      @alpha:
+      lda.z operand + 1
+      eor #128
+      cmp.z value
+      bcc @raise
+      bne @scan
+      lda.z operand
+      cmp.z offset
+      bcs @scan
+      @raise:
+      lda.z offset
+      sta.z operand
+      lda.z offset + 1
+      sta.z operand + 1
+      jmp @scan
+      @checked:
+      lda #207
+      sta.z offset
+      lda #138
+      sta.z offset + 1
+      @scan:
+   }ui_hover := (ui_hover & 19) | 8;
+   ai_first_source();ui_cursor := 0;ui_valid := 0;ai_phase := 0;return;
+   asm @cut:;ai_phase := 5;
 }

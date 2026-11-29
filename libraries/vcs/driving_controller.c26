@@ -100,18 +100,18 @@ require inline void TEMPLATE_begin_frame(void) {
 require void TEMPLATE_sample(void) {
 #if TEMPLATE_port == 0
    asm {
-       lda SWCHA
-       lsr
-       lsr
-       lsr
-       lsr
+      lda SWCHA
+      lsr
+      lsr
+      lsr
+      lsr
    }
 #elif TEMPLATE_port == 1
    asm lda SWCHA;
 #endif
    asm {
-       and #$03
-       sta.z TEMPLATE_next_phase
+      and #$03
+      sta.z TEMPLATE_next_phase
    }
 
 #if TEMPLATE_port == 0
@@ -120,73 +120,73 @@ require void TEMPLATE_sample(void) {
    asm lda INPT5;
 #endif
    asm {
-       bmi @TEMPLATE_button_released
-       lda #1
-       bne @TEMPLATE_button_store
-       @TEMPLATE_button_released:
-       lda #0
-       @TEMPLATE_button_store:
-       sta.z TEMPLATE_button
+      bmi @TEMPLATE_button_released
+      lda #1
+      bne @TEMPLATE_button_store
+      @TEMPLATE_button_released:
+      lda #0
+      @TEMPLATE_button_store:
+      sta.z TEMPLATE_button
 
-       lda.z TEMPLATE_phase
-       asl
-       asl
-       ora.z TEMPLATE_next_phase
-       tax
-       lda TEMPLATE_transition_table,x
-       beq @TEMPLATE_no_step
-       cmp #1
-       beq @TEMPLATE_clockwise
-       cmp #2
-       beq @TEMPLATE_counterclockwise
-       ; Opposite states mean exactly one Gray state was missed. Preserve the
-       ; last known direction if there is one; otherwise refuse to guess.
-       lda.z TEMPLATE_direction
-       cmp #1
-       beq @TEMPLATE_skip_clockwise
-       cmp #2
-       beq @TEMPLATE_skip_counterclockwise
-       jmp @TEMPLATE_no_step
+      lda.z TEMPLATE_phase
+      asl
+      asl
+      ora.z TEMPLATE_next_phase
+      tax
+      lda TEMPLATE_transition_table,x
+      beq @TEMPLATE_no_step
+      cmp #1
+      beq @TEMPLATE_clockwise
+      cmp #2
+      beq @TEMPLATE_counterclockwise
+      ; Opposite states mean exactly one Gray state was missed. Preserve the
+      ; last known direction if there is one; otherwise refuse to guess.
+      lda.z TEMPLATE_direction
+      cmp #1
+      beq @TEMPLATE_skip_clockwise
+      cmp #2
+      beq @TEMPLATE_skip_counterclockwise
+      jmp @TEMPLATE_no_step
 
-       @TEMPLATE_clockwise:
-       lda #1
-       sta.z TEMPLATE_step
-       inc.z TEMPLATE_delta
-       sta.z TEMPLATE_direction
-       jmp @TEMPLATE_update_phase
+      @TEMPLATE_clockwise:
+      lda #1
+      sta.z TEMPLATE_step
+      inc.z TEMPLATE_delta
+      sta.z TEMPLATE_direction
+      jmp @TEMPLATE_update_phase
 
-       @TEMPLATE_counterclockwise:
-       lda #$ff
-       sta.z TEMPLATE_step
-       dec.z TEMPLATE_delta
-       lda #2
-       sta.z TEMPLATE_direction
-       jmp @TEMPLATE_update_phase
+      @TEMPLATE_counterclockwise:
+      lda #$ff
+      sta.z TEMPLATE_step
+      dec.z TEMPLATE_delta
+      lda #2
+      sta.z TEMPLATE_direction
+      jmp @TEMPLATE_update_phase
 
-       @TEMPLATE_skip_clockwise:
-       lda #2
-       sta.z TEMPLATE_step
-       clc
-       lda.z TEMPLATE_delta
-       adc #2
-       sta.z TEMPLATE_delta
-       jmp @TEMPLATE_update_phase
+      @TEMPLATE_skip_clockwise:
+      lda #2
+      sta.z TEMPLATE_step
+      clc
+      lda.z TEMPLATE_delta
+      adc #2
+      sta.z TEMPLATE_delta
+      jmp @TEMPLATE_update_phase
 
-       @TEMPLATE_skip_counterclockwise:
-       lda #$fe
-       sta.z TEMPLATE_step
-       sec
-       lda.z TEMPLATE_delta
-       sbc #2
-       sta.z TEMPLATE_delta
-       jmp @TEMPLATE_update_phase
+      @TEMPLATE_skip_counterclockwise:
+      lda #$fe
+      sta.z TEMPLATE_step
+      sec
+      lda.z TEMPLATE_delta
+      sbc #2
+      sta.z TEMPLATE_delta
+      jmp @TEMPLATE_update_phase
 
-       @TEMPLATE_no_step:
-       lda #0
-       sta.z TEMPLATE_step
+      @TEMPLATE_no_step:
+      lda #0
+      sta.z TEMPLATE_step
 
-       @TEMPLATE_update_phase:
-       lda.z TEMPLATE_next_phase
-       sta.z TEMPLATE_phase
+      @TEMPLATE_update_phase:
+      lda.z TEMPLATE_next_phase
+      sta.z TEMPLATE_phase
    }
 }

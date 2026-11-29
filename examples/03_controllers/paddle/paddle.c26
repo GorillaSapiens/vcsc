@@ -129,82 +129,82 @@ inline void paddle_position_objects(void) {
    HMCLR := $A;
 
    asm {
-       sta WSYNC
-       ldx #0
-       bit.z CXM0P
-       lda #26
-       sec
-       @p0_divide:
-       sbc #15
-       bcs.same @p0_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #0
+      bit.z CXM0P
+      lda #26
+      sec
+      @p0_divide:
+      sbc #15
+      bcs.same @p0_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       ldx #2
-       bit.z CXM0P
-       lda #67
-       sec
-       @m0_divide:
-       sbc #15
-       bcs.same @m0_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #2
+      bit.z CXM0P
+      lda #67
+      sec
+      @m0_divide:
+      sbc #15
+      bcs.same @m0_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       ldx #3
-       bit.z CXM0P
-       lda #107
-       sec
-       @m1_divide:
-       sbc #15
-       bcs.same @m1_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #3
+      bit.z CXM0P
+      lda #107
+      sec
+      @m1_divide:
+      sbc #15
+      bcs.same @m1_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       ldx #1
-       bit.z CXM0P
-       lda #146
-       sec
-       @p1_divide:
-       sbc #15
-       bcs.same @p1_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #1
+      bit.z CXM0P
+      lda #146
+      sec
+      @p1_divide:
+      sbc #15
+      bcs.same @p1_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       sta HMOVE
-       sta WSYNC
-       sta HMCLR
+      sta WSYNC
+      sta HMOVE
+      sta WSYNC
+      sta HMCLR
    }
 }
 
@@ -214,77 +214,77 @@ inline void paddle_position_objects(void) {
 // TIA object writes and keeping the RC probe at a repeatable phase.
 inline void paddle_prepare_0(void) {
    asm {
-       cpx.z paddle0_prepare_start
-       bne.same @check_end
-       lda.z paddle0_pattern_even
-       sta.z paddle0_current_even
-       lda.z paddle0_pattern_odd
-       sta.z paddle0_current_odd
-       jmp @done
-       @check_end:
-       cpx.z paddle0_prepare_end
-       bne.same @done
-       lda #0
-       sta.z paddle0_current_even
-       sta.z paddle0_current_odd
-       @done:
+      cpx.z paddle0_prepare_start
+      bne.same @check_end
+      lda.z paddle0_pattern_even
+      sta.z paddle0_current_even
+      lda.z paddle0_pattern_odd
+      sta.z paddle0_current_odd
+      jmp @done
+      @check_end:
+      cpx.z paddle0_prepare_end
+      bne.same @done
+      lda #0
+      sta.z paddle0_current_even
+      sta.z paddle0_current_odd
+      @done:
    }
 }
 
 inline void paddle_prepare_1(void) {
    asm {
-       cpx.z paddle1_start_group
-       bne.same @check_end
-       lda.z paddle1_pattern_even
-       sta.z paddle1_current_even
-       lda.z paddle1_pattern_odd
-       sta.z paddle1_current_odd
-       jmp @done
-       @check_end:
-       cpx.z paddle1_end_group
-       bne.same @done
-       lda #0
-       sta.z paddle1_current_even
-       sta.z paddle1_current_odd
-       @done:
+      cpx.z paddle1_start_group
+      bne.same @check_end
+      lda.z paddle1_pattern_even
+      sta.z paddle1_current_even
+      lda.z paddle1_pattern_odd
+      sta.z paddle1_current_odd
+      jmp @done
+      @check_end:
+      cpx.z paddle1_end_group
+      bne.same @done
+      lda #0
+      sta.z paddle1_current_even
+      sta.z paddle1_current_odd
+      @done:
    }
 }
 
 inline void paddle_prepare_2(void) {
    asm {
-       cpx.z paddle2_start_group
-       bne.same @check_end
-       lda.z paddle2_pattern_even
-       sta.z paddle2_current_even
-       lda.z paddle2_pattern_odd
-       sta.z paddle2_current_odd
-       jmp @done
-       @check_end:
-       cpx.z paddle2_end_group
-       bne.same @done
-       lda #0
-       sta.z paddle2_current_even
-       sta.z paddle2_current_odd
-       @done:
+      cpx.z paddle2_start_group
+      bne.same @check_end
+      lda.z paddle2_pattern_even
+      sta.z paddle2_current_even
+      lda.z paddle2_pattern_odd
+      sta.z paddle2_current_odd
+      jmp @done
+      @check_end:
+      cpx.z paddle2_end_group
+      bne.same @done
+      lda #0
+      sta.z paddle2_current_even
+      sta.z paddle2_current_odd
+      @done:
    }
 }
 
 inline void paddle_prepare_3(void) {
    asm {
-       cpx.z paddle3_start_group
-       bne.same @check_end
-       lda.z paddle3_pattern_even
-       sta.z paddle3_current_even
-       lda.z paddle3_pattern_odd
-       sta.z paddle3_current_odd
-       jmp @done
-       @check_end:
-       cpx.z paddle3_end_group
-       bne.same @done
-       lda #0
-       sta.z paddle3_current_even
-       sta.z paddle3_current_odd
-       @done:
+      cpx.z paddle3_start_group
+      bne.same @check_end
+      lda.z paddle3_pattern_even
+      sta.z paddle3_current_even
+      lda.z paddle3_pattern_odd
+      sta.z paddle3_current_odd
+      jmp @done
+      @check_end:
+      cpx.z paddle3_end_group
+      bne.same @done
+      lda #0
+      sta.z paddle3_current_even
+      sta.z paddle3_current_odd
+      @done:
    }
 }
 
@@ -295,75 +295,75 @@ inline void paddle_prepare_3(void) {
 // instead and uses the same 17-cycle completion path with STY.
 inline void paddle_sample0(void) {
    asm {
-       lda.z paddles_active0
-       and.z INPT0
-       bpl.same @not_ready
-       lda.z paddles_elapsed
-       sta.z paddles_position0
-       sty.z paddles_active0
-       @not_ready:
+      lda.z paddles_active0
+      and.z INPT0
+      bpl.same @not_ready
+      lda.z paddles_elapsed
+      sta.z paddles_position0
+      sty.z paddles_active0
+      @not_ready:
    }
 }
 
 inline void paddle_sample1(void) {
    asm {
-       lda.z paddles_active1
-       and.z INPT1
-       bpl.same @not_ready
-       lda.z paddles_elapsed
-       sta.z paddles_position1
-       sty.z paddles_active1
-       @not_ready:
+      lda.z paddles_active1
+      and.z INPT1
+      bpl.same @not_ready
+      lda.z paddles_elapsed
+      sta.z paddles_position1
+      sty.z paddles_active1
+      @not_ready:
    }
 }
 
 inline void paddle_sample2(void) {
    asm {
-       lda.z paddles_active2
-       and.z INPT2
-       bpl.same @not_ready
-       lda.z paddles_elapsed
-       sta.z paddles_position2
-       sty.z paddles_active2
-       @not_ready:
+      lda.z paddles_active2
+      and.z INPT2
+      bpl.same @not_ready
+      lda.z paddles_elapsed
+      sta.z paddles_position2
+      sty.z paddles_active2
+      @not_ready:
    }
 }
 
 inline void paddle_sample3(void) {
    asm {
-       lda.z paddles_active3
-       and.z INPT3
-       bpl.same @not_ready
-       lda.z paddles_elapsed
-       sta.z paddles_position3
-       sty.z paddles_active3
-       @not_ready:
+      lda.z paddles_active3
+      and.z INPT3
+      bpl.same @not_ready
+      lda.z paddles_elapsed
+      sta.z paddles_position3
+      sty.z paddles_active3
+      @not_ready:
    }
 }
 
 inline void paddle_draw_even(void) {
    asm {
-       lda.z paddle0_current_even
-       sta GRP0
-       lda.z paddle1_current_even
-       sta ENAM0
-       lda.z paddle2_current_even
-       sta ENAM1
-       lda.z paddle3_current_even
-       sta GRP1
+      lda.z paddle0_current_even
+      sta GRP0
+      lda.z paddle1_current_even
+      sta ENAM0
+      lda.z paddle2_current_even
+      sta ENAM1
+      lda.z paddle3_current_even
+      sta GRP1
    }
 }
 
 inline void paddle_draw_odd(void) {
    asm {
-       lda.z paddle0_current_odd
-       sta GRP0
-       lda.z paddle1_current_odd
-       sta ENAM0
-       lda.z paddle2_current_odd
-       sta ENAM1
-       lda.z paddle3_current_odd
-       sta GRP1
+      lda.z paddle0_current_odd
+      sta GRP0
+      lda.z paddle1_current_odd
+      sta ENAM0
+      lda.z paddle2_current_odd
+      sta ENAM1
+      lda.z paddle3_current_odd
+      sta GRP1
    }
 }
 
@@ -373,13 +373,13 @@ inline void paddle_draw(void) {
    // instead of a compare plus a long conditional branch. Start/end groups
    // stored above use the same bias.
    asm {
-       ldx #$d0
-       ldy #0
-       @group:
-       ; Line 0: P0 boundary was prepared on the prior group's line 3. The first
-       ; advance accounts the last two unsampled VBLANK scanlines; on later groups
-       ; it advances over the preceding line-2/line-3 pair.
-       sta WSYNC
+      ldx #$d0
+      ldy #0
+      @group:
+      ; Line 0: P0 boundary was prepared on the prior group's line 3. The first
+      ; advance accounts the last two unsampled VBLANK scanlines; on later groups
+      ; it advances over the preceding line-2/line-3 pair.
+      sta WSYNC
    }
    paddle_draw_even();
    paddles_advance_pair();
@@ -407,17 +407,17 @@ inline void paddle_draw(void) {
    paddle_sample3();
    paddle_prepare_0();
    asm {
-       inx
-       beq.same @done
-       jmp @group
-       @done:
-       ; Finish the last visible scanline before blanking every object.
-       sta WSYNC
-       lda #0
-       sta GRP0
-       sta GRP1
-       sta ENAM0
-       sta ENAM1
+      inx
+      beq.same @done
+      jmp @group
+      @done:
+      ; Finish the last visible scanline before blanking every object.
+      sta WSYNC
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta ENAM0
+      sta ENAM1
    }
 }
 

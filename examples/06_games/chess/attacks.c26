@@ -6,30 +6,30 @@ bank6 const uint8_t ui_attack_kind[16] := {4,4,4,4,2,2,2,2,3,3,3,3,3,3,3,3};
 bank6 const uint8_t ui_attack_step[16] := {9,7,249,247,8,248,1,255,239,241,246,250,6,10,15,17};
 // Tail transfer from ui_rules_fetch: no extra machine-stack frame.
 bank7 void ui_rules_physical(void) {
-    asm {
-        bit.z ui_reset
-        bpl @gameplay_board
-        bvc ui_rules_search_read
-        @gameplay_board:
-        lda.z ui_pixels + 2
-        lsr a
-        tax
-        lda board,x
-        bcc.same @low
-        lsr a
-        lsr a
-        lsr a
-        lsr a
-        @low:
-        and #15
-        sta.z ui_pixels + 3
-    }
+   asm {
+      bit.z ui_reset
+      bpl @gameplay_board
+      bvc ui_rules_search_read
+      @gameplay_board:
+      lda.z ui_pixels + 2
+      lsr a
+      tax
+      lda board,x
+      bcc.same @low
+      lsr a
+      lsr a
+      lsr a
+      lsr a
+      @low:
+      and #15
+      sta.z ui_pixels + 3
+   }
 }
 bank7 void ui_rules_search_read(void) {
-    asm {
-        lda.z ui_pixels + 2
-        sta.z ui_square
-        ldy #6
-        jmp ai_read_piece
-    }
+   asm {
+      lda.z ui_pixels + 2
+      sta.z ui_square
+      ldy #6
+      jmp ai_read_piece
+   }
 }

@@ -550,13 +550,13 @@ inline void tanks_update_controls(void) {
 
 void tanks_validate_player_bounds(void) {
    if (tank0_x < TANKS_PLAYER_MIN_X || tank0_x > TANKS_PLAYER_MAX_X ||
-       tank0_y < TANKS_PLAYER_MIN_Y || tank0_y > TANKS_PLAYER_MAX_Y) {
+      tank0_y < TANKS_PLAYER_MIN_Y || tank0_y > TANKS_PLAYER_MAX_Y) {
       tank0_x := tank0_prev_x;
       tank0_y := tank0_prev_y;
    }
 
    if (tank1_x < TANKS_PLAYER_MIN_X || tank1_x > TANKS_PLAYER_MAX_X ||
-       tank1_y < TANKS_PLAYER_MIN_Y || tank1_y > TANKS_PLAYER_MAX_Y) {
+      tank1_y < TANKS_PLAYER_MIN_Y || tank1_y > TANKS_PLAYER_MAX_Y) {
       tank1_x := tank1_prev_x;
       tank1_y := tank1_prev_y;
    }
@@ -644,7 +644,7 @@ void tanks_process_knockback(void) {
    ) {
       if (tank_knockback_pending[tank]) {
          direction := (tanks_knockback_offsets[tank_knockback_index[tank]] +
-                       tank_knockback_pending[tank] - 1) & 7;
+            tank_knockback_pending[tank] - 1) & 7;
 
          delta := tanks_knockback_delta[direction];
          if (delta) {
@@ -657,7 +657,7 @@ void tanks_process_knockback(void) {
             else {
                tanks_x[tank] -= delta;
                if (tanks_x[tank] < TANKS_PLAYER_MIN_X ||
-                   tanks_x[tank] > TANKS_PLAYER_MAX_X) {
+                  tanks_x[tank] > TANKS_PLAYER_MAX_X) {
                   tanks_x[tank] += 145;
                }
             }
@@ -674,7 +674,7 @@ void tanks_process_knockback(void) {
             else {
                tanks_y[tank] -= delta;
                if (tanks_y[tank] < TANKS_PLAYER_MIN_Y ||
-                   tanks_y[tank] > TANKS_PLAYER_MAX_Y) {
+                  tanks_y[tank] > TANKS_PLAYER_MAX_Y) {
                   tanks_y[tank] += 75;
                }
             }
@@ -727,50 +727,50 @@ void tanks_update_overscan(void) {
 
 inline void tanks_position_missiles(void) {
    asm {
-       lda #0
-       sta ENAM0
-       sta ENAM1
-       sta HMM0
-       sta HMM1
-       ; Match the maintained all-five renderer's M0/M1 RESP phase, then cancel
-       ; the TIA missile-vs-player four-pixel origin bias so tanks_x[] uses one
-       ; public coordinate system for every moving object. NOP+LDA+CLC+ADC is
-       ; nine cycles, exactly matching the old BIT+BIT+LDA preamble.
-       sta WSYNC
-       nop
-       lda.z tanks_x + 2
-       clc
-       adc #4
-       sec
-       @m0_divide:
-       sbc #15
-       bcs.same @m0_divide
-       nop
-       nop
-       sta RESM0
-       tay
-       lda tanks_reposition_table + 16 - 256,y
-       sta HMM0
+      lda #0
+      sta ENAM0
+      sta ENAM1
+      sta HMM0
+      sta HMM1
+      ; Match the maintained all-five renderer's M0/M1 RESP phase, then cancel
+      ; the TIA missile-vs-player four-pixel origin bias so tanks_x[] uses one
+      ; public coordinate system for every moving object. NOP+LDA+CLC+ADC is
+      ; nine cycles, exactly matching the old BIT+BIT+LDA preamble.
+      sta WSYNC
+      nop
+      lda.z tanks_x + 2
+      clc
+      adc #4
+      sec
+      @m0_divide:
+      sbc #15
+      bcs.same @m0_divide
+      nop
+      nop
+      sta RESM0
+      tay
+      lda tanks_reposition_table + 16 - 256,y
+      sta HMM0
 
-       sta WSYNC
-       nop
-       lda.z tanks_x + 3
-       clc
-       adc #4
-       sec
-       @m1_divide:
-       sbc #15
-       bcs.same @m1_divide
-       nop
-       nop
-       sta RESM1
-       tay
-       lda tanks_reposition_table + 16 - 256,y
-       sta HMM1
-       ; HMOVE must be strobed at the beginning of the following scanline. A late
-       ; HMOVE changes the coarse/fine relationship and produces 15-pixel jumps.
-       sta WSYNC
-       sta HMOVE
+      sta WSYNC
+      nop
+      lda.z tanks_x + 3
+      clc
+      adc #4
+      sec
+      @m1_divide:
+      sbc #15
+      bcs.same @m1_divide
+      nop
+      nop
+      sta RESM1
+      tay
+      lda tanks_reposition_table + 16 - 256,y
+      sta HMM1
+      ; HMOVE must be strobed at the beginning of the following scanline. A late
+      ; HMOVE changes the coarse/fine relationship and produces 15-pixel jumps.
+      sta WSYNC
+      sta HMOVE
    }
 }
 
@@ -796,49 +796,49 @@ inline void tanks_position_players_after_score(void) {
    // coarse-position lines using controls prepared during the previous
    // overscan, then apply both fine-motion values together on line three.
    asm {
-       ldy.z tanks_pnext + 1
-       sty HMP1
-       tya
-       and #$0f
-       tax
-       @p1_position_loop:
-       dex
-       bne.same @p1_position_loop
-       sta RESP1
-       sta WSYNC
+      ldy.z tanks_pnext + 1
+      sty HMP1
+      tya
+      and #$0f
+      tax
+      @p1_position_loop:
+      dex
+      bne.same @p1_position_loop
+      sta RESP1
+      sta WSYNC
 
-       ldy.z tanks_pnext + 0
-       sty HMP0
-       tya
-       and #$0f
-       tax
-       bit.z $00
-       @p0_position_loop:
-       dex
-       bne.same @p0_position_loop
-       sta RESP0
-       sta WSYNC
+      ldy.z tanks_pnext + 0
+      sty HMP0
+      tya
+      and #$0f
+      tax
+      bit.z $00
+      @p0_position_loop:
+      dex
+      bne.same @p0_position_loop
+      sta RESP0
+      sta WSYNC
 
-       sta HMOVE
-       lda #0
-       sta GRP0
-       sta GRP1
-       sta VDELP0
-       sta VDELP1
-       lda #$10
-       sta NUSIZ0
-       sta NUSIZ1
-       ; score_draw() clears REFP0/REFP1. Restore the direction-dependent
-       ; reflections prepared in VBLANK before the first tank row is visible.
-       lda.z tanks_mnext + 0
-       sta REFP0
-       lda.z tanks_mnext + 1
-       sta REFP1
-       lda #0
-       sta.z tanks_pnext + 0
-       sta.z tanks_pnext + 1
-       sta.z tanks_mnext + 0
-       sta.z tanks_mnext + 1
+      sta HMOVE
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta VDELP0
+      sta VDELP1
+      lda #$10
+      sta NUSIZ0
+      sta NUSIZ1
+      ; score_draw() clears REFP0/REFP1. Restore the direction-dependent
+      ; reflections prepared in VBLANK before the first tank row is visible.
+      lda.z tanks_mnext + 0
+      sta REFP0
+      lda.z tanks_mnext + 1
+      sta REFP1
+      lda #0
+      sta.z tanks_pnext + 0
+      sta.z tanks_pnext + 1
+      sta.z tanks_mnext + 0
+      sta.z tanks_mnext + 1
    }
 
    COLUP0 := TANKS_BLUE;
@@ -862,104 +862,104 @@ inline void tanks_prepare_frame(void) {
 // 172-line paired arena. The four-line bottom wall and two blank lines follow.
 inline void tanks_draw(void) {
    asm {
-       ldx #0
-       lda.z tanks_pnext + 0
-       sta GRP0
-       lda.z tanks_pnext + 1
-       sta GRP1
-       inx
-       sta WSYNC
-       jmp @line_b
-       ; A jumps here, so line B pays the three-cycle loop branch.  P1's staging
-       ; byte is cleared on A while A is already zero, keeping B below 76 cycles.
-       @line_b:
-       txa
-       sec
-       sbc.z tanks_y + 1
-       cmp #8
-       bcs.same @p1_ready
-       eor.z tanks_graphics_index_xor + 1
-       tay
-       lda tanks_graphics,y
-       sta.z tanks_pnext + 1
-       @p1_ready:
-       ; M0 is prepared here for the immediately following A line.  Barrier rows
-       ; carry a 0xff sentinel at index 6, so no bounds check is needed.
-       cpx.z tanks_y + 2
-       bne.same @m0_ready
-       lda #2
-       sta.z tanks_mnext + 0
-       @m0_ready:
-       ldy.z tanks_misc + 4
-       txa
-       cmp.ay tanks_barrier_event_row,y
-       bne.same @barrier_ready
-       lda.ay tanks_barrier_event_pf2,y
-       sta PF2
-       iny
-       sty.z tanks_misc + 4
-       @barrier_ready:
-       ldy.z tanks_pnext + 1
-       lda.z tanks_pnext + 0
-       cpx #86
-       beq.same @done
-       sta WSYNC
-       ; Line B falls through here, so the player graphics publish immediately.
-       @line_a:
-       sta GRP0
-       sty GRP1
-       cpx #2
-       bne.same @normal_line_a
-       ; Legal missiles cannot occupy this early row.  Skip next-row missile
-       ; preparation on the already-busy side-wall transition line.
-       lda #$10
-       sta PF0
-       lda #0
-       sta PF1
-       sta PF2
-       lda.z tanks_mnext + 0
-       sta ENAM0
-       lda.z tanks_mnext + 1
-       sta ENAM1
-       lda #0
-       sta.z tanks_mnext + 0
-       sta.z tanks_mnext + 1
-       sta.z tanks_pnext + 0
-       sta.z tanks_pnext + 1
-       inx
-       jmp @missiles_ready
-       @normal_line_a:
-       lda.z tanks_mnext + 0
-       sta ENAM0
-       lda.z tanks_mnext + 1
-       sta ENAM1
-       lda #0
-       sta.z tanks_mnext + 0
-       sta.z tanks_mnext + 1
-       sta.z tanks_pnext + 0
-       sta.z tanks_pnext + 1
-       inx
-       cpx.z tanks_y + 3
-       bne.same @m1_ready
-       lda #2
-       sta.z tanks_mnext + 1
-       @m1_ready:
-       @missiles_ready:
-       txa
-       sec
-       sbc.z tanks_y + 0
-       cmp #8
-       bcs.same @p0_ready
-       eor.z tanks_graphics_index_xor + 0
-       tay
-       lda tanks_graphics,y
-       sta.z tanks_pnext + 0
-       @p0_ready:
-       sta WSYNC
-       jmp @line_b
+      ldx #0
+      lda.z tanks_pnext + 0
+      sta GRP0
+      lda.z tanks_pnext + 1
+      sta GRP1
+      inx
+      sta WSYNC
+      jmp @line_b
+      ; A jumps here, so line B pays the three-cycle loop branch.  P1's staging
+      ; byte is cleared on A while A is already zero, keeping B below 76 cycles.
+      @line_b:
+      txa
+      sec
+      sbc.z tanks_y + 1
+      cmp #8
+      bcs.same @p1_ready
+      eor.z tanks_graphics_index_xor + 1
+      tay
+      lda tanks_graphics,y
+      sta.z tanks_pnext + 1
+      @p1_ready:
+      ; M0 is prepared here for the immediately following A line.  Barrier rows
+      ; carry a 0xff sentinel at index 6, so no bounds check is needed.
+      cpx.z tanks_y + 2
+      bne.same @m0_ready
+      lda #2
+      sta.z tanks_mnext + 0
+      @m0_ready:
+      ldy.z tanks_misc + 4
+      txa
+      cmp.ay tanks_barrier_event_row,y
+      bne.same @barrier_ready
+      lda.ay tanks_barrier_event_pf2,y
+      sta PF2
+      iny
+      sty.z tanks_misc + 4
+      @barrier_ready:
+      ldy.z tanks_pnext + 1
+      lda.z tanks_pnext + 0
+      cpx #86
+      beq.same @done
+      sta WSYNC
+      ; Line B falls through here, so the player graphics publish immediately.
+      @line_a:
+      sta GRP0
+      sty GRP1
+      cpx #2
+      bne.same @normal_line_a
+      ; Legal missiles cannot occupy this early row.  Skip next-row missile
+      ; preparation on the already-busy side-wall transition line.
+      lda #$10
+      sta PF0
+      lda #0
+      sta PF1
+      sta PF2
+      lda.z tanks_mnext + 0
+      sta ENAM0
+      lda.z tanks_mnext + 1
+      sta ENAM1
+      lda #0
+      sta.z tanks_mnext + 0
+      sta.z tanks_mnext + 1
+      sta.z tanks_pnext + 0
+      sta.z tanks_pnext + 1
+      inx
+      jmp @missiles_ready
+      @normal_line_a:
+      lda.z tanks_mnext + 0
+      sta ENAM0
+      lda.z tanks_mnext + 1
+      sta ENAM1
+      lda #0
+      sta.z tanks_mnext + 0
+      sta.z tanks_mnext + 1
+      sta.z tanks_pnext + 0
+      sta.z tanks_pnext + 1
+      inx
+      cpx.z tanks_y + 3
+      bne.same @m1_ready
+      lda #2
+      sta.z tanks_mnext + 1
+      @m1_ready:
+      @missiles_ready:
+      txa
+      sec
+      sbc.z tanks_y + 0
+      cmp #8
+      bcs.same @p0_ready
+      eor.z tanks_graphics_index_xor + 0
+      tay
+      lda tanks_graphics,y
+      sta.z tanks_pnext + 0
+      @p0_ready:
+      sta WSYNC
+      jmp @line_b
 
-       @done:
-       sta WSYNC
+      @done:
+      sta WSYNC
    }
 }
 

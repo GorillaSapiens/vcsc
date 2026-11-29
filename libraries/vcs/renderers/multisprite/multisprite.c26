@@ -173,25 +173,25 @@ page const uint8_t TEMPLATE_player_graphics_lo[5] := {
 
 require inline void TEMPLATE_init(void) {
    asm {
-       lda #<{TEMPLATE_graphics + 96}
-       sta TEMPLATE_state + 34
-       lda #>{TEMPLATE_graphics + 96}
-       sta TEMPLATE_state + 35
-       lda #<TEMPLATE_pf1
-       sta TEMPLATE_state + 49
-       lda #>TEMPLATE_pf1
-       sta TEMPLATE_state + 50
-       lda #<TEMPLATE_pf2
-       sta TEMPLATE_state + 51
-       lda #>TEMPLATE_pf2
-       sta TEMPLATE_state + 52
-       ; Packed identity permutation {0,1,2,3,4}: low nibble first.
-       lda #$10
-       sta TEMPLATE_sprite_sort
-       lda #$32
-       sta TEMPLATE_sprite_sort + 1
-       lda #$04
-       sta TEMPLATE_sprite_sort + 2
+      lda #<{TEMPLATE_graphics + 96}
+      sta TEMPLATE_state + 34
+      lda #>{TEMPLATE_graphics + 96}
+      sta TEMPLATE_state + 35
+      lda #<TEMPLATE_pf1
+      sta TEMPLATE_state + 49
+      lda #>TEMPLATE_pf1
+      sta TEMPLATE_state + 50
+      lda #<TEMPLATE_pf2
+      sta TEMPLATE_state + 51
+      lda #>TEMPLATE_pf2
+      sta TEMPLATE_state + 52
+      ; Packed identity permutation {0,1,2,3,4}: low nibble first.
+      lda #$10
+      sta TEMPLATE_sprite_sort
+      lda #$32
+      sta TEMPLATE_sprite_sort + 1
+      lda #$04
+      sta TEMPLATE_sprite_sort + 2
    }
    // Retain the faithful 3-cycle zero-page AND timing in the visible raster.
    TEMPLATE_state[66] := 15;
@@ -204,22 +204,22 @@ require inline void TEMPLATE_init(void) {
 
 require inline void TEMPLATE_vblank(void) {
    asm {
-       .callstackextra 2
-       ; P0 Y=0 is the fully clipped bottom position. The retained setup begins
-       ; with DEC player0y, so bias only that value to 1 for the internal frame.
-       ; The otherwise-constant low-nibble mask in state[66] carries the restore
-       ; flag in bit 7: visible-raster Y is always below 128, so $0F and $8F are
-       ; identical for every timing-critical AND while avoiding a separate byte.
-       lda TEMPLATE_state + 13
-       bne.same @TEMPLATE_P0YReady
-       inc TEMPLATE_state + 13
-       lda #$8f
-       sta TEMPLATE_state + 66
-       jmp @TEMPLATE_P0YGuardDone
-       @TEMPLATE_P0YReady:
-       lda #$0f
-       sta TEMPLATE_state + 66
-       @TEMPLATE_P0YGuardDone:
+      .callstackextra 2
+      ; P0 Y=0 is the fully clipped bottom position. The retained setup begins
+      ; with DEC player0y, so bias only that value to 1 for the internal frame.
+      ; The otherwise-constant low-nibble mask in state[66] carries the restore
+      ; flag in bit 7: visible-raster Y is always below 128, so $0F and $8F are
+      ; identical for every timing-critical AND while avoiding a separate byte.
+      lda TEMPLATE_state + 13
+      bne.same @TEMPLATE_P0YReady
+      inc TEMPLATE_state + 13
+      lda #$8f
+      sta TEMPLATE_state + 66
+      jmp @TEMPLATE_P0YGuardDone
+      @TEMPLATE_P0YReady:
+      lda #$0f
+      sta TEMPLATE_state + 66
+      @TEMPLATE_P0YGuardDone:
    }
 
 #if TEMPLATE_lines == 181
@@ -227,14 +227,14 @@ require inline void TEMPLATE_vblank(void) {
    // coordinate. Precompute the wrapped +3 value while the beam is blanked;
    // draw() can then use it without adding a single cycle to the hot raster.
    asm {
-       lda TEMPLATE_state + 4
-       clc
-       adc #3
-       cmp #160
-       bcc.same @TEMPLATE_P0XCalibrated
-       sbc #160
-       @TEMPLATE_P0XCalibrated:
-       sta TEMPLATE_state + 59
+      lda TEMPLATE_state + 4
+      clc
+      adc #3
+      cmp #160
+      bcc.same @TEMPLATE_P0XCalibrated
+      sbc #160
+      @TEMPLATE_P0XCalibrated:
+      sta TEMPLATE_state + 59
    }
 #endif
 
@@ -244,27 +244,27 @@ require inline void TEMPLATE_vblank(void) {
    // five-value order, producing the intended flicker arbitration. Copy that
    // retained order into the sort workspace before SetupP1 in both profiles.
    asm {
-       lda TEMPLATE_sprite_sort
-       and #$0f
-       sta TEMPLATE_state + 60
-       lda TEMPLATE_sprite_sort
-       lsr
-       lsr
-       lsr
-       lsr
-       sta TEMPLATE_state + 61
-       lda TEMPLATE_sprite_sort + 1
-       and #$0f
-       sta TEMPLATE_state + 62
-       lda TEMPLATE_sprite_sort + 1
-       lsr
-       lsr
-       lsr
-       lsr
-       sta TEMPLATE_state + 63
-       lda TEMPLATE_sprite_sort + 2
-       and #$0f
-       sta TEMPLATE_state + 64
+      lda TEMPLATE_sprite_sort
+      and #$0f
+      sta TEMPLATE_state + 60
+      lda TEMPLATE_sprite_sort
+      lsr
+      lsr
+      lsr
+      lsr
+      sta TEMPLATE_state + 61
+      lda TEMPLATE_sprite_sort + 1
+      and #$0f
+      sta TEMPLATE_state + 62
+      lda TEMPLATE_sprite_sort + 1
+      lsr
+      lsr
+      lsr
+      lsr
+      sta TEMPLATE_state + 63
+      lda TEMPLATE_sprite_sort + 2
+      and #$0f
+      sta TEMPLATE_state + 64
    }
 #if TEMPLATE_lines == 228
    asm lda #7;
@@ -272,77 +272,77 @@ require inline void TEMPLATE_vblank(void) {
    asm lda #5;
 #endif
    asm {
-       sta TEMPLATE_state + 48
-       @TEMPLATE_fsstart:
-       ldx #255
-       @TEMPLATE_copytable:
-       inx
-       lda TEMPLATE_state + 60,x
-       sta TEMPLATE_state + 29,x
-       cpx #4
-       bne.same @TEMPLATE_copytable
-       stx TEMPLATE_state + 55
-       dex
-       stx TEMPLATE_state + 54
-       @TEMPLATE_sortloop:
-       ldx TEMPLATE_state + 54
-       lda TEMPLATE_state + 60,x
-       tax
-       lda TEMPLATE_state + 14,x
-       sta TEMPLATE_state + 53
-       ldx TEMPLATE_state + 54
-       lda TEMPLATE_state + 60+1,x
-       tax
-       lda TEMPLATE_state + 14,x
-       sec
-       clc
-       sbc TEMPLATE_state + 53
-       bcc.same @TEMPLATE_largerXislower
-       cmp TEMPLATE_state + 39,x
-       ; VBLANK sort layout varies with composition; branch to a local same-page
-       ; trampoline so final-link placement cannot change this branch cycle.
-       bcc.same @TEMPLATE_countdown_fallthrough
-       jmp @TEMPLATE_countdown
-       @TEMPLATE_countdown_fallthrough:
-       @TEMPLATE_overlapping:
-       dec TEMPLATE_state + 55
-       ldx TEMPLATE_state + 54
-       jsr @TEMPLATE_shiftnumbers
-       jmp @TEMPLATE_skipswapGfxtable
-       @TEMPLATE_largerXislower:
-       tay
-       ldx TEMPLATE_state + 54
-       lda TEMPLATE_state + 60,x
-       tax
-       tya
-       eor #$FF
-       sbc #1
-       bcc.same @TEMPLATE_overlapping
-       cmp TEMPLATE_state + 39,x
-       bcc.same @TEMPLATE_notoverlapping_fallthrough
-       jmp @TEMPLATE_notoverlapping
-       @TEMPLATE_notoverlapping_fallthrough:
-       dec TEMPLATE_state + 55
-       ldx TEMPLATE_state + 54
-       jsr @TEMPLATE_shiftnumbers
-       jmp @TEMPLATE_skipswapGfxtable
-       @TEMPLATE_notoverlapping:
-       @TEMPLATE_skipswapGfxtable:
-       ldx TEMPLATE_state + 54
-       ldy TEMPLATE_state + 60+1,x
-       lda TEMPLATE_state + 60,x
-       sty TEMPLATE_state + 60,x
-       sta TEMPLATE_state + 60+1,x
-       @TEMPLATE_countdown:
-       dec TEMPLATE_state + 54
-       bmi.same @TEMPLATE_sort_done
-       jmp @TEMPLATE_sortloop
-       @TEMPLATE_sort_done:
-       @TEMPLATE_checktoohigh:
-       ldx TEMPLATE_state + 55
-       lda TEMPLATE_state + 29,x
-       tax
-       lda TEMPLATE_state + 14,x
+      sta TEMPLATE_state + 48
+      @TEMPLATE_fsstart:
+      ldx #255
+      @TEMPLATE_copytable:
+      inx
+      lda TEMPLATE_state + 60,x
+      sta TEMPLATE_state + 29,x
+      cpx #4
+      bne.same @TEMPLATE_copytable
+      stx TEMPLATE_state + 55
+      dex
+      stx TEMPLATE_state + 54
+      @TEMPLATE_sortloop:
+      ldx TEMPLATE_state + 54
+      lda TEMPLATE_state + 60,x
+      tax
+      lda TEMPLATE_state + 14,x
+      sta TEMPLATE_state + 53
+      ldx TEMPLATE_state + 54
+      lda TEMPLATE_state + 60+1,x
+      tax
+      lda TEMPLATE_state + 14,x
+      sec
+      clc
+      sbc TEMPLATE_state + 53
+      bcc.same @TEMPLATE_largerXislower
+      cmp TEMPLATE_state + 39,x
+      ; VBLANK sort layout varies with composition; branch to a local same-page
+      ; trampoline so final-link placement cannot change this branch cycle.
+      bcc.same @TEMPLATE_countdown_fallthrough
+      jmp @TEMPLATE_countdown
+      @TEMPLATE_countdown_fallthrough:
+      @TEMPLATE_overlapping:
+      dec TEMPLATE_state + 55
+      ldx TEMPLATE_state + 54
+      jsr @TEMPLATE_shiftnumbers
+      jmp @TEMPLATE_skipswapGfxtable
+      @TEMPLATE_largerXislower:
+      tay
+      ldx TEMPLATE_state + 54
+      lda TEMPLATE_state + 60,x
+      tax
+      tya
+      eor #$FF
+      sbc #1
+      bcc.same @TEMPLATE_overlapping
+      cmp TEMPLATE_state + 39,x
+      bcc.same @TEMPLATE_notoverlapping_fallthrough
+      jmp @TEMPLATE_notoverlapping
+      @TEMPLATE_notoverlapping_fallthrough:
+      dec TEMPLATE_state + 55
+      ldx TEMPLATE_state + 54
+      jsr @TEMPLATE_shiftnumbers
+      jmp @TEMPLATE_skipswapGfxtable
+      @TEMPLATE_notoverlapping:
+      @TEMPLATE_skipswapGfxtable:
+      ldx TEMPLATE_state + 54
+      ldy TEMPLATE_state + 60+1,x
+      lda TEMPLATE_state + 60,x
+      sty TEMPLATE_state + 60,x
+      sta TEMPLATE_state + 60+1,x
+      @TEMPLATE_countdown:
+      dec TEMPLATE_state + 54
+      bmi.same @TEMPLATE_sort_done
+      jmp @TEMPLATE_sortloop
+      @TEMPLATE_sort_done:
+      @TEMPLATE_checktoohigh:
+      ldx TEMPLATE_state + 55
+      lda TEMPLATE_state + 29,x
+      tax
+      lda TEMPLATE_state + 14,x
    }
 #if TEMPLATE_lines == 228
    asm cmp #113;
@@ -352,126 +352,126 @@ require inline void TEMPLATE_vblank(void) {
    asm cmp #89;
 #endif
    asm {
-       bcc.same @TEMPLATE_nonetoohigh
-       dec TEMPLATE_state + 55
-       bne.same @TEMPLATE_checktoohigh
-       @TEMPLATE_nonetoohigh:
-       ; SetupP1 mutates state[60..64] while resolving overlaps. Preserve that
-       ; evolved order for the next frame before the workspace is overwritten by
-       ; packed horizontal controls.
-       lda TEMPLATE_state + 61
-       asl
-       asl
-       asl
-       asl
-       ora TEMPLATE_state + 60
-       sta TEMPLATE_sprite_sort
-       lda TEMPLATE_state + 63
-       asl
-       asl
-       asl
-       asl
-       ora TEMPLATE_state + 62
-       sta TEMPLATE_sprite_sort + 1
-       lda TEMPLATE_state + 64
-       sta TEMPLATE_sprite_sort + 2
-       ; Precompute packed P1 controls while the beam is blanked. The table is
-       ; calibrated for the ordinary in-raster phase, so public X is a direct
-       ; lookup and public state is never mutated.
-       ldx #4
-       @TEMPLATE_PrecomputeP1ControlsLoop:
-       ldy.zx TEMPLATE_state + 5,X
-       lda.ay TEMPLATE_player_position_table,Y
-       sta.zx TEMPLATE_state + 60,X
-       dex
-       bpl.same @TEMPLATE_PrecomputeP1ControlsLoop
+      bcc.same @TEMPLATE_nonetoohigh
+      dec TEMPLATE_state + 55
+      bne.same @TEMPLATE_checktoohigh
+      @TEMPLATE_nonetoohigh:
+      ; SetupP1 mutates state[60..64] while resolving overlaps. Preserve that
+      ; evolved order for the next frame before the workspace is overwritten by
+      ; packed horizontal controls.
+      lda TEMPLATE_state + 61
+      asl
+      asl
+      asl
+      asl
+      ora TEMPLATE_state + 60
+      sta TEMPLATE_sprite_sort
+      lda TEMPLATE_state + 63
+      asl
+      asl
+      asl
+      asl
+      ora TEMPLATE_state + 62
+      sta TEMPLATE_sprite_sort + 1
+      lda TEMPLATE_state + 64
+      sta TEMPLATE_sprite_sort + 2
+      ; Precompute packed P1 controls while the beam is blanked. The table is
+      ; calibrated for the ordinary in-raster phase, so public X is a direct
+      ; lookup and public state is never mutated.
+      ldx #4
+      @TEMPLATE_PrecomputeP1ControlsLoop:
+      ldy.zx TEMPLATE_state + 5,X
+      lda.ay TEMPLATE_player_position_table,Y
+      sta.zx TEMPLATE_state + 60,X
+      dex
+      bpl.same @TEMPLATE_PrecomputeP1ControlsLoop
 
-       ldx #4
-       lda TEMPLATE_state + 2
-       jsr @TEMPLATE_PositionASpriteSubroutine
-       dex
-       lda TEMPLATE_state + 1
-       jsr @TEMPLATE_PositionASpriteSubroutine
-       dex
-       lda TEMPLATE_state + 0
-       jsr @TEMPLATE_PositionASpriteSubroutine
-       dex
-       dex
-       lda TEMPLATE_state + 4
-       jsr @TEMPLATE_PositionASpriteSubroutine
-       dec TEMPLATE_state + 13
-       ; Adjust the complete P0 graphics pointer; do not rely on the glyph
-       ; landing late enough in its ROM page to avoid an 8-bit borrow.
-       lda TEMPLATE_state + 34
-       sec
-       sbc TEMPLATE_state + 13
-       sta TEMPLATE_state + 34
-       lda TEMPLATE_state + 35
-       sbc #0
-       sta TEMPLATE_state + 35
-       lda TEMPLATE_state + 34
-       clc
-       adc TEMPLATE_state + 38
-       sta TEMPLATE_state + 34
-       lda TEMPLATE_state + 35
-       adc #0
-       sta TEMPLATE_state + 35
-       lda TEMPLATE_state + 13
-       sta TEMPLATE_state + 57
-       sec
-       sbc TEMPLATE_state + 38
-       clc
-       adc #$80
-       sta TEMPLATE_state + 36
-       ldx #4
-       lda #$80
-       @TEMPLATE_cycle74_HMCLR:
-       sta HMP0,X
-       dex
-       bpl.same @TEMPLATE_cycle74_HMCLR
-       lda #0
-       sta PF1
-       sta PF2
-       sta GRP0
-       sta GRP1
-       jsr @TEMPLATE_RendererSetupSubroutine
-       jmp @TEMPLATE_vblank_done
-       @TEMPLATE_PositionASpriteSubroutine:
-       sec
-       sta WSYNC
-       sta HMCLR
-       @TEMPLATE_DivideBy15Loop:
-       sbc #15
-       bcs.same @TEMPLATE_DivideBy15Loop
-       tay
-       lda TEMPLATE_fine_adjust_table - 241,Y
-       sta HMP0,X
-       sta RESP0,X
-       sta WSYNC
-       sta HMOVE
-       rts
-       @TEMPLATE_RendererSetupSubroutine:
-       ldx #4
-       @TEMPLATE_AdjustYValuesUpLoop:
-       lda TEMPLATE_state + 14,X
-       clc
-       adc #2
-       sta TEMPLATE_state + 14,X
-       dex
-       bpl.same @TEMPLATE_AdjustYValuesUpLoop
-       ldx TEMPLATE_state + 55
-       lda TEMPLATE_state + 29,x
-       tay
-       lda TEMPLATE_state + 14,y
-       sta TEMPLATE_state + 56
-       lda TEMPLATE_state + 29-1,x
-       tay
-       lda TEMPLATE_state + 14,y
-       sta TEMPLATE_state + 58
-       stx TEMPLATE_state + 3
-       lda #255
-       sta TEMPLATE_state + 37
-       lda TEMPLATE_state + 13
+      ldx #4
+      lda TEMPLATE_state + 2
+      jsr @TEMPLATE_PositionASpriteSubroutine
+      dex
+      lda TEMPLATE_state + 1
+      jsr @TEMPLATE_PositionASpriteSubroutine
+      dex
+      lda TEMPLATE_state + 0
+      jsr @TEMPLATE_PositionASpriteSubroutine
+      dex
+      dex
+      lda TEMPLATE_state + 4
+      jsr @TEMPLATE_PositionASpriteSubroutine
+      dec TEMPLATE_state + 13
+      ; Adjust the complete P0 graphics pointer; do not rely on the glyph
+      ; landing late enough in its ROM page to avoid an 8-bit borrow.
+      lda TEMPLATE_state + 34
+      sec
+      sbc TEMPLATE_state + 13
+      sta TEMPLATE_state + 34
+      lda TEMPLATE_state + 35
+      sbc #0
+      sta TEMPLATE_state + 35
+      lda TEMPLATE_state + 34
+      clc
+      adc TEMPLATE_state + 38
+      sta TEMPLATE_state + 34
+      lda TEMPLATE_state + 35
+      adc #0
+      sta TEMPLATE_state + 35
+      lda TEMPLATE_state + 13
+      sta TEMPLATE_state + 57
+      sec
+      sbc TEMPLATE_state + 38
+      clc
+      adc #$80
+      sta TEMPLATE_state + 36
+      ldx #4
+      lda #$80
+      @TEMPLATE_cycle74_HMCLR:
+      sta HMP0,X
+      dex
+      bpl.same @TEMPLATE_cycle74_HMCLR
+      lda #0
+      sta PF1
+      sta PF2
+      sta GRP0
+      sta GRP1
+      jsr @TEMPLATE_RendererSetupSubroutine
+      jmp @TEMPLATE_vblank_done
+      @TEMPLATE_PositionASpriteSubroutine:
+      sec
+      sta WSYNC
+      sta HMCLR
+      @TEMPLATE_DivideBy15Loop:
+      sbc #15
+      bcs.same @TEMPLATE_DivideBy15Loop
+      tay
+      lda TEMPLATE_fine_adjust_table - 241,Y
+      sta HMP0,X
+      sta RESP0,X
+      sta WSYNC
+      sta HMOVE
+      rts
+      @TEMPLATE_RendererSetupSubroutine:
+      ldx #4
+      @TEMPLATE_AdjustYValuesUpLoop:
+      lda TEMPLATE_state + 14,X
+      clc
+      adc #2
+      sta TEMPLATE_state + 14,X
+      dex
+      bpl.same @TEMPLATE_AdjustYValuesUpLoop
+      ldx TEMPLATE_state + 55
+      lda TEMPLATE_state + 29,x
+      tay
+      lda TEMPLATE_state + 14,y
+      sta TEMPLATE_state + 56
+      lda TEMPLATE_state + 29-1,x
+      tay
+      lda TEMPLATE_state + 14,y
+      sta TEMPLATE_state + 58
+      stx TEMPLATE_state + 3
+      lda #255
+      sta TEMPLATE_state + 37
+      lda TEMPLATE_state + 13
    }
 #if TEMPLATE_lines == 228
    asm cmp #114;
@@ -481,23 +481,23 @@ require inline void TEMPLATE_vblank(void) {
    asm cmp #90;
 #endif
    asm {
-       bcc.same @TEMPLATE_nottoohigh
-       lda TEMPLATE_state + 36
-       sta TEMPLATE_state + 57
-       @TEMPLATE_nottoohigh:
-       rts
-       @TEMPLATE_shiftnumbers:
-       @TEMPLATE_swaploop:
-       cpx #4
-       beq.same @TEMPLATE_shiftdone
-       lda TEMPLATE_state + 29+1,x
-       sta TEMPLATE_state + 29,x
-       inx
-       jmp @TEMPLATE_swaploop
-       @TEMPLATE_shiftdone:
-       rts
+      bcc.same @TEMPLATE_nottoohigh
+      lda TEMPLATE_state + 36
+      sta TEMPLATE_state + 57
+      @TEMPLATE_nottoohigh:
+      rts
+      @TEMPLATE_shiftnumbers:
+      @TEMPLATE_swaploop:
+      cpx #4
+      beq.same @TEMPLATE_shiftdone
+      lda TEMPLATE_state + 29+1,x
+      sta TEMPLATE_state + 29,x
+      inx
+      jmp @TEMPLATE_swaploop
+      @TEMPLATE_shiftdone:
+      rts
 
-       @TEMPLATE_vblank_done:
+      @TEMPLATE_vblank_done:
    }
 }
 
@@ -506,20 +506,20 @@ require inline void TEMPLATE_draw(void) {
    // these conditional branches are relaxed into branch+JMP sequences the
    // two-scanline pipeline gains five cycles per ordinary iteration.
    asm {
-       jmp @TEMPLATE_RendererRoutine
-       @TEMPLATE_SwitchDrawP0K1:
-       lda.z TEMPLATE_state + 36
-       sta.z TEMPLATE_state + 57
-       jmp @TEMPLATE_BackFromSwitchDrawP0K1
-       @TEMPLATE_WaitDrawP0K1:
-       nop
-       nop
-       jmp @TEMPLATE_BackFromSwitchDrawP0K1
-       @TEMPLATE_SkipDrawP1K1:
-       lda #0
-       sta GRP1
-       jmp @TEMPLATE_BackFromSkipDrawP1
-       @TEMPLATE_RendererRoutine:
+      jmp @TEMPLATE_RendererRoutine
+      @TEMPLATE_SwitchDrawP0K1:
+      lda.z TEMPLATE_state + 36
+      sta.z TEMPLATE_state + 57
+      jmp @TEMPLATE_BackFromSwitchDrawP0K1
+      @TEMPLATE_WaitDrawP0K1:
+      nop
+      nop
+      jmp @TEMPLATE_BackFromSwitchDrawP0K1
+      @TEMPLATE_SkipDrawP1K1:
+      lda #0
+      sta GRP1
+      jmp @TEMPLATE_BackFromSkipDrawP1
+      @TEMPLATE_RendererRoutine:
    }
 #if TEMPLATE_lines == 181
    // A score component owns P0 positioning while it draws. Reuse the faithful
@@ -527,20 +527,20 @@ require inline void TEMPLATE_draw(void) {
    // The helper returns six cycles after HMOVE; the profile-specific entry
    // padding below removes those same six cycles before the hot raster begins.
    asm {
-       ldx #0
-       lda.z TEMPLATE_state + 59
-       jsr @TEMPLATE_DrawPositionASpriteSubroutine
+      ldx #0
+      lda.z TEMPLATE_state + 59
+      jsr @TEMPLATE_DrawPositionASpriteSubroutine
    }
 #endif
    // Re-establish TIA state that an adjacent score component may clobber.
    asm {
-       lda #1
-       sta VDELP0
-       sta VDELBL
-       lda.z TEMPLATE_player0_nusiz
-       sta NUSIZ0
-       lda.z TEMPLATE_player0_color
-       sta COLUP0
+      lda #1
+      sta VDELP0
+      sta VDELBL
+      lda.z TEMPLATE_player0_nusiz
+      sta NUSIZ0
+      lda.z TEMPLATE_player0_color
+      sta COLUP0
    }
 #if TEMPLATE_lines == 228
    asm ldy #113;
@@ -553,22 +553,22 @@ require inline void TEMPLATE_draw(void) {
    // SLEEP 12 is reduced by the explicit TIA restoration above; timing is
    // calibrated by the renderer regression.
    asm {
-       tsx
-       stx.z TEMPLATE_state + 65
-       ldx #$1f
-       txs
-       nop
-       nop
-       nop
+      tsx
+      stx.z TEMPLATE_state + 65
+      ldx #$1f
+      txs
+      nop
+      nop
+      nop
    }
 #if TEMPLATE_lines == 192 || TEMPLATE_lines == 228
    asm {
-       nop
-       ; The 181 profile arrived here through PositionASpriteSubroutine and has
-       ; already spent the six cycles represented by these three NOPs.
-       nop
-       nop
-       nop
+      nop
+      ; The 181 profile arrived here through PositionASpriteSubroutine and has
+      ; already spent the six cycles represented by these three NOPs.
+      nop
+      nop
+      nop
    }
 #else
    // The score/P0 handoff reaches the first 181 multiplexed P1 reposition
@@ -577,16 +577,16 @@ require inline void TEMPLATE_draw(void) {
    // horizontal-control phase as every other rank. This also avoids the old
    // wrapped X+9 table alias at the ordinary right-edge bucket.
    asm {
-       nop
-       bit.z TEMPLATE_state + 66
+      nop
+      bit.z TEMPLATE_state + 66
    }
 #endif
    asm @TEMPLATE_RendererLoopa:;
 #if TEMPLATE_lines == 192 || TEMPLATE_lines == 228
    asm {
-       bit.z $00
-       nop
-       nop
+      bit.z $00
+      nop
+      nop
    }
 #else
    // A P1 reposition strobes HMOVE at cycle 66. At that late TIA phase, $00
@@ -595,243 +595,243 @@ require inline void TEMPLATE_draw(void) {
    // make P0 X depend on vertical sort order. LDA+STA+NOP is seven cycles,
    // exactly matching the retained BIT+NOP+NOP cadence.
    asm {
-       lda #$80
-       sta HMP0
-       nop
+      lda #$80
+      sta HMP0
+      nop
    }
 #endif
    asm {
-       @TEMPLATE_RendererLoopb:
-       nop
-       cpy.z TEMPLATE_state + 57
-       beq.same @TEMPLATE_SwitchDrawP0K1
-       bpl.same @TEMPLATE_WaitDrawP0K1
-       lda (TEMPLATE_state + 34),Y
-       sta GRP0
-       @TEMPLATE_BackFromSwitchDrawP0K1:
-       cpy.z TEMPLATE_state + 37
-       bcc.same @TEMPLATE_SkipDrawP1K1
-       lda (TEMPLATE_state + 54),Y
-       sta.a GRP1
-       @TEMPLATE_BackFromSkipDrawP1:
-       sty.z TEMPLATE_state + 53
-       ldy.z TEMPLATE_state + 48
-       lax (TEMPLATE_state + 49),y
-       stx PF1
-       lda (TEMPLATE_state + 51),y
-       sta PF2
-       stx.z TEMPLATE_state + 45
-       sta.z TEMPLATE_state + 47
-       dey
-       bmi.same @TEMPLATE_pagewraphandler
-       lda (TEMPLATE_state + 49),y
-       @TEMPLATE_cyclebalance:
-       sta.z TEMPLATE_state + 44
-       lda (TEMPLATE_state + 51),y
-       sta.z TEMPLATE_state + 46
-       ldy.z TEMPLATE_state + 53
-       ldx #$1f
-       txs
-       cpy.z TEMPLATE_state + 12
-       php
-       cpy.z TEMPLATE_state + 11
-       php
-       cpy.z TEMPLATE_state + 10
-       php
-       dey
-       cpy.z TEMPLATE_state + 56
-       beq.same @TEMPLATE_RepoRenderer
-       nop
-       nop
-       nop
-       @TEMPLATE_newrepo:
-       ldx.z TEMPLATE_state + 3
-       lda.zx TEMPLATE_state + 29-1,x
-       tax
-       lda.zx TEMPLATE_state + 14,x
-       sta.z TEMPLATE_state + 58
-       nop
-       nop
-       @TEMPLATE_BackFromRepoRenderer:
-       tya
-       and.z TEMPLATE_state + 66
-       bne.same @TEMPLATE_RendererLoopa
-       dec.z TEMPLATE_state + 48
-       bpl.same @TEMPLATE_RendererLoopb
-       @TEMPLATE_donewrenderer:
-       jmp @TEMPLATE_DoneWithRenderer
-       @TEMPLATE_pagewraphandler:
-       jmp @TEMPLATE_cyclebalance
-       @TEMPLATE_SwitchDrawP0KR:
-       lda.z TEMPLATE_state + 36
-       sta.z TEMPLATE_state + 57
-       jmp @TEMPLATE_BackFromSwitchDrawP0KR
-       @TEMPLATE_WaitDrawP0KR:
-       nop
-       nop
-       jmp @TEMPLATE_BackFromSwitchDrawP0KR
-       @TEMPLATE_skipthis:
-       ldx #1
-       jmp @TEMPLATE_goback
-       @TEMPLATE_RepoRenderer:
-       tya
-       ; Keep the two paths cycle-identical without a distant timing-sensitive
-       ; branch. The immediate AND saves one cycle; the non-update path spends it
-       ; on the balancing NOP, so both paths still reach retXKR at the faithful
-       ; cadence. The only conditional branch is now a short local .same edge.
-       and #15
-       beq.same @TEMPLATE_updateXKR
-       ldx #1
-       cpy.a TEMPLATE_state + 57
-       nop
-       jmp @TEMPLATE_retXKR
-       @TEMPLATE_updateXKR:
-       tax
-       dec.z TEMPLATE_state + 48
-       cpy.z TEMPLATE_state + 57
-       @TEMPLATE_retXKR:
-       beq.same @TEMPLATE_SwitchDrawP0KR
-       bpl.same @TEMPLATE_WaitDrawP0KR
-       lda (TEMPLATE_state + 34),Y
-       sta GRP0
-       @TEMPLATE_BackFromSwitchDrawP0KR:
-       sec
-       lda.zx TEMPLATE_state + 46,X
-       ldy.zx TEMPLATE_state + 44,X
-       ldx.z TEMPLATE_state + 3
-       sta PF2
-       lda.zx TEMPLATE_state + 29,x
-       sty PF1
-       tax
-       lda #0
-       sta GRP1
-       lda.zx TEMPLATE_state + 60,X
-       sta HMP1
-       and #$0f
-       tax
-       inx
-       @TEMPLATE_PackedPositionLoopK:
-       dex
-       bne.same @TEMPLATE_PackedPositionLoopK
-       @TEMPLATE_PackedRESP1K:
-       sta RESP1
-       sta WSYNC
-       ldx #$1f
-       txs
-       ldy.z TEMPLATE_state + 56
-       cpy.z TEMPLATE_state + 12
-       php
-       cpy.z TEMPLATE_state + 11
-       php
-       cpy.z TEMPLATE_state + 10
-       php
-       tya
-       and.z TEMPLATE_state + 66
-       and #$FE
-       bne.same @TEMPLATE_skipthis
-       tax
-       nop
-       nop
-       @TEMPLATE_goback:
-       dey
-       cpy.z TEMPLATE_state + 57
-       beq.same @TEMPLATE_SwitchDrawP0KV
-       bpl.same @TEMPLATE_WaitDrawP0KV
-       lda (TEMPLATE_state + 34),Y
-       sta GRP0
-       @TEMPLATE_BackFromSwitchDrawP0KV:
-       lda.zx TEMPLATE_state + 46,X
-       sta PF2
-       lda.zx TEMPLATE_state + 44,X
-       sta PF1
-       sta HMOVE
-       lda #0
-       sta GRP1
-       ldx #$1f
-       txs
-       ldx.z TEMPLATE_state + 3
-       lda.zx TEMPLATE_state + 29,X
-       tax
-       lda.zx TEMPLATE_state + 19,X
-       sta NUSIZ1
-       sta REFP1
-       lda.zx TEMPLATE_state + 24,X
-       sta COLUP1
-       lda.zx TEMPLATE_state + 14,X
-       sec
-       sbc.zx TEMPLATE_state + 39,X
-       sta.z TEMPLATE_state + 37
-       nop
-       nop
-       lda.ax TEMPLATE_player_graphics_lo,X
-       sbc.z TEMPLATE_state + 37
-       sta.z TEMPLATE_state + 54
-       lda #>TEMPLATE_graphics
-       nop
-       sbc #0
-       sta.z TEMPLATE_state + 54+1
-       cpy.z TEMPLATE_state + 12
-       php
-       cpy.z TEMPLATE_state + 11
-       php
-       cpy.z TEMPLATE_state + 10
-       php
-       dec.z TEMPLATE_state + 3
-       bpl.same @TEMPLATE_SetNextLine
-       lda #255
-       jmp @TEMPLATE_SetLastLine
-       @TEMPLATE_SetNextLine:
-       lda.a TEMPLATE_state + 58
-       @TEMPLATE_SetLastLine:
-       sta.z TEMPLATE_state + 56
-       tya
-       and.z TEMPLATE_state + 66
-       bne.same @TEMPLATE_nodec
-       dec.z TEMPLATE_state + 48
-       dey
-       jmp @TEMPLATE_BackFromRepoRenderer
-       @TEMPLATE_nodec:
-       nop
-       nop
-       dey
-       jmp @TEMPLATE_BackFromRepoRenderer
-       @TEMPLATE_SwitchDrawP0KV:
-       lda.z TEMPLATE_state + 36
-       sta.z TEMPLATE_state + 57
-       jmp @TEMPLATE_BackFromSwitchDrawP0KV
-       @TEMPLATE_WaitDrawP0KV:
-       nop
-       nop
-       jmp @TEMPLATE_BackFromSwitchDrawP0KV
+      @TEMPLATE_RendererLoopb:
+      nop
+      cpy.z TEMPLATE_state + 57
+      beq.same @TEMPLATE_SwitchDrawP0K1
+      bpl.same @TEMPLATE_WaitDrawP0K1
+      lda (TEMPLATE_state + 34),Y
+      sta GRP0
+      @TEMPLATE_BackFromSwitchDrawP0K1:
+      cpy.z TEMPLATE_state + 37
+      bcc.same @TEMPLATE_SkipDrawP1K1
+      lda (TEMPLATE_state + 54),Y
+      sta.a GRP1
+      @TEMPLATE_BackFromSkipDrawP1:
+      sty.z TEMPLATE_state + 53
+      ldy.z TEMPLATE_state + 48
+      lax (TEMPLATE_state + 49),y
+      stx PF1
+      lda (TEMPLATE_state + 51),y
+      sta PF2
+      stx.z TEMPLATE_state + 45
+      sta.z TEMPLATE_state + 47
+      dey
+      bmi.same @TEMPLATE_pagewraphandler
+      lda (TEMPLATE_state + 49),y
+      @TEMPLATE_cyclebalance:
+      sta.z TEMPLATE_state + 44
+      lda (TEMPLATE_state + 51),y
+      sta.z TEMPLATE_state + 46
+      ldy.z TEMPLATE_state + 53
+      ldx #$1f
+      txs
+      cpy.z TEMPLATE_state + 12
+      php
+      cpy.z TEMPLATE_state + 11
+      php
+      cpy.z TEMPLATE_state + 10
+      php
+      dey
+      cpy.z TEMPLATE_state + 56
+      beq.same @TEMPLATE_RepoRenderer
+      nop
+      nop
+      nop
+      @TEMPLATE_newrepo:
+      ldx.z TEMPLATE_state + 3
+      lda.zx TEMPLATE_state + 29-1,x
+      tax
+      lda.zx TEMPLATE_state + 14,x
+      sta.z TEMPLATE_state + 58
+      nop
+      nop
+      @TEMPLATE_BackFromRepoRenderer:
+      tya
+      and.z TEMPLATE_state + 66
+      bne.same @TEMPLATE_RendererLoopa
+      dec.z TEMPLATE_state + 48
+      bpl.same @TEMPLATE_RendererLoopb
+      @TEMPLATE_donewrenderer:
+      jmp @TEMPLATE_DoneWithRenderer
+      @TEMPLATE_pagewraphandler:
+      jmp @TEMPLATE_cyclebalance
+      @TEMPLATE_SwitchDrawP0KR:
+      lda.z TEMPLATE_state + 36
+      sta.z TEMPLATE_state + 57
+      jmp @TEMPLATE_BackFromSwitchDrawP0KR
+      @TEMPLATE_WaitDrawP0KR:
+      nop
+      nop
+      jmp @TEMPLATE_BackFromSwitchDrawP0KR
+      @TEMPLATE_skipthis:
+      ldx #1
+      jmp @TEMPLATE_goback
+      @TEMPLATE_RepoRenderer:
+      tya
+      ; Keep the two paths cycle-identical without a distant timing-sensitive
+      ; branch. The immediate AND saves one cycle; the non-update path spends it
+      ; on the balancing NOP, so both paths still reach retXKR at the faithful
+      ; cadence. The only conditional branch is now a short local .same edge.
+      and #15
+      beq.same @TEMPLATE_updateXKR
+      ldx #1
+      cpy.a TEMPLATE_state + 57
+      nop
+      jmp @TEMPLATE_retXKR
+      @TEMPLATE_updateXKR:
+      tax
+      dec.z TEMPLATE_state + 48
+      cpy.z TEMPLATE_state + 57
+      @TEMPLATE_retXKR:
+      beq.same @TEMPLATE_SwitchDrawP0KR
+      bpl.same @TEMPLATE_WaitDrawP0KR
+      lda (TEMPLATE_state + 34),Y
+      sta GRP0
+      @TEMPLATE_BackFromSwitchDrawP0KR:
+      sec
+      lda.zx TEMPLATE_state + 46,X
+      ldy.zx TEMPLATE_state + 44,X
+      ldx.z TEMPLATE_state + 3
+      sta PF2
+      lda.zx TEMPLATE_state + 29,x
+      sty PF1
+      tax
+      lda #0
+      sta GRP1
+      lda.zx TEMPLATE_state + 60,X
+      sta HMP1
+      and #$0f
+      tax
+      inx
+      @TEMPLATE_PackedPositionLoopK:
+      dex
+      bne.same @TEMPLATE_PackedPositionLoopK
+      @TEMPLATE_PackedRESP1K:
+      sta RESP1
+      sta WSYNC
+      ldx #$1f
+      txs
+      ldy.z TEMPLATE_state + 56
+      cpy.z TEMPLATE_state + 12
+      php
+      cpy.z TEMPLATE_state + 11
+      php
+      cpy.z TEMPLATE_state + 10
+      php
+      tya
+      and.z TEMPLATE_state + 66
+      and #$FE
+      bne.same @TEMPLATE_skipthis
+      tax
+      nop
+      nop
+      @TEMPLATE_goback:
+      dey
+      cpy.z TEMPLATE_state + 57
+      beq.same @TEMPLATE_SwitchDrawP0KV
+      bpl.same @TEMPLATE_WaitDrawP0KV
+      lda (TEMPLATE_state + 34),Y
+      sta GRP0
+      @TEMPLATE_BackFromSwitchDrawP0KV:
+      lda.zx TEMPLATE_state + 46,X
+      sta PF2
+      lda.zx TEMPLATE_state + 44,X
+      sta PF1
+      sta HMOVE
+      lda #0
+      sta GRP1
+      ldx #$1f
+      txs
+      ldx.z TEMPLATE_state + 3
+      lda.zx TEMPLATE_state + 29,X
+      tax
+      lda.zx TEMPLATE_state + 19,X
+      sta NUSIZ1
+      sta REFP1
+      lda.zx TEMPLATE_state + 24,X
+      sta COLUP1
+      lda.zx TEMPLATE_state + 14,X
+      sec
+      sbc.zx TEMPLATE_state + 39,X
+      sta.z TEMPLATE_state + 37
+      nop
+      nop
+      lda.ax TEMPLATE_player_graphics_lo,X
+      sbc.z TEMPLATE_state + 37
+      sta.z TEMPLATE_state + 54
+      lda #>TEMPLATE_graphics
+      nop
+      sbc #0
+      sta.z TEMPLATE_state + 54+1
+      cpy.z TEMPLATE_state + 12
+      php
+      cpy.z TEMPLATE_state + 11
+      php
+      cpy.z TEMPLATE_state + 10
+      php
+      dec.z TEMPLATE_state + 3
+      bpl.same @TEMPLATE_SetNextLine
+      lda #255
+      jmp @TEMPLATE_SetLastLine
+      @TEMPLATE_SetNextLine:
+      lda.a TEMPLATE_state + 58
+      @TEMPLATE_SetLastLine:
+      sta.z TEMPLATE_state + 56
+      tya
+      and.z TEMPLATE_state + 66
+      bne.same @TEMPLATE_nodec
+      dec.z TEMPLATE_state + 48
+      dey
+      jmp @TEMPLATE_BackFromRepoRenderer
+      @TEMPLATE_nodec:
+      nop
+      nop
+      dey
+      jmp @TEMPLATE_BackFromRepoRenderer
+      @TEMPLATE_SwitchDrawP0KV:
+      lda.z TEMPLATE_state + 36
+      sta.z TEMPLATE_state + 57
+      jmp @TEMPLATE_BackFromSwitchDrawP0KV
+      @TEMPLATE_WaitDrawP0KV:
+      nop
+      nop
+      jmp @TEMPLATE_BackFromSwitchDrawP0KV
 
-       @TEMPLATE_DoneWithRenderer:
+      @TEMPLATE_DoneWithRenderer:
    }
 #if TEMPLATE_lines == 192 || TEMPLATE_lines == 228
    asm sta WSYNC;
 #endif
    asm {
-       ldx.z TEMPLATE_state + 65
-       txs
-       ; Keep the draw-only two-line positioner physically after the hot raster.
-       ; That avoids perturbing its branch-page geometry while still sharing the
-       ; faithful divide-by-15 algorithm with the 181 score handoff.
-       jmp @TEMPLATE_DrawFinalWSYNC
-       @TEMPLATE_DrawPositionASpriteSubroutine:
-       sec
-       sta WSYNC
-       sta HMCLR
-       @TEMPLATE_DrawDivideBy15Loop:
-       sbc #15
-       bcs.same @TEMPLATE_DrawDivideBy15Loop
-       tay
-       lda TEMPLATE_fine_adjust_table - 241,Y
-       sta HMP0,X
-       sta RESP0,X
-       sta WSYNC
-       sta HMOVE
-       rts
-       @TEMPLATE_DrawFinalWSYNC:
-       sta WSYNC
+      ldx.z TEMPLATE_state + 65
+      txs
+      ; Keep the draw-only two-line positioner physically after the hot raster.
+      ; That avoids perturbing its branch-page geometry while still sharing the
+      ; faithful divide-by-15 algorithm with the 181 score handoff.
+      jmp @TEMPLATE_DrawFinalWSYNC
+      @TEMPLATE_DrawPositionASpriteSubroutine:
+      sec
+      sta WSYNC
+      sta HMCLR
+      @TEMPLATE_DrawDivideBy15Loop:
+      sbc #15
+      bcs.same @TEMPLATE_DrawDivideBy15Loop
+      tay
+      lda TEMPLATE_fine_adjust_table - 241,Y
+      sta HMP0,X
+      sta RESP0,X
+      sta WSYNC
+      sta HMOVE
+      rts
+      @TEMPLATE_DrawFinalWSYNC:
+      sta WSYNC
    }
 
 }
@@ -839,33 +839,33 @@ require inline void TEMPLATE_draw(void) {
 require inline void TEMPLATE_overscan(void) {
    // Restore the complete P0 pointer/Y mutation performed during vblank.
    asm {
-       lda TEMPLATE_state + 34
-       clc
-       adc TEMPLATE_state + 13
-       sta TEMPLATE_state + 34
-       lda TEMPLATE_state + 35
-       adc #0
-       sta TEMPLATE_state + 35
-       lda TEMPLATE_state + 34
-       sec
-       sbc TEMPLATE_state + 38
-       sta TEMPLATE_state + 34
-       lda TEMPLATE_state + 35
-       sbc #0
-       sta TEMPLATE_state + 35
-       inc TEMPLATE_state + 13
-       lda TEMPLATE_state + 66
-       bpl.same @TEMPLATE_P0YRestoreDone
-       dec TEMPLATE_state + 13
-       @TEMPLATE_P0YRestoreDone:
-       ; Undo the +2 bias applied to all five multiplexed P1 Y values.
-       ldx #4
-       @TEMPLATE_AdjustYValuesDownLoop:
-       lda TEMPLATE_state + 14,X
-       sec
-       sbc #2
-       sta TEMPLATE_state + 14,X
-       dex
-       bpl.same @TEMPLATE_AdjustYValuesDownLoop
+      lda TEMPLATE_state + 34
+      clc
+      adc TEMPLATE_state + 13
+      sta TEMPLATE_state + 34
+      lda TEMPLATE_state + 35
+      adc #0
+      sta TEMPLATE_state + 35
+      lda TEMPLATE_state + 34
+      sec
+      sbc TEMPLATE_state + 38
+      sta TEMPLATE_state + 34
+      lda TEMPLATE_state + 35
+      sbc #0
+      sta TEMPLATE_state + 35
+      inc TEMPLATE_state + 13
+      lda TEMPLATE_state + 66
+      bpl.same @TEMPLATE_P0YRestoreDone
+      dec TEMPLATE_state + 13
+      @TEMPLATE_P0YRestoreDone:
+      ; Undo the +2 bias applied to all five multiplexed P1 Y values.
+      ldx #4
+      @TEMPLATE_AdjustYValuesDownLoop:
+      lda TEMPLATE_state + 14,X
+      sec
+      sbc #2
+      sta TEMPLATE_state + 14,X
+      dex
+      bpl.same @TEMPLATE_AdjustYValuesDownLoop
    }
 }

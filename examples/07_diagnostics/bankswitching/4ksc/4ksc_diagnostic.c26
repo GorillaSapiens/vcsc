@@ -113,7 +113,7 @@ void main(void) {
    sc_bss[63] := 0x22;
    sc_bss[126] := 0x33;
    if (sc_data != 0xA5 || sc_bss[0] != 0x11 || sc_bss[63] != 0x22 ||
-       sc_bss[126] != 0x33) {
+      sc_bss[126] != 0x33) {
       failure := 0x03;
    }
 

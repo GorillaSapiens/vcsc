@@ -49,9 +49,19 @@ for my $pair (
 $make =~ /^package:.*?rm -rf \$\(PACKAGE_STAGING\).*?tar .*?\n\trm -rf \$\(PACKAGE_STAGING\)/sm
    or die "generic package target does not clean its staging tree\n";
 
-for my $rel (qw(addons/README.md addons/c26.vim addons/s26.vim)) {
+for my $rel (qw(addons/README.md addons/LICENSE.txt addons/c26.vim addons/s26.vim addons/format_c26.pl)) {
    -f File::Spec->catfile($repo, split('/', $rel))
       or die "required packaged addon is missing: $rel\n";
 }
+
+for my $name (qw(c26.vim s26.vim format_c26.pl)) {
+   my $text = read_file(File::Spec->catfile($repo, 'addons', $name));
+   $text =~ /SPDX-License-Identifier: CC0-1\.0/
+      or die "addon must retain its CC0-1.0 notice: $name\n";
+}
+my $license = read_file(File::Spec->catfile($repo, qw(addons LICENSE.txt)));
+$license =~ /\ACC0 1\.0 Universal License\n/ &&
+   $license =~ /4\. Limitations and Disclaimers\./
+   or die "addons/LICENSE.txt must contain the CC0-1.0 license\n";
 
 print "package addons tests passed\n";

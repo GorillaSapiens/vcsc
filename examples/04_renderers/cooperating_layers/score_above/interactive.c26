@@ -25,16 +25,16 @@ void main(void) {
       vcs_ntsc_vsync(); vcs_ntsc_begin_vblank(); prepare_objects();
       vcs_ntsc_end_vblank(); score_draw();
       asm {
-          lda #2
-          sta VBLANK
-          sta WSYNC
+         lda #2
+         sta VBLANK
+         sta WSYNC
       }
       vcs_ntsc_component_handoff();
       intro_establish_visible(); layers_prime();
       asm {
-          lda #0
-          sta WSYNC
-          sta VBLANK
+         lda #0
+         sta WSYNC
+         sta VBLANK
       }
       upper_first(); middle_draw(); lower_draw(); layers_finish();
       // 12 score +8 blanked intro +172 gameplay =192 scanlines.

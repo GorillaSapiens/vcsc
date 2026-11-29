@@ -41,8 +41,8 @@ include "renderers/all_five_sections_common.c26"
 
 inline void TEMPLATE_validate_profile(void) {
    asm {
-       .if TEMPLATE_SCORE_PROFILE != 0 || TEMPLATE_PROFILE_LINES != 192 || TEMPLATE_SECTION_LINES != 192 || TEMPLATE_PF_BYTES != 48 || TEMPLATE_PF_ROWS != 12 || TEMPLATE_PRIVATE_BYTES != 62 || TEMPLATE_TOTAL_BYTES != 83 || TEMPLATE_CACHE_BYTES != 14 || TEMPLATE_PAIR_LIMIT != 96 || TEMPLATE_MISSILE_LIMIT != 95 || TEMPLATE_BALL_BIAS != 2 || TEMPLATE_FIRST_CACHE != 0 || TEMPLATE_TERMINAL_BASE != 44
-       .error "Internal profile constants must not be overridden"
-       .endif
+      .if TEMPLATE_SCORE_PROFILE != 0 || TEMPLATE_PROFILE_LINES != 192 || TEMPLATE_SECTION_LINES != 192 || TEMPLATE_PF_BYTES != 48 || TEMPLATE_PF_ROWS != 12 || TEMPLATE_PRIVATE_BYTES != 62 || TEMPLATE_TOTAL_BYTES != 83 || TEMPLATE_CACHE_BYTES != 14 || TEMPLATE_PAIR_LIMIT != 96 || TEMPLATE_MISSILE_LIMIT != 95 || TEMPLATE_BALL_BIAS != 2 || TEMPLATE_FIRST_CACHE != 0 || TEMPLATE_TERMINAL_BASE != 44
+      .error "Internal profile constants must not be overridden"
+      .endif
    }
 }

@@ -233,25 +233,25 @@ enum TEMPLATE_contract {
 require inline void TEMPLATE_init(void) {
    // Build identity priority in place. Count down to keep the loop compact.
    asm {
-       ldx #5
-       @TEMPLATE_InitPriority:
-       txa
-       sta.zx TEMPLATE_priority,X
-       dex
-       bpl.same @TEMPLATE_InitPriority
+      ldx #5
+      @TEMPLATE_InitPriority:
+      txa
+      sta.zx TEMPLATE_priority,X
+      dex
+      bpl.same @TEMPLATE_InitPriority
    }
 #if TEMPLATE_lines == 228
    // The native-228 profile keeps sprite_bit in zero page rather than spending
    // six more bytes in the cycle-critical ROM bank.
    asm {
-       lda #1
-       ldx #0
-       @TEMPLATE_InitSpriteBit:
-       sta.zx TEMPLATE_sprite_bit,X
-       asl
-       inx
-       cpx #6
-       bne.same @TEMPLATE_InitSpriteBit
+      lda #1
+      ldx #0
+      @TEMPLATE_InitSpriteBit:
+      sta.zx TEMPLATE_sprite_bit,X
+      asl
+      inx
+      cpx #6
+      bne.same @TEMPLATE_InitSpriteBit
    }
 #endif
 }
@@ -265,119 +265,119 @@ void TEMPLATE_sort_events(void) {
    // values to the assembler without generating any runtime bytes.
 #if TEMPLATE_lines == 228
    asm {
-       TEMPLATE_LOGICAL_HEIGHT = 113
-       TEMPLATE_TOP_PRELOAD_BASE = 107
-       TEMPLATE_PLAYFIELD_HALF = 114
+      TEMPLATE_LOGICAL_HEIGHT = 113
+      TEMPLATE_TOP_PRELOAD_BASE = 107
+      TEMPLATE_PLAYFIELD_HALF = 114
    }
 #else
    asm {
-       TEMPLATE_LOGICAL_HEIGHT = 95
-       TEMPLATE_TOP_PRELOAD_BASE = 89
-       TEMPLATE_PLAYFIELD_HALF = 96
+      TEMPLATE_LOGICAL_HEIGHT = 95
+      TEMPLATE_TOP_PRELOAD_BASE = 89
+      TEMPLATE_PLAYFIELD_HALF = 96
    }
 #endif
    // These must remain textual aliases.  An assembler '=' equate to a
    // relocatable table loses the relocation in o26 output and turns the PF0
    // loads into absolute $0000+X reads after final link.
    asm {
-       .def TEMPLATE_PF0_LEFT TEMPLATE_playfield_left_pf0
-       .def TEMPLATE_PF0_RIGHT TEMPLATE_playfield_right_pf0
-       ldx.z TEMPLATE_event_order + 1
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 2
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort0Done
-       stx.z TEMPLATE_event_order + 2
-       sty.z TEMPLATE_event_order + 1
-       @TEMPLATE_Sort0Done:
-       ldx.z TEMPLATE_event_order + 4
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 5
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort1Done
-       stx.z TEMPLATE_event_order + 5
-       sty.z TEMPLATE_event_order + 4
-       @TEMPLATE_Sort1Done:
-       ldx.z TEMPLATE_event_order + 0
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 2
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort2Done
-       stx.z TEMPLATE_event_order + 2
-       sty.z TEMPLATE_event_order + 0
-       @TEMPLATE_Sort2Done:
-       ldx.z TEMPLATE_event_order + 3
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 5
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort3Done
-       stx.z TEMPLATE_event_order + 5
-       sty.z TEMPLATE_event_order + 3
-       @TEMPLATE_Sort3Done:
-       ldx.z TEMPLATE_event_order + 0
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 1
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort4Done
-       stx.z TEMPLATE_event_order + 1
-       sty.z TEMPLATE_event_order + 0
-       @TEMPLATE_Sort4Done:
-       ldx.z TEMPLATE_event_order + 3
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 4
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort5Done
-       stx.z TEMPLATE_event_order + 4
-       sty.z TEMPLATE_event_order + 3
-       @TEMPLATE_Sort5Done:
-       ldx.z TEMPLATE_event_order + 2
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 5
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort6Done
-       stx.z TEMPLATE_event_order + 5
-       sty.z TEMPLATE_event_order + 2
-       @TEMPLATE_Sort6Done:
-       ldx.z TEMPLATE_event_order + 0
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 3
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort7Done
-       stx.z TEMPLATE_event_order + 3
-       sty.z TEMPLATE_event_order + 0
-       @TEMPLATE_Sort7Done:
-       ldx.z TEMPLATE_event_order + 1
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 4
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort8Done
-       stx.z TEMPLATE_event_order + 4
-       sty.z TEMPLATE_event_order + 1
-       @TEMPLATE_Sort8Done:
-       ldx.z TEMPLATE_event_order + 2
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 4
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort9Done
-       stx.z TEMPLATE_event_order + 4
-       sty.z TEMPLATE_event_order + 2
-       @TEMPLATE_Sort9Done:
-       ldx.z TEMPLATE_event_order + 1
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 3
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort10Done
-       stx.z TEMPLATE_event_order + 3
-       sty.z TEMPLATE_event_order + 1
-       @TEMPLATE_Sort10Done:
-       ldx.z TEMPLATE_event_order + 2
-       lda.zx TEMPLATE_setup_line,X
-       ldy.z TEMPLATE_event_order + 3
-       cmp.ay TEMPLATE_setup_line,Y
-       bcs.same @TEMPLATE_Sort11Done
-       stx.z TEMPLATE_event_order + 3
-       sty.z TEMPLATE_event_order + 2
-       @TEMPLATE_Sort11Done:
+      .def TEMPLATE_PF0_LEFT TEMPLATE_playfield_left_pf0
+      .def TEMPLATE_PF0_RIGHT TEMPLATE_playfield_right_pf0
+      ldx.z TEMPLATE_event_order + 1
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 2
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort0Done
+      stx.z TEMPLATE_event_order + 2
+      sty.z TEMPLATE_event_order + 1
+      @TEMPLATE_Sort0Done:
+      ldx.z TEMPLATE_event_order + 4
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 5
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort1Done
+      stx.z TEMPLATE_event_order + 5
+      sty.z TEMPLATE_event_order + 4
+      @TEMPLATE_Sort1Done:
+      ldx.z TEMPLATE_event_order + 0
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 2
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort2Done
+      stx.z TEMPLATE_event_order + 2
+      sty.z TEMPLATE_event_order + 0
+      @TEMPLATE_Sort2Done:
+      ldx.z TEMPLATE_event_order + 3
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 5
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort3Done
+      stx.z TEMPLATE_event_order + 5
+      sty.z TEMPLATE_event_order + 3
+      @TEMPLATE_Sort3Done:
+      ldx.z TEMPLATE_event_order + 0
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 1
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort4Done
+      stx.z TEMPLATE_event_order + 1
+      sty.z TEMPLATE_event_order + 0
+      @TEMPLATE_Sort4Done:
+      ldx.z TEMPLATE_event_order + 3
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 4
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort5Done
+      stx.z TEMPLATE_event_order + 4
+      sty.z TEMPLATE_event_order + 3
+      @TEMPLATE_Sort5Done:
+      ldx.z TEMPLATE_event_order + 2
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 5
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort6Done
+      stx.z TEMPLATE_event_order + 5
+      sty.z TEMPLATE_event_order + 2
+      @TEMPLATE_Sort6Done:
+      ldx.z TEMPLATE_event_order + 0
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 3
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort7Done
+      stx.z TEMPLATE_event_order + 3
+      sty.z TEMPLATE_event_order + 0
+      @TEMPLATE_Sort7Done:
+      ldx.z TEMPLATE_event_order + 1
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 4
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort8Done
+      stx.z TEMPLATE_event_order + 4
+      sty.z TEMPLATE_event_order + 1
+      @TEMPLATE_Sort8Done:
+      ldx.z TEMPLATE_event_order + 2
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 4
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort9Done
+      stx.z TEMPLATE_event_order + 4
+      sty.z TEMPLATE_event_order + 2
+      @TEMPLATE_Sort9Done:
+      ldx.z TEMPLATE_event_order + 1
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 3
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort10Done
+      stx.z TEMPLATE_event_order + 3
+      sty.z TEMPLATE_event_order + 1
+      @TEMPLATE_Sort10Done:
+      ldx.z TEMPLATE_event_order + 2
+      lda.zx TEMPLATE_setup_line,X
+      ldy.z TEMPLATE_event_order + 3
+      cmp.ay TEMPLATE_setup_line,Y
+      bcs.same @TEMPLATE_Sort11Done
+      stx.z TEMPLATE_event_order + 3
+      sty.z TEMPLATE_event_order + 2
+      @TEMPLATE_Sort11Done:
    }
 }
 
@@ -403,62 +403,62 @@ void TEMPLATE_sort_events(void) {
 // per-slot schedules in draw(); no variable branch chain runs under the beam.
 page void TEMPLATE_resp_jump_table(void) {
    asm {
-       .align 256
-       TEMPLATE_P0RespJumpBase:
-       jmp TEMPLATE_P0RespSlot0
-       jmp TEMPLATE_P0RespSlot1
-       jmp TEMPLATE_P0RespSlot2
-       jmp TEMPLATE_P0RespSlot3
-       jmp TEMPLATE_P0RespSlot4
-       jmp TEMPLATE_P0RespSlot5
-       jmp TEMPLATE_P0RespSlot6
-       jmp TEMPLATE_P0RespSlot7
-       jmp TEMPLATE_P0RespSlot8
-       jmp TEMPLATE_P0RespSlot9
-       jmp TEMPLATE_P0RespSlot10
-       jmp TEMPLATE_P0RespSlot11
-       ; Equal-X retained continuation: same jump-page/lane encoding, but the
-       ; landing replaces RESP0 with HMCLR so the already-correct horizontal
-       ; position survives.  Three bytes come out of the old +$24..+$3f pad.
-       TEMPLATE_P0RetainJump:
-       jmp TEMPLATE_P0RetainSlot
-       ; The old 25-byte P0/P1 alignment pad is useful VBLANK code space.
-       ; A retained-P0 proof normally sets bit 7 only while P0 is still viable.
-       ; Exact-six deferral uses the otherwise-invalid $80 state (bit7 set, lane
-       ; bit0 clear) as a marker; seeing the later same-X proof turns it into $81.
-       TEMPLATE_ProveP0Retain:
-       lda.z TEMPLATE_position_packed
-       bmi.same @TEMPLATE_ProveP0Marker
-       lsr
-       bcc.same @TEMPLATE_ProveP0Done
-       rol
-       ora #$80
-       @TEMPLATE_ProveP0Store:
-       sta.z TEMPLATE_position_packed
-       @TEMPLATE_ProveP0Done:
-       rts
-       @TEMPLATE_ProveP0Marker:
-       ora #1
-       bne.same @TEMPLATE_ProveP0Store
-       ; The old equal-X delta-12 bridge marker is obsolete: the measured same-X
-       ; rule now rejects reuse below thirteen bands.  Keep the historical pad so
-       ; the P1 jump-table phase remains unchanged.
-       .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea
-       TEMPLATE_P1RespJumpBase:
-       jmp TEMPLATE_P1RespSlot0
-       jmp TEMPLATE_P1RespSlot1
-       jmp TEMPLATE_P1RespSlot2
-       jmp TEMPLATE_P1RespSlot3
-       jmp TEMPLATE_P1RespSlot4
-       jmp TEMPLATE_P1RespSlot5
-       jmp TEMPLATE_P1RespSlot6
-       jmp TEMPLATE_P1RespSlot7
-       jmp TEMPLATE_P1RespSlot8
-       jmp TEMPLATE_P1RespSlot9
-       jmp TEMPLATE_P1RespSlot10
-       jmp TEMPLATE_P1RespSlot11
-       TEMPLATE_P1RetainJump:
-       jmp TEMPLATE_P1RetainSlot
+      .align 256
+      TEMPLATE_P0RespJumpBase:
+      jmp TEMPLATE_P0RespSlot0
+      jmp TEMPLATE_P0RespSlot1
+      jmp TEMPLATE_P0RespSlot2
+      jmp TEMPLATE_P0RespSlot3
+      jmp TEMPLATE_P0RespSlot4
+      jmp TEMPLATE_P0RespSlot5
+      jmp TEMPLATE_P0RespSlot6
+      jmp TEMPLATE_P0RespSlot7
+      jmp TEMPLATE_P0RespSlot8
+      jmp TEMPLATE_P0RespSlot9
+      jmp TEMPLATE_P0RespSlot10
+      jmp TEMPLATE_P0RespSlot11
+      ; Equal-X retained continuation: same jump-page/lane encoding, but the
+      ; landing replaces RESP0 with HMCLR so the already-correct horizontal
+      ; position survives.  Three bytes come out of the old +$24..+$3f pad.
+      TEMPLATE_P0RetainJump:
+      jmp TEMPLATE_P0RetainSlot
+      ; The old 25-byte P0/P1 alignment pad is useful VBLANK code space.
+      ; A retained-P0 proof normally sets bit 7 only while P0 is still viable.
+      ; Exact-six deferral uses the otherwise-invalid $80 state (bit7 set, lane
+      ; bit0 clear) as a marker; seeing the later same-X proof turns it into $81.
+      TEMPLATE_ProveP0Retain:
+      lda.z TEMPLATE_position_packed
+      bmi.same @TEMPLATE_ProveP0Marker
+      lsr
+      bcc.same @TEMPLATE_ProveP0Done
+      rol
+      ora #$80
+      @TEMPLATE_ProveP0Store:
+      sta.z TEMPLATE_position_packed
+      @TEMPLATE_ProveP0Done:
+      rts
+      @TEMPLATE_ProveP0Marker:
+      ora #1
+      bne.same @TEMPLATE_ProveP0Store
+      ; The old equal-X delta-12 bridge marker is obsolete: the measured same-X
+      ; rule now rejects reuse below thirteen bands.  Keep the historical pad so
+      ; the P1 jump-table phase remains unchanged.
+      .byte $ea,$ea,$ea,$ea,$ea,$ea,$ea,$ea
+      TEMPLATE_P1RespJumpBase:
+      jmp TEMPLATE_P1RespSlot0
+      jmp TEMPLATE_P1RespSlot1
+      jmp TEMPLATE_P1RespSlot2
+      jmp TEMPLATE_P1RespSlot3
+      jmp TEMPLATE_P1RespSlot4
+      jmp TEMPLATE_P1RespSlot5
+      jmp TEMPLATE_P1RespSlot6
+      jmp TEMPLATE_P1RespSlot7
+      jmp TEMPLATE_P1RespSlot8
+      jmp TEMPLATE_P1RespSlot9
+      jmp TEMPLATE_P1RespSlot10
+      jmp TEMPLATE_P1RespSlot11
+      TEMPLATE_P1RetainJump:
+      jmp TEMPLATE_P1RetainSlot
    }
 }
 
@@ -481,144 +481,144 @@ void TEMPLATE_exact_six_p0(void) {
    // backward scan".  An already-proven retained P0 is negative and untouched.
    // This nine-byte helper occupies the old bridge-marker hole exactly.
    asm {
-       .align 4096, $1f7
-       lda.z TEMPLATE_position_packed
-       bmi.same @TEMPLATE_ExactSixP0Done
-       lsr
-       ror
-       sta.z TEMPLATE_position_packed
-       @TEMPLATE_ExactSixP0Done:
+      .align 4096, $1f7
+      lda.z TEMPLATE_position_packed
+      bmi.same @TEMPLATE_ExactSixP0Done
+      lsr
+      ror
+      sta.z TEMPLATE_position_packed
+      @TEMPLATE_ExactSixP0Done:
    }
 }
 
 void TEMPLATE_preload_top(void) {
    asm {
-       .callstackextra 2
-       ; Pre-position one accepted event whose normal setup pipeline begins above
-       ; the top visible band.  setup_index names its compact rank; event_code and
-       ; position_packed have already been loaded from that rank.  pair_y,
-       ; action_y, and event_stage are free draw-time scratch until the first
-       ; ordinary visible event is made hot below.
-       ;
-       ; The packed positioner is intentionally the same cycle shape as the
-       ; ordinary enhanced renderer: a three-cycle prefix followed by TXA, then
-       ; RESP on the calibrated coarse slot and HMOVE at cycle zero of the next
-       ; scanline.  Playfield timing is irrelevant while VBLANK is asserted.
-       @TEMPLATE_PreloadTop:
-       lda.z TEMPLATE_event_code
-       and #$0f
-       bit.z TEMPLATE_position_packed
-       bvs.same @TEMPLATE_PreloadTopP1Id
-       sec
-       sbc #7
-       jmp @TEMPLATE_PreloadTopHaveId
-       @TEMPLATE_PreloadTopP1Id:
-       sec
-       sbc #1
-       @TEMPLATE_PreloadTopHaveId:
-       sta.z TEMPLATE_pair_y
-       tax
-       lda.zx TEMPLATE_color,X
-       bit.z TEMPLATE_position_packed
-       bvs.same @TEMPLATE_PreloadTopColor1
-       sta COLUP0
-       jmp @TEMPLATE_PreloadTopColorDone
-       @TEMPLATE_PreloadTopColor1:
-       sta COLUP1
-       @TEMPLATE_PreloadTopColorDone:
-       ; The retained divide-by-15 positioner uses the original X origin, seven
-       ; logical pixels to the right of this renderer's public convention. Rotate
-       ; by -7 modulo 160; 153..159 intentionally wrap through the TIA left edge.
-       lda.zx TEMPLATE_x,X
-       sec
-       sbc #7
-       bcs.same @TEMPLATE_PreloadTopXReady
-       clc
-       adc #160
-       @TEMPLATE_PreloadTopXReady:
-       bit.z TEMPLATE_position_packed
-       bvs.same @TEMPLATE_PreloadTopUseP1
-       ldx #0
-       jmp @TEMPLATE_PreloadTopHaveLane
-       @TEMPLATE_PreloadTopUseP1:
-       ldx #1
-       @TEMPLATE_PreloadTopHaveLane:
-       ; VBLANK can use the conventional divide-by-15 positioner instead of the
-       ; PF-aware visible-raster lattice.  The EOR/shift tail synthesizes HMP
-       ; directly, avoiding a second 160-byte X table in the compact 4K profile.
-       sec
-       sta WSYNC
-       sta HMCLR
-       @TEMPLATE_PreloadTopDivide15:
-       sbc #15
-       bcs.same @TEMPLATE_PreloadTopDivide15
-       eor #7
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,X
-       sta RESP0,X
-       sta WSYNC
-       sta HMOVE
-       txa
-       sta.z TEMPLATE_position_packed
-       ; Seed the graphics pipeline so the first bitmap row is published on the
-       ; logical band named by Y.  The highest logical band is the first visible pair, therefore
-       ; a sprite at the maximum Y starts on the first glyph state immediately.  Each lower Y needs one
-       ; additional zero-filled predecessor.  The existing state graph already
-       ; contains the complete six-step blank chain needed for P0 Y=89:
-       ;   55..60 -> 49..54 -> 7..12 -> 13..18 -> 19..24 -> 1..6 -> glyph.
-       ; P1 reaches this path at Y>=92 and uses the shorter tail of the same chain.
-       @TEMPLATE_PreloadTopState:
-       ldx.z TEMPLATE_pair_y
-       lda.zx TEMPLATE_y,X
-       cmp #TEMPLATE_LOGICAL_HEIGHT
-       beq.same @TEMPLATE_PreloadTopVisibleState
-       ; the six Y values immediately below the maximum map to predecessor-state bases stored in otherwise
-       ; unreachable graphics_next states 39..44.  P0 alone reaches preload at
-       ; the lowest three top-preload Y values while P1 still uses the ordinary visible setup path; those three
-       ; cases need one extra blank predecessor to remain vertically aligned with
-       ; P1.  States 67..72 -> 55..60 provide the additional Y=89 predecessor,
-       ; while the the next two top-preload Y values entries select 55/49 directly.  the upper three top-preload Y values are already
-       ; shared by both lanes and retain their proven states.  Preloading every
-       ; action_y at/above the top band keeps setup work out
-       ; of the first visible band, where there is no spare scanline above it.
-       sec
-       sbc #TEMPLATE_TOP_PRELOAD_BASE
-       tay
-       lda.ay TEMPLATE_graphics_next + 39,Y
-       clc
-       adc.z TEMPLATE_pair_y
-       tay
-       lda #0
-       jmp @TEMPLATE_PreloadTopInstallState
+      .callstackextra 2
+      ; Pre-position one accepted event whose normal setup pipeline begins above
+      ; the top visible band.  setup_index names its compact rank; event_code and
+      ; position_packed have already been loaded from that rank.  pair_y,
+      ; action_y, and event_stage are free draw-time scratch until the first
+      ; ordinary visible event is made hot below.
+      ;
+      ; The packed positioner is intentionally the same cycle shape as the
+      ; ordinary enhanced renderer: a three-cycle prefix followed by TXA, then
+      ; RESP on the calibrated coarse slot and HMOVE at cycle zero of the next
+      ; scanline.  Playfield timing is irrelevant while VBLANK is asserted.
+      @TEMPLATE_PreloadTop:
+      lda.z TEMPLATE_event_code
+      and #$0f
+      bit.z TEMPLATE_position_packed
+      bvs.same @TEMPLATE_PreloadTopP1Id
+      sec
+      sbc #7
+      jmp @TEMPLATE_PreloadTopHaveId
+      @TEMPLATE_PreloadTopP1Id:
+      sec
+      sbc #1
+      @TEMPLATE_PreloadTopHaveId:
+      sta.z TEMPLATE_pair_y
+      tax
+      lda.zx TEMPLATE_color,X
+      bit.z TEMPLATE_position_packed
+      bvs.same @TEMPLATE_PreloadTopColor1
+      sta COLUP0
+      jmp @TEMPLATE_PreloadTopColorDone
+      @TEMPLATE_PreloadTopColor1:
+      sta COLUP1
+      @TEMPLATE_PreloadTopColorDone:
+      ; The retained divide-by-15 positioner uses the original X origin, seven
+      ; logical pixels to the right of this renderer's public convention. Rotate
+      ; by -7 modulo 160; 153..159 intentionally wrap through the TIA left edge.
+      lda.zx TEMPLATE_x,X
+      sec
+      sbc #7
+      bcs.same @TEMPLATE_PreloadTopXReady
+      clc
+      adc #160
+      @TEMPLATE_PreloadTopXReady:
+      bit.z TEMPLATE_position_packed
+      bvs.same @TEMPLATE_PreloadTopUseP1
+      ldx #0
+      jmp @TEMPLATE_PreloadTopHaveLane
+      @TEMPLATE_PreloadTopUseP1:
+      ldx #1
+      @TEMPLATE_PreloadTopHaveLane:
+      ; VBLANK can use the conventional divide-by-15 positioner instead of the
+      ; PF-aware visible-raster lattice.  The EOR/shift tail synthesizes HMP
+      ; directly, avoiding a second 160-byte X table in the compact 4K profile.
+      sec
+      sta WSYNC
+      sta HMCLR
+      @TEMPLATE_PreloadTopDivide15:
+      sbc #15
+      bcs.same @TEMPLATE_PreloadTopDivide15
+      eor #7
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,X
+      sta RESP0,X
+      sta WSYNC
+      sta HMOVE
+      txa
+      sta.z TEMPLATE_position_packed
+      ; Seed the graphics pipeline so the first bitmap row is published on the
+      ; logical band named by Y.  The highest logical band is the first visible pair, therefore
+      ; a sprite at the maximum Y starts on the first glyph state immediately.  Each lower Y needs one
+      ; additional zero-filled predecessor.  The existing state graph already
+      ; contains the complete six-step blank chain needed for P0 Y=89:
+      ;   55..60 -> 49..54 -> 7..12 -> 13..18 -> 19..24 -> 1..6 -> glyph.
+      ; P1 reaches this path at Y>=92 and uses the shorter tail of the same chain.
+      @TEMPLATE_PreloadTopState:
+      ldx.z TEMPLATE_pair_y
+      lda.zx TEMPLATE_y,X
+      cmp #TEMPLATE_LOGICAL_HEIGHT
+      beq.same @TEMPLATE_PreloadTopVisibleState
+      ; the six Y values immediately below the maximum map to predecessor-state bases stored in otherwise
+      ; unreachable graphics_next states 39..44.  P0 alone reaches preload at
+      ; the lowest three top-preload Y values while P1 still uses the ordinary visible setup path; those three
+      ; cases need one extra blank predecessor to remain vertically aligned with
+      ; P1.  States 67..72 -> 55..60 provide the additional Y=89 predecessor,
+      ; while the the next two top-preload Y values entries select 55/49 directly.  the upper three top-preload Y values are already
+      ; shared by both lanes and retain their proven states.  Preloading every
+      ; action_y at/above the top band keeps setup work out
+      ; of the first visible band, where there is no spare scanline above it.
+      sec
+      sbc #TEMPLATE_TOP_PRELOAD_BASE
+      tay
+      lda.ay TEMPLATE_graphics_next + 39,Y
+      clc
+      adc.z TEMPLATE_pair_y
+      tay
+      lda #0
+      jmp @TEMPLATE_PreloadTopInstallState
 
-       @TEMPLATE_PreloadTopVisibleState:
-       txa
-       clc
-       adc #1
-       tay
-       lda.ay TEMPLATE_graphics_next,Y
-       ; first/top bitmap state for this id
-       tay
-       lda.ay TEMPLATE_graphics,Y
+      @TEMPLATE_PreloadTopVisibleState:
+      txa
+      clc
+      adc #1
+      tay
+      lda.ay TEMPLATE_graphics_next,Y
+      ; first/top bitmap state for this id
+      tay
+      lda.ay TEMPLATE_graphics,Y
 
-       @TEMPLATE_PreloadTopInstallState:
-       ldx.z TEMPLATE_position_packed
-       bne.same @TEMPLATE_PreloadTopInstall1
-       sty.z TEMPLATE_gfx_index
-       sta.z TEMPLATE_current_gfx
-       ; HMOVE consumes HMP during the first part of this scanline.  Clear motion
-       ; only after the graphics-state work above; clearing it immediately after
-       ; HMOVE collapses fine motion and produces 15-pixel coarse jumps.
-       sta HMCLR
-       rts
-       @TEMPLATE_PreloadTopInstall1:
-       sty.z TEMPLATE_gfx_index + 1
-       sta.z TEMPLATE_current_gfx + 1
-       sta HMCLR
-       rts
+      @TEMPLATE_PreloadTopInstallState:
+      ldx.z TEMPLATE_position_packed
+      bne.same @TEMPLATE_PreloadTopInstall1
+      sty.z TEMPLATE_gfx_index
+      sta.z TEMPLATE_current_gfx
+      ; HMOVE consumes HMP during the first part of this scanline.  Clear motion
+      ; only after the graphics-state work above; clearing it immediately after
+      ; HMOVE collapses fine motion and produces 15-pixel coarse jumps.
+      sta HMCLR
+      rts
+      @TEMPLATE_PreloadTopInstall1:
+      sty.z TEMPLATE_gfx_index + 1
+      sta.z TEMPLATE_current_gfx + 1
+      sta HMCLR
+      rts
    }
 
 
@@ -626,194 +626,194 @@ void TEMPLATE_preload_top(void) {
 
 void TEMPLATE_vblank_worker(void) {
    asm {
-       .callstackextra 2
-       jmp @TEMPLATE_VblankStart
-       ; Choose one hardware lane for X. Since every logical sprite is exactly
-       ; eight bands tall, conflict tests collapse to small Y-distance checks:
-       ; P0's attribute/setup+bitmap interval conflicts on the same lane through
-       ; |dy|<=14; P1 conflicts through |dy|<=11. The extra two bands keep a
-       ; new sprite's COLUP/NUSIZ/REFP writes off the tail of the old sprite. Setup events on opposite lanes retain two
-       ; ordinary bands between them so the raster can stage the following event.
-       @TEMPLATE_ChooseLane:
-       stx.z TEMPLATE_setup_sprite
-       lda.zx TEMPLATE_y,X
-       sta.z TEMPLATE_pair_y
-       ; candidate Y
-       lda #3
-       ; bit0=P0 possible, bit1=P1 possible
-       sta.z TEMPLATE_position_packed
-       ; event_order[0..setup_index-1] is the compact accepted-sprite list. Scan it
-       ; backward so the loop needs no long forward end-test: the first sprite can
-       ; return P0 immediately, and later iterations terminate with DEY/BMI.
-       ldy.z TEMPLATE_setup_index
-       bne.same @TEMPLATE_ChooseHavePrior
-       ; Do not seed the first accepted sprite blindly on P0.  If priority[1] is
-       ; 1..6 bands above priority[0], that orientation makes the second sprite
-       ; impossible on both lanes: P0 is still inside the long same-lane setup
-       ; window and P1 hits the opposite-lane setup-spacing hazard.  In a narrow
-       ; six-sprite pile the old greedy choice could therefore emit only one
-       ; logical sprite for an entire frame.
-       ;
-       ; Looking at the second priority candidate is sufficient to eliminate that
-       ; catastrophic case without adding a second allocation pass.  Seed the
-       ; lower first sprite on P1 only for a +1..+6 Y gap; every other relative-Y
-       ; case keeps the historical P0 seed and guarantees candidate two a lane.
-       ldx.z TEMPLATE_priority + 1
-       lda.zx TEMPLATE_y,X
-       sec
-       sbc.z TEMPLATE_pair_y
-       beq.same @TEMPLATE_ChooseFirstP0
-       cmp #7
-       bcc.same @TEMPLATE_ChooseFirstP1
-       @TEMPLATE_ChooseFirstP0:
-       ; With both lanes free, use the ordinary tie-break shared with later
-       ; candidates.
-       jmp @TEMPLATE_ChoosePreferP0
-       @TEMPLATE_ChooseFirstP1:
-       lda #1
-       ldx.z TEMPLATE_setup_sprite
-       rts
-       @TEMPLATE_ChooseHavePrior:
-       dey
-       @TEMPLATE_ChooseLoop:
-       lda.ay TEMPLATE_event_order,Y
-       tax
-       ; A separation of fifteen or more bands cannot conflict on either lane.
-       ; Reject those overwhelmingly common pairs before paying for lane_for[]
-       ; and the lane-specific checks.  Besides being cheaper, this keeps busy
-       ; six-sprite VBLANK scheduling comfortably ahead of the display deadline.
-       lda.z TEMPLATE_pair_y
-       sec
-       sbc.zx TEMPLATE_y,X
-       bcc.same @TEMPLATE_ChooseCandidateBelow
-       cmp #15
-       bcc.same @TEMPLATE_ChooseAboveClose
-       jmp @TEMPLATE_ChooseAfterOther
+      .callstackextra 2
+      jmp @TEMPLATE_VblankStart
+      ; Choose one hardware lane for X. Since every logical sprite is exactly
+      ; eight bands tall, conflict tests collapse to small Y-distance checks:
+      ; P0's attribute/setup+bitmap interval conflicts on the same lane through
+      ; |dy|<=14; P1 conflicts through |dy|<=11. The extra two bands keep a
+      ; new sprite's COLUP/NUSIZ/REFP writes off the tail of the old sprite. Setup events on opposite lanes retain two
+      ; ordinary bands between them so the raster can stage the following event.
+      @TEMPLATE_ChooseLane:
+      stx.z TEMPLATE_setup_sprite
+      lda.zx TEMPLATE_y,X
+      sta.z TEMPLATE_pair_y
+      ; candidate Y
+      lda #3
+      ; bit0=P0 possible, bit1=P1 possible
+      sta.z TEMPLATE_position_packed
+      ; event_order[0..setup_index-1] is the compact accepted-sprite list. Scan it
+      ; backward so the loop needs no long forward end-test: the first sprite can
+      ; return P0 immediately, and later iterations terminate with DEY/BMI.
+      ldy.z TEMPLATE_setup_index
+      bne.same @TEMPLATE_ChooseHavePrior
+      ; Do not seed the first accepted sprite blindly on P0.  If priority[1] is
+      ; 1..6 bands above priority[0], that orientation makes the second sprite
+      ; impossible on both lanes: P0 is still inside the long same-lane setup
+      ; window and P1 hits the opposite-lane setup-spacing hazard.  In a narrow
+      ; six-sprite pile the old greedy choice could therefore emit only one
+      ; logical sprite for an entire frame.
+      ;
+      ; Looking at the second priority candidate is sufficient to eliminate that
+      ; catastrophic case without adding a second allocation pass.  Seed the
+      ; lower first sprite on P1 only for a +1..+6 Y gap; every other relative-Y
+      ; case keeps the historical P0 seed and guarantees candidate two a lane.
+      ldx.z TEMPLATE_priority + 1
+      lda.zx TEMPLATE_y,X
+      sec
+      sbc.z TEMPLATE_pair_y
+      beq.same @TEMPLATE_ChooseFirstP0
+      cmp #7
+      bcc.same @TEMPLATE_ChooseFirstP1
+      @TEMPLATE_ChooseFirstP0:
+      ; With both lanes free, use the ordinary tie-break shared with later
+      ; candidates.
+      jmp @TEMPLATE_ChoosePreferP0
+      @TEMPLATE_ChooseFirstP1:
+      lda #1
+      ldx.z TEMPLATE_setup_sprite
+      rts
+      @TEMPLATE_ChooseHavePrior:
+      dey
+      @TEMPLATE_ChooseLoop:
+      lda.ay TEMPLATE_event_order,Y
+      tax
+      ; A separation of fifteen or more bands cannot conflict on either lane.
+      ; Reject those overwhelmingly common pairs before paying for lane_for[]
+      ; and the lane-specific checks.  Besides being cheaper, this keeps busy
+      ; six-sprite VBLANK scheduling comfortably ahead of the display deadline.
+      lda.z TEMPLATE_pair_y
+      sec
+      sbc.zx TEMPLATE_y,X
+      bcc.same @TEMPLATE_ChooseCandidateBelow
+      cmp #15
+      bcc.same @TEMPLATE_ChooseAboveClose
+      jmp @TEMPLATE_ChooseAfterOther
 
-       @TEMPLATE_ChooseAboveClose:
-       sta.z TEMPLATE_event_stage
-       lda.zx TEMPLATE_lane_for,X
-       sta.z TEMPLATE_pending0_valid
-       ; other lane
-       ldx.z TEMPLATE_event_stage
-       jmp @TEMPLATE_ChooseCandidateAtOrAbove
+      @TEMPLATE_ChooseAboveClose:
+      sta.z TEMPLATE_event_stage
+      lda.zx TEMPLATE_lane_for,X
+      sta.z TEMPLATE_pending0_valid
+      ; other lane
+      ldx.z TEMPLATE_event_stage
+      jmp @TEMPLATE_ChooseCandidateAtOrAbove
 
-       @TEMPLATE_ChooseCandidateBelow:
-       ; Candidate is below the assigned sprite; abs(dy) is cheap here.
-       eor #$ff
-       clc
-       adc #1
-       cmp #15
-       bcc.same @TEMPLATE_ChooseBelowClose
-       jmp @TEMPLATE_ChooseAfterOther
+      @TEMPLATE_ChooseCandidateBelow:
+      ; Candidate is below the assigned sprite; abs(dy) is cheap here.
+      eor #$ff
+      clc
+      adc #1
+      cmp #15
+      bcc.same @TEMPLATE_ChooseBelowClose
+      jmp @TEMPLATE_ChooseAfterOther
 
-       @TEMPLATE_ChooseBelowClose:
-       sta.z TEMPLATE_event_stage
-       lda.zx TEMPLATE_lane_for,X
-       sta.z TEMPLATE_pending0_valid
-       ; other lane
-       ldx.z TEMPLATE_event_stage
-       lda.z TEMPLATE_pending0_valid
-       bne.same @TEMPLATE_ChooseBelowOtherP1
-       ; Equal-X continuation is safe only once the logical sprites are at least
-       ; thirteen bands apart.  This threshold is a measured raster property and
-       ; is deliberately separate from P0's ordinary fifteen-band RESP/setup
-       ; reservation.  At 13..14, exact-X P0 reuse may therefore retain hardware
-       ; position; below 13 it must use the other player or fair-flicker.
-       txa
-       cmp #13
-       bcc.same @TEMPLATE_ChooseBelowP0Conflict
-       ldx.ay TEMPLATE_event_order,Y
-       lda.zx TEMPLATE_x,X
-       ldx.z TEMPLATE_setup_sprite
-       cmp.zx TEMPLATE_x,X
-       bne.same @TEMPLATE_ChooseBelowP0Conflict
-       jsr TEMPLATE_ProveP0Retain
-       jmp @TEMPLATE_ChooseAfterOther
-       ; JSR is three bytes shorter than the old LDA/ORA/STA sequence.  These bytes
-       ; are unreachable and preserve every later page-sensitive allocator address.
-       .byte $ea,$ea,$ea
-       @TEMPLATE_ChooseBelowP0Conflict:
-       lda.z TEMPLATE_position_packed
-       and #$7e
-       sta.z TEMPLATE_position_packed
-       jmp @TEMPLATE_ChooseAfterOther
+      @TEMPLATE_ChooseBelowClose:
+      sta.z TEMPLATE_event_stage
+      lda.zx TEMPLATE_lane_for,X
+      sta.z TEMPLATE_pending0_valid
+      ; other lane
+      ldx.z TEMPLATE_event_stage
+      lda.z TEMPLATE_pending0_valid
+      bne.same @TEMPLATE_ChooseBelowOtherP1
+      ; Equal-X continuation is safe only once the logical sprites are at least
+      ; thirteen bands apart.  This threshold is a measured raster property and
+      ; is deliberately separate from P0's ordinary fifteen-band RESP/setup
+      ; reservation.  At 13..14, exact-X P0 reuse may therefore retain hardware
+      ; position; below 13 it must use the other player or fair-flicker.
+      txa
+      cmp #13
+      bcc.same @TEMPLATE_ChooseBelowP0Conflict
+      ldx.ay TEMPLATE_event_order,Y
+      lda.zx TEMPLATE_x,X
+      ldx.z TEMPLATE_setup_sprite
+      cmp.zx TEMPLATE_x,X
+      bne.same @TEMPLATE_ChooseBelowP0Conflict
+      jsr TEMPLATE_ProveP0Retain
+      jmp @TEMPLATE_ChooseAfterOther
+      ; JSR is three bytes shorter than the old LDA/ORA/STA sequence.  These bytes
+      ; are unreachable and preserve every later page-sensitive allocator address.
+      .byte $ea,$ea,$ea
+      @TEMPLATE_ChooseBelowP0Conflict:
+      lda.z TEMPLATE_position_packed
+      and #$7e
+      sta.z TEMPLATE_position_packed
+      jmp @TEMPLATE_ChooseAfterOther
 
-       @TEMPLATE_ChooseBelowOtherP1:
-       ; P1's ordinary RESP/setup reservation is twelve bands, but measured
-       ; same-X continuation needs thirteen.  Therefore <12 always conflicts on
-       ; P1, exactly 12 conflicts only when X is identical, and >=13 is clear.
-       ; Candidate P0 setup is three bands above P1's setup.  A six-band logical
-       ; gap leaves only three action bands between a P1 event and the following
-       ; P0 event; the post-setup path returns at action-4, so 1..6 still blocks
-       ; candidate P0 independently of the same-X rule.
-       txa
-       cmp #13
-       bcs.same @TEMPLATE_ChooseBelowP1SameClear
-       cmp #12
-       bcc.same @TEMPLATE_ChooseBelowP1Conflict
-       ; Exact delta 12: non-identical X may use ordinary P1 positioning, but
-       ; identical X must not reuse P1.
-       ldx.ay TEMPLATE_event_order,Y
-       lda.zx TEMPLATE_x,X
-       ldx.z TEMPLATE_setup_sprite
-       cmp.zx TEMPLATE_x,X
-       bne.same @TEMPLATE_ChooseBelowP1SameClear
-       @TEMPLATE_ChooseBelowP1Conflict:
-       lda.z TEMPLATE_position_packed
-       and #$bd
-       sta.z TEMPLATE_position_packed
-       @TEMPLATE_ChooseBelowP1SameClear:
-       ; The exact-12 X comparison clobbers X; all other paths already have the
-       ; same delta cached here, so reload it uniformly before cross-lane checks.
-       ldx.z TEMPLATE_event_stage
-       txa
-       cmp #7
-       bcs.same @TEMPLATE_ChooseAfterOther
-       ; A retained P0 action is one band later than the ordinary P0 setup
-       ; action.  Exactly six logical bands below P1 therefore becomes a safe
-       ; four-band event gap instead of the ordinary unsafe three-band gap.
-       cmp #6
-       bne.same @TEMPLATE_ChooseBelowP1P0Conflict
-       jsr TEMPLATE_exact_six_p0
-       bmi.same @TEMPLATE_ChooseAfterOther
-       @TEMPLATE_ChooseBelowP1P0Conflict:
-       lda.z TEMPLATE_position_packed
-       and #$7e
-       sta.z TEMPLATE_position_packed
-       jmp @TEMPLATE_ChooseAfterOther
+      @TEMPLATE_ChooseBelowOtherP1:
+      ; P1's ordinary RESP/setup reservation is twelve bands, but measured
+      ; same-X continuation needs thirteen.  Therefore <12 always conflicts on
+      ; P1, exactly 12 conflicts only when X is identical, and >=13 is clear.
+      ; Candidate P0 setup is three bands above P1's setup.  A six-band logical
+      ; gap leaves only three action bands between a P1 event and the following
+      ; P0 event; the post-setup path returns at action-4, so 1..6 still blocks
+      ; candidate P0 independently of the same-X rule.
+      txa
+      cmp #13
+      bcs.same @TEMPLATE_ChooseBelowP1SameClear
+      cmp #12
+      bcc.same @TEMPLATE_ChooseBelowP1Conflict
+      ; Exact delta 12: non-identical X may use ordinary P1 positioning, but
+      ; identical X must not reuse P1.
+      ldx.ay TEMPLATE_event_order,Y
+      lda.zx TEMPLATE_x,X
+      ldx.z TEMPLATE_setup_sprite
+      cmp.zx TEMPLATE_x,X
+      bne.same @TEMPLATE_ChooseBelowP1SameClear
+      @TEMPLATE_ChooseBelowP1Conflict:
+      lda.z TEMPLATE_position_packed
+      and #$bd
+      sta.z TEMPLATE_position_packed
+      @TEMPLATE_ChooseBelowP1SameClear:
+      ; The exact-12 X comparison clobbers X; all other paths already have the
+      ; same delta cached here, so reload it uniformly before cross-lane checks.
+      ldx.z TEMPLATE_event_stage
+      txa
+      cmp #7
+      bcs.same @TEMPLATE_ChooseAfterOther
+      ; A retained P0 action is one band later than the ordinary P0 setup
+      ; action.  Exactly six logical bands below P1 therefore becomes a safe
+      ; four-band event gap instead of the ordinary unsafe three-band gap.
+      cmp #6
+      bne.same @TEMPLATE_ChooseBelowP1P0Conflict
+      jsr TEMPLATE_exact_six_p0
+      bmi.same @TEMPLATE_ChooseAfterOther
+      @TEMPLATE_ChooseBelowP1P0Conflict:
+      lda.z TEMPLATE_position_packed
+      and #$7e
+      sta.z TEMPLATE_position_packed
+      jmp @TEMPLATE_ChooseAfterOther
 
-       @TEMPLATE_ChooseCandidateAtOrAbove:
-       ; X already holds candidate_y-other_y (including zero).  Do not TAX here:
-       ; A still holds the prior sprite's lane from the setup above, so TAX would
-       ; collapse every close-above delta to 0 or 1 and make the host scheduler
-       ; model diverge catastrophically from the 6502 allocator.
-       lda.z TEMPLATE_pending0_valid
-       bne.same @TEMPLATE_ChooseAboveOtherP1
-       ; Existing P0: block candidate P0 inside fifteen bands, including the
-       ; attribute-write line.  Candidate P1 also blocks at +1..+6: +6 puts its
-       ; action three bands before the P0 action, but the P1 post-setup path does
-       ; not return to the ordinary trigger check until four bands later.
-       txa
-       ; AboveClose already proved X<15.  Keep four cycles here while saving one
-       ; byte so the rest of this page-sensitive allocator stays at its old phase.
-       bit.a TEMPLATE_position_packed
-       lda.z TEMPLATE_position_packed
-       and #$7e
-       sta.z TEMPLATE_position_packed
-       @TEMPLATE_ChooseAboveP0SameClear:
-       txa
-       ; Exact same Y is the supported P0->P1 three-band handoff.  P0 was
-       ; eliminated above; leave P1 untouched and continue the ordinary scan.
-       beq.same @TEMPLATE_ChooseAfterOther
-       cmp #7
-       bcs.same @TEMPLATE_ChooseAfterOther
-       ; If the lower P0 was already accepted as an equal-X retained successor,
-       ; a logical gap of six has a four-band action gap and is safe.  The
-       ; retained-P0 mask lives in draw_code[6] during allocation.
-       cmp #6
-       bne.same @TEMPLATE_ChooseAboveP0P1Conflict
-       ldx.ay TEMPLATE_event_order,Y
+      @TEMPLATE_ChooseCandidateAtOrAbove:
+      ; X already holds candidate_y-other_y (including zero).  Do not TAX here:
+      ; A still holds the prior sprite's lane from the setup above, so TAX would
+      ; collapse every close-above delta to 0 or 1 and make the host scheduler
+      ; model diverge catastrophically from the 6502 allocator.
+      lda.z TEMPLATE_pending0_valid
+      bne.same @TEMPLATE_ChooseAboveOtherP1
+      ; Existing P0: block candidate P0 inside fifteen bands, including the
+      ; attribute-write line.  Candidate P1 also blocks at +1..+6: +6 puts its
+      ; action three bands before the P0 action, but the P1 post-setup path does
+      ; not return to the ordinary trigger check until four bands later.
+      txa
+      ; AboveClose already proved X<15.  Keep four cycles here while saving one
+      ; byte so the rest of this page-sensitive allocator stays at its old phase.
+      bit.a TEMPLATE_position_packed
+      lda.z TEMPLATE_position_packed
+      and #$7e
+      sta.z TEMPLATE_position_packed
+      @TEMPLATE_ChooseAboveP0SameClear:
+      txa
+      ; Exact same Y is the supported P0->P1 three-band handoff.  P0 was
+      ; eliminated above; leave P1 untouched and continue the ordinary scan.
+      beq.same @TEMPLATE_ChooseAfterOther
+      cmp #7
+      bcs.same @TEMPLATE_ChooseAfterOther
+      ; If the lower P0 was already accepted as an equal-X retained successor,
+      ; a logical gap of six has a four-band action gap and is safe.  The
+      ; retained-P0 mask lives in draw_code[6] during allocation.
+      cmp #6
+      bne.same @TEMPLATE_ChooseAboveP0P1Conflict
+      ldx.ay TEMPLATE_event_order,Y
    }
 #if TEMPLATE_lines == 228
    asm lda.zx TEMPLATE_sprite_bit,X;
@@ -821,108 +821,108 @@ void TEMPLATE_vblank_worker(void) {
    asm lda.ax TEMPLATE_sprite_bit,X;
 #endif
    asm {
-       and TEMPLATE_draw_code + 6
-       bne.same @TEMPLATE_ChooseAfterOther
-       @TEMPLATE_ChooseAboveP0P1Conflict:
-       lda.z TEMPLATE_position_packed
-       and #$bd
-       sta.z TEMPLATE_position_packed
-       jmp @TEMPLATE_ChooseAfterOther
+      and TEMPLATE_draw_code + 6
+      bne.same @TEMPLATE_ChooseAfterOther
+      @TEMPLATE_ChooseAboveP0P1Conflict:
+      lda.z TEMPLATE_position_packed
+      and #$bd
+      sta.z TEMPLATE_position_packed
+      jmp @TEMPLATE_ChooseAfterOther
 
-       @TEMPLATE_ChooseAboveOtherP1:
-       ; Existing P1: ordinary reuse is legal at twelve bands only when X differs.
-       ; Equal-X reuse is forbidden until thirteen; candidate P0's setup is already
-       ; at least three bands above this P1 and needs no additional close-above test.
-       txa
-       cmp #13
-       bcs.same @TEMPLATE_ChooseAfterOther
-       cmp #12
-       bcc.same @TEMPLATE_ChooseAboveP1Conflict
-       ; Exact delta 12: preserve ordinary P1 reuse for different X coordinates.
-       ldx.ay TEMPLATE_event_order,Y
-       lda.zx TEMPLATE_x,X
-       ldx.z TEMPLATE_setup_sprite
-       cmp.zx TEMPLATE_x,X
-       bne.same @TEMPLATE_ChooseAfterOther
-       @TEMPLATE_ChooseAboveP1Conflict:
-       lda.z TEMPLATE_position_packed
-       and #$bd
-       sta.z TEMPLATE_position_packed
+      @TEMPLATE_ChooseAboveOtherP1:
+      ; Existing P1: ordinary reuse is legal at twelve bands only when X differs.
+      ; Equal-X reuse is forbidden until thirteen; candidate P0's setup is already
+      ; at least three bands above this P1 and needs no additional close-above test.
+      txa
+      cmp #13
+      bcs.same @TEMPLATE_ChooseAfterOther
+      cmp #12
+      bcc.same @TEMPLATE_ChooseAboveP1Conflict
+      ; Exact delta 12: preserve ordinary P1 reuse for different X coordinates.
+      ldx.ay TEMPLATE_event_order,Y
+      lda.zx TEMPLATE_x,X
+      ldx.z TEMPLATE_setup_sprite
+      cmp.zx TEMPLATE_x,X
+      bne.same @TEMPLATE_ChooseAfterOther
+      @TEMPLATE_ChooseAboveP1Conflict:
+      lda.z TEMPLATE_position_packed
+      and #$bd
+      sta.z TEMPLATE_position_packed
 
-       @TEMPLATE_ChooseAfterOther:
-       lda.z TEMPLATE_position_packed
-       beq.same @TEMPLATE_ChooseNone
-       @TEMPLATE_ChooseNext:
-       dey
-       bmi.same @TEMPLATE_ChooseLoopDone
-       jmp @TEMPLATE_ChooseLoop
-       @TEMPLATE_ChooseLoopDone:
-       ; When both lanes remain free, keep the historical P0 tie-break.  The old
-       ; equal-X delta-12 bridge oracle forced both endpoints onto P1; the measured
-       ; <13 same-X rule makes that physical coloring intentionally unavailable.
-       @TEMPLATE_ChoosePreferP0:
-       lda.z TEMPLATE_position_packed
-       and #1
-       beq.same @TEMPLATE_ChooseP1
-       ; Return lane in bit0 and retained-X in bit7.  Keeping the flag in A avoids
-       ; a zero-page store on every ordinary accepted sprite.
-       ldx.z TEMPLATE_setup_sprite
-       lda.z TEMPLATE_position_packed
-       and #$80
-       rts
-       @TEMPLATE_ChooseP1:
-       lda.z TEMPLATE_position_packed
-       and #2
-       beq.same @TEMPLATE_ChooseNone
-       ldx.z TEMPLATE_setup_sprite
-       lda.z TEMPLATE_position_packed
-       and #$40
-       asl
-       ora #1
-       rts
-       @TEMPLATE_ChooseNone:
-       ; 0/1 are ordinary lanes and $80/$81 are retained lanes; 2 is the compact
-       ; non-negative rejection code used by the hot assignment loop.
-       lda #2
-       ldx.z TEMPLATE_setup_sprite
-       rts
-       ; Incremental 2-RESP classification.  Equal-Y is rare, so do the coarse-slot
-       ; comparison out of line and leave every ordinary allocator path unchanged.
-       ; If candidate P1 requests the same coarse slot as the existing P0, encode
-       ; the P0's low setup-code nibble as id+1 instead of id+7.  Lane identity is
-       ; still carried by setup_position, making 1..6 an otherwise impossible P0
-       ; value and therefore a free pair marker after sorting and compaction.
-       @TEMPLATE_VblankStart:
-       ; Visit sprites in persistent priority order. event_order[] doubles as the
-       ; compact accepted-sprite list while lanes are allocated, so stale lane_for[]
-       ; entries never need to be cleared: ChooseLane only reads ids already appended
-       ; this frame.  Record every omitted logical id in a six-bit mask; overscan
-       ; moves all losers ahead of all winners while preserving the order within
-       ; both groups.  Promoting only the final omission is unfair when two
-       ; independent contention groups both lose a sprite in the same frame.
-       lda #0
-       sta.z TEMPLATE_setup_index
-       ; accepted count during allocation
-       ; setup_code[6] is scheduler scratch until the draw sentinel is installed.
-       ; A is still zero after the store above; keep the VBLANK hot path compact.
-       sta TEMPLATE_setup_code + 6
-       ; draw_code[6] is dead until compaction; use it as the retained-P0 mask so
-       ; later opposite-lane checks can recognize the safe six-band handoff.
-       sta TEMPLATE_draw_code + 6
-       sta.z TEMPLATE_setup_count
-       ; temporary rank counter
-       @TEMPLATE_AssignRank:
-       ldx.z TEMPLATE_setup_count
-       lda.zx TEMPLATE_priority,X
-       tax
-       jsr @TEMPLATE_ChooseLane
-       ; Retained lanes are negative ($80/$81), ordinary lanes are 0/1, and 2
-       ; means omitted.  Testing the sign before CMP folds retained dispatch into
-       ; the existing accept/reject decision instead of paying a second hot-path
-       ; flag test after every accepted sprite.
-       bmi.same @TEMPLATE_AssignRetainedAccepted
-       cmp #2
-       bne.same @TEMPLATE_AssignAccepted
+      @TEMPLATE_ChooseAfterOther:
+      lda.z TEMPLATE_position_packed
+      beq.same @TEMPLATE_ChooseNone
+      @TEMPLATE_ChooseNext:
+      dey
+      bmi.same @TEMPLATE_ChooseLoopDone
+      jmp @TEMPLATE_ChooseLoop
+      @TEMPLATE_ChooseLoopDone:
+      ; When both lanes remain free, keep the historical P0 tie-break.  The old
+      ; equal-X delta-12 bridge oracle forced both endpoints onto P1; the measured
+      ; <13 same-X rule makes that physical coloring intentionally unavailable.
+      @TEMPLATE_ChoosePreferP0:
+      lda.z TEMPLATE_position_packed
+      and #1
+      beq.same @TEMPLATE_ChooseP1
+      ; Return lane in bit0 and retained-X in bit7.  Keeping the flag in A avoids
+      ; a zero-page store on every ordinary accepted sprite.
+      ldx.z TEMPLATE_setup_sprite
+      lda.z TEMPLATE_position_packed
+      and #$80
+      rts
+      @TEMPLATE_ChooseP1:
+      lda.z TEMPLATE_position_packed
+      and #2
+      beq.same @TEMPLATE_ChooseNone
+      ldx.z TEMPLATE_setup_sprite
+      lda.z TEMPLATE_position_packed
+      and #$40
+      asl
+      ora #1
+      rts
+      @TEMPLATE_ChooseNone:
+      ; 0/1 are ordinary lanes and $80/$81 are retained lanes; 2 is the compact
+      ; non-negative rejection code used by the hot assignment loop.
+      lda #2
+      ldx.z TEMPLATE_setup_sprite
+      rts
+      ; Incremental 2-RESP classification.  Equal-Y is rare, so do the coarse-slot
+      ; comparison out of line and leave every ordinary allocator path unchanged.
+      ; If candidate P1 requests the same coarse slot as the existing P0, encode
+      ; the P0's low setup-code nibble as id+1 instead of id+7.  Lane identity is
+      ; still carried by setup_position, making 1..6 an otherwise impossible P0
+      ; value and therefore a free pair marker after sorting and compaction.
+      @TEMPLATE_VblankStart:
+      ; Visit sprites in persistent priority order. event_order[] doubles as the
+      ; compact accepted-sprite list while lanes are allocated, so stale lane_for[]
+      ; entries never need to be cleared: ChooseLane only reads ids already appended
+      ; this frame.  Record every omitted logical id in a six-bit mask; overscan
+      ; moves all losers ahead of all winners while preserving the order within
+      ; both groups.  Promoting only the final omission is unfair when two
+      ; independent contention groups both lose a sprite in the same frame.
+      lda #0
+      sta.z TEMPLATE_setup_index
+      ; accepted count during allocation
+      ; setup_code[6] is scheduler scratch until the draw sentinel is installed.
+      ; A is still zero after the store above; keep the VBLANK hot path compact.
+      sta TEMPLATE_setup_code + 6
+      ; draw_code[6] is dead until compaction; use it as the retained-P0 mask so
+      ; later opposite-lane checks can recognize the safe six-band handoff.
+      sta TEMPLATE_draw_code + 6
+      sta.z TEMPLATE_setup_count
+      ; temporary rank counter
+      @TEMPLATE_AssignRank:
+      ldx.z TEMPLATE_setup_count
+      lda.zx TEMPLATE_priority,X
+      tax
+      jsr @TEMPLATE_ChooseLane
+      ; Retained lanes are negative ($80/$81), ordinary lanes are 0/1, and 2
+      ; means omitted.  Testing the sign before CMP folds retained dispatch into
+      ; the existing accept/reject decision instead of paying a second hot-path
+      ; flag test after every accepted sprite.
+      bmi.same @TEMPLATE_AssignRetainedAccepted
+      cmp #2
+      bne.same @TEMPLATE_AssignAccepted
    }
 #if TEMPLATE_lines == 228
    asm lda.zx TEMPLATE_sprite_bit,X;
@@ -930,47 +930,47 @@ void TEMPLATE_vblank_worker(void) {
    asm lda.ax TEMPLATE_sprite_bit,X;
 #endif
    asm {
-       ora TEMPLATE_setup_code + 6
-       sta TEMPLATE_setup_code + 6
-       jmp @TEMPLATE_AssignNext
-       @TEMPLATE_AssignAccepted:
-       ; Ordinary lane 0/1.  CMP #2 leaves carry clear for the bounded ADCs below.
-       sta.z TEMPLATE_position_packed
-       and #1
-       sta.zx TEMPLATE_lane_for,X
-       ; Keep the common non-retained path almost identical to the pre-retained
-       ; allocator.  Retained-X is rare; paying its flag tests several times for
-       ; every ordinary accepted sprite pushed worst-case VBLANK over the deadline.
-       ; One early dispatch keeps ordinary scheduling cheap and gives retained
-       ; records their own compact builder.
-       ; Ordinary record: P1 action is Y+3, P0 action is Y+6.
-       ; CMP #2 on the ordinary accepted path leaves carry clear; Y<=89.
-       lda.zx TEMPLATE_y,X
-       adc #3
-       ldy.z TEMPLATE_position_packed
-       bne.same @TEMPLATE_AssignNormalActionReady
-       adc #3
-       @TEMPLATE_AssignNormalActionReady:
-       sta.zx TEMPLATE_setup_line,X
-       ; P1 uses states id+1; ordinary P0 uses states id+7.
-       txa
-       adc #1
-       ldy.z TEMPLATE_position_packed
-       bne.same @TEMPLATE_AssignNormalStartReady
-       adc #6
-       @TEMPLATE_AssignNormalStartReady:
-       sta.zx TEMPLATE_setup_code,X
+      ora TEMPLATE_setup_code + 6
+      sta TEMPLATE_setup_code + 6
+      jmp @TEMPLATE_AssignNext
+      @TEMPLATE_AssignAccepted:
+      ; Ordinary lane 0/1.  CMP #2 leaves carry clear for the bounded ADCs below.
+      sta.z TEMPLATE_position_packed
+      and #1
+      sta.zx TEMPLATE_lane_for,X
+      ; Keep the common non-retained path almost identical to the pre-retained
+      ; allocator.  Retained-X is rare; paying its flag tests several times for
+      ; every ordinary accepted sprite pushed worst-case VBLANK over the deadline.
+      ; One early dispatch keeps ordinary scheduling cheap and gives retained
+      ; records their own compact builder.
+      ; Ordinary record: P1 action is Y+3, P0 action is Y+6.
+      ; CMP #2 on the ordinary accepted path leaves carry clear; Y<=89.
+      lda.zx TEMPLATE_y,X
+      adc #3
+      ldy.z TEMPLATE_position_packed
+      bne.same @TEMPLATE_AssignNormalActionReady
+      adc #3
+      @TEMPLATE_AssignNormalActionReady:
+      sta.zx TEMPLATE_setup_line,X
+      ; P1 uses states id+1; ordinary P0 uses states id+7.
+      txa
+      adc #1
+      ldy.z TEMPLATE_position_packed
+      bne.same @TEMPLATE_AssignNormalStartReady
+      adc #6
+      @TEMPLATE_AssignNormalStartReady:
+      sta.zx TEMPLATE_setup_code,X
 
-       ldy.zx TEMPLATE_x,X
-       lda.ay TEMPLATE_position_table,Y
-       ldy.z TEMPLATE_position_packed
-       sta.z TEMPLATE_pending0_valid
-       and #$f0
-       ora.zx TEMPLATE_setup_code,X
-       sta.zx TEMPLATE_setup_code,X
-       lda.z TEMPLATE_pending0_valid
-       and #$0f
-       tay
+      ldy.zx TEMPLATE_x,X
+      lda.ay TEMPLATE_position_table,Y
+      ldy.z TEMPLATE_position_packed
+      sta.z TEMPLATE_pending0_valid
+      and #$f0
+      ora.zx TEMPLATE_setup_code,X
+      sta.zx TEMPLATE_setup_code,X
+      lda.z TEMPLATE_pending0_valid
+      and #$0f
+      tay
    }
 #if TEMPLATE_lines == 228
    asm lda.ay TEMPLATE_position_slot_x3,Y;
@@ -978,38 +978,38 @@ void TEMPLATE_vblank_worker(void) {
    asm lda.ay TEMPLATE_graphics_next + 25,Y;
 #endif
    asm {
-       ldy.z TEMPLATE_position_packed
-       beq.same @TEMPLATE_AssignNormalPositionLaneReady
-       adc #$40
-       @TEMPLATE_AssignNormalPositionLaneReady:
-       sta.zx TEMPLATE_setup_position,X
-       jmp @TEMPLATE_AssignAppend
+      ldy.z TEMPLATE_position_packed
+      beq.same @TEMPLATE_AssignNormalPositionLaneReady
+      adc #$40
+      @TEMPLATE_AssignNormalPositionLaneReady:
+      sta.zx TEMPLATE_setup_position,X
+      jmp @TEMPLATE_AssignAppend
 
-       @TEMPLATE_AssignRetainedAccepted:
-       ; Retained lane $80/$81.  Normalize lane_for but keep bit7 in
-       ; position_packed for the visible-record builder.
-       sta.z TEMPLATE_position_packed
-       and #1
-       sta.zx TEMPLATE_lane_for,X
-       clc
-       @TEMPLATE_AssignRetainedRecord:
-       ; Retained P1 keeps its ordinary Y+3 action.  Retained P0 skips the normal
-       ; RESP/HMOVE pipeline and uses the shorter state chain at action Y+5.
-       lda.zx TEMPLATE_y,X
-       adc #3
-       ldy.zx TEMPLATE_lane_for,X
-       bne.same @TEMPLATE_AssignRetainedActionReady
-       adc #2
-       @TEMPLATE_AssignRetainedActionReady:
-       sta.zx TEMPLATE_setup_line,X
-       ; Both retained lanes enter the short graphics chain at states id+1.
-       txa
-       adc #1
-       sta.zx TEMPLATE_setup_code,X
-       ; Only retained P0 changes the directional six-band hazard.  Remember those
-       ; accepted logical ids so later candidates can recognize the safe exception.
-       ldy.zx TEMPLATE_lane_for,X
-       bne.same @TEMPLATE_AssignRetainedMaskDone
+      @TEMPLATE_AssignRetainedAccepted:
+      ; Retained lane $80/$81.  Normalize lane_for but keep bit7 in
+      ; position_packed for the visible-record builder.
+      sta.z TEMPLATE_position_packed
+      and #1
+      sta.zx TEMPLATE_lane_for,X
+      clc
+      @TEMPLATE_AssignRetainedRecord:
+      ; Retained P1 keeps its ordinary Y+3 action.  Retained P0 skips the normal
+      ; RESP/HMOVE pipeline and uses the shorter state chain at action Y+5.
+      lda.zx TEMPLATE_y,X
+      adc #3
+      ldy.zx TEMPLATE_lane_for,X
+      bne.same @TEMPLATE_AssignRetainedActionReady
+      adc #2
+      @TEMPLATE_AssignRetainedActionReady:
+      sta.zx TEMPLATE_setup_line,X
+      ; Both retained lanes enter the short graphics chain at states id+1.
+      txa
+      adc #1
+      sta.zx TEMPLATE_setup_code,X
+      ; Only retained P0 changes the directional six-band hazard.  Remember those
+      ; accepted logical ids so later candidates can recognize the safe exception.
+      ldy.zx TEMPLATE_lane_for,X
+      bne.same @TEMPLATE_AssignRetainedMaskDone
    }
 #if TEMPLATE_lines == 228
    asm lda.zx TEMPLATE_sprite_bit,X;
@@ -1017,61 +1017,61 @@ void TEMPLATE_vblank_worker(void) {
    asm lda.ax TEMPLATE_sprite_bit,X;
 #endif
    asm {
-       ora TEMPLATE_draw_code + 6
-       sta TEMPLATE_draw_code + 6
-       @TEMPLATE_AssignRetainedMaskDone:
-       ; Retained-X still needs the fine-motion nibble in event_code, but no coarse
-       ; RESP slot calculation: draw_position is the dedicated no-RESP landing.
-       ldy.zx TEMPLATE_x,X
-       lda.ay TEMPLATE_position_table,Y
-       and #$f0
-       ora.zx TEMPLATE_setup_code,X
-       sta.zx TEMPLATE_setup_code,X
-       lda #<TEMPLATE_P1RetainJump
-       ldy.zx TEMPLATE_lane_for,X
-       bne.same @TEMPLATE_AssignRetainedPositionReady
-       lda #<TEMPLATE_P0RetainJump
-       @TEMPLATE_AssignRetainedPositionReady:
-       sta.zx TEMPLATE_setup_position,X
+      ora TEMPLATE_draw_code + 6
+      sta TEMPLATE_draw_code + 6
+      @TEMPLATE_AssignRetainedMaskDone:
+      ; Retained-X still needs the fine-motion nibble in event_code, but no coarse
+      ; RESP slot calculation: draw_position is the dedicated no-RESP landing.
+      ldy.zx TEMPLATE_x,X
+      lda.ay TEMPLATE_position_table,Y
+      and #$f0
+      ora.zx TEMPLATE_setup_code,X
+      sta.zx TEMPLATE_setup_code,X
+      lda #<TEMPLATE_P1RetainJump
+      ldy.zx TEMPLATE_lane_for,X
+      bne.same @TEMPLATE_AssignRetainedPositionReady
+      lda #<TEMPLATE_P0RetainJump
+      @TEMPLATE_AssignRetainedPositionReady:
+      sta.zx TEMPLATE_setup_position,X
 
-       @TEMPLATE_AssignAppend:
-       ldy.z TEMPLATE_setup_index
-       txa
-       sta.ay TEMPLATE_event_order,Y
-       inc.z TEMPLATE_setup_index
+      @TEMPLATE_AssignAppend:
+      ldy.z TEMPLATE_setup_index
+      txa
+      sta.ay TEMPLATE_event_order,Y
+      inc.z TEMPLATE_setup_index
 
-       @TEMPLATE_AssignNext:
-       inc.z TEMPLATE_setup_count
-       lda.z TEMPLATE_setup_count
-       cmp #6
-       ; This loop body no longer fits a short backwards branch.  Spell the
-       ; assembler's long-branch sequence explicitly so the only conditional
-       ; branch has a declared same-page timing contract.
-       beq.same @TEMPLATE_AssignRanksDone
-       jmp @TEMPLATE_AssignRank
-       @TEMPLATE_AssignRanksDone:
-       ; Priority promotion changes only the next frame. Preserve the complete
-       ; omission mask in scheduler scratch and rebuild priority later in overscan.
-       lda TEMPLATE_setup_code + 6
-       sta.z TEMPLATE_setup_sprite
-       ; event_order[0..setup_index-1] already contains every accepted logical
-       ; sprite. Fill the unused tail with sort-sentinel index 6, then sort all six
-       ; slots with the fixed network. Real action_y values are at least 3, so a
-       ; temporary setup_line[6]=0 always sinks unused slots behind real events.
-       ldx.z TEMPLATE_setup_index
-       cpx #6
-       beq.same @TEMPLATE_FillEventOrderDone
-       lda #6
-       @TEMPLATE_FillEventOrder:
-       sta.zx TEMPLATE_event_order,X
-       inx
-       cpx #6
-       bne.same @TEMPLATE_FillEventOrder
-       @TEMPLATE_FillEventOrderDone:
-       lda.z TEMPLATE_setup_index
-       sta.z TEMPLATE_setup_count
-       lda #0
-       sta TEMPLATE_setup_line + 6
+      @TEMPLATE_AssignNext:
+      inc.z TEMPLATE_setup_count
+      lda.z TEMPLATE_setup_count
+      cmp #6
+      ; This loop body no longer fits a short backwards branch.  Spell the
+      ; assembler's long-branch sequence explicitly so the only conditional
+      ; branch has a declared same-page timing contract.
+      beq.same @TEMPLATE_AssignRanksDone
+      jmp @TEMPLATE_AssignRank
+      @TEMPLATE_AssignRanksDone:
+      ; Priority promotion changes only the next frame. Preserve the complete
+      ; omission mask in scheduler scratch and rebuild priority later in overscan.
+      lda TEMPLATE_setup_code + 6
+      sta.z TEMPLATE_setup_sprite
+      ; event_order[0..setup_index-1] already contains every accepted logical
+      ; sprite. Fill the unused tail with sort-sentinel index 6, then sort all six
+      ; slots with the fixed network. Real action_y values are at least 3, so a
+      ; temporary setup_line[6]=0 always sinks unused slots behind real events.
+      ldx.z TEMPLATE_setup_index
+      cpx #6
+      beq.same @TEMPLATE_FillEventOrderDone
+      lda #6
+      @TEMPLATE_FillEventOrder:
+      sta.zx TEMPLATE_event_order,X
+      inx
+      cpx #6
+      bne.same @TEMPLATE_FillEventOrder
+      @TEMPLATE_FillEventOrderDone:
+      lda.z TEMPLATE_setup_index
+      sta.z TEMPLATE_setup_count
+      lda #0
+      sta TEMPLATE_setup_line + 6
    }
 
    TEMPLATE_sort_events();
@@ -1081,37 +1081,37 @@ void TEMPLATE_vblank_worker(void) {
    // has a free lane), so compact it with direct zero-page stores; then loop only
    // over ranks 1..5. This removes the last worst-case VBLANK deadline overrun.
    asm {
-       ldx.z TEMPLATE_event_order
-       lda.zx TEMPLATE_setup_line,X
-       sta.z TEMPLATE_event_order
-       lda.zx TEMPLATE_setup_code,X
-       sta.z TEMPLATE_draw_code
-       lda.zx TEMPLATE_setup_position,X
-       sta.z TEMPLATE_draw_position
-       ; lane_for[] is dead after allocation; reuse it as rank-indexed colors.
-       lda.zx TEMPLATE_color,X
-       sta.z TEMPLATE_lane_for
-       ; Keep the compact rank in X and the logical sprite id in Y.  6502 has
-       ; cheap zero-page,X stores but no zero-page,Y stores, so this orientation
-       ; saves one cycle on each of the four destination writes (20 cycles across
-       ; ranks 1..5) without changing the fixed-six control flow.
-       ldx #1
-       @TEMPLATE_CompactEvents:
-       ldy.zx TEMPLATE_event_order,X
-       lda.ay TEMPLATE_setup_line,Y
-       sta.zx TEMPLATE_event_order,X
-       lda.ay TEMPLATE_setup_code,Y
-       sta.zx TEMPLATE_draw_code,X
-       lda.ay TEMPLATE_setup_position,Y
-       sta.zx TEMPLATE_draw_position,X
-       lda.ay TEMPLATE_color,Y
-       sta.zx TEMPLATE_lane_for,X
-       inx
-       cpx #6
-       bne.same @TEMPLATE_CompactEvents
-       ldy.z TEMPLATE_setup_count
-       lda #$ff
-       sta.ay TEMPLATE_event_order,Y
+      ldx.z TEMPLATE_event_order
+      lda.zx TEMPLATE_setup_line,X
+      sta.z TEMPLATE_event_order
+      lda.zx TEMPLATE_setup_code,X
+      sta.z TEMPLATE_draw_code
+      lda.zx TEMPLATE_setup_position,X
+      sta.z TEMPLATE_draw_position
+      ; lane_for[] is dead after allocation; reuse it as rank-indexed colors.
+      lda.zx TEMPLATE_color,X
+      sta.z TEMPLATE_lane_for
+      ; Keep the compact rank in X and the logical sprite id in Y.  6502 has
+      ; cheap zero-page,X stores but no zero-page,Y stores, so this orientation
+      ; saves one cycle on each of the four destination writes (20 cycles across
+      ; ranks 1..5) without changing the fixed-six control flow.
+      ldx #1
+      @TEMPLATE_CompactEvents:
+      ldy.zx TEMPLATE_event_order,X
+      lda.ay TEMPLATE_setup_line,Y
+      sta.zx TEMPLATE_event_order,X
+      lda.ay TEMPLATE_setup_code,Y
+      sta.zx TEMPLATE_draw_code,X
+      lda.ay TEMPLATE_setup_position,Y
+      sta.zx TEMPLATE_draw_position,X
+      lda.ay TEMPLATE_color,Y
+      sta.zx TEMPLATE_lane_for,X
+      inx
+      cpx #6
+      bne.same @TEMPLATE_CompactEvents
+      ldy.z TEMPLATE_setup_count
+      lda #$ff
+      sta.ay TEMPLATE_event_order,Y
    }
    // draw_code/draw_position at and beyond the sentinel are never consumed:
    // action_y=$ff cannot trigger before the X-underflow termination path.
@@ -1122,158 +1122,158 @@ void TEMPLATE_vblank_worker(void) {
 
 void TEMPLATE_visible_preload(void) {
    asm {
-       .callstackextra 2
-       ; Reset the visible-raster state. setup_index is the rank within the
-       ; compact draw-order event stream.
-       lda #0
-       sta.z TEMPLATE_setup_index
-       sta.z TEMPLATE_gfx_index
-       sta.z TEMPLATE_gfx_index + 1
-       sta.z TEMPLATE_current_gfx
-       sta.z TEMPLATE_current_gfx + 1
-       ; This profile owns both hardware players completely while visible.
-       ; Establish the idle TIA state before any top-edge pre-positioning so the
-       ; preload helper's RESP/HMOVE result is not overwritten afterward.
-       sta VDELP0
-       sta VDELP1
-       sta NUSIZ0
-       sta NUSIZ1
-       sta REFP0
-       sta REFP1
-       sta GRP0
-       sta GRP1
-       sta GRP1
-       lda #$80
-       sta HMP0
-       sta HMP1
-       ; setup_position/draw_position contain absolute low bytes into the shared
-       ; page-contained visible RESP jump block.  Keep its page byte adjacent so
-       ; position_packed:event_stage is a ready-to-use NMOS indirect-JMP vector
-       ; after top-edge preloading is complete.
-       ;
-       ; event_order[] is sorted descending.  Consume its prefix whose action_y is
-       ; above the top visible band, positioning those hardware lanes during VBLANK and
-       ; initializing their graphics state at the exact clipped row required by
-       ; the top seven logical Y positions when setup would begin in/above the top visible band.  setup_index then naturally names the first ordinary event.
-       @TEMPLATE_PreloadTopLoop:
-       ldy.z TEMPLATE_setup_index
-       cpy.z TEMPLATE_setup_count
-       beq.same @TEMPLATE_PreloadTopDone
-       lda.ay TEMPLATE_event_order,Y
-       cmp #TEMPLATE_LOGICAL_HEIGHT
-       bcc.same @TEMPLATE_PreloadTopDone
-       lda.ay TEMPLATE_draw_code,Y
-       sta.z TEMPLATE_event_code
-       lda.ay TEMPLATE_draw_position,Y
-       sta.z TEMPLATE_position_packed
+      .callstackextra 2
+      ; Reset the visible-raster state. setup_index is the rank within the
+      ; compact draw-order event stream.
+      lda #0
+      sta.z TEMPLATE_setup_index
+      sta.z TEMPLATE_gfx_index
+      sta.z TEMPLATE_gfx_index + 1
+      sta.z TEMPLATE_current_gfx
+      sta.z TEMPLATE_current_gfx + 1
+      ; This profile owns both hardware players completely while visible.
+      ; Establish the idle TIA state before any top-edge pre-positioning so the
+      ; preload helper's RESP/HMOVE result is not overwritten afterward.
+      sta VDELP0
+      sta VDELP1
+      sta NUSIZ0
+      sta NUSIZ1
+      sta REFP0
+      sta REFP1
+      sta GRP0
+      sta GRP1
+      sta GRP1
+      lda #$80
+      sta HMP0
+      sta HMP1
+      ; setup_position/draw_position contain absolute low bytes into the shared
+      ; page-contained visible RESP jump block.  Keep its page byte adjacent so
+      ; position_packed:event_stage is a ready-to-use NMOS indirect-JMP vector
+      ; after top-edge preloading is complete.
+      ;
+      ; event_order[] is sorted descending.  Consume its prefix whose action_y is
+      ; above the top visible band, positioning those hardware lanes during VBLANK and
+      ; initializing their graphics state at the exact clipped row required by
+      ; the top seven logical Y positions when setup would begin in/above the top visible band.  setup_index then naturally names the first ordinary event.
+      @TEMPLATE_PreloadTopLoop:
+      ldy.z TEMPLATE_setup_index
+      cpy.z TEMPLATE_setup_count
+      beq.same @TEMPLATE_PreloadTopDone
+      lda.ay TEMPLATE_event_order,Y
+      cmp #TEMPLATE_LOGICAL_HEIGHT
+      bcc.same @TEMPLATE_PreloadTopDone
+      lda.ay TEMPLATE_draw_code,Y
+      sta.z TEMPLATE_event_code
+      lda.ay TEMPLATE_draw_position,Y
+      sta.z TEMPLATE_position_packed
    }
    TEMPLATE_preload_top();
    asm {
-       inc.z TEMPLATE_setup_index
-       jmp @TEMPLATE_PreloadTopLoop
+      inc.z TEMPLATE_setup_index
+      jmp @TEMPLATE_PreloadTopLoop
 
-       @TEMPLATE_PreloadTopDone:
-       lda #>TEMPLATE_P0RespJumpBase
-       sta.z TEMPLATE_event_stage
-       ; Keep the first non-preloaded event hot.  Index setup_count is the
-       ; branch-free $ff action sentinel when every accepted sprite was preloaded.
-       ldy.z TEMPLATE_setup_index
-       lda.ay TEMPLATE_event_order,Y
-       sta.z TEMPLATE_action_y
-       lda.ay TEMPLATE_draw_code,Y
-       sta.z TEMPLATE_event_code
-       lda.ay TEMPLATE_draw_position,Y
-       sta.z TEMPLATE_position_packed
-       lda.ay TEMPLATE_lane_for,Y
-       sta.z TEMPLATE_pair_y
-       ; game_draw() enters the first visible scanline after its left-edge PF
-       ; deadline.  Preload the top band's left PF half while VBLANK is still asserted
-       ; so the first visible pixels are already correct; the draw-time rewrites
-       ; are identical values and preserve the proven right-half timing.
-       ldx #TEMPLATE_LOGICAL_HEIGHT
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
+      @TEMPLATE_PreloadTopDone:
+      lda #>TEMPLATE_P0RespJumpBase
+      sta.z TEMPLATE_event_stage
+      ; Keep the first non-preloaded event hot.  Index setup_count is the
+      ; branch-free $ff action sentinel when every accepted sprite was preloaded.
+      ldy.z TEMPLATE_setup_index
+      lda.ay TEMPLATE_event_order,Y
+      sta.z TEMPLATE_action_y
+      lda.ay TEMPLATE_draw_code,Y
+      sta.z TEMPLATE_event_code
+      lda.ay TEMPLATE_draw_position,Y
+      sta.z TEMPLATE_position_packed
+      lda.ay TEMPLATE_lane_for,Y
+      sta.z TEMPLATE_pair_y
+      ; game_draw() enters the first visible scanline after its left-edge PF
+      ; deadline.  Preload the top band's left PF half while VBLANK is still asserted
+      ; so the first visible pixels are already correct; the draw-time rewrites
+      ; are identical values and preserve the proven right-half timing.
+      ldx #TEMPLATE_LOGICAL_HEIGHT
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
    }
 #else
    // Reset the visible-raster state. setup_index is the rank within the
    // compact draw-order event stream.
    asm {
-       lda #0
-       sta.z TEMPLATE_setup_index
-       sta.z TEMPLATE_gfx_index
-       sta.z TEMPLATE_gfx_index + 1
-       sta.z TEMPLATE_current_gfx
-       sta.z TEMPLATE_current_gfx + 1
-       ; This profile owns both hardware players completely while visible.
-       ; Establish the idle TIA state before any top-edge pre-positioning so the
-       ; preload helper's RESP/HMOVE result is not overwritten afterward.
-       sta VDELP0
-       sta VDELP1
-       sta NUSIZ0
-       sta NUSIZ1
-       sta REFP0
-       sta REFP1
-       sta GRP0
-       sta GRP1
-       sta GRP1
-       lda #$80
-       sta HMP0
-       sta HMP1
-       ; setup_position/draw_position contain absolute low bytes into the shared
-       ; page-contained visible RESP jump block.  Keep its page byte adjacent so
-       ; position_packed:event_stage is a ready-to-use NMOS indirect-JMP vector
-       ; after top-edge preloading is complete.
-       ;
-       ; event_order[] is sorted descending.  Consume its prefix whose action_y is
-       ; above the top visible band, positioning those hardware lanes during VBLANK and
-       ; initializing their graphics state at the exact clipped row required by
-       ; the top seven logical Y positions when setup would begin in/above the top visible band.  setup_index then naturally names the first ordinary event.
-       @TEMPLATE_PreloadTopLoop:
-       ldy.z TEMPLATE_setup_index
-       cpy.z TEMPLATE_setup_count
-       beq.same @TEMPLATE_PreloadTopDone
-       lda.ay TEMPLATE_event_order,Y
-       cmp #TEMPLATE_LOGICAL_HEIGHT
-       bcc.same @TEMPLATE_PreloadTopDone
-       lda.ay TEMPLATE_draw_code,Y
-       sta.z TEMPLATE_event_code
-       lda.ay TEMPLATE_draw_position,Y
-       sta.z TEMPLATE_position_packed
+      lda #0
+      sta.z TEMPLATE_setup_index
+      sta.z TEMPLATE_gfx_index
+      sta.z TEMPLATE_gfx_index + 1
+      sta.z TEMPLATE_current_gfx
+      sta.z TEMPLATE_current_gfx + 1
+      ; This profile owns both hardware players completely while visible.
+      ; Establish the idle TIA state before any top-edge pre-positioning so the
+      ; preload helper's RESP/HMOVE result is not overwritten afterward.
+      sta VDELP0
+      sta VDELP1
+      sta NUSIZ0
+      sta NUSIZ1
+      sta REFP0
+      sta REFP1
+      sta GRP0
+      sta GRP1
+      sta GRP1
+      lda #$80
+      sta HMP0
+      sta HMP1
+      ; setup_position/draw_position contain absolute low bytes into the shared
+      ; page-contained visible RESP jump block.  Keep its page byte adjacent so
+      ; position_packed:event_stage is a ready-to-use NMOS indirect-JMP vector
+      ; after top-edge preloading is complete.
+      ;
+      ; event_order[] is sorted descending.  Consume its prefix whose action_y is
+      ; above the top visible band, positioning those hardware lanes during VBLANK and
+      ; initializing their graphics state at the exact clipped row required by
+      ; the top seven logical Y positions when setup would begin in/above the top visible band.  setup_index then naturally names the first ordinary event.
+      @TEMPLATE_PreloadTopLoop:
+      ldy.z TEMPLATE_setup_index
+      cpy.z TEMPLATE_setup_count
+      beq.same @TEMPLATE_PreloadTopDone
+      lda.ay TEMPLATE_event_order,Y
+      cmp #TEMPLATE_LOGICAL_HEIGHT
+      bcc.same @TEMPLATE_PreloadTopDone
+      lda.ay TEMPLATE_draw_code,Y
+      sta.z TEMPLATE_event_code
+      lda.ay TEMPLATE_draw_position,Y
+      sta.z TEMPLATE_position_packed
    }
    TEMPLATE_preload_top();
    asm {
-       inc.z TEMPLATE_setup_index
-       jmp @TEMPLATE_PreloadTopLoop
+      inc.z TEMPLATE_setup_index
+      jmp @TEMPLATE_PreloadTopLoop
 
-       @TEMPLATE_PreloadTopDone:
-       lda #>TEMPLATE_P0RespJumpBase
-       sta.z TEMPLATE_event_stage
-       ; Keep the first non-preloaded event hot.  Index setup_count is the
-       ; branch-free $ff action sentinel when every accepted sprite was preloaded.
-       ldy.z TEMPLATE_setup_index
-       lda.ay TEMPLATE_event_order,Y
-       sta.z TEMPLATE_action_y
-       lda.ay TEMPLATE_draw_code,Y
-       sta.z TEMPLATE_event_code
-       lda.ay TEMPLATE_draw_position,Y
-       sta.z TEMPLATE_position_packed
-       lda.ay TEMPLATE_lane_for,Y
-       sta.z TEMPLATE_pair_y
-       ; game_draw() enters the first visible scanline after its left-edge PF
-       ; deadline.  Preload the top band's left PF half while VBLANK is still asserted
-       ; so the first visible pixels are already correct; the draw-time rewrites
-       ; are identical values and preserve the proven right-half timing.
-       ldx #TEMPLATE_LOGICAL_HEIGHT
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
+      @TEMPLATE_PreloadTopDone:
+      lda #>TEMPLATE_P0RespJumpBase
+      sta.z TEMPLATE_event_stage
+      ; Keep the first non-preloaded event hot.  Index setup_count is the
+      ; branch-free $ff action sentinel when every accepted sprite was preloaded.
+      ldy.z TEMPLATE_setup_index
+      lda.ay TEMPLATE_event_order,Y
+      sta.z TEMPLATE_action_y
+      lda.ay TEMPLATE_draw_code,Y
+      sta.z TEMPLATE_event_code
+      lda.ay TEMPLATE_draw_position,Y
+      sta.z TEMPLATE_position_packed
+      lda.ay TEMPLATE_lane_for,Y
+      sta.z TEMPLATE_pair_y
+      ; game_draw() enters the first visible scanline after its left-edge PF
+      ; deadline.  Preload the top band's left PF half while VBLANK is still asserted
+      ; so the first visible pixels are already correct; the draw-time rewrites
+      ; are identical values and preserve the proven right-half timing.
+      ldx #TEMPLATE_LOGICAL_HEIGHT
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
    }
 #endif
 }
@@ -1287,859 +1287,859 @@ require inline void TEMPLATE_vblank(void) {
 
 void TEMPLATE_draw(void) {
    asm {
-       .callstackextra 2
-       ; draw() begins after the first line's left-edge PF deadline. VBLANK has
-       ; already preloaded that left half. Top-edge sprites may also have been
-       ; pre-positioned and seeded into gfx_index/current_gfx before entry. Keep
-       ; the remaining work phase-compatible with the ordinary A/B raster so both
-       ; physical rows of the top band display identical playfield data. gfx_index 0
-       ; self-loops, so these normal graphics-state operations are harmless here.
-       ldx #TEMPLATE_LOGICAL_HEIGHT
-       lda.z TEMPLATE_current_gfx
-       sta GRP0
-       lda.z TEMPLATE_current_gfx + 1
-       sta GRP1
-       ldy.z TEMPLATE_gfx_index
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index
-       tay
-       bit.z TEMPLATE_event_stage
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       bit.z TEMPLATE_event_stage
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.ay TEMPLATE_graphics,Y
-       sta.z TEMPLATE_current_gfx
-       sta WSYNC
-       ; Physical line B of the top band uses the same PF/P1 graphics phases as an
-       ; ordinary line B.  The old shortened top-line path rewrote right PF0/PF1
-       ; twelve cycles too early, corrupting parts of the still-visible left half.
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       sta PF2
-       ldy.z TEMPLATE_gfx_index + 1
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index + 1
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       ; Every event whose setup would begin in the top band is pre-positioned during
-       ; VBLANK.  The first visible line therefore needs no exceptional trigger
-       ; path: finish P1's normal row transition and enter the next lower band exactly like
-       ; an ordinary line-B boundary.  This also avoids the old top-band action_y path
-       ; that could reach WSYNC seven cycles into the following scanline.
-       lda.ay TEMPLATE_graphics,Y
-       tay
-       dex
-       lda.z TEMPLATE_current_gfx
-       jmp TEMPLATE_LineABoundary
-       ; Ordinary line A.  The current trigger is deliberately one band above the
-       ; position band.  Thus this line can remain completely ordinary; only its
-       ; line-B successor changes when X equals action_y.
-       TEMPLATE_LineABoundary:
-       sta WSYNC
-       TEMPLATE_NormalLineA:
-       sta GRP0
-       sty GRP1
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
+      .callstackextra 2
+      ; draw() begins after the first line's left-edge PF deadline. VBLANK has
+      ; already preloaded that left half. Top-edge sprites may also have been
+      ; pre-positioned and seeded into gfx_index/current_gfx before entry. Keep
+      ; the remaining work phase-compatible with the ordinary A/B raster so both
+      ; physical rows of the top band display identical playfield data. gfx_index 0
+      ; self-loops, so these normal graphics-state operations are harmless here.
+      ldx #TEMPLATE_LOGICAL_HEIGHT
+      lda.z TEMPLATE_current_gfx
+      sta GRP0
+      lda.z TEMPLATE_current_gfx + 1
+      sta GRP1
+      ldy.z TEMPLATE_gfx_index
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index
+      tay
+      bit.z TEMPLATE_event_stage
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      bit.z TEMPLATE_event_stage
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.ay TEMPLATE_graphics,Y
+      sta.z TEMPLATE_current_gfx
+      sta WSYNC
+      ; Physical line B of the top band uses the same PF/P1 graphics phases as an
+      ; ordinary line B.  The old shortened top-line path rewrote right PF0/PF1
+      ; twelve cycles too early, corrupting parts of the still-visible left half.
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      sta PF2
+      ldy.z TEMPLATE_gfx_index + 1
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index + 1
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      ; Every event whose setup would begin in the top band is pre-positioned during
+      ; VBLANK.  The first visible line therefore needs no exceptional trigger
+      ; path: finish P1's normal row transition and enter the next lower band exactly like
+      ; an ordinary line-B boundary.  This also avoids the old top-band action_y path
+      ; that could reach WSYNC seven cycles into the following scanline.
+      lda.ay TEMPLATE_graphics,Y
+      tay
+      dex
+      lda.z TEMPLATE_current_gfx
+      jmp TEMPLATE_LineABoundary
+      ; Ordinary line A.  The current trigger is deliberately one band above the
+      ; position band.  Thus this line can remain completely ordinary; only its
+      ; line-B successor changes when X equals action_y.
+      TEMPLATE_LineABoundary:
+      sta WSYNC
+      TEMPLATE_NormalLineA:
+      sta GRP0
+      sty GRP1
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
 
-       ldy.z TEMPLATE_gfx_index
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.ay TEMPLATE_graphics,Y
-       cpx.z TEMPLATE_action_y
-       beq.same TEMPLATE_ArmedLineBBoundary
-       sta.z TEMPLATE_current_gfx
-       sta WSYNC
-       ; Ordinary line B.
-       TEMPLATE_NormalLineB:
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ldy.z TEMPLATE_gfx_index + 1
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index + 1
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       ; Y already carries the P1 row into the following line A.  Do not also
-       ; cache it on every ordinary line B: position/setup paths rebuild the
-       ; cached P1 row from gfx_index before they need it.  The removed store
-       ; keeps the LineABoundary WSYNC safely before cycle 76 with full PF0.
-       lda.ay TEMPLATE_graphics,Y
-       tay
-       dex
-       bmi.same TEMPLATE_DrawLastLineB
-       lda.z TEMPLATE_current_gfx
-       jmp TEMPLATE_LineABoundary
+      ldy.z TEMPLATE_gfx_index
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.ay TEMPLATE_graphics,Y
+      cpx.z TEMPLATE_action_y
+      beq.same TEMPLATE_ArmedLineBBoundary
+      sta.z TEMPLATE_current_gfx
+      sta WSYNC
+      ; Ordinary line B.
+      TEMPLATE_NormalLineB:
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ldy.z TEMPLATE_gfx_index + 1
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index + 1
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      ; Y already carries the P1 row into the following line A.  Do not also
+      ; cache it on every ordinary line B: position/setup paths rebuild the
+      ; cached P1 row from gfx_index before they need it.  The removed store
+      ; keeps the LineABoundary WSYNC safely before cycle 76 with full PF0.
+      lda.ay TEMPLATE_graphics,Y
+      tay
+      dex
+      bmi.same TEMPLATE_DrawLastLineB
+      lda.z TEMPLATE_current_gfx
+      jmp TEMPLATE_LineABoundary
 
-       TEMPLATE_DrawLastLineB:
-       ; Finish the last physical line at a real scanline boundary for every
-       ; height profile.  Banked callers must enter the visible renderer from its
-       ; resident bank before VBLANK is released; see the PAL/SECAM examples.
-       sta WSYNC
-       jmp TEMPLATE_DrawReturn
-       ; Trigger-band line B is visually identical to an ordinary line B.  Its
-       ; cached P1 byte is carried in Y directly into the position band, so the
-       ; otherwise redundant current_gfx+1 store is omitted; those three cycles
-       ; pay for a deterministic lane dispatch before WSYNC.
-       ; Top-edge P0 needs its own boundary entry.  Keep this block away from
-       ; the normal P0 fall-through so the balanced trigger dispatch reaches
-       ; Position0LineA directly.
-       TEMPLATE_Position0Boundary:
-       ; Top-edge events must enter the position line at the same phase as the
-       ; steady ArmedLineB path.  The former BIT+NOP prefix added five cycles and
-       ; could drive late coarse slots into an exact-cycle-76 WSYNC.
-       sta WSYNC
-       jmp TEMPLATE_Position0LineA
+      TEMPLATE_DrawLastLineB:
+      ; Finish the last physical line at a real scanline boundary for every
+      ; height profile.  Banked callers must enter the visible renderer from its
+      ; resident bank before VBLANK is released; see the PAL/SECAM examples.
+      sta WSYNC
+      jmp TEMPLATE_DrawReturn
+      ; Trigger-band line B is visually identical to an ordinary line B.  Its
+      ; cached P1 byte is carried in Y directly into the position band, so the
+      ; otherwise redundant current_gfx+1 store is omitted; those three cycles
+      ; pay for a deterministic lane dispatch before WSYNC.
+      ; Top-edge P0 needs its own boundary entry.  Keep this block away from
+      ; the normal P0 fall-through so the balanced trigger dispatch reaches
+      ; Position0LineA directly.
+      TEMPLATE_Position0Boundary:
+      ; Top-edge events must enter the position line at the same phase as the
+      ; steady ArmedLineB path.  The former BIT+NOP prefix added five cycles and
+      ; could drive late coarse slots into an exact-cycle-76 WSYNC.
+      sta WSYNC
+      jmp TEMPLATE_Position0LineA
 
-       TEMPLATE_ArmedLineBBoundary:
-       sta WSYNC
-       TEMPLATE_ArmedLineB:
-       ; Trigger line A carried the freshly prepared P0 row in A instead of
-       ; spending three cycles storing it before WSYNC.  Commit it now; omitting
-       ; the ordinary four-cycle center pad keeps the asymmetric PF rewrite only
-       ; one cycle earlier while buying enough time for lane dispatch.
-       sta.z TEMPLATE_current_gfx
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ldy.z TEMPLATE_gfx_index + 1
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index + 1
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       ; Decide the target lane in the trigger-line tail.  Doing this before
-       ; WSYNC removes the old eight-cycle dispatcher from the position scanline.
-       ; Only P0 pre-stages next-line PF0 here; P1 uses those seven cycles to load
-       ; the continuing P0 row and writes its own PF0 at the start of line A.
-       dex
-       bit.z TEMPLATE_position_packed
-       bvs.same TEMPLATE_ArmedToP1Boundary
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       sta WSYNC
-       jmp TEMPLATE_Position0LineA
-       TEMPLATE_ArmedToP1Boundary:
-       nop
-       lda.z TEMPLATE_current_gfx
-       sta WSYNC
-       jmp TEMPLATE_Position1LineA
+      TEMPLATE_ArmedLineBBoundary:
+      sta WSYNC
+      TEMPLATE_ArmedLineB:
+      ; Trigger line A carried the freshly prepared P0 row in A instead of
+      ; spending three cycles storing it before WSYNC.  Commit it now; omitting
+      ; the ordinary four-cycle center pad keeps the asymmetric PF rewrite only
+      ; one cycle earlier while buying enough time for lane dispatch.
+      sta.z TEMPLATE_current_gfx
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ldy.z TEMPLATE_gfx_index + 1
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index + 1
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      ; Decide the target lane in the trigger-line tail.  Doing this before
+      ; WSYNC removes the old eight-cycle dispatcher from the position scanline.
+      ; Only P0 pre-stages next-line PF0 here; P1 uses those seven cycles to load
+      ; the continuing P0 row and writes its own PF0 at the start of line A.
+      dex
+      bit.z TEMPLATE_position_packed
+      bvs.same TEMPLATE_ArmedToP1Boundary
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      sta WSYNC
+      jmp TEMPLATE_Position0LineA
+      TEMPLATE_ArmedToP1Boundary:
+      nop
+      lda.z TEMPLATE_current_gfx
+      sta WSYNC
+      jmp TEMPLATE_Position1LineA
 
-       TEMPLATE_Position0LineA:
-       ; Ordinary P0 setup enters with current_gfx=0.  Retained-X P0 instead
-       ; carries the predecessor's next row here.  Publish it unconditionally so
-       ; retained setup keeps the predecessor alive while ordinary setup stays
-       ; blank; the matching tail/reload cycle savings keep this line at its
-       ; established 76-cycle phase.
-       lda.z TEMPLATE_current_gfx
-       sta GRP0
-       ; ArmedLineB already staged this band's left PF0. Y enters as P1's
-       ; graphics-state index.
-       lda.ay TEMPLATE_graphics,Y
-       sta GRP1
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index + 1
-       ; Position0 now spends one additional cycle publishing retained GRP0; keep
-       ; the same final line phase by carrying the new P1 state in Y directly.
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       ; The target lane is idle, so HMP and color can be installed here without
-       ; disturbing a visible sprite.  This removes twelve cycles of metadata from
-       ; the RESP-critical line B.
-       lda.z TEMPLATE_event_code
-       sta HMP0
-       lda.z TEMPLATE_pair_y
-       sta COLUP0
-       ; Carry next-line left PF0 in A and the continuing P1 graphics-state index
-       ; in Y.  This removes PHA/PLA plus the redundant line-B PF0 reload, freeing
-       ; seven cycles for real coarse-RESP scheduling.
-       lda.ax TEMPLATE_PF0_LEFT,X
+      TEMPLATE_Position0LineA:
+      ; Ordinary P0 setup enters with current_gfx=0.  Retained-X P0 instead
+      ; carries the predecessor's next row here.  Publish it unconditionally so
+      ; retained setup keeps the predecessor alive while ordinary setup stays
+      ; blank; the matching tail/reload cycle savings keep this line at its
+      ; established 76-cycle phase.
+      lda.z TEMPLATE_current_gfx
+      sta GRP0
+      ; ArmedLineB already staged this band's left PF0. Y enters as P1's
+      ; graphics-state index.
+      lda.ay TEMPLATE_graphics,Y
+      sta GRP1
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index + 1
+      ; Position0 now spends one additional cycle publishing retained GRP0; keep
+      ; the same final line phase by carrying the new P1 state in Y directly.
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      ; The target lane is idle, so HMP and color can be installed here without
+      ; disturbing a visible sprite.  This removes twelve cycles of metadata from
+      ; the RESP-critical line B.
+      lda.z TEMPLATE_event_code
+      sta HMP0
+      lda.z TEMPLATE_pair_y
+      sta COLUP0
+      ; Carry next-line left PF0 in A and the continuing P1 graphics-state index
+      ; in Y.  This removes PHA/PLA plus the redundant line-B PF0 reload, freeing
+      ; seven cycles for real coarse-RESP scheduling.
+      lda.ax TEMPLATE_PF0_LEFT,X
 
-       TEMPLATE_Position0LineB:
-       sta PF0
-       jmp (TEMPLATE_position_packed)
-       ; Equal-X retained landing.  It has the same cycle shape as slot 3, but
-       ; clears pending motion instead of strobing RESP0.  Setup therefore runs at
-       ; its proven beam phases while the hardware player's X position is retained.
-       TEMPLATE_P0RetainSlot:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       sta HMCLR
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       jmp TEMPLATE_P0RespAfterRightPF0
-       ; Alternate P0 slot groups live before the slot-0 fall-through block so
-       ; the common WSYNC can flow directly into Setup0LineA on the next line.
-       TEMPLATE_P0RespSlot5:
-       ; Slot 5 uses a four-cycle absolute BIT: the old five-cycle cell reached
-       ; the cycle-76 hazard, while the earlier three-cycle cell left a two-pixel
-       ; horizontal coverage hole.  Four cycles lands RESP at phase 37 safely.
-       bit.a TEMPLATE_event_stage
-       TEMPLATE_P0RespSlot4:
-       nop
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P0RespSlot3:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       sta RESP0
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       jmp TEMPLATE_P0RespAfterRightPF0
+      TEMPLATE_Position0LineB:
+      sta PF0
+      jmp (TEMPLATE_position_packed)
+      ; Equal-X retained landing.  It has the same cycle shape as slot 3, but
+      ; clears pending motion instead of strobing RESP0.  Setup therefore runs at
+      ; its proven beam phases while the hardware player's X position is retained.
+      TEMPLATE_P0RetainSlot:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      sta HMCLR
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      jmp TEMPLATE_P0RespAfterRightPF0
+      ; Alternate P0 slot groups live before the slot-0 fall-through block so
+      ; the common WSYNC can flow directly into Setup0LineA on the next line.
+      TEMPLATE_P0RespSlot5:
+      ; Slot 5 uses a four-cycle absolute BIT: the old five-cycle cell reached
+      ; the cycle-76 hazard, while the earlier three-cycle cell left a two-pixel
+      ; horizontal coverage hole.  Four cycles lands RESP at phase 37 safely.
+      bit.a TEMPLATE_event_stage
+      TEMPLATE_P0RespSlot4:
+      nop
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P0RespSlot3:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      sta RESP0
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      jmp TEMPLATE_P0RespAfterRightPF0
 
-       TEMPLATE_P0RespSlot8:
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P0RespSlot7:
-       nop
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P0RespSlot6:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       sta RESP0
-       jmp TEMPLATE_P0RespAfterRightPF1
+      TEMPLATE_P0RespSlot8:
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P0RespSlot7:
+      nop
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P0RespSlot6:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      sta RESP0
+      jmp TEMPLATE_P0RespAfterRightPF1
 
-       TEMPLATE_P0RespSlot11:
-       ; Phase 63 needs left PF1 three cycles earlier than the ordinary late
-       ; family. Duplicate only that write, then spend those three cycles on the
-       ; JMP so the common tail and RESP phase stay unchanged.
-       nop
-       bit.z TEMPLATE_event_stage
-       nop
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       jmp TEMPLATE_P0RespAfterLeftPF1
-       TEMPLATE_P0RespSlot10:
-       nop
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P0RespSlot9:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       TEMPLATE_P0RespAfterLeftPF1:
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       ; Keep the current-band index for the load, then move the old DEX+NOP tail
-       ; ahead of the store. Right PF2 is therefore four cycles later while RESP
-       ; and the decremented X seen by the graphics tail are unchanged.
-       lda.ax TEMPLATE_playfield_right,X
-       dex
-       nop
-       sta PF2
-       sta RESP0
-       jmp TEMPLATE_P0RespTailGfx
+      TEMPLATE_P0RespSlot11:
+      ; Phase 63 needs left PF1 three cycles earlier than the ordinary late
+      ; family. Duplicate only that write, then spend those three cycles on the
+      ; JMP so the common tail and RESP phase stay unchanged.
+      nop
+      bit.z TEMPLATE_event_stage
+      nop
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      jmp TEMPLATE_P0RespAfterLeftPF1
+      TEMPLATE_P0RespSlot10:
+      nop
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P0RespSlot9:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      TEMPLATE_P0RespAfterLeftPF1:
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      ; Keep the current-band index for the load, then move the old DEX+NOP tail
+      ; ahead of the store. Right PF2 is therefore four cycles later while RESP
+      ; and the decremented X seen by the graphics tail are unchanged.
+      lda.ax TEMPLATE_playfield_right,X
+      dex
+      nop
+      sta PF2
+      sta RESP0
+      jmp TEMPLATE_P0RespTailGfx
 
-       TEMPLATE_P0RespSlot0:
-       ; Final slot 0: phase-23 coarse RESP for public X=1..15.
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       nop
-       sta RESP0
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       dex
-       lda.ay TEMPLATE_graphics,Y
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       nop
-       nop
-       sta HMOVE
-       sta GRP1
-       jmp TEMPLATE_Setup0LineAAfterGRP1
+      TEMPLATE_P0RespSlot0:
+      ; Final slot 0: phase-23 coarse RESP for public X=1..15.
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      nop
+      sta RESP0
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      dex
+      lda.ay TEMPLATE_graphics,Y
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      nop
+      nop
+      sta HMOVE
+      sta GRP1
+      jmp TEMPLATE_Setup0LineAAfterGRP1
 
-       TEMPLATE_P0RespSlot1:
-       ; Final slot 9: phase-68 coarse RESP for public X=136..150.
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       bit.a TEMPLATE_event_stage
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.ay TEMPLATE_graphics,Y
-       nop
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       sta RESP0
-       dex
-       bit.z TEMPLATE_event_stage
-       sta HMOVE
-       sta GRP1
-       jmp TEMPLATE_Setup0LineAAfterGRP1
+      TEMPLATE_P0RespSlot1:
+      ; Final slot 9: phase-68 coarse RESP for public X=136..150.
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      bit.a TEMPLATE_event_stage
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.ay TEMPLATE_graphics,Y
+      nop
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      sta RESP0
+      dex
+      bit.z TEMPLATE_event_stage
+      sta HMOVE
+      sta GRP1
+      jmp TEMPLATE_Setup0LineAAfterGRP1
 
-       TEMPLATE_P0RespSlot2:
-       ; Edge class: phase-73 RESP followed immediately by boundary HMOVE.
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       bit.a TEMPLATE_event_stage
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       dex
-       lda.ay TEMPLATE_graphics,Y
-       bit.a TEMPLATE_event_stage
-       nop
-       bit.z TEMPLATE_event_stage
-       nop
-       bit.z TEMPLATE_event_stage
-       sta RESP0
-       sta HMOVE
-       sta GRP1
-       jmp TEMPLATE_Setup0LineAAfterGRP1
-       ; Shared completion tails for provisional middle slots 3..11.
-       TEMPLATE_P0RespAfterRightPF0:
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       TEMPLATE_P0RespAfterRightPF1:
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       TEMPLATE_P0RespAfterAllPF:
-       dex
-       TEMPLATE_P0RespTailGfx:
-       lda.ay TEMPLATE_graphics,Y
-       sta WSYNC
-       ; P0 setup band.  HMOVE is first, preserving the conventional motion
-       ; phase.  Line B uses X+1 because line A already decremented X to the next
-       ; ordinary pair before its exact 76-cycle fall-through.
-       TEMPLATE_Setup0LineA:
-       sta HMOVE
-       sta GRP1
-       TEMPLATE_Setup0LineAAfterGRP1:
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ldy.z TEMPLATE_gfx_index + 1
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index + 1
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       dex
-       lda.ay TEMPLATE_graphics,Y
-       sta.z TEMPLATE_current_gfx + 1
-       ; 69 cycles are used above on every path.  Spend the seven-cycle tail
-       ; preparing the next event's packed horizontal control instead of padding.
-       ; A survives the physical scanline boundary, so Setup0LineB can publish it
-       ; at cycle zero without moving either playfield rewrite.
-       ldy.z TEMPLATE_setup_index
-       lda.ay TEMPLATE_draw_position + 1,Y
+      TEMPLATE_P0RespSlot2:
+      ; Edge class: phase-73 RESP followed immediately by boundary HMOVE.
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      bit.a TEMPLATE_event_stage
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      dex
+      lda.ay TEMPLATE_graphics,Y
+      bit.a TEMPLATE_event_stage
+      nop
+      bit.z TEMPLATE_event_stage
+      nop
+      bit.z TEMPLATE_event_stage
+      sta RESP0
+      sta HMOVE
+      sta GRP1
+      jmp TEMPLATE_Setup0LineAAfterGRP1
+      ; Shared completion tails for provisional middle slots 3..11.
+      TEMPLATE_P0RespAfterRightPF0:
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      TEMPLATE_P0RespAfterRightPF1:
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      TEMPLATE_P0RespAfterAllPF:
+      dex
+      TEMPLATE_P0RespTailGfx:
+      lda.ay TEMPLATE_graphics,Y
+      sta WSYNC
+      ; P0 setup band.  HMOVE is first, preserving the conventional motion
+      ; phase.  Line B uses X+1 because line A already decremented X to the next
+      ; ordinary pair before its exact 76-cycle fall-through.
+      TEMPLATE_Setup0LineA:
+      sta HMOVE
+      sta GRP1
+      TEMPLATE_Setup0LineAAfterGRP1:
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ldy.z TEMPLATE_gfx_index + 1
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index + 1
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      dex
+      lda.ay TEMPLATE_graphics,Y
+      sta.z TEMPLATE_current_gfx + 1
+      ; 69 cycles are used above on every path.  Spend the seven-cycle tail
+      ; preparing the next event's packed horizontal control instead of padding.
+      ; A survives the physical scanline boundary, so Setup0LineB can publish it
+      ; at cycle zero without moving either playfield rewrite.
+      ldy.z TEMPLATE_setup_index
+      lda.ay TEMPLATE_draw_position + 1,Y
 
-       TEMPLATE_Setup0LineB:
-       sta.z TEMPLATE_position_packed
-       ; HMOVE fired on the preceding physical line, so both motion registers are
-       ; dead until another position event.  Clear both with the strobe and turn
-       ; setup_index's current rank into the next rank in Y without spending an
-       ; INC zp on the RESP-critical paths.
-       sta HMCLR
-       iny
-       lda.ax TEMPLATE_PF0_LEFT + 1,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left + 1,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF + 1,X
-       sta PF2
-       ; event_code's low nibble is already the P0 start state (7..12).
-       lda.z TEMPLATE_event_code
-       and #$0f
-       sta.z TEMPLATE_gfx_index
-       lda.ax TEMPLATE_PF0_RIGHT + 1,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF + 1,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right + 1,X
-       sta PF2
-       ; Stage the next band's left PF0 exactly as before.  Y is already the
-       ; next event rank.  The remaining eleven cycles preload its action_y while
-       ; carrying the continuing P1 byte in A across the physical boundary.
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ay TEMPLATE_event_order,Y
-       ; Force absolute addressing: four cycles here are part of the exact
-       ; 76-cycle Setup0LineB budget.
-       sta.a TEMPLATE_action_y
-       lda.z TEMPLATE_current_gfx + 1
-       ; P0-specific post-setup line.  The newly positioned P0 lane is guaranteed
-       ; blank here, so the old GRP0 write can be replaced by a three-cycle pad
-       ; while GRP1 and every asymmetric PF rewrite remain at their old phases.
-       ; Y still holds the next event rank.
-       TEMPLATE_PostSetup0LineA:
-       sta GRP1
-       ; Y is the next compact event rank. Refresh the scalar color cache now so
-       ; the following position event does not reuse rank 0's color. Rank 6 is
-       ; only the terminal sentinel case; that harmless adjacent read is never
-       ; consumed by another position event.
-       lda.ay TEMPLATE_lane_for,Y
-       sta.z TEMPLATE_pair_y
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ; The equality that entered this position/setup pipeline leaves carry set,
-       ; and no instruction through Setup0LineB changes it. ADC #5 therefore
-       ; advances P0 start states 7..12 to 13..18 exactly like CLC/ADC #6 did.
-       ; The removed CLC plus the old BIT/NOP pads pay exactly for the color fetch
-       ; while preserving Y as the next event rank and every beam phase.
-       lda.z TEMPLATE_gfx_index
-       adc #5
-       sta.z TEMPLATE_gfx_index
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       ; Publish the next lane/sprite code before testing for the swallowed
-       ; P0->P1 trigger.  At this point the line is at cycle 60; CPX ends at 63.
-       lda.ay TEMPLATE_draw_code,Y
-       sta.z TEMPLATE_event_code
-       cpx.z TEMPLATE_action_y
-       beq.same @TEMPLATE_PostSetup0Immediate
-       ; Non-immediate path: commit the already-incremented rank in Y here.
-       ; STY replaces one three-cycle BIT, so the eleven-cycle untaken-branch
-       ; tail and every following physical phase remain unchanged.
-       sty.z TEMPLATE_setup_index
-       nop
-       bit.z TEMPLATE_event_stage
-       jmp TEMPLATE_PostSetupLineBBody
-       @TEMPLATE_PostSetup0Immediate:
-       ; Same-Y P0/P1 is the only event that can be exactly this close.  Commit Y
-       ; as the new current rank, reload the guaranteed-blank P0 byte using forced
-       ; absolute addressing, and spend exactly ten cycles before entering the
-       ; ordinary ArmedLineB at cycle zero of the next physical scanline.
-       sty.z TEMPLATE_setup_index
-       lda.a TEMPLATE_current_gfx
-       jmp TEMPLATE_ArmedLineB
-       ; ---------------------------------------------------------------
-       ; P1 position/setup bands, symmetric except P0 carries the continuing row.
-       ; ---------------------------------------------------------------
-       TEMPLATE_Position1Boundary:
-       ; Keep the top-edge lane on the ordinary position-entry phase contract.
-       sta WSYNC
-       jmp TEMPLATE_Position1LineA
+      TEMPLATE_Setup0LineB:
+      sta.z TEMPLATE_position_packed
+      ; HMOVE fired on the preceding physical line, so both motion registers are
+      ; dead until another position event.  Clear both with the strobe and turn
+      ; setup_index's current rank into the next rank in Y without spending an
+      ; INC zp on the RESP-critical paths.
+      sta HMCLR
+      iny
+      lda.ax TEMPLATE_PF0_LEFT + 1,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left + 1,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF + 1,X
+      sta PF2
+      ; event_code's low nibble is already the P0 start state (7..12).
+      lda.z TEMPLATE_event_code
+      and #$0f
+      sta.z TEMPLATE_gfx_index
+      lda.ax TEMPLATE_PF0_RIGHT + 1,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF + 1,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right + 1,X
+      sta PF2
+      ; Stage the next band's left PF0 exactly as before.  Y is already the
+      ; next event rank.  The remaining eleven cycles preload its action_y while
+      ; carrying the continuing P1 byte in A across the physical boundary.
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ay TEMPLATE_event_order,Y
+      ; Force absolute addressing: four cycles here are part of the exact
+      ; 76-cycle Setup0LineB budget.
+      sta.a TEMPLATE_action_y
+      lda.z TEMPLATE_current_gfx + 1
+      ; P0-specific post-setup line.  The newly positioned P0 lane is guaranteed
+      ; blank here, so the old GRP0 write can be replaced by a three-cycle pad
+      ; while GRP1 and every asymmetric PF rewrite remain at their old phases.
+      ; Y still holds the next event rank.
+      TEMPLATE_PostSetup0LineA:
+      sta GRP1
+      ; Y is the next compact event rank. Refresh the scalar color cache now so
+      ; the following position event does not reuse rank 0's color. Rank 6 is
+      ; only the terminal sentinel case; that harmless adjacent read is never
+      ; consumed by another position event.
+      lda.ay TEMPLATE_lane_for,Y
+      sta.z TEMPLATE_pair_y
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ; The equality that entered this position/setup pipeline leaves carry set,
+      ; and no instruction through Setup0LineB changes it. ADC #5 therefore
+      ; advances P0 start states 7..12 to 13..18 exactly like CLC/ADC #6 did.
+      ; The removed CLC plus the old BIT/NOP pads pay exactly for the color fetch
+      ; while preserving Y as the next event rank and every beam phase.
+      lda.z TEMPLATE_gfx_index
+      adc #5
+      sta.z TEMPLATE_gfx_index
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      ; Publish the next lane/sprite code before testing for the swallowed
+      ; P0->P1 trigger.  At this point the line is at cycle 60; CPX ends at 63.
+      lda.ay TEMPLATE_draw_code,Y
+      sta.z TEMPLATE_event_code
+      cpx.z TEMPLATE_action_y
+      beq.same @TEMPLATE_PostSetup0Immediate
+      ; Non-immediate path: commit the already-incremented rank in Y here.
+      ; STY replaces one three-cycle BIT, so the eleven-cycle untaken-branch
+      ; tail and every following physical phase remain unchanged.
+      sty.z TEMPLATE_setup_index
+      nop
+      bit.z TEMPLATE_event_stage
+      jmp TEMPLATE_PostSetupLineBBody
+      @TEMPLATE_PostSetup0Immediate:
+      ; Same-Y P0/P1 is the only event that can be exactly this close.  Commit Y
+      ; as the new current rank, reload the guaranteed-blank P0 byte using forced
+      ; absolute addressing, and spend exactly ten cycles before entering the
+      ; ordinary ArmedLineB at cycle zero of the next physical scanline.
+      sty.z TEMPLATE_setup_index
+      lda.a TEMPLATE_current_gfx
+      jmp TEMPLATE_ArmedLineB
+      ; ---------------------------------------------------------------
+      ; P1 position/setup bands, symmetric except P0 carries the continuing row.
+      ; ---------------------------------------------------------------
+      TEMPLATE_Position1Boundary:
+      ; Keep the top-edge lane on the ordinary position-entry phase contract.
+      sta WSYNC
+      jmp TEMPLATE_Position1LineA
 
-       TEMPLATE_Position1LineA:
-       ; Normal ArmedLineB uses its tail for lane dispatch/current P0 instead of
-       ; pre-staging PF0.  Restore this line's left PF0 here; the five cycles saved
-       ; by removing the old next-line lane dispatcher plus the former end pad pay
-       ; for the seven-cycle load/store exactly.
-       sta GRP0
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ldy.z TEMPLATE_gfx_index
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.z TEMPLATE_event_code
-       sta HMP1
-       lda.z TEMPLATE_pair_y
-       sta COLUP1
-       lda.ax TEMPLATE_PF0_LEFT,X
+      TEMPLATE_Position1LineA:
+      ; Normal ArmedLineB uses its tail for lane dispatch/current P0 instead of
+      ; pre-staging PF0.  Restore this line's left PF0 here; the five cycles saved
+      ; by removing the old next-line lane dispatcher plus the former end pad pay
+      ; for the seven-cycle load/store exactly.
+      sta GRP0
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ldy.z TEMPLATE_gfx_index
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.z TEMPLATE_event_code
+      sta HMP1
+      lda.z TEMPLATE_pair_y
+      sta COLUP1
+      lda.ax TEMPLATE_PF0_LEFT,X
 
-       TEMPLATE_Position1LineB:
-       sta PF0
-       jmp (TEMPLATE_position_packed)
-       ; P1 equal-X retained landing mirrors the P0 no-RESP path.
-       TEMPLATE_P1RetainSlot:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       sta HMCLR
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       jmp TEMPLATE_P1RespAfterRightPF0
+      TEMPLATE_Position1LineB:
+      sta PF0
+      jmp (TEMPLATE_position_packed)
+      ; P1 equal-X retained landing mirrors the P0 no-RESP path.
+      TEMPLATE_P1RetainSlot:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      sta HMCLR
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      jmp TEMPLATE_P1RespAfterRightPF0
 
-       TEMPLATE_P1RespSlot5:
-       ; Mirror P0's calibrated four-cycle slot-5 delay.
-       bit.a TEMPLATE_event_stage
-       TEMPLATE_P1RespSlot4:
-       nop
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P1RespSlot3:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       sta RESP1
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       jmp TEMPLATE_P1RespAfterRightPF0
+      TEMPLATE_P1RespSlot5:
+      ; Mirror P0's calibrated four-cycle slot-5 delay.
+      bit.a TEMPLATE_event_stage
+      TEMPLATE_P1RespSlot4:
+      nop
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P1RespSlot3:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      sta RESP1
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      jmp TEMPLATE_P1RespAfterRightPF0
 
-       TEMPLATE_P1RespSlot8:
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P1RespSlot7:
-       nop
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P1RespSlot6:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       sta RESP1
-       jmp TEMPLATE_P1RespAfterRightPF1
+      TEMPLATE_P1RespSlot8:
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P1RespSlot7:
+      nop
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P1RespSlot6:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      sta RESP1
+      jmp TEMPLATE_P1RespAfterRightPF1
 
-       TEMPLATE_P1RespSlot11:
-       ; Mirror P0's phase-63 left-PF1 correction without moving RESP.
-       nop
-       bit.z TEMPLATE_event_stage
-       nop
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       jmp TEMPLATE_P1RespAfterLeftPF1
-       TEMPLATE_P1RespSlot10:
-       nop
-       bit.z TEMPLATE_event_stage
-       TEMPLATE_P1RespSlot9:
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       TEMPLATE_P1RespAfterLeftPF1:
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       dex
-       nop
-       sta PF2
-       sta RESP1
-       jmp TEMPLATE_P1RespTailGfx
+      TEMPLATE_P1RespSlot11:
+      ; Mirror P0's phase-63 left-PF1 correction without moving RESP.
+      nop
+      bit.z TEMPLATE_event_stage
+      nop
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      jmp TEMPLATE_P1RespAfterLeftPF1
+      TEMPLATE_P1RespSlot10:
+      nop
+      bit.z TEMPLATE_event_stage
+      TEMPLATE_P1RespSlot9:
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      TEMPLATE_P1RespAfterLeftPF1:
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      dex
+      nop
+      sta PF2
+      sta RESP1
+      jmp TEMPLATE_P1RespTailGfx
 
-       TEMPLATE_P1RespSlot0:
-       ; Final slot 0: phase-23 coarse RESP for public X=1..15.
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       nop
-       sta RESP1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       dex
-       lda.ay TEMPLATE_graphics,Y
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       nop
-       nop
-       sta HMOVE
-       sta GRP0
-       jmp TEMPLATE_Setup1LineAAfterGRP0
+      TEMPLATE_P1RespSlot0:
+      ; Final slot 0: phase-23 coarse RESP for public X=1..15.
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      nop
+      sta RESP1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      dex
+      lda.ay TEMPLATE_graphics,Y
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      nop
+      nop
+      sta HMOVE
+      sta GRP0
+      jmp TEMPLATE_Setup1LineAAfterGRP0
 
-       TEMPLATE_P1RespSlot1:
-       ; Final slot 9: phase-68 coarse RESP for public X=136..150.
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       bit.a TEMPLATE_event_stage
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.ay TEMPLATE_graphics,Y
-       nop
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       bit.z TEMPLATE_event_stage
-       sta RESP1
-       dex
-       bit.z TEMPLATE_event_stage
-       sta HMOVE
-       sta GRP0
-       jmp TEMPLATE_Setup1LineAAfterGRP0
+      TEMPLATE_P1RespSlot1:
+      ; Final slot 9: phase-68 coarse RESP for public X=136..150.
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      bit.a TEMPLATE_event_stage
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.ay TEMPLATE_graphics,Y
+      nop
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      bit.z TEMPLATE_event_stage
+      sta RESP1
+      dex
+      bit.z TEMPLATE_event_stage
+      sta HMOVE
+      sta GRP0
+      jmp TEMPLATE_Setup1LineAAfterGRP0
 
-       TEMPLATE_P1RespSlot2:
-       ; Edge class: phase-73 RESP followed immediately by boundary HMOVE.
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       bit.a TEMPLATE_event_stage
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       dex
-       lda.ay TEMPLATE_graphics,Y
-       bit.a TEMPLATE_event_stage
-       nop
-       bit.z TEMPLATE_event_stage
-       nop
-       bit.z TEMPLATE_event_stage
-       sta RESP1
-       sta HMOVE
-       sta GRP0
-       jmp TEMPLATE_Setup1LineAAfterGRP0
-       ; Shared completion tails for provisional middle slots 3..11.
-       TEMPLATE_P1RespAfterRightPF0:
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       TEMPLATE_P1RespAfterRightPF1:
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       TEMPLATE_P1RespAfterAllPF:
-       dex
-       TEMPLATE_P1RespTailGfx:
-       lda.ay TEMPLATE_graphics,Y
-       sta WSYNC
+      TEMPLATE_P1RespSlot2:
+      ; Edge class: phase-73 RESP followed immediately by boundary HMOVE.
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      bit.a TEMPLATE_event_stage
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      dex
+      lda.ay TEMPLATE_graphics,Y
+      bit.a TEMPLATE_event_stage
+      nop
+      bit.z TEMPLATE_event_stage
+      nop
+      bit.z TEMPLATE_event_stage
+      sta RESP1
+      sta HMOVE
+      sta GRP0
+      jmp TEMPLATE_Setup1LineAAfterGRP0
+      ; Shared completion tails for provisional middle slots 3..11.
+      TEMPLATE_P1RespAfterRightPF0:
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      TEMPLATE_P1RespAfterRightPF1:
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      TEMPLATE_P1RespAfterAllPF:
+      dex
+      TEMPLATE_P1RespTailGfx:
+      lda.ay TEMPLATE_graphics,Y
+      sta WSYNC
 
-       TEMPLATE_Setup1LineA:
-       sta HMOVE
-       sta GRP0
-       TEMPLATE_Setup1LineAAfterGRP0:
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ldy.z TEMPLATE_gfx_index
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       dex
-       lda.ay TEMPLATE_graphics,Y
-       sta.z TEMPLATE_current_gfx
-       ; Same seven-cycle previous-scanline preload as P0: setup_index already
-       ; names the next compact event, so carry its packed X control in A.
-       ldy.z TEMPLATE_setup_index
-       lda.ay TEMPLATE_draw_position + 1,Y
+      TEMPLATE_Setup1LineA:
+      sta HMOVE
+      sta GRP0
+      TEMPLATE_Setup1LineAAfterGRP0:
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ldy.z TEMPLATE_gfx_index
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      dex
+      lda.ay TEMPLATE_graphics,Y
+      sta.z TEMPLATE_current_gfx
+      ; Same seven-cycle previous-scanline preload as P0: setup_index already
+      ; names the next compact event, so carry its packed X control in A.
+      ldy.z TEMPLATE_setup_index
+      lda.ay TEMPLATE_draw_position + 1,Y
 
-       TEMPLATE_Setup1LineB:
-       sta.z TEMPLATE_position_packed
-       ; HMOVE fired on the preceding physical line. Clear both motion registers
-       ; and advance to the next compact event now; the extra three cycles are
-       ; paid for by falling through to PostSetupLineA instead of the old JMP.
-       sta HMCLR
-       ; Y still names the current rank from Setup1LineA. Advance both Y and the
-       ; scalar rank together so Y can index the next event's compacted color.
-       iny
-       lda.ax TEMPLATE_PF0_LEFT + 1,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left + 1,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF + 1,X
-       sta PF2
-       ; event_code's low nibble is already the P1 start state (1..6).
-       lda.z TEMPLATE_event_code
-       and #$0f
-       ; Four cycles here rather than the ordinary zero-page store keep the
-       ; 76-cycle line exact after replacing the stale-row tail with color work.
-       sta.a TEMPLATE_gfx_index + 1
-       lda.ax TEMPLATE_PF0_RIGHT + 1,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF + 1,X
-       sta PF1
-       ; setup_index only needs to be committed before the following post-setup
-       ; line.  Moving this existing three-cycle store here advances both left PF
-       ; writes and right PF0/PF1 by three cycles, fixing the four-pixel right-PF1
-       ; seam while leaving right PF2 and the 76-cycle line endpoint unchanged.
-       sty.z TEMPLATE_setup_index
-       lda.ax TEMPLATE_playfield_right + 1,X
-       sta PF2
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       ; Y is now the next compact event rank. Use the eight-cycle tail formerly
-       ; occupied by the stale current_gfx+1 handoff to refresh the color cache;
-       ; the forced-absolute gfx-index store above supplies the eighth cycle.
-       ; Rank 6 is the terminal sentinel and is never consumed by another setup.
-       lda.ay TEMPLATE_lane_for,Y
-       sta.z TEMPLATE_pair_y
-       ; Exactly 76 cycles have elapsed. Fall through at cycle zero of the next
-       ; physical line; this is timing-equivalent to the former three-cycle JMP
-       ; because setup_index's INC consumed those three cycles above.
+      TEMPLATE_Setup1LineB:
+      sta.z TEMPLATE_position_packed
+      ; HMOVE fired on the preceding physical line. Clear both motion registers
+      ; and advance to the next compact event now; the extra three cycles are
+      ; paid for by falling through to PostSetupLineA instead of the old JMP.
+      sta HMCLR
+      ; Y still names the current rank from Setup1LineA. Advance both Y and the
+      ; scalar rank together so Y can index the next event's compacted color.
+      iny
+      lda.ax TEMPLATE_PF0_LEFT + 1,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left + 1,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF + 1,X
+      sta PF2
+      ; event_code's low nibble is already the P1 start state (1..6).
+      lda.z TEMPLATE_event_code
+      and #$0f
+      ; Four cycles here rather than the ordinary zero-page store keep the
+      ; 76-cycle line exact after replacing the stale-row tail with color work.
+      sta.a TEMPLATE_gfx_index + 1
+      lda.ax TEMPLATE_PF0_RIGHT + 1,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF + 1,X
+      sta PF1
+      ; setup_index only needs to be committed before the following post-setup
+      ; line.  Moving this existing three-cycle store here advances both left PF
+      ; writes and right PF0/PF1 by three cycles, fixing the four-pixel right-PF1
+      ; seam while leaving right PF2 and the 76-cycle line endpoint unchanged.
+      sty.z TEMPLATE_setup_index
+      lda.ax TEMPLATE_playfield_right + 1,X
+      sta PF2
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      ; Y is now the next compact event rank. Use the eight-cycle tail formerly
+      ; occupied by the stale current_gfx+1 handoff to refresh the color cache;
+      ; the forced-absolute gfx-index store above supplies the eighth cycle.
+      ; Rank 6 is the terminal sentinel and is never consumed by another setup.
+      lda.ay TEMPLATE_lane_for,Y
+      sta.z TEMPLATE_pair_y
+      ; Exactly 76 cycles have elapsed. Fall through at cycle zero of the next
+      ; physical line; this is timing-equivalent to the former three-cycle JMP
+      ; because setup_index's INC consumed those three cycles above.
 
-       ; Post-setup pipeline.  Scheduler spacing guarantees ordinary raster time
-       ; after every setup event.  Setup?LineB stages PF0 for line A and carries
-       ; P0/P1 rows in A/Y; these two lines finish the next-event metadata handoff
-       ; without allowing Setup?LineB to run into a phantom scanline.
-       TEMPLATE_PostSetupLineA:
-       ; P1 was idle before repositioning and remains blank until its setup
-       ; sentinel advances. Reload the continuing P0 row instead of writing the
-       ; stale cached row of the previous P1 occupant to GRP1.
-       lda.z TEMPLATE_current_gfx
-       sta GRP0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ldy.z TEMPLATE_gfx_index
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index
-       tay
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.ay TEMPLATE_graphics,Y
-       sta.z TEMPLATE_current_gfx
-       ldy.z TEMPLATE_setup_index
-       lda.ay TEMPLATE_event_order,Y
-       sta.z TEMPLATE_action_y
-       lda.ay TEMPLATE_draw_code,Y
-       nop
+      ; Post-setup pipeline.  Scheduler spacing guarantees ordinary raster time
+      ; after every setup event.  Setup?LineB stages PF0 for line A and carries
+      ; P0/P1 rows in A/Y; these two lines finish the next-event metadata handoff
+      ; without allowing Setup?LineB to run into a phantom scanline.
+      TEMPLATE_PostSetupLineA:
+      ; P1 was idle before repositioning and remains blank until its setup
+      ; sentinel advances. Reload the continuing P0 row instead of writing the
+      ; stale cached row of the previous P1 occupant to GRP1.
+      lda.z TEMPLATE_current_gfx
+      sta GRP0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ldy.z TEMPLATE_gfx_index
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index
+      tay
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.ay TEMPLATE_graphics,Y
+      sta.z TEMPLATE_current_gfx
+      ldy.z TEMPLATE_setup_index
+      lda.ay TEMPLATE_event_order,Y
+      sta.z TEMPLATE_action_y
+      lda.ay TEMPLATE_draw_code,Y
+      nop
 
-       TEMPLATE_PostSetupLineB:
-       sta.z TEMPLATE_event_code
-       TEMPLATE_PostSetupLineBBody:
-       lda.ax TEMPLATE_PF0_LEFT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_left,X
-       sta PF1
-       lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF2
-       ; Pull the P1 graphics-state load ahead of the right-half PF rewrite.
-       ; It costs the same three cycles in the same line, but delays right PF0/PF1
-       ; by exactly three cycles.  That brings P0's early common-body entry onto
-       ; the formerly proven P1 phase and leaves right PF2 and total line length
-       ; unchanged.
-       ldy.z TEMPLATE_gfx_index + 1
-       lda.ax TEMPLATE_PF0_RIGHT,X
-       sta PF0
-       lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
-       sta PF1
-       lda.ay TEMPLATE_graphics_next,Y
-       sta.z TEMPLATE_gfx_index + 1
-       tay
-       lda.ax TEMPLATE_playfield_right,X
-       sta PF2
-       lda.ay TEMPLATE_graphics,Y
-       tay
-       lda.z TEMPLATE_current_gfx
-       dex
-       ; setup_index was already advanced by the lane-specific setup path. Use
-       ; those five recovered cycles to detect X=0 underflow without moving the
-       ; ordinary path: DEX (2) + BMI untaken (2) + BIT zp (3) + JMP (3) is the
-       ; same ten-cycle tail as the old DEX + INC zp + JMP sequence.
-       bmi.same @TEMPLATE_PostSetupBottom
-       bit.z TEMPLATE_event_stage
-       jmp TEMPLATE_NormalLineA
-       @TEMPLATE_PostSetupBottom:
-       ; The last visible band has already been emitted. Do not let X=$ff match
-       ; the $ff action sentinel and synthesize a phantom bottom-edge event.
-       ; This setup-tail exit obeys the same full-height component contract as the
-       ; ordinary bottom path: finish the final physical line at WSYNC, then return
-       ; at the next scanline boundary.
-       sta WSYNC
+      TEMPLATE_PostSetupLineB:
+      sta.z TEMPLATE_event_code
+      TEMPLATE_PostSetupLineBBody:
+      lda.ax TEMPLATE_PF0_LEFT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_left,X
+      sta PF1
+      lda.ax TEMPLATE_playfield_left + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF2
+      ; Pull the P1 graphics-state load ahead of the right-half PF rewrite.
+      ; It costs the same three cycles in the same line, but delays right PF0/PF1
+      ; by exactly three cycles.  That brings P0's early common-body entry onto
+      ; the formerly proven P1 phase and leaves right PF2 and total line length
+      ; unchanged.
+      ldy.z TEMPLATE_gfx_index + 1
+      lda.ax TEMPLATE_PF0_RIGHT,X
+      sta PF0
+      lda.ax TEMPLATE_playfield_right + TEMPLATE_PLAYFIELD_HALF,X
+      sta PF1
+      lda.ay TEMPLATE_graphics_next,Y
+      sta.z TEMPLATE_gfx_index + 1
+      tay
+      lda.ax TEMPLATE_playfield_right,X
+      sta PF2
+      lda.ay TEMPLATE_graphics,Y
+      tay
+      lda.z TEMPLATE_current_gfx
+      dex
+      ; setup_index was already advanced by the lane-specific setup path. Use
+      ; those five recovered cycles to detect X=0 underflow without moving the
+      ; ordinary path: DEX (2) + BMI untaken (2) + BIT zp (3) + JMP (3) is the
+      ; same ten-cycle tail as the old DEX + INC zp + JMP sequence.
+      bmi.same @TEMPLATE_PostSetupBottom
+      bit.z TEMPLATE_event_stage
+      jmp TEMPLATE_NormalLineA
+      @TEMPLATE_PostSetupBottom:
+      ; The last visible band has already been emitted. Do not let X=$ff match
+      ; the $ff action sentinel and synthesize a phantom bottom-edge event.
+      ; This setup-tail exit obeys the same full-height component contract as the
+      ; ordinary bottom path: finish the final physical line at WSYNC, then return
+      ; at the next scanline boundary.
+      sta WSYNC
 
-       TEMPLATE_DrawReturn:
+      TEMPLATE_DrawReturn:
    }
 }
 
@@ -2151,49 +2151,49 @@ require inline void TEMPLATE_overscan(void) {
    // single-last-omission promotion could give one member of each of two
    // independent 3-way piles only one third of the service its peers received.
    asm {
-       lda.z TEMPLATE_setup_sprite
-       beq.same @TEMPLATE_OverscanPriorityDone
-       lda #0
-       sta.z TEMPLATE_setup_index
-       ; destination index in event_order[]
-       ldx #0
-       @TEMPLATE_OverscanCopyOmitted:
-       lda.zx TEMPLATE_priority,X
-       tay
-       lda.ay TEMPLATE_sprite_bit,Y
-       and.z TEMPLATE_setup_sprite
-       beq.same @TEMPLATE_OverscanOmittedNext
-       tya
-       ldy.z TEMPLATE_setup_index
-       sta.ay TEMPLATE_event_order,Y
-       inc.z TEMPLATE_setup_index
-       @TEMPLATE_OverscanOmittedNext:
-       inx
-       cpx #6
-       bne.same @TEMPLATE_OverscanCopyOmitted
+      lda.z TEMPLATE_setup_sprite
+      beq.same @TEMPLATE_OverscanPriorityDone
+      lda #0
+      sta.z TEMPLATE_setup_index
+      ; destination index in event_order[]
+      ldx #0
+      @TEMPLATE_OverscanCopyOmitted:
+      lda.zx TEMPLATE_priority,X
+      tay
+      lda.ay TEMPLATE_sprite_bit,Y
+      and.z TEMPLATE_setup_sprite
+      beq.same @TEMPLATE_OverscanOmittedNext
+      tya
+      ldy.z TEMPLATE_setup_index
+      sta.ay TEMPLATE_event_order,Y
+      inc.z TEMPLATE_setup_index
+      @TEMPLATE_OverscanOmittedNext:
+      inx
+      cpx #6
+      bne.same @TEMPLATE_OverscanCopyOmitted
 
-       ldx #0
-       @TEMPLATE_OverscanCopyAccepted:
-       lda.zx TEMPLATE_priority,X
-       tay
-       lda.ay TEMPLATE_sprite_bit,Y
-       and.z TEMPLATE_setup_sprite
-       bne.same @TEMPLATE_OverscanAcceptedNext
-       tya
-       ldy.z TEMPLATE_setup_index
-       sta.ay TEMPLATE_event_order,Y
-       inc.z TEMPLATE_setup_index
-       @TEMPLATE_OverscanAcceptedNext:
-       inx
-       cpx #6
-       bne.same @TEMPLATE_OverscanCopyAccepted
+      ldx #0
+      @TEMPLATE_OverscanCopyAccepted:
+      lda.zx TEMPLATE_priority,X
+      tay
+      lda.ay TEMPLATE_sprite_bit,Y
+      and.z TEMPLATE_setup_sprite
+      bne.same @TEMPLATE_OverscanAcceptedNext
+      tya
+      ldy.z TEMPLATE_setup_index
+      sta.ay TEMPLATE_event_order,Y
+      inc.z TEMPLATE_setup_index
+      @TEMPLATE_OverscanAcceptedNext:
+      inx
+      cpx #6
+      bne.same @TEMPLATE_OverscanCopyAccepted
 
-       ldx #5
-       @TEMPLATE_OverscanInstallPriority:
-       lda.zx TEMPLATE_event_order,X
-       sta.zx TEMPLATE_priority,X
-       dex
-       bpl.same @TEMPLATE_OverscanInstallPriority
-       @TEMPLATE_OverscanPriorityDone:
+      ldx #5
+      @TEMPLATE_OverscanInstallPriority:
+      lda.zx TEMPLATE_event_order,X
+      sta.zx TEMPLATE_priority,X
+      dex
+      bpl.same @TEMPLATE_OverscanInstallPriority
+      @TEMPLATE_OverscanPriorityDone:
    }
 }

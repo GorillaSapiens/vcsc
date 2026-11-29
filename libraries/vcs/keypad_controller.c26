@@ -105,17 +105,17 @@ require inline void TEMPLATE_init(void) {
    // Joy2BPlus rather than Keyboard. Absolute-X with X=0 reads the identical
    // RIOT register on hardware without creating that false detector signature.
    asm {
-       ldx #0
-       lda.ax SWCHA,x
-       sta.z TEMPLATE_row_bits
+      ldx #0
+      lda.ax SWCHA,x
+      sta.z TEMPLATE_row_bits
    }
    SWCHA := TEMPLATE_row_bits | 0xf0;
 #elif TEMPLATE_port == 1
    SWACNT := SWACNT | 0x0f;
    asm {
-       ldx #0
-       lda.ax SWCHA,x
-       sta.z TEMPLATE_row_bits
+      ldx #0
+      lda.ax SWCHA,x
+      sta.z TEMPLATE_row_bits
    }
    SWCHA := TEMPLATE_row_bits | 0x0f;
 #endif
@@ -147,11 +147,11 @@ require void TEMPLATE_select_row(uint8_t row) {
    // documented in init(), then preserve the other port's nibble. Keep this
    // path compact because both keypads execute it inside one blanking budget.
    asm {
-       ldy.z TEMPLATE_select_row$row
-       lda TEMPLATE_row_values,y
-       sta.z TEMPLATE_row_bits
-       ldx #0
-       lda.ax SWCHA,x
+      ldy.z TEMPLATE_select_row$row
+      lda TEMPLATE_row_values,y
+      sta.z TEMPLATE_row_bits
+      ldx #0
+      lda.ax SWCHA,x
    }
 #if TEMPLATE_port == 0
    asm and #$0f;
@@ -159,8 +159,8 @@ require void TEMPLATE_select_row(uint8_t row) {
    asm and #$f0;
 #endif
    asm {
-       ora.z TEMPLATE_row_bits
-       sta SWCHA
+      ora.z TEMPLATE_row_bits
+      sta SWCHA
    }
 }
 
@@ -176,62 +176,62 @@ require void TEMPLATE_read_row(uint8_t row) {
    asm lda #0;
 #if TEMPLATE_port == 0
    asm {
-       bit.z INPT0
-       bmi @col0_open
-       ora #1
-       @col0_open:
-       bit.z INPT1
-       bmi @col1_open
-       ora #2
-       @col1_open:
-       bit.z INPT4
-       bmi @col2_open
-       ora #4
-       @col2_open:
+      bit.z INPT0
+      bmi @col0_open
+      ora #1
+      @col0_open:
+      bit.z INPT1
+      bmi @col1_open
+      ora #2
+      @col1_open:
+      bit.z INPT4
+      bmi @col2_open
+      ora #4
+      @col2_open:
    }
 #elif TEMPLATE_port == 1
    asm {
-       bit.z INPT2
-       bmi @col0_open
-       ora #1
-       @col0_open:
-       bit.z INPT3
-       bmi @col1_open
-       ora #2
-       @col1_open:
-       bit.z INPT5
-       bmi @col2_open
-       ora #4
-       @col2_open:
+      bit.z INPT2
+      bmi @col0_open
+      ora #1
+      @col0_open:
+      bit.z INPT3
+      bmi @col1_open
+      ora #2
+      @col1_open:
+      bit.z INPT5
+      bmi @col2_open
+      ora #4
+      @col2_open:
    }
 #endif
    asm {
-       sta.z TEMPLATE_row_bits
-       ; STA does not update Z; refresh flags from the completed three-bit value.
-       tax
-       beq @done
-       ; Capture the first held key in row-major order, but only if an earlier
-       ; scanned row has not already supplied one.
-       lda.z TEMPLATE_next_key
-       bne @have_first
-       lda.z TEMPLATE_row_bits
-       lsr
-       bcs @first_col0
-       lsr
-       bcs @first_col1
-       lda #2
-       bne @first_add
-       @first_col1:
-       lda #1
-       bne @first_add
-       @first_col0:
-       lda #0
-       @first_add:
-       ldy.z TEMPLATE_read_row$row
-       clc
-       adc TEMPLATE_row_first_keys,y
-       sta.z TEMPLATE_next_key
-       @have_first:
+      sta.z TEMPLATE_row_bits
+      ; STA does not update Z; refresh flags from the completed three-bit value.
+      tax
+      beq @done
+      ; Capture the first held key in row-major order, but only if an earlier
+      ; scanned row has not already supplied one.
+      lda.z TEMPLATE_next_key
+      bne @have_first
+      lda.z TEMPLATE_row_bits
+      lsr
+      bcs @first_col0
+      lsr
+      bcs @first_col1
+      lda #2
+      bne @first_add
+      @first_col1:
+      lda #1
+      bne @first_add
+      @first_col0:
+      lda #0
+      @first_add:
+      ldy.z TEMPLATE_read_row$row
+      clc
+      adc TEMPLATE_row_first_keys,y
+      sta.z TEMPLATE_next_key
+      @have_first:
    }
 
 #if !TEMPLATE_key_only
@@ -239,50 +239,50 @@ require void TEMPLATE_read_row(uint8_t row) {
    // the four tiny shifts so input sampling stays far away from frame deadlines
    // instead of invoking the compiler's generic 16-bit shift lowering.
    asm {
-       ldy.z TEMPLATE_read_row$row
-       lda.z TEMPLATE_row_bits
-       cpy #0
-       beq @row0
-       cpy #1
-       beq @row1
-       cpy #2
-       beq @row2
-       ; row 3 -> bits 9..11, all in the high byte at positions 1..3.
-       asl
-       ora.z TEMPLATE_next_keys+1
-       sta.z TEMPLATE_next_keys+1
-       jmp @done
+      ldy.z TEMPLATE_read_row$row
+      lda.z TEMPLATE_row_bits
+      cpy #0
+      beq @row0
+      cpy #1
+      beq @row1
+      cpy #2
+      beq @row2
+      ; row 3 -> bits 9..11, all in the high byte at positions 1..3.
+      asl
+      ora.z TEMPLATE_next_keys+1
+      sta.z TEMPLATE_next_keys+1
+      jmp @done
 
-       @row2:
-       ; row 2 -> bits 6..8. Preserve the low byte in X and carry bit 8 into
-       ; bit zero of the high byte.
-       asl
-       asl
-       asl
-       asl
-       asl
-       asl
-       tax
-       lda #0
-       rol
-       ora.z TEMPLATE_next_keys+1
-       sta.z TEMPLATE_next_keys+1
-       txa
-       ora.z TEMPLATE_next_keys
-       sta.z TEMPLATE_next_keys
-       jmp @done
+      @row2:
+      ; row 2 -> bits 6..8. Preserve the low byte in X and carry bit 8 into
+      ; bit zero of the high byte.
+      asl
+      asl
+      asl
+      asl
+      asl
+      asl
+      tax
+      lda #0
+      rol
+      ora.z TEMPLATE_next_keys+1
+      sta.z TEMPLATE_next_keys+1
+      txa
+      ora.z TEMPLATE_next_keys
+      sta.z TEMPLATE_next_keys
+      jmp @done
 
-       @row1:
-       asl
-       asl
-       asl
-       ora.z TEMPLATE_next_keys
-       sta.z TEMPLATE_next_keys
-       jmp @done
+      @row1:
+      asl
+      asl
+      asl
+      ora.z TEMPLATE_next_keys
+      sta.z TEMPLATE_next_keys
+      jmp @done
 
-       @row0:
-       ora.z TEMPLATE_next_keys
-       sta.z TEMPLATE_next_keys
+      @row0:
+      ora.z TEMPLATE_next_keys
+      sta.z TEMPLATE_next_keys
    }
 #endif
    asm @done:;
@@ -292,36 +292,36 @@ require void TEMPLATE_end_scan(void) {
 #if !TEMPLATE_key_only
    // Compute edge masks and atomically publish the completed 12-bit snapshot.
    asm {
-       lda.z TEMPLATE_keys
-       eor #$ff
-       and.z TEMPLATE_next_keys
-       sta.z TEMPLATE_pressed
-       lda.z TEMPLATE_keys+1
-       eor #$ff
-       and.z TEMPLATE_next_keys+1
-       sta.z TEMPLATE_pressed+1
+      lda.z TEMPLATE_keys
+      eor #$ff
+      and.z TEMPLATE_next_keys
+      sta.z TEMPLATE_pressed
+      lda.z TEMPLATE_keys+1
+      eor #$ff
+      and.z TEMPLATE_next_keys+1
+      sta.z TEMPLATE_pressed+1
 
-       lda.z TEMPLATE_next_keys
-       eor #$ff
-       and.z TEMPLATE_keys
-       sta.z TEMPLATE_released
-       lda.z TEMPLATE_next_keys+1
-       eor #$ff
-       and.z TEMPLATE_keys+1
-       sta.z TEMPLATE_released+1
+      lda.z TEMPLATE_next_keys
+      eor #$ff
+      and.z TEMPLATE_keys
+      sta.z TEMPLATE_released
+      lda.z TEMPLATE_next_keys+1
+      eor #$ff
+      and.z TEMPLATE_keys+1
+      sta.z TEMPLATE_released+1
 
-       lda.z TEMPLATE_next_keys
-       sta.z TEMPLATE_keys
-       lda.z TEMPLATE_next_keys+1
-       sta.z TEMPLATE_keys+1
+      lda.z TEMPLATE_next_keys
+      sta.z TEMPLATE_keys
+      lda.z TEMPLATE_next_keys+1
+      sta.z TEMPLATE_keys+1
    }
 #endif
    asm {
-       lda.z TEMPLATE_next_key
-       sta.z TEMPLATE_key
+      lda.z TEMPLATE_next_key
+      sta.z TEMPLATE_key
 
-       ldx #0
-       lda.ax SWCHA,x
+      ldx #0
+      lda.ax SWCHA,x
    }
 #if TEMPLATE_port == 0
    asm ora #$f0;

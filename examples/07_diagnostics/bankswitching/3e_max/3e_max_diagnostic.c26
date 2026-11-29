@@ -60,8 +60,8 @@ bank255 void draw_3e_max_visible(void) {
    // Select it, spend one blank line to regain cycle zero, then use the
    // standard three-cycle component handoff.  80+19+1+11+81 = 192 lines.
    asm {
-       lda #$fb
-       sta $3f
+      lda #$fb
+      sta $3f
    }
    WSYNC := $A;
    vcs_ntsc_component_handoff();
@@ -133,8 +133,8 @@ bank255 void draw_result(void) {
       // The previous frame leaves lower bank251 selected for the small label.
       // PASS/FAIL pointers are invariant, so just reselect their bank here.
       asm {
-          lda #$fe
-          sta $3f
+         lda #$fe
+         sta $3f
       }
       draw_3e_max_visible();
       status_result_overscan();

@@ -64,39 +64,39 @@ require inline void TEMPLATE_draw(void) {
    // Poison player fine motion and coarse positions. Clear the motion values
    // for objects outside the score contract before HMOVE so they do not move.
    asm {
-       lda #$70
-       sta HMP0
-       lda #$80
-       sta HMP1
-       lda #0
-       sta HMM0
-       sta HMM1
-       sta HMBL
-       lda #$ff
-       sta RESP0
-       sta RESP1
-       sta HMOVE
-       sta WSYNC
-       ; Hold the hostile score image through line ten.
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       ; Line eleven flushes delayed player state but deliberately leaves colors,
-       ; NUSIZ, reflection, position, and motion poisoned for the next component.
-       lda #0
-       sta GRP0
-       sta GRP1
-       sta GRP0
-       sta VDELP0
-       sta VDELP1
-       lda.z TEMPLATE_exit_background
-       sta COLUBK
-       sta WSYNC
+      lda #$70
+      sta HMP0
+      lda #$80
+      sta HMP1
+      lda #0
+      sta HMM0
+      sta HMM1
+      sta HMBL
+      lda #$ff
+      sta RESP0
+      sta RESP1
+      sta HMOVE
+      sta WSYNC
+      ; Hold the hostile score image through line ten.
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      ; Line eleven flushes delayed player state but deliberately leaves colors,
+      ; NUSIZ, reflection, position, and motion poisoned for the next component.
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta GRP0
+      sta VDELP0
+      sta VDELP1
+      lda.z TEMPLATE_exit_background
+      sta COLUBK
+      sta WSYNC
    }
 }
 

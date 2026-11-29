@@ -112,185 +112,185 @@ const uint8_t TEMPLATE_glyph_offsets[10] := {
 static inline void TEMPLATE_prepare_left(void) {
    // Hundreds digit: low nibble of the high packed-BCD byte.
    asm {
-       lda.z TEMPLATE_left_score + 1
-       and #$0f
+      lda.z TEMPLATE_left_score + 1
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta.z TEMPLATE_pointers
-       lda #>score_font
-       adc #0
-       sta.z TEMPLATE_pointers + 1
-       ; Tens and ones digits come from the low packed-BCD byte.
-       lda.z TEMPLATE_left_score
-       tax
-       and #$f0
+      clc
+      adc #<score_font
+      sta.z TEMPLATE_pointers
+      lda #>score_font
+      adc #0
+      sta.z TEMPLATE_pointers + 1
+      ; Tens and ones digits come from the low packed-BCD byte.
+      lda.z TEMPLATE_left_score
+      tax
+      and #$f0
    }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
    asm {
-       lsr
-       lsr
-       lsr
-       lsr
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      lsr
+      lsr
+      lsr
+      lsr
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta.z TEMPLATE_pointers + 2
-       lda #>score_font
-       adc #0
-       sta.z TEMPLATE_pointers + 3
-       txa
-       and #$0f
+      clc
+      adc #<score_font
+      sta.z TEMPLATE_pointers + 2
+      lda #>score_font
+      adc #0
+      sta.z TEMPLATE_pointers + 3
+      txa
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta.z TEMPLATE_pointers + 4
-       lda #>score_font
-       adc #0
-       sta.z TEMPLATE_pointers + 5
-       ; Cache the eight left-hundreds rows in zero page. The visible renderer uses
-       ; these direct loads to make room for both late P1 copy updates.
-       ldy #0
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 0
-       ldy #1
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 1
-       ldy #2
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 2
-       ldy #3
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 3
-       ldy #4
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 4
+      clc
+      adc #<score_font
+      sta.z TEMPLATE_pointers + 4
+      lda #>score_font
+      adc #0
+      sta.z TEMPLATE_pointers + 5
+      ; Cache the eight left-hundreds rows in zero page. The visible renderer uses
+      ; these direct loads to make room for both late P1 copy updates.
+      ldy #0
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 0
+      ldy #1
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 1
+      ldy #2
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 2
+      ldy #3
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 3
+      ldy #4
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 4
    }
 #if TEMPLATE_glyph_rows >= 6
    asm {
-       ldy #5
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 5
+      ldy #5
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 5
    }
 #endif
 #if TEMPLATE_glyph_rows >= 7
    asm {
-       ldy #6
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 6
+      ldy #6
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 6
    }
 #endif
 #if TEMPLATE_glyph_rows >= 8
    asm {
-       ldy #7
-       lda.iy (TEMPLATE_pointers),y
-       sta.z TEMPLATE_left_hundreds_rows + 7
+      ldy #7
+      lda.iy (TEMPLATE_pointers),y
+      sta.z TEMPLATE_left_hundreds_rows + 7
    }
 #endif
 }
 
 static inline void TEMPLATE_prepare_right(void) {
    asm {
-       lda.z TEMPLATE_right_score + 1
-       and #$0f
+      lda.z TEMPLATE_right_score + 1
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta.z TEMPLATE_pointers + 6
-       lda #>score_font
-       adc #0
-       sta.z TEMPLATE_pointers + 7
+      clc
+      adc #<score_font
+      sta.z TEMPLATE_pointers + 6
+      lda #>score_font
+      adc #0
+      sta.z TEMPLATE_pointers + 7
 
-       lda.z TEMPLATE_right_score
-       tax
-       and #$f0
+      lda.z TEMPLATE_right_score
+      tax
+      and #$f0
    }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
    asm {
-       lsr
-       lsr
-       lsr
-       lsr
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      lsr
+      lsr
+      lsr
+      lsr
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta.z TEMPLATE_pointers + 8
-       lda #>score_font
-       adc #0
-       sta.z TEMPLATE_pointers + 9
-       txa
-       and #$0f
+      clc
+      adc #<score_font
+      sta.z TEMPLATE_pointers + 8
+      lda #>score_font
+      adc #0
+      sta.z TEMPLATE_pointers + 9
+      txa
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta.z TEMPLATE_pointers + 10
-       lda #>score_font
-       adc #0
-       sta.z TEMPLATE_pointers + 11
+      clc
+      adc #<score_font
+      sta.z TEMPLATE_pointers + 10
+      lda #>score_font
+      adc #0
+      sta.z TEMPLATE_pointers + 11
    }
 }
 
@@ -311,16 +311,16 @@ require inline void TEMPLATE_draw(void) {
    // Line 1: take ownership of player state and colors while guaranteeing that
    // hostile player graphics cannot leak into the visible setup lines.
    asm {
-       lda #0
-       sta GRP0
-       sta GRP1
-       sta GRP0
-       sta VDELP0
-       sta VDELP1
-       sta REFP0
-       sta REFP1
-       sta HMM0
-       sta HMM1
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta GRP0
+      sta VDELP0
+      sta VDELP1
+      sta REFP0
+      sta REFP1
+      sta HMM0
+      sta HMM1
    }
 #if TEMPLATE_paddle_samples == 0
    // Keep the historical no-paddle path byte-for-byte unchanged. Paddle-enabled
@@ -329,13 +329,13 @@ require inline void TEMPLATE_draw(void) {
    asm sta HMBL;
 #endif
    asm {
-       lda #3
-       sta NUSIZ0
-       sta NUSIZ1
-       lda.z TEMPLATE_left_color
-       sta COLUP0
-       lda.z TEMPLATE_right_color
-       sta COLUP1
+      lda #3
+      sta NUSIZ0
+      sta NUSIZ1
+      lda.z TEMPLATE_left_color
+      sta COLUP0
+      lda.z TEMPLATE_right_color
+      sta COLUP1
    }
 #if TEMPLATE_paddle_samples >= 2
    // The score-paddle hook contract reserves X=0 and budgets a 17-cycle
@@ -345,27 +345,27 @@ require inline void TEMPLATE_draw(void) {
    TEMPLATE_paddle_sample0();
 #endif
    asm {
-       sta WSYNC
-       ; Line 2: fixed P0 base X=20. This is the same measured cycle-three
-       ; coarse/fine positioning phase used by the renderer position table.
-       ldy #$b2
-       sty HMP0
-       tya
-       and #$0f
-       tax
-       bit.z $00
-       @TEMPLATE_left_position_loop:
-       dex
-       bne.same @TEMPLATE_left_position_loop
-       sta RESP0
+      sta WSYNC
+      ; Line 2: fixed P0 base X=20. This is the same measured cycle-three
+      ; coarse/fine positioning phase used by the renderer position table.
+      ldy #$b2
+      sty HMP0
+      tya
+      and #$0f
+      tax
+      bit.z $00
+      @TEMPLATE_left_position_loop:
+      dex
+      bne.same @TEMPLATE_left_position_loop
+      sta RESP0
    }
 #if TEMPLATE_paddle_samples >= 2
    // Finish the motion-register cleanup that the paddle-enabled first line
    // deferred. This occurs after RESP0, so it cannot disturb P0 positioning;
    // line 2 has ample worst-case headroom for the five cycles.
    asm {
-       lda #0
-       sta HMBL
+      lda #0
+      sta HMBL
    }
 
    // X is zero when the fixed-position loop terminates. Sample the second
@@ -375,12 +375,12 @@ require inline void TEMPLATE_draw(void) {
    TEMPLATE_paddle_advance_pair();
 #endif
    asm {
-       sta WSYNC
-       ; Line 3: fixed P1 base X=100. Preload the first left hundreds row
-       ; only after P0's copies have passed, so the three visible setup lines stay
-       ; blank while the next scanline can begin with the first P0 glyph latched.
-       ldy #$58
-       sty HMP1
+      sta WSYNC
+      ; Line 3: fixed P1 base X=100. Preload the first left hundreds row
+      ; only after P0's copies have passed, so the three visible setup lines stay
+      ; blank while the next scanline can begin with the first P0 glyph latched.
+      ldy #$58
+      sty HMP1
    }
 #if TEMPLATE_paddle_samples == 4
    // The historical X=8 divide-delay occupies exactly 48 cycles after HMP1.
@@ -389,71 +389,71 @@ require inline void TEMPLATE_draw(void) {
    // lands on the identical cycle regardless of paddle threshold state.
    TEMPLATE_paddle_latch23_fixed();
    asm {
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
    }
 #else
    asm {
-       tya
-       and #$0f
-       tax
-       bit.z $00
-       @TEMPLATE_right_position_loop:
-       dex
-       bne.same @TEMPLATE_right_position_loop
+      tya
+      and #$0f
+      tax
+      bit.z $00
+      @TEMPLATE_right_position_loop:
+      dex
+      bne.same @TEMPLATE_right_position_loop
    }
 #endif
    asm sta RESP1;
 #if TEMPLATE_glyph_rows == 1
    asm {
-       ldy #0
-       lda.z TEMPLATE_left_hundreds_rows + 0
+      ldy #0
+      lda.z TEMPLATE_left_hundreds_rows + 0
    }
 #elif TEMPLATE_glyph_rows == 2
    asm {
-       ldy #1
-       lda.z TEMPLATE_left_hundreds_rows + 1
+      ldy #1
+      lda.z TEMPLATE_left_hundreds_rows + 1
    }
 #elif TEMPLATE_glyph_rows == 3
    asm {
-       ldy #2
-       lda.z TEMPLATE_left_hundreds_rows + 2
+      ldy #2
+      lda.z TEMPLATE_left_hundreds_rows + 2
    }
 #elif TEMPLATE_glyph_rows == 4
    asm {
-       ldy #3
-       lda.z TEMPLATE_left_hundreds_rows + 3
+      ldy #3
+      lda.z TEMPLATE_left_hundreds_rows + 3
    }
 #elif TEMPLATE_glyph_rows == 5
    asm {
-       ldy #4
-       lda.z TEMPLATE_left_hundreds_rows + 4
+      ldy #4
+      lda.z TEMPLATE_left_hundreds_rows + 4
    }
 #elif TEMPLATE_glyph_rows == 6
    asm {
-       ldy #5
-       lda.z TEMPLATE_left_hundreds_rows + 5
+      ldy #5
+      lda.z TEMPLATE_left_hundreds_rows + 5
    }
 #elif TEMPLATE_glyph_rows == 7
    asm {
-       ldy #6
-       lda.z TEMPLATE_left_hundreds_rows + 6
+      ldy #6
+      lda.z TEMPLATE_left_hundreds_rows + 6
    }
 #elif TEMPLATE_glyph_rows == 8
    asm {
-       ldy #7
-       lda.z TEMPLATE_left_hundreds_rows + 7
+      ldy #7
+      lda.z TEMPLATE_left_hundreds_rows + 7
    }
 #endif
    asm {
-       sta GRP0
-       sta WSYNC
+      sta GRP0
+      sta WSYNC
    }
 
    // Render exactly glyph_rows rows. The native 8-row instantiation compiles
@@ -462,34 +462,34 @@ require inline void TEMPLATE_draw(void) {
 
 #if TEMPLATE_glyph_rows >= 1
    asm {
-       sta HMOVE
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      sta HMOVE
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 1
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -511,10 +511,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 6;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 2
    asm ldy #0;
@@ -538,34 +538,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 2
    // Glyph row 2.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 2
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -585,10 +585,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 5;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 3
    asm ldy #0;
@@ -610,34 +610,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 3
    // Glyph row 3.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 3
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -655,10 +655,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 4;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 4
    asm ldy #0;
@@ -678,34 +678,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 4
    // Glyph row 4.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 4
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -721,10 +721,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 3;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 5
    asm ldy #0;
@@ -742,34 +742,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 5
    // Glyph row 5.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 5
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -783,10 +783,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 2;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 6
    asm ldy #0;
@@ -802,34 +802,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 6
    // Glyph row 6.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 6
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -841,10 +841,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 1;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 7
    asm ldy #0;
@@ -858,34 +858,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 7
    // Glyph row 7.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 7
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #else
    // Keep the right ones byte in A. A three-cycle BIT plus an indexed-free
@@ -895,10 +895,10 @@ require inline void TEMPLATE_draw(void) {
    asm ldy.z TEMPLATE_left_hundreds_rows + 0;
 #endif
    asm {
-       sty GRP0
-       stx GRP1
-       nop
-       sta GRP1
+      sty GRP0
+      stx GRP1
+      nop
+      sta GRP1
    }
 #if TEMPLATE_glyph_rows == 8
    asm ldy #0;
@@ -910,34 +910,34 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows >= 8
    // Glyph row 8.
    asm {
-       bit.z $00
-       lda.iy (TEMPLATE_pointers + 2),y
-       sta.z TEMPLATE_scratch
-       lda.iy (TEMPLATE_pointers + 4),y
-       tax
-       lda.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       lda.z TEMPLATE_scratch
-       sta GRP0
-       nop
-       stx GRP0
-       lda.iy (TEMPLATE_pointers + 8),y
-       tax
-       lda.iy (TEMPLATE_pointers + 10),y
+      bit.z $00
+      lda.iy (TEMPLATE_pointers + 2),y
+      sta.z TEMPLATE_scratch
+      lda.iy (TEMPLATE_pointers + 4),y
+      tax
+      lda.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      lda.z TEMPLATE_scratch
+      sta GRP0
+      nop
+      stx GRP0
+      lda.iy (TEMPLATE_pointers + 8),y
+      tax
+      lda.iy (TEMPLATE_pointers + 10),y
    }
 #if TEMPLATE_glyph_rows == 8
    // Final row: keep the ones byte in A, preserve the established cycle-47
    // P0 clear and cycle-53 P1 tens write, then update P1 at cycle 58 before
    // copy 3 starts.
    asm {
-       bit.z $00
-       sty GRP0
-       bit.z $00
-       stx GRP1
-       nop
-       sta GRP1
-       sty GRP1
-       sty WSYNC
+      bit.z $00
+      sty GRP0
+      bit.z $00
+      stx GRP1
+      nop
+      sta GRP1
+      sty GRP1
+      sty WSYNC
    }
 #endif
 #endif

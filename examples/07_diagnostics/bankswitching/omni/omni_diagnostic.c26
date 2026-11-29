@@ -38,7 +38,7 @@ bank0 const uint8_t marker0 := 0xF0;
 
 bank0 void home_probe(void) {
    if (trace != 6 || marker0 != 0xF0 || marker6 != 0x36 ||
-       omni_data != 0xA5 || omni_bss[4094] != 0x33) {
+      omni_data != 0xA5 || omni_bss[4094] != 0x33) {
       failure := 0x70;
    }
    probe_count := probe_count + 1;
@@ -87,7 +87,7 @@ bank5 void probe5(void) {
 
 bank6 void probe6(void) {
    if (trace != 0 || marker6 != 0x36 || marker5 != 0x55 ||
-       omni_data != 0xA5 || omni_bss[0] != 0x11) {
+      omni_data != 0xA5 || omni_bss[0] != 0x11) {
       failure := 0x11;
    }
    probe_count := probe_count + 1;
@@ -186,8 +186,8 @@ void main(void) {
    probe6();
 
    if (trace != 7 || probe_count != 7 || omni_data != 0xA5 ||
-       omni_bss[0] != 0x11 || omni_bss[2047] != 0x22 ||
-       omni_bss[4094] != 0x33) {
+      omni_bss[0] != 0x11 || omni_bss[2047] != 0x22 ||
+      omni_bss[4094] != 0x33) {
       failure := 0x03;
    }
 

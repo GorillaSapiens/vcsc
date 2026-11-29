@@ -87,7 +87,7 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   scanning must finish rather than inventing a move or declaring a false mate.
   Proven mates and completion of the six-ply storage limit may finish early.
    After a human move, all move redraws (including castling/en-passant squares)
-   finish, then the board remains visible for 15 frames (a quarter second)
+   finish, then the board remains visible for 30 frames (about half a second)
    before thinking begins. This pause does not consume the search budget.
    Commit, redraw and human-response caching follow the search budget.
   Material values remain pawn 100, knight 300, bishop 310, rook 500, queen 900.

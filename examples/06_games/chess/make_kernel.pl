@@ -13,7 +13,7 @@ my$read_base=hex$1;
  # Generate assembler instructions, not a hand-encoded byte stream. Track sizes
  # only to construct the operand-patching tables; the assembler owns encoding.
  my(@code,@glyph,@color,@edge);my($c,$pc)=(0,0);
- my$emit=sub{my($instruction,$size,$cycles)=@_;push@code,"    $instruction\n";$pc+=$size;$c+=$cycles;};
+ my$emit=sub{my($instruction,$size,$cycles)=@_;push@code,"      $instruction\n";$pc+=$size;$c+=$cycles;};
  my$ld=sub{my($op,$v)=@_;$emit->("$op #$v",2,2);};
  my$st=sub{my($op,$reg,$abs)=@_;my$mode=$abs?'a':'z';$emit->("$op.$mode $reg",$abs?3:2,$abs?4:3);};
  my$g=sub{my($col,$op)=@_;$op//='lda';$glyph[$col]=$pc+1;$ld->($op,0);};
@@ -25,7 +25,7 @@ my$read_base=hex$1;
   # SAX clears PF0's displayed high nibble: A has only edge/bank bits there,
   # while file d's right-shifted seven-bit artwork is below 64. Keep its cycle.
   $c=0;$emit->('nop',1,2);$p->(2,'ldy');$g->(3,'ldx');
-   push@code,"    ; Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.\n";
+   push@code,"      ; Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.\n";
   $st->('SAX','PF0',0);
   $g->(0);$st->('sta','GRP0',0);$p->(0);$st->('sta','COLUP0',0);
  $g->(2);$st->('sta','GRP1',0);$st->('sty','COLUP1',0);
@@ -67,10 +67,10 @@ my$read_base=hex$1;
  my$data='enum chess_ram_window { CHESS_RAM_READ_HIGH := '.($read_base>>8)." };\n";
  $data.="// TIA bindings select the \$40 write mirror; .z/.a preserve widths and phases.\n";
  $data.="bank2 void ir_templates(void) {\n".
-        "// RESP1's \$51 mirror: reads return open bus; BOTH INC writes strobe it.\n".
-        "// Use a hardware equate, not the write-only C RESP1 object, for this RMW.\n".
-        "asm {\n    IR_RESP1_STROBE = \$51\n    ir_row:\n    .export ir_row\n".join('',@code).
-          "    ir_return:\n    jmp ir_next\n}\n}\n";
+        "   // RESP1's \$51 mirror: reads return open bus; BOTH INC writes strobe it.\n".
+        "   // Use a hardware equate, not the write-only C RESP1 object, for this RMW.\n".
+        "   asm {\n      IR_RESP1_STROBE = \$51\n      ir_row:\n      .export ir_row\n".join('',@code).
+          "      ir_return:\n      jmp ir_next\n   }\n}\n";
  $data.='bank7 const uint8_t ir_lo[9] := {'.join(',',map{$_&255}@base)."};\n";
  $data.='bank7 const uint8_t ir_hi[9] := {'.join(',',map{($write_base+$_)>>8}@base)."};\n";
  $data.="bank7 const uint8_t ir_first[4] := {0,4,0,4};\n";

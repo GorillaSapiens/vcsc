@@ -1,7 +1,8 @@
 " Vim syntax file
 " Language: VCSC S26 assembler
 " Maintainer: VCSC project
-" License: GPL-3.0-or-later
+" SPDX-License-Identifier: CC0-1.0
+" See LICENSE.txt in this directory.
 "
 " The vcscAsm* groups intentionally match addons/c26.vim's inline-assembler
 " colors exactly.

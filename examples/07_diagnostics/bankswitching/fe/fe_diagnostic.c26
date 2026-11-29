@@ -102,8 +102,8 @@ void main(void) {
 
    // Keep the inert FE detector signature live and verify its bytes.
    signature_sum := fe_stella_signature[0] + fe_stella_signature[1] +
-                    fe_stella_signature[2] + fe_stella_signature[3] +
-                    fe_stella_signature[4];
+   fe_stella_signature[2] + fe_stella_signature[3] +
+   fe_stella_signature[4];
    if (signature_sum != 0x7B) { failure := 0x01; }
 
    // The released FE idiom requires the switching JSR itself to start with

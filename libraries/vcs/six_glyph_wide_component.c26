@@ -114,211 +114,211 @@ const uint8_t TEMPLATE_glyph_offsets[10] := {
 static inline void TEMPLATE_prepare_pointers(void) {
 #if TEMPLATE_compact_font && TEMPLATE_glyph_rows == 8
    asm {
-       lda TEMPLATE_score+2
-       tax
-       ; Digit 1 retains a full pointer.
-       and #$f0
-       lsr
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+1
-       ; Digit 2 is a biased offset (digit*8 + $80).
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       ora #$80
-       sta TEMPLATE_offset2
-       ; Digits 3/4 retain complete pointers.
-       lda TEMPLATE_score+1
-       tax
-       and #$f0
-       lsr
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+2
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+3
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+4
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+5
-       ; Digits 5/6 retain complete pointers.
-       lda TEMPLATE_score
-       tax
-       and #$f0
-       lsr
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+6
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+7
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+8
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+9
+      lda TEMPLATE_score+2
+      tax
+      ; Digit 1 retains a full pointer.
+      and #$f0
+      lsr
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+1
+      ; Digit 2 is a biased offset (digit*8 + $80).
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      ora #$80
+      sta TEMPLATE_offset2
+      ; Digits 3/4 retain complete pointers.
+      lda TEMPLATE_score+1
+      tax
+      and #$f0
+      lsr
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+2
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+3
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+4
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+5
+      ; Digits 5/6 retain complete pointers.
+      lda TEMPLATE_score
+      tax
+      and #$f0
+      lsr
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+6
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+7
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+8
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+9
    }
 #else
    // Build six complete 16-bit pointers in human digit order. Packed BCD is
    // little-endian, so score+2 supplies digits 1/2 and score supplies 5/6.
    asm {
-       lda TEMPLATE_score+2
-       tax
-       and #$f0
+      lda TEMPLATE_score+2
+      tax
+      and #$f0
    }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
    asm {
-       lsr
-       lsr
-       lsr
-       lsr
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      lsr
+      lsr
+      lsr
+      lsr
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+1
-       txa
-       and #$0f
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+1
+      txa
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+2
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+3
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+2
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+3
 
-       lda TEMPLATE_score+1
-       tax
-       and #$f0
+      lda TEMPLATE_score+1
+      tax
+      and #$f0
    }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
    asm {
-       lsr
-       lsr
-       lsr
-       lsr
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      lsr
+      lsr
+      lsr
+      lsr
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+4
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+5
-       txa
-       and #$0f
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+4
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+5
+      txa
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+6
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+7
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+6
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+7
 
-       lda TEMPLATE_score
-       tax
-       and #$f0
+      lda TEMPLATE_score
+      tax
+      and #$f0
    }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
    asm {
-       lsr
-       lsr
-       lsr
-       lsr
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      lsr
+      lsr
+      lsr
+      lsr
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+8
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+9
-       txa
-       and #$0f
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+8
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+9
+      txa
+      and #$0f
    }
 #if TEMPLATE_glyph_rows == 8
    asm {
-       asl
-       asl
-       asl
+      asl
+      asl
+      asl
    }
 #else
    asm {
-       tay
-       lda.ay TEMPLATE_glyph_offsets,y
+      tay
+      lda.ay TEMPLATE_glyph_offsets,y
    }
 #endif
    asm {
-       clc
-       adc #<score_font
-       sta TEMPLATE_pointers+10
-       lda #>score_font
-       adc #0
-       sta TEMPLATE_pointers+11
+      clc
+      adc #<score_font
+      sta TEMPLATE_pointers+10
+      lda #>score_font
+      adc #0
+      sta TEMPLATE_pointers+11
    }
 #endif
 }
@@ -337,33 +337,33 @@ require inline void TEMPLATE_draw(void) {
    // pipeline is the same compact six-pointer schedule used by the centered
    // component; only the copy mode and fixed positioning differ.
    asm {
-       lda #$06
-       sta NUSIZ0
-       sta NUSIZ1
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       sta RESP0
-       sta RESP1
-       lda TEMPLATE_color
-       sta COLUP0
-       sta COLUP1
-       sta HMCLR
-       lda #$30
-       sta HMP0
-       lda #$c0
-       sta HMP1
-       sta WSYNC
-       ; Line two applies motion, flushes both current/delayed player latches, and
-       ; enters the canonical eight-row delayed-latch glyph schedule.
-       sta HMOVE
+      lda #$06
+      sta NUSIZ0
+      sta NUSIZ1
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      sta RESP0
+      sta RESP1
+      lda TEMPLATE_color
+      sta COLUP0
+      sta COLUP1
+      sta HMCLR
+      lda #$30
+      sta HMP0
+      lda #$c0
+      sta HMP1
+      sta WSYNC
+      ; Line two applies motion, flushes both current/delayed player latches, and
+      ; enters the canonical eight-row delayed-latch glyph schedule.
+      sta HMOVE
    }
    GRP0 := 0;
    GRP1 := 0;
@@ -371,9 +371,9 @@ require inline void TEMPLATE_draw(void) {
    // Preserve the exact eight-cycle pre-row phase while clearing reflection.
    // A is still zero after the latch flush.
    asm {
-       sta REFP0
-       sta REFP1
-       nop
+      sta REFP0
+      sta REFP1
+      nop
    }
    VDELP0 := 1;
    VDELP1 := 1;
@@ -382,206 +382,206 @@ require inline void TEMPLATE_draw(void) {
    // zero-page row load with a cycle-identical preload of digit 2's offset,
    // padding, and immediate row value.
    asm {
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       ldy #7
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+7,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #6
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+6,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #5
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+5,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #4
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+4,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #3
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+3,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #2
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+2,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #1
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+1,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
-       ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
-       ldx TEMPLATE_offset2
-       bit.a TEMPLATE_delayed
-       nop
-       ldy #0
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
-       lda score_font-$80+0,x
-       sta GRP1
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$4),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$6),y
-       tax
-       lda (TEMPLATE_pointers+$8),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       ; The final DEC/BPL fall-through was seven cycles.
-       bit.z TEMPLATE_delayed
-       bit.a TEMPLATE_delayed
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      ldy #7
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+7,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #6
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+6,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #5
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+5,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #4
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+4,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #3
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+3,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #2
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+2,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #1
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+1,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; Replace DEC/BPL-taken plus the old zero-page row load exactly:
+      ; 3-cycle offset preload + 6-cycle padding + 2-cycle immediate row.
+      ldx TEMPLATE_offset2
+      bit.a TEMPLATE_delayed
+      nop
+      ldy #0
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      ; Deliberate page cross keeps digit 2 at the old five-cycle load timing.
+      lda score_font-$80+0,x
+      sta GRP1
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$4),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$6),y
+      tax
+      lda (TEMPLATE_pointers+$8),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      ; The final DEC/BPL fall-through was seven cycles.
+      bit.z TEMPLATE_delayed
+      bit.a TEMPLATE_delayed
    }
 
 
@@ -607,30 +607,30 @@ require inline void TEMPLATE_draw(void) {
    asm lda #7;
 #endif
    asm {
-       sta.a TEMPLATE_row
+      sta.a TEMPLATE_row
 
-       @TEMPLATE_draw_loop:
-       ldy TEMPLATE_row
-       lda (TEMPLATE_pointers),y
-       sta GRP0
-       sta WSYNC
-       lda (TEMPLATE_pointers+$2),y
-       sta GRP1
-       lda (TEMPLATE_pointers+$4),y
-       sta GRP0
-       lda (TEMPLATE_pointers+$6),y
-       sta TEMPLATE_delayed
-       lda (TEMPLATE_pointers+$8),y
-       tax
-       lda (TEMPLATE_pointers+$a),y
-       tay
-       lda TEMPLATE_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       dec TEMPLATE_row
-       bpl.same @TEMPLATE_draw_loop
+      @TEMPLATE_draw_loop:
+      ldy TEMPLATE_row
+      lda (TEMPLATE_pointers),y
+      sta GRP0
+      sta WSYNC
+      lda (TEMPLATE_pointers+$2),y
+      sta GRP1
+      lda (TEMPLATE_pointers+$4),y
+      sta GRP0
+      lda (TEMPLATE_pointers+$6),y
+      sta TEMPLATE_delayed
+      lda (TEMPLATE_pointers+$8),y
+      tax
+      lda (TEMPLATE_pointers+$a),y
+      tay
+      lda TEMPLATE_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      dec TEMPLATE_row
+      bpl.same @TEMPLATE_draw_loop
    }
 
 

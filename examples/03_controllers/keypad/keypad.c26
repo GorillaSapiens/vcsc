@@ -221,46 +221,46 @@ inline void keypad_position_players(void) {
    HMCLR := $A;
 
    asm {
-       sta WSYNC
-       ldx #0
-       bit.z CXM0P
-       lda #36
-       sec
-       @p0_divide:
-       sbc #15
-       bcs.same @p0_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #0
+      bit.z CXM0P
+      lda #36
+      sec
+      @p0_divide:
+      sbc #15
+      bcs.same @p0_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       ldx #1
-       bit.z CXM0P
-       lda #116
-       sec
-       @p1_divide:
-       sbc #15
-       bcs.same @p1_divide
-       nop
-       nop
-       sta RESP0,x
-       eor #$07
-       asl
-       asl
-       asl
-       asl
-       sta HMP0,x
+      sta WSYNC
+      ldx #1
+      bit.z CXM0P
+      lda #116
+      sec
+      @p1_divide:
+      sbc #15
+      bcs.same @p1_divide
+      nop
+      nop
+      sta RESP0,x
+      eor #$07
+      asl
+      asl
+      asl
+      asl
+      sta HMP0,x
 
-       sta WSYNC
-       sta HMOVE
-       sta WSYNC
-       sta HMCLR
+      sta WSYNC
+      sta HMOVE
+      sta WSYNC
+      sta HMCLR
    }
 }
 
@@ -269,15 +269,15 @@ inline void keypad_position_players(void) {
 // ROM and replaced by the surrounding visible blank scanlines.
 inline void keypad_draw_glyphs(void) {
    asm {
-       ldy #9
-       @rows:
-       lda.iy (left_glyph_pointer),y
-       sta GRP0
-       lda.iy (right_glyph_pointer),y
-       sta GRP1
-       sta WSYNC
-       dey
-       bpl.same @rows
+      ldy #9
+      @rows:
+      lda.iy (left_glyph_pointer),y
+      sta GRP0
+      lda.iy (right_glyph_pointer),y
+      sta GRP1
+      sta WSYNC
+      dey
+      bpl.same @rows
    }
    GRP0 := 0;
    GRP1 := 0;

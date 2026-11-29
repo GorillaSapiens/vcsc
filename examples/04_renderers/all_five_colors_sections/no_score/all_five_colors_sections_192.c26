@@ -158,11 +158,11 @@ bank1 void initialize_game(void) {
    game_MISSILE0_X := 85;
    game_MISSILE1_X := 110;
    game_BALL_X := 148;
-    game_player0_y := 6;
-    game_player1_y := 14;
-    game_missile0_y := 30;
-    game_missile1_y := 46;
-    game_ball_y := 78;
+   game_player0_y := 6;
+   game_player1_y := 14;
+   game_missile0_y := 30;
+   game_missile1_y := 46;
+   game_ball_y := 78;
    // The inherited player-height convention is the last row index: 7 means 8.
    game_player0_height := 7;
    game_player1_height := 7;
@@ -187,19 +187,19 @@ void main(void) {
    while (1) {
       vcs_ntsc_vsync();
       vcs_ntsc_begin_vblank();
-       COLUPF := game_INITIAL_COLUPF;
-       COLUBK := game_INITIAL_COLUBK;
+      COLUPF := game_INITIAL_COLUPF;
+      COLUBK := game_INITIAL_COLUBK;
       game_vblank();
 #if ALL_FIVE_REPEATED_PREVIEW
-       draw_repeated_frame();
+      draw_repeated_frame();
 #else
-       vcs_ntsc_end_vblank();
-       game_draw();
-       vcs_ntsc_begin_overscan();
+      vcs_ntsc_end_vblank();
+      game_draw();
+      vcs_ntsc_begin_overscan();
 #endif
       game_overscan();
-       update_controls();
-       update_player_animation();
+      update_controls();
+      update_player_animation();
       vcs_ntsc_end_overscan();
    }
 }

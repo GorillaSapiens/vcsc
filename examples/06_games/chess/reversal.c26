@@ -3,72 +3,72 @@
 // discourages undoing the last computer move, but is smaller than a pawn.
 // Keep separate histories for both colors and update only at actual commit.
 bank7 void ai_reversal_clear(void) {
-    asm {
-        lda #>chess_work
-        lsr a
-        lsr a
-        sta CHESS_RAM_SELECT
-        lda #255
-        ldx #3
-        @clear:
-        sta CHESS_REVERSAL_WRITE,x
-        dex
-        bpl @clear
-        lda #3
-        sta CHESS_ROM_SELECT
-    }
+   asm {
+      lda #>chess_work
+      lsr a
+      lsr a
+      sta CHESS_RAM_SELECT
+      lda #255
+      ldx #3
+      @clear:
+      sta CHESS_REVERSAL_WRITE,x
+      dex
+      bpl @clear
+      lda #3
+      sta CHESS_ROM_SELECT
+   }
 }
 bank7 void ai_reversal_remember(void) {
-    asm {
-        lda #>chess_work
-        lsr a
-        lsr a
-        sta CHESS_RAM_SELECT
-        lda.z ui_game
-        and #1
-        asl a
-        tax
-        lda.z ui_selected
-        sta CHESS_REVERSAL_WRITE,x
-        lda.z ui_cursor
-        sta CHESS_REVERSAL_WRITE + 1,x
-        lda #3
-        sta CHESS_ROM_SELECT
-    }
+   asm {
+      lda #>chess_work
+      lsr a
+      lsr a
+      sta CHESS_RAM_SELECT
+      lda.z ui_game
+      and #1
+      asl a
+      tax
+      lda.z ui_selected
+      sta CHESS_REVERSAL_WRITE,x
+      lda.z ui_cursor
+      sta CHESS_REVERSAL_WRITE + 1,x
+      lda #3
+      sta CHESS_ROM_SELECT
+   }
 }
 bank7 void ai_reversal_score(void) {
-    asm {
-        lda.z ai_ply
-        bne @done
-        ; Leave proven mate distances exact, including unavoidable losing mates.
-        lda.z ui_colors + 1
-        cmp #117
-        beq @done
-        cmp #138
-        beq @done
-        lda #>chess_work
-        lsr a
-        lsr a
-        sta CHESS_RAM_SELECT
-        lda.z ui_game
-        and #1
-        asl a
-        tax
-        lda CHESS_REVERSAL_READ,x
-        cmp.z ui_cursor
-        bne @done
-        lda CHESS_REVERSAL_READ + 1,x
-        cmp.z ui_selected
-        bne @done
-        sec
-        lda.z ui_colors
-        sbc #16
-        sta.z ui_colors
-        lda.z ui_colors + 1
-        sbc #0
-        sta.z ui_colors + 1
-        @done:
-        lda #2
-        sta CHESS_ROM_SELECT
-    }
+   asm {
+      lda.z ai_ply
+      bne @done
+      ; Leave proven mate distances exact, including unavoidable losing mates.
+      lda.z ui_colors + 1
+      cmp #117
+      beq @done
+      cmp #138
+      beq @done
+      lda #>chess_work
+      lsr a
+      lsr a
+      sta CHESS_RAM_SELECT
+      lda.z ui_game
+      and #1
+      asl a
+      tax
+      lda CHESS_REVERSAL_READ,x
+      cmp.z ui_cursor
+      bne @done
+      lda CHESS_REVERSAL_READ + 1,x
+      cmp.z ui_selected
+      bne @done
+      sec
+      lda.z ui_colors
+      sbc #16
+      sta.z ui_colors
+      lda.z ui_colors + 1
+      sbc #0
+      sta.z ui_colors + 1
+      @done:
+      lda #2
+      sta CHESS_ROM_SELECT
+   }
 }

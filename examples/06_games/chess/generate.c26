@@ -5,222 +5,222 @@
 // blockers, castling rights and exact en passant remain the rules engine's
 // responsibility; neither prefilter may prune a legal candidate.
 bank2 const uint8_t ai_jump_candidates[26] := {
-    7,8,9,16,240,247,248,249,
-    239,241,246,250,6,10,15,17,
-    247,248,249,254,255,1,2,7,8,9
+   7,8,9,16,240,247,248,249,
+   239,241,246,250,6,10,15,17,
+   247,248,249,254,255,1,2,7,8,9
 };
 inline void ai_generate(void) {
-    asm {
-        @next:
-        lda INTIM
-        bmi @done
-        cmp #44
-        bcc @done
-        lda.z ui_cursor
-        cmp #64
-        beq @done
-        ; Direct sorted candidates for pawns, knights and kings (including castles).
-        lda.z ui_hover
-        and #224
-        cmp #32
-        beq @pawn
-        cmp #96
-        beq @knight
-        cmp #192
-        bne @coordinate
-        ldx #16
-        ldy #10
-        bne @jump_candidate
-        @knight:
-        ldx #8
-        ldy #8
-        bne @jump_candidate
-        @pawn:
-        ldy #4
-        lda.z ui_game
-        eor.z ai_ply
-        lsr a
-        ldx #0
-        bcs @pawn_list
-        ldx #4
-        @pawn_list:
-        @jump_candidate:
-        lda.z ui_selected
-        clc
-        adc ai_jump_candidates,x
-        cmp #64
-        bcs @jump_next
-        cmp.z ui_cursor
-        bcs @jump_found
-        @jump_next:
-        inx
-        dey
-        bne @jump_candidate
-        lda #64
-        sta.z ui_cursor
-        jmp @done
-        @jump_found:
-        sta.z ui_cursor
-        ; The delta lists already establish rank geometry. Only file wrap remains.
-        and #7
-        sta.z cell
-        lda.z ui_selected
-        and #7
-        sec
-        sbc.z cell
-        bcs @file_positive
-        eor #255
-        adc #1
-        @file_positive:
-        sta.z cell
-        ldx #3
-        lda.z ui_hover
-        and #224
-        cmp #32
-        bne @file_limit
-        dex
-        @file_limit:
-        cpx.z cell
-        bcc @skip
-        beq @skip
-        jmp @done
-        ; Rook/bishop/queen: at most three files on each other rank, or all files
-        ; on the source rank for rook/queen. Jump directly between those files.
-        @coordinate:
-        lda.z ui_selected
-        and #56
-        sta.z value
-        lda.z ui_cursor
-        and #56
-        sta.z ui_colors
-        sec
-        sbc.z value
-        bcs @rank_positive
-        eor #255
-        adc #1
-        @rank_positive:
-        lsr a
-        lsr a
-        lsr a
-        sta.z value
-        lda.z ui_hover
-        and #224
-        sta.z kind
-        lda.z value
-        bne @other_rank
-        lda.z kind
-        cmp #128
-        beq @next_rank
-        lda.z ui_selected
-        cmp.z ui_cursor
-        bne @done
-        beq @skip
-        @other_rank:
-        lda.z ui_selected
-        and #7
-        sta.z cell
-        lda.z kind
-        cmp #64
-        beq @straight
-        lda.z cell
-        sec
-        sbc.z value
-        bcc @straight
-        ora.z ui_colors
-        cmp.z ui_cursor
-        bcs @ray_found
-        @straight:
-        lda.z kind
-        cmp #128
-        beq @right
-        lda.z cell
-        ora.z ui_colors
-        cmp.z ui_cursor
-        bcs @ray_found
-        @right:
-        lda.z kind
-        cmp #64
-        beq @next_rank
-        lda.z cell
-        clc
-        adc.z value
-        cmp #8
-        bcs @next_rank
-        ora.z ui_colors
-        cmp.z ui_cursor
-        bcs @ray_found
-        @next_rank:
-        lda.z ui_colors
-        clc
-        adc #8
-        sta.z ui_cursor
-        jmp @next
-        @ray_found:
-        sta.z ui_cursor
-        jmp @done
-        @skip:
-        inc.z ui_cursor
-        jmp @next
-        @done:
-    }
+   asm {
+      @next:
+      lda INTIM
+      bmi @done
+      cmp #44
+      bcc @done
+      lda.z ui_cursor
+      cmp #64
+      beq @done
+      ; Direct sorted candidates for pawns, knights and kings (including castles).
+      lda.z ui_hover
+      and #224
+      cmp #32
+      beq @pawn
+      cmp #96
+      beq @knight
+      cmp #192
+      bne @coordinate
+      ldx #16
+      ldy #10
+      bne @jump_candidate
+      @knight:
+      ldx #8
+      ldy #8
+      bne @jump_candidate
+      @pawn:
+      ldy #4
+      lda.z ui_game
+      eor.z ai_ply
+      lsr a
+      ldx #0
+      bcs @pawn_list
+      ldx #4
+      @pawn_list:
+      @jump_candidate:
+      lda.z ui_selected
+      clc
+      adc ai_jump_candidates,x
+      cmp #64
+      bcs @jump_next
+      cmp.z ui_cursor
+      bcs @jump_found
+      @jump_next:
+      inx
+      dey
+      bne @jump_candidate
+      lda #64
+      sta.z ui_cursor
+      jmp @done
+      @jump_found:
+      sta.z ui_cursor
+      ; The delta lists already establish rank geometry. Only file wrap remains.
+      and #7
+      sta.z cell
+      lda.z ui_selected
+      and #7
+      sec
+      sbc.z cell
+      bcs @file_positive
+      eor #255
+      adc #1
+      @file_positive:
+      sta.z cell
+      ldx #3
+      lda.z ui_hover
+      and #224
+      cmp #32
+      bne @file_limit
+      dex
+      @file_limit:
+      cpx.z cell
+      bcc @skip
+      beq @skip
+      jmp @done
+      ; Rook/bishop/queen: at most three files on each other rank, or all files
+      ; on the source rank for rook/queen. Jump directly between those files.
+      @coordinate:
+      lda.z ui_selected
+      and #56
+      sta.z value
+      lda.z ui_cursor
+      and #56
+      sta.z ui_colors
+      sec
+      sbc.z value
+      bcs @rank_positive
+      eor #255
+      adc #1
+      @rank_positive:
+      lsr a
+      lsr a
+      lsr a
+      sta.z value
+      lda.z ui_hover
+      and #224
+      sta.z kind
+      lda.z value
+      bne @other_rank
+      lda.z kind
+      cmp #128
+      beq @next_rank
+      lda.z ui_selected
+      cmp.z ui_cursor
+      bne @done
+      beq @skip
+      @other_rank:
+      lda.z ui_selected
+      and #7
+      sta.z cell
+      lda.z kind
+      cmp #64
+      beq @straight
+      lda.z cell
+      sec
+      sbc.z value
+      bcc @straight
+      ora.z ui_colors
+      cmp.z ui_cursor
+      bcs @ray_found
+      @straight:
+      lda.z kind
+      cmp #128
+      beq @right
+      lda.z cell
+      ora.z ui_colors
+      cmp.z ui_cursor
+      bcs @ray_found
+      @right:
+      lda.z kind
+      cmp #64
+      beq @next_rank
+      lda.z cell
+      clc
+      adc.z value
+      cmp #8
+      bcs @next_rank
+      ora.z ui_colors
+      cmp.z ui_cursor
+      bcs @ray_found
+      @next_rank:
+      lda.z ui_colors
+      clc
+      adc #8
+      sta.z ui_cursor
+      jmp @next
+      @ray_found:
+      sta.z ui_cursor
+      jmp @done
+      @skip:
+      inc.z ui_cursor
+      jmp @next
+      @done:
+   }
 }
 // Cheap occupancy rejection before the full king-safety validator. This uses
 // the speculative board and node side, never physical gameplay occupancy.
 inline void ai_candidate(void) {
-    ui_square := ui_cursor;asm {
-        ldy #2
-        jsr ai_read_piece
-        ; The fixed-ROM reader leaves the nibble in A. Only side bit 0 survives
-        ; the shifts and final AND #8, so no intermediate side mask is needed.
-        beq @empty
-        lda.z ui_game
-        eor.z ai_ply
-        asl a
-        asl a
-        asl a
-        eor.z ui_piece
-        and #8
-        bne @reject
-        ; Pawns cannot capture straight ahead.
-        lda.z ui_hover
-        and #224
-        cmp #32
-        bne @done
-        lda.z ui_cursor
-        eor.z ui_selected
-        and #7
-        beq @reject
-        bne @done
-        @empty:
-        lda.z ui_hover
-        and #224
-        cmp #32
-        bne @quiet_test
-        lda.z ui_cursor
-        eor.z ui_selected
-        and #7
-        beq @quiet_test
-        ; Empty pawn diagonals require an en-passant victim. Full validation checks
-        ; its exact square and ownership; do not prune a possible special move.
-        lda.z ui_ep
-        cmp #64
-        bcc @done
-        bcs @reject
-        @quiet_test:
-        lda.z ui_hover
-        and #10
-        cmp #8
-        bne @done
-        lda.z ui_hover
-        and #224
-        cmp #32
-        bne @reject
-        lda.z ui_cursor
-        cmp #8
-        bcc @done
-        cmp #56
-        bcs @done
-        @reject:
-    }ui_valid := 70;
-    asm @done:;
+   ui_square := ui_cursor;asm {
+      ldy #2
+      jsr ai_read_piece
+      ; The fixed-ROM reader leaves the nibble in A. Only side bit 0 survives
+      ; the shifts and final AND #8, so no intermediate side mask is needed.
+      beq @empty
+      lda.z ui_game
+      eor.z ai_ply
+      asl a
+      asl a
+      asl a
+      eor.z ui_piece
+      and #8
+      bne @reject
+      ; Pawns cannot capture straight ahead.
+      lda.z ui_hover
+      and #224
+      cmp #32
+      bne @done
+      lda.z ui_cursor
+      eor.z ui_selected
+      and #7
+      beq @reject
+      bne @done
+      @empty:
+      lda.z ui_hover
+      and #224
+      cmp #32
+      bne @quiet_test
+      lda.z ui_cursor
+      eor.z ui_selected
+      and #7
+      beq @quiet_test
+      ; Empty pawn diagonals require an en-passant victim. Full validation checks
+      ; its exact square and ownership; do not prune a possible special move.
+      lda.z ui_ep
+      cmp #64
+      bcc @done
+      bcs @reject
+      @quiet_test:
+      lda.z ui_hover
+      and #10
+      cmp #8
+      bne @done
+      lda.z ui_hover
+      and #224
+      cmp #32
+      bne @reject
+      lda.z ui_cursor
+      cmp #8
+      bcc @done
+      cmp #56
+      bcs @done
+      @reject:
+   }ui_valid := 70;
+   asm @done:;
 }

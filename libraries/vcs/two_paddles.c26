@@ -81,8 +81,8 @@ require inline void TEMPLATE_init(void) {
 // after the capacitor reaches the input threshold, until the next dump.
 inline void TEMPLATE_sample0(void) {
    asm {
-       bit.z TEMPLATE_active0
-       bpl.same @not_ready
+      bit.z TEMPLATE_active0
+      bpl.same @not_ready
    }
 #if TEMPLATE_port == 0
    asm bit.z INPT0;
@@ -90,19 +90,19 @@ inline void TEMPLATE_sample0(void) {
    asm bit.z INPT2;
 #endif
    asm {
-       bpl.same @not_ready
-       lda.z TEMPLATE_elapsed
-       sta.z TEMPLATE_position0
-       lda #0
-       sta.z TEMPLATE_active0
-       @not_ready:
+      bpl.same @not_ready
+      lda.z TEMPLATE_elapsed
+      sta.z TEMPLATE_position0
+      lda #0
+      sta.z TEMPLATE_active0
+      @not_ready:
    }
 }
 
 inline void TEMPLATE_sample1(void) {
    asm {
-       bit.z TEMPLATE_active1
-       bpl.same @not_ready
+      bit.z TEMPLATE_active1
+      bpl.same @not_ready
    }
 #if TEMPLATE_port == 0
    asm bit.z INPT1;
@@ -110,12 +110,12 @@ inline void TEMPLATE_sample1(void) {
    asm bit.z INPT3;
 #endif
    asm {
-       bpl.same @not_ready
-       lda.z TEMPLATE_elapsed
-       sta.z TEMPLATE_position1
-       lda #0
-       sta.z TEMPLATE_active1
-       @not_ready:
+      bpl.same @not_ready
+      lda.z TEMPLATE_elapsed
+      sta.z TEMPLATE_position1
+      lda #0
+      sta.z TEMPLATE_active1
+      @not_ready:
    }
 }
 
@@ -130,11 +130,11 @@ inline void TEMPLATE_score_sample0(void) {
    asm and.z INPT2;
 #endif
    asm {
-       bpl.same @not_ready
-       lda.z TEMPLATE_elapsed
-       sta.z TEMPLATE_position0
-       stx.z TEMPLATE_active0
-       @not_ready:
+      bpl.same @not_ready
+      lda.z TEMPLATE_elapsed
+      sta.z TEMPLATE_position0
+      stx.z TEMPLATE_active0
+      @not_ready:
    }
 }
 
@@ -146,23 +146,23 @@ inline void TEMPLATE_score_sample1(void) {
    asm and.z INPT3;
 #endif
    asm {
-       bpl.same @not_ready
-       lda.z TEMPLATE_elapsed
-       sta.z TEMPLATE_position1
-       stx.z TEMPLATE_active1
-       @not_ready:
+      bpl.same @not_ready
+      lda.z TEMPLATE_elapsed
+      sta.z TEMPLATE_position1
+      stx.z TEMPLATE_active1
+      @not_ready:
    }
 }
 
 inline void TEMPLATE_advance_pair(void) {
    asm {
-       lda.z TEMPLATE_active0
-       ora.z TEMPLATE_active1
-       beq.same @done
-       inc.z TEMPLATE_elapsed
-       bne.same @done
-       dec.z TEMPLATE_elapsed
-       @done:
+      lda.z TEMPLATE_active0
+      ora.z TEMPLATE_active1
+      beq.same @done
+      inc.z TEMPLATE_elapsed
+      bne.same @done
+      dec.z TEMPLATE_elapsed
+      @done:
    }
 }
 
@@ -171,10 +171,10 @@ inline void TEMPLATE_advance_pair(void) {
 // beam-critical path bounded to 12 cycles including saturation at raw 255.
 inline void TEMPLATE_score_advance_pair(void) {
    asm {
-       inc.z TEMPLATE_elapsed
-       bne.same @done
-       dec.z TEMPLATE_elapsed
-       @done:
+      inc.z TEMPLATE_elapsed
+      bne.same @done
+      dec.z TEMPLATE_elapsed
+      @done:
    }
 }
 
@@ -184,12 +184,12 @@ inline void TEMPLATE_score_advance_pair(void) {
 // known blank scanline adjacent to score rendering.
 inline void TEMPLATE_score_account_a(void) {
    asm {
-       clc
-       adc.z TEMPLATE_elapsed
-       bcc.same @store
-       lda #$ff
-       @store:
-       sta.z TEMPLATE_elapsed
+      clc
+      adc.z TEMPLATE_elapsed
+      bcc.same @store
+      lda #$ff
+      @store:
+      sta.z TEMPLATE_elapsed
    }
 }
 
@@ -291,20 +291,20 @@ require inline void TEMPLATE_dump(void) {
    // performed its final WSYNC alignment, so a variable-length branch here
    // must not move the next VSYNC phase. Both paths below consume 21 cycles.
    asm {
-       lda.z TEMPLATE_active0
-       ora.z TEMPLATE_active1
-       bne @still_active
-       lda #$82
-       sta VBLANK
-       lda #1
-       sta.z TEMPLATE_dumped
-       jmp @done
-       @still_active:
-       lda #$02
-       sta VBLANK
-       bit.z $00
-       nop
-       nop
-       @done:
+      lda.z TEMPLATE_active0
+      ora.z TEMPLATE_active1
+      bne @still_active
+      lda #$82
+      sta VBLANK
+      lda #1
+      sta.z TEMPLATE_dumped
+      jmp @done
+      @still_active:
+      lda #$02
+      sta VBLANK
+      bit.z $00
+      nop
+      nop
+      @done:
    }
 }

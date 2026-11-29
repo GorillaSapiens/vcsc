@@ -29,10 +29,10 @@ void main(void) {
       layers_finish(); vcs_ntsc_component_handoff(); score_draw();
       // 176 gameplay +12 score +4 blank tail =192 scanlines.
       asm {
-          sta WSYNC
-          sta WSYNC
-          sta WSYNC
-          sta WSYNC
+         sta WSYNC
+         sta WSYNC
+         sta WSYNC
+         sta WSYNC
       }
       vcs_ntsc_begin_overscan(); controls_update(); vcs_ntsc_end_overscan();
       asm sta WSYNC;

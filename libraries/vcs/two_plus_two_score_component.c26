@@ -84,49 +84,49 @@ static inline void TEMPLATE_prepare_one_pair(void) {
    // A contains packed BCD; X receives a copy. Build the tens pointer from the
    // high-nibble table and the ones pointer from the low-nibble table.
    asm {
-       tax
-       and #$f0
-       lsr
-       clc
-       adc #<vcs_two_plus_two_font_high
-       sta.ay TEMPLATE_pointers,y
-       iny
-       lda #>vcs_two_plus_two_font_high
-       adc #0
-       sta.ay TEMPLATE_pointers,y
-       iny
-       txa
-       and #$0f
-       asl
-       asl
-       asl
-       clc
-       adc #<vcs_two_plus_two_font_low
-       sta.ay TEMPLATE_pointers,y
-       iny
-       lda #>vcs_two_plus_two_font_low
-       adc #0
-       sta.ay TEMPLATE_pointers,y
-       iny
+      tax
+      and #$f0
+      lsr
+      clc
+      adc #<vcs_two_plus_two_font_high
+      sta.ay TEMPLATE_pointers,y
+      iny
+      lda #>vcs_two_plus_two_font_high
+      adc #0
+      sta.ay TEMPLATE_pointers,y
+      iny
+      txa
+      and #$0f
+      asl
+      asl
+      asl
+      clc
+      adc #<vcs_two_plus_two_font_low
+      sta.ay TEMPLATE_pointers,y
+      iny
+      lda #>vcs_two_plus_two_font_low
+      adc #0
+      sta.ay TEMPLATE_pointers,y
+      iny
    }
 }
 
 static inline void TEMPLATE_prepare(void) {
    asm {
-       ldy #0
-       lda.z TEMPLATE_left_score
+      ldy #0
+      lda.z TEMPLATE_left_score
    }
    TEMPLATE_prepare_one_pair();
    asm lda.z TEMPLATE_right_score;
    TEMPLATE_prepare_one_pair();
 
    asm {
-       ldx.z TEMPLATE_left_x
-       lda.ax vcs_two_plus_two_position_table,x
-       sta.z TEMPLATE_position_controls
-       ldx.z TEMPLATE_right_x
-       lda.ax vcs_two_plus_two_position_table,x
-       sta.z TEMPLATE_position_controls + 1
+      ldx.z TEMPLATE_left_x
+      lda.ax vcs_two_plus_two_position_table,x
+      sta.z TEMPLATE_position_controls
+      ldx.z TEMPLATE_right_x
+      lda.ax vcs_two_plus_two_position_table,x
+      sta.z TEMPLATE_position_controls + 1
    }
 }
 
@@ -143,53 +143,53 @@ require inline void TEMPLATE_draw(void) {
    // reflection before the beam reaches the visible region. Establish this
    // instance's independent width and colors before either player is moved.
    asm {
-       lda #0
-       sta GRP0
-       sta GRP1
-       sta GRP0
-       sta VDELP0
-       sta VDELP1
-       sta REFP0
-       sta REFP1
-       sta HMM0
-       sta HMM1
-       sta HMBL
-       lda #5
-       sta NUSIZ0
-       sta NUSIZ1
-       lda.z TEMPLATE_left_color
-       sta COLUP0
-       lda.z TEMPLATE_right_color
-       sta COLUP1
-       sta WSYNC
-       ; Line 2: position P0 from the left field's private position control. The
-       ; three-cycle BIT makes RESP0 use the calibrated cycle-three table phase.
-       ldy.z TEMPLATE_position_controls
-       sty HMP0
-       tya
-       and #$0f
-       tax
-       bit.z $00
-       @TEMPLATE_left_position_loop:
-       dex
-       bne.same @TEMPLATE_left_position_loop
-       sta RESP0
-       sta WSYNC
-       ; Line 3: position P1 independently at the identical measured phase.
-       ldy.z TEMPLATE_position_controls + 1
-       sty HMP1
-       tya
-       and #$0f
-       tax
-       bit.z $00
-       @TEMPLATE_right_position_loop:
-       dex
-       bne.same @TEMPLATE_right_position_loop
-       sta RESP1
-       sta WSYNC
-       ; Rows 1..7. HMOVE applies both preloaded fine-motion values at the start
-       ; of the first row. Every following row begins at cycle zero.
-       sta HMOVE
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta GRP0
+      sta VDELP0
+      sta VDELP1
+      sta REFP0
+      sta REFP1
+      sta HMM0
+      sta HMM1
+      sta HMBL
+      lda #5
+      sta NUSIZ0
+      sta NUSIZ1
+      lda.z TEMPLATE_left_color
+      sta COLUP0
+      lda.z TEMPLATE_right_color
+      sta COLUP1
+      sta WSYNC
+      ; Line 2: position P0 from the left field's private position control. The
+      ; three-cycle BIT makes RESP0 use the calibrated cycle-three table phase.
+      ldy.z TEMPLATE_position_controls
+      sty HMP0
+      tya
+      and #$0f
+      tax
+      bit.z $00
+      @TEMPLATE_left_position_loop:
+      dex
+      bne.same @TEMPLATE_left_position_loop
+      sta RESP0
+      sta WSYNC
+      ; Line 3: position P1 independently at the identical measured phase.
+      ldy.z TEMPLATE_position_controls + 1
+      sty HMP1
+      tya
+      and #$0f
+      tax
+      bit.z $00
+      @TEMPLATE_right_position_loop:
+      dex
+      bne.same @TEMPLATE_right_position_loop
+      sta RESP1
+      sta WSYNC
+      ; Rows 1..7. HMOVE applies both preloaded fine-motion values at the start
+      ; of the first row. Every following row begins at cycle zero.
+      sta HMOVE
    }
 #if TEMPLATE_glyph_rows == 1
    asm ldy #0;
@@ -210,16 +210,16 @@ require inline void TEMPLATE_draw(void) {
 #endif
 #if TEMPLATE_glyph_rows > 1
    asm {
-       @TEMPLATE_row_loop:
-       lda.iy (TEMPLATE_pointers),y
-       ora.iy (TEMPLATE_pointers + 2),y
-       sta GRP0
-       lda.iy (TEMPLATE_pointers + 4),y
-       ora.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       sta WSYNC
-       dey
-       bne.same @TEMPLATE_row_loop
+      @TEMPLATE_row_loop:
+      lda.iy (TEMPLATE_pointers),y
+      ora.iy (TEMPLATE_pointers + 2),y
+      sta GRP0
+      lda.iy (TEMPLATE_pointers + 4),y
+      ora.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      sta WSYNC
+      dey
+      bne.same @TEMPLATE_row_loop
    }
 #endif
 
@@ -229,27 +229,27 @@ require inline void TEMPLATE_draw(void) {
    // new latch into its display latch. The terminal WSYNC returns at cycle zero
    // with no player graphics capable of leaking into the successor.
    asm {
-       lda.iy (TEMPLATE_pointers),y
-       ora.iy (TEMPLATE_pointers + 2),y
-       sta GRP0
-       lda.iy (TEMPLATE_pointers + 4),y
-       ora.iy (TEMPLATE_pointers + 6),y
-       sta GRP1
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       lda #0
-       sta GRP0
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       bit.z $00
-       sta GRP1
-       sta WSYNC
+      lda.iy (TEMPLATE_pointers),y
+      ora.iy (TEMPLATE_pointers + 2),y
+      sta GRP0
+      lda.iy (TEMPLATE_pointers + 4),y
+      ora.iy (TEMPLATE_pointers + 6),y
+      sta GRP1
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      lda #0
+      sta GRP0
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      bit.z $00
+      sta GRP1
+      sta WSYNC
    }
 }
 

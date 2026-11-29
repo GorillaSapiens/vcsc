@@ -37,10 +37,10 @@ inline void diagnostic_text_paddle_sample0(void) {
 }
 inline void diagnostic_text_paddle_sample1(void) {
    asm {
-       bit.z CXM0P
-       nop
-       nop
-       nop
+      bit.z CXM0P
+      nop
+      nop
+      nop
    }
 }
 
@@ -142,71 +142,71 @@ cartram uint8_t diagnostic_test_frames;
 // blank scanlines; the visible renderer itself never pays for text formatting.
 bank1 void diagnostic_prepare_row(uint8_t offset) {
    asm {
-       ldx diagnostic_prepare_row$offset
+      ldx diagnostic_prepare_row$offset
 
-       ldy diagnostic_rows,x
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+0
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+1
-       inx
-       ldy diagnostic_rows,x
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+2
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+3
-       inx
-       ; One text-row cadence is twelve scanlines (three prepare, one alignment,
-       ; eight renderer). Advance the shared clock before any of this row's four
-       ; probes so channels 0..3 all record the same two-scanline timestamp bucket.
-       lda #6
+      ldy diagnostic_rows,x
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+0
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+1
+      inx
+      ldy diagnostic_rows,x
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+2
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+3
+      inx
+      ; One text-row cadence is twelve scanlines (three prepare, one alignment,
+      ; eight renderer). Advance the shared clock before any of this row's four
+      ; probes so channels 0..3 all record the same two-scanline timestamp bucket.
+      lda #6
    }
    diagnostic_paddles_score_account_a();
    asm {
-       sta WSYNC
+      sta WSYNC
 
-       ldy diagnostic_rows,x
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+4
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+5
-       inx
-       ldy diagnostic_rows,x
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+6
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+7
-       inx
+      ldy diagnostic_rows,x
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+4
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+5
+      inx
+      ldy diagnostic_rows,x
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+6
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+7
+      inx
    }
    // Commit channel 2 from the previous row's simultaneous snapshot.  The
    // commit preserves X and has enough headroom even if either lookup crosses.
    diagnostic_paddles_score_commit_latched2();
    asm {
-       sta WSYNC
+      sta WSYNC
 
-       ldy diagnostic_rows,x
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+8
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+9
-       inx
-       ldy diagnostic_rows,x
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+10
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+11
+      ldy diagnostic_rows,x
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+8
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+9
+      inx
+      ldy diagnostic_rows,x
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+10
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+11
    }
    diagnostic_paddles_score_commit_latched3();
    asm sta WSYNC;
@@ -238,59 +238,59 @@ bank1 void diagnostic_prepare_detail1_row(void) {
    // timing-sensitive row stays phase-compatible with the generic prepare path.
    WSYNC := $A;
    asm {
-       ldy diagnostic_detail1_row+0
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+0
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+1
-       ldy diagnostic_detail1_row+1
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+2
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+3
-       lda #6
+      ldy diagnostic_detail1_row+0
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+0
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+1
+      ldy diagnostic_detail1_row+1
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+2
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+3
+      lda #6
    }
    diagnostic_paddles_score_account_a();
    asm {
-       sta WSYNC
+      sta WSYNC
 
-       ldy diagnostic_detail1_row+2
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+4
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+5
-       ldy diagnostic_detail1_row+3
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+6
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+7
+      ldy diagnostic_detail1_row+2
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+4
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+5
+      ldy diagnostic_detail1_row+3
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+6
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+7
    }
    diagnostic_paddles_score_commit_latched2();
    asm {
-       sta WSYNC
+      sta WSYNC
 
-       ldy diagnostic_detail1_row+4
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+8
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+9
-       ldy diagnostic_detail1_row+5
-       lda diagnostic_pair_low,y
-       sta.z diagnostic_text_pointers+10
-       lda diagnostic_pair_page,y
-       clc
-       adc #>score_font
-       sta.z diagnostic_text_pointers+11
+      ldy diagnostic_detail1_row+4
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+8
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+9
+      ldy diagnostic_detail1_row+5
+      lda diagnostic_pair_low,y
+      sta.z diagnostic_text_pointers+10
+      lda diagnostic_pair_page,y
+      clc
+      adc #>score_font
+      sta.z diagnostic_text_pointers+11
    }
    diagnostic_paddles_score_commit_latched3();
    asm sta WSYNC;
@@ -305,36 +305,36 @@ bank3 void diagnostic_prepare_logo(void) {
    // This real bank-3 read also anchors the unqualified library logo object in
    // the bank where the following indirect display reads occur.
    asm {
-       lda logo_font
-       lda #<logo_font
-       sta.z diagnostic_text_pointers+0
-       lda #>logo_font
-       sta.z diagnostic_text_pointers+1
-       lda #<{logo_font+8}
-       sta.z diagnostic_text_pointers+2
-       lda #>{logo_font+8}
-       sta.z diagnostic_text_pointers+3
-       sta WSYNC
+      lda logo_font
+      lda #<logo_font
+      sta.z diagnostic_text_pointers+0
+      lda #>logo_font
+      sta.z diagnostic_text_pointers+1
+      lda #<{logo_font+8}
+      sta.z diagnostic_text_pointers+2
+      lda #>{logo_font+8}
+      sta.z diagnostic_text_pointers+3
+      sta WSYNC
 
-       lda #<{logo_font+16}
-       sta.z diagnostic_text_pointers+4
-       lda #>{logo_font+16}
-       sta.z diagnostic_text_pointers+5
-       lda #<{logo_font+24}
-       sta.z diagnostic_text_pointers+6
-       lda #>{logo_font+24}
-       sta.z diagnostic_text_pointers+7
-       sta WSYNC
+      lda #<{logo_font+16}
+      sta.z diagnostic_text_pointers+4
+      lda #>{logo_font+16}
+      sta.z diagnostic_text_pointers+5
+      lda #<{logo_font+24}
+      sta.z diagnostic_text_pointers+6
+      lda #>{logo_font+24}
+      sta.z diagnostic_text_pointers+7
+      sta WSYNC
 
-       lda #<{logo_font+32}
-       sta.z diagnostic_text_pointers+8
-       lda #>{logo_font+32}
-       sta.z diagnostic_text_pointers+9
-       lda #<{logo_font+40}
-       sta.z diagnostic_text_pointers+10
-       lda #>{logo_font+40}
-       sta.z diagnostic_text_pointers+11
-       sta WSYNC
+      lda #<{logo_font+32}
+      sta.z diagnostic_text_pointers+8
+      lda #>{logo_font+32}
+      sta.z diagnostic_text_pointers+9
+      lda #<{logo_font+40}
+      sta.z diagnostic_text_pointers+10
+      lda #>{logo_font+40}
+      sta.z diagnostic_text_pointers+11
+      sta WSYNC
    }
 }
 
@@ -344,63 +344,63 @@ bank3 void diagnostic_prepare_logo(void) {
 bank3 void diagnostic_draw_logo(void) {
    WSYNC := $A;
    asm {
-       bit.z CXM0P
+      bit.z CXM0P
 
-       lda #$03
-       sta NUSIZ0
-       sta NUSIZ1
-       lda #$0e
-       sta COLUP0
-       sta COLUP1
-       sta HMCLR
-       lda #$80
-       sta HMP0
-       lda #$90
-       sta HMP1
-       nop
-       sta RESP0
-       sta RESP1
-       sta WSYNC
+      lda #$03
+      sta NUSIZ0
+      sta NUSIZ1
+      lda #$0e
+      sta COLUP0
+      sta COLUP1
+      sta HMCLR
+      lda #$80
+      sta HMP0
+      lda #$90
+      sta HMP1
+      nop
+      sta RESP0
+      sta RESP1
+      sta WSYNC
 
-       sta HMOVE
+      sta HMOVE
    }
    // Clear current and delayed graphics; the final GRP0 write latches cleared P1.
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
    asm {
-       sta REFP0
-       sta REFP1
-       nop
+      sta REFP0
+      sta REFP1
+      nop
    }
    VDELP0 := 1;
    VDELP1 := 1;
    asm {
-       lda #7
-       sta.a diagnostic_text_row
+      lda #7
+      sta.a diagnostic_text_row
 
-       @diagnostic_logo_draw_loop:
-       ldy diagnostic_text_row
-       lda (diagnostic_text_pointers),y
-       sta GRP0
-       sta WSYNC
-       lda (diagnostic_text_pointers+$2),y
-       sta GRP1
-       lda (diagnostic_text_pointers+$4),y
-       sta GRP0
-       lda (diagnostic_text_pointers+$6),y
-       sta diagnostic_text_delayed
-       lda (diagnostic_text_pointers+$8),y
-       tax
-       lda (diagnostic_text_pointers+$a),y
-       tay
-       lda diagnostic_text_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       dec diagnostic_text_row
-       bpl.same @diagnostic_logo_draw_loop
+      @diagnostic_logo_draw_loop:
+      ldy diagnostic_text_row
+      lda (diagnostic_text_pointers),y
+      sta GRP0
+      sta WSYNC
+      lda (diagnostic_text_pointers+$2),y
+      sta GRP1
+      lda (diagnostic_text_pointers+$4),y
+      sta GRP0
+      lda (diagnostic_text_pointers+$6),y
+      sta diagnostic_text_delayed
+      lda (diagnostic_text_pointers+$8),y
+      tax
+      lda (diagnostic_text_pointers+$a),y
+      tay
+      lda diagnostic_text_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      dec diagnostic_text_row
+      bpl.same @diagnostic_logo_draw_loop
    }
 
    // Clear current and delayed graphics; the final GRP0 write latches cleared P1.
@@ -417,71 +417,71 @@ bank3 void diagnostic_draw_logo(void) {
 // shared with the ordinary text rows, so prepare it immediately before draw.
 bank3 void diagnostic_prepare_fingerprint(void) {
    asm {
-       lda diagnostic_cpu_fingerprint+2
-       and #$f0
-       clc
-       adc #<diagnostic_fingerprint_font
-       sta.z diagnostic_text_pointers+0
-       lda #>diagnostic_fingerprint_font
-       adc #0
-       sta.z diagnostic_text_pointers+1
-       lda diagnostic_cpu_fingerprint+2
-       and #$0f
-       asl
-       asl
-       asl
-       asl
-       clc
-       adc #<diagnostic_fingerprint_font
-       sta.z diagnostic_text_pointers+2
-       lda #>diagnostic_fingerprint_font
-       adc #0
-       sta.z diagnostic_text_pointers+3
-       sta WSYNC
+      lda diagnostic_cpu_fingerprint+2
+      and #$f0
+      clc
+      adc #<diagnostic_fingerprint_font
+      sta.z diagnostic_text_pointers+0
+      lda #>diagnostic_fingerprint_font
+      adc #0
+      sta.z diagnostic_text_pointers+1
+      lda diagnostic_cpu_fingerprint+2
+      and #$0f
+      asl
+      asl
+      asl
+      asl
+      clc
+      adc #<diagnostic_fingerprint_font
+      sta.z diagnostic_text_pointers+2
+      lda #>diagnostic_fingerprint_font
+      adc #0
+      sta.z diagnostic_text_pointers+3
+      sta WSYNC
 
-       lda diagnostic_cpu_fingerprint+1
-       and #$f0
-       clc
-       adc #<diagnostic_fingerprint_font
-       sta.z diagnostic_text_pointers+4
-       lda #>diagnostic_fingerprint_font
-       adc #0
-       sta.z diagnostic_text_pointers+5
-       lda diagnostic_cpu_fingerprint+1
-       and #$0f
-       asl
-       asl
-       asl
-       asl
-       clc
-       adc #<diagnostic_fingerprint_font
-       sta.z diagnostic_text_pointers+6
-       lda #>diagnostic_fingerprint_font
-       adc #0
-       sta.z diagnostic_text_pointers+7
-       sta WSYNC
+      lda diagnostic_cpu_fingerprint+1
+      and #$f0
+      clc
+      adc #<diagnostic_fingerprint_font
+      sta.z diagnostic_text_pointers+4
+      lda #>diagnostic_fingerprint_font
+      adc #0
+      sta.z diagnostic_text_pointers+5
+      lda diagnostic_cpu_fingerprint+1
+      and #$0f
+      asl
+      asl
+      asl
+      asl
+      clc
+      adc #<diagnostic_fingerprint_font
+      sta.z diagnostic_text_pointers+6
+      lda #>diagnostic_fingerprint_font
+      adc #0
+      sta.z diagnostic_text_pointers+7
+      sta WSYNC
 
-       lda diagnostic_cpu_fingerprint
-       and #$f0
-       clc
-       adc #<diagnostic_fingerprint_font
-       sta.z diagnostic_text_pointers+8
-       lda #>diagnostic_fingerprint_font
-       adc #0
-       sta.z diagnostic_text_pointers+9
-       lda diagnostic_cpu_fingerprint
-       and #$0f
-       asl
-       asl
-       asl
-       asl
-       clc
-       adc #<diagnostic_fingerprint_font
-       sta.z diagnostic_text_pointers+10
-       lda #>diagnostic_fingerprint_font
-       adc #0
-       sta.z diagnostic_text_pointers+11
-       sta WSYNC
+      lda diagnostic_cpu_fingerprint
+      and #$f0
+      clc
+      adc #<diagnostic_fingerprint_font
+      sta.z diagnostic_text_pointers+8
+      lda #>diagnostic_fingerprint_font
+      adc #0
+      sta.z diagnostic_text_pointers+9
+      lda diagnostic_cpu_fingerprint
+      and #$0f
+      asl
+      asl
+      asl
+      asl
+      clc
+      adc #<diagnostic_fingerprint_font
+      sta.z diagnostic_text_pointers+10
+      lda #>diagnostic_fingerprint_font
+      adc #0
+      sta.z diagnostic_text_pointers+11
+      sta WSYNC
    }
 }
 
@@ -491,72 +491,72 @@ bank3 void diagnostic_prepare_fingerprint(void) {
 bank3 void diagnostic_draw_fingerprint(void) {
    WSYNC := $A;
    asm {
-       bit.z CXM0P
+      bit.z CXM0P
 
-       lda #$06
-       sta NUSIZ0
-       sta NUSIZ1
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       nop
-       sta RESP0
-       sta RESP1
-       lda #$0e
-       sta COLUP0
-       sta COLUP1
-       sta HMCLR
-       lda #$30
-       sta HMP0
-       lda #$c0
-       sta HMP1
-       sta WSYNC
+      lda #$06
+      sta NUSIZ0
+      sta NUSIZ1
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      sta RESP0
+      sta RESP1
+      lda #$0e
+      sta COLUP0
+      sta COLUP1
+      sta HMCLR
+      lda #$30
+      sta HMP0
+      lda #$c0
+      sta HMP1
+      sta WSYNC
 
-       sta HMOVE
+      sta HMOVE
    }
    // Clear current and delayed graphics; the final GRP0 write latches cleared P1.
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
    asm {
-       sta REFP0
-       sta REFP1
-       nop
+      sta REFP0
+      sta REFP1
+      nop
    }
    VDELP0 := 1;
    VDELP1 := 1;
    asm {
-       lda #15
-       sta.a diagnostic_text_row
+      lda #15
+      sta.a diagnostic_text_row
 
-       @diagnostic_fingerprint_draw_loop:
-       ldy diagnostic_text_row
-       lda (diagnostic_text_pointers),y
-       sta GRP0
-       sta WSYNC
-       lda (diagnostic_text_pointers+$2),y
-       sta GRP1
-       lda (diagnostic_text_pointers+$4),y
-       sta GRP0
-       lda (diagnostic_text_pointers+$6),y
-       sta diagnostic_text_delayed
-       lda (diagnostic_text_pointers+$8),y
-       tax
-       lda (diagnostic_text_pointers+$a),y
-       tay
-       lda diagnostic_text_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       dec diagnostic_text_row
-       bpl.same @diagnostic_fingerprint_draw_loop
+      @diagnostic_fingerprint_draw_loop:
+      ldy diagnostic_text_row
+      lda (diagnostic_text_pointers),y
+      sta GRP0
+      sta WSYNC
+      lda (diagnostic_text_pointers+$2),y
+      sta GRP1
+      lda (diagnostic_text_pointers+$4),y
+      sta GRP0
+      lda (diagnostic_text_pointers+$6),y
+      sta diagnostic_text_delayed
+      lda (diagnostic_text_pointers+$8),y
+      tax
+      lda (diagnostic_text_pointers+$a),y
+      tay
+      lda diagnostic_text_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      dec diagnostic_text_row
+      bpl.same @diagnostic_fingerprint_draw_loop
    }
 
    // Clear current and delayed graphics; the final GRP0 write latches cleared P1.
@@ -570,178 +570,178 @@ bank3 void diagnostic_draw_fingerprint(void) {
 
 bank3 void diagnostic_prepare_collision_top(void) {
    asm {
-       lda diagnostic_tia_top_mask
-       lsr
-       lsr
-       lsr
-       lsr
-       tax
-       lda diagnostic_collision_window_a,x
-       clc
-       adc #<{diagnostic_collision_top_font + 0}
-       sta.z diagnostic_text_pointers+0
-       lda #>diagnostic_collision_top_font
-       sta.z diagnostic_text_pointers+1
-       lda diagnostic_collision_window_b,x
-       clc
-       adc #<{diagnostic_collision_top_font + 24}
-       sta.z diagnostic_text_pointers+2
-       lda #>diagnostic_collision_top_font
-       sta.z diagnostic_text_pointers+3
-       sta WSYNC
+      lda diagnostic_tia_top_mask
+      lsr
+      lsr
+      lsr
+      lsr
+      tax
+      lda diagnostic_collision_window_a,x
+      clc
+      adc #<{diagnostic_collision_top_font + 0}
+      sta.z diagnostic_text_pointers+0
+      lda #>diagnostic_collision_top_font
+      sta.z diagnostic_text_pointers+1
+      lda diagnostic_collision_window_b,x
+      clc
+      adc #<{diagnostic_collision_top_font + 24}
+      sta.z diagnostic_text_pointers+2
+      lda #>diagnostic_collision_top_font
+      sta.z diagnostic_text_pointers+3
+      sta WSYNC
 
-       lda diagnostic_collision_window_c,x
-       clc
-       adc #<{diagnostic_collision_top_font + 48}
-       sta.z diagnostic_text_pointers+4
-       lda #>diagnostic_collision_top_font
-       sta.z diagnostic_text_pointers+5
-       lda diagnostic_tia_top_mask
-       and #15
-       tax
-       lda diagnostic_collision_window_a,x
-       clc
-       adc #<{diagnostic_collision_top_font + 72}
-       sta.z diagnostic_text_pointers+6
-       lda #>diagnostic_collision_top_font
-       sta.z diagnostic_text_pointers+7
-       sta WSYNC
+      lda diagnostic_collision_window_c,x
+      clc
+      adc #<{diagnostic_collision_top_font + 48}
+      sta.z diagnostic_text_pointers+4
+      lda #>diagnostic_collision_top_font
+      sta.z diagnostic_text_pointers+5
+      lda diagnostic_tia_top_mask
+      and #15
+      tax
+      lda diagnostic_collision_window_a,x
+      clc
+      adc #<{diagnostic_collision_top_font + 72}
+      sta.z diagnostic_text_pointers+6
+      lda #>diagnostic_collision_top_font
+      sta.z diagnostic_text_pointers+7
+      sta WSYNC
 
-       lda diagnostic_collision_window_b,x
-       clc
-       adc #<{diagnostic_collision_top_font + 96}
-       sta.z diagnostic_text_pointers+8
-       lda #>diagnostic_collision_top_font
-       sta.z diagnostic_text_pointers+9
-       lda diagnostic_collision_window_c,x
-       clc
-       adc #<{diagnostic_collision_top_font + 120}
-       sta.z diagnostic_text_pointers+10
-       lda #>diagnostic_collision_top_font
-       sta.z diagnostic_text_pointers+11
-       sta WSYNC
+      lda diagnostic_collision_window_b,x
+      clc
+      adc #<{diagnostic_collision_top_font + 96}
+      sta.z diagnostic_text_pointers+8
+      lda #>diagnostic_collision_top_font
+      sta.z diagnostic_text_pointers+9
+      lda diagnostic_collision_window_c,x
+      clc
+      adc #<{diagnostic_collision_top_font + 120}
+      sta.z diagnostic_text_pointers+10
+      lda #>diagnostic_collision_top_font
+      sta.z diagnostic_text_pointers+11
+      sta WSYNC
    }
 }
 
 bank3 void diagnostic_prepare_collision_bottom(void) {
    asm {
-       lda diagnostic_tia_bottom_mask
-       lsr
-       lsr
-       lsr
-       lsr
-       tax
-       lda diagnostic_collision_window_a,x
-       clc
-       adc #<{diagnostic_collision_bottom_font + 0}
-       sta.z diagnostic_text_pointers+0
-       lda #>diagnostic_collision_bottom_font
-       sta.z diagnostic_text_pointers+1
-       lda diagnostic_collision_window_b,x
-       clc
-       adc #<{diagnostic_collision_bottom_font + 24}
-       sta.z diagnostic_text_pointers+2
-       lda #>diagnostic_collision_bottom_font
-       sta.z diagnostic_text_pointers+3
-       sta WSYNC
+      lda diagnostic_tia_bottom_mask
+      lsr
+      lsr
+      lsr
+      lsr
+      tax
+      lda diagnostic_collision_window_a,x
+      clc
+      adc #<{diagnostic_collision_bottom_font + 0}
+      sta.z diagnostic_text_pointers+0
+      lda #>diagnostic_collision_bottom_font
+      sta.z diagnostic_text_pointers+1
+      lda diagnostic_collision_window_b,x
+      clc
+      adc #<{diagnostic_collision_bottom_font + 24}
+      sta.z diagnostic_text_pointers+2
+      lda #>diagnostic_collision_bottom_font
+      sta.z diagnostic_text_pointers+3
+      sta WSYNC
 
-       lda diagnostic_collision_window_c,x
-       clc
-       adc #<{diagnostic_collision_bottom_font + 48}
-       sta.z diagnostic_text_pointers+4
-       lda #>diagnostic_collision_bottom_font
-       sta.z diagnostic_text_pointers+5
-       lda diagnostic_tia_bottom_mask
-       and #15
-       tax
-       lda diagnostic_collision_window_a,x
-       clc
-       adc #<{diagnostic_collision_bottom_font + 72}
-       sta.z diagnostic_text_pointers+6
-       lda #>diagnostic_collision_bottom_font
-       sta.z diagnostic_text_pointers+7
-       sta WSYNC
+      lda diagnostic_collision_window_c,x
+      clc
+      adc #<{diagnostic_collision_bottom_font + 48}
+      sta.z diagnostic_text_pointers+4
+      lda #>diagnostic_collision_bottom_font
+      sta.z diagnostic_text_pointers+5
+      lda diagnostic_tia_bottom_mask
+      and #15
+      tax
+      lda diagnostic_collision_window_a,x
+      clc
+      adc #<{diagnostic_collision_bottom_font + 72}
+      sta.z diagnostic_text_pointers+6
+      lda #>diagnostic_collision_bottom_font
+      sta.z diagnostic_text_pointers+7
+      sta WSYNC
 
-       lda diagnostic_collision_window_b,x
-       clc
-       adc #<{diagnostic_collision_bottom_font + 96}
-       sta.z diagnostic_text_pointers+8
-       lda #>diagnostic_collision_bottom_font
-       sta.z diagnostic_text_pointers+9
-       lda diagnostic_collision_window_c,x
-       clc
-       adc #<{diagnostic_collision_bottom_font + 120}
-       sta.z diagnostic_text_pointers+10
-       lda #>diagnostic_collision_bottom_font
-       sta.z diagnostic_text_pointers+11
-       sta WSYNC
+      lda diagnostic_collision_window_b,x
+      clc
+      adc #<{diagnostic_collision_bottom_font + 96}
+      sta.z diagnostic_text_pointers+8
+      lda #>diagnostic_collision_bottom_font
+      sta.z diagnostic_text_pointers+9
+      lda diagnostic_collision_window_c,x
+      clc
+      adc #<{diagnostic_collision_bottom_font + 120}
+      sta.z diagnostic_text_pointers+10
+      lda #>diagnostic_collision_bottom_font
+      sta.z diagnostic_text_pointers+11
+      sta WSYNC
    }
 }
 
 bank3 void diagnostic_draw_collision_row(void) {
    WSYNC := $A;
    asm {
-       bit.z CXM0P
+      bit.z CXM0P
 
-       lda #$03
-       sta NUSIZ0
-       sta NUSIZ1
-       nop
-       nop
-       nop
-       nop
-       sta HMCLR
-       lda #$80
-       sta HMP0
-       lda #$90
-       sta HMP1
-       nop
-       sta RESP0
-       sta RESP1
-       lda diagnostic_text_color
-       sta COLUP0
-       sta COLUP1
-       sta WSYNC
+      lda #$03
+      sta NUSIZ0
+      sta NUSIZ1
+      nop
+      nop
+      nop
+      nop
+      sta HMCLR
+      lda #$80
+      sta HMP0
+      lda #$90
+      sta HMP1
+      nop
+      sta RESP0
+      sta RESP1
+      lda diagnostic_text_color
+      sta COLUP0
+      sta COLUP1
+      sta WSYNC
 
-       sta HMOVE
+      sta HMOVE
    }
    // Clear current and delayed graphics; the final GRP0 write latches cleared P1.
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
    asm {
-       sta REFP0
-       sta REFP1
-       nop
+      sta REFP0
+      sta REFP1
+      nop
    }
    VDELP0 := 1;
    VDELP1 := 1;
    asm {
-       lda #5
-       sta.a diagnostic_text_row
+      lda #5
+      sta.a diagnostic_text_row
 
-       @diagnostic_collision_draw_loop:
-       ldy diagnostic_text_row
-       lda (diagnostic_text_pointers),y
-       sta GRP0
-       sta WSYNC
-       lda (diagnostic_text_pointers+$2),y
-       sta GRP1
-       lda (diagnostic_text_pointers+$4),y
-       sta GRP0
-       lda (diagnostic_text_pointers+$6),y
-       sta diagnostic_text_delayed
-       lda (diagnostic_text_pointers+$8),y
-       tax
-       lda (diagnostic_text_pointers+$a),y
-       tay
-       lda diagnostic_text_delayed
-       sta GRP1
-       stx GRP0
-       sty GRP1
-       sta GRP0
-       dec diagnostic_text_row
-       bpl.same @diagnostic_collision_draw_loop
+      @diagnostic_collision_draw_loop:
+      ldy diagnostic_text_row
+      lda (diagnostic_text_pointers),y
+      sta GRP0
+      sta WSYNC
+      lda (diagnostic_text_pointers+$2),y
+      sta GRP1
+      lda (diagnostic_text_pointers+$4),y
+      sta GRP0
+      lda (diagnostic_text_pointers+$6),y
+      sta diagnostic_text_delayed
+      lda (diagnostic_text_pointers+$8),y
+      tax
+      lda (diagnostic_text_pointers+$a),y
+      tay
+      lda diagnostic_text_delayed
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      dec diagnostic_text_row
+      bpl.same @diagnostic_collision_draw_loop
    }
 
    // Clear current and delayed graphics; the final GRP0 write latches cleared P1.
@@ -766,16 +766,16 @@ bank1 void diagnostic_paddle_overscan(void) {
    // text renderer's integrated paddle probes. Each prepared text row already
    // advances six pairs, so only the remaining fixed span is accounted here.
    asm {
-       lda.z diagnostic_paddles_elapsed
-       clc
+      lda.z diagnostic_paddles_elapsed
+      clc
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) { asm adc #27; }
    else { asm adc #36; }
    asm {
-       bcc @midpoint_ok
-       lda #$ff
-       @midpoint_ok:
-       tay
+      bcc @midpoint_ok
+      lda #$ff
+      @midpoint_ok:
+      tay
    }
 
    // Sample all four RC comparators in one early, aligned scanline.  The old
@@ -787,15 +787,15 @@ bank1 void diagnostic_paddle_overscan(void) {
    // phase; the scheduler deadline absorbs it without changing frame length.
    WSYNC := $A;
    asm {
-       lda.z INPT0
-       sta.z diagnostic_paddles_score_latch0
-       lda.z INPT1
-       sta.z diagnostic_paddles_score_latch1
-       lda.z INPT2
-       sta.z diagnostic_paddles_score_latch2
-       lda.z INPT3
-       sta.z diagnostic_paddles_score_latch3
-       sty.z diagnostic_paddles_score_latch_time
+      lda.z INPT0
+      sta.z diagnostic_paddles_score_latch0
+      lda.z INPT1
+      sta.z diagnostic_paddles_score_latch1
+      lda.z INPT2
+      sta.z diagnostic_paddles_score_latch2
+      lda.z INPT3
+      sta.z diagnostic_paddles_score_latch3
+      sty.z diagnostic_paddles_score_latch_time
    }
    diagnostic_paddles_score_commit_latched0();
    diagnostic_paddles_score_commit_latched1();
@@ -803,16 +803,16 @@ bank1 void diagnostic_paddle_overscan(void) {
    diagnostic_paddles_score_commit_latched3();
 
    asm {
-       clc
-       lda.z diagnostic_paddles_elapsed
+      clc
+      lda.z diagnostic_paddles_elapsed
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) { asm adc #54; }
    else { asm adc #72; }
    asm {
-       bcc @elapsed_ok
-       lda #$ff
-       @elapsed_ok:
-       sta.z diagnostic_paddles_elapsed
+      bcc @elapsed_ok
+      lda #$ff
+      @elapsed_ok:
+      sta.z diagnostic_paddles_elapsed
    }
 
    diagnostic_paddles_overscan();
@@ -910,8 +910,8 @@ inline void diagnostic_blank_row(uint8_t offset) {
 }
 
 inline void diagnostic_format_number_row(uint8_t offset,
-                                               uint8_t label0, uint8_t value0,
-                                               uint8_t label1, uint8_t value1) {
+   uint8_t label0, uint8_t value0,
+   uint8_t label1, uint8_t value1) {
    diagnostic_rows[offset+0] := label0;
    diagnostic_rows[offset+1] := diagnostic_number_hi[value0];
    diagnostic_rows[offset+2] := diagnostic_number_lo[value0];
@@ -1181,93 +1181,93 @@ bank0 void diagnostic_crc24_feed(void) {
 bank0 void diagnostic_compute_cpu_fingerprint(void) {
    // CRC-24/OPENPGP init 0xB704CE, polynomial 0x864CFB.
    asm {
-       lda #$ce
-       sta diagnostic_cpu_fingerprint
-       lda #$04
-       sta diagnostic_cpu_fingerprint+1
-       lda #$b7
-       sta diagnostic_cpu_fingerprint+2
+      lda #$ce
+      sta diagnostic_cpu_fingerprint
+      lda #$04
+      sta diagnostic_cpu_fingerprint+1
+      lda #$b7
+      sta diagnostic_cpu_fingerprint+2
 
-       cld
-       sec
-       lda #$e5
-       ARR #$b8
-       ; Unstable unofficial ARR; emits bytes $6B,$B8.
-       sta diagnostic_probe_accumulator
-       php
-       pla
-       and #$c3
-       sta diagnostic_probe_flags
-       lda diagnostic_probe_accumulator
-       sta diagnostic_crc_input
+      cld
+      sec
+      lda #$e5
+      ARR #$b8
+      ; Unstable unofficial ARR; emits bytes $6B,$B8.
+      sta diagnostic_probe_accumulator
+      php
+      pla
+      and #$c3
+      sta diagnostic_probe_flags
+      lda diagnostic_probe_accumulator
+      sta diagnostic_crc_input
    }
    diagnostic_crc24_feed();
    asm {
-       lda diagnostic_probe_flags
-       sta diagnostic_crc_input
-   }
-   diagnostic_crc24_feed();
-
-   asm {
-       cld
-       sec
-       lda #$36
-       ARR #$6b
-       ; Unstable unofficial ARR; emits bytes $6B,$6B.
-       sta diagnostic_probe_accumulator
-       php
-       pla
-       and #$c3
-       sta diagnostic_probe_flags
-       lda diagnostic_probe_accumulator
-       sta diagnostic_crc_input
-   }
-   diagnostic_crc24_feed();
-   asm {
-       lda diagnostic_probe_flags
-       sta diagnostic_crc_input
+      lda diagnostic_probe_flags
+      sta diagnostic_crc_input
    }
    diagnostic_crc24_feed();
 
    asm {
-       sed
-       clc
-       lda #$f6
-       ARR #$6b
-       ; Unstable unofficial ARR; emits bytes $6B,$6B.
-       sta diagnostic_probe_accumulator
-       php
-       pla
-       and #$c3
-       sta diagnostic_probe_flags
-       lda diagnostic_probe_accumulator
-       sta diagnostic_crc_input
+      cld
+      sec
+      lda #$36
+      ARR #$6b
+      ; Unstable unofficial ARR; emits bytes $6B,$6B.
+      sta diagnostic_probe_accumulator
+      php
+      pla
+      and #$c3
+      sta diagnostic_probe_flags
+      lda diagnostic_probe_accumulator
+      sta diagnostic_crc_input
    }
    diagnostic_crc24_feed();
    asm {
-       lda diagnostic_probe_flags
-       sta diagnostic_crc_input
+      lda diagnostic_probe_flags
+      sta diagnostic_crc_input
    }
    diagnostic_crc24_feed();
 
    asm {
-       cld
-       clc
-       lda #$06
-       ARR #$6b
-       ; Unstable unofficial ARR; emits bytes $6B,$6B.
-       sta diagnostic_probe_accumulator
-       php
-       pla
-       and #$c3
-       sta diagnostic_probe_flags
-       lda diagnostic_probe_accumulator
-       sta diagnostic_crc_input
+      sed
+      clc
+      lda #$f6
+      ARR #$6b
+      ; Unstable unofficial ARR; emits bytes $6B,$6B.
+      sta diagnostic_probe_accumulator
+      php
+      pla
+      and #$c3
+      sta diagnostic_probe_flags
+      lda diagnostic_probe_accumulator
+      sta diagnostic_crc_input
    }
    diagnostic_crc24_feed();
    asm {
-       lda diagnostic_probe_flags
-       sta diagnostic_crc_input
+      lda diagnostic_probe_flags
+      sta diagnostic_crc_input
+   }
+   diagnostic_crc24_feed();
+
+   asm {
+      cld
+      clc
+      lda #$06
+      ARR #$6b
+      ; Unstable unofficial ARR; emits bytes $6B,$6B.
+      sta diagnostic_probe_accumulator
+      php
+      pla
+      and #$c3
+      sta diagnostic_probe_flags
+      lda diagnostic_probe_accumulator
+      sta diagnostic_crc_input
+   }
+   diagnostic_crc24_feed();
+   asm {
+      lda diagnostic_probe_flags
+      sta diagnostic_crc_input
    }
    diagnostic_crc24_feed();
    asm cld;
@@ -1360,49 +1360,49 @@ bank0 void diagnostic_draw_tia_panel(void) {
    // preserve the proven wrapped absolute,Y fine-motion lookup and keep RESP
    // timing independent of the later collision phase.
    asm {
-       ldx #0
-       @diagnostic_collision_position_loop:
-       sta WSYNC
-       bit.z CXM0P
-       lda #80
-       sec
-       @diagnostic_collision_divide:
-       sbc #15
-       bcs.same @diagnostic_collision_divide
-       sta RESP0,x
-       sta WSYNC
-       tay
-       lda diagnostic_reposition_table + 16 - 256,y
-       sta HMP0,x
-       inx
-       cpx #5
-       bne.cross @diagnostic_collision_position_loop
+      ldx #0
+      @diagnostic_collision_position_loop:
+      sta WSYNC
+      bit.z CXM0P
+      lda #80
+      sec
+      @diagnostic_collision_divide:
+      sbc #15
+      bcs.same @diagnostic_collision_divide
+      sta RESP0,x
+      sta WSYNC
+      tay
+      lda diagnostic_reposition_table + 16 - 256,y
+      sta HMP0,x
+      inx
+      cpx #5
+      bne.cross @diagnostic_collision_position_loop
 
-       sta WSYNC
-       sta HMOVE
-       ; Select A..O from the high nibble of the 8-bit phase counter.  Normal
-       ; operation therefore holds each pair for sixteen frames; phase 15 is a
-       ; blank lane between sweeps.
-       lda diagnostic_tia_phase
-       lsr
-       lsr
-       lsr
-       lsr
-       tax
-       lda diagnostic_collision_grp0,x
-       sta GRP0
-       lda diagnostic_collision_grp1,x
-       sta GRP1
-       lda diagnostic_collision_enam0,x
-       sta ENAM0
-       lda diagnostic_collision_enam1,x
-       sta ENAM1
-       lda diagnostic_collision_enabl,x
-       sta ENABL
-       lda diagnostic_collision_pf,x
-       sta PF0
-       sta PF1
-       sta PF2
+      sta WSYNC
+      sta HMOVE
+      ; Select A..O from the high nibble of the 8-bit phase counter.  Normal
+      ; operation therefore holds each pair for sixteen frames; phase 15 is a
+      ; blank lane between sweeps.
+      lda diagnostic_tia_phase
+      lsr
+      lsr
+      lsr
+      lsr
+      tax
+      lda diagnostic_collision_grp0,x
+      sta GRP0
+      lda diagnostic_collision_grp1,x
+      sta GRP1
+      lda diagnostic_collision_enam0,x
+      sta ENAM0
+      lda diagnostic_collision_enam1,x
+      sta ENAM1
+      lda diagnostic_collision_enabl,x
+      sta ENABL
+      lda diagnostic_collision_pf,x
+      sta PF0
+      sta PF1
+      sta PF2
    }
 
    // Four identical scanlines make the currently exercised pair visible and
@@ -1413,122 +1413,122 @@ bank0 void diagnostic_draw_tia_panel(void) {
    // These are scratch captures only; the displayed masks below are the most
    // recent pass/fail result for each independently exercised pair.
    asm {
-       lda CXM0P
-       and #$c0
-       sta diagnostic_tia_current_top
-       lda CXM1P
-       and #$c0
-       lsr
-       lsr
-       ora diagnostic_tia_current_top
-       sta diagnostic_tia_current_top
-       lda CXP0FB
-       and #$c0
-       lsr
-       lsr
-       lsr
-       lsr
-       ora diagnostic_tia_current_top
-       sta diagnostic_tia_current_top
-       lda CXP1FB
-       and #$c0
-       lsr
-       lsr
-       lsr
-       lsr
-       lsr
-       lsr
-       ora diagnostic_tia_current_top
-       sta diagnostic_tia_current_top
+      lda CXM0P
+      and #$c0
+      sta diagnostic_tia_current_top
+      lda CXM1P
+      and #$c0
+      lsr
+      lsr
+      ora diagnostic_tia_current_top
+      sta diagnostic_tia_current_top
+      lda CXP0FB
+      and #$c0
+      lsr
+      lsr
+      lsr
+      lsr
+      ora diagnostic_tia_current_top
+      sta diagnostic_tia_current_top
+      lda CXP1FB
+      and #$c0
+      lsr
+      lsr
+      lsr
+      lsr
+      lsr
+      lsr
+      ora diagnostic_tia_current_top
+      sta diagnostic_tia_current_top
 
-       lda CXM0FB
-       and #$c0
-       sta diagnostic_tia_current_bottom
-       lda CXM1FB
-       and #$c0
-       lsr
-       lsr
-       ora diagnostic_tia_current_bottom
-       sta diagnostic_tia_current_bottom
-       lda CXBLPF
-       and #$80
-       lsr
-       lsr
-       lsr
-       lsr
-       ora diagnostic_tia_current_bottom
-       sta diagnostic_tia_current_bottom
-       lda CXPPMM
-       and #$c0
-       lsr
-       lsr
-       lsr
-       lsr
-       lsr
-       ora diagnostic_tia_current_bottom
-       sta diagnostic_tia_current_bottom
-       ; A phase passes only if the *entire* hardware bitmap is exactly the one
-       ; expected latch (or zero during phase 15).  Extract Z without branches so
-       ; faulty collision silicon cannot perturb visible timing.
-       lda diagnostic_tia_current_top
-       cmp diagnostic_collision_expected_top,x
-       php
-       pla
-       and #2
-       lsr
-       sta diagnostic_tia_pass
-       lda diagnostic_tia_current_bottom
-       cmp diagnostic_collision_expected_bottom,x
-       php
-       pla
-       and #2
-       lsr
-       and diagnostic_tia_pass
-       ; Convert 0/1 to 00/FF, then replace only this phase's result bit.  A later
-       ; intermittent failure therefore removes its underline and clears PASS.
-       cmp #1
-       lda #0
-       sbc #0
-       eor #$ff
-       sta diagnostic_tia_pass
+      lda CXM0FB
+      and #$c0
+      sta diagnostic_tia_current_bottom
+      lda CXM1FB
+      and #$c0
+      lsr
+      lsr
+      ora diagnostic_tia_current_bottom
+      sta diagnostic_tia_current_bottom
+      lda CXBLPF
+      and #$80
+      lsr
+      lsr
+      lsr
+      lsr
+      ora diagnostic_tia_current_bottom
+      sta diagnostic_tia_current_bottom
+      lda CXPPMM
+      and #$c0
+      lsr
+      lsr
+      lsr
+      lsr
+      lsr
+      ora diagnostic_tia_current_bottom
+      sta diagnostic_tia_current_bottom
+      ; A phase passes only if the *entire* hardware bitmap is exactly the one
+      ; expected latch (or zero during phase 15).  Extract Z without branches so
+      ; faulty collision silicon cannot perturb visible timing.
+      lda diagnostic_tia_current_top
+      cmp diagnostic_collision_expected_top,x
+      php
+      pla
+      and #2
+      lsr
+      sta diagnostic_tia_pass
+      lda diagnostic_tia_current_bottom
+      cmp diagnostic_collision_expected_bottom,x
+      php
+      pla
+      and #2
+      lsr
+      and diagnostic_tia_pass
+      ; Convert 0/1 to 00/FF, then replace only this phase's result bit.  A later
+      ; intermittent failure therefore removes its underline and clears PASS.
+      cmp #1
+      lda #0
+      sbc #0
+      eor #$ff
+      sta diagnostic_tia_pass
 
-       lda diagnostic_collision_expected_top,x
-       eor #$ff
-       and diagnostic_tia_top_mask
-       sta diagnostic_tia_top_mask
-       lda diagnostic_collision_expected_top,x
-       and diagnostic_tia_pass
-       ora diagnostic_tia_top_mask
-       sta diagnostic_tia_top_mask
+      lda diagnostic_collision_expected_top,x
+      eor #$ff
+      and diagnostic_tia_top_mask
+      sta diagnostic_tia_top_mask
+      lda diagnostic_collision_expected_top,x
+      and diagnostic_tia_pass
+      ora diagnostic_tia_top_mask
+      sta diagnostic_tia_top_mask
 
-       lda diagnostic_collision_expected_bottom,x
-       eor #$ff
-       and diagnostic_tia_bottom_mask
-       and #$fe
-       sta diagnostic_tia_bottom_mask
-       lda diagnostic_collision_expected_bottom,x
-       and diagnostic_tia_pass
-       ora diagnostic_tia_bottom_mask
-       sta diagnostic_tia_bottom_mask
-       ; The sixteenth icon is truly "all collision tests pass": all A..H bits
-       ; and all I..O bits must currently be good.  Again use Z extraction rather
-       ; than data-dependent branches, then place the result in bottom bit zero.
-       lda diagnostic_tia_top_mask
-       cmp #$ff
-       php
-       pla
-       and #2
-       lsr
-       sta diagnostic_tia_pass
-       lda diagnostic_tia_bottom_mask
-       cmp #$fe
-       php
-       pla
-       and #2
-       lsr
-       and diagnostic_tia_pass
-       ora diagnostic_tia_bottom_mask
-       sta diagnostic_tia_bottom_mask
+      lda diagnostic_collision_expected_bottom,x
+      eor #$ff
+      and diagnostic_tia_bottom_mask
+      and #$fe
+      sta diagnostic_tia_bottom_mask
+      lda diagnostic_collision_expected_bottom,x
+      and diagnostic_tia_pass
+      ora diagnostic_tia_bottom_mask
+      sta diagnostic_tia_bottom_mask
+      ; The sixteenth icon is truly "all collision tests pass": all A..H bits
+      ; and all I..O bits must currently be good.  Again use Z extraction rather
+      ; than data-dependent branches, then place the result in bottom bit zero.
+      lda diagnostic_tia_top_mask
+      cmp #$ff
+      php
+      pla
+      and #2
+      lsr
+      sta diagnostic_tia_pass
+      lda diagnostic_tia_bottom_mask
+      cmp #$fe
+      php
+      pla
+      and #2
+      lsr
+      and diagnostic_tia_pass
+      ora diagnostic_tia_bottom_mask
+      sta diagnostic_tia_bottom_mask
    }
 
    GRP0 := 0; GRP1 := 0;
@@ -1544,20 +1544,20 @@ bank0 void diagnostic_draw_tia_panel(void) {
    // on that idle phase so screenshots are deterministic after all A..O tests.
 #ifdef DIAGNOSTIC_TEST_TIA_FREEZE
    asm {
-       lda diagnostic_tia_phase
-       cmp #$f0
-       beq.flex @diagnostic_collision_phase_done
-       clc
-       adc #16
-       sta diagnostic_tia_phase
-       @diagnostic_collision_phase_done:
+      lda diagnostic_tia_phase
+      cmp #$f0
+      beq.flex @diagnostic_collision_phase_done
+      clc
+      adc #16
+      sta diagnostic_tia_phase
+      @diagnostic_collision_phase_done:
    }
 #else
    asm {
-       lda diagnostic_tia_phase
-       clc
-       adc #1
-       sta diagnostic_tia_phase
+      lda diagnostic_tia_phase
+      clc
+      adc #1
+      sta diagnostic_tia_phase
    }
 #endif
    WSYNC := $A;
@@ -1679,61 +1679,61 @@ inline void diagnostic_blank_tia_span(void) {
 // production polling contract while keeping the timing-critical boundary local.
 bank2 void diagnostic_joystick_finish_deadline(void) {
    asm {
-       @wait:
-       lda TIMINT
-       bmi @timint_overrun
-       ldx INTIM
-       bmi @done
-       bne @wait
-       @done:
-       rts
-       @timint_overrun:
-       asl
+      @wait:
+      lda TIMINT
+      bmi @timint_overrun
+      ldx INTIM
+      bmi @done
+      bne @wait
+      @done:
+      rts
+      @timint_overrun:
+      asl
    }
 }
 
 bank1 void diagnostic_paddle_finish_deadline(void) {
    asm {
-       @wait:
-       lda TIMINT
-       bmi @timint_overrun
-       ldx INTIM
-       bmi @done
-       bne @wait
-       @done:
-       rts
-       @timint_overrun:
-       asl
+      @wait:
+      lda TIMINT
+      bmi @timint_overrun
+      ldx INTIM
+      bmi @done
+      bne @wait
+      @done:
+      rts
+      @timint_overrun:
+      asl
    }
 }
 
 bank3 void diagnostic_keypad_finish_deadline(void) {
    asm {
-       @wait:
-       lda TIMINT
-       bmi @timint_overrun
-       ldx INTIM
-       bmi @done
-       bne @wait
-       @done:
-       rts
-       @timint_overrun:
-       asl
+      @wait:
+      lda TIMINT
+      bmi @timint_overrun
+      ldx INTIM
+      bmi @done
+      bne @wait
+      @done:
+      rts
+      @timint_overrun:
+      asl
    }
 }
 
 bank4 void diagnostic_driving_finish_deadline(void) {
    asm {
-       @wait:
-       lda TIMINT
-       bmi @timint_overrun
-       ldx INTIM
-       bmi @done
-       bne @wait
-       @done:
-       rts
-       @timint_overrun:
-       asl
+      @wait:
+      lda TIMINT
+      bmi @timint_overrun
+      ldx INTIM
+      bmi @done
+      bne @wait
+      @done:
+      rts
+      @timint_overrun:
+      asl
    }
 }
 
@@ -1762,8 +1762,8 @@ bank2 void diagnostic_joystick_frame(void) {
 
    diagnostic_joystick_finish_deadline();
    asm {
-       sta WSYNC
-       sta VBLANK
+      sta WSYNC
+      sta VBLANK
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) { WSYNC := $A; WSYNC := $A; }
    else { WSYNC := $A; WSYNC := $A; WSYNC := $A; }
@@ -1810,8 +1810,8 @@ bank2 void diagnostic_joystick_frame(void) {
 
    diagnostic_joystick_finish_deadline();
    asm {
-       sta WSYNC
-       sta WSYNC
+      sta WSYNC
+      sta WSYNC
    }
 }
 
@@ -1843,8 +1843,8 @@ bank1 void diagnostic_paddle_frame(void) {
 
    diagnostic_paddle_finish_deadline();
    asm {
-       sta WSYNC
-       sta VBLANK
+      sta WSYNC
+      sta VBLANK
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) { WSYNC := $A; WSYNC := $A; }
    else { WSYNC := $A; WSYNC := $A; WSYNC := $A; }
@@ -1950,8 +1950,8 @@ bank3 void diagnostic_keypad_frame(void) {
 
    diagnostic_keypad_finish_deadline();
    asm {
-       sta WSYNC
-       sta VBLANK
+      sta WSYNC
+      sta VBLANK
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) { WSYNC := $A; WSYNC := $A; }
    else { WSYNC := $A; WSYNC := $A; WSYNC := $A; }
@@ -2000,8 +2000,8 @@ bank3 void diagnostic_keypad_frame(void) {
 
    diagnostic_keypad_finish_deadline();
    asm {
-       sta WSYNC
-       sta WSYNC
+      sta WSYNC
+      sta WSYNC
    }
 }
 
@@ -2027,8 +2027,8 @@ bank4 void diagnostic_driving_frame(void) {
 
    diagnostic_driving_finish_deadline();
    asm {
-       sta WSYNC
-       sta VBLANK
+      sta WSYNC
+      sta VBLANK
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) { WSYNC := $A; WSYNC := $A; }
    else { WSYNC := $A; WSYNC := $A; WSYNC := $A; }
@@ -2056,8 +2056,8 @@ bank4 void diagnostic_driving_frame(void) {
 
    diagnostic_driving_finish_deadline();
    asm {
-       sta WSYNC
-       sta WSYNC
+      sta WSYNC
+      sta WSYNC
    }
 }
 

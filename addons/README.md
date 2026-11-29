@@ -5,7 +5,27 @@
    \_/  \___||___/ \___|
 ```
 
-# VCSC Vim syntax files
+# VCSC editor tools
+
+All files in `addons/` are covered under **CC0-1.0**. See
+[`LICENSE.txt`](LICENSE.txt) for the license text.
+
+## C26 indentation
+
+Example and library C26 sources use three spaces per nesting level, including
+assembly blocks. Check or fix indentation with:
+
+```sh
+perl addons/format_c26.pl path/to/source.c26
+perl addons/format_c26.pl --write path/to/source.c26
+```
+
+The formatter changes only leading whitespace. It recognizes C26 scopes,
+continuations, conditional branches, comments, literals, and assembly blocks;
+assembler expression braces do not introduce C26 nesting. The test suite checks
+all example and library C26 files for consistent, repeatable indentation.
+
+## Vim syntax files
 
 `c26.vim` and `s26.vim` provide Vim/Neovim syntax highlighting for VCSC source
 and assembler files.

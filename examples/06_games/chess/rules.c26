@@ -5,811 +5,811 @@
 
 // Geometry of special moves, before the ordinary path/king-safety scan.
 inline void ui_rules_special(void) {
-    asm {
-        lda #0
-        sta.z ui_colors + 5
-        lda.z ui_pixels + 0
-        and #7
-        cmp #1
-        bne @castle
-        lda.z ui_pixels + 1
-        bne @special_done
-        lda.z ui_selected
-        eor.z ui_cursor
-        and #7
-        beq @special_done
-        lda #255
-        sta.z ui_colors + 5
-        lda.z ui_ep
-        cmp #64
-        bcs @special_done
-        eor.z ui_selected
-        and #56
-        bne @special_done
-        sec
-        lda.z ui_ep
-        sbc.z ui_selected
-        cmp #1
-        beq.same @ep_adjacent
-        cmp #255
-        bne @special_done
-        @ep_adjacent:
-        ldx #8
-        lda.z ui_pixels + 0
-        and #8
-        beq.same @ep_dir
-        ldx #248
-        @ep_dir:
-        txa
-        clc
-        adc.z ui_ep
-        cmp.z ui_cursor
-        bne @special_done
-        lda.z ui_ep
-        sta.z ui_pixels + 2
-    }ui_rules_fetch();asm {
-        lda.z ui_pixels + 0
-        eor #8
-        cmp.z ui_pixels + 3
-        bne @special_done
-        lda #1
-        sta.z ui_colors + 5
-        jmp @special_done
-        @castle:
-        cmp #6
-        bne @special_done
-        sec
-        lda.z ui_cursor
-        sbc.z ui_selected
-        cmp #2
-        beq.same @castle_begin
-        cmp #254
-        bne @special_done
-        @castle_begin:
-        lda #255
-        sta.z ui_colors + 5
-        ldx #4
-        lda #1
-        ldy.z ui_pixels + 0
-        cpy #8
-        bcc.same @castle_home
-        ldx #60
-        lda #4
-        @castle_home:
-        stx.z ui_pixels + 7
-        sta.z ui_colors + 0
-        cpx.z ui_selected
-        bne @special_done
-        txa
-        and #56
-        sta.z ui_pixels + 2
-        lda #1
-        sta.z ui_pixels + 6
-        lda.z ui_cursor
-        cmp.z ui_selected
-        bcc.same @castle_rook
-        asl.z ui_colors + 0
-        lda.z ui_pixels + 2
-        ora #7
-        sta.z ui_pixels + 2
-        lda #255
-        sta.z ui_pixels + 6
-        @castle_rook:
-        lda.z ui_joy
-        and.z ui_colors + 0
-        beq @special_done
-    }
-    ui_rules_fetch();asm {
-        lda.z ui_pixels + 0
-        and #8
-        ora #2
-        cmp.z ui_pixels + 3
-        bne @special_done
-        @castle_path:
-        clc
-        lda.z ui_pixels + 2
-        adc.z ui_pixels + 6
-        sta.z ui_pixels + 2
-        cmp.z ui_selected
-        beq.same @castle_ok
-    }
-    ui_rules_fetch();asm {
-        lda.z ui_pixels + 3
-        bne @special_done
-        jmp @castle_path
-        @castle_ok:
-        lda #2
-        sta.z ui_colors + 5
-        @special_done:
-    }
+   asm {
+      lda #0
+      sta.z ui_colors + 5
+      lda.z ui_pixels + 0
+      and #7
+      cmp #1
+      bne @castle
+      lda.z ui_pixels + 1
+      bne @special_done
+      lda.z ui_selected
+      eor.z ui_cursor
+      and #7
+      beq @special_done
+      lda #255
+      sta.z ui_colors + 5
+      lda.z ui_ep
+      cmp #64
+      bcs @special_done
+      eor.z ui_selected
+      and #56
+      bne @special_done
+      sec
+      lda.z ui_ep
+      sbc.z ui_selected
+      cmp #1
+      beq.same @ep_adjacent
+      cmp #255
+      bne @special_done
+      @ep_adjacent:
+      ldx #8
+      lda.z ui_pixels + 0
+      and #8
+      beq.same @ep_dir
+      ldx #248
+      @ep_dir:
+      txa
+      clc
+      adc.z ui_ep
+      cmp.z ui_cursor
+      bne @special_done
+      lda.z ui_ep
+      sta.z ui_pixels + 2
+   }ui_rules_fetch();asm {
+      lda.z ui_pixels + 0
+      eor #8
+      cmp.z ui_pixels + 3
+      bne @special_done
+      lda #1
+      sta.z ui_colors + 5
+      jmp @special_done
+      @castle:
+      cmp #6
+      bne @special_done
+      sec
+      lda.z ui_cursor
+      sbc.z ui_selected
+      cmp #2
+      beq.same @castle_begin
+      cmp #254
+      bne @special_done
+      @castle_begin:
+      lda #255
+      sta.z ui_colors + 5
+      ldx #4
+      lda #1
+      ldy.z ui_pixels + 0
+      cpy #8
+      bcc.same @castle_home
+      ldx #60
+      lda #4
+      @castle_home:
+      stx.z ui_pixels + 7
+      sta.z ui_colors + 0
+      cpx.z ui_selected
+      bne @special_done
+      txa
+      and #56
+      sta.z ui_pixels + 2
+      lda #1
+      sta.z ui_pixels + 6
+      lda.z ui_cursor
+      cmp.z ui_selected
+      bcc.same @castle_rook
+      asl.z ui_colors + 0
+      lda.z ui_pixels + 2
+      ora #7
+      sta.z ui_pixels + 2
+      lda #255
+      sta.z ui_pixels + 6
+      @castle_rook:
+      lda.z ui_joy
+      and.z ui_colors + 0
+      beq @special_done
+   }
+   ui_rules_fetch();asm {
+      lda.z ui_pixels + 0
+      and #8
+      ora #2
+      cmp.z ui_pixels + 3
+      bne @special_done
+      @castle_path:
+      clc
+      lda.z ui_pixels + 2
+      adc.z ui_pixels + 6
+      sta.z ui_pixels + 2
+      cmp.z ui_selected
+      beq.same @castle_ok
+   }
+   ui_rules_fetch();asm {
+      lda.z ui_pixels + 3
+      bne @special_done
+      jmp @castle_path
+      @castle_ok:
+      lda #2
+      sta.z ui_colors + 5
+      @special_done:
+   }
 }
 
 // Commit history and the additional physical square changes only after legal
 // validation. Source/destination remain the controller's normal move path.
 bank3 const uint8_t ui_rule_rights_mask[8] := {254,255,255,255,252,255,255,253};
 inline void ui_rules_commit(void) {
-    ui_square := ui_selected;ui_read();ui_pixels[0] := ui_piece;
-    // The same home-rank rights mask applies to source and destination.
-    asm {
-        ldx.z ui_selected
-        ldy #1
-        @rights_square:
-        txa
-        cmp #8
-        bcc.same @black_rights
-        cmp #56
-        bcc.same @rights_next
-        and #7
-        tax
-        lda ui_rule_rights_mask,x
-        asl a
-        asl a
-        ora #3
-        bne.same @rights_mask
-        @black_rights:
-        lda ui_rule_rights_mask,x
-        @rights_mask:
-        and.z ui_joy
-        sta.z ui_joy
-        @rights_next:
-        ldx.z ui_cursor
-        dey
-        bpl.same @rights_square
-    }
-    ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
-    if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
-        ui_ep := ui_selected & 56;if (ui_cursor > ui_selected) { ui_ep += 7; }
-        ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 64;
-        ui_square := ui_selected;ui_square += ui_cursor;ui_square >>= 1;ui_piece := (ui_pixels[0] & 8) | 2;ui_write();
-    }
-    if ((ui_pixels[0] & 7) == 1) {
-        ui_square := ui_cursor;ui_read();
-        if (!ui_piece && (ui_selected & 7) != (ui_cursor & 7)) {
-            ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 128;
-        }
-    }
-    if (ui_ep < 64) { ui_ep := 255; }
-    ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
-    if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) { ui_ep := ui_cursor; }
+   ui_square := ui_selected;ui_read();ui_pixels[0] := ui_piece;
+   // The same home-rank rights mask applies to source and destination.
+   asm {
+      ldx.z ui_selected
+      ldy #1
+      @rights_square:
+      txa
+      cmp #8
+      bcc.same @black_rights
+      cmp #56
+      bcc.same @rights_next
+      and #7
+      tax
+      lda ui_rule_rights_mask,x
+      asl a
+      asl a
+      ora #3
+      bne.same @rights_mask
+      @black_rights:
+      lda ui_rule_rights_mask,x
+      @rights_mask:
+      and.z ui_joy
+      sta.z ui_joy
+      @rights_next:
+      ldx.z ui_cursor
+      dey
+      bpl.same @rights_square
+   }
+   ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
+   if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
+      ui_ep := ui_selected & 56;if (ui_cursor > ui_selected) { ui_ep += 7; }
+      ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 64;
+      ui_square := ui_selected;ui_square += ui_cursor;ui_square >>= 1;ui_piece := (ui_pixels[0] & 8) | 2;ui_write();
+   }
+   if ((ui_pixels[0] & 7) == 1) {
+      ui_square := ui_cursor;ui_read();
+      if (!ui_piece && (ui_selected & 7) != (ui_cursor & 7)) {
+         ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 128;
+      }
+   }
+   if (ui_ep < 64) { ui_ep := 255; }
+   ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
+   if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) { ui_ep := ui_cursor; }
 }
 
 // Normal hover reads the complete turn-entry cache. Manual analysis fixtures
 // retain the sliced king-safety validator below, without selecting a piece.
 bank6 void ui_rules_hover(void) {
-    asm {
-        bit.z ui_game
-        bmi @hover_slow
-        lda.z ui_reset
-        and #2
-        bne @hover_slow
-    }
-    ui_rules_cached_hover();return;
-    asm @hover_slow:;
-    if (ui_hover == 255) {
-        asm {
-            lda.z ui_cursor
-            lsr a
-            tax
-            lda board,x
-            bcc @hover_low
-            lsr a
-            lsr a
-            lsr a
-            lsr a
-            @hover_low:
-            tax
-            and #7
-            beq @hover_reject
-            txa
-            ldx.z flipped
-            beq @hover_owner
-            eor #8
-            @hover_owner:
-            and #8
-            bne @hover_owned
-            @hover_reject:
-            lda #70
-            sta.z ui_valid
-            rts
-            @hover_owned:
-        }
-        ui_hover := 0;
-    }
-    asm {
-        @hover_next:
-        lda INTIM
-        bmi @hover_done
-        cmp #28
-        bcc @hover_done
-        lda.z ui_cursor
-        sta.z ui_selected
-        lda.z ui_hover
-        sta.z ui_cursor
-    }
-    ui_rules_step();
-    asm {
-        lda.z ui_selected
-        sta.z ui_cursor
-        lda #255
-        sta.z ui_selected
-        lda.z ui_valid
-        cmp #64
-        bcc @hover_done
-        cmp #198
-        beq @hover_done
-        inc.z ui_hover
-        lda.z ui_hover
-        cmp #64
-        beq @hover_done
-        lda #0
-        sta.z ui_valid
-        jmp @hover_next
-        @hover_done:
-    }
+   asm {
+      bit.z ui_game
+      bmi @hover_slow
+      lda.z ui_reset
+      and #2
+      bne @hover_slow
+   }
+   ui_rules_cached_hover();return;
+   asm @hover_slow:;
+   if (ui_hover == 255) {
+      asm {
+         lda.z ui_cursor
+         lsr a
+         tax
+         lda board,x
+         bcc @hover_low
+         lsr a
+         lsr a
+         lsr a
+         lsr a
+         @hover_low:
+         tax
+         and #7
+         beq @hover_reject
+         txa
+         ldx.z flipped
+         beq @hover_owner
+         eor #8
+         @hover_owner:
+         and #8
+         bne @hover_owned
+         @hover_reject:
+         lda #70
+         sta.z ui_valid
+         rts
+         @hover_owned:
+      }
+      ui_hover := 0;
+   }
+   asm {
+      @hover_next:
+      lda INTIM
+      bmi @hover_done
+      cmp #28
+      bcc @hover_done
+      lda.z ui_cursor
+      sta.z ui_selected
+      lda.z ui_hover
+      sta.z ui_cursor
+   }
+   ui_rules_step();
+   asm {
+      lda.z ui_selected
+      sta.z ui_cursor
+      lda #255
+      sta.z ui_selected
+      lda.z ui_valid
+      cmp #64
+      bcc @hover_done
+      cmp #198
+      beq @hover_done
+      inc.z ui_hover
+      lda.z ui_hover
+      cmp #64
+      beq @hover_done
+      lda #0
+      sta.z ui_valid
+      jmp @hover_next
+      @hover_done:
+   }
 }
 bank2 void ui_rules_cached_hover(void) {
-    // Post-move origin redraws must drain before the computer can start;
-    // they do not need availability for the side no longer on move.
-    asm {
-        lda.z ui_game
-        eor.z flipped
-        and #27
-        bne @hover_reject
-        lda.z ui_game
-        and #36
-        cmp #32
-        beq @cache_ready
-        rts
-        ; Search is idle on a human turn; reuse its fixed-ROM byte reader.
-        @cache_ready:
-        lda #CHESS_SEARCH_LAST_PLY
-        sta.z ai_ply
-        lda.z ui_cursor
-        asl a
-        sta.z ui_square
-    }
-    ai_read_byte();asm {
-        sta.z ui_valid
-        rts
-        @hover_reject:
-        lda #70
-        sta.z ui_valid
-    }
+   // Post-move origin redraws must drain before the computer can start;
+   // they do not need availability for the side no longer on move.
+   asm {
+      lda.z ui_game
+      eor.z flipped
+      and #27
+      bne @hover_reject
+      lda.z ui_game
+      and #36
+      cmp #32
+      beq @cache_ready
+      rts
+      ; Search is idle on a human turn; reuse its fixed-ROM byte reader.
+      @cache_ready:
+      lda #CHESS_SEARCH_LAST_PLY
+      sta.z ai_ply
+      lda.z ui_cursor
+      asl a
+      sta.z ui_square
+   }
+   ai_read_byte();asm {
+      sta.z ui_valid
+      rts
+      @hover_reject:
+      lda #70
+      sta.z ui_valid
+   }
 }
 
 bank6 void ui_rules_fetch(void) {
-    asm {
-        lda.z ui_colors + 4
-        beq @raw
-        cmp #2
-        bne @virtual
-        @raw:
-        jmp ui_rules_physical
-        @virtual:
-        lda.z ui_colors + 5
-        cmp #1
-        bne @not_ep
-        lda.z ui_pixels + 2
-        cmp.z ui_ep
-        bne @not_ep
-        lda #0
-        sta.z ui_pixels + 3
-        rts
-        @not_ep:
-        lda.z ui_colors + 5
-        cmp #2
-        bne @ordinary
-    }
-            ui_pixels[8] := ui_selected;ui_pixels[8] += ui_cursor;ui_pixels[8] >>= 1;
-            asm {
-                lda.z ui_colors + 4
-                cmp #3
-                bne @castle_rook
-                lda.z ui_pixels + 2
-                cmp.z ui_pixels + 8
-                bne @castle_rook
-                lda.z ui_pixels + 0
-                sta.z ui_pixels + 3
-                rts
-                @castle_rook:
-            }
-            if (ui_colors[4] == 4) {
-                if (ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := (ui_pixels[0] & 8) | 2;return; }
-                if (ui_cursor > ui_selected) {
-                    if (ui_pixels[2] == (ui_selected | 7)) { ui_pixels[3] := 0;return; }
-                } else { if (ui_pixels[2] == (ui_selected & 56)) { ui_pixels[3] := 0;return; } }
-            }
-        asm {
-            @ordinary:
-            lda.z ui_pixels + 2
-            cmp.z ui_selected
-            bne.same @not_source
-            lda #0
-            sta.z ui_pixels + 3
-            rts
-            @not_source:
-            ldx.z ui_colors + 4
-            cpx #3
-            beq.same @physical
-            cmp.z ui_cursor
-            bne.same @physical
-            lda.z ui_pixels + 0
-            sta.z ui_pixels + 3
-            rts
-            @physical:
-            jmp ui_rules_physical
-        }
+   asm {
+      lda.z ui_colors + 4
+      beq @raw
+      cmp #2
+      bne @virtual
+      @raw:
+      jmp ui_rules_physical
+      @virtual:
+      lda.z ui_colors + 5
+      cmp #1
+      bne @not_ep
+      lda.z ui_pixels + 2
+      cmp.z ui_ep
+      bne @not_ep
+      lda #0
+      sta.z ui_pixels + 3
+      rts
+      @not_ep:
+      lda.z ui_colors + 5
+      cmp #2
+      bne @ordinary
+   }
+   ui_pixels[8] := ui_selected;ui_pixels[8] += ui_cursor;ui_pixels[8] >>= 1;
+   asm {
+      lda.z ui_colors + 4
+      cmp #3
+      bne @castle_rook
+      lda.z ui_pixels + 2
+      cmp.z ui_pixels + 8
+      bne @castle_rook
+      lda.z ui_pixels + 0
+      sta.z ui_pixels + 3
+      rts
+      @castle_rook:
+   }
+   if (ui_colors[4] == 4) {
+      if (ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := (ui_pixels[0] & 8) | 2;return; }
+      if (ui_cursor > ui_selected) {
+         if (ui_pixels[2] == (ui_selected | 7)) { ui_pixels[3] := 0;return; }
+      } else { if (ui_pixels[2] == (ui_selected & 56)) { ui_pixels[3] := 0;return; } }
+   }
+   asm {
+      @ordinary:
+      lda.z ui_pixels + 2
+      cmp.z ui_selected
+      bne.same @not_source
+      lda #0
+      sta.z ui_pixels + 3
+      rts
+      @not_source:
+      ldx.z ui_colors + 4
+      cpx #3
+      beq.same @physical
+      cmp.z ui_cursor
+      bne.same @physical
+      lda.z ui_pixels + 0
+      sta.z ui_pixels + 3
+      rts
+      @physical:
+      jmp ui_rules_physical
+   }
 }
 // A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
 // Pawn attack geometry deliberately differs from pawn movement geometry.
 bank6 void ui_rules_shape(void) {
-    asm {
-        lda.z ui_pixels + 9
-        cmp.z ui_pixels + 8
-        beq @no
-        and #7
-        sta.z ui_colors + 0
-        lda.z ui_pixels + 8
-        and #7
-        sec
-        sbc.z ui_colors + 0
-        sta.z ui_colors + 0
-        bpl.same @abs_x
-        eor #255
-        clc
-        adc #1
-        @abs_x:
-        sta.z ui_colors + 2
-        lda.z ui_pixels + 9
-        lsr a
-        lsr a
-        lsr a
-        sta.z ui_colors + 1
-        lda.z ui_pixels + 8
-        lsr a
-        lsr a
-        lsr a
-        sec
-        sbc.z ui_colors + 1
-        sta.z ui_colors + 1
-        bpl.same @abs_y
-        eor #255
-        clc
-        adc #1
-        @abs_y:
-        sta.z ui_colors + 3
-        lda #0
-        sta.z ui_pixels + 6
-        lda.z ui_pixels + 3
-        and #7
-        cmp #1
-        beq @pawn
-        cmp #3
-        beq @knight
-        cmp #6
-        beq @king
-        cmp #2
-        beq.same @rook
-        cmp #4
-        beq.same @bishop
-        ; Queen combines rook and bishop rays.
-        lda.z ui_colors + 2
-        beq.same @ray
-        lda.z ui_colors + 3
-        beq.same @ray
-        @bishop:
-        lda.z ui_colors + 2
-        cmp.z ui_colors + 3
-        bne @no
-        jmp @ray
-        @rook:
-        lda.z ui_colors + 2
-        beq.same @ray
-        lda.z ui_colors + 3
-        bne @no
-        @ray:
-        lda.z ui_colors + 0
-        beq.same @vertical
-        bmi.same @left
-        lda #1
-        bne.same @x_ready
-        @left:
-        lda #255
-        @x_ready:
-        sta.z ui_pixels + 6
-        @vertical:
-        lda.z ui_colors + 1
-        beq.same @ray_ready
-        bmi.same @up
-        lda #8
-        bne.same @y_ready
-        @up:
-        lda #248
-        @y_ready:
-        clc
-        adc.z ui_pixels + 6
-        sta.z ui_pixels + 6
-        @ray_ready:
-        clc
-        lda.z ui_pixels + 9
-        adc.z ui_pixels + 6
-        sta.z ui_pixels + 7
-        jmp @yes
-        @knight:
-        lda.z ui_colors + 2
-        cmp #1
-        bne.same @knight_two
-        lda.z ui_colors + 3
-        cmp #2
-        beq @yes
-        jmp @no
-        @knight_two:
-        cmp #2
-        bne @no
-        lda.z ui_colors + 3
-        cmp #1
-        beq @yes
-        jmp @no
-        @king:
-        lda.z ui_colors + 2
-        cmp #2
-        bcs @no
-        lda.z ui_colors + 3
-        cmp #2
-        bcs @no
-        jmp @yes
-        @pawn:
-        ; Black advances toward larger logical ranks, White toward smaller ones.
-        lda.z ui_pixels + 3
-        and #8
-        beq.same @black_pawn
-        lda #255
-        ldx #248
-        bne.same @pawn_direction
-        @black_pawn:
-        lda #1
-        ldx #8
-        @pawn_direction:
-        cmp.z ui_colors + 1
-        bne.same @pawn_double
-        lda.z ui_colors + 4
-        bne.same @pawn_attack
-        lda.z ui_colors + 2
-        bne.same @pawn_capture
-        lda.z ui_pixels + 1
-        and #7
-        beq @yes
-        jmp @no
-        @pawn_capture:
-        lda.z ui_pixels + 1
-        and #7
-        beq @no
-        @pawn_attack:
-        lda.z ui_colors + 2
-        cmp #1
-        beq @yes
-        jmp @no
-        @pawn_double:
-        lda.z ui_colors + 4
-        bne @no
-        lda.z ui_colors + 2
-        bne @no
-        lda.z ui_pixels + 1
-        and #7
-        bne @no
-        lda.z ui_colors + 3
-        cmp #2
-        bne @no
-        lda.z ui_pixels + 3
-        and #8
-        beq.same @double_black
-        lda.z ui_pixels + 9
-        and #56
-        cmp #48
-        bne @no
-        lda.z ui_colors + 1
-        cmp #254
-        bne @no
-        jmp @double_ready
-        @double_black:
-        lda.z ui_pixels + 9
-        and #56
-        cmp #8
-        bne @no
-        lda.z ui_colors + 1
-        cmp #2
-        bne @no
-        @double_ready:
-        stx.z ui_pixels + 6
-        jmp @ray_ready
-        @yes:
-        lda #1
-        rts
-        @no:
-        lda #0
-    }
+   asm {
+      lda.z ui_pixels + 9
+      cmp.z ui_pixels + 8
+      beq @no
+      and #7
+      sta.z ui_colors + 0
+      lda.z ui_pixels + 8
+      and #7
+      sec
+      sbc.z ui_colors + 0
+      sta.z ui_colors + 0
+      bpl.same @abs_x
+      eor #255
+      clc
+      adc #1
+      @abs_x:
+      sta.z ui_colors + 2
+      lda.z ui_pixels + 9
+      lsr a
+      lsr a
+      lsr a
+      sta.z ui_colors + 1
+      lda.z ui_pixels + 8
+      lsr a
+      lsr a
+      lsr a
+      sec
+      sbc.z ui_colors + 1
+      sta.z ui_colors + 1
+      bpl.same @abs_y
+      eor #255
+      clc
+      adc #1
+      @abs_y:
+      sta.z ui_colors + 3
+      lda #0
+      sta.z ui_pixels + 6
+      lda.z ui_pixels + 3
+      and #7
+      cmp #1
+      beq @pawn
+      cmp #3
+      beq @knight
+      cmp #6
+      beq @king
+      cmp #2
+      beq.same @rook
+      cmp #4
+      beq.same @bishop
+      ; Queen combines rook and bishop rays.
+      lda.z ui_colors + 2
+      beq.same @ray
+      lda.z ui_colors + 3
+      beq.same @ray
+      @bishop:
+      lda.z ui_colors + 2
+      cmp.z ui_colors + 3
+      bne @no
+      jmp @ray
+      @rook:
+      lda.z ui_colors + 2
+      beq.same @ray
+      lda.z ui_colors + 3
+      bne @no
+      @ray:
+      lda.z ui_colors + 0
+      beq.same @vertical
+      bmi.same @left
+      lda #1
+      bne.same @x_ready
+      @left:
+      lda #255
+      @x_ready:
+      sta.z ui_pixels + 6
+      @vertical:
+      lda.z ui_colors + 1
+      beq.same @ray_ready
+      bmi.same @up
+      lda #8
+      bne.same @y_ready
+      @up:
+      lda #248
+      @y_ready:
+      clc
+      adc.z ui_pixels + 6
+      sta.z ui_pixels + 6
+      @ray_ready:
+      clc
+      lda.z ui_pixels + 9
+      adc.z ui_pixels + 6
+      sta.z ui_pixels + 7
+      jmp @yes
+      @knight:
+      lda.z ui_colors + 2
+      cmp #1
+      bne.same @knight_two
+      lda.z ui_colors + 3
+      cmp #2
+      beq @yes
+      jmp @no
+      @knight_two:
+      cmp #2
+      bne @no
+      lda.z ui_colors + 3
+      cmp #1
+      beq @yes
+      jmp @no
+      @king:
+      lda.z ui_colors + 2
+      cmp #2
+      bcs @no
+      lda.z ui_colors + 3
+      cmp #2
+      bcs @no
+      jmp @yes
+      @pawn:
+      ; Black advances toward larger logical ranks, White toward smaller ones.
+      lda.z ui_pixels + 3
+      and #8
+      beq.same @black_pawn
+      lda #255
+      ldx #248
+      bne.same @pawn_direction
+      @black_pawn:
+      lda #1
+      ldx #8
+      @pawn_direction:
+      cmp.z ui_colors + 1
+      bne.same @pawn_double
+      lda.z ui_colors + 4
+      bne.same @pawn_attack
+      lda.z ui_colors + 2
+      bne.same @pawn_capture
+      lda.z ui_pixels + 1
+      and #7
+      beq @yes
+      jmp @no
+      @pawn_capture:
+      lda.z ui_pixels + 1
+      and #7
+      beq @no
+      @pawn_attack:
+      lda.z ui_colors + 2
+      cmp #1
+      beq @yes
+      jmp @no
+      @pawn_double:
+      lda.z ui_colors + 4
+      bne @no
+      lda.z ui_colors + 2
+      bne @no
+      lda.z ui_pixels + 1
+      and #7
+      bne @no
+      lda.z ui_colors + 3
+      cmp #2
+      bne @no
+      lda.z ui_pixels + 3
+      and #8
+      beq.same @double_black
+      lda.z ui_pixels + 9
+      and #56
+      cmp #48
+      bne @no
+      lda.z ui_colors + 1
+      cmp #254
+      bne @no
+      jmp @double_ready
+      @double_black:
+      lda.z ui_pixels + 9
+      and #56
+      cmp #8
+      bne @no
+      lda.z ui_colors + 1
+      cmp #2
+      bne @no
+      @double_ready:
+      stx.z ui_pixels + 6
+      jmp @ray_ready
+      @yes:
+      lda #1
+      rts
+      @no:
+      lda #0
+   }
 }
 
 bank6 void ui_rules_step(void) {
-    asm {
-        lda.z ui_valid
-        cmp #64
-        bcs @return
-        @work:
-        lda INTIM
-        bmi @return
-        cmp #24
-        bcc @return
-        ; Banked reads add bridge/map cycles to a rules unit (including special
-        ; move setup). Reserve that bounded unit plus the history-return margin.
-        bit.z ui_reset
-        bpl.same @budget_ready
-        ; CMP #24 left carry set: physical mobility gets a 32-tick floor;
-        ; banked search gets 34. Both reserve their bounded return work.
-        bvc.same @budget_compare
-        adc #1
-        @budget_compare:
-        cmp #34
-        bcc @return
-        @budget_ready:
-        lda.z ui_valid
-        beq @begin
-        cmp #1
-        beq @move_ray
-        cmp #2
-        beq @find_king
-        cmp #3
-        beq @attack_scan
-        jmp @attack_ray
-        @begin:
-        lda.z ui_selected
-        cmp #255
-        beq @reject
-        cmp.z ui_cursor
-        beq @reject
-        lda #0
-        sta.z ui_colors + 4
-        lda.z ui_selected
-        sta.z ui_pixels + 2
-    }
-    ui_rules_fetch();asm {
-        lda.z ui_pixels + 3
-        sta.z ui_pixels + 0
-        and #7
-        beq @reject
-        lda.z ui_game
-        and #128
-        bne.same @view_owner
-        lda.z ui_reset
-        and #2
-        bne.same @view_owner
-        lda.z ui_game
-        and #1
-        jmp @owner_turn
-        @view_owner:
-        lda.z flipped
-        @owner_turn:
-        tax
-        lda.z ui_pixels + 0
-        and #8
-        cpx #0
-        beq.same @white_owner
-        cmp #0
-        bne @reject
-        jmp @owner_ready
-        @white_owner:
-        cmp #8
-        bne @reject
-        @owner_ready:
-        lda.z ui_cursor
-        sta.z ui_pixels + 2
-    }ui_rules_fetch();
-    asm {
-        lda.z ui_pixels + 3
-        sta.z ui_pixels + 1
-        and #7
-        beq.same @dest_ready
-        cmp #6
-        beq @reject
-        lda.z ui_pixels + 3
-        eor.z ui_pixels + 0
-        and #8
-        beq @reject
-        @dest_ready:
-        lda.z ui_selected
-        sta.z ui_pixels + 9
-        lda.z ui_cursor
-        sta.z ui_pixels + 8
-    }
-    ui_rules_special();asm {
-        lda.z ui_colors + 5
-        cmp #255
-        beq @reject
-        lda #0
-        sta.z ui_pixels + 6
-        lda.z ui_colors + 5
-        bne.same @special_ready
-        lda.z ui_pixels + 0
-        sta.z ui_pixels + 3
-    }ui_rules_shape();asm {
-        cmp #0
-        beq @reject
-        @special_ready:
-        lda #1
-        sta.z ui_valid
-        jmp @work
-        @move_ray:
-        lda.z ui_pixels + 6
-        beq.same @king_begin
-        lda.z ui_pixels + 7
-        cmp.z ui_cursor
-        beq.same @king_begin
-        sta.z ui_pixels + 2
-    }ui_rules_fetch();asm {
-        lda.z ui_pixels + 3
-        and #7
-        bne @reject
-        clc
-        lda.z ui_pixels + 7
-        adc.z ui_pixels + 6
-        sta.z ui_pixels + 7
-        jmp @work
-        @king_begin:
-        lda #1
-        ldx.z ui_colors + 5
-        cpx #2
-        bne.same @virtual_ready
-        lda #2
-        @virtual_ready:
-        sta.z ui_colors + 4
-        lda #2
-        sta.z ui_valid
-        lda #0
-        sta.z ui_pixels + 4
-        lda.z ui_pixels + 0
-        and #8
-        beq.same @find_king
-        lda #63
-        sta.z ui_pixels + 4
-        @find_king:
-        lda.z ui_pixels + 4
-        bmi @missing_king
-        cmp #64
-        bcs @missing_king
-        sta.z ui_pixels + 2
-    }
-    ui_rules_fetch();asm {
-        lda.z ui_pixels + 0
-        and #8
-        ora #6
-        cmp.z ui_pixels + 3
-        beq.same @king_found
-        lda.z ui_pixels + 0
-        and #8
-        beq.same @find_forward
-        dec.z ui_pixels + 4
-        jmp @work
-        @find_forward:
-        inc.z ui_pixels + 4
-        jmp @work
-        @king_found:
-        lda.z ui_pixels + 4
-        sta.z ui_pixels + 5
-        lda #0
-        sta.z ui_pixels + 4
-        lda #3
-        sta.z ui_valid
-        jmp @work
-        @attack_scan:
-        lda.z ui_pixels + 4
-        cmp #16
-        bcs @legal
-        lda.z ui_pixels + 5
-        sta.z ui_pixels + 7
-        lda #4
-        sta.z ui_valid
-        @attack_ray:
-        ldx.z ui_pixels + 4
-        lda.z ui_pixels + 7
-        and #7
-        clc
-        adc ui_attack_file,x
-        cmp #8
-        bcs @next_attacker
-        lda.z ui_pixels + 7
-        clc
-        adc ui_attack_step,x
-        cmp #64
-        bcs @next_attacker
-        sta.z ui_pixels + 7
-        sta.z ui_pixels + 2
-    }ui_rules_fetch();
-    asm {
-        lda.z ui_pixels + 3
-        and #7
-        bne @occupied
-        lda.z ui_pixels + 4
-        cmp #8
-        bcs @next_attacker
-        jmp @work
-        @occupied:
-        lda.z ui_pixels + 3
-        eor.z ui_pixels + 0
-        and #8
-        beq @next_attacker
-        ldx.z ui_pixels + 4
-        lda.z ui_pixels + 3
-        and #7
-        cmp ui_attack_kind,x
-        beq @reject
-        cpx #8
-        bcs @next_attacker
-        cmp #5
-        beq @reject
-        cmp #6
-        beq @adjacent
-        lsr a
-        bne @next_attacker
-        lda ui_attack_kind,x
-        cmp #4
-        bne @next_attacker
-        ; Pawn must lie above the king when Black, below it when White.
-        lda.z ui_pixels + 7
-        cmp.z ui_pixels + 5
-        lda.z ui_pixels + 3
-        and #8
-        beq @black_attacker
-        bcc @next_attacker
-        bcs @adjacent
-        @black_attacker:
-        bcs @next_attacker
-        @adjacent:
-        lda.z ui_pixels + 5
-        clc
-        adc ui_attack_step,x
-        cmp.z ui_pixels + 7
-        beq @reject
-        @next_attacker:
-        inc.z ui_pixels + 4
-        lda #3
-        sta.z ui_valid
-        jmp @work
-        @legal:
-        lda.z ui_colors + 5
-        cmp #2
-        bne.same @finished
-        lda.z ui_colors + 4
-        cmp #4
-        beq.same @finished
-        inc.z ui_colors + 4
-        lda.z ui_cursor
-        sta.z ui_pixels + 5
-        ldx.z ui_colors + 4
-        cpx #3
-        bne.same @next_king
-        clc
-        adc.z ui_selected
-        lsr a
-        sta.z ui_pixels + 5
-        @next_king:
-        lda #0
-        sta.z ui_pixels + 4
-        lda #3
-        sta.z ui_valid
-        jmp @work
-        @finished:
-        lda #198
-        sta.z ui_valid
-        rts
-        ; Isolated test-only promotion fixtures may have no kings. Ordinary games
-        ; still reject a position without the moving side's king.
-        @missing_king:
-        lda.z ui_reset
-        and #2
-        bne @legal
-        @reject:
-        lda #70
-        sta.z ui_valid
-        @return:
-    }
+   asm {
+      lda.z ui_valid
+      cmp #64
+      bcs @return
+      @work:
+      lda INTIM
+      bmi @return
+      cmp #24
+      bcc @return
+      ; Banked reads add bridge/map cycles to a rules unit (including special
+      ; move setup). Reserve that bounded unit plus the history-return margin.
+      bit.z ui_reset
+      bpl.same @budget_ready
+      ; CMP #24 left carry set: physical mobility gets a 32-tick floor;
+      ; banked search gets 34. Both reserve their bounded return work.
+      bvc.same @budget_compare
+      adc #1
+      @budget_compare:
+      cmp #34
+      bcc @return
+      @budget_ready:
+      lda.z ui_valid
+      beq @begin
+      cmp #1
+      beq @move_ray
+      cmp #2
+      beq @find_king
+      cmp #3
+      beq @attack_scan
+      jmp @attack_ray
+      @begin:
+      lda.z ui_selected
+      cmp #255
+      beq @reject
+      cmp.z ui_cursor
+      beq @reject
+      lda #0
+      sta.z ui_colors + 4
+      lda.z ui_selected
+      sta.z ui_pixels + 2
+   }
+   ui_rules_fetch();asm {
+      lda.z ui_pixels + 3
+      sta.z ui_pixels + 0
+      and #7
+      beq @reject
+      lda.z ui_game
+      and #128
+      bne.same @view_owner
+      lda.z ui_reset
+      and #2
+      bne.same @view_owner
+      lda.z ui_game
+      and #1
+      jmp @owner_turn
+      @view_owner:
+      lda.z flipped
+      @owner_turn:
+      tax
+      lda.z ui_pixels + 0
+      and #8
+      cpx #0
+      beq.same @white_owner
+      cmp #0
+      bne @reject
+      jmp @owner_ready
+      @white_owner:
+      cmp #8
+      bne @reject
+      @owner_ready:
+      lda.z ui_cursor
+      sta.z ui_pixels + 2
+   }ui_rules_fetch();
+   asm {
+      lda.z ui_pixels + 3
+      sta.z ui_pixels + 1
+      and #7
+      beq.same @dest_ready
+      cmp #6
+      beq @reject
+      lda.z ui_pixels + 3
+      eor.z ui_pixels + 0
+      and #8
+      beq @reject
+      @dest_ready:
+      lda.z ui_selected
+      sta.z ui_pixels + 9
+      lda.z ui_cursor
+      sta.z ui_pixels + 8
+   }
+   ui_rules_special();asm {
+      lda.z ui_colors + 5
+      cmp #255
+      beq @reject
+      lda #0
+      sta.z ui_pixels + 6
+      lda.z ui_colors + 5
+      bne.same @special_ready
+      lda.z ui_pixels + 0
+      sta.z ui_pixels + 3
+   }ui_rules_shape();asm {
+      cmp #0
+      beq @reject
+      @special_ready:
+      lda #1
+      sta.z ui_valid
+      jmp @work
+      @move_ray:
+      lda.z ui_pixels + 6
+      beq.same @king_begin
+      lda.z ui_pixels + 7
+      cmp.z ui_cursor
+      beq.same @king_begin
+      sta.z ui_pixels + 2
+   }ui_rules_fetch();asm {
+      lda.z ui_pixels + 3
+      and #7
+      bne @reject
+      clc
+      lda.z ui_pixels + 7
+      adc.z ui_pixels + 6
+      sta.z ui_pixels + 7
+      jmp @work
+      @king_begin:
+      lda #1
+      ldx.z ui_colors + 5
+      cpx #2
+      bne.same @virtual_ready
+      lda #2
+      @virtual_ready:
+      sta.z ui_colors + 4
+      lda #2
+      sta.z ui_valid
+      lda #0
+      sta.z ui_pixels + 4
+      lda.z ui_pixels + 0
+      and #8
+      beq.same @find_king
+      lda #63
+      sta.z ui_pixels + 4
+      @find_king:
+      lda.z ui_pixels + 4
+      bmi @missing_king
+      cmp #64
+      bcs @missing_king
+      sta.z ui_pixels + 2
+   }
+   ui_rules_fetch();asm {
+      lda.z ui_pixels + 0
+      and #8
+      ora #6
+      cmp.z ui_pixels + 3
+      beq.same @king_found
+      lda.z ui_pixels + 0
+      and #8
+      beq.same @find_forward
+      dec.z ui_pixels + 4
+      jmp @work
+      @find_forward:
+      inc.z ui_pixels + 4
+      jmp @work
+      @king_found:
+      lda.z ui_pixels + 4
+      sta.z ui_pixels + 5
+      lda #0
+      sta.z ui_pixels + 4
+      lda #3
+      sta.z ui_valid
+      jmp @work
+      @attack_scan:
+      lda.z ui_pixels + 4
+      cmp #16
+      bcs @legal
+      lda.z ui_pixels + 5
+      sta.z ui_pixels + 7
+      lda #4
+      sta.z ui_valid
+      @attack_ray:
+      ldx.z ui_pixels + 4
+      lda.z ui_pixels + 7
+      and #7
+      clc
+      adc ui_attack_file,x
+      cmp #8
+      bcs @next_attacker
+      lda.z ui_pixels + 7
+      clc
+      adc ui_attack_step,x
+      cmp #64
+      bcs @next_attacker
+      sta.z ui_pixels + 7
+      sta.z ui_pixels + 2
+   }ui_rules_fetch();
+   asm {
+      lda.z ui_pixels + 3
+      and #7
+      bne @occupied
+      lda.z ui_pixels + 4
+      cmp #8
+      bcs @next_attacker
+      jmp @work
+      @occupied:
+      lda.z ui_pixels + 3
+      eor.z ui_pixels + 0
+      and #8
+      beq @next_attacker
+      ldx.z ui_pixels + 4
+      lda.z ui_pixels + 3
+      and #7
+      cmp ui_attack_kind,x
+      beq @reject
+      cpx #8
+      bcs @next_attacker
+      cmp #5
+      beq @reject
+      cmp #6
+      beq @adjacent
+      lsr a
+      bne @next_attacker
+      lda ui_attack_kind,x
+      cmp #4
+      bne @next_attacker
+      ; Pawn must lie above the king when Black, below it when White.
+      lda.z ui_pixels + 7
+      cmp.z ui_pixels + 5
+      lda.z ui_pixels + 3
+      and #8
+      beq @black_attacker
+      bcc @next_attacker
+      bcs @adjacent
+      @black_attacker:
+      bcs @next_attacker
+      @adjacent:
+      lda.z ui_pixels + 5
+      clc
+      adc ui_attack_step,x
+      cmp.z ui_pixels + 7
+      beq @reject
+      @next_attacker:
+      inc.z ui_pixels + 4
+      lda #3
+      sta.z ui_valid
+      jmp @work
+      @legal:
+      lda.z ui_colors + 5
+      cmp #2
+      bne.same @finished
+      lda.z ui_colors + 4
+      cmp #4
+      beq.same @finished
+      inc.z ui_colors + 4
+      lda.z ui_cursor
+      sta.z ui_pixels + 5
+      ldx.z ui_colors + 4
+      cpx #3
+      bne.same @next_king
+      clc
+      adc.z ui_selected
+      lsr a
+      sta.z ui_pixels + 5
+      @next_king:
+      lda #0
+      sta.z ui_pixels + 4
+      lda #3
+      sta.z ui_valid
+      jmp @work
+      @finished:
+      lda #198
+      sta.z ui_valid
+      rts
+      ; Isolated test-only promotion fixtures may have no kings. Ordinary games
+      ; still reject a position without the moving side's king.
+      @missing_king:
+      lda.z ui_reset
+      and #2
+      bne @legal
+      @reject:
+      lda #70
+      sta.z ui_valid
+      @return:
+   }
 }

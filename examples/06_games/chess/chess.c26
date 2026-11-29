@@ -6,48 +6,48 @@ include "ram_layout.c26"
 // Progress-bar playfield masks, indexed by completed initialization chunks.
 // Each X fills one cell; the final three entries hold the completed bar.
 bank1 const uint8_t splash_progress_1[19] := {
-    // PF1 fills from its high bit toward its low bit.
-    0b........,
-    0bX.......,
-    0bXX......,
-    0bXXX.....,
-    0bXXXX....,
-    0bXXXXX...,
-    0bXXXXXX..,
-    0bXXXXXXX.,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
+   // PF1 fills from its high bit toward its low bit.
+   0b........,
+   0bX.......,
+   0bXX......,
+   0bXXX.....,
+   0bXXXX....,
+   0bXXXXX...,
+   0bXXXXXX..,
+   0bXXXXXXX.,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
 };
 bank1 const uint8_t splash_progress_2[19] := {
-    // PF2 fills in the opposite bit order, after PF1 is full.
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b.......X,
-    0b......XX,
-    0b.....XXX,
-    0b....XXXX,
-    0b...XXXXX,
-    0b..XXXXXX,
-    0b.XXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
-    0bXXXXXXXX,
+   // PF2 fills in the opposite bit order, after PF1 is full.
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b.......X,
+   0b......XX,
+   0b.....XXX,
+   0b....XXXX,
+   0b...XXXXX,
+   0b..XXXXXX,
+   0b.XXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
+   0bXXXXXXXX,
 };
 bank2 const uint8_t startup_square_byte[64] := {0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16,16,17,17,18,18,19,19,20,20,21,21,22,22,23,23,24,24,25,25,26,26,27,27,28,28,29,29,30,30,31,31};
 bank2 const uint8_t startup_high_nibble[256] := {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15};
@@ -79,236 +79,236 @@ uint8_t board[32];
 // Rows are stored top to bottom. Each piece row is drawn on two scanlines.
 // Coordinate glyphs have eight rows; pieces and the cursor have nine.
 bank0 const uint8_t ui_flip_labels[64] := {
-    // Rank 8.
-    0b...X....,
-    0b..X.X...,
-    0b..X.X...,
-    0b...X....,
-    0b..X.X...,
-    0b..X.X...,
-    0b...X....,
-    0b........,
-    // Rank 7.
-    0b..XXX...,
-    0b....X...,
-    0b....X...,
-    0b...X....,
-    0b...X....,
-    0b..X.....,
-    0b..X.....,
-    0b........,
-    // Rank 6.
-    0b...XX...,
-    0b..X.....,
-    0b..X.....,
-    0b..XX....,
-    0b..X.X...,
-    0b..X.X...,
-    0b...X....,
-    0b........,
-    // Rank 5.
-    0b..XXX...,
-    0b..X.....,
-    0b..X.....,
-    0b..XX....,
-    0b....X...,
-    0b....X...,
-    0b..XX....,
-    0b........,
-    // Rank 4.
-    0b....X...,
-    0b...XX...,
-    0b..X.X...,
-    0b..X.X...,
-    0b..XXX...,
-    0b....X...,
-    0b....X...,
-    0b........,
-    // Rank 3.
-    0b..XX....,
-    0b....X...,
-    0b....X...,
-    0b...X....,
-    0b....X...,
-    0b....X...,
-    0b..XX....,
-    0b........,
-    // Rank 2.
-    0b..XX....,
-    0b....X...,
-    0b....X...,
-    0b...X....,
-    0b..X.....,
-    0b..X.....,
-    0b..XXX...,
-    0b........,
-    // Rank 1.
-    0b...X....,
-    0b..XX....,
-    0b...X....,
-    0b...X....,
-    0b...X....,
-    0b...X....,
-    0b..XXX...,
-    0b........,
+   // Rank 8.
+   0b...X....,
+   0b..X.X...,
+   0b..X.X...,
+   0b...X....,
+   0b..X.X...,
+   0b..X.X...,
+   0b...X....,
+   0b........,
+   // Rank 7.
+   0b..XXX...,
+   0b....X...,
+   0b....X...,
+   0b...X....,
+   0b...X....,
+   0b..X.....,
+   0b..X.....,
+   0b........,
+   // Rank 6.
+   0b...XX...,
+   0b..X.....,
+   0b..X.....,
+   0b..XX....,
+   0b..X.X...,
+   0b..X.X...,
+   0b...X....,
+   0b........,
+   // Rank 5.
+   0b..XXX...,
+   0b..X.....,
+   0b..X.....,
+   0b..XX....,
+   0b....X...,
+   0b....X...,
+   0b..XX....,
+   0b........,
+   // Rank 4.
+   0b....X...,
+   0b...XX...,
+   0b..X.X...,
+   0b..X.X...,
+   0b..XXX...,
+   0b....X...,
+   0b....X...,
+   0b........,
+   // Rank 3.
+   0b..XX....,
+   0b....X...,
+   0b....X...,
+   0b...X....,
+   0b....X...,
+   0b....X...,
+   0b..XX....,
+   0b........,
+   // Rank 2.
+   0b..XX....,
+   0b....X...,
+   0b....X...,
+   0b...X....,
+   0b..X.....,
+   0b..X.....,
+   0b..XXX...,
+   0b........,
+   // Rank 1.
+   0b...X....,
+   0b..XX....,
+   0b...X....,
+   0b...X....,
+   0b...X....,
+   0b...X....,
+   0b..XXX...,
+   0b........,
 };
 bank0 const uint8_t ui_flip_files[64] := {
-    // File a.
-    0b........,
-    0b........,
-    0b...XX...,
-    0b.....X..,
-    0b...XXX..,
-    0b..X..X..,
-    0b...XXX..,
-    0b........,
-    // File b.
-    0b..X.....,
-    0b..X.....,
-    0b..XXX...,
-    0b..X..X..,
-    0b..X..X..,
-    0b..X..X..,
-    0b..XXX...,
-    0b........,
-    // File c.
-    0b........,
-    0b........,
-    0b...XX...,
-    0b..X.....,
-    0b..X.....,
-    0b..X..X..,
-    0b...XX...,
-    0b........,
-    // File d.
-    0b.....X..,
-    0b.....X..,
-    0b...XXX..,
-    0b..X..X..,
-    0b..X..X..,
-    0b..X..X..,
-    0b...XXX..,
-    0b........,
-    // File e.
-    0b........,
-    0b........,
-    0b...XX...,
-    0b..X..X..,
-    0b..XXXX..,
-    0b..X.....,
-    0b...XXX..,
-    0b........,
-    // File f.
-    0b....X...,
-    0b...X.X..,
-    0b...X....,
-    0b..XXX...,
-    0b...X....,
-    0b...X....,
-    0b...X....,
-    0b........,
-    // File g.
-    0b........,
-    0b...XX...,
-    0b..X..X..,
-    0b..X..X..,
-    0b...XXX..,
-    0b.....X..,
-    0b...XX...,
-    0b........,
-    // File h.
-    0b..X.....,
-    0b..X.....,
-    0b..XXX...,
-    0b..X..X..,
-    0b..X..X..,
-    0b..X..X..,
-    0b..X..X..,
-    0b........,
+   // File a.
+   0b........,
+   0b........,
+   0b...XX...,
+   0b.....X..,
+   0b...XXX..,
+   0b..X..X..,
+   0b...XXX..,
+   0b........,
+   // File b.
+   0b..X.....,
+   0b..X.....,
+   0b..XXX...,
+   0b..X..X..,
+   0b..X..X..,
+   0b..X..X..,
+   0b..XXX...,
+   0b........,
+   // File c.
+   0b........,
+   0b........,
+   0b...XX...,
+   0b..X.....,
+   0b..X.....,
+   0b..X..X..,
+   0b...XX...,
+   0b........,
+   // File d.
+   0b.....X..,
+   0b.....X..,
+   0b...XXX..,
+   0b..X..X..,
+   0b..X..X..,
+   0b..X..X..,
+   0b...XXX..,
+   0b........,
+   // File e.
+   0b........,
+   0b........,
+   0b...XX...,
+   0b..X..X..,
+   0b..XXXX..,
+   0b..X.....,
+   0b...XXX..,
+   0b........,
+   // File f.
+   0b....X...,
+   0b...X.X..,
+   0b...X....,
+   0b..XXX...,
+   0b...X....,
+   0b...X....,
+   0b...X....,
+   0b........,
+   // File g.
+   0b........,
+   0b...XX...,
+   0b..X..X..,
+   0b..X..X..,
+   0b...XXX..,
+   0b.....X..,
+   0b...XX...,
+   0b........,
+   // File h.
+   0b..X.....,
+   0b..X.....,
+   0b..XXX...,
+   0b..X..X..,
+   0b..X..X..,
+   0b..X..X..,
+   0b..X..X..,
+   0b........,
 };
 // One editable definition, replicated into bank 0 for view rebuilding and
 // bank 5 for live patches. Each reader resolves to its own bank-local copy.
 bank0 bank5 const uint8_t ui_art[72] := {
-    // 0: Empty square.
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    0b........,
-    // 1: Pawn.
-    0b........,
-    0b........,
-    0b........,
-    0b...XX...,
-    0b..XXXX..,
-    0b..XXXX..,
-    0b...XX...,
-    0b..XXXX..,
-    0b.XXXXXX.,
-    // 2: Rook.
-    0b.X.XX.X.,
-    0b.X.XX.X.,
-    0b..XXXX..,
-    0b..XXXX..,
-    0b..XXXX..,
-    0b..XXXX..,
-    0b..XXXX..,
-    0b.XXXXXX.,
-    0b.XXXXXX.,
-    // 3: Knight.
-    0b...XXX..,
-    0b..XXXXX.,
-    0b.XXXXXX.,
-    0b.XX.XXX.,
-    0b...XXXX.,
-    0b..XXXXX.,
-    0b..XXXX..,
-    0b.XXXXXX.,
-    0b.XXXXXX.,
-    // 4: Bishop.
-    0b...X....,
-    0b..XX....,
-    0b..XX.X..,
-    0b..XXXX..,
-    0b..XXXX..,
-    0b...XX...,
-    0b...XX...,
-    0b..XXXX..,
-    0b.XXXXXX.,
-    // 5: Queen.
-    0b...XX...,
-    0b.X.XX.X.,
-    0b..XXXX..,
-    0b...XX...,
-    0b...XX...,
-    0b..XXXX..,
-    0b...XX...,
-    0b..XXXX..,
-    0b.XXXXXX.,
-    // 6: King.
-    0b...XX...,
-    0b...XX...,
-    0b.XXXXXX.,
-    0b.XXXXXX.,
-    0b...XX...,
-    0b..XXXX..,
-    0b...XX...,
-    0b..XXXX..,
-    0b.XXXXXX.,
-    // 7: X cursor (idle empty square or immobile piece).
-    0b........,
-    0b.XX..XX.,
-    0b.X....X.,
-    0b...XX...,
-    0b..XXXX..,
-    0b...XX...,
-    0b.X....X.,
-    0b.XX..XX.,
-    0b........,
+   // 0: Empty square.
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   0b........,
+   // 1: Pawn.
+   0b........,
+   0b........,
+   0b........,
+   0b...XX...,
+   0b..XXXX..,
+   0b..XXXX..,
+   0b...XX...,
+   0b..XXXX..,
+   0b.XXXXXX.,
+   // 2: Rook.
+   0b.X.XX.X.,
+   0b.X.XX.X.,
+   0b..XXXX..,
+   0b..XXXX..,
+   0b..XXXX..,
+   0b..XXXX..,
+   0b..XXXX..,
+   0b.XXXXXX.,
+   0b.XXXXXX.,
+   // 3: Knight.
+   0b...XXX..,
+   0b..XXXXX.,
+   0b.XXXXXX.,
+   0b.XX.XXX.,
+   0b...XXXX.,
+   0b..XXXXX.,
+   0b..XXXX..,
+   0b.XXXXXX.,
+   0b.XXXXXX.,
+   // 4: Bishop.
+   0b...X....,
+   0b..XX....,
+   0b..XX.X..,
+   0b..XXXX..,
+   0b..XXXX..,
+   0b...XX...,
+   0b...XX...,
+   0b..XXXX..,
+   0b.XXXXXX.,
+   // 5: Queen.
+   0b...XX...,
+   0b.X.XX.X.,
+   0b..XXXX..,
+   0b...XX...,
+   0b...XX...,
+   0b..XXXX..,
+   0b...XX...,
+   0b..XXXX..,
+   0b.XXXXXX.,
+   // 6: King.
+   0b...XX...,
+   0b...XX...,
+   0b.XXXXXX.,
+   0b.XXXXXX.,
+   0b...XX...,
+   0b..XXXX..,
+   0b...XX...,
+   0b..XXXX..,
+   0b.XXXXXX.,
+   // 7: X cursor (idle empty square or immobile piece).
+   0b........,
+   0b.XX..XX.,
+   0b.X....X.,
+   0b...XX...,
+   0b..XXXX..,
+   0b...XX...,
+   0b.X....X.,
+   0b.XX..XX.,
+   0b........,
 };
 
 // Pack startup scratch into one zero-table record, without sharing live bytes.
@@ -353,25 +353,25 @@ bank2 void read_board(void) {
 // WSYNC rounds each timer interval to a fixed number of scanlines.
 inline void startup_clear(void) {
    asm {
-       sta WSYNC
-       lda #0
-       sta.z PF0
-       sta.z PF1
-       sta.z PF2
+      sta WSYNC
+      lda #0
+      sta.z PF0
+      sta.z PF1
+      sta.z PF2
    }
 }
 
 inline void startup_blank(uint8_t ticks) {
-    asm sta WSYNC;
+   asm sta WSYNC;
    TIM64T := ticks;
    startup_work();
    asm {
-       @blank_wait:
-       lda TIMINT
-       bmi @blank_done
-       lda INTIM
-       bne @blank_wait
-       @blank_done:
+      @blank_wait:
+      lda TIMINT
+      bmi @blank_done
+      lda INTIM
+      bne @blank_wait
+      @blank_done:
    }
 }
 
@@ -389,18 +389,18 @@ bank1 void prepare_splash(void) {
    COLUP0 := 0x0e;COLUP1 := 0x0e;
    // Adjacent eight-pixel players, each with three close copies.
    asm {
-       sta WSYNC
-       ldx #7
-       @splash_position:
-       dex
-       bne.same @splash_position
-       sta.z RESP0
-       sta.z RESP1
+      sta WSYNC
+      ldx #7
+      @splash_position:
+      dex
+      bne.same @splash_position
+      sta.z RESP0
+      sta.z RESP1
    }
    HMP0 := 0xe0;HMP1 := 0xf0;
    asm {
-       sta WSYNC
-       sta HMOVE
+      sta WSYNC
+      sta HMOVE
    }
    ENAM0 := 0;ENAM1 := 0;ENABL := 0;
 }
@@ -410,92 +410,92 @@ bank1 void draw_splash(void) {
    startup_blank(50);
    source := 0;
    asm {
-       ldy #0
-       @bitmap_line:
-       sta WSYNC
-       lda splash_bitmap_0,y
-       sta.z GRP0
-       lda splash_bitmap_1,y
-       sta.z GRP1
-       lda splash_bitmap_2,y
-       sta.z GRP0
-       lda splash_bitmap_3,y
-       sta.z value
-       ldx splash_bitmap_4,y
-       lda splash_bitmap_5,y
-       tay
-       lda.z value
-       sta.z GRP1
-       stx.z GRP0
-       sty.z GRP1
-       sta.z GRP0
-       ldy.z source
-       iny
-       sty.z source
-       cpy #96
-       bne.same @bitmap_line
-       sta WSYNC
-       lda #0
-       ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
-       sta.z GRP0
-       sta.z GRP1
-       sta.z GRP0
+      ldy #0
+      @bitmap_line:
+      sta WSYNC
+      lda splash_bitmap_0,y
+      sta.z GRP0
+      lda splash_bitmap_1,y
+      sta.z GRP1
+      lda splash_bitmap_2,y
+      sta.z GRP0
+      lda splash_bitmap_3,y
+      sta.z value
+      ldx splash_bitmap_4,y
+      lda splash_bitmap_5,y
+      tay
+      lda.z value
+      sta.z GRP1
+      stx.z GRP0
+      sty.z GRP1
+      sta.z GRP0
+      ldy.z source
+      iny
+      sty.z source
+      cpy #96
+      bne.same @bitmap_line
+      sta WSYNC
+      lda #0
+      ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
+      sta.z GRP0
+      sta.z GRP1
+      sta.z GRP0
    }
    startup_clear();
    startup_blank(16);
    CTRLPF := 1;COLUPF := CHESS_BLUE;
    asm {
-       ir_splash_progress:
-       .export ir_splash_progress
-       ldy.z ui_repeat
-       ldx #8
-       @progress_line:
-       sta WSYNC
-       lda splash_progress_1,y
-       sta.z PF1
-       lda splash_progress_2,y
-       sta.z PF2
-       dex
-       bne @progress_line
+      ir_splash_progress:
+      .export ir_splash_progress
+      ldy.z ui_repeat
+      ldx #8
+      @progress_line:
+      sta WSYNC
+      lda splash_progress_1,y
+      sta.z PF1
+      lda splash_progress_2,y
+      sta.z PF2
+      dex
+      bne @progress_line
    }
-    startup_clear();
-    startup_blank(3);
-    // Quiet 30x5 LOADING caption, centered inside the same 48-pixel strip.
-    source := 96;
-    asm {
-        ldy #96
-        @loading_line:
-        sta WSYNC
-        lda splash_bitmap_0,y
-        sta.z GRP0
-        lda splash_bitmap_1,y
-        sta.z GRP1
-        lda splash_bitmap_2,y
-        sta.z GRP0
-        lda splash_bitmap_3,y
-        sta.z value
-        ldx splash_bitmap_4,y
-        lda splash_bitmap_5,y
-        tay
-        lda.z value
-        sta.z GRP1
-        stx.z GRP0
-        sty.z GRP1
-        sta.z GRP0
-        ldy.z source
-        iny
-        sty.z source
-        cpy #101
-        bne.same @loading_line
-        sta WSYNC
-        lda #0
-        ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
-        sta.z GRP0
-        sta.z GRP1
-        sta.z GRP0
-    }
-    startup_blank(20);
-    asm sta WSYNC;
+   startup_clear();
+   startup_blank(3);
+   // Quiet 30x5 LOADING caption, centered inside the same 48-pixel strip.
+   source := 96;
+   asm {
+      ldy #96
+      @loading_line:
+      sta WSYNC
+      lda splash_bitmap_0,y
+      sta.z GRP0
+      lda splash_bitmap_1,y
+      sta.z GRP1
+      lda splash_bitmap_2,y
+      sta.z GRP0
+      lda splash_bitmap_3,y
+      sta.z value
+      ldx splash_bitmap_4,y
+      lda splash_bitmap_5,y
+      tay
+      lda.z value
+      sta.z GRP1
+      stx.z GRP0
+      sty.z GRP1
+      sta.z GRP0
+      ldy.z source
+      iny
+      sty.z source
+      cpy #101
+      bne.same @loading_line
+      sta WSYNC
+      lda #0
+      ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
+      sta.z GRP0
+      sta.z GRP1
+      sta.z GRP0
+   }
+   startup_blank(20);
+   asm sta WSYNC;
 }
 
 bank0 void read_view(void) {
@@ -506,127 +506,127 @@ bank0 void read_view(void) {
 }
 
 bank0 void poll_view(void) {
-    if (rank == 18) {
-       refreshing := 0;read_view();
-       if (requested_view != flipped) {
-           // Once a computer move has begun clearing old accents, finish its
-           // atomic commit/redraw before handing control to the other side.
-           if (ui_game & 24) { return; }
-           if (ui_game & 28) { ui_cursor := ui_repeat;ui_selected := 255;ui_pending := 0;ui_game &= 3; }
-           if (!(ui_game & 128) && !(ui_reset & 2) && !(ui_game & 2)) { ui_game &= 223;ui_selected := 255;ui_promotion := 0;ui_pending := 0; }
-            ui_reset &= 219;if (!(ui_game & 2)) { ui_game &= 191; }
-            flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;
-           if (!(ui_game & 2)) { ui_fire := 0; }
-           ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
-       }
-    }
+   if (rank == 18) {
+      refreshing := 0;read_view();
+      if (requested_view != flipped) {
+         // Once a computer move has begun clearing old accents, finish its
+         // atomic commit/redraw before handing control to the other side.
+         if (ui_game & 24) { return; }
+         if (ui_game & 28) { ui_cursor := ui_repeat;ui_selected := 255;ui_pending := 0;ui_game &= 3; }
+         if (!(ui_game & 128) && !(ui_reset & 2) && !(ui_game & 2)) { ui_game &= 223;ui_selected := 255;ui_promotion := 0;ui_pending := 0; }
+         ui_reset &= 219;if (!(ui_game & 2)) { ui_game &= 191; }
+         flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;
+         if (!(ui_game & 2)) { ui_fire := 0; }
+         ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
+      }
+   }
 }
 bank0 void poll_reset(void) {
-    if (SWCHB & 1) { ui_reset &= 254;return; }
-    if (ui_reset & 1) { return; }
-    ui_reset := 1;ui_initialize();initialize_board();
-    // Do not turn an already-held Fire button into a new selection edge.
-    if (!(INPT4 & 128)) { ui_fire := 1; }
-    refreshing := 1;rank := 0;offset := 0;startup_phase := 0;
-    ui_dirty := ui_cursor;ui_dirty_next := 255;
+   if (SWCHB & 1) { ui_reset &= 254;return; }
+   if (ui_reset & 1) { return; }
+   ui_reset := 1;ui_initialize();initialize_board();
+   // Do not turn an already-held Fire button into a new selection edge.
+   if (!(INPT4 & 128)) { ui_fire := 1; }
+   refreshing := 1;rank := 0;offset := 0;startup_phase := 0;
+   ui_dirty := ui_cursor;ui_dirty_next := 255;
 }
 bank1 void prepare_refresh(void) {
-    // The RAM patcher never touches TIA positioning. Keep this setup for
-    // the entire refresh instead of spending its VBLANK time every frame.
-    if (refreshing == 2) { return; }
-    COLUBK := 0;PF0 := 0;PF1 := 0;PF2 := 0;
-    // Clear current and delayed player graphics: GRP writes latch the other player.
-    // The final GRP0 write transfers the cleared GRP1 into its delayed latch.
-    GRP0 := 0;
-    GRP1 := 0;
-    GRP0 := 0;
-    ENABL := 0;
-    COLUP0 := 0x0e;COLUP1 := 0x0e;COLUPF := CHESS_BLUE;CTRLPF := 1;
-    VDELP0 := 0;VDELP1 := 0;NUSIZ0 := 6;NUSIZ1 := 6;
-    REFP0 := 0;REFP1 := 0;HMCLR := $A;
-    asm {
-        sta WSYNC
-        ldx #5
-        @wait_position:
-        dex
-        bne.same @wait_position
-        nop
-        nop
-        sta.z RESP0
-        nop
-        sta.z RESP1
-    }
-    HMP0 := 0;HMP1 := 0xf0;
-    asm {
-        sta WSYNC
-        sta HMOVE
-    }
-    refreshing := 2;
+   // The RAM patcher never touches TIA positioning. Keep this setup for
+   // the entire refresh instead of spending its VBLANK time every frame.
+   if (refreshing == 2) { return; }
+   COLUBK := 0;PF0 := 0;PF1 := 0;PF2 := 0;
+   // Clear current and delayed player graphics: GRP writes latch the other player.
+   // The final GRP0 write transfers the cleared GRP1 into its delayed latch.
+   GRP0 := 0;
+   GRP1 := 0;
+   GRP0 := 0;
+   ENABL := 0;
+   COLUP0 := 0x0e;COLUP1 := 0x0e;COLUPF := CHESS_BLUE;CTRLPF := 1;
+   VDELP0 := 0;VDELP1 := 0;NUSIZ0 := 6;NUSIZ1 := 6;
+   REFP0 := 0;REFP1 := 0;HMCLR := $A;
+   asm {
+      sta WSYNC
+      ldx #5
+      @wait_position:
+      dex
+      bne.same @wait_position
+      nop
+      nop
+      sta.z RESP0
+      nop
+      sta.z RESP1
+   }
+   HMP0 := 0;HMP1 := 0xf0;
+   asm {
+      sta WSYNC
+      sta HMOVE
+   }
+   refreshing := 2;
 }
 bank1 void draw_refresh(void) {
-    asm sta WSYNC;
-    ui_flip_blank(58);
-    asm {
-        ldy #0
-        @wait_text:
-        sta WSYNC
-        lda wait_bitmap_0,y
-        sta.z GRP0
-        lda wait_bitmap_1,y
-        sta.z GRP1
-        .repeat 8
-        nop
-        .endrepeat
-        bit.z $40
-        lda wait_bitmap_2,y
-        sta.z GRP0
-        lda wait_bitmap_3,y
-        sta.z GRP1
-        lda wait_bitmap_4,y
-        sta.z GRP0
-        lda wait_bitmap_5,y
-        sta.z GRP1
-        iny
-        cpy #32
-        bne.same @wait_text
-        sta WSYNC
-        lda #0
-        sta.z GRP0
-        sta.z GRP1
-    }
-    ui_flip_blank(6);
-    asm {
-        ldy.z rank
-        lda wait_progress_level,y
-        tay
-        ldx #8
-        @wait_progress:
-        sta WSYNC
-        lda splash_progress_1,y
-        sta.z PF1
-        lda splash_progress_2,y
-        sta.z PF2
-        dex
-        bne.same @wait_progress
-    }
-    startup_clear();
-    ui_flip_blank(101);
-    asm sta WSYNC;
+   asm sta WSYNC;
+   ui_flip_blank(58);
+   asm {
+      ldy #0
+      @wait_text:
+      sta WSYNC
+      lda wait_bitmap_0,y
+      sta.z GRP0
+      lda wait_bitmap_1,y
+      sta.z GRP1
+      .repeat 8
+      nop
+      .endrepeat
+      bit.z $40
+      lda wait_bitmap_2,y
+      sta.z GRP0
+      lda wait_bitmap_3,y
+      sta.z GRP1
+      lda wait_bitmap_4,y
+      sta.z GRP0
+      lda wait_bitmap_5,y
+      sta.z GRP1
+      iny
+      cpy #32
+      bne.same @wait_text
+      sta WSYNC
+      lda #0
+      sta.z GRP0
+      sta.z GRP1
+   }
+   ui_flip_blank(6);
+   asm {
+      ldy.z rank
+      lda wait_progress_level,y
+      tay
+      ldx #8
+      @wait_progress:
+      sta WSYNC
+      lda splash_progress_1,y
+      sta.z PF1
+      lda splash_progress_2,y
+      sta.z PF2
+      dex
+      bne.same @wait_progress
+   }
+   startup_clear();
+   ui_flip_blank(101);
+   asm sta WSYNC;
 }
 
 bank0 void ui_begin_frame(void) {
-    vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view();
-    // A viewpoint rebuild reuses the glyph buffer. Restart any half-built
-    // corner glyph rather than storing its overwritten pixels afterward.
-    asm {
-        lda.z ui_notice
-        bpl @level_buffer_ready
-        lda.z refreshing
-        beq @level_buffer_ready
-        lda #128
-        sta.z ui_notice
-        @level_buffer_ready:
-    }
+   vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view();
+   // A viewpoint rebuild reuses the glyph buffer. Restart any half-built
+   // corner glyph rather than storing its overwritten pixels afterward.
+   asm {
+      lda.z ui_notice
+      bpl @level_buffer_ready
+      lda.z refreshing
+      beq @level_buffer_ready
+      lda #128
+      sta.z ui_notice
+      @level_buffer_ready:
+   }
 }
 
 include "kernel.c26"

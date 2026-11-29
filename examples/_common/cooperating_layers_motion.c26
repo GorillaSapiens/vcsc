@@ -11,49 +11,49 @@ uint8_t TEMPLATE_phase;
 
 inline void TEMPLATE_apply_pose(void) {
    asm {
-       lda.z TEMPLATE_phase
-       cmp #TEMPLATE_maximum_y
-       bcc.same @pose
-       lda #{TEMPLATE_maximum_y * 2}
-       sec
-       sbc.z TEMPLATE_phase
-       @pose:
-       clc
-       adc #8
-       sta.z layers_player0_y
-       sta.z layers_player1_y
-       sec
-       sbc #2
-       sta.z layers_missile0_y
-       sta.z layers_missile1_y
-       sbc #2
-       sta.z layers_ball_y
-       lda.z TEMPLATE_clock
-       lsr
-       lsr
-       lsr
-       and #3
-       asl
-       asl
-       asl
-       clc
-       adc #<demo_p0
-       sta.z layers_player0_graphics
-       lda #>demo_p0
-       sta.z layers_player0_graphics + 1
-       lda.z TEMPLATE_clock
-       lsr
-       lsr
-       lsr
-       and #3
-       asl
-       asl
-       asl
-       clc
-       adc #<demo_p1
-       sta.z layers_player1_graphics
-       lda #>demo_p1
-       sta.z layers_player1_graphics + 1
+      lda.z TEMPLATE_phase
+      cmp #TEMPLATE_maximum_y
+      bcc.same @pose
+      lda #{TEMPLATE_maximum_y * 2}
+      sec
+      sbc.z TEMPLATE_phase
+      @pose:
+      clc
+      adc #8
+      sta.z layers_player0_y
+      sta.z layers_player1_y
+      sec
+      sbc #2
+      sta.z layers_missile0_y
+      sta.z layers_missile1_y
+      sbc #2
+      sta.z layers_ball_y
+      lda.z TEMPLATE_clock
+      lsr
+      lsr
+      lsr
+      and #3
+      asl
+      asl
+      asl
+      clc
+      adc #<demo_p0
+      sta.z layers_player0_graphics
+      lda #>demo_p0
+      sta.z layers_player0_graphics + 1
+      lda.z TEMPLATE_clock
+      lsr
+      lsr
+      lsr
+      and #3
+      asl
+      asl
+      asl
+      clc
+      adc #<demo_p1
+      sta.z layers_player1_graphics
+      lda #>demo_p1
+      sta.z layers_player1_graphics + 1
    }
 }
 
@@ -65,36 +65,36 @@ void TEMPLATE_init(void) {
 void TEMPLATE_update(void) {
    // Two scanlines every four frames; a full-screen pass takes several seconds.
    asm {
-       inc.z TEMPLATE_clock
-       lda.z TEMPLATE_clock
-       and #3
-       bne.same @ready
-       inc.z TEMPLATE_phase
-       lda.z TEMPLATE_phase
-       cmp #{TEMPLATE_maximum_y * 2}
-       bcc.same @ready
-       lda #0
-       sta.z TEMPLATE_phase
-       @ready:
+      inc.z TEMPLATE_clock
+      lda.z TEMPLATE_clock
+      and #3
+      bne.same @ready
+      inc.z TEMPLATE_phase
+      lda.z TEMPLATE_phase
+      cmp #{TEMPLATE_maximum_y * 2}
+      bcc.same @ready
+      lda #0
+      sta.z TEMPLATE_phase
+      @ready:
    }
    TEMPLATE_apply_pose();
 #if TEMPLATE_with_score
    // Change the runtime scores at3.75 Hz, not every frame.
    asm {
-       lda.z TEMPLATE_clock
-       and #15
-       bne.same @done
-       sed
-       lda.z score_left_score
-       clc
-       adc #1
-       sta.z score_left_score
-       lda.z score_right_score
-       clc
-       adc #1
-       sta.z score_right_score
-       cld
-       @done:
+      lda.z TEMPLATE_clock
+      and #15
+      bne.same @done
+      sed
+      lda.z score_left_score
+      clc
+      adc #1
+      sta.z score_left_score
+      lda.z score_right_score
+      clc
+      adc #1
+      sta.z score_right_score
+      cld
+      @done:
    }
 #endif
 }

@@ -51,11 +51,11 @@ include "renderers/all_five_sections_common.c26"
 
 inline void TEMPLATE_validate_profile(void) {
    asm {
-       .if TEMPLATE_SCORE_PROFILE != 1 || TEMPLATE_PROFILE_LINES != 181 || TEMPLATE_SECTION_LINES != 176 || TEMPLATE_PF_BYTES != 44 || TEMPLATE_PF_ROWS != 11 || TEMPLATE_PRIVATE_BYTES != 68 || TEMPLATE_TOTAL_BYTES != 89 || TEMPLATE_CACHE_BYTES != 20 || TEMPLATE_PAIR_LIMIT != 88 || TEMPLATE_MISSILE_LIMIT != 88 || TEMPLATE_BALL_BIAS != 1 || TEMPLATE_FIRST_CACHE != 7 || TEMPLATE_TERMINAL_BASE != 40
-       .error "Internal profile constants must not be overridden"
-       .endif
-       .if TEMPLATE_banked_vblank < 0 || TEMPLATE_banked_vblank > 1
-       .error "banked_vblank must be zero or one"
-       .endif
+      .if TEMPLATE_SCORE_PROFILE != 1 || TEMPLATE_PROFILE_LINES != 181 || TEMPLATE_SECTION_LINES != 176 || TEMPLATE_PF_BYTES != 44 || TEMPLATE_PF_ROWS != 11 || TEMPLATE_PRIVATE_BYTES != 68 || TEMPLATE_TOTAL_BYTES != 89 || TEMPLATE_CACHE_BYTES != 20 || TEMPLATE_PAIR_LIMIT != 88 || TEMPLATE_MISSILE_LIMIT != 88 || TEMPLATE_BALL_BIAS != 1 || TEMPLATE_FIRST_CACHE != 7 || TEMPLATE_TERMINAL_BASE != 40
+      .error "Internal profile constants must not be overridden"
+      .endif
+      .if TEMPLATE_banked_vblank < 0 || TEMPLATE_banked_vblank > 1
+      .error "banked_vblank must be zero or one"
+      .endif
    }
 }

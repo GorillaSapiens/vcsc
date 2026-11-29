@@ -32,43 +32,43 @@ void main(void) {
 
    // 262 scanlines: 3 VSYNC, 37 vertical blank, 192 visible, 30 overscan.
    asm {
-       @frame:
-       ; Align first, then assert/deassert VSYNC at the same instruction phase.
-       lda #2
-       sta WSYNC
-       sta VSYNC
-       lda #0
-       sta WSYNC
-       sta WSYNC
-       sta WSYNC
-       sta VSYNC
-       lda #2
-       sta VBLANK
-       lda #0
-       ldx #37
-       @vblank:
-       sta WSYNC
-       dex
-       bne @vblank
+      @frame:
+      ; Align first, then assert/deassert VSYNC at the same instruction phase.
+      lda #2
+      sta WSYNC
+      sta VSYNC
+      lda #0
+      sta WSYNC
+      sta WSYNC
+      sta WSYNC
+      sta VSYNC
+      lda #2
+      sta VBLANK
+      lda #0
+      ldx #37
+      @vblank:
+      sta WSYNC
+      dex
+      bne @vblank
 
-       lda #0
-       sta VBLANK
-       ldx #192
-       @visible:
-       sta WSYNC
-       dex
-       bne @visible
+      lda #0
+      sta VBLANK
+      ldx #192
+      @visible:
+      sta WSYNC
+      dex
+      bne @visible
 
-       lda #2
-       sta VBLANK
-       lda #0
-       ; The leading alignment WSYNC of the next frame is the 30th overscan
-       ; scanline, so this loop emits the preceding 29.
-       ldx #29
-       @overscan:
-       sta WSYNC
-       dex
-       bne @overscan
-       jmp @frame
+      lda #2
+      sta VBLANK
+      lda #0
+      ; The leading alignment WSYNC of the next frame is the 30th overscan
+      ; scanline, so this loop emits the preceding 29.
+      ldx #29
+      @overscan:
+      sta WSYNC
+      dex
+      bne @overscan
+      jmp @frame
    }
 }

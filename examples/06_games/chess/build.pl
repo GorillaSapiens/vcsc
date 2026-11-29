@@ -24,8 +24,8 @@ $frame=~s{($asm_line(?:(?:$comment_line)*$asm_line)+)}{
  my$group=$1;$group=~/^([ \t]*)asm/ or die'frame assembly indentation';my$indent=$1;
  my$body='';
  for my$line(split /\n/,$group){
-  if($line=~s/^[ \t]*asm //){$line=~s/;?[ \t]*$//;$body.="$indent    $line\n";}
-  elsif($line=~s/^[ \t]*\/\//;/){$body.="$indent    $line\n";}
+   if($line=~s/^[ \t]*asm //){$line=~s/;?[ \t]*$//;$body.="$indent   $line\n";}
+   elsif($line=~s/^[ \t]*\/\//;/){$body.="$indent   $line\n";}
   else{$body.="\n";}
  }
  "${indent}asm {\n$body$indent}\n";
