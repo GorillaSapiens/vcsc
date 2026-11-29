@@ -73,10 +73,10 @@ my @start=(0x1000,0x1400,0x1000,0x1400,0x1000,0x1400,0x1800,0x1c00);
 my @desc=(0,0,1,1,2,2,0xff,0xff);
 for my $b (0..7) {
    my $st=sprintf('0x%04x',$start[$b]); my $de=sprintf('0x%02x',$desc[$b]);
-   $pt =~ /^bank\s+bank\Q$b\E\s*\{[^\n]*\$file_index:\Q$b\E[^\n]*\$link_start:\Q$st\E[^\n]*\$cpu_start:\Q$st\E[^\n]*\$bankcall_descriptor:\Q$de\E[^\n]*\};/m
+   $pt =~ /^bank\s+bank\Q$b\E\s*\{[^}]*\$file_index:\Q$b\E[^}]*\$link_start:\Q$st\E[^}]*\$cpu_start:\Q$st\E[^}]*\$bankcall_descriptor:\Q$de\E[^}]*\};/m
       or die "E0 bank $b canonical address/descriptor drifted\n";
 }
-$pt =~ /^bank\s+bank7\s*\{[^\n]*\$startup[^\n]*\};/m or die "E0 startup must remain fixed bank 7\n";
+$pt =~ /^bank\s+bank7\s*\{[^}]*\$startup[^}]*\};/m or die "E0 startup must remain fixed bank 7\n";
 $pt =~ /uint8_t\s+_vcsc_e0_state\s*:=\s*2\s*;/ or die "E0 dynamic canonical-state shadow must initialize to state 2\n";
 $pt !~ /\$select_access:/ or die "E0 pair transitions must remain mapper-owned rather than fake per-bank selectors\n";
 

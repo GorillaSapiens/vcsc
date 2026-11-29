@@ -88,7 +88,7 @@ my $bank_decl_count=()=$pt =~ /^bank\s+bank\d+\s*\{/mg;
 $bank_decl_count==256 or die "FC profile contains $bank_decl_count bank declarations instead of 256\n";
 $pt =~ /#if\s+VCS_FC_BANKS\s*>\s*255.*?bank\s+bank255\s*\{.*?\$file_index:255.*?\$link_start:0xf000.*?\$cpu_start:0xf000.*?\$bankcall_descriptor:0xff/s
    or die "FC profile lost maximum-bank descriptor geometry\n";
-$pt =~ /^bank\s+bank0\s*\{.*?\$file_index:0.*?\$startup.*?\$bankcall_descriptor:0x00\s*\};/m
+$pt =~ /^bank\s+bank0\s*\{[^}]*\$file_index:0\b[^}]*\$startup\b[^}]*\$bankcall_descriptor:0x00\s*\};/m
    or die "FC startup bank is not physical/file bank 0 descriptor 0\n";
 $pt !~ /\$select_access:/ or die "FC profile must not use per-bank selector hotspots\n";
 

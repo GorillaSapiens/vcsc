@@ -74,7 +74,7 @@ for my$mode(@modes) {
        my$feet=25+16*$1;
        $s=~s/(courier\[56\]\s*:=\s*)\{.*?\};/${1}{0};/s or die 'combat courier isolation';
        $s=~s/run_mode := 1;\n   locate_treasure\(\);/run_mode := 1; treasure_taken[0] := 1; enemy_x[0] := 136; enemy_x[1] := 136; enemy_x[2] := 136; enemy_x[3] := 136;\n   locate_treasure();/ or die 'combat fixture startup';
-       $s=~s/if \(run_mode == 1\) \{ update_physics\(\); \}/run_feet := $feet; run_grounded := 1; game_player0_y := $feet; game_player0_height := 7;/ or die 'combat fixture feet';
+       $s=~s/if \(run_mode == 1\)\s*\{\s*update_physics\(\);\s*\}/run_feet := $feet;\n      run_grounded := 1;\n      game_player0_y := $feet;\n      game_player0_height := 7;/ or die 'combat fixture feet';
     }
     if($mode=~/^mux_/) {
        my$x=$mode eq 'mux_sweep'?'(run_frame & 127) + 1':'(run_frame & 31) + 121';

@@ -76,7 +76,7 @@ for my$mode(qw(no_kill thick_ceiling bad_inverse forgotten_treasure chasing_mons
        $broken=~s/(hazard_tick_mask\[8\]\s*:=\s*)\{[^}]+\}/${1}{1,1,1,1,1,1,1,1}/ or die 'monster speed boundary';
     }
     elsif($mode eq 'wrong_target') {
-       $broken=~s/(if \(run_shot_y > (?:29|45|61)\) \{ enemy_index := )[123];/${1}0;/g or die 'target slot boundary';
+       $broken=~s/(if \(run_shot_y > (?:29|45|61)\)\s*\{\s*enemy_index := )[123];/${1}0;/g or die 'target slot boundary';
     }
     elsif($mode eq 'no_respawn_delay') {
         $broken=~s/\badc #48\b/lda #1/ or die 'respawn delay boundary';
@@ -94,13 +94,13 @@ for my$mode(qw(no_kill thick_ceiling bad_inverse forgotten_treasure chasing_mons
         $broken=~s/\blda.ax enemy_delay,x(\s+bne.same \@camera_left_next\b)/lda #0$1/ or die 'waiting camera boundary';
     }
     elsif($mode eq 'no_life_reward') {
-       $broken=~s/if \(run_lives < 11\) \{ run_lives\+\+; \}/if (run_lives < 11) { run_lives := run_lives; }/ or die 'life reward boundary';
+       $broken=~s/if \(run_lives < 11\)\s*\{\s*run_lives\+\+;\s*\}/if (run_lives < 11) {\n      run_lives := run_lives;\n   }/ or die 'life reward boundary';
     }
     elsif($mode eq 'uncapped_lives') {
        $broken=~s/if \(run_lives < 11\)/if (run_lives < 255)/ or die 'life cap boundary';
     }
     elsif($mode eq 'dead_palette') {
-       $broken=~s/if \(run_mode == 2\) \{ COLUBK := 0; COLUPF := 0x04; \}/if (run_mode == 2) { COLUBK := 0x82; COLUPF := 0x26; }/ or die 'death palette boundary';
+       $broken=~s/if \(run_mode == 2\)\s*\{\s*COLUBK := 0;\s*COLUPF := 0x04;\s*\}/if (run_mode == 2) {\n      COLUBK := 0x82;\n      COLUPF := 0x26;\n   }/ or die 'death palette boundary';
     }
    else {
         $broken=~s/\blda.ax enemy_direction,x\b/lda #1/ or die 'monster boundary';

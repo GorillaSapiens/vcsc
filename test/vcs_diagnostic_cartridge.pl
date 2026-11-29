@@ -156,7 +156,7 @@ $src =~ /bank3 void diagnostic_draw_logo\(void\).*\@diagnostic_logo_draw_loop/s 
 $src =~ /bank3 void diagnostic_prepare_fingerprint\(void\).*?diagnostic_fingerprint_font/s &&
 $src =~ /bank3 void diagnostic_draw_fingerprint\(void\).*?lda #15;.*\@diagnostic_fingerprint_draw_loop/s &&
 $src =~ /bank1 void diagnostic_draw_title_text\(void\).*?diagnostic_prepare_row\(DIAGNOSTIC_ROW_TITLE\);\s*diagnostic_draw_text_row\(\);/s &&
-$src =~ /bank1 void diagnostic_draw_joystick_text\(void\).*?diagnostic_prepare_row\(DIAGNOSTIC_ROW_TV\); diagnostic_draw_text_row\(\);.*?diagnostic_prepare_row\(DIAGNOSTIC_ROW_CONTROLLER\); diagnostic_draw_text_row\(\);/s &&
+$src =~ /bank1 void diagnostic_draw_joystick_text\(void\).*?diagnostic_prepare_row\(DIAGNOSTIC_ROW_TV\);\s*diagnostic_draw_text_row\(\);.*?diagnostic_prepare_row\(DIAGNOSTIC_ROW_CONTROLLER\);\s*diagnostic_draw_text_row\(\);/s &&
 $src =~ /bank2 void diagnostic_joystick_frame\(void\).*?diagnostic_bank3_task\(3\);\s*diagnostic_draw_title_text\(\);\s*diagnostic_bank3_task\(4\);\s*diagnostic_draw_joystick_text\(\);/s &&
 $src =~ /DIAG_PAIR_NUM_26.*?DIAG_PAIR_NUM_78/s
    or die "diagnostic lost canonical logo, Big-font fingerprint, title, or combined host/TV row\n";
@@ -206,8 +206,8 @@ $src =~ /instantiate "four_paddles\.c26" as diagnostic_paddles.*?diagnostic_text
 $src =~ /asm lda #6;\s*diagnostic_paddles_score_account_a\(\);/s &&
 $src =~ /bank1 void diagnostic_draw_text_row\(void\).*?diagnostic_paddles_score_latch0123_fixed\(\);\s*diagnostic_paddles_score_commit_latched1\(\);\s*WSYNC := \$A;.*?diagnostic_text_draw\(\);/s &&
 $src =~ /diagnostic_paddles_score_commit_latched2\(\);.*?diagnostic_paddles_score_commit_latched3\(\);/s &&
-$src =~ /diagnostic_paddles_score_commit_latched2\(\); WSYNC := \$A;\s*diagnostic_paddles_score_commit_latched3\(\); WSYNC := \$A;\s*diagnostic_paddles_advance_pair\(\);/s &&
-$src !~ /diagnostic_paddles_sample[0-3]\(\); WSYNC := \$A;/
+$src =~ /diagnostic_paddles_score_commit_latched2\(\);\s*WSYNC := \$A;\s*diagnostic_paddles_score_commit_latched3\(\);\s*WSYNC := \$A;\s*diagnostic_paddles_advance_pair\(\);/s &&
+$src !~ /diagnostic_paddles_sample[0-3]\(\);\s*WSYNC := \$A;/
    or die "diagnostic lost simultaneous score-integrated paddle sampling\n";
 
 my %collision_expected=(
@@ -240,7 +240,7 @@ $src =~ /DIAGNOSTIC_ROW_COUNT\s*:=\s*9/ && $src =~ /cartram uint8_t diagnostic_r
 $src =~ /cartram uint8_t diagnostic_tia_top_mask;\s*cartram uint8_t diagnostic_tia_bottom_mask;\s*cartram uint8_t diagnostic_tia_current_top;\s*cartram uint8_t diagnostic_tia_current_bottom;\s*cartram uint8_t diagnostic_tia_pass;/s &&
 $src =~ /bank3 void diagnostic_bank3_task\(uint8_t task\).*?diagnostic_prepare_collision_top\(\);.*?diagnostic_draw_collision_row\(\);.*?diagnostic_prepare_collision_bottom\(\);.*?diagnostic_draw_collision_row\(\);/s &&
 $src =~ /bank1 void diagnostic_prepare_detail1_row\(void\).*?diagnostic_detail1_row\+0.*?diagnostic_detail1_row\+5/s &&
-$src =~ /bank1 void diagnostic_draw_joystick_text\(void\).*?diagnostic_prepare_detail1_row\(\); diagnostic_draw_text_row\(\);/s &&
+$src =~ /bank1 void diagnostic_draw_joystick_text\(void\).*?diagnostic_prepare_detail1_row\(\);\s*diagnostic_draw_text_row\(\);/s &&
 $src =~ /bank2 void diagnostic_joystick_frame\(void\).*?diagnostic_draw_joystick_text\(\);\s*diagnostic_bank3_task\(0\);\s*diagnostic_draw_tia_panel\(\);/s &&
 $src =~ /asm lda #5;\s*asm sta\.a diagnostic_text_row;.*?\@diagnostic_collision_draw_loop/s
    or die "diagnostic 15-bit collision letter display is incomplete\n";
@@ -263,7 +263,7 @@ $src =~ /bank0 void diagnostic_audio_tick\(void\).*?AUDV0 := diagnostic_audio0\[
 $src =~ /inline void diagnostic_mute_audio\(void\).*?AUDV0 := 0;\s*AUDV1 := 0;/s &&
 $src =~ /diagnostic_controller_mode == DIAGNOSTIC_CONTROLLER_JOYSTICK\) \{\s*diagnostic_mute_audio\(\);\s*\}/s &&
 $src =~ /cartram uint8_t diagnostic_tia_top_mask;/ && $src =~ /cartram uint8_t diagnostic_tia_bottom_mask;/ &&
-$src =~ /AUDC0 := 4; AUDC1 := 4;.*?AUDF0 := 10; AUDF1 := 4;/s
+$src =~ /AUDC0 := 4;\s*AUDC1 := 4;.*?AUDF0 := 10;\s*AUDF1 := 4;/s
    or die "diagnostic dual-channel audio cadence or controller-exit mute is incomplete\n";
 
 my $boot_text=read_file($boot);

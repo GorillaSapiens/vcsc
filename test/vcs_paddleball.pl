@@ -34,9 +34,9 @@ $c =~ /TEMPLATE_account_gap/ && $c =~ /TEMPLATE_score_sample0/ &&
 $c =~ /TEMPLATE_score_sample1/ && $c =~ /TEMPLATE_score_advance_pair/ &&
 $c =~ /TEMPLATE_score_account_a/ or die "two-paddle API contract missing\n";
 $p =~ /three_plus_three_score_component\.c26/ && $p =~ /two_paddles\.c26/ or die "Paddleball lost required component composition\n";
-$p =~ /inline void score_paddle_sample0\(void\) \{ paddles_score_sample0\(\); \}/ &&
-$p =~ /inline void score_paddle_sample1\(void\) \{ paddles_score_sample1\(\); \}/ &&
-$p =~ /inline void score_paddle_advance_pair\(void\) \{ paddles_score_advance_pair\(\); \}/ &&
+$p =~ /inline void score_paddle_sample0\(void\)\s*\{\s*paddles_score_sample0\(\);\s*\}/ &&
+$p =~ /inline void score_paddle_sample1\(void\)\s*\{\s*paddles_score_sample1\(\);\s*\}/ &&
+$p =~ /inline void score_paddle_advance_pair\(void\)\s*\{\s*paddles_score_advance_pair\(\);\s*\}/ &&
 $p =~ /instantiate "three_plus_three_score_component\.c26" as score \(paddle_samples:=2\)/ &&
 $p =~ /asm lda #9;\s*paddles_score_account_a\(\);/s
    or die "Paddleball no longer samples paddles through the score renderer\n";

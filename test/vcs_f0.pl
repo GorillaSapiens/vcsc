@@ -73,10 +73,10 @@ $pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:F0.*?\$trampoline_offset:0x0f0
    or die "F0 profile lost bankcall/hotspot-safe corridor contract\n";
 for my $bank (0..15) {
    my $hex=sprintf('%02x',$bank);
-   $pt =~ /^bank\s+bank\Q$bank\E\s*\{[^\n]*\$file_index:\Q$bank\E[^\n]*\$link_start:0xf000[^\n]*\$cpu_start:0xf000[^\n]*\$bankcall_descriptor:0x\Q$hex\E[^\n]*\};/m
+   $pt =~ /^bank\s+bank\Q$bank\E\s*\{[^}]*\$file_index:\Q$bank\E[^}]*\$link_start:0xf000[^}]*\$cpu_start:0xf000[^}]*\$bankcall_descriptor:0x\Q$hex\E[^}]*\};/m
       or die "F0 physical bank $bank descriptor geometry drifted\n";
 }
-$pt =~ /^bank\s+bank15\s*\{[^\n]*\$startup[^\n]*\$bankcall_descriptor:0x0f[^\n]*\};/m
+$pt =~ /^bank\s+bank15\s*\{[^}]*\$startup[^}]*\$bankcall_descriptor:0x0f[^}]*\};/m
    or die "F0 startup bank is not physical bank 15\n";
 $pt !~ /\$select_access:/ or die "F0 profile must not pretend to have absolute selector hotspots\n";
 

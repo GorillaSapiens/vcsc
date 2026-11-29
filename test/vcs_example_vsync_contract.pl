@@ -26,6 +26,15 @@ sub read_file {
    local $/; my $d=<$f>; close($f); return defined($d)?$d:'';
 }
 sub without_usage { my($s)=@_; $s =~ s/\AMEMORY USAGE\n(?:  [^\n]+\n)+//; return $s; }
+sub scheduler_tokens {
+   my($source)=@_;
+   $source=assembly_legacy_view($source);
+   my$out='';
+   while($source =~ m{//[^\n]*|/\*.*?\*/|("(?:\\.|[^"\\])*")|(\S)}gs){
+      $out.=defined($1)?$1:defined($2)?$2:'';
+   }
+   return$out;
+}
 
 my $repo=shift @ARGV // usage(); my $tmp=shift @ARGV // usage(); usage() if @ARGV;
 $repo=abs_path($repo) // die "resolve repo\n"; make_path($tmp); $tmp=abs_path($tmp) // die "resolve tmp\n";
@@ -58,11 +67,12 @@ join("\n",@direct) eq join("\n",sort @expected)
 # Chess needs the shared deadline helper pinned to fixed ROM. Its generated
 # scheduler must otherwise remain the library scheduler, including load timing.
 {
-   my $shared=read_file("$repo/libraries/vcs/frame_ntsc.c26");
+   my $shared=assembly_legacy_view(read_file("$repo/libraries/vcs/frame_ntsc.c26"));
    $shared=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/g or die 'chess deadline pin';
    $shared=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
    my $expected="// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$shared;
-   read_file("$repo/$chess_frame") eq $expected or die 'chess scheduler differs from checked library derivation';
+   scheduler_tokens(read_file("$repo/$chess_frame")) eq scheduler_tokens($expected)
+      or die 'chess scheduler differs from checked library derivation';
 }
 
 {

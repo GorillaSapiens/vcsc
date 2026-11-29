@@ -42,10 +42,10 @@ $t =~ /parameter port := 0/ && $t =~ /TEMPLATE_position0/ && $t =~ /TEMPLATE_pos
    or die "two-paddle subset API regressed\n";
 
 $p =~ /include "4K\/mapper\.c26"/ && $p =~ /instantiate "four_paddles\.c26" as paddles/ or die "four-player example lost 4K\/four-paddle composition\n";
-$p =~ /inline void score_paddle_sample0\(void\) \{ paddles_score_sample0\(\); \}/ &&
-$p =~ /inline void score_paddle_sample1\(void\) \{ paddles_score_sample1\(\); \}/ &&
-$p =~ /inline void score_paddle_latch23_fixed\(void\) \{ paddles_score_latch23_fixed\(\); \}/ &&
-$p =~ /inline void score_paddle_advance_pair\(void\) \{ paddles_score_advance_pair\(\); \}/ &&
+$p =~ /inline void score_paddle_sample0\(void\)\s*\{\s*paddles_score_sample0\(\);\s*\}/ &&
+$p =~ /inline void score_paddle_sample1\(void\)\s*\{\s*paddles_score_sample1\(\);\s*\}/ &&
+$p =~ /inline void score_paddle_latch23_fixed\(void\)\s*\{\s*paddles_score_latch23_fixed\(\);\s*\}/ &&
+$p =~ /inline void score_paddle_advance_pair\(void\)\s*\{\s*paddles_score_advance_pair\(\);\s*\}/ &&
 $p =~ /instantiate "three_plus_three_score_component\.c26" as score \(paddle_samples:=4\)/ &&
 $p =~ /paddles_score_commit_latched23\(\);.*?asm lda #9;\s*paddles_score_account_a\(\);/s
    or die "four-player Paddleball no longer samples all four paddles through the score renderer\n";
@@ -59,7 +59,7 @@ $p =~ /paddles_sample3\(\);.*?asm inx;.*?asm sta WSYNC;\s*asm sta PF2;.*?paddles
 $p !~ /paddleball_pf2_pairs|paddleball_reposition_table/ &&
 $p =~ /asm txa;\s*asm and #4;\s*asm cmp #4;\s*asm lda #0;\s*asm ror;/s &&
 $p =~ /uint8_t ball_remainder := paddleball_ball_x;/ &&
-$p =~ /while \(ball_remainder >= 15\) \{ ball_remainder -= 15; \}/ &&
+$p =~ /while \(ball_remainder >= 15\)\s*\{\s*ball_remainder -= 15;\s*\}/ &&
 $p =~ /paddleball_ball_fine := \(ball_remainder \^ 7\) << 4;/
    or die "four-player renderer regained regular lookup tables or lost high-level fine-motion preparation\n";
 $p =~ /paddleball_position_ball.*?asm sta HMCLR;.*?asm sta HMP0,x;.*?asm sta WSYNC;\s*asm sta HMOVE;/s
