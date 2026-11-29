@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -15,7 +16,7 @@ use Symbol qw(gensym);
 sub usage { die "usage: $0 REPO TMP\n"; }
 sub slurp_fh { my($f)=@_; local $/; return <$f> // ''; }
 sub capture { my(@c)=@_; my$e=gensym; my$p=open3(my$i,my$o,$e,@c);close$i;my$so=slurp_fh($o);my$se=slurp_fh($e);waitpid($p,0);return($?>>8,$?&127,$so,$se); }
-sub read_file { my($p)=@_;open(my$f,'<:raw',$p)or die"read $p: $!\n";local$/;my$d=<$f>;close$f;return$d//''; }
+sub read_file { my($p)=@_;open(my$f,'<:raw',$p)or die"read $p: $!\n";local$/;my$d=<$f>;close$f;return assembly_contract_source($p, $d//''); }
 sub symbol_addr { my($m,$n)=@_; return hex($1) if $m =~ /\$([0-9A-Fa-f]{4})\s+\Q$n\E\b/; die "map missing $n\n"; }
 
 my$repo=shift@ARGV//usage();my$tmp=shift@ARGV//usage();usage()if@ARGV;

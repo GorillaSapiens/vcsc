@@ -99,89 +99,94 @@ require inline void TEMPLATE_begin_frame(void) {
 
 require void TEMPLATE_sample(void) {
 #if TEMPLATE_port == 0
-   asm lda SWCHA;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
+   asm {
+       lda SWCHA
+       lsr
+       lsr
+       lsr
+       lsr
+   }
 #elif TEMPLATE_port == 1
    asm lda SWCHA;
 #endif
-   asm and #$03;
-   asm sta.z TEMPLATE_next_phase;
+   asm {
+       and #$03
+       sta.z TEMPLATE_next_phase
+   }
 
 #if TEMPLATE_port == 0
    asm lda INPT4;
 #elif TEMPLATE_port == 1
    asm lda INPT5;
 #endif
-   asm bmi @TEMPLATE_button_released;
-   asm lda #1;
-   asm bne @TEMPLATE_button_store;
-   asm @TEMPLATE_button_released:;
-   asm lda #0;
-   asm @TEMPLATE_button_store:;
-   asm sta.z TEMPLATE_button;
+   asm {
+       bmi @TEMPLATE_button_released
+       lda #1
+       bne @TEMPLATE_button_store
+       @TEMPLATE_button_released:
+       lda #0
+       @TEMPLATE_button_store:
+       sta.z TEMPLATE_button
 
-   asm lda.z TEMPLATE_phase;
-   asm asl;
-   asm asl;
-   asm ora.z TEMPLATE_next_phase;
-   asm tax;
-   asm lda TEMPLATE_transition_table,x;
-   asm beq @TEMPLATE_no_step;
-   asm cmp #1;
-   asm beq @TEMPLATE_clockwise;
-   asm cmp #2;
-   asm beq @TEMPLATE_counterclockwise;
+       lda.z TEMPLATE_phase
+       asl
+       asl
+       ora.z TEMPLATE_next_phase
+       tax
+       lda TEMPLATE_transition_table,x
+       beq @TEMPLATE_no_step
+       cmp #1
+       beq @TEMPLATE_clockwise
+       cmp #2
+       beq @TEMPLATE_counterclockwise
+       ; Opposite states mean exactly one Gray state was missed. Preserve the
+       ; last known direction if there is one; otherwise refuse to guess.
+       lda.z TEMPLATE_direction
+       cmp #1
+       beq @TEMPLATE_skip_clockwise
+       cmp #2
+       beq @TEMPLATE_skip_counterclockwise
+       jmp @TEMPLATE_no_step
 
-   // Opposite states mean exactly one Gray state was missed. Preserve the
-   // last known direction if there is one; otherwise refuse to guess.
-   asm lda.z TEMPLATE_direction;
-   asm cmp #1;
-   asm beq @TEMPLATE_skip_clockwise;
-   asm cmp #2;
-   asm beq @TEMPLATE_skip_counterclockwise;
-   asm jmp @TEMPLATE_no_step;
+       @TEMPLATE_clockwise:
+       lda #1
+       sta.z TEMPLATE_step
+       inc.z TEMPLATE_delta
+       sta.z TEMPLATE_direction
+       jmp @TEMPLATE_update_phase
 
-   asm @TEMPLATE_clockwise:;
-   asm lda #1;
-   asm sta.z TEMPLATE_step;
-   asm inc.z TEMPLATE_delta;
-   asm sta.z TEMPLATE_direction;
-   asm jmp @TEMPLATE_update_phase;
+       @TEMPLATE_counterclockwise:
+       lda #$ff
+       sta.z TEMPLATE_step
+       dec.z TEMPLATE_delta
+       lda #2
+       sta.z TEMPLATE_direction
+       jmp @TEMPLATE_update_phase
 
-   asm @TEMPLATE_counterclockwise:;
-   asm lda #$ff;
-   asm sta.z TEMPLATE_step;
-   asm dec.z TEMPLATE_delta;
-   asm lda #2;
-   asm sta.z TEMPLATE_direction;
-   asm jmp @TEMPLATE_update_phase;
+       @TEMPLATE_skip_clockwise:
+       lda #2
+       sta.z TEMPLATE_step
+       clc
+       lda.z TEMPLATE_delta
+       adc #2
+       sta.z TEMPLATE_delta
+       jmp @TEMPLATE_update_phase
 
-   asm @TEMPLATE_skip_clockwise:;
-   asm lda #2;
-   asm sta.z TEMPLATE_step;
-   asm clc;
-   asm lda.z TEMPLATE_delta;
-   asm adc #2;
-   asm sta.z TEMPLATE_delta;
-   asm jmp @TEMPLATE_update_phase;
+       @TEMPLATE_skip_counterclockwise:
+       lda #$fe
+       sta.z TEMPLATE_step
+       sec
+       lda.z TEMPLATE_delta
+       sbc #2
+       sta.z TEMPLATE_delta
+       jmp @TEMPLATE_update_phase
 
-   asm @TEMPLATE_skip_counterclockwise:;
-   asm lda #$fe;
-   asm sta.z TEMPLATE_step;
-   asm sec;
-   asm lda.z TEMPLATE_delta;
-   asm sbc #2;
-   asm sta.z TEMPLATE_delta;
-   asm jmp @TEMPLATE_update_phase;
+       @TEMPLATE_no_step:
+       lda #0
+       sta.z TEMPLATE_step
 
-   asm @TEMPLATE_no_step:;
-   asm lda #0;
-   asm sta.z TEMPLATE_step;
-
-   asm @TEMPLATE_update_phase:;
-   asm lda.z TEMPLATE_next_phase;
-   asm sta.z TEMPLATE_phase;
+       @TEMPLATE_update_phase:
+       lda.z TEMPLATE_next_phase
+       sta.z TEMPLATE_phase
+   }
 }

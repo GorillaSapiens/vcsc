@@ -5,13 +5,14 @@
 # expectstdout: vcs_layers_objects ok
 # expectexit: 0
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
 use IPC::Open3;
 use Symbol qw(gensym);
 my($repo,$tmp)=@ARGV;$repo=abs_path($repo);make_path($tmp);$tmp=abs_path($tmp);
-sub readfile {open my$f,'<:raw',$_[0] or die$!;local$/;return <$f>;}
+sub readfile {open my$f,'<:raw',$_[0] or die$!;local$/;return assembly_contract_source($_[0], <$f>);}
 sub save {open my$f,'>:raw',$_[0] or die$!;print $f $_[1];}
 sub run {
    my(@cmd)=@_;my$err=gensym;my$p=open3(my$i,my$o,$err,@cmd);close$i;

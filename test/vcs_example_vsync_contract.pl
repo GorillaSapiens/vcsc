@@ -5,6 +5,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Find qw(find);
@@ -66,7 +67,7 @@ join("\n",@direct) eq join("\n",sort @expected)
 
 {
    my $rel=$blank_screen;
-   my $asm=read_file(File::Spec->catfile($repo,split('/', $rel)));
+   my $asm=assembly_legacy_view(read_file(File::Spec->catfile($repo,split('/', $rel))));
    $asm =~ /asm lda #2;\s*asm sta WSYNC;\s*asm sta VSYNC;\s*asm lda #0;\s*asm sta WSYNC;\s*asm sta WSYNC;\s*asm sta WSYNC;\s*asm sta VSYNC;/s
       or die "$rel lost exact same-phase VSYNC stores\n";
 }

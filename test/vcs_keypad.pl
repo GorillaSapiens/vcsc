@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -15,7 +16,7 @@ use Symbol qw(gensym);
 sub usage { die "usage: $0 REPO TMP\n"; }
 sub slurp_fh { my($f)=@_; local $/; return <$f> // ''; }
 sub capture { my(@c)=@_; my$e=gensym; my$p=open3(my$i,my$o,$e,@c);close$i;my$so=slurp_fh($o);my$se=slurp_fh($e);waitpid($p,0);return($?>>8,$?&127,$so,$se); }
-sub read_file { my($p)=@_;open(my$f,'<:raw',$p)or die"read $p: $!\n";local$/;my$d=<$f>;close$f;return$d//''; }
+sub read_file { my($p)=@_;open(my$f,'<:raw',$p)or die"read $p: $!\n";local$/;my$d=<$f>;close$f;return assembly_contract_source($p, $d//''); }
 sub symbol_addr { my($m,$n)=@_; return hex($1) if $m =~ /\$([0-9A-Fa-f]{4})\s+\Q$n\E\b/; die "map missing $n\n"; }
 
 my$repo=shift@ARGV//usage();my$tmp=shift@ARGV//usage();usage()if@ARGV;
@@ -28,7 +29,7 @@ my$component=File::Spec->catfile($vcs,'keypad_controller.c26');
 my$left_fixture=File::Spec->catfile($repo,qw(test fixtures keypad_left keypad_left.c26));
 my$right_fixture=File::Spec->catfile($repo,qw(test fixtures keypad_right keypad_right.c26));
 
-my$c=read_file($component);my$e=read_file($example);
+my$c=read_file($component);my$e=assembly_legacy_view(read_file($example));
 $c =~ /parameter port := 0/ && $c =~ /TEMPLATE_keys/ && $c =~ /TEMPLATE_pressed/ &&
 $c =~ /TEMPLATE_released/ && $c =~ /TEMPLATE_KEY_HASH := 12/ &&
 $c =~ /SWACNT := SWACNT \| 0xf0/ && $c =~ /SWACNT := SWACNT \| 0x0f/ &&

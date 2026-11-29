@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
@@ -90,7 +91,7 @@ my $ignore_text=read_file($examples_ignore);
 $ignore_text =~ /^!diagnostic_boot\.s26$/m
    or die "examples/07_diagnostics/field_diagnostic/.gitignore would omit maintained diagnostic_boot.s26 from handoff tarballs\n";
 
-my $src=read_file($source);
+my $src=assembly_legacy_view(read_file($source));
 my $idx=read_file($indices);
 my $collision_font_text=read_file($collision_font);
 my $fingerprint_font_text=read_file($fingerprint_font);

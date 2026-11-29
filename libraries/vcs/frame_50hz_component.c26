@@ -25,12 +25,14 @@ inline void TEMPLATE_wait_visible_tail_scanlines(uint8_t scanlines) {
       scanlines--;
    }
 
-   asm ldy #3;
-   asm @return_delay:;
-   asm dey;
-   asm bne.same @return_delay;
-   asm nop;
-   asm bit.z $00;
+   asm {
+       ldy #3
+       @return_delay:
+       dey
+       bne.same @return_delay
+       nop
+       bit.z $00
+   }
 }
 
 inline void TEMPLATE_wait_component_scanlines(uint8_t scanlines) {
@@ -40,14 +42,16 @@ inline void TEMPLATE_wait_component_scanlines(uint8_t scanlines) {
       scanlines--;
    }
 
-   asm ldy #11;
-   asm @delay:;
-   asm dey;
-   asm bne.same @delay;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm bit.z $00;
+   asm {
+       ldy #11
+       @delay:
+       dey
+       bne.same @delay
+       nop
+       nop
+       nop
+       bit.z $00
+   }
 }
 
 inline void TEMPLATE_component_handoff(void) {
@@ -60,10 +64,12 @@ inline void TEMPLATE_component_handoff(void) {
 // Normalize the component path to that same established phase so the shared
 // overscan TIM64T deadline retains its calibrated 312-line frame.
 inline void TEMPLATE_component_to_overscan_handoff(void) {
-   asm ldy #3;
-   asm @visible_to_overscan_delay:;
-   asm dey;
-   asm bne.same @visible_to_overscan_delay;
+   asm {
+       ldy #3
+       @visible_to_overscan_delay:
+       dey
+       bne.same @visible_to_overscan_delay
+   }
 }
 
 inline void TEMPLATE_vsync(void) {
@@ -85,48 +91,54 @@ static uint8_t TEMPLATE_overrun_flags := 0;
 static uint8_t TEMPLATE_overrun_phase := 0;
 
 static void TEMPLATE_finish_deadline(void) {
-   asm @wait:
-   asm lda TIMINT
-   asm bmi @overrun
-   asm lda INTIM
-   asm bmi @overrun
-   asm beq @done
-   asm bne @wait
-   asm @overrun:
-   asm lda TEMPLATE_overrun_flags
-   asm ora TEMPLATE_overrun_phase
-   asm sta TEMPLATE_overrun_flags
-   // Normal completion already has A == 0 from INTIM.  Normalize only the
-   // overrun tail so the phase transition can consume A directly.
-   asm lda #0
-   asm @done:
+   asm {
+       @wait:
+       lda TIMINT
+       bmi @overrun
+       lda INTIM
+       bmi @overrun
+       beq @done
+       bne @wait
+       @overrun:
+       lda TEMPLATE_overrun_flags
+       ora TEMPLATE_overrun_phase
+       sta TEMPLATE_overrun_flags
+       ; Normal completion already has A == 0 from INTIM.  Normalize only the
+       ; overrun tail so the phase transition can consume A directly.
+       lda #0
+       @done:
+   }
 }
 #else
 static void TEMPLATE_finish_deadline(void) {
-   asm @wait:
-   asm lda TIMINT
-   asm bmi @timint_overrun
-   // Preserve A==0 across the INTIM read.  X is caller-clobbered.
-   asm ldx INTIM
-   asm bmi @done
-   asm bne @wait
-   asm @done:
-   asm rts
-   // An asserted TIMINT read is $80, so ASL yields the required zero.
-   asm @timint_overrun:
-   asm asl
+   asm {
+       @wait:
+       lda TIMINT
+       bmi @timint_overrun
+       ; Preserve A==0 across the INTIM read.  X is caller-clobbered.
+       ldx INTIM
+       bmi @done
+       bne @wait
+       @done:
+       rts
+       ; An asserted TIMINT read is $80, so ASL yields the required zero.
+       @timint_overrun:
+       asl
+   }
 }
 #endif
 
 inline void TEMPLATE_begin_vblank(void) {
    // Keep the exact pulse exact; restore the historical callback phase only
    // after VSYNC is low (3 + 5*2 = 13 cycles).
-   asm bit.z $00;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
+   asm {
+       bit.z $00
+       nop
+       nop
+       nop
+       nop
+       nop
+   }
    VBLANK := 2;
    TIM64T := TEMPLATE_vblank_tim64t`uint8_t;
 }
@@ -139,8 +151,10 @@ inline void TEMPLATE_end_vblank(void) {
    // Do not materialize zero between the timer poll and WSYNC: if the poll
    // returns near the end of a scanline, that load can push WSYNC onto the
    // following line and lengthen the frame.
-   asm sta WSYNC
-   asm sta VBLANK
+   asm {
+       sta WSYNC
+       sta VBLANK
+   }
 }
 
 inline void TEMPLATE_begin_overscan(void) {

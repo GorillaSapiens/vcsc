@@ -104,174 +104,206 @@ static inline void TEMPLATE_prepare_pointers(void) {
 #if TEMPLATE_compact_font && TEMPLATE_glyph_rows == 8
 
    // Digits 1/2: only digit*8 is needed because score_font is page-contained.
-   asm lda TEMPLATE_score+2;
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm sta TEMPLATE_offsets;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta TEMPLATE_offsets+1;
-
-   // Digits 3/4 retain complete pointers.
-   asm lda TEMPLATE_score+1;
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+1;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+2;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+3;
-
-   // Digits 5/6 retain complete pointers.
-   asm lda TEMPLATE_score;
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+4;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+5;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+6;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+7;
+   asm {
+       lda TEMPLATE_score+2
+       tax
+       and #$f0
+       lsr
+       sta TEMPLATE_offsets
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       sta TEMPLATE_offsets+1
+       ; Digits 3/4 retain complete pointers.
+       lda TEMPLATE_score+1
+       tax
+       and #$f0
+       lsr
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+1
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+2
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+3
+       ; Digits 5/6 retain complete pointers.
+       lda TEMPLATE_score
+       tax
+       and #$f0
+       lsr
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+4
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+5
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+6
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+7
+   }
 #else
 
    // Build six complete 16-bit pointers in human digit order. Packed BCD is
    // little-endian, so score+2 supplies digits 1/2 and score supplies 5/6.
-   asm lda TEMPLATE_score+2;
-   asm tax;
-   asm and #$f0;
+   asm {
+       lda TEMPLATE_score+2
+       tax
+       and #$f0
+   }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       lsr
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+1;
-   asm txa;
-   asm and #$0f;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+1
+       txa
+       and #$0f
+   }
 #if TEMPLATE_glyph_rows == 8
-   asm asl;
-   asm asl;
-   asm asl;
+   asm {
+       asl
+       asl
+       asl
+   }
 #else
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+2;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+3;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+2
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+3
 
-   asm lda TEMPLATE_score+1;
-   asm tax;
-   asm and #$f0;
+       lda TEMPLATE_score+1
+       tax
+       and #$f0
+   }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       lsr
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+4;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+5;
-   asm txa;
-   asm and #$0f;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+4
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+5
+       txa
+       and #$0f
+   }
 #if TEMPLATE_glyph_rows == 8
-   asm asl;
-   asm asl;
-   asm asl;
+   asm {
+       asl
+       asl
+       asl
+   }
 #else
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+6;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+7;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+6
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+7
 
-   asm lda TEMPLATE_score;
-   asm tax;
-   asm and #$f0;
+       lda TEMPLATE_score
+       tax
+       and #$f0
+   }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       lsr
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+8;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+9;
-   asm txa;
-   asm and #$0f;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+8
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+9
+       txa
+       and #$0f
+   }
 #if TEMPLATE_glyph_rows == 8
-   asm asl;
-   asm asl;
-   asm asl;
+   asm {
+       asl
+       asl
+       asl
+   }
 #else
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+10;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+11;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+10
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+11
+   }
 #endif
 }
 
@@ -289,262 +321,257 @@ require inline void TEMPLATE_draw(void) {
    // Position P0 at x=112 and P1 at x=120, so the final P1 copy ends at
    // x=159. These calibrated fine-motion values compensate for the eleven-NOP
    // coarse-position delay and consecutive RESP strobes.
-   asm lda #$03;
-   asm sta NUSIZ0;
-   asm sta NUSIZ1;
-   // Clear HMxx and preserve the original positioning phase. The
-   // mutable color is loaded after RESP0/RESP1 so its extra zero-page cycle
-   // cannot move the right-justified score.
-   asm sta HMCLR;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda #$c0;
-   asm sta HMP0;
-   asm lda #$d0;
-   asm sta HMP1;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm sta RESP0;
-   asm sta RESP1;
-   asm lda.z TEMPLATE_color;
-   asm sta COLUP0;
-   asm sta COLUP1;
-   asm sta WSYNC;
-
-   // Apply motion, clear both player pipelines, enable VDEL, and preload the
-   // first glyph. The eight visible rows are unrolled so row-to-row setup can
-   // straddle the scanline boundary while the four late writes remain inside
-   // the narrow copy-update windows at the right edge.
-   asm sta HMOVE;
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta GRP0;
-   // Preserve the former eight-cycle color reload while clearing reflection.
-   asm sta REFP0;
-   asm sta REFP1;
-   asm nop;
-   asm lda #1;
-   asm sta VDELP0;
-   asm sta VDELP1;
+   asm {
+       lda #$03
+       sta NUSIZ0
+       sta NUSIZ1
+       ; Clear HMxx and preserve the original positioning phase. The
+       ; mutable color is loaded after RESP0/RESP1 so its extra zero-page cycle
+       ; cannot move the right-justified score.
+       sta HMCLR
+       nop
+       nop
+       nop
+       nop
+       lda #$c0
+       sta HMP0
+       lda #$d0
+       sta HMP1
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       sta RESP0
+       sta RESP1
+       lda.z TEMPLATE_color
+       sta COLUP0
+       sta COLUP1
+       sta WSYNC
+       ; Apply motion, clear both player pipelines, enable VDEL, and preload the
+       ; first glyph. The eight visible rows are unrolled so row-to-row setup can
+       ; straddle the scanline boundary while the four late writes remain inside
+       ; the narrow copy-update windows at the right edge.
+       sta HMOVE
+       lda #0
+       sta GRP0
+       sta GRP1
+       sta GRP0
+       ; Preserve the former eight-cycle color reload while clearing reflection.
+       sta REFP0
+       sta REFP1
+       nop
+       lda #1
+       sta VDELP0
+       sta VDELP1
+   }
 #if TEMPLATE_compact_font && TEMPLATE_glyph_rows == 8
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+7,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-
-   // Glyph row 1: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+7,y;
-   asm ldy #7;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 2: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+6,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+6,y;
-   asm ldy #6;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 3: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+5,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+5,y;
-   asm ldy #5;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 4: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+4,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+4,y;
-   asm ldy #4;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 5: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+3,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+3,y;
-   asm ldy #3;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 6: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+2,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+2,y;
-   asm ldy #2;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 7: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+1,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+1,y;
-   asm ldy #1;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Glyph row 8: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+0,y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+0,y;
-   asm ldy #0;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
+   asm {
+       ldy TEMPLATE_offsets
+       lda score_font+7,y
+       sta GRP0
+       sta WSYNC
+       ; Glyph row 1: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+7,y
+       ldy #7
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 2: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+6,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+6,y
+       ldy #6
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 3: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+5,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+5,y
+       ldy #5
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 4: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+4,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+4,y
+       ldy #4
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 5: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+3,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+3,y
+       ldy #3
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 6: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+2,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+2,y
+       ldy #2
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 7: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+1,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+1,y
+       ldy #1
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Glyph row 8: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       ldy TEMPLATE_offsets
+       lda score_font+0,y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       ldy TEMPLATE_offsets+1
+       lda score_font+0,y
+       ldy #0
+       sta GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+   }
 #else
 #if TEMPLATE_glyph_rows == 1
    asm ldy #0;
@@ -563,35 +590,36 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #7;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm sta WSYNC;
-
-   // Glyph row 1: TIA write events land at CPU cycles 55, 58, 61, and 64.
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       sta WSYNC
+       ; Glyph row 1: TIA write events land at CPU cycles 55, 58, 61, and 64.
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 
    #if TEMPLATE_glyph_rows >= 2
 // Glyph row 2: TIA write events land at CPU cycles 55, 58, 61, and 64.
@@ -610,29 +638,31 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #6;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 #endif
 
 #if TEMPLATE_glyph_rows >= 3
@@ -650,29 +680,31 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #5;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 #endif
 
 #if TEMPLATE_glyph_rows >= 4
@@ -688,29 +720,31 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #4;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 #endif
 
 #if TEMPLATE_glyph_rows >= 5
@@ -724,29 +758,31 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #3;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 #endif
 
 #if TEMPLATE_glyph_rows >= 6
@@ -758,29 +794,31 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #2;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 #endif
 
 #if TEMPLATE_glyph_rows >= 7
@@ -790,29 +828,31 @@ require inline void TEMPLATE_draw(void) {
 #elif TEMPLATE_glyph_rows == 8
    asm ldy #1;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+   }
 #endif
 
 #if TEMPLATE_glyph_rows >= 8
@@ -820,41 +860,45 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_glyph_rows == 8
    asm ldy #0;
 #endif
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm bit TEMPLATE_delayed;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
+   asm {
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       bit TEMPLATE_delayed
+       nop
+       nop
+       nop
+       nop
+       nop
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+   }
 #endif
 
 #endif
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-   asm sta WSYNC;
+   asm {
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       sta WSYNC
 
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta GRP0;
-   asm sta VDELP0;
-   asm sta VDELP1;
-   asm sta WSYNC;
+       lda #0
+       sta GRP0
+       sta GRP1
+       sta GRP0
+       sta VDELP0
+       sta VDELP1
+       sta WSYNC
+   }
 }
 
 require inline void TEMPLATE_overscan(void) {

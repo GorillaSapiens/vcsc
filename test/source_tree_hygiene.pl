@@ -5,6 +5,9 @@
 # expectexit: 0
 
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
@@ -538,13 +541,13 @@ for my $component (
    'all_five/all_five.c26',
    'all_five_unofficial/all_five_unofficial.c26',
 ) {
-   my $source=slurp(File::Spec->catfile($repo,'libraries','vcs','renderers',split('/',$component)));
+   my $source=assembly_legacy_view(slurp(File::Spec->catfile($repo,'libraries','vcs','renderers',split('/',$component))));
    index($source,'asm .callstackextra 4;')>=0
       or die "$component lost its object-owned inline-assembly stack allowance\n";
 }
 {
    my $component='multisprite/multisprite.c26';
-   my $source=slurp(File::Spec->catfile($repo,'libraries','vcs','renderers',split('/',$component)));
+   my $source=assembly_legacy_view(slurp(File::Spec->catfile($repo,'libraries','vcs','renderers',split('/',$component))));
    index($source,'asm .callstackextra 2;')>=0
       or die "$component lost its reduced object-owned inline-assembly stack allowance\n";
 }
@@ -552,13 +555,13 @@ for my $component (
    'player_color/player_color.c26',
    'player_color_181_unofficial/player_color_181_unofficial.c26',
 ) {
-   my $source=slurp(File::Spec->catfile($repo,'libraries','vcs','renderers',split('/',$component)));
+   my $source=assembly_legacy_view(slurp(File::Spec->catfile($repo,'libraries','vcs','renderers',split('/',$component))));
    index($source,'asm .callstackextra 0;')>=0 &&
    index($source,'TEMPLATE_object_masks')<0 &&
    index($source,'asm dec.z TEMPLATE_ball_y;')>=0
       or die "$component lost its mask-free direct-countdown zero-extra-stack contract\n";
 }
-my $player_color_source=slurp(File::Spec->catfile($repo,'libraries','vcs','renderers','player_color','player_color.c26'));
+my $player_color_source=assembly_legacy_view(slurp(File::Spec->catfile($repo,'libraries','vcs','renderers','player_color','player_color.c26')));
 index($player_color_source,'parameter lines;')>=0 &&
 index($player_color_source,'#if TEMPLATE_lines == 192')>=0 &&
 index($player_color_source,'#elif TEMPLATE_lines == 181')>=0 &&
@@ -1124,7 +1127,7 @@ my %text=map { $_ => slurp($_) } @test_files;
 # Audit callers in examples, private fixtures and libraries, not just goldens.
 find({no_chdir=>1,wanted=>sub {
    return unless -f $_ && /\.c26\z/;
-   my$body=slurp($_); $body=~s{//[^\n]*|/\*.*?\*/}{}gs;
+   my$body=assembly_legacy_view(slurp($_)); $body=~s{//[^\n]*|/\*.*?\*/}{}gs;
    if($body=~/asm \@TEMPLATE_player_position_zero_gap:;/) {
       $body=~/asm \@TEMPLATE_player_position_zero_gap:;\s*asm cpx #1;\s*asm beq.same \@TEMPLATE_player_position_left_edge;/ &&
       $body=~/asm \@TEMPLATE_player_position_left_edge:;\s*asm ldx #11;\s*asm lda #\$a0;\s*asm clc;\s*asm rts;/

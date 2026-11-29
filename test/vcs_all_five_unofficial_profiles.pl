@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -19,7 +20,7 @@ sub capture {
    my $so=slurp_fh($out); my $se=slurp_fh($err); waitpid($pid,0);
    return ($? >> 8,$? & 127,$so,$se);
 }
-sub read_file { my($p)=@_; open(my $f,'<:raw',$p) or die "read $p: $!\n"; local $/; my $d=<$f>; close($f); return $d // ''; }
+sub read_file { my($p)=@_; open(my $f,'<:raw',$p) or die "read $p: $!\n"; local $/; my $d=<$f>; close($f); return assembly_contract_source($p, $d // ''); }
 sub used_rom { my($out)=@_; $out =~ /^  rom\s+used=(\d+) bytes\b/mi or die "missing ROM usage:\n$out"; return 0+$1; }
 sub bss_size {
    my($map,$name)=@_;

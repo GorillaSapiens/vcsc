@@ -63,88 +63,89 @@ const uint8_t TEMPLATE_repost[16] := {
 // RESP0 write lands at a fixed phase.  The `bit.z $00` and the pair of nops are
 // calibrating that phase.
 require inline void TEMPLATE_establish(void) {
-   asm sta WSYNC;
+   asm {
+       sta WSYNC
 
-   asm ldx #4;
-   asm bit.z $00;
-   asm lda.zx TEMPLATE_pos_x,x;
-   asm sec;
-   asm @l4:;
-   asm sbc #15;
-   asm bcs.same @l4;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda TEMPLATE_repost + 16 - 256,y;
-   asm sta HMP0,x;
-   asm sta WSYNC;
+       ldx #4
+       bit.z $00
+       lda.zx TEMPLATE_pos_x,x
+       sec
+       @l4:
+       sbc #15
+       bcs.same @l4
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda TEMPLATE_repost + 16 - 256,y
+       sta HMP0,x
+       sta WSYNC
 
-   asm ldx #3;
-   asm bit.z $00;
-   asm lda.zx TEMPLATE_pos_x,x;
-   asm sec;
-   asm @l3:;
-   asm sbc #15;
-   asm bcs.same @l3;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda TEMPLATE_repost + 16 - 256,y;
-   asm sta HMP0,x;
-   asm sta WSYNC;
+       ldx #3
+       bit.z $00
+       lda.zx TEMPLATE_pos_x,x
+       sec
+       @l3:
+       sbc #15
+       bcs.same @l3
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda TEMPLATE_repost + 16 - 256,y
+       sta HMP0,x
+       sta WSYNC
 
-   asm ldx #2;
-   asm bit.z $00;
-   asm lda.zx TEMPLATE_pos_x,x;
-   asm sec;
-   asm @l2:;
-   asm sbc #15;
-   asm bcs.same @l2;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda TEMPLATE_repost + 16 - 256,y;
-   asm sta HMP0,x;
-   asm sta WSYNC;
+       ldx #2
+       bit.z $00
+       lda.zx TEMPLATE_pos_x,x
+       sec
+       @l2:
+       sbc #15
+       bcs.same @l2
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda TEMPLATE_repost + 16 - 256,y
+       sta HMP0,x
+       sta WSYNC
 
-   asm ldx #1;
-   asm bit.z $00;
-   asm lda.zx TEMPLATE_pos_x,x;
-   asm sec;
-   asm @l1:;
-   asm sbc #15;
-   asm bcs.same @l1;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda TEMPLATE_repost + 16 - 256,y;
-   asm sta HMP0,x;
-   asm sta WSYNC;
+       ldx #1
+       bit.z $00
+       lda.zx TEMPLATE_pos_x,x
+       sec
+       @l1:
+       sbc #15
+       bcs.same @l1
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda TEMPLATE_repost + 16 - 256,y
+       sta HMP0,x
+       sta WSYNC
 
-   asm ldx #0;
-   asm bit.z $00;
-   asm lda.zx TEMPLATE_pos_x,x;
-   asm sec;
-   asm @l0:;
-   asm sbc #15;
-   asm bcs.same @l0;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda TEMPLATE_repost + 16 - 256,y;
-   asm sta HMP0,x;
-   asm sta WSYNC;
+       ldx #0
+       bit.z $00
+       lda.zx TEMPLATE_pos_x,x
+       sec
+       @l0:
+       sbc #15
+       bcs.same @l0
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda TEMPLATE_repost + 16 - 256,y
+       sta HMP0,x
+       sta WSYNC
+       ; One strobe applies all five latches.
+       sta HMOVE
 
-   // One strobe applies all five latches.
-   asm sta HMOVE;
-
-   asm lda #TEMPLATE_p0_nusiz;
-   asm sta NUSIZ0;
-   asm lda #TEMPLATE_p1_nusiz;
-   asm sta NUSIZ1;
+       lda #TEMPLATE_p0_nusiz
+       sta NUSIZ0
+       lda #TEMPLATE_p1_nusiz
+       sta NUSIZ1
+   }
 }

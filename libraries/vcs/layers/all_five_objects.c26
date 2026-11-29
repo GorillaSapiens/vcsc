@@ -38,220 +38,226 @@ uint8_t layers_player1_limit;
 // These do not write graphics/colours: their deadlines belong to the enclosing
 // drawing schedule, which can separate the counter test from the TIA stores.
 inline void layers_step_player0(void) {
-   asm ldy.z layers_player0_counter;
-   asm dey;
-   asm sty.z layers_player0_counter;
-   asm cpy.z layers_player0_limit;
+   asm {
+       ldy.z layers_player0_counter
+       dey
+       sty.z layers_player0_counter
+       cpy.z layers_player0_limit
+   }
 }
 
 inline void layers_step_player1(void) {
-   asm ldy.z layers_player1_counter;
-   asm dey;
-   asm sty.z layers_player1_counter;
-   asm cpy.z layers_player1_limit;
+   asm {
+       ldy.z layers_player1_counter
+       dey
+       sty.z layers_player1_counter
+       cpy.z layers_player1_limit
+   }
 }
 
 inline void layers_prepare_vertical(void) {
    // Local JSR helpers use six stack bytes at peak (including the first JSR).
-   asm .callstackextra 4;
-   asm jsr @build_masks;
-   asm jmp @built;
-   asm @build_masks:;
-   asm ldy #0;
-   asm ldx #0;
-   asm @clear:;
-   asm sty.zx layers_object_masks,x;
-   asm sty.zx layers_object_masks + 1,x;
-   asm sty.zx layers_object_masks + 2,x;
-   asm txa;
-   asm clc;
-   asm adc #4;
-   asm tax;
-   asm cpx #48;
-   asm bcc.same @clear;
-   // Ball needs one additional pair of lookahead for VDELBL.
-   asm lda #96;
-   asm sta.z layers_object_masks + 31;
-   asm lda.z layers_ball_y;
-   asm clc;
-   asm adc #2;
-   asm ldy.z layers_ball_height;
-   asm ldx #0;
-   asm jsr @prepare_one;
-   asm lda #96;
-   asm sta.z layers_object_masks + 31;
-   asm lda.z layers_missile1_y;
-   asm clc;
-   asm adc #1;
-   asm ldy.z layers_missile1_height;
-   asm ldx #1;
-   asm jsr @prepare_one;
-   asm lda.z layers_missile0_y;
-   asm clc;
-   asm adc #1;
-   asm ldy.z layers_missile0_height;
-   asm ldx #2;
-   asm jsr @prepare_one;
-   asm rts;
-   asm @prepare_one:;
-   asm sta.z layers_object_masks + 11;
-   asm stx.z layers_object_masks + 3;
-   asm sty.z layers_object_masks + 35;
-   asm sec;
-   asm sbc.z layers_object_masks + 35;
-   asm sta.z layers_object_masks + 7;
-   asm sta.z layers_object_masks + 39;
-   asm cmp.z layers_object_masks + 11;
-   asm bcc.same @no_wrap;
-   asm beq.same @no_wrap;
-   asm lda.z layers_object_masks + 11;
-   asm beq.same @wrapped_high;
-   asm cmp.z layers_object_masks + 31;
-   asm bcc.same @wrapped_low_ready;
-   asm beq.same @wrapped_low_ready;
-   asm lda.z layers_object_masks + 31;
-   asm sta.z layers_object_masks + 11;
-   asm @wrapped_low_ready:;
-   asm lda #1;
-   asm sta.z layers_object_masks + 7;
-   asm jsr @set_range;
-   asm @wrapped_high:;
-   asm lda.z layers_object_masks + 39;
-   asm cmp.z layers_object_masks + 31;
-   asm bcc.same @wrapped_high_ready;
-   asm beq.same @wrapped_high_ready;
-   asm rts;
-   asm @wrapped_high_ready:;
-   asm sta.z layers_object_masks + 7;
-   asm lda.z layers_object_masks + 31;
-   asm sta.z layers_object_masks + 11;
-   asm jsr @set_range;
-   asm rts;
-   asm @no_wrap:;
-   asm lda.z layers_object_masks + 7;
-   asm bne.same @first_ready;
-   asm lda #1;
-   asm sta.z layers_object_masks + 7;
-   asm @first_ready:;
-   asm lda.z layers_object_masks + 11;
-   asm cmp.z layers_object_masks + 31;
-   asm bcc.same @last_ready;
-   asm beq.same @last_ready;
-   asm lda.z layers_object_masks + 31;
-   asm sta.z layers_object_masks + 11;
-   asm @last_ready:;
-   asm lda.z layers_object_masks + 7;
-   asm cmp.z layers_object_masks + 11;
-   asm bcc.same @set_range;
-   asm beq.same @set_range;
-   asm rts;
-   asm @set_range:;
-   asm lda.z layers_object_masks + 7;
-   asm sec;
-   asm sbc #1;
-   asm tay;
-   asm and #7;
-   asm tax;
-   asm lda @start_bits,x;
-   asm sta.z layers_object_masks + 23;
-   asm tya;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm sta.z layers_object_masks + 15;
-   asm lda.z layers_object_masks + 11;
-   asm sec;
-   asm sbc #1;
-   asm tay;
-   asm and #7;
-   asm tax;
-   asm lda @end_bits,x;
-   asm sta.z layers_object_masks + 27;
-   asm tya;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm sta.z layers_object_masks + 19;
-   asm lda.z layers_object_masks + 15;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc.z layers_object_masks + 3;
-   asm tax;
-   asm lda.z layers_object_masks + 15;
-   asm cmp.z layers_object_masks + 19;
-   asm bne.same @many;
-   asm lda.z layers_object_masks + 23;
-   asm and.z layers_object_masks + 27;
-   asm ora.zx layers_object_masks,x;
-   asm sta.zx layers_object_masks,x;
-   asm rts;
-   asm @many:;
-   asm lda.zx layers_object_masks,x;
-   asm ora.z layers_object_masks + 23;
-   asm sta.zx layers_object_masks,x;
-   asm inc.z layers_object_masks + 15;
-   asm @middle:;
-   asm lda.z layers_object_masks + 15;
-   asm cmp.z layers_object_masks + 19;
-   asm bcs.same @last;
-   asm txa;
-   asm clc;
-   asm adc #4;
-   asm tax;
-   asm lda #$ff;
-   asm sta.zx layers_object_masks,x;
-   asm inc.z layers_object_masks + 15;
-   asm jmp @middle;
-   asm @last:;
-   asm txa;
-   asm clc;
-   asm adc #4;
-   asm tax;
-   asm lda.zx layers_object_masks,x;
-   asm ora.z layers_object_masks + 27;
-   asm sta.zx layers_object_masks,x;
-   asm rts;
-   asm @start_bits:;
-   asm .byte $ff,$fe,$fc,$f8,$f0,$e0,$c0,$80;
-   asm @end_bits:;
-   asm .byte $01,$03,$07,$0f,$1f,$3f,$7f,$ff;
-   asm @built:;
-   asm ldx #0;
-   asm @encode:;
-   asm asl.zx layers_object_masks + 2,x;
-   asm lda #0;
-   asm rol;
-   asm asl.zx layers_object_masks + 1,x;
-   asm rol;
-   asm asl.zx layers_object_masks,x;
-   asm rol;
-   asm asl;
-   asm sta.zx layers_object_masks + 3,x;
-   asm txa;
-   asm clc;
-   asm adc #4;
-   asm tax;
-   asm cpx #48;
-   asm bcc.same @encode;
-   asm lda.z layers_object_masks;
-   asm sta.z layers_ball_bits;
-   asm lda.z layers_object_masks + 1;
-   asm sta.z layers_missile1_bits;
-   asm lda.z layers_object_masks + 2;
-   asm sta.z layers_missile0_bits;
-   asm lda.z layers_player0_y;
-   asm sta.z layers_player0_counter;
-   asm lda.z layers_player1_y;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player1_counter;
-   asm lda.z layers_player0_height;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player0_limit;
-   asm lda.z layers_player1_height;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player1_limit;
+   asm {
+       .callstackextra 4
+       jsr @build_masks
+       jmp @built
+       @build_masks:
+       ldy #0
+       ldx #0
+       @clear:
+       sty.zx layers_object_masks,x
+       sty.zx layers_object_masks + 1,x
+       sty.zx layers_object_masks + 2,x
+       txa
+       clc
+       adc #4
+       tax
+       cpx #48
+       bcc.same @clear
+       ; Ball needs one additional pair of lookahead for VDELBL.
+       lda #96
+       sta.z layers_object_masks + 31
+       lda.z layers_ball_y
+       clc
+       adc #2
+       ldy.z layers_ball_height
+       ldx #0
+       jsr @prepare_one
+       lda #96
+       sta.z layers_object_masks + 31
+       lda.z layers_missile1_y
+       clc
+       adc #1
+       ldy.z layers_missile1_height
+       ldx #1
+       jsr @prepare_one
+       lda.z layers_missile0_y
+       clc
+       adc #1
+       ldy.z layers_missile0_height
+       ldx #2
+       jsr @prepare_one
+       rts
+       @prepare_one:
+       sta.z layers_object_masks + 11
+       stx.z layers_object_masks + 3
+       sty.z layers_object_masks + 35
+       sec
+       sbc.z layers_object_masks + 35
+       sta.z layers_object_masks + 7
+       sta.z layers_object_masks + 39
+       cmp.z layers_object_masks + 11
+       bcc.same @no_wrap
+       beq.same @no_wrap
+       lda.z layers_object_masks + 11
+       beq.same @wrapped_high
+       cmp.z layers_object_masks + 31
+       bcc.same @wrapped_low_ready
+       beq.same @wrapped_low_ready
+       lda.z layers_object_masks + 31
+       sta.z layers_object_masks + 11
+       @wrapped_low_ready:
+       lda #1
+       sta.z layers_object_masks + 7
+       jsr @set_range
+       @wrapped_high:
+       lda.z layers_object_masks + 39
+       cmp.z layers_object_masks + 31
+       bcc.same @wrapped_high_ready
+       beq.same @wrapped_high_ready
+       rts
+       @wrapped_high_ready:
+       sta.z layers_object_masks + 7
+       lda.z layers_object_masks + 31
+       sta.z layers_object_masks + 11
+       jsr @set_range
+       rts
+       @no_wrap:
+       lda.z layers_object_masks + 7
+       bne.same @first_ready
+       lda #1
+       sta.z layers_object_masks + 7
+       @first_ready:
+       lda.z layers_object_masks + 11
+       cmp.z layers_object_masks + 31
+       bcc.same @last_ready
+       beq.same @last_ready
+       lda.z layers_object_masks + 31
+       sta.z layers_object_masks + 11
+       @last_ready:
+       lda.z layers_object_masks + 7
+       cmp.z layers_object_masks + 11
+       bcc.same @set_range
+       beq.same @set_range
+       rts
+       @set_range:
+       lda.z layers_object_masks + 7
+       sec
+       sbc #1
+       tay
+       and #7
+       tax
+       lda @start_bits,x
+       sta.z layers_object_masks + 23
+       tya
+       lsr
+       lsr
+       lsr
+       sta.z layers_object_masks + 15
+       lda.z layers_object_masks + 11
+       sec
+       sbc #1
+       tay
+       and #7
+       tax
+       lda @end_bits,x
+       sta.z layers_object_masks + 27
+       tya
+       lsr
+       lsr
+       lsr
+       sta.z layers_object_masks + 19
+       lda.z layers_object_masks + 15
+       asl
+       asl
+       clc
+       adc.z layers_object_masks + 3
+       tax
+       lda.z layers_object_masks + 15
+       cmp.z layers_object_masks + 19
+       bne.same @many
+       lda.z layers_object_masks + 23
+       and.z layers_object_masks + 27
+       ora.zx layers_object_masks,x
+       sta.zx layers_object_masks,x
+       rts
+       @many:
+       lda.zx layers_object_masks,x
+       ora.z layers_object_masks + 23
+       sta.zx layers_object_masks,x
+       inc.z layers_object_masks + 15
+       @middle:
+       lda.z layers_object_masks + 15
+       cmp.z layers_object_masks + 19
+       bcs.same @last
+       txa
+       clc
+       adc #4
+       tax
+       lda #$ff
+       sta.zx layers_object_masks,x
+       inc.z layers_object_masks + 15
+       jmp @middle
+       @last:
+       txa
+       clc
+       adc #4
+       tax
+       lda.zx layers_object_masks,x
+       ora.z layers_object_masks + 27
+       sta.zx layers_object_masks,x
+       rts
+       @start_bits:
+       .byte $ff,$fe,$fc,$f8,$f0,$e0,$c0,$80
+       @end_bits:
+       .byte $01,$03,$07,$0f,$1f,$3f,$7f,$ff
+       @built:
+       ldx #0
+       @encode:
+       asl.zx layers_object_masks + 2,x
+       lda #0
+       rol
+       asl.zx layers_object_masks + 1,x
+       rol
+       asl.zx layers_object_masks,x
+       rol
+       asl
+       sta.zx layers_object_masks + 3,x
+       txa
+       clc
+       adc #4
+       tax
+       cpx #48
+       bcc.same @encode
+       lda.z layers_object_masks
+       sta.z layers_ball_bits
+       lda.z layers_object_masks + 1
+       sta.z layers_missile1_bits
+       lda.z layers_object_masks + 2
+       sta.z layers_missile0_bits
+       lda.z layers_player0_y
+       sta.z layers_player0_counter
+       lda.z layers_player1_y
+       clc
+       adc #1
+       sta.z layers_player1_counter
+       lda.z layers_player0_height
+       clc
+       adc #1
+       sta.z layers_player0_limit
+       lda.z layers_player1_height
+       clc
+       adc #1
+       sta.z layers_player1_limit
+   }
 }

@@ -10,6 +10,7 @@ use warnings;
 use Cwd qw(abs_path);
 use File::Find qw(find);
 use File::Spec;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_legacy_view);
 
 my $repo = shift @ARGV // die "usage: $0 REPO TMP\n";
 shift @ARGV; # generic runner TMP, not needed
@@ -28,9 +29,12 @@ find({
    wanted => sub {
       return unless -f $_ && /\.(?:c26|s26)$/;
       my $path = $File::Find::name;
-      open(my $fh, '<', $path) or die "read $path: $!\n";
-      my $line_no = 0;
-      while (my $line = <$fh>) {
+       open(my $fh, '<', $path) or die "read $path: $!\n";
+       my $source=do { local $/; <$fh> // '' };
+       close($fh);
+       $source=assembly_legacy_view($source) if $path =~ /\.c26$/;
+       my $line_no = 0;
+       for my $line (split /\n/, $source) {
          ++$line_no;
          next if $line =~ m{^\s*(?://|;)};
          my ($mnemonic, $policy);
@@ -45,7 +49,6 @@ find({
          push @errors, "$path:$line_no: $mnemonic must use .same or .cross"
             unless $policy eq 'same' || $policy eq 'cross';
       }
-      close($fh);
    },
 }, $root);
 

@@ -6,6 +6,7 @@
 
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
@@ -34,7 +35,7 @@ sub read_file {
    my ($path)=@_;
    open(my $fh,'<:raw',$path) or die "could not open $path: $!\n";
    local $/; my $d=<$fh>; close($fh) or die "could not close $path: $!\n";
-   return defined($d)?$d:'';
+   return assembly_contract_source($path, defined($d)?$d:'');
 }
 sub require_re {
    my ($text,$re,$why)=@_;

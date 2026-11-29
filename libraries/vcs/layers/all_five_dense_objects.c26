@@ -36,60 +36,66 @@ uint8_t layers_section_remaining;
 // instances share it as their loop counter. No instance owns private RAM.
 
 inline void layers_step_player0(void) {
-   asm ldy.z layers_player0_counter;
-   asm dey;
-   asm sty.z layers_player0_counter;
-   asm cpy.z layers_player0_limit;
+   asm {
+       ldy.z layers_player0_counter
+       dey
+       sty.z layers_player0_counter
+       cpy.z layers_player0_limit
+   }
 }
 inline void layers_step_player1(void) {
-   asm ldy.z layers_player1_counter;
-   asm dey;
-   asm sty.z layers_player1_counter;
-   asm cpy.z layers_player1_limit;
+   asm {
+       ldy.z layers_player1_counter
+       dey
+       sty.z layers_player1_counter
+       cpy.z layers_player1_limit
+   }
 }
 
 inline void layers_consider_interval(void) {
    // A wrapped interval is initially on. Each event toggles its bit;
    // future events compete to end the current constant run. Y is its bit.
    // Inline deliberately: no nested JSR/RTS stack allocation during blanking.
-   asm lda.z layers_player0_limit;
-   asm cmp.z layers_player1_limit;
-   asm beq.same @no_wrap;
-   asm bcc.same @no_wrap;
-   asm tya;
-   asm ora.z layers_player0_counter;
-   asm sta.z layers_player0_counter;
-   asm @no_wrap:;
-   asm lda.z layers_player0_limit;
-   asm beq.same @enter;
-   asm sec;
-   asm sbc #1;
-   asm @enter:;
-   asm cmp.z layers_section_remaining;
-   asm bcc.same @entered;
-   asm beq.same @entered;
-   asm cmp.z layers_player1_counter;
-   asm bcs.same @exit;
-   asm sta.z layers_player1_counter;
-   asm jmp @exit;
-   asm @entered:;
-   asm tya;
-   asm eor.z layers_player0_counter;
-   asm sta.z layers_player0_counter;
-   asm @exit:;
-   asm lda.z layers_player1_limit;
-   asm cmp.z layers_section_remaining;
-   asm bcc.same @exited;
-   asm beq.same @exited;
-   asm cmp.z layers_player1_counter;
-   asm bcs.same @done;
-   asm sta.z layers_player1_counter;
-   asm jmp @done;
-   asm @exited:;
-   asm tya;
-   asm eor.z layers_player0_counter;
-   asm sta.z layers_player0_counter;
-   asm @done:;
+   asm {
+       lda.z layers_player0_limit
+       cmp.z layers_player1_limit
+       beq.same @no_wrap
+       bcc.same @no_wrap
+       tya
+       ora.z layers_player0_counter
+       sta.z layers_player0_counter
+       @no_wrap:
+       lda.z layers_player0_limit
+       beq.same @enter
+       sec
+       sbc #1
+       @enter:
+       cmp.z layers_section_remaining
+       bcc.same @entered
+       beq.same @entered
+       cmp.z layers_player1_counter
+       bcs.same @exit
+       sta.z layers_player1_counter
+       jmp @exit
+       @entered:
+       tya
+       eor.z layers_player0_counter
+       sta.z layers_player0_counter
+       @exit:
+       lda.z layers_player1_limit
+       cmp.z layers_section_remaining
+       bcc.same @exited
+       beq.same @exited
+       cmp.z layers_player1_counter
+       bcs.same @done
+       sta.z layers_player1_counter
+       jmp @done
+       @exited:
+       tya
+       eor.z layers_player0_counter
+       sta.z layers_player0_counter
+       @done:
+   }
 }
 
 inline void layers_prepare_vertical(void) {
@@ -97,129 +103,145 @@ inline void layers_prepare_vertical(void) {
    // p0counter=bits, p1counter=next event, p0limit=raw interval start,
    // p1limit=raw interval end, remaining=cursor. X is the event byte cursor.
    // At most six transitions split the visible interval into seven runs.
-   asm ldx #0;
-   asm stx.z layers_section_remaining;
-   asm @range:;
-   asm lda #0;
-   asm sta.z layers_player0_counter;
-   asm lda #96;
-   asm sta.z layers_player1_counter;
-   asm lda.z layers_ball_y;
-   asm clc;
-   asm adc #2;
-   asm sta.z layers_player1_limit;
-   asm sec;
-   asm sbc.z layers_ball_height;
-   asm sta.z layers_player0_limit;
-   asm ldy #2;
+   asm {
+       ldx #0
+       stx.z layers_section_remaining
+       @range:
+       lda #0
+       sta.z layers_player0_counter
+       lda #96
+       sta.z layers_player1_counter
+       lda.z layers_ball_y
+       clc
+       adc #2
+       sta.z layers_player1_limit
+       sec
+       sbc.z layers_ball_height
+       sta.z layers_player0_limit
+       ldy #2
+   }
    layers_consider_interval();
-   asm lda.z layers_missile1_y;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player1_limit;
-   asm sec;
-   asm sbc.z layers_missile1_height;
-   asm sta.z layers_player0_limit;
-   asm ldy #1;
+   asm {
+       lda.z layers_missile1_y
+       clc
+       adc #1
+       sta.z layers_player1_limit
+       sec
+       sbc.z layers_missile1_height
+       sta.z layers_player0_limit
+       ldy #1
+   }
    layers_consider_interval();
-   asm lda.z layers_missile0_y;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player1_limit;
-   asm sec;
-   asm sbc.z layers_missile0_height;
-   asm sta.z layers_player0_limit;
-   asm ldy #4;
+   asm {
+       lda.z layers_missile0_y
+       clc
+       adc #1
+       sta.z layers_player1_limit
+       sec
+       sbc.z layers_missile0_height
+       sta.z layers_player0_limit
+       ldy #4
+   }
    layers_consider_interval();
-   asm lda.z layers_player1_counter;
-   asm cmp #96;
-   asm bne.same @duration;
-   asm lda #255;
-   asm jmp @store_duration;
-   asm @duration:;
-   asm sec;
-   asm sbc.z layers_section_remaining;
-   asm @store_duration:;
-   asm sta.zx layers_event_data,x;
-   asm lda.z layers_player0_counter;
-   asm sta.zx layers_event_data + 1,x;
-   asm inx;
-   asm inx;
-   asm lda.z layers_player1_counter;
-   asm sta.z layers_section_remaining;
-   asm cmp #96;
-   asm bcs.same @ready;
-   asm jmp @range;
-   asm @ready:;
-   asm lda.z layers_event_data;
-   asm sta.z layers_run_remaining;
-   asm lda.z layers_event_data + 1;
-   asm sta.z layers_current_mask;
-   asm lda.a layers_player1_colors;
-   asm sta.z layers_player1_blank_color;
-   asm lda.z layers_player0_y;
-   asm sta.z layers_player0_counter;
-   asm lda.z layers_player1_y;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player1_counter;
-   asm lda.z layers_player0_height;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player0_limit;
-   asm lda.z layers_player1_height;
-   asm clc;
-   asm adc #1;
-   asm sta.z layers_player1_limit;
+   asm {
+       lda.z layers_player1_counter
+       cmp #96
+       bne.same @duration
+       lda #255
+       jmp @store_duration
+       @duration:
+       sec
+       sbc.z layers_section_remaining
+       @store_duration:
+       sta.zx layers_event_data,x
+       lda.z layers_player0_counter
+       sta.zx layers_event_data + 1,x
+       inx
+       inx
+       lda.z layers_player1_counter
+       sta.z layers_section_remaining
+       cmp #96
+       bcs.same @ready
+       jmp @range
+       @ready:
+       lda.z layers_event_data
+       sta.z layers_run_remaining
+       lda.z layers_event_data + 1
+       sta.z layers_current_mask
+       lda.a layers_player1_colors
+       sta.z layers_player1_blank_color
+       lda.z layers_player0_y
+       sta.z layers_player0_counter
+       lda.z layers_player1_y
+       clc
+       adc #1
+       sta.z layers_player1_counter
+       lda.z layers_player0_height
+       clc
+       adc #1
+       sta.z layers_player0_limit
+       lda.z layers_player1_height
+       clc
+       adc #1
+       sta.z layers_player1_limit
+   }
 }
 
 inline void layers_prime(void) {
    // All graphics/enables are immediate. Ball changes with M1 on odd HBlanks,
    // reproducing the former delayed-Ball row phase without a latch dependency.
    VDELP0 := 0; VDELP1 := 0; VDELBL := 0;
-   asm ldx #0;
-   asm lda.z layers_current_mask;
-   asm sta ENABL;
-   asm lsr;
-   asm sta ENAM0;
-   asm lda.z layers_current_mask;
-   asm asl;
-   asm sta ENAM1;
+   asm {
+       ldx #0
+       lda.z layers_current_mask
+       sta ENABL
+       lsr
+       sta ENAM0
+       lda.z layers_current_mask
+       asl
+       sta ENAM1
+   }
    layers_step_player0();
-   asm bcc.same @p0_on;
-   asm ldy #0;
-   asm @p0_on:;
-   asm lda.ay layers_player0_colors,y;
-   asm sta COLUP0;
-   asm lda.iy (layers_player0_graphics),y;
-   asm sta GRP0;
+   asm {
+       bcc.same @p0_on
+       ldy #0
+       @p0_on:
+       lda.ay layers_player0_colors,y
+       sta COLUP0
+       lda.iy (layers_player0_graphics),y
+       sta GRP0
+   }
    layers_step_player1();
-   asm bcc.same @p1_on;
-   asm ldy #0;
-   asm @p1_on:;
-   asm lda.ay layers_player1_colors,y;
-   asm sta COLUP1;
-   asm lda.iy (layers_player1_graphics),y;
-   asm sta GRP1;
-   // Next P1 index is prepared before the visible first pair. Subsequent
-   // decrements run on even lines after P1 selection.
-   asm dec.z layers_player1_counter;
-   asm ldy.z layers_player0_counter;
-   asm cpy.z layers_player0_limit;
-   asm bcc.same @p0_index;
-   asm ldy #0;
-   asm @p0_index:;
-   asm ldx #0;
+   asm {
+       bcc.same @p1_on
+       ldy #0
+       @p1_on:
+       lda.ay layers_player1_colors,y
+       sta COLUP1
+       lda.iy (layers_player1_graphics),y
+       sta GRP1
+       ; Next P1 index is prepared before the visible first pair. Subsequent
+       ; decrements run on even lines after P1 selection.
+       dec.z layers_player1_counter
+       ldy.z layers_player0_counter
+       cpy.z layers_player0_limit
+       bcc.same @p0_index
+       ldy #0
+       @p0_index:
+       ldx #0
+   }
 }
 
 inline void layers_finish(void) {
    // Last section returns53 on its final visible line. Restore the real stack
    // and use23 cycles to reach0; never consume an offscreen event or sprite row.
-   asm ldx.z layers_saved_stack;
-   asm txs;
-   asm .repeat 3;
-   asm bit.a CXM0P;
-   asm .endrepeat;
-   asm bit.z $00;
-   asm bit.z $00;
+   asm {
+       ldx.z layers_saved_stack
+       txs
+       .repeat 3
+       bit.a CXM0P
+       .endrepeat
+       bit.z $00
+       bit.z $00
+   }
 }

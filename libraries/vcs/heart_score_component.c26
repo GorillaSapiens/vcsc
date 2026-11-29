@@ -172,315 +172,339 @@ page const uint8_t TEMPLATE_half_heart[7] := {0,0x10,0x30,0x70,0xf0,0xf0,0x60};
 // disabled slots are equal-cycle BIT/LDA reads.  Each function is page-bound
 // so the taken BNE never gains a page-crossing cycle.
 TEMPLATE_ROM page static void TEMPLATE_renderer_0(void) {
-   asm @TEMPLATE_renderer_0_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $24,$10;
-   asm .byte $24,$2d;
-   asm .byte $24,$1b;
-   asm .byte $24,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_0_loop;
+   asm {
+       @TEMPLATE_renderer_0_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $24,$10
+       .byte $24,$2d
+       .byte $24,$1b
+       .byte $24,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_0_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_1(void) {
-   asm @TEMPLATE_renderer_1_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $24,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $24,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $24,$2d;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_1_loop;
+   asm {
+       @TEMPLATE_renderer_1_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $24,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $24,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $24,$2d
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_1_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_2(void) {
-   asm @TEMPLATE_renderer_2_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $24,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $24,$2d;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_2_loop;
+   asm {
+       @TEMPLATE_renderer_2_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $24,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $24,$2d
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_2_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_3(void) {
-   asm @TEMPLATE_renderer_3_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $b5,$11;
-   asm .byte $95,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_3_loop;
+   asm {
+       @TEMPLATE_renderer_3_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $b5,$11
+       .byte $95,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_3_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_4(void) {
-   asm @TEMPLATE_renderer_4_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_4_loop;
+   asm {
+       @TEMPLATE_renderer_4_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_4_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_5(void) {
-   asm @TEMPLATE_renderer_5_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_5_loop;
+   asm {
+       @TEMPLATE_renderer_5_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_5_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_6(void) {
-   asm @TEMPLATE_renderer_6_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_6_loop;
+   asm {
+       @TEMPLATE_renderer_6_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_6_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_7(void) {
-   asm @TEMPLATE_renderer_7_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_7_loop;
+   asm {
+       @TEMPLATE_renderer_7_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_7_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_8(void) {
-   asm @TEMPLATE_renderer_8_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_8_loop;
+   asm {
+       @TEMPLATE_renderer_8_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_8_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_9(void) {
-   asm @TEMPLATE_renderer_9_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_9_loop;
+   asm {
+       @TEMPLATE_renderer_9_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_9_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_10(void) {
-   asm @TEMPLATE_renderer_10_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_10_loop;
+   asm {
+       @TEMPLATE_renderer_10_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_renderer_10_loop
+   }
 }
 
 TEMPLATE_ROM page static void TEMPLATE_renderer_11(void) {
-   asm @TEMPLATE_renderer_11_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $85,$2d;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm .byte $95,$11;
-   asm .byte $95,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_renderer_11_loop;
+   asm {
+       @TEMPLATE_renderer_11_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $85,$2d
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       .byte $95,$11
+       .byte $95,$10
+       dey
+       bne.same @TEMPLATE_renderer_11_loop
+   }
 }
 
 // Half-heart ROM renderers. State 0 is deliberately trivial: one P0 left-half
@@ -491,429 +515,453 @@ TEMPLATE_ROM page static void TEMPLATE_renderer_11(void) {
 
 #if !TEMPLATE_whole_only
 page static void TEMPLATE_half_renderer_0(void) {
-   asm @TEMPLATE_half_renderer_0_loop:;
-   asm lda.ay TEMPLATE_half_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $24,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $24,$1c;
-   asm lda.ay TEMPLATE_blank,y;
-   asm .byte $85,$1f;
-   asm txa;
-   asm .byte $24,$2d;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm .byte $b5,$11;
-   asm .byte $b5,$10;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_0_loop;
+   asm {
+       @TEMPLATE_half_renderer_0_loop:
+       lda.ay TEMPLATE_half_heart,y
+       .byte $85,$2a
+       .byte $24,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $24,$1c
+       lda.ay TEMPLATE_blank,y
+       .byte $85,$1f
+       txa
+       .byte $24,$2d
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       .byte $b5,$11
+       .byte $b5,$10
+       dey
+       bne.same @TEMPLATE_half_renderer_0_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_1(void) {
-   asm @TEMPLATE_half_renderer_1_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $24,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $87,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_1_loop;
+   asm {
+       @TEMPLATE_half_renderer_1_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $24,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $87,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_1_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_2(void) {
-   asm @TEMPLATE_half_renderer_2_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $2c,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8f,$1b,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_2_loop;
+   asm {
+       @TEMPLATE_half_renderer_2_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $2c,$11,$00
+       .byte $8d,$10,$00
+       .byte $8f,$1b,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_2_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_3(void) {
-   asm @TEMPLATE_half_renderer_3_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8f,$1c,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_3_loop;
+   asm {
+       @TEMPLATE_half_renderer_3_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8f,$1c,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_3_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_4(void) {
-   asm @TEMPLATE_half_renderer_4_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8f,$1b,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_4_loop;
+   asm {
+       @TEMPLATE_half_renderer_4_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8f,$1b,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_4_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_5(void) {
-   asm @TEMPLATE_half_renderer_5_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8f,$1c,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_5_loop;
+   asm {
+       @TEMPLATE_half_renderer_5_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8f,$1c,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_5_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_6(void) {
-   asm @TEMPLATE_half_renderer_6_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8f,$1b,$00;
-   asm .byte $2c,$10,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_6_loop;
+   asm {
+       @TEMPLATE_half_renderer_6_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8f,$1b,$00
+       .byte $2c,$10,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_6_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_7(void) {
-   asm @TEMPLATE_half_renderer_7_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8f,$1c,$00;
-   asm .byte $2c,$11,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_7_loop;
+   asm {
+       @TEMPLATE_half_renderer_7_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8f,$1c,$00
+       .byte $2c,$11,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_7_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_8(void) {
-   asm @TEMPLATE_half_renderer_8_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8f,$1b,$00;
-   asm .byte $2c,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_8_loop;
+   asm {
+       @TEMPLATE_half_renderer_8_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8f,$1b,$00
+       .byte $2c,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_8_loop
+   }
 }
 
 page static void TEMPLATE_half_renderer_9(void) {
-   asm @TEMPLATE_half_renderer_9_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8f,$1c,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_9_loop;
+   asm {
+       @TEMPLATE_half_renderer_9_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8f,$1c,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_9_loop
+   }
 }
 
 static void TEMPLATE_half_renderer_10(void) {
-   asm lda #$66;
-   asm nop;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $87,$1b;
-   asm nop;
-   asm lda #$ff;
-   asm nop;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $87,$1b;
-   asm nop;
-   asm lda #$ff;
-   asm nop;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $87,$1b;
-   asm nop;
-   asm lda #$7e;
-   asm nop;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $87,$1b;
-   asm nop;
-   asm lda #$3c;
-   asm nop;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $87,$1b;
-   asm nop;
-   asm lda #$18;
-   asm nop;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $24,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8f,$1b,$00;
+   asm {
+       lda #$66
+       nop
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $87,$1b
+       nop
+       lda #$ff
+       nop
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $87,$1b
+       nop
+       lda #$ff
+       nop
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $87,$1b
+       nop
+       lda #$7e
+       nop
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $87,$1b
+       nop
+       lda #$3c
+       nop
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $87,$1b
+       nop
+       lda #$18
+       nop
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $24,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8f,$1b,$00
+   }
 }
 
 page static void TEMPLATE_half_renderer_11(void) {
-   asm @TEMPLATE_half_renderer_11_loop:;
-   asm lda.ay TEMPLATE_heart,y;
-   asm .byte $85,$2a;
-   asm .byte $85,$10;
-   asm .byte $85,$2d;
-   asm .byte $85,$1b;
-   asm .byte $85,$1c;
-   asm bit.a TEMPLATE_blank;
-   asm .byte $24,$1f;
-   asm nop;
-   asm .byte $24,$2d;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm .byte $8d,$10,$00;
-   asm dey;
-   asm bne.same @TEMPLATE_half_renderer_11_loop;
+   asm {
+       @TEMPLATE_half_renderer_11_loop:
+       lda.ay TEMPLATE_heart,y
+       .byte $85,$2a
+       .byte $85,$10
+       .byte $85,$2d
+       .byte $85,$1b
+       .byte $85,$1c
+       bit.a TEMPLATE_blank
+       .byte $24,$1f
+       nop
+       .byte $24,$2d
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       .byte $8d,$10,$00
+       dey
+       bne.same @TEMPLATE_half_renderer_11_loop
+   }
 }
 
 #endif
@@ -924,36 +972,38 @@ TEMPLATE_ROM page static void TEMPLATE_select_renderer(void) {
 static void TEMPLATE_select_renderer(void) {
 #endif
 #if TEMPLATE_whole_only
-   asm ldx.z TEMPLATE_score;
-   asm cpx #12;
-   asm bcc.same @whole_index;
-   asm ldx #11;
-   asm @whole_index:;
-   asm lda.ax @whole_low,x;
-   asm sta.z TEMPLATE_renderer_ptr;
-   asm lda.ax @whole_high,x;
-   asm sta.z TEMPLATE_renderer_ptr+1;
-   asm lda.ax @whole_nusiz0,x;
-   asm sta.z TEMPLATE_nusiz0;
-   asm lda.ax @whole_nusiz1,x;
-   asm sta.z TEMPLATE_nusiz1;
-   asm lda.ax @whole_motion,x;
-   asm sta.z TEMPLATE_final_hmp0;
-   asm rts;
-   asm @whole_low:;
-   asm .byte <TEMPLATE_renderer_0,<TEMPLATE_renderer_1,<TEMPLATE_renderer_2,<TEMPLATE_renderer_3;
-   asm .byte <TEMPLATE_renderer_4,<TEMPLATE_renderer_5,<TEMPLATE_renderer_6,<TEMPLATE_renderer_7;
-   asm .byte <TEMPLATE_renderer_8,<TEMPLATE_renderer_9,<TEMPLATE_renderer_10,<TEMPLATE_renderer_11;
-   asm @whole_high:;
-   asm .byte >TEMPLATE_renderer_0,>TEMPLATE_renderer_1,>TEMPLATE_renderer_2,>TEMPLATE_renderer_3;
-   asm .byte >TEMPLATE_renderer_4,>TEMPLATE_renderer_5,>TEMPLATE_renderer_6,>TEMPLATE_renderer_7;
-   asm .byte >TEMPLATE_renderer_8,>TEMPLATE_renderer_9,>TEMPLATE_renderer_10,>TEMPLATE_renderer_11;
-   asm @whole_nusiz0:;
-   asm .byte $81,0,0,$81,$81,$81,$81,$81,$81,$81,$81,$81;
-   asm @whole_nusiz1:;
-   asm .byte 1,1,0,0,1,1,1,1,1,1,1,1;
-   asm @whole_motion:;
-   asm .byte $b0,$80,$80,$b0,$b0,$b0,$b0,$b0,$b0,$b0,$b0,$b0;
+   asm {
+       ldx.z TEMPLATE_score
+       cpx #12
+       bcc.same @whole_index
+       ldx #11
+       @whole_index:
+       lda.ax @whole_low,x
+       sta.z TEMPLATE_renderer_ptr
+       lda.ax @whole_high,x
+       sta.z TEMPLATE_renderer_ptr+1
+       lda.ax @whole_nusiz0,x
+       sta.z TEMPLATE_nusiz0
+       lda.ax @whole_nusiz1,x
+       sta.z TEMPLATE_nusiz1
+       lda.ax @whole_motion,x
+       sta.z TEMPLATE_final_hmp0
+       rts
+       @whole_low:
+       .byte <TEMPLATE_renderer_0,<TEMPLATE_renderer_1,<TEMPLATE_renderer_2,<TEMPLATE_renderer_3
+       .byte <TEMPLATE_renderer_4,<TEMPLATE_renderer_5,<TEMPLATE_renderer_6,<TEMPLATE_renderer_7
+       .byte <TEMPLATE_renderer_8,<TEMPLATE_renderer_9,<TEMPLATE_renderer_10,<TEMPLATE_renderer_11
+       @whole_high:
+       .byte >TEMPLATE_renderer_0,>TEMPLATE_renderer_1,>TEMPLATE_renderer_2,>TEMPLATE_renderer_3
+       .byte >TEMPLATE_renderer_4,>TEMPLATE_renderer_5,>TEMPLATE_renderer_6,>TEMPLATE_renderer_7
+       .byte >TEMPLATE_renderer_8,>TEMPLATE_renderer_9,>TEMPLATE_renderer_10,>TEMPLATE_renderer_11
+       @whole_nusiz0:
+       .byte $81,0,0,$81,$81,$81,$81,$81,$81,$81,$81,$81
+       @whole_nusiz1:
+       .byte 1,1,0,0,1,1,1,1,1,1,1,1
+       @whole_motion:
+       .byte $b0,$80,$80,$b0,$b0,$b0,$b0,$b0,$b0,$b0,$b0,$b0
+   }
 #else
    // Cache the score-dependent TIA setup during init/VBLANK so TEMPLATE_draw
    // stays on the same pre-WSYNC schedule as the certified RAM version.
@@ -975,172 +1025,220 @@ static void TEMPLATE_select_renderer(void) {
    // visually by selecting the X-independent 11-heart half-path renderer.
    if (TEMPLATE_half) {
       if (TEMPLATE_score == 0) {
-         asm lda #<TEMPLATE_half_renderer_0;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_0;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_0
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_0
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 1) {
-         asm lda #<TEMPLATE_half_renderer_1;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_1;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_1
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_1
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 2) {
-         asm lda #<TEMPLATE_half_renderer_2;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_2;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_2
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_2
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 3) {
-         asm lda #<TEMPLATE_half_renderer_3;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_3;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_3
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_3
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 4) {
-         asm lda #<TEMPLATE_half_renderer_4;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_4;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_4
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_4
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 5) {
-         asm lda #<TEMPLATE_half_renderer_5;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_5;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_5
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_5
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 6) {
-         asm lda #<TEMPLATE_half_renderer_6;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_6;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_6
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_6
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 7) {
-         asm lda #<TEMPLATE_half_renderer_7;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_7;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_7
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_7
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 8) {
-         asm lda #<TEMPLATE_half_renderer_8;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_8;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_8
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_8
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 9) {
-         asm lda #<TEMPLATE_half_renderer_9;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_9;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_9
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_9
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
       if (TEMPLATE_score == 10) {
-         asm lda #<TEMPLATE_half_renderer_10;
-         asm sta.z TEMPLATE_renderer_ptr;
-         asm lda #>TEMPLATE_half_renderer_10;
-         asm sta.z TEMPLATE_renderer_ptr + 1;
+         asm {
+             lda #<TEMPLATE_half_renderer_10
+             sta.z TEMPLATE_renderer_ptr
+             lda #>TEMPLATE_half_renderer_10
+             sta.z TEMPLATE_renderer_ptr + 1
+         }
          return;
       }
-      asm lda #<TEMPLATE_half_renderer_11;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_half_renderer_11;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_half_renderer_11
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_half_renderer_11
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
 
    // Clamp values above 11 by selecting the eleven-heart variant. This runs
    // in init/VBLANK, not in the visible renderer.
    if (TEMPLATE_score == 0) {
-      asm lda #<TEMPLATE_renderer_0;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_0;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_0
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_0
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 1) {
-      asm lda #<TEMPLATE_renderer_1;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_1;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_1
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_1
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 2) {
-      asm lda #<TEMPLATE_renderer_2;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_2;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_2
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_2
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 3) {
-      asm lda #<TEMPLATE_renderer_3;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_3;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_3
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_3
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 4) {
-      asm lda #<TEMPLATE_renderer_4;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_4;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_4
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_4
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 5) {
-      asm lda #<TEMPLATE_renderer_5;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_5;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_5
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_5
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 6) {
-      asm lda #<TEMPLATE_renderer_6;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_6;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_6
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_6
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 7) {
-      asm lda #<TEMPLATE_renderer_7;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_7;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_7
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_7
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 8) {
-      asm lda #<TEMPLATE_renderer_8;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_8;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_8
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_8
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 9) {
-      asm lda #<TEMPLATE_renderer_9;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_9;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_9
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_9
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
    if (TEMPLATE_score == 10) {
-      asm lda #<TEMPLATE_renderer_10;
-      asm sta.z TEMPLATE_renderer_ptr;
-      asm lda #>TEMPLATE_renderer_10;
-      asm sta.z TEMPLATE_renderer_ptr + 1;
+      asm {
+          lda #<TEMPLATE_renderer_10
+          sta.z TEMPLATE_renderer_ptr
+          lda #>TEMPLATE_renderer_10
+          sta.z TEMPLATE_renderer_ptr + 1
+      }
       return;
    }
-   asm lda #<TEMPLATE_renderer_11;
-   asm sta.z TEMPLATE_renderer_ptr;
-   asm lda #>TEMPLATE_renderer_11;
-   asm sta.z TEMPLATE_renderer_ptr + 1;
+   asm {
+       lda #<TEMPLATE_renderer_11
+       sta.z TEMPLATE_renderer_ptr
+       lda #>TEMPLATE_renderer_11
+       sta.z TEMPLATE_renderer_ptr + 1
+   }
 #endif
 }
 
@@ -1151,24 +1249,30 @@ static void TEMPLATE_select_renderer(void) {
 // The two branch paths are cycle-balanced at ten cycles.
 TEMPLATE_ROM static void TEMPLATE_dispatch(void) {
 #if TEMPLATE_whole_only
-   asm bit.z TEMPLATE_score;
-   asm bit.z TEMPLATE_score;
-   asm ldx #0;
-   asm nop;
+   asm {
+       bit.z TEMPLATE_score
+       bit.z TEMPLATE_score
+       ldx #0
+       nop
+   }
 #else
-   asm lda.z TEMPLATE_half;
-   asm beq.same @TEMPLATE_dispatch_full;
-   asm ldx #$f0;
-   asm bne.same @TEMPLATE_dispatch_x_ready;
-   asm @TEMPLATE_dispatch_full:;
-   asm ldx #0;
-   asm nop;
-   asm @TEMPLATE_dispatch_x_ready:;
+   asm {
+       lda.z TEMPLATE_half
+       beq.same @TEMPLATE_dispatch_full
+       ldx #$f0
+       bne.same @TEMPLATE_dispatch_x_ready
+       @TEMPLATE_dispatch_full:
+       ldx #0
+       nop
+       @TEMPLATE_dispatch_x_ready:
+   }
 #endif
-   asm bit.z TEMPLATE_score;
-   asm nop;
-   asm ldy #6;
-   asm jmp.i (TEMPLATE_renderer_ptr);
+   asm {
+       bit.z TEMPLATE_score
+       nop
+       ldy #6
+       jmp.i (TEMPLATE_renderer_ptr)
+   }
 }
 
 #if TEMPLATE_line_markers
@@ -1186,32 +1290,38 @@ static void TEMPLATE_prepare_lines(void) {
 // playfield phases, cycles 48 and 55.  Returning at cycle 61 leaves the caller
 // enough time to clear PF2/PF1 after their final pixels and finish with WSYNC.
 static void TEMPLATE_draw_line_right(void) {
-   asm ldy.z TEMPLATE_lines;
-   asm lda.ay TEMPLATE_line_pf2_right_table,y;
-   asm sta PF2;
-   asm lda.ay TEMPLATE_line_pf1_right_table,y;
-   asm sta PF1;
+   asm {
+       ldy.z TEMPLATE_lines
+       lda.ay TEMPLATE_line_pf2_right_table,y
+       sta PF2
+       lda.ay TEMPLATE_line_pf1_right_table,y
+       sta PF1
+   }
 }
 
 // One marker scanline. Entry is the normal component cycle-3 phase and the
 // final WSYNC returns at cycle zero.
 static inline void TEMPLATE_draw_line(void) {
-   asm lda.z TEMPLATE_line_color;
-   asm sta COLUPF;
-   asm lda #0;
-   asm sta PF0;
-   asm lda #1;
-   asm sta CTRLPF;
-   asm lda.z TEMPLATE_line_pf1_left;
-   asm sta PF1;
-   asm lda.z TEMPLATE_line_pf2_left;
-   asm sta PF2;
+   asm {
+       lda.z TEMPLATE_line_color
+       sta COLUPF
+       lda #0
+       sta PF0
+       lda #1
+       sta CTRLPF
+       lda.z TEMPLATE_line_pf1_left
+       sta PF1
+       lda.z TEMPLATE_line_pf2_left
+       sta PF2
+   }
    TEMPLATE_draw_line_right();
-   asm ldx #0;
-   asm stx PF2;
-   asm bit.z $00;
-   asm stx PF1;
-   asm sta WSYNC;
+   asm {
+       ldx #0
+       stx PF2
+       bit.z $00
+       stx PF1
+       sta WSYNC
+   }
 }
 #endif
 
@@ -1236,26 +1346,28 @@ require inline void TEMPLATE_vblank(void) {
 }
 
 static inline void TEMPLATE_configure_tia(void) {
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta ENABL;
-   asm bit.z TEMPLATE_score;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm .byte $8d,$10,$00;
-   asm .byte $8d,$11,$00;
-   asm lda #$50;
-   asm sta HMP0;
-   asm sta HMP1;
-   asm lda #0;
-   asm sta VDELP0;
-   asm sta VDELP1;
-   asm sta HMM1;
-   asm sta HMM0;
-   asm sta HMBL;
-   asm sta HMOVE;
+   asm {
+       lda #0
+       sta GRP0
+       sta GRP1
+       sta ENABL
+       bit.z TEMPLATE_score
+       nop
+       nop
+       nop
+       .byte $8d,$10,$00
+       .byte $8d,$11,$00
+       lda #$50
+       sta HMP0
+       sta HMP1
+       lda #0
+       sta VDELP0
+       sta VDELP1
+       sta HMM1
+       sta HMM0
+       sta HMBL
+       sta HMOVE
+   }
 }
 
 require inline void TEMPLATE_draw(void) {
@@ -1267,35 +1379,40 @@ require inline void TEMPLATE_draw(void) {
    asm bit.z $00;
 #endif
    TEMPLATE_configure_tia();
-   asm sta WSYNC;
-
-   // Restore score-dependent Jentzsch motion and color in exactly 38 cycles
-   // before JSR, preserving the certified cycle-66 renderer entry.
-   asm sta REFP0;
-   asm sta REFP1;
-   asm lda.z TEMPLATE_nusiz1;
-   asm sta NUSIZ1;
-   asm lda.z TEMPLATE_nusiz0;
-   asm sta NUSIZ0;
-   asm lda.z TEMPLATE_final_hmp0;
-   asm sta HMP0;
-   asm lda #$80;
-   asm sta HMP1;
-   asm lda.z TEMPLATE_color;
-   asm sta COLUP0;
-   asm sta COLUP1;
+   asm {
+       sta WSYNC
+       ; Restore score-dependent Jentzsch motion and color in exactly 38 cycles
+       ; before JSR, preserving the certified cycle-66 renderer entry.
+       sta REFP0
+       sta REFP1
+       lda.z TEMPLATE_nusiz1
+       sta NUSIZ1
+       lda.z TEMPLATE_nusiz0
+       sta NUSIZ0
+       lda.z TEMPLATE_final_hmp0
+       sta HMP0
+       lda #$80
+       sta HMP1
+       lda.z TEMPLATE_color
+       sta COLUP0
+       sta COLUP1
+   }
    TEMPLATE_dispatch();
 
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta ENAM0;
-   asm sta ENABL;
-   asm sta WSYNC;
+   asm {
+       lda #0
+       sta GRP0
+       sta GRP1
+       sta ENAM0
+       sta ENABL
+       sta WSYNC
+   }
 #if TEMPLATE_line_markers
    // One blank scanline below the hearts, then the bottom marker.
-   asm sta WSYNC;
-   asm bit.z $00;
+   asm {
+       sta WSYNC
+       bit.z $00
+   }
    TEMPLATE_draw_line();
 #endif
 }

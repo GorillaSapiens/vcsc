@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
@@ -22,7 +23,7 @@ sub capture {
 }
 sub read_file {
    my($p)=@_; open(my$f,'<:raw',$p) or die "read $p: $!\n";
-   local$/; my$d=<$f>; close$f; return defined($d)?$d:'';
+   local$/; my$d=<$f>; close$f; return assembly_contract_source($p, defined($d)?$d:'');
 }
 sub write_file {
    my($p,$d)=@_; open(my$f,'>:raw',$p) or die "write $p: $!\n";

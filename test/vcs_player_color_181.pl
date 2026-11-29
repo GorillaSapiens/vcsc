@@ -5,6 +5,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
@@ -21,7 +22,7 @@ sub capture {
 }
 sub read_file {
    my($p)=@_; open(my $f,'<:raw',$p) or die "read $p: $!\n";
-   local $/; my $d=<$f>; close($f); return defined($d)?$d:'';
+   local $/; my $d=<$f>; close($f); return assembly_contract_source($p, defined($d)?$d:'');
 }
 sub without_usage { my($s)=@_; $s =~ s/\AMEMORY USAGE\n(?:  [^\n]+\n)+//; return $s; }
 sub require_re { my($s,$re,$why)=@_; $s =~ $re or die "$why\n"; }

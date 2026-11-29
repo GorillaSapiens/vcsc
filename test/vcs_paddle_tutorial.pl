@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -26,7 +27,7 @@ my$src=File::Spec->catfile($dir,'paddle.c26');
 my$make=File::Spec->catfile($dir,'Makefile');
 my$readme=File::Spec->catfile($dir,'README.md');
 
-my$s=read_file($src);
+my$s=assembly_legacy_view(read_file($src));
 $s =~ /instantiate "four_paddles\.c26" as paddles/
    or die "paddle tutorial must use the four-paddle timing component\n";
 $s =~ /X=20,60,100,140/ &&

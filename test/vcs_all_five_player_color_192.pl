@@ -5,6 +5,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -14,7 +15,7 @@ use Symbol qw(gensym);
 sub usage { die "usage: $0 REPO TMP\n"; }
 sub slurp_fh { my($fh)=@_; local $/; return <$fh> // ''; }
 sub capture { my(@cmd)=@_; my$err=gensym; my$pid=open3(my$in,my$out,$err,@cmd); close$in; my$so=slurp_fh($out); my$se=slurp_fh($err); waitpid($pid,0); return($?>>8,$?&127,$so,$se); }
-sub read_file { my($p)=@_; open(my$f,'<:raw',$p) or die "read $p: $!\n"; local$/; my$d=<$f>//''; close$f; return$d; }
+sub read_file { my($p)=@_; open(my$f,'<:raw',$p) or die "read $p: $!\n"; local$/; my$d=<$f>//''; close$f; return assembly_contract_source($p, $d); }
 sub without_usage { my($o)=@_; $o =~ s/\AMEMORY USAGE\n(?:  [^\n]+\n)+//; return$o; }
 sub bss_size { my($m,$n)=@_; $m =~ /^\s+BSS\.__vcsc_object\$\Q$n\E\s+run=\$[0-9A-Fa-f]{4}\s+size=\$([0-9A-Fa-f]{4})\b/m or die "map missing BSS $n\n"; return hex$1; }
 sub map_symbol { my($m,$n)=@_; $m =~ /^\s*\$([0-9A-Fa-f]{4})\s+\Q$n\E\b/m or die "map missing $n\n"; my$v=hex$1; $v<=0xff or die "$n not zero page\n"; return$v; }

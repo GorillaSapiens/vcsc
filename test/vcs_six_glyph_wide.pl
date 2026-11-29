@@ -6,6 +6,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
@@ -48,7 +49,7 @@ my $compat_src=File::Spec->catfile($tmp,'wide_score_compat.c26');
 my $compat_bin=File::Spec->catfile($tmp,'wide_score_compat.bin');
 my $compat_map=File::Spec->catfile($tmp,'wide_score_compat.map');
 
-my $source=read_file($component);
+my $source=assembly_contract_source($component, read_file($component));
 for my $contract (
    'TEMPLATE_GLYPH_ORIGIN_0 := 36', 'TEMPLATE_GLYPH_ORIGIN_1 := 52',
    'TEMPLATE_GLYPH_ORIGIN_2 := 68', 'TEMPLATE_GLYPH_ORIGIN_3 := 84',
@@ -71,7 +72,8 @@ $source =~ /recommend uint8_t TEMPLATE_color := 0x0e;/
    or die "wide component lost mutable color support\n";
 $source =~ /VDELP0 := 1;.*VDELP1 := 1;/s
    or die "wide component lost the delayed-player pipeline\n";
-sha256_hex(read_file($centered)) eq '4fb77d9427935f0c7059466a98dea2f5b7a57c49aa72c07e08d39975ad79cb3b'
+# Pin the complete raw source, including the byte-verified asm-block migration.
+sha256_hex(read_file($centered)) eq '89217e2d2142026bf5eb2e397bb441f25f6ea53e362ef19ed257d92c7062c8ab'
    or die "centered six-glyph component changed while adding the wide profile\n";
 
 my($rc,$sig,$out,$err)=capture($driver,'-I',$vcs,'-Map',$map,$fixture,'-o',$bin);

@@ -5,6 +5,7 @@
 # expectstdout: vcs_layers_sections ok
 # expectexit: 0
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
@@ -31,7 +32,7 @@ sub run {
    local$/;my$out=<$o>//'';my$e=<$err>//'';waitpid($p,0);
    $?==0 or die "@cmd\n$out$e";return$out;
 }
-sub slurp {open my$f,'<:raw',$_[0] or die$!;local$/;return <$f>;}
+sub slurp {open my$f,'<:raw',$_[0] or die$!;local$/;return assembly_contract_source($_[0], <$f>);}
 sub save {open my$f,'>:raw',$_[0] or die$!;print $f $_[1];}
 sub findexe {
    my($n)=@_;return abs_path($n) if -x$n;

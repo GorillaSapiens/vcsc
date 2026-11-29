@@ -6,6 +6,7 @@
 
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
@@ -35,7 +36,7 @@ sub read_file {
    my ($path)=@_;
    open(my $fh,'<:raw',$path) or die "could not open $path: $!\n";
    local $/; my $d=<$fh>; close($fh) or die "could not close $path: $!\n";
-   return defined($d)?$d:'';
+   return assembly_contract_source($path, defined($d)?$d:'');
 }
 sub require_re {
    my ($text,$re,$why)=@_;
@@ -138,7 +139,7 @@ for my $i (0..47) {
       or die sprintf("logo font byte %d is %02x, expected %02x\n",$i,$rom_logo_font[$i],$logo_font[$i]);
 }
 
-my $source=read_file($src);
+my $source=assembly_legacy_view(read_file($src));
 sha256_hex(read_file($reference)) eq
    '4459e650e68d9c5e214de2d253726374298e627bae8377da7cfab4d4b7fc9440'
    or die "reviewed fingerprint Stella reference PNG changed\n";

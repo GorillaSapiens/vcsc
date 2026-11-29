@@ -745,6 +745,13 @@ Notes:
 - `vcsc` discovers `4K/mapper.c26` in the source tree or installed `libraries/vcs` directory and uses it by default. Pass or include another C26 profile to select a different cartridge layout; reserve `-T` for generic linker scripts.
 - The 128 physical RIOT RAM bytes are not double-counted. `vcs.c26` declares the full `$80-$FF` block, marks its stack backing, and `vcsc-ld` reserves the required top bytes dynamically from the whole-program source call graph before placing ordinary storage. The page-1 addresses `$0180-$01FF` are mirrors of `$80-$FF`, not separate RAM.
 - Current stack sizing accounts automatically for source-level JSR return addresses; ordinary generated calls push no compiler state. Assembly components use `.callstackextra` object metadata for calls, pushes, or stack-pointer use hidden from the source call graph. C26 renderer templates emit the same assembler directive through inline assembly, including an explicit zero when an audited hidden JSR fits entirely inside the source-call reserve. `player_color_192` now flattens its two single-use mask-preparation wrappers and declares `.callstackextra 0`; the standard and multi-object renderers still declare their measured four supplementary bytes for deeper/repeated helper chains. The standard renderer also exports its assembly-initiated overscan-hook edge. Component code and score-table layouts carry startup-region, page-alignment, private-route, `.pagecontain`, and `.indexrange` facts in the object instead of renderer-specific cfg products. Arbitrary inline-assembly stack use must still be declared explicitly.
+
+Consecutive instructions in library C26 sources use `asm { ... }` blocks. Each
+assembler statement occupies its own line, and `;` introduces a comment inside
+the block. These blocks preserve instruction order, addressing-mode suffixes,
+assembler directives, and nested expression braces. Isolated instructions and
+line-oriented aliases may retain the single-line `asm instruction;` spelling.
+Assembly blocks do not replace required control-flow braces.
 - Example 04 uses one balanced `PHP`/`PLA` pair per probe to read P and verifies that the linked map leaves the byte immediately below the call-stack reserve unused.
 - `renderers/standard_4k_ntsc/` and `renderers/standard_4k_ntsc_playercolors/` are maintained standalone compatibility profiles. They were originally derived from upstream BASIC, but their C26/S26 sources are now authoritative and no imported upstream renderer tree is required.
 - The VCS hardware mirrors TIA and RIOT addresses heavily. The bindings use the conventional canonical addresses.

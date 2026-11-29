@@ -42,14 +42,16 @@ inline void vcs_ntsc_wait_visible_tail_scanlines(uint8_t scanlines) {
       scanlines--;
    }
 
-   asm ldy #3;
-   asm @return_delay:;
-   asm dey;
-   asm bne.same @return_delay;
-   // Keep this return phase independent of whether compiler-owned byte locals
-   // use zero-page or absolute addressing.
-   asm nop;
-   asm bit.z $00;
+   asm {
+       ldy #3
+       @return_delay:
+       dey
+       bne.same @return_delay
+       ; Keep this return phase independent of whether compiler-owned byte locals
+       ; use zero-page or absolute addressing.
+       nop
+       bit.z $00
+   }
 }
 
 // Draw a blank visible gap and enter the following component at the same
@@ -70,16 +72,18 @@ inline void vcs_ntsc_wait_component_scanlines(uint8_t scanlines) {
    // complete a 65-cycle tail. The third NOP compensates for allowing the
    // assembler to relax compiler-owned byte locals into zero page, preserving
    // the documented cycle-3 component entry.
-   asm ldy #11;
-   asm @delay:;
-   asm dey;
-   asm bne.same @delay;
-   asm nop;
-   asm nop;
-   // Keep this return phase independent of whether compiler-owned byte locals
-   // use zero-page or absolute addressing.
-   asm nop;
-   asm bit.z $00;
+   asm {
+       ldy #11
+       @delay:
+       dey
+       bne.same @delay
+       nop
+       nop
+       ; Keep this return phase independent of whether compiler-owned byte locals
+       ; use zero-page or absolute addressing.
+       nop
+       bit.z $00
+   }
 }
 
 // The scheduler enters the first visible component at the measured cycle-3
@@ -168,43 +172,47 @@ static uint8_t vcs_ntsc_overrun_phase := 0;
 // polling path remains hand-written so enabling diagnostics does not turn the
 // deadline loop into compiler-generated workspace and status plumbing.
 static void vcs_ntsc_finish_deadline(void) {
-   asm @wait:
-   asm lda TIMINT
-   asm bmi @overrun
-   asm lda INTIM
-   asm bmi @overrun
-   asm beq @done
-   asm bne @wait
-   asm @overrun:
-   asm lda vcs_ntsc_overrun_flags
-   asm ora vcs_ntsc_overrun_phase
-   asm sta vcs_ntsc_overrun_flags
-   // The phase transition consumes A directly.  The normal path reaches
-   // @done with A == 0 from INTIM; normalize only the overrun tail.
-   asm lda #0
-   asm @done:
+   asm {
+       @wait:
+       lda TIMINT
+       bmi @overrun
+       lda INTIM
+       bmi @overrun
+       beq @done
+       bne @wait
+       @overrun:
+       lda vcs_ntsc_overrun_flags
+       ora vcs_ntsc_overrun_phase
+       sta vcs_ntsc_overrun_flags
+       ; The phase transition consumes A directly.  The normal path reaches
+       ; @done with A == 0 from INTIM; normalize only the overrun tail.
+       lda #0
+       @done:
+   }
 }
 #else
 // Keep the mandatory production path compact: one shared polling subroutine,
 // no result construction, and no RAM workspace.  Inline assembly is used here
 // only to express the RIOT polling loop exactly; it remains an optimizer barrier.
 static void vcs_ntsc_finish_deadline(void) {
-   asm @wait:
-   asm lda TIMINT
-   asm bmi @timint_overrun
-   // X is caller-clobbered.  Reading INTIM into X preserves the zero already
-   // in A, including the race where INTIM underflows between the TIMINT and
-   // INTIM reads.
-   asm ldx INTIM
-   asm bmi @done
-   asm bne @wait
-   asm @done:
-   asm rts
-   // TIMINT is exactly $80 when asserted; one-byte ASL normalizes it to zero.
-   // This path is already an overrun, so its extra two cycles are irrelevant to
-   // the normal deadline phase.
-   asm @timint_overrun:
-   asm asl
+   asm {
+       @wait:
+       lda TIMINT
+       bmi @timint_overrun
+       ; X is caller-clobbered.  Reading INTIM into X preserves the zero already
+       ; in A, including the race where INTIM underflows between the TIMINT and
+       ; INTIM reads.
+       ldx INTIM
+       bmi @done
+       bne @wait
+       @done:
+       rts
+       ; TIMINT is exactly $80 when asserted; one-byte ASL normalizes it to zero.
+       ; This path is already an overrun, so its extra two cycles are irrelevant to
+       ; the normal deadline phase.
+       @timint_overrun:
+       asl
+   }
 }
 #endif
 
@@ -216,12 +224,14 @@ inline void vcs_ntsc_begin_vblank(void) {
    // Exact VSYNC now clears at cycle 8 instead of the historical padded clear
    // at cycle 21. Keep those thirteen compensation cycles out of the asserted
    // pulse: restore the old callback entry phase only after VSYNC is low.
-   asm bit.z $00;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
+   asm {
+       bit.z $00
+       nop
+       nop
+       nop
+       nop
+       nop
+   }
    VBLANK := 2;
    TIM64T := VCS_NTSC_VBLANK_TIM64T`uint8_t;
 }
@@ -237,8 +247,10 @@ inline void vcs_ntsc_end_vblank(void) {
    // finish_deadline guarantees A == 0.  Store it directly: materializing
    // another zero here can cross the scanline boundary when the RIOT poll
    // returns late in a line, turning one frame into 263 scanlines.
-   asm sta WSYNC
-   asm sta VBLANK
+   asm {
+       sta WSYNC
+       sta VBLANK
+   }
 }
 
 // Begin the shared 30-scanline overscan budget. Component overscan callbacks

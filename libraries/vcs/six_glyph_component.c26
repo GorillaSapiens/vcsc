@@ -135,175 +135,207 @@ static inline void TEMPLATE_prepare_pointers(void) {
 #if TEMPLATE_compact_font && TEMPLATE_glyph_rows == 8
 static inline void TEMPLATE_prepare_pointers(void) {
    // Digits 1/2: only digit*8 is needed because score_font is page-contained.
-   asm lda TEMPLATE_score+2;
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm sta TEMPLATE_offsets;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta TEMPLATE_offsets+1;
-
-   // Digits 3/4 retain complete pointers.
-   asm lda TEMPLATE_score+1;
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+1;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+2;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+3;
-
-   // Digits 5/6 retain complete pointers.
-   asm lda TEMPLATE_score;
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+4;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+5;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+6;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+7;
+   asm {
+       lda TEMPLATE_score+2
+       tax
+       and #$f0
+       lsr
+       sta TEMPLATE_offsets
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       sta TEMPLATE_offsets+1
+       ; Digits 3/4 retain complete pointers.
+       lda TEMPLATE_score+1
+       tax
+       and #$f0
+       lsr
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+1
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+2
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+3
+       ; Digits 5/6 retain complete pointers.
+       lda TEMPLATE_score
+       tax
+       and #$f0
+       lsr
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+4
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+5
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+6
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+7
+   }
 }
 #else
 static inline void TEMPLATE_prepare_pointers(void) {
    // Build six complete 16-bit pointers in human digit order. Packed BCD is
    // little-endian, so score+2 supplies digits 1/2 and score supplies 5/6.
-   asm lda TEMPLATE_score+2;
-   asm tax;
-   asm and #$f0;
+   asm {
+       lda TEMPLATE_score+2
+       tax
+       and #$f0
+   }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       lsr
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+1;
-   asm txa;
-   asm and #$0f;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+1
+       txa
+       and #$0f
+   }
 #if TEMPLATE_glyph_rows == 8
-   asm asl;
-   asm asl;
-   asm asl;
+   asm {
+       asl
+       asl
+       asl
+   }
 #else
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+2;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+3;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+2
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+3
 
-   asm lda TEMPLATE_score+1;
-   asm tax;
-   asm and #$f0;
+       lda TEMPLATE_score+1
+       tax
+       and #$f0
+   }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       lsr
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+4;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+5;
-   asm txa;
-   asm and #$0f;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+4
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+5
+       txa
+       and #$0f
+   }
 #if TEMPLATE_glyph_rows == 8
-   asm asl;
-   asm asl;
-   asm asl;
+   asm {
+       asl
+       asl
+       asl
+   }
 #else
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+6;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+7;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+6
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+7
 
-   asm lda TEMPLATE_score;
-   asm tax;
-   asm and #$f0;
+       lda TEMPLATE_score
+       tax
+       and #$f0
+   }
 #if TEMPLATE_glyph_rows == 8
    asm lsr;
 #else
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       lsr
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+8;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+9;
-   asm txa;
-   asm and #$0f;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+8
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+9
+       txa
+       and #$0f
+   }
 #if TEMPLATE_glyph_rows == 8
-   asm asl;
-   asm asl;
-   asm asl;
+   asm {
+       asl
+       asl
+       asl
+   }
 #else
-   asm tay;
-   asm lda.ay TEMPLATE_glyph_offsets,y;
+   asm {
+       tay
+       lda.ay TEMPLATE_glyph_offsets,y
+   }
 #endif
-   asm clc;
-   asm adc #<score_font;
-   asm sta TEMPLATE_pointers+10;
-   asm lda #>score_font;
-   asm adc #0;
-   asm sta TEMPLATE_pointers+11;
+   asm {
+       clc
+       adc #<score_font
+       sta TEMPLATE_pointers+10
+       lda #>score_font
+       adc #0
+       sta TEMPLATE_pointers+11
+   }
 }
 #endif
 #endif
@@ -321,33 +353,43 @@ require inline void TEMPLATE_draw(void) {
    // Line one re-establishes the score's fixed P0/P1 geometry. The historical
    // eight-cycle padding now preloads digit 2's row-7 offset; BIT/NOP preserve
    // A, so HMCLR/RESP0/RESP1 retain their original cycles.
-   asm lda #$03;
-   asm sta NUSIZ0;
-   asm sta NUSIZ1;
+   asm {
+       lda #$03
+       sta NUSIZ0
+       sta NUSIZ1
+   }
 #if TEMPLATE_mutable_color
    // Mutable color uses the historical eight-cycle slot to preload digit 2.
-   asm ldy TEMPLATE_offsets+1;
-   asm bit.z TEMPLATE_offsets;
-   asm nop;
+   asm {
+       ldy TEMPLATE_offsets+1
+       bit.z TEMPLATE_offsets
+       nop
+   }
 #else
    // Fixed-color mode preserves the original centered component's exact
    // COLUP0/COLUP1 write cycles.
-   asm lda #$0e;
-   asm sta COLUP0;
-   asm sta COLUP1;
+   asm {
+       lda #$0e
+       sta COLUP0
+       sta COLUP1
+   }
 #endif
-   asm sta HMCLR;
-   asm lda #$80;
-   asm sta HMP0;
-   asm lda #$90;
-   asm sta HMP1;
-   asm nop;
-   asm sta RESP0;
-   asm sta RESP1;
+   asm {
+       sta HMCLR
+       lda #$80
+       sta HMP0
+       lda #$90
+       sta HMP1
+       nop
+       sta RESP0
+       sta RESP1
+   }
 #if TEMPLATE_mutable_color
-   asm lda TEMPLATE_color;
-   asm sta COLUP0;
-   asm sta COLUP1;
+   asm {
+       lda TEMPLATE_color
+       sta COLUP0
+       sta COLUP1
+   }
 #else
    // Fixed-color mode used the eight-cycle pre-HMCLR slot for color, so
    // preload digit 2 here before WSYNC instead.
@@ -356,245 +398,244 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_paddle_samples == 2
    TEMPLATE_paddle_sample0();
 #endif
-   asm sta WSYNC;
-
-   // Line two applies motion, flushes hostile player state, and preserves Y
-   // from line one until digit 2 has been looked up.
-   asm sta HMOVE;
+   asm {
+       sta WSYNC
+       ; Line two applies motion, flushes hostile player state, and preserves Y
+       ; from line one until digit 2 has been looked up.
+       sta HMOVE
+   }
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
-   asm sta REFP0;
-   asm sta REFP1;
-   asm nop;
+   asm {
+       sta REFP0
+       sta REFP1
+       nop
+   }
    VDELP0 := 1;
    VDELP1 := 1;
 
    // Row 7. The absolute GRP0 store is deliberately one cycle longer than the
    // normal TIA store; together with the shorter first-row setup it lands
    // digit 1 at the exact historical cycle 39.
-   asm lda score_font+7,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+7,y;
-   asm sta.a GRP0;
+   asm {
+       lda score_font+7,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+7,y
+       sta.a GRP0
+   }
 #if TEMPLATE_paddle_samples == 2
    TEMPLATE_paddle_sample1();
 #endif
-   asm sta WSYNC;
-   // Reuse the five cycles formerly occupied by digit 2's pointer fetch to
-   // restore Y=row. STX then lands digit 2 on the original cycle.
-   asm ldy #7;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 6. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+6,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+6,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #6;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 5. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+5,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+5,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #5;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 4. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+4,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+4,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #4;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 3. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+3,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+3,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #3;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 2. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+2,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+2,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #2;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 1. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+1,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+1,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #1;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Row 0. The old DEC/BPL/LDY/load/store transition was 19 cycles from
-   // the previous delayed flush to digit 1. Computing digit 2 into X and digit
-   // 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
-   asm ldy TEMPLATE_offsets+1;
-   asm lda score_font+0,y;
-   asm tax;
-   asm ldy TEMPLATE_offsets;
-   asm lda score_font+0,y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm ldy #0;
-   asm bit.z TEMPLATE_offsets;
-   asm stx GRP1;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-
-   // Match the old final DEC plus not-taken BPL before cleanup without keeping
-   // a RAM row counter.
-   asm bit.z TEMPLATE_offsets;
-   asm nop;
-   asm nop;
+   asm {
+       sta WSYNC
+       ; Reuse the five cycles formerly occupied by digit 2's pointer fetch to
+       ; restore Y=row. STX then lands digit 2 on the original cycle.
+       ldy #7
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 6. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+6,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+6,y
+       sta GRP0
+       sta WSYNC
+       ldy #6
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 5. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+5,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+5,y
+       sta GRP0
+       sta WSYNC
+       ldy #5
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 4. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+4,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+4,y
+       sta GRP0
+       sta WSYNC
+       ldy #4
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 3. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+3,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+3,y
+       sta GRP0
+       sta WSYNC
+       ldy #3
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 2. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+2,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+2,y
+       sta GRP0
+       sta WSYNC
+       ldy #2
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 1. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+1,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+1,y
+       sta GRP0
+       sta WSYNC
+       ldy #1
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Row 0. The old DEC/BPL/LDY/load/store transition was 19 cycles from
+       ; the previous delayed flush to digit 1. Computing digit 2 into X and digit
+       ; 1 into A uses exactly those same 19 cycles, then WSYNC stays at cycle 67.
+       ldy TEMPLATE_offsets+1
+       lda score_font+0,y
+       tax
+       ldy TEMPLATE_offsets
+       lda score_font+0,y
+       sta GRP0
+       sta WSYNC
+       ldy #0
+       bit.z TEMPLATE_offsets
+       stx GRP1
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$2),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$4),y
+       tax
+       lda (TEMPLATE_pointers+$6),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       ; Match the old final DEC plus not-taken BPL before cleanup without keeping
+       ; a RAM row counter.
+       bit.z TEMPLATE_offsets
+       nop
+       nop
+   }
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
@@ -606,49 +647,62 @@ require inline void TEMPLATE_draw(void) {
 require inline void TEMPLATE_draw(void) {
    // Line one re-establishes the score's fixed P0/P1 geometry every time it is
    // invoked. This makes both score-above and score-below composition legal.
-   asm lda #$03;
-   asm sta NUSIZ0;
-   asm sta NUSIZ1;
+   asm {
+       lda #$03
+       sta NUSIZ0
+       sta NUSIZ1
+   }
 #if TEMPLATE_mutable_color
    // Keep the fixed-color path's historical eight-cycle pre-HMCLR phase.
-   asm nop;
-   asm nop;
-   asm nop;
-   asm nop;
+   asm {
+       nop
+       nop
+       nop
+       nop
+   }
 #else
-   asm lda #$0e;
-   asm sta COLUP0;
-   asm sta COLUP1;
+   asm {
+       lda #$0e
+       sta COLUP0
+       sta COLUP1
+   }
 #endif
-   asm sta HMCLR;
-   asm lda #$80;
-   asm sta HMP0;
-   asm lda #$90;
-   asm sta HMP1;
-   asm nop;
-   asm sta RESP0;
-   asm sta RESP1;
+   asm {
+       sta HMCLR
+       lda #$80
+       sta HMP0
+       lda #$90
+       sta HMP1
+       nop
+       sta RESP0
+       sta RESP1
+   }
 #if TEMPLATE_mutable_color
-   asm lda TEMPLATE_color;
-   asm sta COLUP0;
-   asm sta COLUP1;
+   asm {
+       lda TEMPLATE_color
+       sta COLUP0
+       sta COLUP1
+   }
 #endif
 #if TEMPLATE_paddle_samples == 2
    TEMPLATE_paddle_sample0();
 #endif
-   asm sta WSYNC;
-
-   // Line two applies motion, flushes both current/delayed player latches, and
-   // enters the canonical eight-row 48-pixel glyph schedule.
-   asm sta HMOVE;
+   asm {
+       sta WSYNC
+       ; Line two applies motion, flushes both current/delayed player latches, and
+       ; enters the canonical eight-row 48-pixel glyph schedule.
+       sta HMOVE
+   }
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
    // Replace the former redundant eight-cycle color reload with an exact
    // eight-cycle reflection reset. A is still zero after the latch flush.
-   asm sta REFP0;
-   asm sta REFP1;
-   asm nop;
+   asm {
+       sta REFP0
+       sta REFP1
+       nop
+   }
    VDELP0 := 1;
    VDELP1 := 1;
    // This store sits inside the cycle-counted visible setup. Keep its
@@ -676,28 +730,30 @@ require inline void TEMPLATE_draw(void) {
    TEMPLATE_paddle_sample1();
 #endif
 
-   asm @TEMPLATE_draw_loop:;
-   asm ldy TEMPLATE_row;
-   asm lda (TEMPLATE_pointers),y;
-   asm sta GRP0;
-   asm sta WSYNC;
-   asm lda (TEMPLATE_pointers+$2),y;
-   asm sta GRP1;
-   asm lda (TEMPLATE_pointers+$4),y;
-   asm sta GRP0;
-   asm lda (TEMPLATE_pointers+$6),y;
-   asm sta TEMPLATE_delayed;
-   asm lda (TEMPLATE_pointers+$8),y;
-   asm tax;
-   asm lda (TEMPLATE_pointers+$a),y;
-   asm tay;
-   asm lda TEMPLATE_delayed;
-   asm sta GRP1;
-   asm stx GRP0;
-   asm sty GRP1;
-   asm sta GRP0;
-   asm dec TEMPLATE_row;
-   asm bpl.same @TEMPLATE_draw_loop;
+   asm {
+       @TEMPLATE_draw_loop:
+       ldy TEMPLATE_row
+       lda (TEMPLATE_pointers),y
+       sta GRP0
+       sta WSYNC
+       lda (TEMPLATE_pointers+$2),y
+       sta GRP1
+       lda (TEMPLATE_pointers+$4),y
+       sta GRP0
+       lda (TEMPLATE_pointers+$6),y
+       sta TEMPLATE_delayed
+       lda (TEMPLATE_pointers+$8),y
+       tax
+       lda (TEMPLATE_pointers+$a),y
+       tay
+       lda TEMPLATE_delayed
+       sta GRP1
+       stx GRP0
+       sty GRP1
+       sta GRP0
+       dec TEMPLATE_row
+       bpl.same @TEMPLATE_draw_loop
+   }
 
    GRP0 := 0;
    GRP1 := 0;

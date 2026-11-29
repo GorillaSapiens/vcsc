@@ -99,51 +99,59 @@ require inline void TEMPLATE_init(void) {
 }
 
 inline void TEMPLATE_sample0(void) {
-   asm lda.z TEMPLATE_active0;
-   asm beq.same @not_ready;
-   asm bit.z INPT0;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position0;
-   asm lda #0;
-   asm sta.z TEMPLATE_active0;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active0
+       beq.same @not_ready
+       bit.z INPT0
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position0
+       lda #0
+       sta.z TEMPLATE_active0
+       @not_ready:
+   }
 }
 
 inline void TEMPLATE_sample1(void) {
-   asm lda.z TEMPLATE_active1;
-   asm beq.same @not_ready;
-   asm bit.z INPT1;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position1;
-   asm lda #0;
-   asm sta.z TEMPLATE_active1;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active1
+       beq.same @not_ready
+       bit.z INPT1
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position1
+       lda #0
+       sta.z TEMPLATE_active1
+       @not_ready:
+   }
 }
 
 inline void TEMPLATE_sample2(void) {
-   asm lda.z TEMPLATE_active2;
-   asm beq.same @not_ready;
-   asm bit.z INPT2;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position2;
-   asm lda #0;
-   asm sta.z TEMPLATE_active2;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active2
+       beq.same @not_ready
+       bit.z INPT2
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position2
+       lda #0
+       sta.z TEMPLATE_active2
+       @not_ready:
+   }
 }
 
 inline void TEMPLATE_sample3(void) {
-   asm lda.z TEMPLATE_active3;
-   asm beq.same @not_ready;
-   asm bit.z INPT3;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position3;
-   asm lda #0;
-   asm sta.z TEMPLATE_active3;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active3
+       beq.same @not_ready
+       bit.z INPT3
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position3
+       lda #0
+       sta.z TEMPLATE_active3
+       @not_ready:
+   }
 }
 
 // Beam-safe score-renderer probes. The caller must reserve X=0 for the
@@ -151,43 +159,51 @@ inline void TEMPLATE_sample3(void) {
 // path, preserves X=0 and Y, and clobbers A/flags. The ordinary sampleN()
 // entry points above remain unconstrained for application renderers.
 inline void TEMPLATE_score_sample0(void) {
-   asm lda.z TEMPLATE_active0;
-   asm and.z INPT0;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position0;
-   asm stx.z TEMPLATE_active0;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active0
+       and.z INPT0
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position0
+       stx.z TEMPLATE_active0
+       @not_ready:
+   }
 }
 
 inline void TEMPLATE_score_sample1(void) {
-   asm lda.z TEMPLATE_active1;
-   asm and.z INPT1;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position1;
-   asm stx.z TEMPLATE_active1;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active1
+       and.z INPT1
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position1
+       stx.z TEMPLATE_active1
+       @not_ready:
+   }
 }
 
 inline void TEMPLATE_score_sample2(void) {
-   asm lda.z TEMPLATE_active2;
-   asm and.z INPT2;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position2;
-   asm stx.z TEMPLATE_active2;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active2
+       and.z INPT2
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position2
+       stx.z TEMPLATE_active2
+       @not_ready:
+   }
 }
 
 inline void TEMPLATE_score_sample3(void) {
-   asm lda.z TEMPLATE_active3;
-   asm and.z INPT3;
-   asm bpl.same @not_ready;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_position3;
-   asm stx.z TEMPLATE_active3;
-   asm @not_ready:;
+   asm {
+       lda.z TEMPLATE_active3
+       and.z INPT3
+       bpl.same @not_ready
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_position3
+       stx.z TEMPLATE_active3
+       @not_ready:
+   }
 }
 
 // Thirty fixed cycles. Capture all four analog input bits plus one shared
@@ -195,16 +211,18 @@ inline void TEMPLATE_score_sample3(void) {
 // channel-by-channel later, even on different scanlines, without introducing
 // a sampling-phase bias between ports.
 inline void TEMPLATE_score_latch0123_fixed(void) {
-   asm lda.z INPT0;
-   asm sta.z TEMPLATE_score_latch0;
-   asm lda.z INPT1;
-   asm sta.z TEMPLATE_score_latch1;
-   asm lda.z INPT2;
-   asm sta.z TEMPLATE_score_latch2;
-   asm lda.z INPT3;
-   asm sta.z TEMPLATE_score_latch3;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_score_latch_time;
+   asm {
+       lda.z INPT0
+       sta.z TEMPLATE_score_latch0
+       lda.z INPT1
+       sta.z TEMPLATE_score_latch1
+       lda.z INPT2
+       sta.z TEMPLATE_score_latch2
+       lda.z INPT3
+       sta.z TEMPLATE_score_latch3
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_score_latch_time
+   }
 }
 
 // A latched-channel commit is fixed at 20 cycles, preserves X/Y, and clobbers
@@ -213,81 +231,91 @@ inline void TEMPLATE_score_latch0123_fixed(void) {
 // crosses from one frame into the next.  PHA/PLA restore the non-negative probe
 // value before the deterministic BPL and leave stack depth unchanged.
 inline void TEMPLATE_score_commit_latched0(void) {
-   asm lda.z TEMPLATE_active0;
-   asm and.z TEMPLATE_score_latch0;
-   asm bmi.same @complete;
-   asm pha;
-   asm pla;
-   asm nop;
-   asm bpl.same @done;
-   asm @complete:;
-   asm lda.z TEMPLATE_score_latch_time;
-   asm sta.z TEMPLATE_position0;
-   asm lda #0;
-   asm sta.z TEMPLATE_active0;
-   asm @done:;
+   asm {
+       lda.z TEMPLATE_active0
+       and.z TEMPLATE_score_latch0
+       bmi.same @complete
+       pha
+       pla
+       nop
+       bpl.same @done
+       @complete:
+       lda.z TEMPLATE_score_latch_time
+       sta.z TEMPLATE_position0
+       lda #0
+       sta.z TEMPLATE_active0
+       @done:
+   }
 }
 
 inline void TEMPLATE_score_commit_latched1(void) {
-   asm lda.z TEMPLATE_active1;
-   asm and.z TEMPLATE_score_latch1;
-   asm bmi.same @complete;
-   asm pha;
-   asm pla;
-   asm nop;
-   asm bpl.same @done;
-   asm @complete:;
-   asm lda.z TEMPLATE_score_latch_time;
-   asm sta.z TEMPLATE_position1;
-   asm lda #0;
-   asm sta.z TEMPLATE_active1;
-   asm @done:;
+   asm {
+       lda.z TEMPLATE_active1
+       and.z TEMPLATE_score_latch1
+       bmi.same @complete
+       pha
+       pla
+       nop
+       bpl.same @done
+       @complete:
+       lda.z TEMPLATE_score_latch_time
+       sta.z TEMPLATE_position1
+       lda #0
+       sta.z TEMPLATE_active1
+       @done:
+   }
 }
 
 inline void TEMPLATE_score_commit_latched2(void) {
-   asm lda.z TEMPLATE_active2;
-   asm and.z TEMPLATE_score_latch2;
-   asm bmi.same @complete;
-   asm pha;
-   asm pla;
-   asm nop;
-   asm bpl.same @done;
-   asm @complete:;
-   asm lda.z TEMPLATE_score_latch_time;
-   asm sta.z TEMPLATE_position2;
-   asm lda #0;
-   asm sta.z TEMPLATE_active2;
-   asm @done:;
+   asm {
+       lda.z TEMPLATE_active2
+       and.z TEMPLATE_score_latch2
+       bmi.same @complete
+       pha
+       pla
+       nop
+       bpl.same @done
+       @complete:
+       lda.z TEMPLATE_score_latch_time
+       sta.z TEMPLATE_position2
+       lda #0
+       sta.z TEMPLATE_active2
+       @done:
+   }
 }
 
 inline void TEMPLATE_score_commit_latched3(void) {
-   asm lda.z TEMPLATE_active3;
-   asm and.z TEMPLATE_score_latch3;
-   asm bmi.same @complete;
-   asm pha;
-   asm pla;
-   asm nop;
-   asm bpl.same @done;
-   asm @complete:;
-   asm lda.z TEMPLATE_score_latch_time;
-   asm sta.z TEMPLATE_position3;
-   asm lda #0;
-   asm sta.z TEMPLATE_active3;
-   asm @done:;
+   asm {
+       lda.z TEMPLATE_active3
+       and.z TEMPLATE_score_latch3
+       bmi.same @complete
+       pha
+       pla
+       nop
+       bpl.same @done
+       @complete:
+       lda.z TEMPLATE_score_latch_time
+       sta.z TEMPLATE_position3
+       lda #0
+       sta.z TEMPLATE_active3
+       @done:
+   }
 }
 
 // Fixed 24-cycle score probe for the right-port pair. It records active&INPT
 // state plus the shared timestamp without any data-dependent branches, so a
 // renderer may safely substitute it for calibrated horizontal-position delay.
 inline void TEMPLATE_score_latch23_fixed(void) {
-   asm lda.z TEMPLATE_active2;
-   asm and.z INPT2;
-   asm sta.z TEMPLATE_score_latch2;
-   asm lda.z TEMPLATE_active3;
-   asm and.z INPT3;
-   asm sta.z TEMPLATE_score_latch3;
-   asm lda.z TEMPLATE_elapsed;
-   asm sta.z TEMPLATE_score_latch_time;
+   asm {
+       lda.z TEMPLATE_active2
+       and.z INPT2
+       sta.z TEMPLATE_score_latch2
+       lda.z TEMPLATE_active3
+       and.z INPT3
+       sta.z TEMPLATE_score_latch3
+       lda.z TEMPLATE_elapsed
+       sta.z TEMPLATE_score_latch_time
+   }
 }
 
 // Commit a fixed-phase latch later in a known slack/blank line. A later direct
@@ -310,10 +338,12 @@ inline void TEMPLATE_score_commit_latched23(void) {
 // no longer observable until the next measurement anyway. This keeps the
 // beam-critical path bounded to 12 cycles including saturation at raw 255.
 inline void TEMPLATE_score_advance_pair(void) {
-   asm inc.z TEMPLATE_elapsed;
-   asm bne.same @done;
-   asm dec.z TEMPLATE_elapsed;
-   asm @done:;
+   asm {
+       inc.z TEMPLATE_elapsed
+       bne.same @done
+       dec.z TEMPLATE_elapsed
+       @done:
+   }
 }
 
 // Add a compile-time scheduled unsampled span while another visible component
@@ -321,22 +351,26 @@ inline void TEMPLATE_score_advance_pair(void) {
 // X/Y and saturates at 255 in at most 12 cycles, making it safe to place in a
 // known blank scanline adjacent to score rendering.
 inline void TEMPLATE_score_account_a(void) {
-   asm clc;
-   asm adc.z TEMPLATE_elapsed;
-   asm bcc.same @store;
-   asm lda #$ff;
-   asm @store:;
-   asm sta.z TEMPLATE_elapsed;
+   asm {
+       clc
+       adc.z TEMPLATE_elapsed
+       bcc.same @store
+       lda #$ff
+       @store:
+       sta.z TEMPLATE_elapsed
+   }
 }
 
 // The renderer calls this after each two-line pair. Saturating unconditionally
 // is both correct and faster than testing four active flags on a beam-critical
 // line; once every channel has completed, the elapsed value is irrelevant.
 inline void TEMPLATE_advance_pair(void) {
-   asm inc.z TEMPLATE_elapsed;
-   asm bne.same @done;
-   asm dec.z TEMPLATE_elapsed;
-   asm @done:;
+   asm {
+       inc.z TEMPLATE_elapsed
+       bne.same @done
+       dec.z TEMPLATE_elapsed
+       @done:
+   }
 }
 
 // Four scanlines. Snapshot all four channels together on the first line, then
@@ -368,33 +402,35 @@ require inline void TEMPLATE_vblank(void) {
    // leave X=0/A=0 on both paths before entering the fixed four-line sampler.
    // This prevents the >one-frame paddle range from moving a VBLANK WSYNC by
    // a scanline even though the measurement lifecycle itself still alternates.
-   asm lda.z TEMPLATE_dumped;
-   asm beq.same @still_charging;
-   asm lda #0;
-   asm sta.z TEMPLATE_elapsed;
-   asm lda #$80;
-   asm sta.z TEMPLATE_active0;
-   asm sta.z TEMPLATE_active1;
-   asm sta.z TEMPLATE_active2;
-   asm sta.z TEMPLATE_active3;
-   asm lda #0;
-   asm sta.z TEMPLATE_complete;
-   asm sta.z TEMPLATE_dumped;
-   asm sta.z TEMPLATE_score_latch0;
-   asm sta.z TEMPLATE_score_latch1;
-   asm sta.z TEMPLATE_score_latch2;
-   asm sta.z TEMPLATE_score_latch3;
-   asm sta.z TEMPLATE_score_latch_time;
-   asm ldx #0;
-   asm bpl.same @reset_done;
-   asm @still_charging:;
-   asm ldx #8;
-   asm @reset_delay:;
-   asm dex;
-   asm bne.same @reset_delay;
-   asm bit.z $00;
-   asm nop;
-   asm @reset_done:;
+   asm {
+       lda.z TEMPLATE_dumped
+       beq.same @still_charging
+       lda #0
+       sta.z TEMPLATE_elapsed
+       lda #$80
+       sta.z TEMPLATE_active0
+       sta.z TEMPLATE_active1
+       sta.z TEMPLATE_active2
+       sta.z TEMPLATE_active3
+       lda #0
+       sta.z TEMPLATE_complete
+       sta.z TEMPLATE_dumped
+       sta.z TEMPLATE_score_latch0
+       sta.z TEMPLATE_score_latch1
+       sta.z TEMPLATE_score_latch2
+       sta.z TEMPLATE_score_latch3
+       sta.z TEMPLATE_score_latch_time
+       ldx #0
+       bpl.same @reset_done
+       @still_charging:
+       ldx #8
+       @reset_delay:
+       dex
+       bne.same @reset_delay
+       bit.z $00
+       nop
+       @reset_done:
+   }
 
    for (uint8_t i := TEMPLATE_VBLANK_CYCLES; i; i--) {
       TEMPLATE_sample_blank_cycle();
@@ -410,37 +446,39 @@ require void TEMPLATE_account_gap(uint8_t pairs) {
    // four-player oracle pins that layout because this compact indexed loop relies
    // on it. Walk the four channels with X so this reusable helper exists once rather
    // than expanding the same gap-accounting logic at every call site.
-   asm lda.z TEMPLATE_account_gap$pairs;
-   asm lsr;
-   asm clc;
-   asm adc.z TEMPLATE_elapsed;
-   asm bcc @midpoint_ok;
-   asm lda #$ff;
-   asm @midpoint_ok:;
-   asm tay;
+   asm {
+       lda.z TEMPLATE_account_gap$pairs
+       lsr
+       clc
+       adc.z TEMPLATE_elapsed
+       bcc @midpoint_ok
+       lda #$ff
+       @midpoint_ok:
+       tay
 
-   asm ldx #0;
-   asm @channel:;
-   asm lda TEMPLATE_active0,x;
-   asm beq @next;
-   asm lda INPT0,x;
-   asm bpl @next;
-   asm tya;
-   asm sta TEMPLATE_position0,x;
-   asm lda #0;
-   asm sta TEMPLATE_active0,x;
-   asm @next:;
-   asm inx;
-   asm cpx #4;
-   asm bne @channel;
+       ldx #0
+       @channel:
+       lda TEMPLATE_active0,x
+       beq @next
+       lda INPT0,x
+       bpl @next
+       tya
+       sta TEMPLATE_position0,x
+       lda #0
+       sta TEMPLATE_active0,x
+       @next:
+       inx
+       cpx #4
+       bne @channel
 
-   asm clc;
-   asm lda.z TEMPLATE_elapsed;
-   asm adc.z TEMPLATE_account_gap$pairs;
-   asm bcc @elapsed_ok;
-   asm lda #$ff;
-   asm @elapsed_ok:;
-   asm sta.z TEMPLATE_elapsed;
+       clc
+       lda.z TEMPLATE_elapsed
+       adc.z TEMPLATE_account_gap$pairs
+       bcc @elapsed_ok
+       lda #$ff
+       @elapsed_ok:
+       sta.z TEMPLATE_elapsed
+   }
 }
 
 require inline void TEMPLATE_overscan(void) {
@@ -475,18 +513,20 @@ require inline void TEMPLATE_overscan(void) {
 require inline void TEMPLATE_dump(void) {
    // After scheduler-owned overscan, both paths consume the same cycles so a
    // completed versus spanning four-channel measurement cannot shift VSYNC.
-   asm lda.z TEMPLATE_complete;
-   asm beq @still_active;
-   asm lda #$82;
-   asm sta VBLANK;
-   asm lda #1;
-   asm sta.z TEMPLATE_dumped;
-   asm jmp @done;
-   asm @still_active:;
-   asm lda #$02;
-   asm sta VBLANK;
-   asm bit.z $00;
-   asm nop;
-   asm nop;
-   asm @done:;
+   asm {
+       lda.z TEMPLATE_complete
+       beq @still_active
+       lda #$82
+       sta VBLANK
+       lda #1
+       sta.z TEMPLATE_dumped
+       jmp @done
+       @still_active:
+       lda #$02
+       sta VBLANK
+       bit.z $00
+       nop
+       nop
+       @done:
+   }
 }

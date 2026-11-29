@@ -5,6 +5,7 @@
 # expectexit: 0
 
 use strict;
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -20,7 +21,7 @@ sub capture {
 }
 sub read_file {
    my($path)=@_; open(my $fh,'<:raw',$path) or die "read $path: $!\n";
-   local $/; my $text=<$fh>; close($fh); return defined($text)?$text:'';
+   local $/; my $text=<$fh>; close($fh); return assembly_contract_source($path, defined($text)?$text:'');
 }
 sub without_usage { my($s)=@_; $s =~ s/\AMEMORY USAGE\n(?:  [^\n]+\n)+//; return $s; }
 sub symbol_addr {

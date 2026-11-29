@@ -28,34 +28,38 @@ recommend bcd8_t TEMPLATE_right_score := 0;
 uint8_t TEMPLATE_glyphs[8];
 
 inline void TEMPLATE_prepare_pair(void) {
-   asm tax;
-   asm and #$f0;
-   asm lsr;
-   asm clc;
-   asm adc #<vcs_two_plus_two_font_high;
-   asm sta.ay TEMPLATE_glyphs,y;
-   asm iny;
-   asm lda #>vcs_two_plus_two_font_high;
-   asm adc #0;
-   asm sta.ay TEMPLATE_glyphs,y;
-   asm iny;
-   asm txa;
-   asm and #$0f;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc #<vcs_two_plus_two_font_low;
-   asm sta.ay TEMPLATE_glyphs,y;
-   asm iny;
-   asm lda #>vcs_two_plus_two_font_low;
-   asm adc #0;
-   asm sta.ay TEMPLATE_glyphs,y;
-   asm iny;
+   asm {
+       tax
+       and #$f0
+       lsr
+       clc
+       adc #<vcs_two_plus_two_font_high
+       sta.ay TEMPLATE_glyphs,y
+       iny
+       lda #>vcs_two_plus_two_font_high
+       adc #0
+       sta.ay TEMPLATE_glyphs,y
+       iny
+       txa
+       and #$0f
+       asl
+       asl
+       asl
+       clc
+       adc #<vcs_two_plus_two_font_low
+       sta.ay TEMPLATE_glyphs,y
+       iny
+       lda #>vcs_two_plus_two_font_low
+       adc #0
+       sta.ay TEMPLATE_glyphs,y
+       iny
+   }
 }
 inline void TEMPLATE_prepare(void) {
-   asm ldy #0;
-   asm lda.z TEMPLATE_left_score;
+   asm {
+       ldy #0
+       lda.z TEMPLATE_left_score
+   }
    TEMPLATE_prepare_pair();
    asm lda.z TEMPLATE_right_score;
    TEMPLATE_prepare_pair();
@@ -65,84 +69,87 @@ inline void TEMPLATE_draw(void) {
    // Entry3. Clear PF/enables before the supplied gameplay objects reach the
    // beam. The following GRP1 store also transfers the cleared Ball latch.
    // Arbitrary hostile left-edge gameplay latches need separate certification.
-   asm lda #0;
-   asm sta COLUBK;
-   asm sta PF1;
-   asm sta PF2;
-   asm sta ENAM0;
-   asm sta ENAM1;
-   asm sta ENABL;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta GRP0;
-   asm sta VDELP0;
-   asm sta VDELP1;
-   asm sta REFP0;
-   asm sta REFP1;
-   asm sta HMM0;
-   asm sta HMM1;
-   asm sta HMBL;
-   asm lda #5;
-   asm sta NUSIZ0;
-   asm sta NUSIZ1;
+   asm {
+       lda #0
+       sta COLUBK
+       sta PF1
+       sta PF2
+       sta ENAM0
+       sta ENAM1
+       sta ENABL
+       sta GRP0
+       sta GRP1
+       sta GRP0
+       sta VDELP0
+       sta VDELP1
+       sta REFP0
+       sta REFP1
+       sta HMM0
+       sta HMM1
+       sta HMBL
+       lda #5
+       sta NUSIZ0
+       sta NUSIZ1
+   }
    COLUP0 := TEMPLATE_left_color;
    asm @color_barrier:;
    COLUP1 := TEMPLATE_right_color;
-   asm sta WSYNC;
+   asm {
+       sta WSYNC
+       ; Direct immutable controls replace the stock component's mutable controls.
+       ; LDY absolute costs one extra cycle; NOP instead of BIT compensates it.
+       ldy.a vcs_two_plus_two_position_table + TEMPLATE_left_x
+       sty HMP0
+       tya
+       and #$0f
+       tax
+       nop
+       @left_position:
+       dex
+       bne.same @left_position
+       sta RESP0
+       sta WSYNC
+       ldy.a vcs_two_plus_two_position_table + TEMPLATE_right_x
+       sty HMP1
+       tya
+       and #$0f
+       tax
+       nop
+       @right_position:
+       dex
+       bne.same @right_position
+       sta RESP1
+       sta WSYNC
 
-   // Direct immutable controls replace the stock component's mutable controls.
-   // LDY absolute costs one extra cycle; NOP instead of BIT compensates it.
-   asm ldy.a vcs_two_plus_two_position_table + TEMPLATE_left_x;
-   asm sty HMP0;
-   asm tya;
-   asm and #$0f;
-   asm tax;
-   asm nop;
-   asm @left_position:;
-   asm dex;
-   asm bne.same @left_position;
-   asm sta RESP0;
-   asm sta WSYNC;
-   asm ldy.a vcs_two_plus_two_position_table + TEMPLATE_right_x;
-   asm sty HMP1;
-   asm tya;
-   asm and #$0f;
-   asm tax;
-   asm nop;
-   asm @right_position:;
-   asm dex;
-   asm bne.same @right_position;
-   asm sta RESP1;
-   asm sta WSYNC;
-
-   asm sta HMOVE;
-   // Keep the HMOVE blanking bar off the first glyph row, including X0.
-   // This setup line is deliberately part of the twelve-line score contract.
-   asm sta WSYNC;
-   asm bit.z $00;
-   asm ldy #7;
-   asm @row:;
-   asm lda.iy (TEMPLATE_glyphs),y;
-   asm ora.iy (TEMPLATE_glyphs + 2),y;
-   asm sta GRP0;
-   asm lda.iy (TEMPLATE_glyphs + 4),y;
-   asm ora.iy (TEMPLATE_glyphs + 6),y;
-   asm sta GRP1;
-   asm sta WSYNC;
-   asm dey;
-   asm bne.same @row;
-   asm lda.iy (TEMPLATE_glyphs),y;
-   asm ora.iy (TEMPLATE_glyphs + 2),y;
-   asm sta GRP0;
-   asm lda.iy (TEMPLATE_glyphs + 4),y;
-   asm ora.iy (TEMPLATE_glyphs + 6),y;
-   asm sta GRP1;
-   // Keep both wide graphics live THROUGH the last row, including right X144.
-   // Clear in the following HBlank, not at the copy's first-pixel deadline.
-   // Return8 after twelve complete lines; the frame owner absorbs these eight
-   // cycles in its already allocated blank tail / score-above setup region.
-   asm sta WSYNC;
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
+       sta HMOVE
+       ; Keep the HMOVE blanking bar off the first glyph row, including X0.
+       ; This setup line is deliberately part of the twelve-line score contract.
+       sta WSYNC
+       bit.z $00
+       ldy #7
+       @row:
+       lda.iy (TEMPLATE_glyphs),y
+       ora.iy (TEMPLATE_glyphs + 2),y
+       sta GRP0
+       lda.iy (TEMPLATE_glyphs + 4),y
+       ora.iy (TEMPLATE_glyphs + 6),y
+       sta GRP1
+       sta WSYNC
+       dey
+       bne.same @row
+       lda.iy (TEMPLATE_glyphs),y
+       ora.iy (TEMPLATE_glyphs + 2),y
+       sta GRP0
+       lda.iy (TEMPLATE_glyphs + 4),y
+       ora.iy (TEMPLATE_glyphs + 6),y
+       sta GRP1
+       ; Keep both wide graphics live THROUGH the last row, including right X144.
+       ; Clear in the following HBlank, not at the copy's first-pixel deadline.
+       ; Return8 after twelve complete lines; the frame owner absorbs these eight
+       ; cycles in its already allocated blank tail / score-above setup region.
+       sta WSYNC
+       lda #0
+       sta GRP0
+       sta GRP1
+   }
 }
