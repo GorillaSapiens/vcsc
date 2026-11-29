@@ -1026,6 +1026,13 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
           bound.kind == INIT_CONST_INT) {
          return compile_expr_to_slot(bound.i ? true_expr : false_expr, ctx, dst);
       }
+      if (dst->size == 1 && !type_is_signed_integer(dst->type) &&
+          !type_is_bcd_integer(dst->type) &&
+          (!dst->declarator || declarator_pointer_depth(dst->declarator) == 0) &&
+          compile_direct_u8_expr_to_a(ctx, expr)) {
+         emit_store_a_to_expr_address(compiler_scratch_active_symbol(), dst->offset);
+         return true;
+      }
       false_label = next_label("ternary_false");
       end_label = next_label("ternary_end");
       if (!false_label || !end_label) {
@@ -1054,7 +1061,5 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
 
    return false;
 }
-
-
 
 

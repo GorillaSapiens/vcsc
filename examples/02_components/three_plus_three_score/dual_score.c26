@@ -43,10 +43,18 @@ void main(void) {
       frame_counter++;
       if (frame_counter == SCORE_PERIOD) {
          frame_counter := 0;
-         if (score_left_score == 999) { score_left_score := 0; }
-         else { score_left_score++; }
-         if (score_right_score == 999) { score_right_score := 0; }
-         else { score_right_score++; }
+         if (score_left_score == 999) {
+            score_left_score := 0;
+         }
+         else {
+            score_left_score++;
+         }
+         if (score_right_score == 999) {
+            score_right_score := 0;
+         }
+         else {
+            score_right_score++;
+         }
       }
       score_overscan();
       vcs_ntsc_end_overscan();

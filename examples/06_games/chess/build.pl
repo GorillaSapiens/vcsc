@@ -15,9 +15,9 @@ my$frame=load("$lib/frame_ntsc.c26");
 $frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/g or die'fixed frame deadline helper';
 # Preserve the scheduler's explicit loads/cycle phases while spelling strobe
 # stores as direct-register assignments, as required of public examples.
-$frame=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
-# Group complete assembly-only lines, retaining the library's mixed C26/strobe
-# lines unchanged. Semicolons and // comments become assembler block syntax.
+$frame=~s/^([ \t]*)WSYNC := ([02]);/$1asm lda #$2;\n$1WSYNC := \$A;/gm;
+# Group complete assembly-only lines, leaving C26 strobe assignments separate.
+# Semicolons and // comments become assembler block syntax.
 my$asm_line=qr/^[ \t]*asm [^;\n]*;?[ \t]*\n/m;
 my$comment_line=qr/^[ \t]*(?:\/\/[^\n]*)?\n/m;
 $frame=~s{($asm_line(?:(?:$comment_line)*$asm_line)+)}{

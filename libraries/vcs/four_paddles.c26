@@ -491,10 +491,18 @@ require inline void TEMPLATE_overscan(void) {
    }
 
    if (TEMPLATE_elapsed == TEMPLATE_RAW_TIMEOUT) {
-      if (TEMPLATE_active0) { TEMPLATE_position0 := TEMPLATE_RAW_TIMEOUT; }
-      if (TEMPLATE_active1) { TEMPLATE_position1 := TEMPLATE_RAW_TIMEOUT; }
-      if (TEMPLATE_active2) { TEMPLATE_position2 := TEMPLATE_RAW_TIMEOUT; }
-      if (TEMPLATE_active3) { TEMPLATE_position3 := TEMPLATE_RAW_TIMEOUT; }
+      if (TEMPLATE_active0) {
+         TEMPLATE_position0 := TEMPLATE_RAW_TIMEOUT;
+      }
+      if (TEMPLATE_active1) {
+         TEMPLATE_position1 := TEMPLATE_RAW_TIMEOUT;
+      }
+      if (TEMPLATE_active2) {
+         TEMPLATE_position2 := TEMPLATE_RAW_TIMEOUT;
+      }
+      if (TEMPLATE_active3) {
+         TEMPLATE_position3 := TEMPLATE_RAW_TIMEOUT;
+      }
       TEMPLATE_active0 := 0;
       TEMPLATE_active1 := 0;
       TEMPLATE_active2 := 0;
@@ -507,7 +515,9 @@ require inline void TEMPLATE_overscan(void) {
    TEMPLATE_button3 := (SWCHA & 0x04) == 0;
 
    TEMPLATE_complete := !(TEMPLATE_active0 || TEMPLATE_active1 || TEMPLATE_active2 || TEMPLATE_active3);
-   if (TEMPLATE_complete) { TEMPLATE_valid := 1; }
+   if (TEMPLATE_complete) {
+      TEMPLATE_valid := 1;
+   }
 }
 
 require inline void TEMPLATE_dump(void) {

@@ -74,14 +74,26 @@ bank1 void draw_result(void) {
       vcs_ntsc_begin_vblank();
       status_result_vblank();
       cart_type_vblank();
-      if (failure) { load_fail(); } else { load_pass(); }
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
       load_jane();
       COLUBK := failure ? 0x20 : 0xC4;
       status_result_color := 0x0e;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0; GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0; CTRLPF := 0;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
       vcs_ntsc_end_vblank();
       // 81 blank + 19 result + 11 mapper + 81 blank = 192 visible lines.
       vcs_ntsc_wait_component_scanlines(81);
@@ -98,7 +110,10 @@ bank1 void draw_result(void) {
 #endif
 
 #ifdef SIMULATOR_TEST
-bank1 void simulator_done(void) { while (1) { } }
+bank1 void simulator_done(void) {
+   while (1) {
+   }
+}
 #endif
 
 bank1 void nested_leaf1(void) {
@@ -147,7 +162,9 @@ bank3 uint16_t call_target3(void) {
 }
 
 bank0 void source_entry0(void) {
-   if (current_source != 0) { failure := 0xB0; }
+   if (current_source != 0) {
+      failure := 0xB0;
+   }
    source_seen := 0;
 
    current_destination := 0;
@@ -196,7 +213,9 @@ bank0 void source_entry0(void) {
 }
 
 bank1 void source_entry1(void) {
-   if (current_source != 1) { failure := 0xB1; }
+   if (current_source != 1) {
+      failure := 0xB1;
+   }
    source_seen := 1;
 
    current_destination := 0;
@@ -245,7 +264,9 @@ bank1 void source_entry1(void) {
 }
 
 bank2 void source_entry2(void) {
-   if (current_source != 2) { failure := 0xB2; }
+   if (current_source != 2) {
+      failure := 0xB2;
+   }
    source_seen := 2;
 
    current_destination := 0;
@@ -294,7 +315,9 @@ bank2 void source_entry2(void) {
 }
 
 bank3 void source_entry3(void) {
-   if (current_source != 3) { failure := 0xB3; }
+   if (current_source != 3) {
+      failure := 0xB3;
+   }
    source_seen := 3;
 
    current_destination := 0;
@@ -346,10 +369,14 @@ bank1 void run_matrix(void) {
    // Complete ordered source/destination matrix: each bank calls all four banks.
    // Keep this sequencer explicitly in startup bank1 so calls to bank-pinned
    // source routines use the inline-target ABI rather than legacy JSR bridges.
-   current_source := 0; source_entry0();
-   current_source := 1; source_entry1();
-   current_source := 2; source_entry2();
-   current_source := 3; source_entry3();
+   current_source := 0;
+   source_entry0();
+   current_source := 1;
+   source_entry1();
+   current_source := 2;
+   source_entry2();
+   current_source := 3;
+   source_entry3();
 
    if (call_count != 16 || nested_count != 1 || source_seen != 3 ||
       current_destination != 3 || signature != 0x43 || stack_before != stack_after) {

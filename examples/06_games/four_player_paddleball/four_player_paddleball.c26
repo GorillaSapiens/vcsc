@@ -14,10 +14,18 @@ alias PADDLEBALL_RED   __builtin_ntsc_rgb(0xff, 0x20, 0x20)
 instantiate "four_paddles.c26" as paddles
 
 // Bind all four score-renderer sample slots directly to the shared paddle reader.
-inline void score_paddle_sample0(void) { paddles_score_sample0(); }
-inline void score_paddle_sample1(void) { paddles_score_sample1(); }
-inline void score_paddle_latch23_fixed(void) { paddles_score_latch23_fixed(); }
-inline void score_paddle_advance_pair(void) { paddles_score_advance_pair(); }
+inline void score_paddle_sample0(void) {
+   paddles_score_sample0();
+}
+inline void score_paddle_sample1(void) {
+   paddles_score_sample1();
+}
+inline void score_paddle_latch23_fixed(void) {
+   paddles_score_latch23_fixed();
+}
+inline void score_paddle_advance_pair(void) {
+   paddles_score_advance_pair();
+}
 instantiate "three_plus_three_score_component.c26" as score (paddle_samples:=4)
 
 // Four-player team Paddleball. Controller port 0 is the blue team: paddle 0
@@ -94,7 +102,9 @@ void paddleball_prepare_vertical(void) {
    // Compute it in ordinary VCSC during startup/overscan; the horizontal RESP
    // strobes themselves remain cycle-calibrated assembly.
    uint8_t ball_remainder := paddleball_ball_x;
-   while (ball_remainder >= 15) { ball_remainder -= 15; }
+   while (ball_remainder >= 15) {
+      ball_remainder -= 15;
+   }
    paddleball_ball_fine := (ball_remainder ^ 7) << 4;
 }
 
@@ -367,7 +377,7 @@ inline void paddleball_draw(void) {
       sta WSYNC
       sta PF2
       asl
-   }                   // keep A=0 through the player transition checks
+   } // keep A=0 through the player transition checks
    paddles_advance_pair();
 
    // Pair line A: same object schedule, channel 2.
@@ -441,7 +451,7 @@ inline void paddleball_draw(void) {
       sta WSYNC
       sta PF2
       asl
-   }                   // keep A=0 through the player transition checks
+   } // keep A=0 through the player transition checks
    paddles_advance_pair();
    asm {
       cpx #88
@@ -475,7 +485,9 @@ uint8_t paddle_target_player(uint8_t raw) {
    uint8_t y := 0;
    if (raw > PADDLEBALL_PADDLE_RAW_MIN) {
       y := raw - PADDLEBALL_PADDLE_RAW_MIN;
-      if (y > 148) { return PADDLEBALL_PLAYER_BOTTOM_Y; }
+      if (y > 148) {
+         return PADDLEBALL_PLAYER_BOTTOM_Y;
+      }
    }
    return (PADDLEBALL_PLAYER_TOP_Y + y) & 0xfe;
 }
@@ -484,7 +496,9 @@ uint8_t paddle_target_missile(uint8_t raw) {
    uint8_t y := 0;
    if (raw > PADDLEBALL_PADDLE_RAW_MIN) {
       y := raw - PADDLEBALL_PADDLE_RAW_MIN;
-      if (y > 150) { return PADDLEBALL_MISSILE_BOTTOM_Y; }
+      if (y > 150) {
+         return PADDLEBALL_MISSILE_BOTTOM_Y;
+      }
    }
    return (PADDLEBALL_MISSILE_TOP_Y + y) | 1;
 }
@@ -492,7 +506,9 @@ uint8_t paddle_target_missile(uint8_t raw) {
 void paddleball_sound_tick(void) {
    if (paddleball_sound_frames) {
       paddleball_sound_frames--;
-      if (!paddleball_sound_frames) { AUDV0 := MUSIC_VOLUME_OFF; }
+      if (!paddleball_sound_frames) {
+         AUDV0 := MUSIC_VOLUME_OFF;
+      }
    }
 }
 
@@ -575,7 +591,9 @@ void update_game(void) {
          ball_down := 0;
          paddleball_sound_wall();
       }
-      else { paddleball_ball_y += 2; }
+      else {
+         paddleball_ball_y += 2;
+      }
    }
    else {
       if (paddleball_ball_y <= PADDLEBALL_BALL_TOP_Y + 2) {
@@ -583,7 +601,9 @@ void update_game(void) {
          ball_down := 1;
          paddleball_sound_wall();
       }
-      else { paddleball_ball_y -= 2; }
+      else {
+         paddleball_ball_y -= 2;
+      }
    }
 
    if (ball_right) {

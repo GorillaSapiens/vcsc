@@ -67,14 +67,26 @@ bank0 void draw_result(void) {
       vcs_ntsc_begin_vblank();
       status_result_vblank();
       cart_type_vblank();
-      if (failure) { load_fail(); } else { load_pass(); }
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
       load_fa2_type();
       status_result_color := 0x0E;
       COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0; GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0; CTRLPF := 0;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
       vcs_ntsc_end_vblank();
       vcs_ntsc_wait_component_scanlines(81);
       status_result_draw();
@@ -90,7 +102,10 @@ bank0 void draw_result(void) {
 #endif
 
 #ifdef SIMULATOR_TEST
-bank0 void simulator_done(void) { while (1) { } }
+bank0 void simulator_done(void) {
+   while (1) {
+   }
+}
 #endif
 
 bank0 uint16_t bank0_probe(void) {
@@ -167,141 +182,243 @@ bank0 void bank0_source(void) {
    current_source := 0;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x00; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x00;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x01; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x01;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x02; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x02;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x03; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x03;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x04; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x04;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x05; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x05;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x06; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x06;
+   }
 }
 
 bank1 void bank1_source(void) {
    current_source := 1;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x10; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x10;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x11; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x11;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x12; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x12;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x13; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x13;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x14; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x14;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x15; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x15;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x16; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x16;
+   }
 }
 
 bank2 void bank2_source(void) {
    current_source := 2;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x20; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x20;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x21; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x21;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x22; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x22;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x23; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x23;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x24; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x24;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x25; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x25;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x26; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x26;
+   }
 }
 
 bank3 void bank3_source(void) {
    current_source := 3;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x30; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x30;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x31; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x31;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x32; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x32;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x33; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x33;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x34; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x34;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x35; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x35;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x36; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x36;
+   }
 }
 
 bank4 void bank4_source(void) {
    current_source := 4;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x40; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x40;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x41; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x41;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x42; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x42;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x43; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x43;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x44; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x44;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x45; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x45;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x46; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x46;
+   }
 }
 
 bank5 void bank5_source(void) {
    current_source := 5;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x50; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x50;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x51; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x51;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x52; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x52;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x53; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x53;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x54; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x54;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x55; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x55;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x56; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x56;
+   }
 }
 
 bank6 void bank6_source(void) {
    current_source := 6;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x60; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x60;
+   }
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x61; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x61;
+   }
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x62; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x62;
+   }
    current_destination := 3;
-   if (bank3_probe() != 0x5A43`uint16_t) { failure := 0x63; }
+   if (bank3_probe() != 0x5A43`uint16_t) {
+      failure := 0x63;
+   }
    current_destination := 4;
-   if (bank4_probe() != 0x5A44`uint16_t) { failure := 0x64; }
+   if (bank4_probe() != 0x5A44`uint16_t) {
+      failure := 0x64;
+   }
    current_destination := 5;
-   if (bank5_probe() != 0x5A45`uint16_t) { failure := 0x65; }
+   if (bank5_probe() != 0x5A45`uint16_t) {
+      failure := 0x65;
+   }
    current_destination := 6;
-   if (bank6_probe() != 0x5A46`uint16_t) { failure := 0x66; }
+   if (bank6_probe() != 0x5A46`uint16_t) {
+      failure := 0x66;
+   }
 }
 
 bank0 void main(void) {
    // FA2 powers up in physical bank 0; the reset bridge must preserve that.
-   if (fa2_data != 0x5A) { failure := 0x01; }
+   if (fa2_data != 0x5A) {
+      failure := 0x01;
+   }
    index := 0;
    while (index != 255) {
-      if (fa2_bss[index] != 0) { failure := 0x02; }
+      if (fa2_bss[index] != 0) {
+         failure := 0x02;
+      }
       index := index + 1;
    }
 

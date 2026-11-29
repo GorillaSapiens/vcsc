@@ -339,12 +339,17 @@ uint8_t *write_port;
 
 bank2 void initialize_board(void) {
    cell := 0;
-   while (cell < 32) { board[cell] := starting_board[cell];cell++; }
+   while (cell < 32) {
+      board[cell] := starting_board[cell];
+      cell++;
+   }
 }
 
 bank2 void read_board(void) {
    value := board[startup_square_byte[kind]];
-   if (kind & 1) { value := startup_high_nibble[value]; }
+   if (kind & 1) {
+      value := startup_high_nibble[value];
+   }
    kind := value & 15;
 }
 
@@ -376,17 +381,25 @@ inline void startup_blank(uint8_t ticks) {
 }
 
 bank1 void prepare_splash(void) {
-   COLUBK := 0;COLUPF := CHESS_RED;CTRLPF := 0;
-   PF0 := 0;PF1 := 0;PF2 := 0;
+   COLUBK := 0;
+   COLUPF := CHESS_RED;
+   CTRLPF := 0;
+   PF0 := 0;
+   PF1 := 0;
+   PF2 := 0;
    // Clear current and delayed player graphics: GRP writes latch the other player.
    // The final GRP0 write transfers the cleared GRP1 into its delayed latch.
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
-   VDELP0 := 1;VDELP1 := 1;
-   NUSIZ0 := 3;NUSIZ1 := 3;
-   REFP0 := 0;REFP1 := 0;
-   COLUP0 := 0x0e;COLUP1 := 0x0e;
+   VDELP0 := 1;
+   VDELP1 := 1;
+   NUSIZ0 := 3;
+   NUSIZ1 := 3;
+   REFP0 := 0;
+   REFP1 := 0;
+   COLUP0 := 0x0e;
+   COLUP1 := 0x0e;
    // Adjacent eight-pixel players, each with three close copies.
    asm {
       sta WSYNC
@@ -397,12 +410,15 @@ bank1 void prepare_splash(void) {
       sta.z RESP0
       sta.z RESP1
    }
-   HMP0 := 0xe0;HMP1 := 0xf0;
+   HMP0 := 0xe0;
+   HMP1 := 0xf0;
    asm {
       sta WSYNC
       sta HMOVE
    }
-   ENAM0 := 0;ENAM1 := 0;ENABL := 0;
+   ENAM0 := 0;
+   ENAM1 := 0;
+   ENABL := 0;
 }
 
 bank1 void draw_splash(void) {
@@ -443,7 +459,8 @@ bank1 void draw_splash(void) {
    }
    startup_clear();
    startup_blank(16);
-   CTRLPF := 1;COLUPF := CHESS_BLUE;
+   CTRLPF := 1;
+   COLUPF := CHESS_BLUE;
    asm {
       ir_splash_progress:
       .export ir_splash_progress
@@ -507,43 +524,95 @@ bank0 void read_view(void) {
 
 bank0 void poll_view(void) {
    if (rank == 18) {
-      refreshing := 0;read_view();
+      refreshing := 0;
+      read_view();
       if (requested_view != flipped) {
          // Once a computer move has begun clearing old accents, finish its
          // atomic commit/redraw before handing control to the other side.
-         if (ui_game & 24) { return; }
-         if (ui_game & 28) { ui_cursor := ui_repeat;ui_selected := 255;ui_pending := 0;ui_game &= 3; }
-         if (!(ui_game & 128) && !(ui_reset & 2) && !(ui_game & 2)) { ui_game &= 223;ui_selected := 255;ui_promotion := 0;ui_pending := 0; }
-         ui_reset &= 219;if (!(ui_game & 2)) { ui_game &= 191; }
-         flipped := requested_view;refreshing := 1;ui_dirty := ui_cursor;ui_dirty_next := ui_selected;
-         if (!(ui_game & 2)) { ui_fire := 0; }
-         ui_flash := 32;ui_valid := 0;ui_hover := 255;offset := 0;rank := 0;startup_phase := 0;
+         if (ui_game & 24) {
+            return;
+         }
+         if (ui_game & 28) {
+            ui_cursor := ui_repeat;
+            ui_selected := 255;
+            ui_pending := 0;
+            ui_game &= 3;
+         }
+         if (!(ui_game & 128) && !(ui_reset & 2) && !(ui_game & 2)) {
+            ui_game &= 223;
+            ui_selected := 255;
+            ui_promotion := 0;
+            ui_pending := 0;
+         }
+         ui_reset &= 219;
+         if (!(ui_game & 2)) {
+            ui_game &= 191;
+         }
+         flipped := requested_view;
+         refreshing := 1;
+         ui_dirty := ui_cursor;
+         ui_dirty_next := ui_selected;
+         if (!(ui_game & 2)) {
+            ui_fire := 0;
+         }
+         ui_flash := 32;
+         ui_valid := 0;
+         ui_hover := 255;
+         offset := 0;
+         rank := 0;
+         startup_phase := 0;
       }
    }
 }
 bank0 void poll_reset(void) {
-   if (SWCHB & 1) { ui_reset &= 254;return; }
-   if (ui_reset & 1) { return; }
-   ui_reset := 1;ui_initialize();initialize_board();
+   if (SWCHB & 1) {
+      ui_reset &= 254;
+      return;
+   }
+   if (ui_reset & 1) {
+      return;
+   }
+   ui_reset := 1;
+   ui_initialize();
+   initialize_board();
    // Do not turn an already-held Fire button into a new selection edge.
-   if (!(INPT4 & 128)) { ui_fire := 1; }
-   refreshing := 1;rank := 0;offset := 0;startup_phase := 0;
-   ui_dirty := ui_cursor;ui_dirty_next := 255;
+   if (!(INPT4 & 128)) {
+      ui_fire := 1;
+   }
+   refreshing := 1;
+   rank := 0;
+   offset := 0;
+   startup_phase := 0;
+   ui_dirty := ui_cursor;
+   ui_dirty_next := 255;
 }
 bank1 void prepare_refresh(void) {
    // The RAM patcher never touches TIA positioning. Keep this setup for
    // the entire refresh instead of spending its VBLANK time every frame.
-   if (refreshing == 2) { return; }
-   COLUBK := 0;PF0 := 0;PF1 := 0;PF2 := 0;
+   if (refreshing == 2) {
+      return;
+   }
+   COLUBK := 0;
+   PF0 := 0;
+   PF1 := 0;
+   PF2 := 0;
    // Clear current and delayed player graphics: GRP writes latch the other player.
    // The final GRP0 write transfers the cleared GRP1 into its delayed latch.
    GRP0 := 0;
    GRP1 := 0;
    GRP0 := 0;
    ENABL := 0;
-   COLUP0 := 0x0e;COLUP1 := 0x0e;COLUPF := CHESS_BLUE;CTRLPF := 1;
-   VDELP0 := 0;VDELP1 := 0;NUSIZ0 := 6;NUSIZ1 := 6;
-   REFP0 := 0;REFP1 := 0;HMCLR := $A;
+   COLUP0 := 0x0e;
+   COLUP1 := 0x0e;
+   COLUPF := CHESS_BLUE;
+   CTRLPF := 1;
+   VDELP0 := 0;
+   VDELP1 := 0;
+   NUSIZ0 := 6;
+   NUSIZ1 := 6;
+   REFP0 := 0;
+   REFP1 := 0;
+   HMCLR := $A;
    asm {
       sta WSYNC
       ldx #5
@@ -556,7 +625,8 @@ bank1 void prepare_refresh(void) {
       nop
       sta.z RESP1
    }
-   HMP0 := 0;HMP1 := 0xf0;
+   HMP0 := 0;
+   HMP1 := 0xf0;
    asm {
       sta WSYNC
       sta HMOVE
@@ -615,7 +685,11 @@ bank1 void draw_refresh(void) {
 }
 
 bank0 void ui_begin_frame(void) {
-   vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view();
+   vcs_ntsc_vsync();
+   vcs_ntsc_begin_vblank();
+   TIM64T := 52;
+   poll_reset();
+   poll_view();
    // A viewpoint rebuild reuses the glyph buffer. Restart any half-built
    // corner glyph rather than storing its overwritten pixels afterward.
    asm {

@@ -70,14 +70,26 @@ bank0 void draw_result(void) {
       vcs_ntsc_begin_vblank();
       status_result_vblank();
       cart_type_vblank();
-      if (failure) { load_fail(); } else { load_pass(); }
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
       load_fa_type();
       status_result_color := 0x0E;
       COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0; GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0; CTRLPF := 0;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
       vcs_ntsc_end_vblank();
       // Match the established bank diagnostic layout: 81 blank + 19 result +
       // 11 cart type + 81 blank = 192 visible scanlines.
@@ -96,7 +108,8 @@ bank0 void draw_result(void) {
 
 #ifdef SIMULATOR_TEST
 bank0 void simulator_done(void) {
-   while (1) { }
+   while (1) {
+   }
 }
 #endif
 
@@ -137,15 +150,21 @@ bank0 void bank0_source(void) {
    current_source := 0;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x00; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x00;
+   }
    trace := trace + 1;
 
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x01; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x01;
+   }
    trace := trace + 2;
 
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x02; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x02;
+   }
    trace := trace + 4;
 }
 
@@ -153,15 +172,21 @@ bank1 void bank1_source(void) {
    current_source := 1;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x10; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x10;
+   }
    trace := trace + 8;
 
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x11; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x11;
+   }
    trace := trace + 16;
 
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x12; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x12;
+   }
    trace := trace + 32;
 }
 
@@ -169,15 +194,21 @@ bank2 void bank2_source(void) {
    current_source := 2;
 
    current_destination := 0;
-   if (bank0_probe() != 0x5A40`uint16_t) { failure := 0x20; }
+   if (bank0_probe() != 0x5A40`uint16_t) {
+      failure := 0x20;
+   }
    trace := trace + 64;
 
    current_destination := 1;
-   if (bank1_probe() != 0x5A41`uint16_t) { failure := 0x21; }
+   if (bank1_probe() != 0x5A41`uint16_t) {
+      failure := 0x21;
+   }
    trace := trace + 128;
 
    current_destination := 2;
-   if (bank2_probe() != 0x5A42`uint16_t) { failure := 0x22; }
+   if (bank2_probe() != 0x5A42`uint16_t) {
+      failure := 0x22;
+   }
    trace := trace + 256;
 }
 

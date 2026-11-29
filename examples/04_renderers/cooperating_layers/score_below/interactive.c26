@@ -19,14 +19,27 @@ instantiate "layers/score.c26" as score (gameplay_scanlines:=176)
 instantiate "../../../_common/cooperating_layers_controls.c26" as controls (maximum_x:=159, maximum_y:=87, with_score:=1)
 
 void prepare_objects(void) {
-   layers_prepare_vertical(); score_prepare(); intro_establish(); layers_prime();
+   layers_prepare_vertical();
+   score_prepare();
+   intro_establish();
+   layers_prime();
 }
 void main(void) {
-   VBLANK:=2; PF0:=0; CTRLPF:=0x21; controls_init();
+   VBLANK:=2;
+   PF0:=0;
+   CTRLPF:=0x21;
+   controls_init();
    while (1) {
-      vcs_ntsc_vsync(); vcs_ntsc_begin_vblank(); prepare_objects();
-      vcs_ntsc_end_vblank(); upper_first(); middle_draw(); lower_draw();
-      layers_finish(); vcs_ntsc_component_handoff(); score_draw();
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      prepare_objects();
+      vcs_ntsc_end_vblank();
+      upper_first();
+      middle_draw();
+      lower_draw();
+      layers_finish();
+      vcs_ntsc_component_handoff();
+      score_draw();
       // 176 gameplay +12 score +4 blank tail =192 scanlines.
       asm {
          sta WSYNC
@@ -34,7 +47,9 @@ void main(void) {
          sta WSYNC
          sta WSYNC
       }
-      vcs_ntsc_begin_overscan(); controls_update(); vcs_ntsc_end_overscan();
+      vcs_ntsc_begin_overscan();
+      controls_update();
+      vcs_ntsc_end_overscan();
       asm sta WSYNC;
    }
 }

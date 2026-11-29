@@ -30,19 +30,27 @@ bank1 const bcd24_t score_digit_weight[6] := { 1,10,100,1000,10000,100000 };
 inline void move_selected_object(void) {
    uint8_t object := selected_object;
    if (!(SWCHA & 0x40)) {
-      if (game_object_x[object]) { game_object_x[object]--; }
+      if (game_object_x[object]) {
+         game_object_x[object]--;
+      }
    }
    else {
       if (!(SWCHA & 0x80)) {
-         if (game_object_x[object] < 159) { game_object_x[object]++; }
+         if (game_object_x[object] < 159) {
+            game_object_x[object]++;
+         }
       }
    }
    if (!(SWCHA & 0x10)) {
-      if (object_y[object]) { object_y[object]--; }
+      if (object_y[object]) {
+         object_y[object]--;
+      }
       return;
    }
    if (!(SWCHA & 0x20)) {
-      if (object_y[object] < OBJECT_MAX_Y) { object_y[object]++; }
+      if (object_y[object] < OBJECT_MAX_Y) {
+         object_y[object]++;
+      }
    }
 }
 
@@ -53,7 +61,9 @@ bank1 void update_controls(void) {
    else {
       if (!select_switch_latched) {
          selected_object++;
-         if (selected_object == SELECTED_OBJECT_COUNT) { selected_object := 0; }
+         if (selected_object == SELECTED_OBJECT_COUNT) {
+            selected_object := 0;
+         }
          select_switch_latched := 1;
       }
    }
@@ -62,16 +72,24 @@ bank1 void update_controls(void) {
       right_joystick_latched := 0;
       return;
    }
-   if (right_joystick_latched) { return; }
+   if (right_joystick_latched) {
+      return;
+   }
    right_joystick_latched := 1;
    if (!(SWCHA & 0x04)) {
       selected_score_digit++;
-      if (selected_score_digit == 6) { selected_score_digit := 0; }
+      if (selected_score_digit == 6) {
+         selected_score_digit := 0;
+      }
    }
    else {
-      if (SWCHA & 0x08) { goto score_vertical; }
+      if (SWCHA & 0x08) {
+         goto score_vertical;
+      }
       selected_score_digit--;
-      if (selected_score_digit & 0x80) { selected_score_digit := 5; }
+      if (selected_score_digit & 0x80) {
+         selected_score_digit := 5;
+      }
    }
    score_color += 0x10;
    score_vertical:
@@ -149,7 +167,9 @@ void main(void) {
       vcs_ntsc_begin_overscan();
       game_overscan();
       score_overscan();
-      if (!(SWCHB & 0x01)) { hard_reset(); }
+      if (!(SWCHB & 0x01)) {
+         hard_reset();
+      }
       update_controls();
       vcs_ntsc_end_overscan();
    }

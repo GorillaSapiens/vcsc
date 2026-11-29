@@ -1,0 +1,26 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda #$d4
+// expectasmordered: ldx rank
+// expectasmordered: cpx #$10
+// expectasmordered: bne @u8_select_end_
+// expectasmordered: ldx slot
+// expectasmordered: cpx #$08
+// expectasmordered: bne @u8_select_end_
+// expectasmordered: lda #$88
+// expectasmordered: sta kind
+// forbidcountasm: sta kind|1
+// forbidasm: __vcsc_scratch_
+// forbidasm: jmp @u8_select_end_
+include "machine_6502.c26"
+
+uint8_t rank;
+uint8_t slot;
+uint8_t kind;
+
+void select_color(void) {
+   kind := (rank == 16 && slot == 8) ? 136 : 212;
+}
+
+void main(void) {
+   select_color();
+}

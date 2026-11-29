@@ -51,32 +51,48 @@ inline void update_score_controls(void) {
          // Horizontal input moves only the selected field's private X origin.
          if (!(right_joystick_ready & 0x04)) {
             if (selected_score_field) {
-               if (score_right_x > 32) { score_right_x--; }
+               if (score_right_x > 32) {
+                  score_right_x--;
+               }
             }
             else {
-               if (score_left_x > 0) { score_left_x--; }
+               if (score_left_x > 0) {
+                  score_left_x--;
+               }
             }
          }
          else {
             if (!(right_joystick_ready & 0x08)) {
                if (selected_score_field) {
-                  if (score_right_x < 144) { score_right_x++; }
+                  if (score_right_x < 144) {
+                     score_right_x++;
+                  }
                }
                else {
-                  if (score_left_x < 64) { score_left_x++; }
+                  if (score_left_x < 64) {
+                     score_left_x++;
+                  }
                }
             }
          }
 
          // Vertical input changes only the selected packed-BCD two-digit value.
          if (!(right_joystick_ready & 0x01)) {
-            if (selected_score_field) { score_right_score += 1; }
-            else { score_left_score += 1; }
+            if (selected_score_field) {
+               score_right_score += 1;
+            }
+            else {
+               score_left_score += 1;
+            }
          }
          else {
             if (!(right_joystick_ready & 0x02)) {
-               if (selected_score_field) { score_right_score -= 1; }
-               else { score_left_score -= 1; }
+               if (selected_score_field) {
+                  score_right_score -= 1;
+               }
+               else {
+                  score_left_score -= 1;
+               }
             }
          }
          right_joystick_ready := 0;

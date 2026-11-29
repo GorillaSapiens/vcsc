@@ -40,8 +40,12 @@ void main(void) {
       vcs_secam_component_to_overscan_handoff();
       vcs_secam_begin_overscan();
       game_overscan();
-      if (!(SWCHB & 0x01)) { initialize_228_scene(); }
-      else { update_multisprite_controls(); }
+      if (!(SWCHB & 0x01)) {
+         initialize_228_scene();
+      }
+      else {
+         update_multisprite_controls();
+      }
       vcs_secam_end_overscan();
    }
 }

@@ -126,8 +126,13 @@ void run_asymmetric_frame(void) {
 
    vcs_ntsc_begin_overscan();
    game_overscan();
-   if (!(SWCHB & 0x01)) { initialize_enhanced_scene(); }
-   else { update_asymmetric_selection(); update_asymmetric_motion(); }
+   if (!(SWCHB & 0x01)) {
+      initialize_enhanced_scene();
+   }
+   else {
+      update_asymmetric_selection();
+      update_asymmetric_motion();
+   }
    vcs_ntsc_end_overscan();
    // Calibrated terminal blank boundary: VBLANK remains asserted and the
    // public diagnostic stays at a stable 262-line NTSC frame.

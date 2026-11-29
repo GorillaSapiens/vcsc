@@ -275,8 +275,10 @@ bank2 void new_run(void) {
    run_up_ready := 0;
    run_lives := 3;
    run_immunity := 0;
-   world_seed[0] := 0xe1; world_seed[1] := 0xac;
-   world_end[0] := 0xb1; world_end[1] := 0x30;
+   world_seed[0] := 0xe1;
+   world_seed[1] := 0xac;
+   world_end[0] := 0xb1;
+   world_end[1] := 0x30;
    world_phase := 0;
    world_substep := 0;
    world_camera := 0;
@@ -360,7 +362,9 @@ bank2 void scroll_landscape(void) {
       world_phase--;
       physics_solids := world_seed[0];
    }
-   else { physics_solids := world_end[0]; }
+   else {
+      physics_solids := world_end[0];
+   }
    // Carry follows visual adjacency across the TIA's alternating bit orders.
    // PF0's unused low nibbles are explicitly cleared; no 40-bit C temporary.
    if (world_request == 1) {
@@ -419,7 +423,9 @@ bank2 void scroll_landscape(void) {
    }
    if (world_request == 1) {
       world_camera += 4;
-      if (!world_camera) { world_sector++; }
+      if (!world_camera) {
+         world_sector++;
+      }
       world_phase++;
       if (world_phase == 4) {
          world_phase := 0;
@@ -441,16 +447,26 @@ bank2 void scroll_landscape(void) {
          }
       }
       if (run_shot_active) {
-         if (run_shot_x < 4) { run_shot_active := 0; }
-         else { run_shot_x -= 4; }
+         if (run_shot_x < 4) {
+            run_shot_active := 0;
+         }
+         else {
+            run_shot_x -= 4;
+         }
       }
    }
    else {
-      if (!world_camera) { world_sector--; }
+      if (!world_camera) {
+         world_sector--;
+      }
       world_camera -= 4;
       if (run_shot_active) {
-         if (run_shot_x > 151) { run_shot_active := 0; }
-         else { run_shot_x += 4; }
+         if (run_shot_x > 151) {
+            run_shot_active := 0;
+         }
+         else {
+            run_shot_x += 4;
+         }
       }
    }
 }
@@ -495,17 +511,27 @@ inline void sample_platforms(void) {
    sample_column();
    physics_column := game_PLAYER0_X + 6;
    physics_column >>= 2;
-   if (physics_column != physics_probe) { sample_column(); }
+   if (physics_column != physics_probe) {
+      sample_column();
+   }
 }
 
 inline void probe_body(void) {
    sample_platforms();
    physics_top := run_feet - 8;
-   if (run_duck) { physics_top := run_feet - 4; }
+   if (run_duck) {
+      physics_top := run_feet - 4;
+   }
    physics_probe := 0;
-   if ((physics_solids & 4) && run_feet > 25 && physics_top < 27) { physics_probe := 1; }
-   if ((physics_solids & 2) && run_feet > 41 && physics_top < 43) { physics_probe := 1; }
-   if ((physics_solids & 1) && run_feet > 57 && physics_top < 59) { physics_probe := 1; }
+   if ((physics_solids & 4) && run_feet > 25 && physics_top < 27) {
+      physics_probe := 1;
+   }
+   if ((physics_solids & 2) && run_feet > 41 && physics_top < 43) {
+      physics_probe := 1;
+   }
+   if ((physics_solids & 1) && run_feet > 57 && physics_top < 59) {
+      physics_probe := 1;
+   }
 }
 
 inline void collide_ledge(void) {
@@ -551,28 +577,48 @@ inline void update_physics(void) {
    run_duck := 0;
    physics_old_x := game_PLAYER0_X;
    if ((INPT4 & 0x80) && !run_aim_wait) {
-      if (!(SWCHA & 0x20) && run_grounded) { run_duck := 1; }
+      if (!(SWCHA & 0x20) && run_grounded) {
+         run_duck := 1;
+      }
       if (!(SWCHA & 0x40)) {
          run_moving := 1;
          run_facing := -1;
-         if (game_PLAYER0_X > 64) { game_PLAYER0_X--; }
-         else { world_substep--; }
+         if (game_PLAYER0_X > 64) {
+            game_PLAYER0_X--;
+         }
+         else {
+            world_substep--;
+         }
       }
       if (!(SWCHA & 0x80)) {
          run_moving := 1;
          run_facing := 1;
-         if (game_PLAYER0_X < 96) { game_PLAYER0_X++; }
-         else { world_substep++; }
+         if (game_PLAYER0_X < 96) {
+            game_PLAYER0_X++;
+         }
+         else {
+            world_substep++;
+         }
       }
-      if (world_substep >= 4) { world_request := 1; world_substep := 0; }
-      if (world_substep <= -4) { world_request := 2; world_substep := 0; }
+      if (world_substep >= 4) {
+         world_request := 1;
+         world_substep := 0;
+      }
+      if (world_substep <= -4) {
+         world_request := 2;
+         world_substep := 0;
+      }
    }
    probe_body();
    if (physics_probe) {
       game_PLAYER0_X := physics_old_x;
       // A scrolling wall pushes the courier instead of embedding its body.
-      if (run_facing > 0 && game_PLAYER0_X > 44) { game_PLAYER0_X -= 4; }
-      if (run_facing < 0 && game_PLAYER0_X < 108) { game_PLAYER0_X += 4; }
+      if (run_facing > 0 && game_PLAYER0_X > 44) {
+         game_PLAYER0_X -= 4;
+      }
+      if (run_facing < 0 && game_PLAYER0_X < 108) {
+         game_PLAYER0_X += 4;
+      }
       world_request := 0;
       run_moving := 0;
       sample_platforms();
@@ -586,7 +632,9 @@ inline void update_physics(void) {
          run_jump := 0;
       }
    }
-   if (SWCHA & 0x10) { run_up_ready := 1; }
+   if (SWCHA & 0x10) {
+      run_up_ready := 1;
+   }
    if (run_up_ready && !(SWCHA & 0x10) && (INPT4 & 0x80) && !run_aim_wait) {
       run_up_ready := 0;
       if (run_grounded && !run_duck) {
@@ -600,19 +648,36 @@ inline void update_physics(void) {
       physics_old_feet := run_feet;
       run_feet := run_feet + (uint8_t) run_velocity;
       // Keep the entire courier below the sixteen-line top margin.
-      if (run_feet < 17) { run_feet := 17; run_velocity := 0; }
-      physics_top := 25; physics_probe := 4; collide_ledge();
-      physics_top := 41; physics_probe := 2; collide_ledge();
-      physics_top := 57; physics_probe := 1; collide_ledge();
-      if (run_feet >= 73) { run_feet := 73; run_velocity := 0; run_grounded := 1; }
+      if (run_feet < 17) {
+         run_feet := 17;
+         run_velocity := 0;
+      }
+      physics_top := 25;
+      physics_probe := 4;
+      collide_ledge();
+      physics_top := 41;
+      physics_probe := 2;
+      collide_ledge();
+      physics_top := 57;
+      physics_probe := 1;
+      collide_ledge();
+      if (run_feet >= 73) {
+         run_feet := 73;
+         run_velocity := 0;
+         run_grounded := 1;
+      }
       run_jump++;
-      if (!(run_jump & 3) && run_velocity < 4) { run_velocity++; }
+      if (!(run_jump & 3) && run_velocity < 4) {
+         run_velocity++;
+      }
    }
    game_player0_y := run_feet;
    game_player0_height := 7;
    // Y is the renderer's feet anchor; reducing height lowers the head without
    // moving the feet through the platform.
-   if (run_duck) { game_player0_height := 3; }
+   if (run_duck) {
+      game_player0_height := 3;
+   }
 }
 
 bank2 void update_audio(void) {
@@ -627,7 +692,9 @@ bank2 void update_audio(void) {
       physics_top := run_sound & 15;
       physics_top += 8;
       AUDF0 := physics_top;
-      if (run_sound & 0x20) { AUDF0 := 3; }
+      if (run_sound & 0x20) {
+         AUDF0 := 3;
+      }
       if (run_sound & 0x40) {
          AUDC0 := MUSIC_CONTROL_NOISE;
          AUDF0 := 18;
@@ -635,7 +702,9 @@ bank2 void update_audio(void) {
       if (run_sound & 0x80) {
          AUDC0 := MUSIC_CONTROL_LEAD;
          AUDF0 := 11;
-         if ((run_sound & 15) < 6) { AUDF0 := 8; }
+         if ((run_sound & 15) < 6) {
+            AUDF0 := 8;
+         }
          AUDV0 := 4;
       }
    }
@@ -650,7 +719,9 @@ bank3 void update_music(void) {
       if (!music_clock) {
          music_note := music_phrase[music_step];
          music_step++;
-         if (music_step == 48) { music_step := 0; }
+         if (music_step == 48) {
+            music_step := 0;
+         }
          music_clock := 25;
       }
       music_clock--;
@@ -659,10 +730,16 @@ bank3 void update_music(void) {
          AUDV1 := 2;
          if (music_clock > 20) {
             AUDV1 := 3;
-            if (music_note & 0x80) { AUDV1 := 4; }
+            if (music_note & 0x80) {
+               AUDV1 := 4;
+            }
          }
-         if (run_sound & 15) { AUDV1 := 1; }
-         if (music_clock < 3 && !(music_note & 0x20)) { AUDV1 := 0; }
+         if (run_sound & 15) {
+            AUDV1 := 1;
+         }
+         if (music_clock < 3 && !(music_note & 0x20)) {
+            AUDV1 := 0;
+         }
       }
    }
 }
@@ -670,7 +747,9 @@ bank3 void update_music(void) {
 // Divide work across the two blanking deadlines: physics precedes the raster,
 // while scoring, terrain scrolling and collision responses follow it.
 bank2 void advance_physics(void) {
-   if (run_mode == 1) { update_physics(); }
+   if (run_mode == 1) {
+      update_physics();
+   }
 }
 
 bank1 void update_run(void) {
@@ -695,7 +774,9 @@ bank1 void update_run(void) {
       }
    }
    else {
-      if (world_request) { scroll_landscape(); }
+      if (world_request) {
+         scroll_landscape();
+      }
       monster_tick++;
       if (run_shot_active) {
          if (run_kill) {
@@ -703,14 +784,22 @@ bank1 void update_run(void) {
             score_score += 100;
             run_sound := 0x26;
             enemy_index := 0;
-            if (run_shot_y > 29) { enemy_index := 1; }
-            if (run_shot_y > 45) { enemy_index := 2; }
-            if (run_shot_y > 61) { enemy_index := 3; }
+            if (run_shot_y > 29) {
+               enemy_index := 1;
+            }
+            if (run_shot_y > 45) {
+               enemy_index := 2;
+            }
+            if (run_shot_y > 61) {
+               enemy_index := 3;
+            }
             retire_hazard();
          }
          else {
             if ((run_shot_dx < 0 && run_shot_x < 4) || (run_shot_dx > 0 && run_shot_x > 151) ||
-               (run_shot_dy < 0 && run_shot_y < 5) || (run_shot_dy > 0 && run_shot_y > 78)) { run_shot_active := 0; }
+               (run_shot_dy < 0 && run_shot_y < 5) || (run_shot_dy > 0 && run_shot_y > 78)) {
+               run_shot_active := 0;
+            }
             else {
                run_shot_x += (uint8_t) run_shot_dx;
                run_shot_y += (uint8_t) run_shot_dy;
@@ -730,19 +819,37 @@ bank1 void update_run(void) {
                run_shot_active := 1;
                run_shot_dx := 0;
                run_shot_dy := 0;
-               if (!(SWCHA & 0x40)) { run_shot_dx := -4; run_facing := -1; }
-               if (!(SWCHA & 0x80)) { run_shot_dx := 4; run_facing := 1; }
-               if (!(SWCHA & 0x10)) { run_shot_dy := -2; }
-               if (!(SWCHA & 0x20)) { run_shot_dy := 2; }
+               if (!(SWCHA & 0x40)) {
+                  run_shot_dx := -4;
+                  run_facing := -1;
+               }
+               if (!(SWCHA & 0x80)) {
+                  run_shot_dx := 4;
+                  run_facing := 1;
+               }
+               if (!(SWCHA & 0x10)) {
+                  run_shot_dy := -2;
+               }
+               if (!(SWCHA & 0x20)) {
+                  run_shot_dy := 2;
+               }
                if (!run_shot_dx && !run_shot_dy) {
                   run_shot_dx := 4;
-                  if (run_facing < 0) { run_shot_dx := -4; }
+                  if (run_facing < 0) {
+                     run_shot_dx := -4;
+                  }
                }
                run_shot_x := game_PLAYER0_X + 3;
-               if (run_shot_dx > 0) { run_shot_x := game_PLAYER0_X + 8; }
-               if (run_shot_dx < 0) { run_shot_x := game_PLAYER0_X - 4; }
+               if (run_shot_dx > 0) {
+                  run_shot_x := game_PLAYER0_X + 8;
+               }
+               if (run_shot_dx < 0) {
+                  run_shot_x := game_PLAYER0_X - 4;
+               }
                run_shot_y := run_feet - 4;
-               if (run_duck) { run_shot_y := run_feet - 2; }
+               if (run_duck) {
+                  run_shot_y := run_feet - 2;
+               }
                run_sound := 0x24;
             }
          }
@@ -750,7 +857,9 @@ bank1 void update_run(void) {
       // Award the spark before damage: a simultaneous pickup/hit must not
       // leave a game-over screen with a positive life count.
       if (run_collect && treasure_visible) {
-         if (run_lives < 11) { run_lives++; }
+         if (run_lives < 11) {
+            run_lives++;
+         }
          asm {
             lda.a treasure_id
             lsr
@@ -991,9 +1100,15 @@ bank3 void scroll_monsters(void) {
 bank0 void prepare_sprites(void) {
    game_player1_graphics := &<monster_pixels;
    physics_index := 48;
-   if (run_moving) { physics_index := animation_frame[run_frame & 15]; }
-   if (!run_grounded) { physics_index := 32; }
-   if (run_duck) { physics_index := 40; }
+   if (run_moving) {
+      physics_index := animation_frame[run_frame & 15];
+   }
+   if (!run_grounded) {
+      physics_index := 32;
+   }
+   if (run_duck) {
+      physics_index := 40;
+   }
    game_player0_graphics := courier;
    game_player0_graphics += physics_index;
    if (run_immunity & 4) {
@@ -1004,7 +1119,9 @@ bank0 void prepare_sprites(void) {
 bank1 void prepare_frame(void) {
    advance_physics();
    if (run_mode == 1 && enemy_running) {
-      enemy_index := 2; enemy_limit := 4; advance_monsters();
+      enemy_index := 2;
+      enemy_limit := 4;
+      advance_monsters();
    }
    prepare_enemies();
    prepare_sprites();
@@ -1016,23 +1133,34 @@ bank1 void prepare_frame(void) {
    else {
       game_BALL_X := run_spark_x;
       game_ball_y := run_spark_y;
-      if (!treasure_visible || run_spark_x < 8) { game_ball_y := 255; }
+      if (!treasure_visible || run_spark_x < 8) {
+         game_ball_y := 255;
+      }
       game_aux_index := 3;
    }
    game_vblank();
    COLUBK := 0x82;
    COLUPF := 0x26;
-   if (run_mode == 2) { COLUBK := 0; COLUPF := 0x04; }
+   if (run_mode == 2) {
+      COLUBK := 0;
+      COLUPF := 0x04;
+   }
    CTRLPF := 0x21;
 }
 
 bank1 void finish_frame(void) {
    update_run();
    // Startup grace applies once, not again whenever the 8-bit frame wraps.
-   if (!enemy_running && run_mode == 1 && run_frame > 1) { enemy_running := 1; }
-   if (world_request) { scroll_monsters(); }
+   if (!enemy_running && run_mode == 1 && run_frame > 1) {
+      enemy_running := 1;
+   }
+   if (world_request) {
+      scroll_monsters();
+   }
    if (run_mode == 1 && enemy_running) {
-      enemy_index := 0; enemy_limit := 2; advance_monsters();
+      enemy_index := 0;
+      enemy_limit := 2;
+      advance_monsters();
    }
    locate_treasure();
    if (run_frame > 1 && !world_request && !run_hit && !run_collect && !run_kill) {
@@ -1062,7 +1190,10 @@ bank0 void main(void) {
    new_run();
    locate_treasure();
    enemy_index := 0;
-   while (enemy_index < 4) { prepare_monster(); enemy_index++; }
+   while (enemy_index < 4) {
+      prepare_monster();
+      enemy_index++;
+   }
    game_init();
    score_init();
    lives_init();

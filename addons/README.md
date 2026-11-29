@@ -20,7 +20,8 @@ perl addons/format_c26.pl path/to/source.c26
 perl addons/format_c26.pl --write path/to/source.c26
 ```
 
-The formatter changes only leading whitespace. It recognizes C26 scopes,
+The formatter changes only whitespace: executable statements get separate lines,
+and block bodies and closing braces get their own indented lines. It recognizes C26 scopes,
 continuations, conditional branches, comments, literals, and assembly blocks;
 assembler expression braces do not introduce C26 nesting. The test suite checks
 all example and library C26 files for consistent, repeatable indentation.

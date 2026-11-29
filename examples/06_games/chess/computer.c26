@@ -9,7 +9,8 @@ bank0 void ui_computer(void) {
       lda.z ui_pause
       beq @pause_done
    }
-   ui_pause_tick();asm {
+   ui_pause_tick();
+   asm {
       lda.z value
       bne.same @computer_return
       @pause_done:
@@ -57,16 +58,32 @@ bank0 void ui_computer(void) {
    }
    {
       ui_dirty := ui_ep & 63;
-      if (ui_ep & 128) { ui_ep := 255; }
-      else { ui_ep := (ui_ep & 56) | 131;if (ui_dirty & 7) { ui_ep += 2; } }
+      if (ui_ep & 128) {
+         ui_ep := 255;
+      }
+      else {
+         ui_ep := (ui_ep & 56) | 131;
+         if (ui_dirty & 7) {
+            ui_ep += 2;
+         }
+      }
       return;
    }
    asm @no_extra_square:;
    if (ui_game & 16) {
-      if (ui_dirty != 255) { return; }
-      ui_dirty := ui_cursor;ui_cursor := ui_repeat;ui_dirty_next := ui_cursor;
-      ui_game := (ui_game & 3) | 4;ui_selected := 255;ui_valid := 0;ui_hover := 255;
-      ui_pending := 0;ui_fire := 1;return;
+      if (ui_dirty != 255) {
+         return;
+      }
+      ui_dirty := ui_cursor;
+      ui_cursor := ui_repeat;
+      ui_dirty_next := ui_cursor;
+      ui_game := (ui_game & 3) | 4;
+      ui_selected := 255;
+      ui_valid := 0;
+      ui_hover := 255;
+      ui_pending := 0;
+      ui_fire := 1;
+      return;
    }
    asm {
       lda.z ui_game
@@ -77,7 +94,9 @@ bank0 void ui_computer(void) {
    }
    if (ui_game & 64) {
       // The physical turn-entry probe already classified king safety.
-      ui_terminal_state();ui_terminal_ready();return;
+      ui_terminal_state();
+      ui_terminal_ready();
+      return;
    }
    if (!(ui_game & 4)) {
       asm {
@@ -94,8 +113,15 @@ bank0 void ui_computer(void) {
          rts
          @entry_ready:
       }
-      ui_repeat := ui_cursor;ui_game |= 4;ui_selected := 0;ui_cursor := 0;ui_valid := 0;ui_pending := 0;ui_flash := 0;
-      ui_search_begin();return;
+      ui_repeat := ui_cursor;
+      ui_game |= 4;
+      ui_selected := 0;
+      ui_cursor := 0;
+      ui_valid := 0;
+      ui_pending := 0;
+      ui_flash := 0;
+      ui_search_begin();
+      return;
    }
 }
 // ui_computer runs once per normal board frame. Keep the completed position
@@ -160,7 +186,10 @@ bank0 void ui_mobility(void) {
    ui_game |= 4;
    ui_mobility_swap();
    if (!(ui_reset & 32)) {
-      ui_reset |= 32;ui_cursor := 0;ui_selected := 0;ui_valid := 0;
+      ui_reset |= 32;
+      ui_cursor := 0;
+      ui_selected := 0;
+      ui_valid := 0;
    }
    ui_reset |= 192;
    if (ui_game & 64) {
@@ -168,11 +197,16 @@ bank0 void ui_mobility(void) {
       asm jmp @mobility_done;
    }
    while (1) {
-      if (INTIM < 32 || (INTIM & 128)) { asm jmp @mobility_done; }
+      if (INTIM < 32 || (INTIM & 128)) {
+         asm jmp @mobility_done;
+      }
       // 255 parks an owned source for one frame. Its validator starts in
       // the next slice, rather than sharing a budget with ownership setup.
-      if (ui_cursor == 255) { ui_cursor := 0; }
-      else { if (!ui_cursor && !ui_valid) {
+      if (ui_cursor == 255) {
+         ui_cursor := 0;
+      }
+      else {
+         if (!ui_cursor && !ui_valid) {
             asm {
                lda.z ui_selected
                lsr a
@@ -197,17 +231,26 @@ bank0 void ui_mobility(void) {
                and #8
                bne.same @source_owned
                @skip_source:
-            }ui_cursor := 63;ui_valid := 0x46;
+            }
+            ui_cursor := 63;
+            ui_valid := 0x46;
             asm {
                jmp @source_ready
                @source_owned:
-            }ui_cursor := 255;asm {
+            }
+            ui_cursor := 255;
+            asm {
                jmp @mobility_done
                @source_ready:
             }
-         } }
-      if (ui_valid < 64) { ui_rules_step(); }
-      if (ui_valid < 64) { asm jmp @mobility_done; }
+         }
+      }
+      if (ui_valid < 64) {
+         ui_rules_step();
+      }
+      if (ui_valid < 64) {
+         asm jmp @mobility_done;
+      }
       asm {
          lda.z ui_valid
          cmp #198
@@ -235,15 +278,23 @@ bank0 void ui_mobility(void) {
          cmp #64
          bne @cache_continue
       }
-      if (!(ui_game & 32)) { ui_no_moves(); }
+      if (!(ui_game & 32)) {
+         ui_no_moves();
+      }
       // The parked-cursor alias becomes the input repeat clock again here.
-      ui_game &= 251;ui_repeat := 0;asm {
+      ui_game &= 251;
+      ui_repeat := 0;
+      asm {
          jmp @mobility_done
          @cache_continue:
       }
    }
-   asm @mobility_done:;ui_mobility_swap();ui_reset &= 63;
-   if (ui_game & 2) { ui_terminal_ready(); }
+   asm @mobility_done:;
+   ui_mobility_swap();
+   ui_reset &= 63;
+   if (ui_game & 2) {
+      ui_terminal_ready();
+   }
 }
 bank0 void ui_terminal_state(void) {
    asm {

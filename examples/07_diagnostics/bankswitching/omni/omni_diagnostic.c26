@@ -46,43 +46,63 @@ bank0 void home_probe(void) {
 }
 
 bank1 void probe1(void) {
-   if (trace != 5 || marker1 != 0xD1 || marker0 != 0xF0) { failure := 0x61; }
+   if (trace != 5 || marker1 != 0xD1 || marker0 != 0xF0) {
+      failure := 0x61;
+   }
    probe_count := probe_count + 1;
    trace := 6;
    home_probe();
-   if (trace != 7) { failure := 0x62; }
+   if (trace != 7) {
+      failure := 0x62;
+   }
 }
 
 bank2 void probe2(void) {
-   if (trace != 4 || marker2 != 0xB2 || marker1 != 0xD1) { failure := 0x51; }
+   if (trace != 4 || marker2 != 0xB2 || marker1 != 0xD1) {
+      failure := 0x51;
+   }
    probe_count := probe_count + 1;
    trace := 5;
    probe1();
-   if (trace != 7) { failure := 0x52; }
+   if (trace != 7) {
+      failure := 0x52;
+   }
 }
 
 bank3 void probe3(void) {
-   if (trace != 3 || marker3 != 0x93 || marker2 != 0xB2) { failure := 0x41; }
+   if (trace != 3 || marker3 != 0x93 || marker2 != 0xB2) {
+      failure := 0x41;
+   }
    probe_count := probe_count + 1;
    trace := 4;
    probe2();
-   if (trace != 7) { failure := 0x42; }
+   if (trace != 7) {
+      failure := 0x42;
+   }
 }
 
 bank4 void probe4(void) {
-   if (trace != 2 || marker4 != 0x74 || marker3 != 0x93) { failure := 0x31; }
+   if (trace != 2 || marker4 != 0x74 || marker3 != 0x93) {
+      failure := 0x31;
+   }
    probe_count := probe_count + 1;
    trace := 3;
    probe3();
-   if (trace != 7) { failure := 0x32; }
+   if (trace != 7) {
+      failure := 0x32;
+   }
 }
 
 bank5 void probe5(void) {
-   if (trace != 1 || marker5 != 0x55 || marker4 != 0x74) { failure := 0x21; }
+   if (trace != 1 || marker5 != 0x55 || marker4 != 0x74) {
+      failure := 0x21;
+   }
    probe_count := probe_count + 1;
    trace := 2;
    probe4();
-   if (trace != 7) { failure := 0x22; }
+   if (trace != 7) {
+      failure := 0x22;
+   }
 }
 
 bank6 void probe6(void) {
@@ -93,7 +113,9 @@ bank6 void probe6(void) {
    probe_count := probe_count + 1;
    trace := 1;
    probe5();
-   if (trace != 7) { failure := 0x12; }
+   if (trace != 7) {
+      failure := 0x12;
+   }
 }
 
 #ifndef SIMULATOR_TEST
@@ -139,14 +161,26 @@ void draw_result(void) {
       vcs_ntsc_begin_vblank();
       status_result_vblank();
       cart_type_vblank();
-      if (failure) { load_fail(); } else { load_pass(); }
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
       load_omni_type();
       status_result_color := 0x0E;
       COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0; GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0; CTRLPF := 0;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
       vcs_ntsc_end_vblank();
       vcs_ntsc_wait_component_scanlines(81);
       status_result_draw();
@@ -163,16 +197,21 @@ void draw_result(void) {
 
 #ifdef SIMULATOR_TEST
 void simulator_done(void) {
-   while (1) { }
+   while (1) {
+   }
 }
 #endif
 
 void main(void) {
    // Prove normal reset initialization across the complete 4K cartram island.
-   if (omni_data != 0x5A) { failure := 0x01; }
+   if (omni_data != 0x5A) {
+      failure := 0x01;
+   }
    index := 0;
    while (index != 4095) {
-      if (omni_bss[index] != 0) { failure := 0x02; }
+      if (omni_bss[index] != 0) {
+         failure := 0x02;
+      }
       index := index + 1;
    }
 

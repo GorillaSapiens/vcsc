@@ -50,21 +50,55 @@ alias MACRO(x) ( \
     ((x) + 1))
 C26
 my $formatted = C26Indent::format_source($branches);
-$formatted =~ /\n   asm\n   \{\n      lda #/ or die 'multiline asm opener';
+$formatted =~ /\n   asm \{\n      lda #/ or die 'multiline asm opener';
 $formatted =~ /\n   asm lda #\{2 \* \{3 \+ 4\}\};/ or die 'legacy expression braces';
 $formatted =~ /\n   \(\(x\) \+ 1\)\)/ or die 'continued alias';
 for my $source ($input, $branches) {
    my $result = C26Indent::format_source($source);
    C26Indent::format_source($result) eq $result or die 'formatter is not idempotent';
-   for ($source, $result) { s/^[ \t]*//mg; }
-   $source eq $result or die 'formatter changed more than indentation';
+   for ($source, $result) { s/\s+//g; }
+   $source eq $result or die 'formatter changed more than whitespace';
 }
+
+my $compact = <<'C26';
+enum flags { A := 1, B := 2 };
+const uint8_t data[2] := {1,2};
+void f(void) { if (ui_ep < 64) { ui_ep := 255; }
+ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
+for (i := 0; i < 2; i++) { data[i] := 0; }
+asm lda #1;asm tax;
+asm { lda #1 ; keep semicolon comments
+tax } next(); }
+C26
+my $expanded = <<'C26';
+enum flags { A := 1, B := 2 };
+const uint8_t data[2] := {1,2};
+void f(void) {
+   if (ui_ep < 64) {
+      ui_ep := 255;
+   }
+   ui_colors[0] := ui_cursor;
+   ui_colors[0] -= ui_selected;
+   for (i := 0; i < 2; i++) {
+      data[i] := 0;
+   }
+   asm lda #1;
+   asm tax;
+   asm {
+      lda #1 ; keep semicolon comments
+      tax
+   }
+   next();
+}
+C26
+C26Indent::format_source($compact) eq $expanded or die 'statement/block layout';
+C26Indent::format_source($expanded) eq $expanded or die 'expanded layout is not idempotent';
 
 find({no_chdir => 1, wanted => sub {
    return unless -f $_ && /\.c26\z/;
    open(my $file, '<:raw', $_) or die "read $_: $!";
    my $source = do { local $/; <$file> // '' };
    C26Indent::format_source($source, $_) eq $source
-      or die "$_ needs three-space indentation\n";
+      or die "$_ needs one-statement-per-line layout and three-space indentation\n";
 }}, "$repo/examples", "$repo/libraries");
 print "C26 three-space indentation ok\n";

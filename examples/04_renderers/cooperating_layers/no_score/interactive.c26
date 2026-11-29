@@ -18,17 +18,34 @@ instantiate "layers/all_five_section.c26" as lower (
 instantiate "../../../_common/cooperating_layers_controls.c26" as controls (maximum_x:=159, maximum_y:=95)
 
 void prepare_objects(void) {
-   layers_prepare_vertical(); intro_establish(); layers_prime();
+   layers_prepare_vertical();
+   intro_establish();
+   layers_prime();
 }
 void main(void) {
-   VBLANK:=2; PF0:=0; CTRLPF:=0x21; controls_init();
+   VBLANK:=2;
+   PF0:=0;
+   CTRLPF:=0x21;
+   controls_init();
    while (1) {
-      vcs_ntsc_vsync(); vcs_ntsc_begin_vblank(); prepare_objects();
-      vcs_ntsc_end_vblank(); upper_first(); middle_draw(); lower_draw();
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      prepare_objects();
+      vcs_ntsc_end_vblank();
+      upper_first();
+      middle_draw();
+      lower_draw();
       layers_finish();
       vcs_ntsc_begin_overscan();
-      PF1:=0; PF2:=0; GRP0:=0; GRP1:=0; ENAM0:=0; ENAM1:=0; ENABL:=0;
-      controls_update(); vcs_ntsc_end_overscan();
+      PF1:=0;
+      PF2:=0;
+      GRP0:=0;
+      GRP1:=0;
+      ENAM0:=0;
+      ENAM1:=0;
+      ENABL:=0;
+      controls_update();
+      vcs_ntsc_end_overscan();
       asm sta WSYNC;
    }
 }

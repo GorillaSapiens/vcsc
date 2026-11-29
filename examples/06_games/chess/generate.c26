@@ -167,7 +167,8 @@ inline void ai_generate(void) {
 // Cheap occupancy rejection before the full king-safety validator. This uses
 // the speculative board and node side, never physical gameplay occupancy.
 inline void ai_candidate(void) {
-   ui_square := ui_cursor;asm {
+   ui_square := ui_cursor;
+   asm {
       ldy #2
       jsr ai_read_piece
       ; The fixed-ROM reader leaves the nibble in A. Only side bit 0 survives
@@ -221,6 +222,7 @@ inline void ai_candidate(void) {
       cmp #56
       bcs @done
       @reject:
-   }ui_valid := 70;
+   }
+   ui_valid := 70;
    asm @done:;
 }

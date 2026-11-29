@@ -47,7 +47,9 @@ inline void ui_rules_special(void) {
       bne @special_done
       lda.z ui_ep
       sta.z ui_pixels + 2
-   }ui_rules_fetch();asm {
+   }
+   ui_rules_fetch();
+   asm {
       lda.z ui_pixels + 0
       eor #8
       cmp.z ui_pixels + 3
@@ -99,7 +101,8 @@ inline void ui_rules_special(void) {
       and.z ui_colors + 0
       beq @special_done
    }
-   ui_rules_fetch();asm {
+   ui_rules_fetch();
+   asm {
       lda.z ui_pixels + 0
       and #8
       ora #2
@@ -113,7 +116,8 @@ inline void ui_rules_special(void) {
       cmp.z ui_selected
       beq.same @castle_ok
    }
-   ui_rules_fetch();asm {
+   ui_rules_fetch();
+   asm {
       lda.z ui_pixels + 3
       bne @special_done
       jmp @castle_path
@@ -128,7 +132,9 @@ inline void ui_rules_special(void) {
 // validation. Source/destination remain the controller's normal move path.
 bank3 const uint8_t ui_rule_rights_mask[8] := {254,255,255,255,252,255,255,253};
 inline void ui_rules_commit(void) {
-   ui_square := ui_selected;ui_read();ui_pixels[0] := ui_piece;
+   ui_square := ui_selected;
+   ui_read();
+   ui_pixels[0] := ui_piece;
    // The same home-rank rights mask applies to source and destination.
    asm {
       ldx.z ui_selected
@@ -156,21 +162,41 @@ inline void ui_rules_commit(void) {
       dey
       bpl.same @rights_square
    }
-   ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
+   ui_colors[0] := ui_cursor;
+   ui_colors[0] -= ui_selected;
    if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
-      ui_ep := ui_selected & 56;if (ui_cursor > ui_selected) { ui_ep += 7; }
-      ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 64;
-      ui_square := ui_selected;ui_square += ui_cursor;ui_square >>= 1;ui_piece := (ui_pixels[0] & 8) | 2;ui_write();
+      ui_ep := ui_selected & 56;
+      if (ui_cursor > ui_selected) {
+         ui_ep += 7;
+      }
+      ui_square := ui_ep;
+      ui_piece := 0;
+      ui_write();
+      ui_ep |= 64;
+      ui_square := ui_selected;
+      ui_square += ui_cursor;
+      ui_square >>= 1;
+      ui_piece := (ui_pixels[0] & 8) | 2;
+      ui_write();
    }
    if ((ui_pixels[0] & 7) == 1) {
-      ui_square := ui_cursor;ui_read();
+      ui_square := ui_cursor;
+      ui_read();
       if (!ui_piece && (ui_selected & 7) != (ui_cursor & 7)) {
-         ui_square := ui_ep;ui_piece := 0;ui_write();ui_ep |= 128;
+         ui_square := ui_ep;
+         ui_piece := 0;
+         ui_write();
+         ui_ep |= 128;
       }
    }
-   if (ui_ep < 64) { ui_ep := 255; }
-   ui_colors[0] := ui_cursor;ui_colors[0] -= ui_selected;
-   if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) { ui_ep := ui_cursor; }
+   if (ui_ep < 64) {
+      ui_ep := 255;
+   }
+   ui_colors[0] := ui_cursor;
+   ui_colors[0] -= ui_selected;
+   if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) {
+      ui_ep := ui_cursor;
+   }
 }
 
 // Normal hover reads the complete turn-entry cache. Manual analysis fixtures
@@ -183,7 +209,8 @@ bank6 void ui_rules_hover(void) {
       and #2
       bne @hover_slow
    }
-   ui_rules_cached_hover();return;
+   ui_rules_cached_hover();
+   return;
    asm @hover_slow:;
    if (ui_hover == 255) {
       asm {
@@ -268,7 +295,8 @@ bank2 void ui_rules_cached_hover(void) {
       asl a
       sta.z ui_square
    }
-   ai_read_byte();asm {
+   ai_read_byte();
+   asm {
       sta.z ui_valid
       rts
       @hover_reject:
@@ -300,7 +328,9 @@ bank6 void ui_rules_fetch(void) {
       cmp #2
       bne @ordinary
    }
-   ui_pixels[8] := ui_selected;ui_pixels[8] += ui_cursor;ui_pixels[8] >>= 1;
+   ui_pixels[8] := ui_selected;
+   ui_pixels[8] += ui_cursor;
+   ui_pixels[8] >>= 1;
    asm {
       lda.z ui_colors + 4
       cmp #3
@@ -314,10 +344,22 @@ bank6 void ui_rules_fetch(void) {
       @castle_rook:
    }
    if (ui_colors[4] == 4) {
-      if (ui_pixels[2] == ui_pixels[8]) { ui_pixels[3] := (ui_pixels[0] & 8) | 2;return; }
+      if (ui_pixels[2] == ui_pixels[8]) {
+         ui_pixels[3] := (ui_pixels[0] & 8) | 2;
+         return;
+      }
       if (ui_cursor > ui_selected) {
-         if (ui_pixels[2] == (ui_selected | 7)) { ui_pixels[3] := 0;return; }
-      } else { if (ui_pixels[2] == (ui_selected & 56)) { ui_pixels[3] := 0;return; } }
+         if (ui_pixels[2] == (ui_selected | 7)) {
+            ui_pixels[3] := 0;
+            return;
+         }
+      }
+      else {
+         if (ui_pixels[2] == (ui_selected & 56)) {
+            ui_pixels[3] := 0;
+            return;
+         }
+      }
    }
    asm {
       @ordinary:
@@ -572,7 +614,8 @@ bank6 void ui_rules_step(void) {
       lda.z ui_selected
       sta.z ui_pixels + 2
    }
-   ui_rules_fetch();asm {
+   ui_rules_fetch();
+   asm {
       lda.z ui_pixels + 3
       sta.z ui_pixels + 0
       and #7
@@ -603,7 +646,8 @@ bank6 void ui_rules_step(void) {
       @owner_ready:
       lda.z ui_cursor
       sta.z ui_pixels + 2
-   }ui_rules_fetch();
+   }
+   ui_rules_fetch();
    asm {
       lda.z ui_pixels + 3
       sta.z ui_pixels + 1
@@ -621,7 +665,8 @@ bank6 void ui_rules_step(void) {
       lda.z ui_cursor
       sta.z ui_pixels + 8
    }
-   ui_rules_special();asm {
+   ui_rules_special();
+   asm {
       lda.z ui_colors + 5
       cmp #255
       beq @reject
@@ -631,7 +676,9 @@ bank6 void ui_rules_step(void) {
       bne.same @special_ready
       lda.z ui_pixels + 0
       sta.z ui_pixels + 3
-   }ui_rules_shape();asm {
+   }
+   ui_rules_shape();
+   asm {
       cmp #0
       beq @reject
       @special_ready:
@@ -645,7 +692,9 @@ bank6 void ui_rules_step(void) {
       cmp.z ui_cursor
       beq.same @king_begin
       sta.z ui_pixels + 2
-   }ui_rules_fetch();asm {
+   }
+   ui_rules_fetch();
+   asm {
       lda.z ui_pixels + 3
       and #7
       bne @reject
@@ -678,7 +727,8 @@ bank6 void ui_rules_step(void) {
       bcs @missing_king
       sta.z ui_pixels + 2
    }
-   ui_rules_fetch();asm {
+   ui_rules_fetch();
+   asm {
       lda.z ui_pixels + 0
       and #8
       ora #6
@@ -723,7 +773,8 @@ bank6 void ui_rules_step(void) {
       bcs @next_attacker
       sta.z ui_pixels + 7
       sta.z ui_pixels + 2
-   }ui_rules_fetch();
+   }
+   ui_rules_fetch();
    asm {
       lda.z ui_pixels + 3
       and #7

@@ -168,20 +168,31 @@ inline void initialize_probe_objects(void) {
 // array: this leaves the score, controls and bank-call stack in stock RIOT RAM.
 alias MOVE_Y(y) if (!(SWCHA & 0x10)) { if (y) { y--; } } else { if (!(SWCHA & 0x20)) { if (y < 87) { y++; } } }
 inline void update_controls(void) {
-   if (!(SWCHB & 1)) { hard_reset(); }
-   if (SWCHB & 2) { select_latched := 0; }
+   if (!(SWCHB & 1)) {
+      hard_reset();
+   }
+   if (SWCHB & 2) {
+      select_latched := 0;
+   }
    else {
       if (!select_latched) {
          selected_object++;
-         if (selected_object == 5) { selected_object := 0; }
+         if (selected_object == 5) {
+            selected_object := 0;
+         }
          select_latched := 1;
       }
    }
    if (!(SWCHA & 0x40)) {
-      if (game_object_x[selected_object]) { game_object_x[selected_object]--; }
-   } else {
+      if (game_object_x[selected_object]) {
+         game_object_x[selected_object]--;
+      }
+   }
+   else {
       if (!(SWCHA & 0x80)) {
-         if (game_object_x[selected_object] < 159) { game_object_x[selected_object]++; }
+         if (game_object_x[selected_object] < 159) {
+            game_object_x[selected_object]++;
+         }
       }
    }
    switch (selected_object) {
@@ -191,23 +202,45 @@ inline void update_controls(void) {
       case 3: MOVE_Y(game_missile1_y) break;
       case 4: MOVE_Y(game_ball_y) break;
    }
-   if ((SWCHA & 15) == 15) { score_latched := 0; return; }
-   if (score_latched) { return; }
+   if ((SWCHA & 15) == 15) {
+      score_latched := 0;
+      return;
+   }
+   if (score_latched) {
+      return;
+   }
    score_latched := 1;
    if (!(SWCHA & 4)) {
       selected_digit++;
-      if (selected_digit == 6) { selected_digit := 0; }
+      if (selected_digit == 6) {
+         selected_digit := 0;
+      }
       score_color += 0x10;
-   } else {
+   }
+   else {
       if (!(SWCHA & 8)) {
-         if (selected_digit) { selected_digit--; } else { selected_digit := 5; }
+         if (selected_digit) {
+            selected_digit--;
+         }
+         else {
+            selected_digit := 5;
+         }
          score_color += 0x10;
       }
    }
-   if (!(SWCHA & 1)) { score_score += digit_weights[selected_digit]; }
-   else { if (!(SWCHA & 2)) { score_score -= digit_weights[selected_digit]; } }
+   if (!(SWCHA & 1)) {
+      score_score += digit_weights[selected_digit];
+   }
+   else {
+      if (!(SWCHA & 2)) {
+         score_score -= digit_weights[selected_digit];
+      }
+   }
 }
-inline void finish_probe_gameplay(void) { game_overscan(); update_controls(); }
+inline void finish_probe_gameplay(void) {
+   game_overscan();
+   update_controls();
+}
 bank0 void initialize_tables(void) {
    asm {
       lda #>score_font
@@ -277,4 +310,7 @@ bank1 void run_game(void) {
       vcs_ntsc_end_overscan();
    }
 }
-void main(void) { initialize_tables(); run_game(); }
+void main(void) {
+   initialize_tables();
+   run_game();
+}

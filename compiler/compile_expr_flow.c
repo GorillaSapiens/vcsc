@@ -763,6 +763,45 @@ static bool classify_direct_u8_indexed_x_operand(Context *ctx, ASTNode *expr,
    return true;
 }
 
+//! @brief Prove/emit short-circuit byte comparisons without disturbing A.
+//! Only direct unsigned storage and immediate equality tests are admitted. X
+//! must be free; calls, indexed accesses and observable address bindings retain
+//! ordinary condition lowering. The proof pass emits nothing.
+static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
+                                            const char *false_label) {
+   DirectByteOperand op;
+   long long value;
+   char buffer[256];
+   const char *address;
+
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!ctx || ctx->register_x_active || !expr) return false;
+   if (expr->count == 2 && !strcmp(expr->name, "&&")) {
+      return ternary_condition_preserving_a(ctx, expr->children[0], false_label) &&
+             ternary_condition_preserving_a(ctx, expr->children[1], false_label);
+   }
+   if (expr->count != 2 ||
+       (strcmp(expr->name, "==") && strcmp(expr->name, "!=")) ||
+       !expr_is_integer_constant_expr(expr->children[1], &value) ||
+       value < 0 || value > 255) return false;
+   op = classify_direct_byte_operand(ctx, expr->children[0], false);
+   if (!direct_byte_operand_is_plain_uint8(&op) || op.register_x ||
+       op.lv.is_absolute_ref || (!op.direct_memory && !op.local_scratch)) return false;
+   if (!false_label) return true;
+   require_lvalue_readable(&op.lv);
+   emit_lvalue_semantic_use(ctx, &op.lv, "read");
+   address = assembler_address_expr(op.direct_memory ? op.expr : compiler_scratch_active_symbol(),
+                                    buffer, sizeof(buffer));
+   if (!op.offset) {
+      emit(&es_code, "    ldx %s\n", address);
+   } else {
+      emit(&es_code, "    ldx %s + %d\n", address, op.offset);
+   }
+   emit(&es_code, "    cpx #$%02x\n", (unsigned)value);
+   emit(&es_code, "    %s %s\n", !strcmp(expr->name, "==") ? "bne" : "beq", false_label);
+   return true;
+}
+
 //! @brief Return whether an expression can be evaluated directly into A as uint8_t.
 static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
    DirectByteOperand op;
@@ -776,6 +815,11 @@ static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr) {
       return false;
+   }
+
+   if (expr_is_ternary_node(expr)) {
+      return direct_u8_expr_supported(ctx, expr_ternary_true(expr)) &&
+             direct_u8_expr_supported(ctx, expr_ternary_false(expr));
    }
 
    if (classify_direct_u8_cast_operand(ctx, expr, &op)) {
@@ -1102,6 +1146,37 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr || !direct_u8_expr_supported(ctx, expr)) {
       return false;
+   }
+   if (expr_is_ternary_node(expr)) {
+      ASTNode *test = expr_ternary_test(expr);
+      ASTNode *yes = expr_ternary_true(expr);
+      ASTNode *no = expr_ternary_false(expr);
+      const char *false_label = next_label("u8_select_false");
+      const char *end_label = next_label("u8_select_end");
+      bool preserve = expr_is_integer_constant_expr(yes, NULL) &&
+                      expr_is_integer_constant_expr(no, NULL) &&
+                      ternary_condition_preserving_a(ctx, test, NULL);
+      bool ok;
+      if (!false_label || !end_label) {
+         free((void *)false_label);
+         free((void *)end_label);
+         return false;
+      }
+      if (preserve) {
+         ok = compile_direct_u8_expr_to_a(ctx, no) &&
+              ternary_condition_preserving_a(ctx, test, end_label) &&
+              compile_direct_u8_expr_to_a(ctx, yes);
+      } else {
+         ok = compile_condition_branch_false(test, ctx, false_label) &&
+              compile_direct_u8_expr_to_a(ctx, yes);
+         emit(&es_code, "    jmp %s\n", end_label);
+         emit(&es_code, "%s:\n", false_label);
+         ok = compile_direct_u8_expr_to_a(ctx, no) && ok;
+      }
+      emit(&es_code, "%s:\n", end_label);
+      free((void *)false_label);
+      free((void *)end_label);
+      return ok;
    }
    if (expr_is_integer_constant_expr(expr, &value)) {
       emit(&es_code, "    lda #$%02x\n", (unsigned int) (value & 0xff));
@@ -4002,6 +4077,22 @@ void compile_expr(ASTNode *node, Context *ctx) {
    }
 
    if (!op || !strcmp(op, ":=")) {
+      if (lv.size == 1 && !type_is_signed_integer(lv.type) &&
+          !type_is_bcd_integer(lv.type) && !lv.is_bitfield && !lv.is_swapram &&
+          !lv.indirect && !lv.needs_runtime_address &&
+          declarator_pointer_depth(lv.declarator) == 0 &&
+          (lv.is_static || lv.is_global || lv.is_zeropage ||
+           (lv.is_absolute_ref && lv.write_expr && *lv.write_expr)) &&
+          expr_is_ternary_node(rhs) && direct_u8_expr_supported(ctx, rhs)) {
+         require_lvalue_writable(&lv);
+         if (!compile_direct_u8_expr_to_a(ctx, rhs)) {
+            error_user("unable to lower byte ternary expression");
+            return;
+         }
+         emit_lvalue_semantic_use(ctx, &lv, "write");
+         if (emit_store_a_to_direct_byte_lvalue(ctx, &lv)) return;
+         error_user("direct ternary destination could not be stored");
+      }
       if (compile_direct_pointer_array_assignment(ctx, node->children[1], rhs)) {
          return;
       }
@@ -4523,5 +4614,3 @@ void compile_expr(ASTNode *node, Context *ctx) {
 
    error_user("[%s:%d.%d] unsupported assignment operator '%s'", node->file, node->line, node->column, op ? op : "?");
 }
-
-

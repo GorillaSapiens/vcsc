@@ -1417,4 +1417,5 @@ require inline void TEMPLATE_draw(void) {
 #endif
 }
 
-require inline void TEMPLATE_overscan(void) {}
+require inline void TEMPLATE_overscan(void) {
+}

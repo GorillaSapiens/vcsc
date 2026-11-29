@@ -1,0 +1,102 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1dff $rw $priority:2 };
+
+uint8_t rank;
+uint8_t slot;
+uint8_t kind;
+uint8_t calls;
+uint8_t result[8];
+uint16_t wide;
+uint8_t alias_kind@[0x1fff/0x1fff];
+uint8_t alias_rank@[0x1fff/0x1fff];
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+uint8_t probe(void) {
+   calls++;
+   return slot;
+}
+
+void select_color(void) {
+   kind := (rank == 16 && slot == 8) ? 136 : 212;
+}
+
+void main(void) {
+   rank := 16;
+   slot := 8;
+   select_color();
+   if (kind != 136) {
+      fail(1);
+   }
+   slot := 9;
+   select_color();
+   if (kind != 212) {
+      fail(2);
+   }
+   rank := 15;
+   slot := 8;
+   select_color();
+   if (kind != 212) {
+      fail(3);
+   }
+   calls := 0;
+   kind := (rank == 16 && probe() == 8) ? 136 : 212;
+   if (calls != 0 || kind != 212) {
+      fail(4);
+   }
+   rank := 16;
+   kind := (rank == 16 && probe() == 8) ? 136 : 212;
+   if (calls != 1 || kind != 136) {
+      fail(5);
+   }
+   // The selected arm alone is evaluated, and variable arms need no spill.
+   kind := rank == 16 ? slot : rank;
+   if (kind != 8) {
+      fail(6);
+   }
+   kind := rank == 15 ? probe() : slot;
+   if (calls != 1 || kind != 8) {
+      fail(7);
+   }
+   alias_rank := 16;
+   alias_kind := alias_rank == 16 ? 136 : 212;
+   if (alias_kind != 136) {
+      fail(8);
+   }
+   // A live counted-loop X must survive selection of either constant.
+   for (uint8_t i := 0; i < 8; i++) {
+      kind := (rank == 16 && slot == 8) ? 136 : 212;
+      result[i] := kind;
+   }
+   if (result[0] != 136 || result[7] != 136) {
+      fail(9);
+   }
+   rank := 0;
+   kind := rank == 16 ? 136 : (slot != 8 ? 1 : 212);
+   if (kind != 212) {
+      fail(10);
+   }
+   wide := 0x1234;
+   kind := rank ? 136 : wide;
+   if (kind != 0x34) {
+      fail(11);
+   }
+   kind := rank ? -1 : 42;
+   if (kind != 42) {
+      fail(12);
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

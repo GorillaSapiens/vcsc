@@ -27,8 +27,12 @@ bank bank1 {
    $select_access:0x1ff8 $bankcall_descriptor:0xf8
 };
 
-bank bank2 { $image_size:0x0800 $file_index:2 $data_only };
-bank bank3 { $image_size:0x00ff $file_index:3 $data_only };
+bank bank2 {
+   $image_size:0x0800 $file_index:2 $data_only
+};
+bank bank3 {
+   $image_size:0x00ff $file_index:3 $data_only
+};
 
 mem bank0 { $start:0xf080 $size:0x0e80 $ro $priority:2 };
 mem bank1 { $start:0xd080 $size:0x0e80 $ro };

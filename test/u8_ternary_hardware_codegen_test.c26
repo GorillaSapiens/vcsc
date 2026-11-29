@@ -1,0 +1,23 @@
+// vcsc-cc1 -I ../libraries/vcs
+// expectasmordered: sta  $1B
+// expectasmordered: sta  $1C
+// expectasmordered: sta  $1B
+// expectasmordered: lda  $30
+// expectasmordered: cmp #$10
+// expectasmordered: lda #$88
+// expectasmordered: jmp @u8_select_end_
+// expectasmordered: lda #$d4
+// expectasmordered: sta  $20
+// forbidasm: __vcsc_scratch_
+// forbidasm: ldx
+include "vcs.c26"
+
+uint8_t input@[0x30/none];
+uint8_t output@[none/0x20];
+
+void main(void) {
+   GRP0 := 0;
+   GRP1 := 0;
+   GRP0 := 0;
+   output := input == 16 ? 136 : 212;
+}

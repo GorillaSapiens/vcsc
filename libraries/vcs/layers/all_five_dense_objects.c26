@@ -190,7 +190,9 @@ inline void layers_prepare_vertical(void) {
 inline void layers_prime(void) {
    // All graphics/enables are immediate. Ball changes with M1 on odd HBlanks,
    // reproducing the former delayed-Ball row phase without a latch dependency.
-   VDELP0 := 0; VDELP1 := 0; VDELBL := 0;
+   VDELP0 := 0;
+   VDELP1 := 0;
+   VDELBL := 0;
    asm {
       ldx #0
       lda.z layers_current_mask

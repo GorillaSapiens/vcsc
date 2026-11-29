@@ -22,7 +22,9 @@ uint8_t signature_sum;
 bank0 const uint8_t fe_stella_signature[5] := { 0x20, 0x00, 0xD0, 0xC6, 0xC5 };
 
 bank1 uint8_t bank1_probe(void) {
-   if (trace != 0) { failure := 0x11; }
+   if (trace != 0) {
+      failure := 0x11;
+   }
    trace := 0x5A;
    return 0xA5;
 }
@@ -69,14 +71,26 @@ bank0 void draw_result(void) {
       vcs_ntsc_begin_vblank();
       status_result_vblank();
       cart_type_vblank();
-      if (failure) { load_fail(); } else { load_pass(); }
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
       load_fe_type();
       status_result_color := 0x0E;
       COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0; GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0; CTRLPF := 0;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
       vcs_ntsc_end_vblank();
       vcs_ntsc_wait_component_scanlines(81);
       status_result_draw();
@@ -92,7 +106,10 @@ bank0 void draw_result(void) {
 #endif
 
 #ifdef SIMULATOR_TEST
-bank0 void simulator_done(void) { while (1) { } }
+bank0 void simulator_done(void) {
+   while (1) {
+   }
+}
 #endif
 
 void main(void) {
@@ -104,20 +121,28 @@ void main(void) {
    signature_sum := fe_stella_signature[0] + fe_stella_signature[1] +
    fe_stella_signature[2] + fe_stella_signature[3] +
    fe_stella_signature[4];
-   if (signature_sum != 0x7B) { failure := 0x01; }
+   if (signature_sum != 0x7B) {
+      failure := 0x01;
+   }
 
    // The released FE idiom requires the switching JSR itself to start with
    // S=$FF so its low return-byte push addresses stack location $01FE.
    $X := 0xff;
    $S := $X;
-   if (bank1_probe() != 0xA5) { failure := 0x02; }
+   if (bank1_probe() != 0xA5) {
+      failure := 0x02;
+   }
 
    // RTS must have selected the caller bank from the high return byte and
    // restored the hardware stack exactly.
    $X := $S;
    stack_after := $X;
-   if (stack_after != 0xFF) { failure := 0x03; }
-   if (trace != 0x5A) { failure := 0x04; }
+   if (stack_after != 0xFF) {
+      failure := 0x03;
+   }
+   if (trace != 0x5A) {
+      failure := 0x04;
+   }
 
 #ifdef SIMULATOR_TEST
    asm jmp simulator_done;

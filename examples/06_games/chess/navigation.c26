@@ -216,9 +216,21 @@ bank3 void ui_navigate(void) {
       sta.z ui_pixels + 3
       sty.z ui_pixels + 9
    }
-   ui_nav_find();if (ui_pixels[5] == 255) { return; }
-   if (ui_pixels[3] == 5) { ui_nav_queen(); }
-   else { if (ui_pixels[3] == 2 || ui_pixels[3] == 4) { ui_nav_ray(); }else { ui_nav_small(); } }
+   ui_nav_find();
+   if (ui_pixels[5] == 255) {
+      return;
+   }
+   if (ui_pixels[3] == 5) {
+      ui_nav_queen();
+   }
+   else {
+      if (ui_pixels[3] == 2 || ui_pixels[3] == 4) {
+         ui_nav_ray();
+      }
+      else {
+         ui_nav_small();
+      }
+   }
    asm {
       @project:
       lda.z ui_pixels + 4
@@ -260,6 +272,8 @@ bank3 void ui_navigate(void) {
       @offboard:
    }
    if (ui_pixels[3] == 3 && !ui_pixels[1] && !ui_pixels[9]) {
-      ui_pixels[9] := 1;ui_nav_alternate();asm jmp @project;
+      ui_pixels[9] := 1;
+      ui_nav_alternate();
+      asm jmp @project;
    }
 }

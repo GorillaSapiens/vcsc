@@ -2270,6 +2270,13 @@ static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const cha
       if (name && !strcmp(name, counter)) return true;
    }
    if (counted_loop_u8_constant(expr, &constant)) return true;
+   if (expr_is_ternary_node(expr)) {
+      /* Byte selection now joins in A. Its condition and both arms must keep
+         the live X index intact; the selector disables X comparisons here. */
+      return counted_loop_x_safe_byte_expr(expr_ternary_test(expr), ctx, counter) &&
+             counted_loop_x_safe_byte_expr(expr_ternary_true(expr), ctx, counter) &&
+             counted_loop_x_safe_byte_expr(expr_ternary_false(expr), ctx, counter);
+   }
    type = expr_value_type(expr, ctx);
    decl = expr_value_declarator(expr, ctx);
    if (!type || type_size_from_node(type) != 1 || type_is_signed_integer(type) ||

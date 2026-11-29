@@ -471,8 +471,8 @@ for (my $group = 0; $group < 8; ++$group) {
    print {$cfh} "\n";
    for my $bank ($first .. $last) {
       my $rombank = $bank == 255 ? 250 : $bank;
-      printf {$cfh} "bank%d void ram_write_%03d(void) { ram_%03d[ram_index] := ram_value; }\n", $rombank, $bank, $bank;
-      printf {$cfh} "bank%d void ram_read_%03d(void) { ram_value := ram_%03d[ram_index]; }\n\n", $rombank, $bank, $bank;
+      printf {$cfh} "bank%d void ram_write_%03d(void) {\n   ram_%03d[ram_index] := ram_value;\n}\n", $rombank, $bank, $bank;
+      printf {$cfh} "bank%d void ram_read_%03d(void) {\n   ram_value := ram_%03d[ram_index];\n}\n\n", $rombank, $bank, $bank;
    }
    close $cfh or die "$0: close $cpath: $!\n";
 

@@ -128,7 +128,8 @@ inline void ai_iteration(void) {
       bcc @complete
       @deepen:
    }
-   ai_depth++;ai_new_node();
+   ai_depth++;
+   ai_new_node();
    asm {
       lda #207
       sta.z operand
@@ -154,7 +155,8 @@ bank2 void ai_control(void) {
       cmp #64
       bcs @generated
    }
-   ai_candidate();asm {
+   ai_candidate();
+   asm {
       @generated:
       rts
       @not_generate:
@@ -163,7 +165,8 @@ bank2 void ai_control(void) {
       bne @not_update
       jsr ai_reversal_score
    }
-   ai_update();return;
+   ai_update();
+   return;
    asm {
       @not_update:
       lda.z ai_ply
@@ -172,12 +175,14 @@ bank2 void ai_control(void) {
       cmp #1
       bne @deadline
    }
-   ai_fallback();asm {
+   ai_fallback();
+   asm {
       @deadline:
       lda.z ui_dirty_next
       beq @not_expired
    }
-   ai_timeout();return;
+   ai_timeout();
+   return;
    asm {
       @not_expired:
       lda.z startup_phase

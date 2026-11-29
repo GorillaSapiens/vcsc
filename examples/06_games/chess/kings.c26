@@ -153,7 +153,8 @@ bank0 void ui_status_scan(void) {
       @result:
       sta.z ui_check
       @suspend:
-   }ui_mobility_swap();
+   }
+   ui_mobility_swap();
    asm {
       lda.z ui_reset
       and #31

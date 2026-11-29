@@ -343,7 +343,9 @@ void main(void) {
          right_keypad_end_scan();
          keypad_scan_row := 0;
       }
-      else { keypad_scan_row++; }
+      else {
+         keypad_scan_row++;
+      }
 
       // Prepare the glyph pointers after a possible four-row commit so the
       // newly completed keypad state appears on the following visible frame.

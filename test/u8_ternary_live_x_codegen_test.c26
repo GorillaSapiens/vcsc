@@ -1,0 +1,20 @@
+// vcsc-cc1 -I .
+// expectasmordered: ldx #$00
+// expectasmordered: lda rank
+// expectasmordered: cmp #$10
+// expectasmordered: lda #$88
+// expectasmordered: jmp @u8_select_end_
+// expectasmordered: lda #$d4
+// expectasmordered: sta result,x
+// forbidasm: ldx rank
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t rank;
+uint8_t result[8];
+
+void main(void) {
+   for (uint8_t i := 0; i < 8; i++) {
+      result[i] := rank == 16 ? 136 : 212;
+   }
+}

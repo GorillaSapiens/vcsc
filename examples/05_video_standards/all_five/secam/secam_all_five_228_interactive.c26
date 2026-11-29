@@ -170,21 +170,51 @@ inline void move_selected_object(void) {
 
    if (!(SWCHA & 0x10)) {
       switch (selected_object) {
-         case SELECTED_PLAYER0:  if (game_player0_y > 0)  { game_player0_y -= 1; } break;
-         case SELECTED_PLAYER1:  if (game_player1_y > 0)  { game_player1_y -= 1; } break;
-         case SELECTED_MISSILE0: if (game_missile0_y > 0) { game_missile0_y -= 1; } break;
-         case SELECTED_MISSILE1: if (game_missile1_y > 0) { game_missile1_y -= 1; } break;
-         case SELECTED_BALL:     if (game_ball_y > 0)     { game_ball_y -= 1; } break;
+         case SELECTED_PLAYER0:  if (game_player0_y > 0)  {
+            game_player0_y -= 1;
+         }
+         break;
+         case SELECTED_PLAYER1:  if (game_player1_y > 0)  {
+            game_player1_y -= 1;
+         }
+         break;
+         case SELECTED_MISSILE0: if (game_missile0_y > 0) {
+            game_missile0_y -= 1;
+         }
+         break;
+         case SELECTED_MISSILE1: if (game_missile1_y > 0) {
+            game_missile1_y -= 1;
+         }
+         break;
+         case SELECTED_BALL:     if (game_ball_y > 0)     {
+            game_ball_y -= 1;
+         }
+         break;
       }
    }
    else {
       if (!(SWCHA & 0x20)) {
          switch (selected_object) {
-            case SELECTED_PLAYER0:  if (game_player0_y < OBJECT_MAX_Y)  { game_player0_y += 1; } break;
-            case SELECTED_PLAYER1:  if (game_player1_y < OBJECT_MAX_Y)  { game_player1_y += 1; } break;
-            case SELECTED_MISSILE0: if (game_missile0_y < OBJECT_MAX_Y) { game_missile0_y += 1; } break;
-            case SELECTED_MISSILE1: if (game_missile1_y < OBJECT_MAX_Y) { game_missile1_y += 1; } break;
-            case SELECTED_BALL:     if (game_ball_y < OBJECT_MAX_Y)     { game_ball_y += 1; } break;
+            case SELECTED_PLAYER0:  if (game_player0_y < OBJECT_MAX_Y)  {
+               game_player0_y += 1;
+            }
+            break;
+            case SELECTED_PLAYER1:  if (game_player1_y < OBJECT_MAX_Y)  {
+               game_player1_y += 1;
+            }
+            break;
+            case SELECTED_MISSILE0: if (game_missile0_y < OBJECT_MAX_Y) {
+               game_missile0_y += 1;
+            }
+            break;
+            case SELECTED_MISSILE1: if (game_missile1_y < OBJECT_MAX_Y) {
+               game_missile1_y += 1;
+            }
+            break;
+            case SELECTED_BALL:     if (game_ball_y < OBJECT_MAX_Y)     {
+               game_ball_y += 1;
+            }
+            break;
          }
       }
    }

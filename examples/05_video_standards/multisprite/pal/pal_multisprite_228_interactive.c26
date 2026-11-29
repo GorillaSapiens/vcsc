@@ -40,8 +40,12 @@ void main(void) {
       vcs_pal_component_to_overscan_handoff();
       vcs_pal_begin_overscan();
       game_overscan();
-      if (!(SWCHB & 0x01)) { initialize_228_scene(); }
-      else { update_multisprite_controls(); }
+      if (!(SWCHB & 0x01)) {
+         initialize_228_scene();
+      }
+      else {
+         update_multisprite_controls();
+      }
       vcs_pal_end_overscan();
    }
 }

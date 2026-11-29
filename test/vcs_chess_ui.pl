@@ -29,5 +29,8 @@ for my$view(0,1){for my$level(0..6){
  }}
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'production ROM size';
+my$map=rom("$tmp/normal/chess.map");
+$map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/
+ or die'C26 label selection must match the original 19-byte assembly';
 $normal eq rom("$tmp/bw/vcs_chess.3e.bin")or die'viewpoint must not be baked into separate ROMs';
 print"vcs_chess_ui ok\n";

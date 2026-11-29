@@ -143,13 +143,19 @@ inline void update_score_controls(void) {
       if (right_joystick_ready != 0x0f) {
          if (!(right_joystick_ready & 0x04)) {
             selected_score_digit++;
-            if (selected_score_digit >= 6) { selected_score_digit := 0; }
+            if (selected_score_digit >= 6) {
+               selected_score_digit := 0;
+            }
             top_score_color += 0x10;
          }
          else {
             if (!(right_joystick_ready & 0x08)) {
-               if (selected_score_digit == 0) { selected_score_digit := 5; }
-               else { selected_score_digit--; }
+               if (selected_score_digit == 0) {
+                  selected_score_digit := 5;
+               }
+               else {
+                  selected_score_digit--;
+               }
                top_score_color += 0x10;
             }
          }
@@ -249,21 +255,51 @@ inline void move_selected_object(void) {
 
    if (!(SWCHA & 0x10)) {
       switch (selected_object) {
-         case SELECTED_PLAYER0:  if (game_player0_y > 0)  { game_player0_y -= 1; } break;
-         case SELECTED_PLAYER1:  if (game_player1_y > 0)  { game_player1_y -= 1; } break;
-         case SELECTED_MISSILE0: if (game_missile0_y > 0) { game_missile0_y -= 1; } break;
-         case SELECTED_MISSILE1: if (game_missile1_y > 0) { game_missile1_y -= 1; } break;
-         case SELECTED_BALL:     if (game_ball_y > 0)     { game_ball_y -= 1; } break;
+         case SELECTED_PLAYER0:  if (game_player0_y > 0)  {
+            game_player0_y -= 1;
+         }
+         break;
+         case SELECTED_PLAYER1:  if (game_player1_y > 0)  {
+            game_player1_y -= 1;
+         }
+         break;
+         case SELECTED_MISSILE0: if (game_missile0_y > 0) {
+            game_missile0_y -= 1;
+         }
+         break;
+         case SELECTED_MISSILE1: if (game_missile1_y > 0) {
+            game_missile1_y -= 1;
+         }
+         break;
+         case SELECTED_BALL:     if (game_ball_y > 0)     {
+            game_ball_y -= 1;
+         }
+         break;
       }
    }
    else {
       if (!(SWCHA & 0x20)) {
          switch (selected_object) {
-            case SELECTED_PLAYER0:  if (game_player0_y < OBJECT_MAX_Y)  { game_player0_y += 1; } break;
-            case SELECTED_PLAYER1:  if (game_player1_y < OBJECT_MAX_Y)  { game_player1_y += 1; } break;
-            case SELECTED_MISSILE0: if (game_missile0_y < OBJECT_MAX_Y) { game_missile0_y += 1; } break;
-            case SELECTED_MISSILE1: if (game_missile1_y < OBJECT_MAX_Y) { game_missile1_y += 1; } break;
-            case SELECTED_BALL:     if (game_ball_y < OBJECT_MAX_Y)     { game_ball_y += 1; } break;
+            case SELECTED_PLAYER0:  if (game_player0_y < OBJECT_MAX_Y)  {
+               game_player0_y += 1;
+            }
+            break;
+            case SELECTED_PLAYER1:  if (game_player1_y < OBJECT_MAX_Y)  {
+               game_player1_y += 1;
+            }
+            break;
+            case SELECTED_MISSILE0: if (game_missile0_y < OBJECT_MAX_Y) {
+               game_missile0_y += 1;
+            }
+            break;
+            case SELECTED_MISSILE1: if (game_missile1_y < OBJECT_MAX_Y) {
+               game_missile1_y += 1;
+            }
+            break;
+            case SELECTED_BALL:     if (game_ball_y < OBJECT_MAX_Y)     {
+               game_ball_y += 1;
+            }
+            break;
          }
       }
    }

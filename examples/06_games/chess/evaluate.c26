@@ -56,7 +56,8 @@ bank5 void ai_evaluate(void) {
          @evaluate_ready:
       }
       if (ui_pixels[1] != 64) {
-         ui_square := ui_pixels[1];ai_get();
+         ui_square := ui_pixels[1];
+         ai_get();
          asm {
             lda.z ui_piece
             and #7
@@ -161,8 +162,11 @@ bank5 void ai_evaluate(void) {
             ; All per-piece low-byte contributions remain below 256, so
             ; material, placement and development need one signed add.
             @development_done:
-         }ai_add();asm @empty:;
-         ui_pixels[1]++;asm jmp @next_unit;
+         }
+         ai_add();
+         asm @empty:;
+         ui_pixels[1]++;
+         asm jmp @next_unit;
       }
       if (ui_hover & 2) {
          asm {
@@ -190,7 +194,10 @@ bank5 void ai_evaluate(void) {
          bcc @evaluated
          beq @evaluated
          @extend:
-      }ai_phase := 11;asm @evaluated:;return;
+      }
+      ai_phase := 11;
+      asm @evaluated:;
+      return;
       asm @next_unit:;
    }
 }
@@ -217,11 +224,23 @@ bank5 void ai_leaf(void) {
             cmp #56
             bcs @search_child
             @quiet_skip:
-         }ai_next();ai_phase := 0;return;
-      } else {
-         if (ai_ply >= ai_depth) { ai_score := 0;ui_pixels[0] := 0;ui_pixels[1] := 0;ai_phase := 4;return; }
+         }
+         ai_next();
+         ai_phase := 0;
+         return;
       }
-      asm @search_child:;ai_phase := 1;return;
+      else {
+         if (ai_ply >= ai_depth) {
+            ai_score := 0;
+            ui_pixels[0] := 0;
+            ui_pixels[1] := 0;
+            ai_phase := 4;
+            return;
+         }
+      }
+      asm @search_child:;
+      ai_phase := 1;
+      return;
    }
    // A checked king cannot stand pat: search every legal evasion instead.
    asm {
@@ -261,7 +280,13 @@ bank5 void ai_leaf(void) {
       lda #138
       sta.z offset + 1
       @scan:
-   }ui_hover := (ui_hover & 19) | 8;
-   ai_first_source();ui_cursor := 0;ui_valid := 0;ai_phase := 0;return;
-   asm @cut:;ai_phase := 5;
+   }
+   ui_hover := (ui_hover & 19) | 8;
+   ai_first_source();
+   ui_cursor := 0;
+   ui_valid := 0;
+   ai_phase := 0;
+   return;
+   asm @cut:;
+   ai_phase := 5;
 }

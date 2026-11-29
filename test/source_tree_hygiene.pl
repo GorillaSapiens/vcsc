@@ -1,8 +1,10 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@
 # phase: e2e
+# timeout: 180
 # expectstdout: source tree hygiene ok
 # expectexit: 0
+# The complete tree scan takes about 34 seconds even without parallel contention.
 
 use strict;
 use FindBin;

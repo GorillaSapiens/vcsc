@@ -70,11 +70,11 @@ if($ENV{TEST_ACCENTS}){
  my@board=(0)x32;@board[2,30,13,15]=(6,14,$ENV{FLIPPED}?2:10,$ENV{FLIPPED}?160:32);
  my$bytes=join(',',@board);my$last=$ENV{FLIPPED}?88:24;
  $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'accent board';
- $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := 28;ui_selected := 26;/ or die'accent selection';
+ $s=~s/ui_cursor := 27;\s*ui_selected := 255;/ui_cursor := 28;ui_selected := 26;/ or die'accent selection';
  # A real pickup queues this redraw; starting selected must do so explicitly,
  # since an origin away from the destination cursor no longer animates itself.
- $s=~s/ui_dirty_next := 255;ui_fire := 0;/ui_dirty_next := 26;ui_fire := 0;/ or die'accent origin redraw';
- $s=~s/ui_last := 255;ui_last_to := 255;/ui_last := $last;ui_last_to := 31;/ or die'accent history';
+ $s=~s/ui_dirty_next := 255;\s*ui_fire := 0;/ui_dirty_next := 26;ui_fire := 0;/ or die'accent origin redraw';
+ $s=~s/ui_last := 255;\s*ui_last_to := 255;/ui_last := $last;ui_last_to := 31;/ or die'accent history';
 }
 if($ENV{TEST_SPECIAL}){
   $s.="uint8_t ui_script_clock;\n";
@@ -85,9 +85,9 @@ if($ENV{TEST_SPECIAL}){
  else{$from=$black?35:27;$ep=$from+($mode==3?-1:1);$to=$ep+($black?8:-8);$board[$from]=$color|1;$board[$ep]=($color^8)|1;}
   my$bytes=join(',',map{$board[2*$_]|($board[2*$_+1]<<4)}0..31);
   $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'special board';
-  $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := $to;ui_selected := $from;/ or die'special selection';
-  $s=~s/ui_dirty_next := 255;ui_fire := 0;/ui_dirty_next := $from;ui_fire := 0;/ or die'special origin redraw';
-  $s=~s/ui_ep := 255;ui_promotion := 0;/ui_ep := $ep;ui_promotion := 0;/ or die'special en passant';
+  $s=~s/ui_cursor := 27;\s*ui_selected := 255;/ui_cursor := $to;ui_selected := $from;/ or die'special selection';
+  $s=~s/ui_dirty_next := 255;\s*ui_fire := 0;/ui_dirty_next := $from;ui_fire := 0;/ or die'special origin redraw';
+  $s=~s/ui_ep := 255;\s*ui_promotion := 0;/ui_ep := $ep;ui_promotion := 0;/ or die'special en passant';
   if($ENV{TEST_GAME}){$s=~s/ui_game := UI_OPENING_CACHED \* 32;/ui_game := $black;/ or die'special turn';}
   $s=~s/INPT4 & 128/requested_view \& 1/ or die'special fire sample';
   # Only Fire is synthetic here; joystick sampling remains on the real port.
@@ -123,9 +123,9 @@ if($ENV{TEST_PROMOTION}){
  my$black=$ENV{FLIPPED}?1:0;my$from=$black?52:12;my$to=$black?60:4;
  my@board=(0)x32;@board[6,26]=(9,1);my$bytes=join(',',@board);
  $s=~s/(bank2 const uint8_t starting_board\[32\] := \{).*?(\};)/$1$bytes$2/s or die'promotion fixture board';
- $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := $to;ui_selected := $from;/ or die'promotion selection';
- $s=~s/ui_dirty_next := 255;ui_fire := 0;/ui_dirty_next := $from;ui_fire := 0;/ or die'promotion origin redraw';
- $s=~s/ui_reset := 0;ui_level := 1;/ui_reset := 2;ui_level := 1;/ or die'promotion rules mode';
+ $s=~s/ui_cursor := 27;\s*ui_selected := 255;/ui_cursor := $to;ui_selected := $from;/ or die'promotion selection';
+ $s=~s/ui_dirty_next := 255;\s*ui_fire := 0;/ui_dirty_next := $from;ui_fire := 0;/ or die'promotion origin redraw';
+ $s=~s/ui_reset := 0;\s*ui_level := 1;/ui_reset := 2;ui_level := 1;/ or die'promotion rules mode';
    $s=~s/(bank3 void ui_tick\(void\) \{)/$1 ui_promotion_input();/ or die'promotion counter';
   ($s=~s/\bSWCHA\b/requested_view/g)==2 or die'promotion joystick samples';
   my$press=join('',map{'asm cpx #'.(60+40*$_).';asm beq @pressed;'}0..$choice-2);
@@ -139,7 +139,7 @@ if($ENV{TEST_PROMOTION}){
 }
 if($ENV{TEST_HOVER}){
  my$square=($ENV{FLIPPED}?0:56)+$ENV{TEST_HOVER};
- $s=~s/initialize_board\(\);read_view\(\);/initialize_board();ui_cursor := $square;read_view();/ or die'hover fixture';
+ $s=~s/initialize_board\(\);\s*read_view\(\);/initialize_board();ui_cursor := $square;read_view();/ or die'hover fixture';
 }
 if($ENV{TEST_END}){
  my$black=$ENV{TEST_END_HUMAN}?($ENV{FLIPPED}?1:0):($ENV{FLIPPED}?0:1);
@@ -156,8 +156,8 @@ if($ENV{TEST_END}){
   if($ENV{TEST_END_ORIGIN}){
    my$from=$black?($ENV{TEST_END}==1?24:10):($ENV{TEST_END}==1?39:53);
    my$to=$black?($ENV{TEST_END}==1?17:9):($ENV{TEST_END}==1?46:54);my$last=$from|($black?64:0);
-   $s=~s/ui_cursor := 27;ui_selected := 255;/ui_cursor := $from;ui_selected := 255;/ or die'terminal origin cursor';
-   $s=~s/ui_last := 255;ui_last_to := 255;/ui_last := $last;ui_last_to := $to;/ or die'terminal move history';
+   $s=~s/ui_cursor := 27;\s*ui_selected := 255;/ui_cursor := $from;ui_selected := 255;/ or die'terminal origin cursor';
+   $s=~s/ui_last := 255;\s*ui_last_to := 255;/ui_last := $last;ui_last_to := $to;/ or die'terminal move history';
   }
 }
 my@source;

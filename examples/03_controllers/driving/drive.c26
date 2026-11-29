@@ -312,10 +312,18 @@ inline void drive_draw_scene(void) {
 inline void drive_prepare_visible(void) {
    drive_prepare_glyphs();
    drive_prepare_orbits();
-   if (left_drive_button) { COLUP0 := DRIVE_RED; }
-   else { COLUP0 := DRIVE_WHITE; }
-   if (right_drive_button) { COLUP1 := DRIVE_RED; }
-   else { COLUP1 := DRIVE_WHITE; }
+   if (left_drive_button) {
+      COLUP0 := DRIVE_RED;
+   }
+   else {
+      COLUP0 := DRIVE_WHITE;
+   }
+   if (right_drive_button) {
+      COLUP1 := DRIVE_RED;
+   }
+   else {
+      COLUP1 := DRIVE_WHITE;
+   }
 }
 
 void main(void) {

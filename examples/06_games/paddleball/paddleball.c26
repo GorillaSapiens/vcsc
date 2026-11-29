@@ -14,9 +14,15 @@ alias PADDLEBALL_RED   __builtin_ntsc_rgb(0xff, 0x20, 0x20)
 instantiate "two_paddles.c26" as paddles (port:=0)
 
 // Bind the score renderer's compile-time paddle slots directly to this reader.
-inline void score_paddle_sample0(void) { paddles_score_sample0(); }
-inline void score_paddle_sample1(void) { paddles_score_sample1(); }
-inline void score_paddle_advance_pair(void) { paddles_score_advance_pair(); }
+inline void score_paddle_sample0(void) {
+   paddles_score_sample0();
+}
+inline void score_paddle_sample1(void) {
+   paddles_score_sample1();
+}
+inline void score_paddle_advance_pair(void) {
+   paddles_score_advance_pair();
+}
 instantiate "three_plus_three_score_component.c26" as score (paddle_samples:=2)
 
 // Local 181-line Paddleball playfield renderer. P0/P1 are reserved for the score;
@@ -335,7 +341,9 @@ inline uint8_t paddle_target_y(uint8_t raw) {
    uint8_t y := 0;
    if (raw > PADDLEBALL_PADDLE_RAW_MIN) {
       y := raw - PADDLEBALL_PADDLE_RAW_MIN;
-      if (y > 150) { return PADDLEBALL_PADDLE_BOTTOM_Y; }
+      if (y > 150) {
+         return PADDLEBALL_PADDLE_BOTTOM_Y;
+      }
    }
    return (PADDLEBALL_PADDLE_TOP_Y + y) | 1;
 }
@@ -437,7 +445,9 @@ inline void update_game(void) {
          ball_down := 0;
          paddleball_sound_wall();
       }
-      else { paddleball_ball_y += 2; }
+      else {
+         paddleball_ball_y += 2;
+      }
    }
    else {
       if (paddleball_ball_y <= PADDLEBALL_BALL_TOP_Y + 2) {
@@ -445,7 +455,9 @@ inline void update_game(void) {
          ball_down := 1;
          paddleball_sound_wall();
       }
-      else { paddleball_ball_y -= 2; }
+      else {
+         paddleball_ball_y -= 2;
+      }
    }
 
    if (ball_right) {

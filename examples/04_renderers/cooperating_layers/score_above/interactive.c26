@@ -18,29 +18,50 @@ instantiate "layers/all_five_section.c26" as lower (
 instantiate "layers/score.c26" as score (gameplay_scanlines:=172)
 instantiate "../../../_common/cooperating_layers_controls.c26" as controls (maximum_x:=159, maximum_y:=85, with_score:=1)
 
-void prepare_objects(void) { layers_prepare_vertical(); score_prepare(); intro_prepare_visible(); }
+void prepare_objects(void) {
+   layers_prepare_vertical();
+   score_prepare();
+   intro_prepare_visible();
+}
 void main(void) {
-   VBLANK:=2; PF0:=0; CTRLPF:=0x21; controls_init();
+   VBLANK:=2;
+   PF0:=0;
+   CTRLPF:=0x21;
+   controls_init();
    while (1) {
-      vcs_ntsc_vsync(); vcs_ntsc_begin_vblank(); prepare_objects();
-      vcs_ntsc_end_vblank(); score_draw();
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      prepare_objects();
+      vcs_ntsc_end_vblank();
+      score_draw();
       asm {
          lda #2
          sta VBLANK
          sta WSYNC
       }
       vcs_ntsc_component_handoff();
-      intro_establish_visible(); layers_prime();
+      intro_establish_visible();
+      layers_prime();
       asm {
          lda #0
          sta WSYNC
          sta VBLANK
       }
-      upper_first(); middle_draw(); lower_draw(); layers_finish();
+      upper_first();
+      middle_draw();
+      lower_draw();
+      layers_finish();
       // 12 score +8 blanked intro +172 gameplay =192 scanlines.
       vcs_ntsc_begin_overscan();
-      PF1:=0; PF2:=0; GRP0:=0; GRP1:=0; ENAM0:=0; ENAM1:=0; ENABL:=0;
-      controls_update(); vcs_ntsc_end_overscan();
+      PF1:=0;
+      PF2:=0;
+      GRP0:=0;
+      GRP1:=0;
+      ENAM0:=0;
+      ENAM1:=0;
+      ENABL:=0;
+      controls_update();
+      vcs_ntsc_end_overscan();
       asm sta WSYNC;
    }
 }

@@ -82,13 +82,26 @@ bank0 void draw_result(void) {
       vcs_ntsc_begin_vblank();
       status_result_vblank();
       cart_type_vblank();
-      if (failure) { load_fail(); } else { load_pass(); }
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
       load_wd();
       status_result_color := 0x0E;
       COLUBK := failure ? 0x20 : 0xC4;
-      COLUP0 := 0x0E; COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0; GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0; CTRLPF := 0;
+      COLUP0 := 0x0E;
+      COLUP1 := 0x0E;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
       vcs_ntsc_end_vblank();
       // 81 blank + 19 PASS/FAIL + 11 mapper + 81 blank = 192 visible.
       vcs_ntsc_wait_component_scanlines(81);
@@ -105,7 +118,10 @@ bank0 void draw_result(void) {
 #endif
 
 #ifdef SIMULATOR_TEST
-bank0 void simulator_done(void) { while (1) { } }
+bank0 void simulator_done(void) {
+   while (1) {
+   }
+}
 #endif
 
 bank0 void main(void) {
@@ -115,20 +131,34 @@ bank0 void main(void) {
 
    // The reset bridge has already converted WD power-on state 0 into logical
    // bank0 / hardware state 1 before entering ordinary startup/main code.
-   if (bank0_probe() != 0x10) { failure := 0x01; }
-   if (bank1_probe() != 0x21) { failure := 0x02; }
+   if (bank0_probe() != 0x10) {
+      failure := 0x01;
+   }
+   if (bank1_probe() != 0x21) {
+      failure := 0x02;
+   }
 
    // Exercise a nested bank0 -> bank1 -> bank0 -> bank1 -> bank0 return chain.
-   if (bank1_nested() != 0x34) { failure := 0x03; }
-   if (nested_count != 2) { failure := 0x04; }
+   if (bank1_nested() != 0x34) {
+      failure := 0x03;
+   }
+   if (nested_count != 2) {
+      failure := 0x04;
+   }
 
    // The split-address 64-byte RAM is always live in both logical banks.
    wd_ram[0] := 0x5A;
    wd_ram[63] := 0xA5;
-   if (wd_ram[0] != 0x5A) { failure := 0x05; }
-   if (wd_ram[63] != 0xA5) { failure := 0x06; }
+   if (wd_ram[0] != 0x5A) {
+      failure := 0x05;
+   }
+   if (wd_ram[63] != 0xA5) {
+      failure := 0x06;
+   }
 
-   if (call_count != 2) { failure := 0x07; }
+   if (call_count != 2) {
+      failure := 0x07;
+   }
 
 #ifdef SIMULATOR_TEST
    asm jmp simulator_done;

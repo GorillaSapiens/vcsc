@@ -199,26 +199,38 @@ inline void move_selected_object(void) {
    if (!(SWCHA & 0x40)) {
       switch (selected_object) {
          case SELECTED_PLAYER0:
-         if (game_PLAYER0_X > 0) { game_PLAYER0_X--; }
+         if (game_PLAYER0_X > 0) {
+            game_PLAYER0_X--;
+         }
          break;
          case SELECTED_PLAYER1:
-         if (game_PLAYER1_X > 0) { game_PLAYER1_X--; }
+         if (game_PLAYER1_X > 0) {
+            game_PLAYER1_X--;
+         }
          break;
          default:
-         if (game_BALL_X > 0) { game_BALL_X--; }
+         if (game_BALL_X > 0) {
+            game_BALL_X--;
+         }
       }
    }
    else {
       if (!(SWCHA & 0x80)) {
          switch (selected_object) {
             case SELECTED_PLAYER0:
-            if (game_PLAYER0_X < 159) { game_PLAYER0_X++; }
+            if (game_PLAYER0_X < 159) {
+               game_PLAYER0_X++;
+            }
             break;
             case SELECTED_PLAYER1:
-            if (game_PLAYER1_X < 159) { game_PLAYER1_X++; }
+            if (game_PLAYER1_X < 159) {
+               game_PLAYER1_X++;
+            }
             break;
             default:
-            if (game_BALL_X < 159) { game_BALL_X++; }
+            if (game_BALL_X < 159) {
+               game_BALL_X++;
+            }
          }
       }
    }
@@ -226,26 +238,38 @@ inline void move_selected_object(void) {
    if (!(SWCHA & 0x10)) {
       switch (selected_object) {
          case SELECTED_PLAYER0:
-         if (game_player0_y > 0) { game_player0_y--; }
+         if (game_player0_y > 0) {
+            game_player0_y--;
+         }
          break;
          case SELECTED_PLAYER1:
-         if (game_player1_y > 0) { game_player1_y--; }
+         if (game_player1_y > 0) {
+            game_player1_y--;
+         }
          break;
          default:
-         if (game_ball_y > 0) { game_ball_y--; }
+         if (game_ball_y > 0) {
+            game_ball_y--;
+         }
       }
    }
    else {
       if (!(SWCHA & 0x20)) {
          switch (selected_object) {
             case SELECTED_PLAYER0:
-            if (game_player0_y < OBJECT_MAX_Y) { game_player0_y++; }
+            if (game_player0_y < OBJECT_MAX_Y) {
+               game_player0_y++;
+            }
             break;
             case SELECTED_PLAYER1:
-            if (game_player1_y < OBJECT_MAX_Y) { game_player1_y++; }
+            if (game_player1_y < OBJECT_MAX_Y) {
+               game_player1_y++;
+            }
             break;
             default:
-            if (game_ball_y < OBJECT_MAX_Y) { game_ball_y++; }
+            if (game_ball_y < OBJECT_MAX_Y) {
+               game_ball_y++;
+            }
          }
       }
    }

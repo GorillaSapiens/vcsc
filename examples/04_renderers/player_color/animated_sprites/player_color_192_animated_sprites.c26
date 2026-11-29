@@ -1573,7 +1573,9 @@ void install_frames(void) {
 
 inline void next_pair(void) {
    sprite0 += 2;
-   if (sprite0 >= SPRITE_COUNT) { sprite0 := 0; }
+   if (sprite0 >= SPRITE_COUNT) {
+      sprite0 := 0;
+   }
    sprite1 := sprite0 + 1;
    game_PLAYER0_X := LEFT_EDGE;
    game_PLAYER1_X := LEFT_EDGE;
