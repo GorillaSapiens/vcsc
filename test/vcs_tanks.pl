@@ -6,6 +6,9 @@
 # expectexit: 0
 
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
@@ -25,7 +28,7 @@ my$vcs=File::Spec->catdir($repo,qw(libraries vcs));
 my$dir=File::Spec->catdir($repo,qw(examples 06_games tanks));
 my$source=File::Spec->catfile($dir,'tanks.c26');
 my$bin=File::Spec->catfile($tmp,'tanks.bin');my$mapfile=File::Spec->catfile($tmp,'tanks.map');
-my$s=read_file($source);
+my$s=assembly_legacy_view(read_file($source));
 
 for my $line (split /\n/,$s) {
    my $statements=()=($line =~ /;/g);

@@ -5,6 +5,9 @@
 # expectstdout: vcs_layers_all_five ok
 # expectexit: 0
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
@@ -16,7 +19,7 @@ my$edge_mode=$ARGV[2];
 !defined($edge_mode)||$edge_mode=~/^(?:[0-7]|geometry|above[0-7])$/ or die 'mode must be0..7, geometry or above0..7';
 my$above_sweep=defined($edge_mode)&&$edge_mode=~/^above([0-7])$/ ? 0+$1 : undef;
 require "$repo/test/stella_test_lib.pl";
-sub slurp {open my$f,'<:raw',$_[0] or die$!;local$/;return <$f>;}
+sub slurp {open my$f,'<:raw',$_[0] or die$!;local$/;return assembly_contract_source($_[0], scalar <$f>);}
 sub save {open my$f,'>:raw',$_[0] or die$!;print $f $_[1];}
 sub run {
    my$e=gensym;my$p=open3(my$i,my$o,$e,@_);close$i;local$/;

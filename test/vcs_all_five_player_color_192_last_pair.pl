@@ -8,6 +8,9 @@
 # Independent preparation contract: both missile masks must include pair95.
 # Check the CPU-produced packed byte, not another renderer or a decoded table.
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 my($repo,$tmp,$old_limit)=@ARGV;
@@ -23,7 +26,7 @@ for my$n(0,1){
 $c =~ s/void main\(void\)/void prepared(void) { asm nop; }\nvoid main(void)/ or die 'prepared function';
 $c =~ s/(      game_vblank\(\);)/$1\n      prepared();/ or die 'prepared stop';
 if($old_limit){
-   my$component=slurp("$repo/libraries/vcs/renderers/all_five_player_color_192/all_five_player_color_192.c26");
+   my$component=assembly_legacy_view(slurp("$repo/libraries/vcs/renderers/all_five_player_color_192/all_five_player_color_192.c26"));
    $component =~ s/(   \/\/ Missiles[^\n]*\n)   asm lda #96;/${1}   asm lda #95;/ or die 'old missile limit';
    save("$tmp/old_component.c26",$component);
    $c =~ s!"renderers/all_five_player_color_192/all_five_player_color_192.c26"!"$tmp/old_component.c26"! or die 'old component instance';

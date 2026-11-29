@@ -9,6 +9,9 @@
 # Dense/packed/later seams, score composition, and bounded geometry experiments.
 # Keep the established public renderer, heights, pointers and RAM unchanged.
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
@@ -139,7 +142,7 @@ sub bank_preparation {
    return$c;
 }
 
-my$component=slurp("$repo/libraries/vcs/renderers/all_five_player_color_192/all_five_player_color_192.c26");
+my$component=assembly_legacy_view(slurp("$repo/libraries/vcs/renderers/all_five_player_color_192/all_five_player_color_192.c26"));
 my$prime=join('',map{"   asm lda.a TEMPLATE_playfield + ".(4+$_).";\n   asm sta.z TEMPLATE_row_cache + ".(7+$_).";\n"}0..3);
 $prime.=join('',map{"   asm lda.z TEMPLATE_object_masks + ".(4+$_).";\n   asm sta.z TEMPLATE_row_cache + ".(11+$_).";\n"}0..2);
 $component =~ s/(   asm lda.z TEMPLATE_player0_y;)/$prime$1/ or die 'prime boundary';

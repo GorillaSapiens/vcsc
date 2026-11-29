@@ -10,6 +10,9 @@
 # Fine layouts are experimental schedules, not a public renderer API.
 # Default and split_* profiles retain the certified baked schedule.
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_legacy_view);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path remove_tree);
@@ -80,7 +83,7 @@ eval $png_helpers; die $@ if$@;
 my$driver=File::Spec->catfile($repo,qw(driver vcsc));
 my$vcs=File::Spec->catdir($repo,qw(libraries vcs));
 my$base=File::Spec->catfile($vcs,qw(renderers all_five_player_color_192 all_five_player_color_192.c26));
-my$probe=slurp_file($base);
+my$probe=assembly_legacy_view(slurp_file($base));
 # The probe changes only the visible schedule. The stock mask builder, geometry,
 # positioning, delayed-object latches and overscan restoration remain intact.
 $probe =~ s{//[^\n]*}{}g;

@@ -378,7 +378,11 @@ inline void startup_blank(uint8_t ticks) {
 bank1 void prepare_splash(void) {
    COLUBK := 0;COLUPF := CHESS_RED;CTRLPF := 0;
    PF0 := 0;PF1 := 0;PF2 := 0;
-   GRP0 := 0;GRP1 := 0;GRP0 := 0;
+   // Clear current and delayed player graphics: GRP writes latch the other player.
+   // The final GRP0 write transfers the cleared GRP1 into its delayed latch.
+   GRP0 := 0;
+   GRP1 := 0;
+   GRP0 := 0;
    VDELP0 := 1;VDELP1 := 1;
    NUSIZ0 := 3;NUSIZ1 := 3;
    REFP0 := 0;REFP1 := 0;
@@ -432,6 +436,7 @@ bank1 void draw_splash(void) {
        bne.same @bitmap_line
        sta WSYNC
        lda #0
+       ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
        sta.z GRP0
        sta.z GRP1
        sta.z GRP0
@@ -484,6 +489,7 @@ bank1 void draw_splash(void) {
         bne.same @loading_line
         sta WSYNC
         lda #0
+        ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
         sta.z GRP0
         sta.z GRP1
         sta.z GRP0
@@ -493,7 +499,10 @@ bank1 void draw_splash(void) {
 }
 
 bank0 void read_view(void) {
-    requested_view := 0;if (!(SWCHB & 8)) { requested_view := 1; }
+   requested_view := 0;
+   if (!(SWCHB & 8)) {
+      requested_view := 1;
+   }
 }
 
 bank0 void poll_view(void) {
@@ -526,7 +535,12 @@ bank1 void prepare_refresh(void) {
     // the entire refresh instead of spending its VBLANK time every frame.
     if (refreshing == 2) { return; }
     COLUBK := 0;PF0 := 0;PF1 := 0;PF2 := 0;
-    GRP0 := 0;GRP1 := 0;GRP0 := 0;ENABL := 0;
+    // Clear current and delayed player graphics: GRP writes latch the other player.
+    // The final GRP0 write transfers the cleared GRP1 into its delayed latch.
+    GRP0 := 0;
+    GRP1 := 0;
+    GRP0 := 0;
+    ENABL := 0;
     COLUP0 := 0x0e;COLUP1 := 0x0e;COLUPF := CHESS_BLUE;CTRLPF := 1;
     VDELP0 := 0;VDELP1 := 0;NUSIZ0 := 6;NUSIZ1 := 6;
     REFP0 := 0;REFP1 := 0;HMCLR := $A;

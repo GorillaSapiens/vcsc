@@ -893,6 +893,7 @@ bank7 void draw_board(void) {
         ir_done:
         .export ir_done
         lda #0
+        ; Clear current and delayed graphics; the final GRP0 write latches cleared P1.
         sta.z GRP0
         sta.z GRP1
         sta.z GRP0
