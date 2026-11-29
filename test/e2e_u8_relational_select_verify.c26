@@ -1,0 +1,184 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t actual;
+uint8_t expected;
+uint8_t calls;
+uint8_t output[8];
+int8_t signed_source;
+uint16_t wide_source;
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+uint8_t probe(void) {
+   calls++;
+   return source;
+}
+
+void main(void) {
+   // The oracle uses ordinary branches on a 16-bit value, not byte ternaries.
+   // Test every byte against all four relations, including immediate overflow.
+   for (uint16_t input := 0; input < 256; input++) {
+      source := input;
+      actual := source < 0 ? 70 : 198;
+      if (actual != 198) {
+         fail(1);
+      }
+      actual := source < 1 ? 70 : 198;
+      expected := 198;
+      if (input < 1) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(2);
+      }
+      actual := source < 64 ? 70 : 198;
+      expected := 198;
+      if (input < 64) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(3);
+      }
+      actual := source < 255 ? 70 : 198;
+      expected := 198;
+      if (input < 255) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(4);
+      }
+      actual := source >= 0 ? 70 : 198;
+      if (actual != 70) {
+         fail(5);
+      }
+      actual := source >= 1 ? 70 : 198;
+      expected := 198;
+      if (input >= 1) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(6);
+      }
+      actual := source >= 64 ? 70 : 198;
+      expected := 198;
+      if (input >= 64) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(7);
+      }
+      actual := source >= 255 ? 70 : 198;
+      expected := 198;
+      if (input >= 255) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(8);
+      }
+      actual := source > 0 ? 70 : 198;
+      expected := 198;
+      if (input > 0) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(9);
+      }
+      actual := source > 64 ? 70 : 198;
+      expected := 198;
+      if (input > 64) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(10);
+      }
+      actual := source > 254 ? 70 : 198;
+      expected := 198;
+      if (input > 254) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(11);
+      }
+      actual := source > 255 ? 70 : 198;
+      if (actual != 198) {
+         fail(12);
+      }
+      actual := source <= 0 ? 70 : 198;
+      expected := 198;
+      if (input <= 0) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(13);
+      }
+      actual := source <= 64 ? 70 : 198;
+      expected := 198;
+      if (input <= 64) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(14);
+      }
+      actual := source <= 254 ? 70 : 198;
+      expected := 198;
+      if (input <= 254) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(15);
+      }
+      actual := source <= 255 ? 70 : 198;
+      if (actual != 70) {
+         fail(16);
+      }
+      actual := (source >= 64 && source <= 127) ? 70 : 198;
+      expected := 198;
+      if (input >= 64 && input <= 127) {
+         expected := 70;
+      }
+      if (actual != expected) {
+         fail(17);
+      }
+   }
+   source := 63;
+   actual := source++ < 64 ? 70 : 198;
+   if (source != 64 || actual != 70) {
+      fail(18);
+   }
+   calls := 0;
+   actual := probe() < 64 ? 70 : 198;
+   if (calls != 1 || actual != 198) {
+      fail(19);
+   }
+   signed_source := -1;
+   actual := signed_source < 64 ? 70 : 198;
+   if (actual != 70) {
+      fail(20);
+   }
+   wide_source := 256;
+   actual := wide_source < 64 ? 70 : 198;
+   if (actual != 198) {
+      fail(21);
+   }
+   source := 63;
+   for (uint8_t i := 0; i < 8; i++) {
+      output[i] := source < 64 ? 70 : 198;
+   }
+   if (output[0] != 70 || output[7] != 70) {
+      fail(22);
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

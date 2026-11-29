@@ -304,23 +304,9 @@ bank0 void ui_terminal_state(void) {
    ui_glyph := ui_pixels[5];
 }
 inline void ui_no_moves(void) {
-   asm {
-      lda.z ui_repeat
-      sta.z ui_cursor
-      lda #255
-      sta.z ui_selected
-      lda.z ui_game
-      ora #64
-      sta.z ui_game
-      lda.z ui_check
-      and #63
-      sta.z ui_pixels + 5
-      lda #198
-      ldx.z ui_check
-      cpx #64
-      bcs.same @no_move_result
-      lda #70
-      @no_move_result:
-      sta.z ui_valid
-   }
+   ui_cursor := ui_repeat;
+   ui_selected := 255;
+   ui_game |= 64;
+   ui_pixels[5] := ui_check & 63;
+   ui_valid := ui_check < 64 ? 70 : 198;
 }

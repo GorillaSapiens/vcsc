@@ -1,0 +1,21 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda #$c6
+// expectasmordered: ldx source
+// expectasmordered: cpx #$40
+// expectasmordered: bcs @u8_select_end_
+// expectasmordered: lda #$46
+// expectasmordered: sta result
+// forbidasm: jmp @u8_select_
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t result;
+
+void select_result(void) {
+   result := source < 64 ? 70 : 198;
+}
+
+void main(void) {
+   select_result();
+}

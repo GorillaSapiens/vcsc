@@ -764,7 +764,7 @@ static bool classify_direct_u8_indexed_x_operand(Context *ctx, ASTNode *expr,
 }
 
 //! @brief Prove/emit short-circuit byte comparisons without disturbing A.
-//! Only direct unsigned storage and immediate equality tests are admitted. X
+//! Only direct unsigned storage and immediate comparisons are admitted. X
 //! must be free; calls, indexed accesses and observable address bindings retain
 //! ordinary condition lowering. The proof pass emits nothing.
 static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
@@ -773,6 +773,9 @@ static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
    long long value;
    char buffer[256];
    const char *address;
+   const char *branch;
+   bool strict_upper;
+   bool inclusive_upper;
 
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!ctx || ctx->register_x_active || !expr) return false;
@@ -781,8 +784,11 @@ static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
              ternary_condition_preserving_a(ctx, expr->children[1], false_label);
    }
    if (expr->count != 2 ||
-       (strcmp(expr->name, "==") && strcmp(expr->name, "!=")) ||
+       (strcmp(expr->name, "==") && strcmp(expr->name, "!=") &&
+        strcmp(expr->name, "<") && strcmp(expr->name, ">=") &&
+        strcmp(expr->name, ">") && strcmp(expr->name, "<=")) ||
        !expr_is_integer_constant_expr(expr->children[1], &value) ||
+       type_is_bcd_integer(expr_value_type(expr->children[1], ctx)) ||
        value < 0 || value > 255) return false;
    op = classify_direct_byte_operand(ctx, expr->children[0], false);
    if (!direct_byte_operand_is_plain_uint8(&op) || op.register_x ||
@@ -797,8 +803,20 @@ static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
    } else {
       emit(&es_code, "    ldx %s + %d\n", address, op.offset);
    }
+   strict_upper = !strcmp(expr->name, ">");
+   inclusive_upper = !strcmp(expr->name, "<=");
+   /* x > C is x >= C+1, and x <= C is x < C+1. Do not wrap
+      the comparison immediate at 255: those two tests are constant. */
+   if ((strict_upper || inclusive_upper) && value == 255) {
+      if (strict_upper) emit(&es_code, "    jmp %s\n", false_label);
+      return true;
+   }
+   if (strict_upper || inclusive_upper) ++value;
+   branch = !strcmp(expr->name, "==") ? "bne" :
+            !strcmp(expr->name, "!=") ? "beq" :
+            (!strcmp(expr->name, "<") || inclusive_upper) ? "bcs" : "bcc";
    emit(&es_code, "    cpx #$%02x\n", (unsigned)value);
-   emit(&es_code, "    %s %s\n", !strcmp(expr->name, "==") ? "bne" : "beq", false_label);
+   emit(&es_code, "    %s %s\n", branch, false_label);
    return true;
 }
 
