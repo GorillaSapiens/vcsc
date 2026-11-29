@@ -1,9 +1,10 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 240
+# timeout: 720
 # expectstdout: vcs_layers_all_five ok
 # expectexit: 0
+# Serial runtime is about 195 seconds; allow parallel-suite CPU contention.
 use strict;
 use FindBin;
 use lib $FindBin::Bin;

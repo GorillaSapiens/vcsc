@@ -1,9 +1,10 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 180
+# timeout: 600
 # expectstdout: vcs_chess_navigation ok
 # expectexit: 0
+# Serial runtime is about 147 seconds; allow parallel-suite CPU contention.
 use strict;use warnings;use Cwd qw(abs_path);use File::Path qw(make_path);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);make_path($out);$out=abs_path($out);
 sub run{system(@_)==0 or die"@_ failed\n"}
