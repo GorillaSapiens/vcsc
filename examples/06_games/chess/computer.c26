@@ -130,28 +130,18 @@ bank0 void ui_computer(void) {
 // A nonzero value holds entry. Transfer the result through shared scratch:
 // a void bank bridge need not preserve the callee's A register or flags.
 bank5 void ui_pause_tick(void) {
-   asm {
-      lda.z ui_pause
-      beq @done
-      lda.z ui_dirty
-      and.z ui_dirty_next
-      cmp #255
-      bne @hold
-      ; Let the normal computer worker queue the remaining castle/EP square.
-      lda.z ui_ep
-      cmp #64
-      bcc @count
-      cmp #255
-      beq @count
-      lda #0
-      beq @done
-      @count:
-      dec.z ui_pause
-      @hold:
-      lda #1
-      @done:
-      sta.z value
+   value := 0;
+   if (!ui_pause) {
+      return;
    }
+   if ((ui_dirty & ui_dirty_next) == 255) {
+      // Let the normal computer worker queue the remaining castle/EP square.
+      if (ui_ep >= 64 && ui_ep != 255) {
+         return;
+      }
+      ui_pause--;
+   }
+   value := 1;
 }
 // Human turn-entry probing owns a cartridge-RAM rules context, not the live
 // selection/cursor. Cache all sources before input; tail dispatch bounds stack.

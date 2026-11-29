@@ -81,6 +81,8 @@ typedef struct Context {
    const char *break_label;
    const char *continue_label;
    const char *return_label;
+   /* Root body of this function/inline expansion, not a nested lexical block. */
+   const ASTNode *statement_root;
    const char *inline_label_prefix;
    /* Narrow straight-line pointer-low fact used by page-aware pointer setup.
       This is code-generation state only: compile_statement_list establishes it

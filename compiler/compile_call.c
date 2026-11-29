@@ -314,6 +314,7 @@ static bool compile_expanded_symbol_call(Context *caller_ctx, ContextEntry *dst,
          error_unreachable("[%s:%d.%d] unexpected inline function body node '%s'",
                            body->file, body->line, body->column, body->name);
       }
+      inline_ctx.statement_root = body;
       compile_statement_list(body, &inline_ctx);
    }
    emit(&es_code, "%s:\n", inline_ctx.return_label);
@@ -764,5 +765,4 @@ bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
    return compile_direct_symbol_call(ctx, dst, callee, args, fn, declarator,
                                      ret_type, ret_size);
 }
-
 

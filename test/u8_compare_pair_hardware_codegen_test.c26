@@ -1,0 +1,15 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0280
+// expectasmordered: cmp #$40
+// expectasmordered: lda  $0280
+// expectasmordered: cmp #$ff
+include "machine_6502.c26"
+
+uint8_t port@[0x0280/none];
+uint8_t result;
+
+void main(void) {
+   if (port >= 64 && port != 255) {
+      result := 1;
+   }
+}

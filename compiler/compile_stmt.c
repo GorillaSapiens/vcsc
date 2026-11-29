@@ -4676,6 +4676,162 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    return node->count - start;
 }
 
+//! @brief Prove an expression cannot observe a delayed ordinary-byte store.
+static bool zero_exit_expr_safe(ASTNode *expr, Context *ctx, const LValueRef *dst,
+                                const char *dst_symbol) {
+   LValueRef src;
+   char symbol[256];
+   long long value;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr) return false;
+   if (expr_is_integer_constant_expr(expr, &value))
+      return value >= 0 && value <= 255 && !type_is_bcd_integer(expr_value_type(expr, ctx));
+   if (expr_bare_identifier_name(expr)) {
+      return stmt_direct_u8_scalar_symbol(ctx, expr, &src, symbol, sizeof(symbol)) &&
+             (strcmp(symbol, dst_symbol) || src.offset != dst->offset);
+   }
+   if (expr->count == 1 && !strcmp(expr->name, "!"))
+      return zero_exit_expr_safe(expr->children[0], ctx, dst, dst_symbol);
+   if (expr->count == 2 &&
+       (!strcmp(expr->name, "&&") || !strcmp(expr->name, "||") ||
+        !strcmp(expr->name, "&") || !strcmp(expr->name, "|") ||
+        !strcmp(expr->name, "^") || !strcmp(expr->name, "==") ||
+        !strcmp(expr->name, "!=") || !strcmp(expr->name, "<") ||
+        !strcmp(expr->name, ">=") || !strcmp(expr->name, ">") ||
+        !strcmp(expr->name, "<=")))
+      return zero_exit_expr_safe(expr->children[0], ctx, dst, dst_symbol) &&
+             zero_exit_expr_safe(expr->children[1], ctx, dst, dst_symbol);
+   return false;
+}
+
+//! @brief Prove/emit a call-free guard tree with void returns and byte updates.
+//! No declaration, label, pointer, assembly, or reference may observe the output
+//! before the common exit. A proof pass (join == NULL) precedes all emission.
+static bool zero_exit_tree(ASTNode *node, Context *ctx, const LValueRef *dst,
+                           const char *dst_symbol, const char *join, int *returns) {
+   if (!node || is_empty(node)) return true;
+   if (!strcmp(node->name, "statement_list")) {
+      for (int i = 0; i < node->count; ++i) {
+         if (!zero_exit_tree(node->children[i], ctx, dst, dst_symbol, join, returns))
+            return false;
+      }
+      return true;
+   }
+   if (!strcmp(node->name, "return_stmt")) {
+      if (node->count && !is_empty(node->children[0])) return false;
+      ++*returns;
+      if (join) emit(&es_code, "    lda #$00\n    beq %s\n", join);
+      return true;
+   }
+   if (!strcmp(node->name, "if_stmt")) {
+      const char *end;
+      bool known_truth;
+      if (node->count < 2 || (node->count > 2 && !is_empty(node->children[2])) ||
+          optimizer_bound_condition_truth(node->children[0], ctx, &known_truth) ||
+          !zero_exit_expr_safe(node->children[0], ctx, dst, dst_symbol)) return false;
+      if (!join) return zero_exit_tree(node->children[1], ctx, dst, dst_symbol, NULL, returns);
+      end = next_label("zero_exit_guard");
+      if (!end) return false;
+      if (!compile_condition_branch_false(node->children[0], ctx, end) ||
+          !zero_exit_tree(node->children[1], ctx, dst, dst_symbol, join, returns)) {
+         free((void *)end);
+         return false;
+      }
+      emit(&es_code, "%s:\n", end);
+      free((void *)end);
+      return true;
+   }
+   {
+      ASTNode *update = (ASTNode *)unwrap_expr_node(node);
+      LValueRef counter;
+      char symbol[256];
+      char buffer[256];
+      const char *formatted;
+      bool increment, prefix;
+      if (!classify_incdec_lvalue_expr(update, &increment, &prefix) ||
+          !stmt_direct_u8_scalar_symbol(ctx, update, &counter, symbol, sizeof(symbol)) ||
+          counter.object_is_const ||
+          (!strcmp(symbol, dst_symbol) && counter.offset == dst->offset)) return false;
+      (void)prefix;
+      if (!join) return true;
+      require_lvalue_readable(&counter);
+      require_lvalue_writable(&counter);
+      emit_lvalue_semantic_use(ctx, &counter, "read");
+      emit_lvalue_semantic_use(ctx, &counter, "write");
+      formatted = assembler_address_expr(symbol, buffer, sizeof(buffer));
+      if (counter.offset)
+         emit(&es_code, "    %s %s + %d\n", increment ? "inc" : "dec", formatted, counter.offset);
+      else emit(&es_code, "    %s %s\n", increment ? "inc" : "dec", formatted);
+      return true;
+   }
+}
+
+//! @brief Sink a boolean output store to a shared zero-return/function exit.
+//! Restrict this to a root void-function suffix with two early returns, whose
+//! first guard is `if (!byte) return`. That edge already has zero in A; sharing
+//! its store and one other zero exit is smaller than materializing the default.
+//! More general trees keep normal lowering rather than risking code growth.
+static int compile_shared_zero_output_exit(ASTNode *list, int start, Context *ctx) {
+   ASTNode *first, *last, *guard, *condition, *ret;
+   LValueRef dst, last_dst, gate;
+   char dst_symbol[256], gate_symbol[256], buffer[256];
+   const char *join;
+   const char *formatted;
+   long long zero, one;
+   int returns = 0;
+   if (!ctx || ctx->statement_root != list || ctx->register_x_active ||
+       set_get(ctx->vars, "$$") || start + 3 >= list->count) return 0;
+   first = list->children[start];
+   last = list->children[list->count - 1];
+   guard = list->children[start + 1];
+   if (!first || strcmp(first->name, "assign_expr") || first->count != 3 ||
+       !first->children[0]->strval || strcmp(first->children[0]->strval, ":=") ||
+       !expr_is_integer_constant_expr(first->children[2], &zero) || zero != 0 ||
+       type_is_bcd_integer(expr_value_type(first->children[2], ctx)) ||
+       !stmt_direct_u8_scalar_symbol(ctx, first->children[1], &dst, dst_symbol, sizeof(dst_symbol)) ||
+       dst.object_is_const || !last || strcmp(last->name, "assign_expr") || last->count != 3 ||
+       !last->children[0]->strval || strcmp(last->children[0]->strval, ":=") ||
+       !expr_is_integer_constant_expr(last->children[2], &one) || one != 1 ||
+       type_is_bcd_integer(expr_value_type(last->children[2], ctx)) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, last->children[1], &dst, &last_dst) ||
+       !guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+       (guard->count > 2 && !is_empty(guard->children[2]))) return 0;
+   condition = (ASTNode *)unwrap_expr_node(guard->children[0]);
+   ret = single_branch_statement(guard->children[1]);
+   if (!condition || strcmp(condition->name, "!") || condition->count != 1 ||
+       !expr_bare_identifier_name((ASTNode *)unwrap_expr_node(condition->children[0])) ||
+       !stmt_direct_u8_scalar_symbol(ctx, condition->children[0], &gate, gate_symbol, sizeof(gate_symbol)) ||
+       gate.object_is_const ||
+       (!strcmp(gate_symbol, dst_symbol) && gate.offset == dst.offset) ||
+       !ret || strcmp(ret->name, "return_stmt") ||
+       (ret->count && !is_empty(ret->children[0]))) return 0;
+   for (int i = start + 1; i < list->count - 1; ++i) {
+      if (!zero_exit_tree(list->children[i], ctx, &dst, dst_symbol, NULL, &returns)) return 0;
+   }
+   if (returns != 2) return 0;
+   require_lvalue_writable(&dst);
+   join = next_label("zero_output_exit");
+   if (!join) return 0;
+   if (!emit_load_direct_byte_lvalue_to_a(ctx, &gate)) {
+      free((void *)join);
+      return 0;
+   }
+   emit_lvalue_semantic_use(ctx, &gate, "read");
+   emit(&es_code, "    beq %s\n", join);
+   for (int i = start + 2; i < list->count - 1; ++i) {
+      emit_statement_source_marker(list->children[i]);
+      if (!zero_exit_tree(list->children[i], ctx, &dst, dst_symbol, join, &returns))
+         error_unreachable("prevalidated zero-output exit changed shape");
+   }
+   emit_statement_source_marker(last);
+   emit(&es_code, "    lda #$01\n%s:\n", join);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   formatted = assembler_address_expr(dst_symbol, buffer, sizeof(buffer));
+   emit_store_a_to_expr_address(formatted, dst.offset);
+   free((void *)join);
+   return list->count - start;
+}
+
 //! @brief Lower a suffix of one statement list.
 static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_index) {
    if (!node || is_empty(node)) {
@@ -4692,6 +4848,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      direct_u8_chain_count = compile_shared_zero_output_exit(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
 
       direct_u8_chain_count = compile_direct_u8_conditional_update(node, i, ctx);
       if (direct_u8_chain_count > 0) {

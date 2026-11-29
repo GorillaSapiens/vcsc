@@ -40,5 +40,7 @@ $map=~/CODE\.bank4\.__vcsc_function\$poll_level\s+load=\$[0-9A-Fa-f]+\s+size=\$0
  or die'C26 level controls must retain the verified 195-byte size';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_state\s+load=\$[0-9A-Fa-f]+\s+size=\$0015\b/
  or die'C26 terminal state must match the original 21-byte assembly';
+$map=~/CODE\.bank5\.__vcsc_function\$ui_pause_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$0021\b/
+ or die'C26 pause tick must match the original 33-byte assembly';
 $normal eq rom("$tmp/bw/vcs_chess.3e.bin")or die'viewpoint must not be baked into separate ROMs';
 print"vcs_chess_ui ok\n";

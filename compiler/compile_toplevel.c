@@ -352,6 +352,7 @@ void compile_function_decl(ASTNode *node) {
 
    if (!is_empty(body)) {
       if (!strcmp(body->name, "statement_list")) {
+         ctx.statement_root = body;
          compile_statement_list(body, &ctx);
       }
       else {

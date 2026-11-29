@@ -1,0 +1,240 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1dff $rw $priority:2 };
+
+uint8_t remaining;
+uint8_t dirty;
+uint8_t dirty_next;
+uint8_t special;
+uint8_t hold;
+uint8_t expected_hold;
+uint8_t expected_remaining;
+uint8_t sentinel;
+uint8_t source;
+uint8_t hit;
+uint8_t calls;
+int8_t signed_source;
+uint16_t wide_source;
+uint8_t alias_hold@[0x1fff/0x1fff];
+uint8_t alias_gate@[0x1fff/0x1fff];
+const uint8_t counts[4] := {0,1,2,255};
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void tick(void) {
+   hold := 0;
+   if (!remaining) {
+      return;
+   }
+   if ((dirty & dirty_next) == 255) {
+      if (special >= 64 && special != 255) {
+         return;
+      }
+      remaining--;
+   }
+   hold := 1;
+}
+
+inline void inline_tick(void) {
+   hold := 0;
+   if (!remaining) {
+      return;
+   }
+   if (special) {
+      return;
+   }
+   remaining--;
+   hold := 1;
+}
+
+void nested(void) {
+   if (dirty) {
+      hold := 0;
+      if (!remaining) {
+         return;
+      }
+      if (special) {
+         return;
+      }
+      hold := 1;
+   }
+   sentinel++;
+}
+
+void observed(void) {
+   hold := 0;
+   if (!remaining) {
+      return;
+   }
+   if (!hold) {
+      return;
+   }
+   hold := 1;
+}
+
+uint8_t probe(void) {
+   calls++;
+   return source;
+}
+
+void called(void) {
+   hold := 0;
+   if (!remaining) {
+      return;
+   }
+   if (probe()) {
+      sentinel := hold;
+      return;
+   }
+   hold := 1;
+}
+
+void aliased(void) {
+   alias_hold := 0;
+   if (!alias_gate) {
+      return;
+   }
+   if (special) {
+      return;
+   }
+   alias_hold := 1;
+}
+
+void main(void) {
+   for (uint16_t input := 0; input < 256; input++) {
+      for (uint8_t count := 0; count < 4; count++) {
+         for (uint8_t redraw := 0; redraw < 3; redraw++) {
+            special := input;
+            remaining := counts[count];
+            dirty := 255;
+            dirty_next := 255;
+            if (redraw == 1) {
+               dirty := 254;
+            }
+            if (redraw == 2) {
+               dirty_next := 0;
+            }
+            // Independent oracle: 16-bit comparisons and explicit state cases.
+            expected_remaining := counts[count];
+            expected_hold := 0;
+            if (expected_remaining) {
+               if (redraw) {
+                  expected_hold := 1;
+               }
+               else {
+                  if (input < 64 || input == 255) {
+                     expected_remaining--;
+                     expected_hold := 1;
+                  }
+               }
+            }
+            hold := 99;
+            tick();
+            if (hold != expected_hold || remaining != expected_remaining) {
+               fail(1);
+            }
+         }
+      }
+   }
+   remaining := 0;
+   special := 0;
+   sentinel := 10;
+   inline_tick();
+   sentinel++;
+   if (hold != 0 || sentinel != 11 || remaining != 0) {
+      fail(2);
+   }
+   remaining := 1;
+   inline_tick();
+   sentinel++;
+   if (hold != 1 || remaining != 0 || sentinel != 12) {
+      fail(3);
+   }
+   remaining := 1;
+   special := 1;
+   inline_tick();
+   if (hold != 0 || remaining != 1) {
+      fail(4);
+   }
+   dirty := 1;
+   special := 0;
+   remaining := 1;
+   sentinel := 0;
+   nested();
+   if (hold != 1 || sentinel != 1) {
+      fail(5);
+   }
+   remaining := 1;
+   observed();
+   if (hold != 0) {
+      fail(6);
+   }
+   source := 64;
+   hit := 0;
+   if (source++ >= 64 && source++ != 255) {
+      hit := 1;
+   }
+   if (source != 66 || hit != 1) {
+      fail(7);
+   }
+   source := 63;
+   hit := 0;
+   if (source++ >= 64 && source++ != 255) {
+      hit := 1;
+   }
+   if (source != 64 || hit != 0) {
+      fail(8);
+   }
+   source := 64;
+   calls := 0;
+   hit := 0;
+   if (probe() >= 64 && probe() != 255) {
+      hit := 1;
+   }
+   if (calls != 2 || hit != 1) {
+      fail(9);
+   }
+   source := 63;
+   calls := 0;
+   if (probe() >= 64 && probe() != 255) {
+      fail(10);
+   }
+   if (calls != 1) {
+      fail(11);
+   }
+   signed_source := -1;
+   if (signed_source >= 0 && signed_source != 127) {
+      fail(12);
+   }
+   wide_source := 256;
+   if (wide_source < 256 && wide_source != 0) {
+      fail(13);
+   }
+   remaining := 1;
+   source := 1;
+   hold := 99;
+   sentinel := 99;
+   called();
+   if (hold != 0 || sentinel != 0) {
+      fail(14);
+   }
+   alias_hold := 1;
+   special := 0;
+   aliased();
+   if (alias_hold != 0) {
+      fail(15);
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

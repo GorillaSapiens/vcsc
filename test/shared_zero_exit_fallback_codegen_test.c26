@@ -1,0 +1,120 @@
+// vcsc-cc1 -I .
+// forbidasm: @zero_output_exit_
+include "machine_6502.c26"
+
+uint8_t hold;
+uint8_t gate;
+uint8_t other;
+uint8_t counter;
+uint8_t port@[0x0280/0x0280];
+uint8_t alias_hold@[0x0281/0x0281];
+uint8_t alias_gate@[0x0281/0x0281];
+const uint8_t constant_gate := 0;
+
+uint8_t probe(void) {
+   other := hold;
+   return gate;
+}
+
+void observed(void) {
+   hold := 0;
+   if (!gate) {
+      return;
+   }
+   if (hold == 0) {
+      return;
+   }
+   hold := 1;
+}
+
+void called(void) {
+   hold := 0;
+   if (!gate) {
+      return;
+   }
+   if (probe()) {
+      return;
+   }
+   hold := 1;
+}
+
+void aliased(void) {
+   alias_hold := 0;
+   if (!alias_gate) {
+      return;
+   }
+   if (gate) {
+      return;
+   }
+   alias_hold := 1;
+}
+
+void hardware(void) {
+   port := 0;
+   if (!gate) {
+      return;
+   }
+   if (other) {
+      return;
+   }
+   port := 1;
+}
+
+void increment_output(void) {
+   hold := 0;
+   if (!gate) {
+      return;
+   }
+   if (other) {
+      return;
+   }
+   hold++;
+   hold := 1;
+}
+
+void nested(void) {
+   if (gate) {
+      hold := 0;
+      if (!other) {
+         return;
+      }
+      if (counter) {
+         return;
+      }
+      hold := 1;
+   }
+   counter++;
+}
+
+void constant_first_guard(void) {
+   hold := 0;
+   if (!constant_gate) {
+      return;
+   }
+   if (other) {
+      return;
+   }
+   hold := 1;
+}
+
+void folded_second_guard(void) {
+   hold := 0;
+   if (!gate) {
+      return;
+   }
+   if (0) {
+      return;
+   }
+   hold := 1;
+}
+
+void main(void) {
+   observed();
+   called();
+   aliased();
+   hardware();
+   increment_output();
+   nested();
+   constant_first_guard();
+   folded_second_guard();
+}

@@ -1,0 +1,18 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda source
+// expectasmordered: cmp #$40
+// expectasmordered: bcc @if_false_
+// expectasmordered: cmp #$ff
+// expectasmordered: beq @if_false_
+// expectasmordered: lda #$01
+// forbidcountasm: lda source|1
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t result;
+
+void main(void) {
+   if (source >= 64 && source != 255) {
+      result := 1;
+   }
+}

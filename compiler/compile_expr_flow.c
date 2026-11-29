@@ -2360,6 +2360,43 @@ static bool direct_byte_operand_same_storage(const DirectByteOperand *a,
    return false;
 }
 
+//! @brief Reuse A for consecutive immediate comparisons of the same plain byte.
+//! CMP and the intervening branch preserve A. Exclude observable address/ref
+//! bindings and valued updates: their second evaluation cannot be elided.
+static bool compile_direct_u8_compare_pair_branch_false(ASTNode *expr, Context *ctx,
+                                                        const char *false_label) {
+   DirectByteOperand operands[2];
+   long long values[2];
+   const char *branches[2];
+
+   if (!expr || strcmp(expr->name, "&&") || expr->count != 2) return false;
+   for (int i = 0; i < 2; ++i) {
+      ASTNode *test = (ASTNode *)unwrap_expr_node(expr->children[i]);
+      if (!test || test->count != 2 ||
+          (strcmp(test->name, "==") && strcmp(test->name, "!=") &&
+           strcmp(test->name, "<") && strcmp(test->name, ">=")) ||
+          !expr_is_integer_constant_expr(test->children[1], &values[i]) ||
+          values[i] < 0 || values[i] > 255 ||
+          type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
+      operands[i] = classify_direct_byte_operand(ctx, test->children[0], false);
+      if (!direct_byte_operand_is_plain_uint8(&operands[i]) ||
+          operands[i].lv.is_absolute_ref || operands[i].lv.is_ref ||
+          (!operands[i].direct_memory && !operands[i].local_scratch &&
+           !operands[i].register_x)) return false;
+      branches[i] = !strcmp(test->name, "==") ? "bne" :
+                    !strcmp(test->name, "!=") ? "beq" :
+                    !strcmp(test->name, "<") ? "bcs" : "bcc";
+   }
+   if (!direct_byte_operand_same_storage(&operands[0], &operands[1])) return false;
+   if (!emit_load_direct_byte_operand(ctx, &operands[0])) return false;
+   for (int i = 0; i < 2; ++i) {
+      if (i) emit_lvalue_semantic_use(ctx, &operands[i].lv, "read");
+      emit(&es_code, "    cmp #$%02x\n    %s %s\n",
+            (unsigned)values[i], branches[i], false_label);
+   }
+   return true;
+}
+
 //! @brief Lower `value < low || value > high` as one unsigned range test.
 //!
 //! Subtracting the lower bound modulo 256 maps the inclusive legal interval
@@ -2680,6 +2717,7 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    }
 
    if (expr->count == 2 && !strcmp(expr->name, "&&")) {
+      if (compile_direct_u8_compare_pair_branch_false(expr, ctx, false_label)) return true;
       if (!compile_condition_branch_false(expr->children[0], ctx, false_label)) {
          return false;
       }

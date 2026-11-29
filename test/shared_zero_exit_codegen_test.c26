@@ -1,0 +1,43 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda remaining
+// expectasmordered: beq @zero_output_exit_
+// expectasmordered: lda dirty
+// expectasmordered: and dirty_next
+// expectasmordered: lda special
+// expectasmordered: cmp #$40
+// expectasmordered: bcc @zero_exit_guard_
+// expectasmordered: cmp #$ff
+// expectasmordered: beq @zero_exit_guard_
+// expectasmordered: lda #$00
+// expectasmordered: beq @zero_output_exit_
+// expectasmordered: dec remaining
+// expectasmordered: lda #$01
+// expectasmordered: sta  hold
+// forbidcountasm: lda special|1
+// forbidcountasm: sta  hold|1
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t remaining;
+uint8_t dirty;
+uint8_t dirty_next;
+uint8_t special;
+uint8_t hold;
+
+void tick(void) {
+   hold := 0;
+   if (!remaining) {
+      return;
+   }
+   if ((dirty & dirty_next) == 255) {
+      if (special >= 64 && special != 255) {
+         return;
+      }
+      remaining--;
+   }
+   hold := 1;
+}
+
+void main(void) {
+   tick();
+}
