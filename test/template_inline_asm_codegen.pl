@@ -107,4 +107,17 @@ sub compile_and_check {
 
 compile_and_check('optimized', '-fpeephole');
 compile_and_check('disabled', '-fno-peephole');
+open $cfh, '<', $component or die "read $component: $!";
+my $block_source = do { local $/; <$cfh> };
+close $cfh;
+$block_source =~ s/((?:^   asm [^\n]*\n)+)/
+   my $body = $1;
+   $body =~ s\/^   asm \/\/gm;
+   "   asm {\n" . $body . "   }\n";
+/gme;
+open $cfh, '>', $component or die "write $component: $!";
+print $cfh $block_source;
+close $cfh;
+compile_and_check('block-optimized', '-fpeephole');
+compile_and_check('block-disabled', '-fno-peephole');
 print "template inline asm codegen tests passed\n";

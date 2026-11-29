@@ -303,6 +303,7 @@ static ASTNode *make_array_extent_leaf(ASTNode *extent) {
 %token <str> MEMNAME
 %token <str> STRING
 %token <str> ASM
+%token ASM_BLOCK_BEGIN ASM_BLOCK_END
 %token <str> TYPENAME
 %token <str> ENUMNAME
 %token <str> XFORMNAME
@@ -790,6 +791,7 @@ statement_list:
 
 statement:
     block                                    { COVER; $$ = $1; }
+  | ASM_BLOCK_BEGIN statement_list ASM_BLOCK_END { COVER; $$ = $2; }
   | expr_stmt                                { COVER; $$ = $1; }
   | defdecl_stmt                             { COVER; $$ = $1; }
   | return_stmt                              { COVER; $$ = $1; }

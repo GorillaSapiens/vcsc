@@ -1576,6 +1576,40 @@ asm sta COLUBK
 asm @again:
 ```
 
+Use `asm { ... }` for multiple assembler lines without repeating `asm`:
+
+```vcsc
+asm {
+    lda #$01; assembler comment, not a statement separator
+    tax
+    lda #{2 * {3 + 4}}
+}
+```
+
+Newlines separate assembly statements inside the block. Semicolons introduce
+comments through the end of the line, so a closing `}` in a comment does not
+close the block. Quoted strings and character constants likewise do not affect
+brace matching; nested `{expression}` grouping remains available. The opening
+brace may follow `asm` on the next line. Empty blocks and `asm { tax }` are
+also accepted; no trailing semicolon is required. Assembly braces do not replace
+the language's required control-flow braces. Put an assembly block inside the
+ordinary braced body of an `if`, `else`, or loop:
+
+```vcsc
+if (condition) {
+    asm {
+        lda #0
+    }
+}
+```
+
+`if (condition) asm { lda #0 }` is not valid syntax.
+
+The original single-line form remains available, including `asm lda #1; asm tax;`.
+Its semicolon terminates the compiler-side assembly statement rather than
+starting an assembler comment. Both forms use the same per-line analysis and
+rewrites below; blocks do not create a new assembler-local label namespace.
+
 The compiler leaves general assembler text under programmer control, with three
 source-aware rewrites:
 

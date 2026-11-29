@@ -118,6 +118,9 @@ void useless() {
    a >>= 1;
 
    asm nop
+   asm {
+      nop
+   }
 
 blk_cov: {
       asm nop;

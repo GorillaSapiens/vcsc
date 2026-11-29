@@ -27,6 +27,11 @@ static void yyunput(int c, char *buf_ptr);
 static int alias_read_char(void);
 static void alias_append_char(char **buf, size_t *len, size_t *cap, int c);
 
+/* Assembly expression braces nest inside the compiler-owned outer block. */
+static size_t asm_block_depth;
+static int asm_block_line, asm_block_column;
+static const char *asm_block_filename;
+
 static char *canonicalize_filename(const char *filename)
 {
 #ifdef _WIN32
@@ -2481,6 +2486,7 @@ IDENT     [a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*
 CBLOCK    \/\*([^*]|\*+[^*/])*\*+\/ 
 
 %x ALIAS_NAME ALIAS_AFTER_NAME ALIAS_PARAMS ALIAS_PARAM_TAIL ALIAS_AFTER_PARAMS ALIAS_RHS PP_SKIP
+%x ASM_BLOCK
 
 %%
 
@@ -2754,9 +2760,87 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
    yycolumn = col;
 }
 
-"asm "[^;\n]* {
-   yylval.str = template_rewrite_inline_asm_text(yytext + 4);
-   lexer_register_token_location(yylval.str, yylval.str, yytext + 4);
+"asm"[ \t\r\n]*"{" {
+   asm_block_depth = 1;
+   asm_block_filename = current_filename;
+   asm_block_line = yylloc.first_line;
+   asm_block_column = yylloc.first_column;
+   /* YY_USER_ACTION handles columns, but multiline tokens need line tracking. */
+   for (int i = 0; i < yyleng; i++) {
+      if (yytext[i] == '\n') {
+         yylineno++;
+         yycolumn = 1 + lexer_column_width(yytext + i + 1, yyleng - i - 1);
+      }
+   }
+   yylloc.last_line = yylineno;
+   yylloc.last_column = yycolumn;
+   BEGIN(ASM_BLOCK);
+   /* Keep assembly delimiters distinct from required control-flow blocks. */
+   return ASM_BLOCK_BEGIN;
+}
+
+<ASM_BLOCK>[^\n]+ {
+   size_t end = (size_t)yyleng;
+   for (size_t i = 0; i < (size_t)yyleng; i++) {
+      unsigned char c = (unsigned char)yytext[i];
+      if (c == ';') { end = i; break; }
+      if (c == '"') {
+         while (++i < (size_t)yyleng) {
+            if (yytext[i] == '\\' && i + 1 < (size_t)yyleng) i++;
+            else if (yytext[i] == '"') break;
+         }
+      }
+      else if (c == '\'') {
+         /* The assembler also accepts character constants without a closing quote. */
+         if (i + 1 < (size_t)yyleng) {
+            i++;
+            if (yytext[i] == '\\' && i + 1 < (size_t)yyleng) i++;
+            if (i + 1 < (size_t)yyleng && yytext[i + 1] == '\'') i++;
+         }
+      }
+      else if (c == '{') asm_block_depth++;
+      else if (c == '}' && asm_block_depth == 1) {
+         if (i == 0) {
+            yyless(1);
+            yycolumn = yylloc.first_column + 1;
+            yylloc.last_column = yycolumn;
+            asm_block_depth = 0;
+            BEGIN(INITIAL);
+            return ASM_BLOCK_END;
+         }
+         end = i;
+         /* Return a preceding instruction before the closing assembly token. */
+         yyless((int)i);
+         yycolumn = yylloc.first_column + lexer_column_width(yytext, yyleng);
+         yylloc.last_column = yycolumn;
+         break;
+      }
+      else if (c == '}') asm_block_depth--;
+   }
+   char *text = malloc(end + 1);
+   if (!text) { fprintf(stderr, "out of memory\n"); exit(1); }
+   memcpy(text, yytext, end);
+   text[end] = 0;
+   if (!alias_buffer_is_blank(text)) {
+      yylval.str = template_rewrite_inline_asm_text(text);
+      lexer_register_token_location(yylval.str, yylval.str, text);
+      free(text);
+      return ASM;
+   }
+   free(text);
+}
+
+<ASM_BLOCK>\n { yylineno++; yycolumn = 1; }
+
+<ASM_BLOCK><<EOF>> {
+   lexer_set_error_location(asm_block_filename, asm_block_line, asm_block_column, "asm {");
+   error_user("unterminated asm block");
+}
+
+"asm"[ \t]+([^ \t\r\n{;][^;\r\n]*)? {
+   const char *text = yytext + 4;
+   yylval.str = template_rewrite_inline_asm_text(text);
+   lexer_register_token_location(yylval.str, yylval.str, text);
    return ASM;
 }
 

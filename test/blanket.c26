@@ -112,6 +112,9 @@ void foo(void) {
 
 void foob(void) {
    asm nop
+   asm {
+      nop
+   }
 
 blk_cov: {
       asm nop;
