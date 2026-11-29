@@ -19,10 +19,8 @@ if(defined$ENV{TEST_LEVEL}){
  $s=~s/ui_level := 1;/ui_level := $previous;/ or die'initial fixture level';
  my$levels=load("$example/levels.c26");
  # Hold Select after startup; the corner persists without a frozen timer.
-   my$reads=($levels=~s/asm lda SWCHB;/asm lda SWCHB;asm and #253;/g);
-   $reads+=($levels=~s/^([ \t]*)lda SWCHB[ \t]*$/${1}lda SWCHB\n${1}and #253/gm);
-   $reads or die'level Select read';
-  $levels=~s/(?<!lda )\bSWCHB\b/(SWCHB \& 253)/g;
+  my$reads=($levels=~s/\bSWCHB\b/(SWCHB \& 253)/g);
+  $reads==2 or die'level Select reads';
  $s=~s/include "levels.c26"/$levels/ or die'level controls';
 }
 if($ENV{TEST_UI}||$ENV{TEST_SPECIAL}||$ENV{TEST_PROMOTION}||$ENV{TEST_RESET}||$ENV{TEST_FLIP}){
@@ -103,10 +101,10 @@ if($ENV{TEST_RESET}){
   $s=~s/(bank3 void ui_tick\(void\) \{)/$1 if (ui_reset_fixture < 250) { ui_reset_fixture++; }/ or die'reset fixture counter';
    my$base=$ENV{FLIPPED}?247:255;
    # These fixtures vary RESET only: SELECT remains released throughout. Keep
-   # its register-only sample constant instead of adding an unnecessary bank
+   # its C26 sample constant instead of adding an unnecessary bank
    # call to the nearly full level-input bank. RESET reads still use the helper.
    my$levels=load("$example/levels.c26");
-    $levels=~s/\blda SWCHB\b/lda #$base/ or die'reset Select read';
+    $levels=~s/if \(SWCHB & 2\)/if ($base \& 2)/ or die'reset Select read';
    # poll_reset runs first each frame and caches this fixture's RESET level in
    # bit 0. Reuse that sampled level here instead of another cross-bank call.
    $levels=~s/if \(!\(SWCHB & 1\)\)/if (ui_reset \& 1)/ or die'reset held level';
