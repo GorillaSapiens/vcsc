@@ -12,50 +12,127 @@ bank0 const uint8_t ui_level_corner_art[63] := {
     0x20,0x20,0x38,0,0x3c,0x20,0x3c,0x24,0x3c,
 };
 bank0 void ui_level_corner(void) {
-    asm lda.z ui_level;asm asl a;asm asl a;asm asl a;asm clc;asm adc.z ui_level;asm tay;
-    asm ldx #0;asm @corner_row:;asm lda ui_level_corner_art,y;asm sta ui_pixels,x;
-    asm iny;asm inx;asm cpx #9;asm bcc @corner_row;
+    asm {
+        lda.z ui_level
+        asl a
+        asl a
+        asl a
+        clc
+        adc.z ui_level
+        tay
+        ldx #0
+        @corner_row:
+        lda ui_level_corner_art,y
+        sta ui_pixels,x
+        iny
+        inx
+        cpx #9
+        bcc @corner_row
+    }
 }
 bank2 void ui_label_color(void) {
-    asm lda #212;asm ldx.z rank;asm cpx #16;asm bne @label_ink;
-    asm ldx.z slot;asm cpx #8;asm bne @label_ink;asm lda #136;
-    asm @label_ink:;asm sta.z kind;
+    asm {
+        lda #212
+        ldx.z rank
+        cpx #16
+        bne @label_ink
+        ldx.z slot
+        cpx #8
+        bne @label_ink
+        lda #136
+        @label_ink:
+        sta.z kind
+    }
 }
 // Build and store the corner on separate frames, without hiding the board.
 bank0 void ui_level_patch(void) {
-    asm lda #16;asm sta.z rank;asm lda #8;asm sta.z slot;
-    asm lda.z ui_notice;asm and #16;asm bne @level_patch_store;
+    asm {
+        lda #16
+        sta.z rank
+        lda #8
+        sta.z slot
+        lda.z ui_notice
+        and #16
+        bne @level_patch_store
+    }
     ui_flip_build();
-    asm lda #144;asm sta.z ui_notice;asm jmp @level_patch_done;
-    asm @level_patch_store:;ui_color_prepare();ui_store();
-    asm lda #0;asm sta.z ui_notice;
-    asm @level_patch_done:;asm lda #18;asm sta.z rank;
+    asm {
+        lda #144
+        sta.z ui_notice
+        jmp @level_patch_done
+        @level_patch_store:
+    }ui_color_prepare();ui_store();
+    asm {
+        lda #0
+        sta.z ui_notice
+        @level_patch_done:
+        lda #18
+        sta.z rank
+    }
 }
 
 bank4 void poll_level(void) {
-    asm lda SWCHB;asm and #2;asm beq @level_pressed;
-    asm lda.z ui_reset;asm and #247;asm sta.z ui_reset;asm jmp @level_reset;
-    asm @level_pressed:;asm lda.z ui_reset;asm and #8;asm bne @level_reset;
-    asm lda.z ui_reset;asm ora #24;asm sta.z ui_reset;
-    asm @level_reset:;
+    asm {
+        lda SWCHB
+        and #2
+        beq @level_pressed
+        lda.z ui_reset
+        and #247
+        sta.z ui_reset
+        jmp @level_reset
+        @level_pressed:
+        lda.z ui_reset
+        and #8
+        bne @level_reset
+        lda.z ui_reset
+        ora #24
+        sta.z ui_reset
+        @level_reset:
+    }
     if (!(SWCHB & 1)) { ui_reset &= 239;return; }
     if ((ui_reset & 16) && !(ui_game & 24)) {
         if (!(ui_game & 4) && ui_pending == 1 && ui_selected != 255) { return; }
-        asm lda.z ui_reset;asm and #207;asm sta.z ui_reset;
-        asm inc.z ui_level;asm lda.z ui_level;asm cmp #7;asm bne @level_number;
-        asm lda #0;asm sta.z ui_level;asm @level_number:;
+        asm {
+            lda.z ui_reset
+            and #207
+            sta.z ui_reset
+            inc.z ui_level
+            lda.z ui_level
+            cmp #7
+            bne @level_number
+            lda #0
+            sta.z ui_level
+            @level_number:
+        }
         if (ui_game & 4) { ui_cursor := ui_repeat; }
         if (ui_game & 2) { ui_game &= 195; }else { ui_game &= 129; }
-        asm lda.z ui_selected;asm cmp #255;asm beq @level_no_selection;
-        asm sta.z ui_dirty_next;asm @level_no_selection:;
-        asm lda #255;asm sta.z ui_selected;asm sta.z ui_hover;
-        asm lda #0;asm sta.z ui_pending;asm sta.z ui_valid;
+        asm {
+            lda.z ui_selected
+            cmp #255
+            beq @level_no_selection
+            sta.z ui_dirty_next
+            @level_no_selection:
+            lda #255
+            sta.z ui_selected
+            sta.z ui_hover
+            lda #0
+            sta.z ui_pending
+            sta.z ui_valid
+        }
         // A finished game's promotion/fire aliases identify its defeated king
         // and one-shot tune position, not a selection or pending input edge.
         if (!(ui_game & 2)) { ui_promotion := 0;ui_fire := 1; }
-        asm lda.z ui_cursor;asm sta.z ui_dirty;
-        asm lda #0;asm sta.z ui_repeat;asm sta.z startup_phase;
-        asm lda #32;asm sta.z ui_flash;asm lda #128;asm sta.z ui_notice;
+        asm {
+            lda.z ui_cursor
+            sta.z ui_dirty
+            lda #0
+            sta.z ui_repeat
+            sta.z startup_phase
+            lda #32
+            sta.z ui_flash
+            lda #128
+            sta.z ui_notice
+        }
         return;
     }
     if (ui_notice) { return; }

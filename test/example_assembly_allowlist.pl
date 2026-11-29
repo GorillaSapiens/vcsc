@@ -10,6 +10,9 @@ use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
 use File::Find;
 use File::Spec;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_statements);
 
 my $repo=abs_path(shift @ARGV // die "usage: $0 REPO\n");
 die "usage: $0 REPO\n" if @ARGV;
@@ -58,11 +61,7 @@ find({no_chdir=>1,wanted=>sub {
    return unless -f $_ && /\.c26\z/;
    my $full=$File::Find::name;
    my $rel=File::Spec->abs2rel($full,$repo); $rel =~ s{\\}{/}g;
-   my @asm;
-   for my $line (split /\n/,slurp($full)) {
-      $line =~ s/^\s+//; $line =~ s/\s+\z//;
-      push @asm,$line if $line =~ /^(?:asm\s+|alias\b.*\basm\s+)/;
-   }
+    my @asm=assembly_statements(slurp($full));
    return unless @asm;
    $actual{$rel}={count=>scalar(@asm),digest=>sha256_hex(join("\n",@asm)."\n")};
 }},$examples);

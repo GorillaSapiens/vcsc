@@ -19,7 +19,9 @@ if(defined$ENV{TEST_LEVEL}){
  $s=~s/ui_level := 1;/ui_level := $previous;/ or die'initial fixture level';
  my$levels=load("$example/levels.c26");
  # Hold Select after startup; the corner persists without a frozen timer.
-  $levels=~s/asm lda SWCHB;/asm lda SWCHB;asm and #253;/g;
+   my$reads=($levels=~s/asm lda SWCHB;/asm lda SWCHB;asm and #253;/g);
+   $reads+=($levels=~s/^([ \t]*)lda SWCHB[ \t]*$/${1}lda SWCHB\n${1}and #253/gm);
+   $reads or die'level Select read';
   $levels=~s/(?<!lda )\bSWCHB\b/(SWCHB \& 253)/g;
  $s=~s/include "levels.c26"/$levels/ or die'level controls';
 }
@@ -104,7 +106,7 @@ if($ENV{TEST_RESET}){
    # its register-only sample constant instead of adding an unnecessary bank
    # call to the nearly full level-input bank. RESET reads still use the helper.
    my$levels=load("$example/levels.c26");
-   $levels=~s/asm lda SWCHB;/asm lda #$base;/ or die'reset Select read';
+    $levels=~s/\blda SWCHB\b/lda #$base/ or die'reset Select read';
    # poll_reset runs first each frame and caches this fixture's RESET level in
    # bit 0. Reuse that sampled level here instead of another cross-bank call.
    $levels=~s/if \(!\(SWCHB & 1\)\)/if (ui_reset \& 1)/ or die'reset held level';
@@ -170,7 +172,7 @@ if($ENV{TEST_LOUVRE}){
   asm lda #30;asm bne @fill;asm @left:;asm lda #120;asm bne @fill;asm @center:;asm lda #60;
   asm @fill:;asm ldx #8;asm @row:;asm sta ui_pixels,x;asm dex;asm bpl @row;asm @done:;';
  $s=~s/ir_square_color\(\);/$fill/ or die'louvre fill';
-  $s=~s/ui_king_ink\(\);\s*asm bcs \@ir_row_color_ready;.*?asm \@ir_row_color_ready:;asm sta \(write_port\),y;/asm lda.z rank;asm cmp #16;asm bcs \@test_coordinate_color;asm lda.z slot;asm cmp #8;asm bcs \@test_coordinate_color;asm txa;asm clc;asm adc.z ui_square;asm asl a;asm asl a;asm asl a;asm asl a;asm ora #14;asm bne \@test_color_ready;asm \@test_coordinate_color:;asm lda.z kind;asm \@test_color_ready:;asm sta (write_port),y;/s or die'louvre color store';
+   $s=~s/ui_king_ink\(\);\s*asm \{\s*bcs \@ir_row_color_ready\s+.*?\@ir_row_color_ready:\s*sta \(write_port\),y/asm {\n    lda.z rank\n    cmp #16\n    bcs \@test_coordinate_color\n    lda.z slot\n    cmp #8\n    bcs \@test_coordinate_color\n    txa\n    clc\n    adc.z ui_square\n    asl a\n    asl a\n    asl a\n    asl a\n    ora #14\n    bne \@test_color_ready\n    \@test_coordinate_color:\n    lda.z kind\n    \@test_color_ready:\n    sta (write_port),y/s or die'louvre color store';
 }
 {
  open my$f,'>',"$out/fixture.c26"or die$!;print$f $s;close$f or die$!;@source=("$out/fixture.c26");

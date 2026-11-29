@@ -180,77 +180,85 @@ alias physics_probe game_workspace[7]
 
 // Separate from the terrain generator: spawns must not change revisited ledges.
 bank3 void next_enemy_random(void) {
-   asm lda.a enemy_random;
-   asm lsr;
-   asm bcc.same @random_even;
-   asm eor #$b8;
-   asm @random_even:;
-   asm sta.a enemy_random;
+   asm {
+       lda.a enemy_random
+       lsr
+       bcc.same @random_even
+       eor #$b8
+       @random_even:
+       sta.a enemy_random
+   }
 }
 
 bank3 void retire_hazard(void) {
-   asm .callstackextra 4;
-   asm jsr next_enemy_random;
-   asm and #63;
-   asm clc;
-   asm adc #48;
-   asm ldx.a enemy_index;
-   asm sta.ax enemy_delay,x;
-   // Clear the cached artwork now, rather than waiting for its refresh slot.
-   asm txa;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm tax;
-   asm ldy #8;
-   asm lda #0;
-   asm @retire_pixels:;
-   asm sta.ax monster_pixels,x;
-   asm inx;
-   asm dey;
-   asm bne.same @retire_pixels;
+   asm {
+       .callstackextra 4
+       jsr next_enemy_random
+       and #63
+       clc
+       adc #48
+       ldx.a enemy_index
+       sta.ax enemy_delay,x
+       ; Clear the cached artwork now, rather than waiting for its refresh slot.
+       txa
+       asl
+       asl
+       asl
+       tax
+       ldy #8
+       lda #0
+       @retire_pixels:
+       sta.ax monster_pixels,x
+       inx
+       dey
+       bne.same @retire_pixels
+   }
 }
 
 bank3 void new_hazard(void) {
-   asm .callstackextra 4;
-   asm lda.a enemy_random;
-   asm lsr;
-   asm bcc.same @spawn_random_even;
-   asm eor #$b8;
-   asm @spawn_random_even:;
-   asm sta.a enemy_random;
-   asm ldx.a enemy_index;
-   asm lda #152;
-   asm ldy #$ff;
-   asm bcc.same @spawn;
-   asm lda #4;
-   asm ldy #1;
-   asm @spawn:;
-   asm sta.ax enemy_x,x;
-   asm tya;
-   asm sta.ax enemy_direction,x;
-   asm lda.a run_wave;
-   asm and #7;
-   asm sta.ax enemy_kind,x;
-   asm lda.a run_wave;
-   asm clc;
-   asm adc #1;
-   asm sta.a run_wave;
+   asm {
+       .callstackextra 4
+       lda.a enemy_random
+       lsr
+       bcc.same @spawn_random_even
+       eor #$b8
+       @spawn_random_even:
+       sta.a enemy_random
+       ldx.a enemy_index
+       lda #152
+       ldy #$ff
+       bcc.same @spawn
+       lda #4
+       ldy #1
+       @spawn:
+       sta.ax enemy_x,x
+       tya
+       sta.ax enemy_direction,x
+       lda.a run_wave
+       and #7
+       sta.ax enemy_kind,x
+       lda.a run_wave
+       clc
+       adc #1
+       sta.a run_wave
+   }
 }
 
 bank2 void new_run(void) {
-   asm ldx #17;
-   asm @reset_landscape:;
-   asm lda.ax landscape,x;
-   asm sta.zx game_playfield,x;
-   asm dex;
-   asm bpl.same @reset_landscape;
-   asm ldx #31;
-   asm lda #0;
-   asm @clear_treasure:;
-   asm sta.ax treasure_taken,x;
-   asm dex;
-   asm bpl.same @clear_treasure;
+   asm {
+       ldx #17
+       @reset_landscape:
+       lda.ax landscape,x
+       sta.zx game_playfield,x
+       dex
+       bpl.same @reset_landscape
+       ldx #31
+       lda #0
+       @clear_treasure:
+       sta.ax treasure_taken,x
+       dex
+       bpl.same @clear_treasure
+   }
    world_sector := 0;
    treasure_visible := 1;
    treasure_id := 0;
@@ -297,26 +305,28 @@ bank2 void new_run(void) {
    score_score := 0;
    score_color := 0x1e;
    run_wave := 4;
-   asm ldx #3;
-   asm @reset_enemies:;
-   asm lda #0;
-   asm sta.ax enemy_delay,x;
-   asm txa;
-   asm asl;
-   asm sta.ax enemy_kind,x;
-   asm txa;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm clc;
-   asm adc #40;
-   asm sta.ax enemy_x,x;
-   asm lda #$ff;
-   asm sta.ax enemy_direction,x;
-   asm dex;
-   asm bpl.same @reset_enemies;
+   asm {
+       ldx #3
+       @reset_enemies:
+       lda #0
+       sta.ax enemy_delay,x
+       txa
+       asl
+       sta.ax enemy_kind,x
+       txa
+       asl
+       asl
+       asl
+       asl
+       asl
+       clc
+       adc #40
+       sta.ax enemy_x,x
+       lda #$ff
+       sta.ax enemy_direction,x
+       dex
+       bpl.same @reset_enemies
+   }
    AUDV0 := 0;
    AUDV1 := 0;
 }
@@ -325,24 +335,26 @@ bank2 void scroll_landscape(void) {
    if (world_request == 2) {
       if (!world_phase) {
          // The outgoing high bit is the old feedback bit: inverse of $B400.
-         asm lda.z world_seed+1;
-         asm asl;
-         asm bcc.same @seed_even;
-         asm lda.z world_seed+1;
-         asm eor #$b4;
-         asm sta.z world_seed+1;
-         asm @seed_even:;
-         asm rol.z world_seed;
-         asm rol.z world_seed+1;
-         asm lda.z world_end+1;
-         asm asl;
-         asm bcc.same @end_even;
-         asm lda.z world_end+1;
-         asm eor #$b4;
-         asm sta.z world_end+1;
-         asm @end_even:;
-         asm rol.z world_end;
-         asm rol.z world_end+1;
+         asm {
+             lda.z world_seed+1
+             asl
+             bcc.same @seed_even
+             lda.z world_seed+1
+             eor #$b4
+             sta.z world_seed+1
+             @seed_even:
+             rol.z world_seed
+             rol.z world_seed+1
+             lda.z world_end+1
+             asl
+             bcc.same @end_even
+             lda.z world_end+1
+             eor #$b4
+             sta.z world_end+1
+             @end_even:
+             rol.z world_end
+             rol.z world_end+1
+         }
          world_phase := 4;
       }
       world_phase--;
@@ -352,54 +364,58 @@ bank2 void scroll_landscape(void) {
    // Carry follows visual adjacency across the TIA's alternating bit orders.
    // PF0's unused low nibbles are explicitly cleared; no 40-bit C temporary.
    if (world_request == 1) {
-      asm ldx #0;
-      asm @left_row:;
-      asm asl.zx game_playfield+5,x;
-      asm ror.zx game_playfield+4,x;
-      asm rol.zx game_playfield+3,x;
-      asm ror.zx game_playfield+2,x;
-      asm rol.zx game_playfield+1,x;
-      asm ror.zx game_playfield,x;
-      asm lda.zx game_playfield,x;
-      asm and #$f0;
-      asm sta.zx game_playfield,x;
-      asm lsr.z game_workspace + 1;
-      asm bcc.same @left_no_bit;
-      asm lda.zx game_playfield+5,x;
-      asm ora #$10;
-      asm sta.zx game_playfield+5,x;
-      asm @left_no_bit:;
-      asm txa;
-      asm clc;
-      asm adc #6;
-      asm tax;
-      asm cpx #18;
-      asm bne.same @left_row;
+      asm {
+          ldx #0
+          @left_row:
+          asl.zx game_playfield+5,x
+          ror.zx game_playfield+4,x
+          rol.zx game_playfield+3,x
+          ror.zx game_playfield+2,x
+          rol.zx game_playfield+1,x
+          ror.zx game_playfield,x
+          lda.zx game_playfield,x
+          and #$f0
+          sta.zx game_playfield,x
+          lsr.z game_workspace + 1
+          bcc.same @left_no_bit
+          lda.zx game_playfield+5,x
+          ora #$10
+          sta.zx game_playfield+5,x
+          @left_no_bit:
+          txa
+          clc
+          adc #6
+          tax
+          cpx #18
+          bne.same @left_row
+      }
    }
    else {
-      asm ldx #0;
-      asm @right_row:;
-      asm asl.zx game_playfield,x;
-      asm ror.zx game_playfield+1,x;
-      asm rol.zx game_playfield+2,x;
-      asm ror.zx game_playfield+3,x;
-      asm rol.zx game_playfield+4,x;
-      asm ror.zx game_playfield+5,x;
-      asm lda.zx game_playfield+5,x;
-      asm and #$f0;
-      asm sta.zx game_playfield+5,x;
-      asm lsr.z game_workspace + 1;
-      asm bcc.same @right_no_bit;
-      asm lda.zx game_playfield,x;
-      asm ora #$10;
-      asm sta.zx game_playfield,x;
-      asm @right_no_bit:;
-      asm txa;
-      asm clc;
-      asm adc #6;
-      asm tax;
-      asm cpx #18;
-      asm bne.same @right_row;
+      asm {
+          ldx #0
+          @right_row:
+          asl.zx game_playfield,x
+          ror.zx game_playfield+1,x
+          rol.zx game_playfield+2,x
+          ror.zx game_playfield+3,x
+          rol.zx game_playfield+4,x
+          ror.zx game_playfield+5,x
+          lda.zx game_playfield+5,x
+          and #$f0
+          sta.zx game_playfield+5,x
+          lsr.z game_workspace + 1
+          bcc.same @right_no_bit
+          lda.zx game_playfield,x
+          ora #$10
+          sta.zx game_playfield,x
+          @right_no_bit:
+          txa
+          clc
+          adc #6
+          tax
+          cpx #18
+          bne.same @right_row
+      }
    }
    if (world_request == 1) {
       world_camera += 4;
@@ -407,20 +423,22 @@ bank2 void scroll_landscape(void) {
       world_phase++;
       if (world_phase == 4) {
          world_phase := 0;
-         asm lsr.z world_seed+1;
-         asm ror.z world_seed;
-         asm bcc.same @seed_forward_even;
-         asm lda.z world_seed+1;
-         asm eor #$b4;
-         asm sta.z world_seed+1;
-         asm @seed_forward_even:;
-         asm lsr.z world_end+1;
-         asm ror.z world_end;
-         asm bcc.same @end_forward_even;
-         asm lda.z world_end+1;
-         asm eor #$b4;
-         asm sta.z world_end+1;
-         asm @end_forward_even:;
+         asm {
+             lsr.z world_seed+1
+             ror.z world_seed
+             bcc.same @seed_forward_even
+             lda.z world_seed+1
+             eor #$b4
+             sta.z world_seed+1
+             @seed_forward_even:
+             lsr.z world_end+1
+             ror.z world_end
+             bcc.same @end_forward_even
+             lda.z world_end+1
+             eor #$b4
+             sta.z world_end+1
+             @end_forward_even:
+         }
       }
       if (run_shot_active) {
          if (run_shot_x < 4) { run_shot_active := 0; }
@@ -438,32 +456,34 @@ bank2 void scroll_landscape(void) {
 }
 
 inline void sample_column(void) {
-   asm ldx.z game_workspace+2;
-   asm lda.ax column_bit,x;
-   asm sta.z game_workspace+4;
-   asm lda.ax column_byte,x;
-   asm tax;
-   asm lda.ax game_playfield,x;
-   asm and.z game_workspace+4;
-   asm beq.same @middle;
-   asm lda.z game_workspace+1;
-   asm ora #4;
-   asm sta.z game_workspace+1;
-   asm @middle:;
-   asm lda.ax game_playfield+6,x;
-   asm and.z game_workspace+4;
-   asm beq.same @bottom;
-   asm lda.z game_workspace+1;
-   asm ora #2;
-   asm sta.z game_workspace+1;
-   asm @bottom:;
-   asm lda.ax game_playfield+12,x;
-   asm and.z game_workspace+4;
-   asm beq.same @sample_done;
-   asm lda.z game_workspace+1;
-   asm ora #1;
-   asm sta.z game_workspace+1;
-   asm @sample_done:;
+   asm {
+       ldx.z game_workspace+2
+       lda.ax column_bit,x
+       sta.z game_workspace+4
+       lda.ax column_byte,x
+       tax
+       lda.ax game_playfield,x
+       and.z game_workspace+4
+       beq.same @middle
+       lda.z game_workspace+1
+       ora #4
+       sta.z game_workspace+1
+       @middle:
+       lda.ax game_playfield+6,x
+       and.z game_workspace+4
+       beq.same @bottom
+       lda.z game_workspace+1
+       ora #2
+       sta.z game_workspace+1
+       @bottom:
+       lda.ax game_playfield+12,x
+       and.z game_workspace+4
+       beq.same @sample_done
+       lda.z game_workspace+1
+       ora #1
+       sta.z game_workspace+1
+       @sample_done:
+   }
 }
 
 inline void sample_platforms(void) {
@@ -491,37 +511,39 @@ inline void probe_body(void) {
 inline void collide_ledge(void) {
    // Swept feet and solid undersides, with bounded direct comparisons rather
    // than materialized C boolean temporaries in the VBLANK deadline.
-   asm lda.z game_workspace+1;
-   asm and.z game_workspace+7;
-   asm beq.same @ledge_done;
-   asm lda.z run_velocity;
-   asm bmi.same @underside;
-   asm lda.z game_workspace+5;
-   asm cmp.z game_workspace;
-   asm bcc.same @ledge_done;
-   asm lda.z run_feet;
-   asm cmp.z game_workspace+5;
-   asm bcc.same @ledge_done;
-   asm lda #1;
-   asm sta.z run_grounded;
-   asm jmp @land;
-   asm @underside:;
-   asm lda.z game_workspace+5;
-   asm clc;
-   asm adc #10;
-   asm sta.z game_workspace+5;
-   asm lda.z game_workspace;
-   asm cmp.z game_workspace+5;
-   asm bcc.same @ledge_done;
-   asm lda.z run_feet;
-   asm cmp.z game_workspace+5;
-   asm bcs.same @ledge_done;
-   asm @land:;
-   asm lda.z game_workspace+5;
-   asm sta.z run_feet;
-   asm lda #0;
-   asm sta.z run_velocity;
-   asm @ledge_done:;
+   asm {
+       lda.z game_workspace+1
+       and.z game_workspace+7
+       beq.same @ledge_done
+       lda.z run_velocity
+       bmi.same @underside
+       lda.z game_workspace+5
+       cmp.z game_workspace
+       bcc.same @ledge_done
+       lda.z run_feet
+       cmp.z game_workspace+5
+       bcc.same @ledge_done
+       lda #1
+       sta.z run_grounded
+       jmp @land
+       @underside:
+       lda.z game_workspace+5
+       clc
+       adc #10
+       sta.z game_workspace+5
+       lda.z game_workspace
+       cmp.z game_workspace+5
+       bcc.same @ledge_done
+       lda.z run_feet
+       cmp.z game_workspace+5
+       bcs.same @ledge_done
+       @land:
+       lda.z game_workspace+5
+       sta.z run_feet
+       lda #0
+       sta.z run_velocity
+       @ledge_done:
+   }
 }
 
 inline void update_physics(void) {
@@ -729,17 +751,19 @@ bank1 void update_run(void) {
       // leave a game-over screen with a positive life count.
       if (run_collect && treasure_visible) {
          if (run_lives < 11) { run_lives++; }
-         asm lda.a treasure_id;
-         asm lsr;
-         asm lsr;
-         asm lsr;
-         asm tax;
-         asm lda.a treasure_id;
-         asm and #7;
-         asm tay;
-         asm lda.ay treasure_bit,y;
-         asm ora.ax treasure_taken,x;
-         asm sta.ax treasure_taken,x;
+         asm {
+             lda.a treasure_id
+             lsr
+             lsr
+             lsr
+             tax
+             lda.a treasure_id
+             and #7
+             tay
+             lda.ay treasure_bit,y
+             ora.ax treasure_taken,x
+             sta.ax treasure_taken,x
+         }
          treasure_visible := 0;
          score_score += 50;
          run_sound := 0x8c;
@@ -766,191 +790,201 @@ bank1 void update_run(void) {
 }
 
 bank2 void locate_treasure(void) {
-   asm lda #128;
-   asm sec;
-   asm sbc.z world_camera;
-   asm sta.z game_object_x+2;
-   // The ID advances only after the current sector's treasure leaves view.
-   asm ldx.z world_camera;
-   asm cpx #129;
-   asm lda.a world_sector;
-   asm adc #0;
-   asm sta.a treasure_id;
-   asm lda #0;
-   asm sta.a treasure_visible;
-   asm lda.a treasure_id;
-   asm and #7;
-   asm tay;
-   asm lda.ay spark_bit,y;
-   asm sta.z game_workspace;
-   asm lda.a treasure_id;
-   asm lsr;
-   asm lsr;
-   asm lsr;
-   asm tay;
-   asm lda.ay treasure_taken,y;
-   asm and.z game_workspace;
-   asm sta.z game_workspace + 4;
-   asm bne.same @treasure_hidden;
-   asm lda.z game_object_x+2;
-   asm cmp #156;
-   asm bcs.same @treasure_hidden;
-   asm lda #1;
-   asm sta.a treasure_visible;
-   asm @treasure_hidden:;
-   asm lda.a treasure_id;
-   asm and #3;
-   asm tay;
-   asm lda.ay spark_lane,y;
-   asm sta.z game_object_x+3;
+   asm {
+       lda #128
+       sec
+       sbc.z world_camera
+       sta.z game_object_x+2
+       ; The ID advances only after the current sector's treasure leaves view.
+       ldx.z world_camera
+       cpx #129
+       lda.a world_sector
+       adc #0
+       sta.a treasure_id
+       lda #0
+       sta.a treasure_visible
+       lda.a treasure_id
+       and #7
+       tay
+       lda.ay spark_bit,y
+       sta.z game_workspace
+       lda.a treasure_id
+       lsr
+       lsr
+       lsr
+       tay
+       lda.ay treasure_taken,y
+       and.z game_workspace
+       sta.z game_workspace + 4
+       bne.same @treasure_hidden
+       lda.z game_object_x+2
+       cmp #156
+       bcs.same @treasure_hidden
+       lda #1
+       sta.a treasure_visible
+       @treasure_hidden:
+       lda.a treasure_id
+       and #3
+       tay
+       lda.ay spark_lane,y
+       sta.z game_object_x+3
+   }
 }
 
 bank3 void prepare_monster(void) {
-   asm ldx.a enemy_index;
-   asm lda.ax enemy_delay,x;
-   asm beq.same @active_art;
-   asm rts;
-   asm @active_art:;
-   asm lda.ax enemy_kind,x;
-   asm tax;
-   asm lda.ax hazard_colors,x;
-   asm ldy.a enemy_index;
-   asm sta.ay enemy_color,y;
-   asm txa;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta.z game_workspace;
-   asm lda.a monster_tick;
-   asm and #8;
-   asm ora.z game_workspace;
-   asm tax;
-   asm lda.a enemy_index;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm tay;
-   asm lda.ax hazards,x;
-   asm sta.ay monster_pixels,y;
-   asm lda.ax hazards + 1,x;
-   asm sta.ay monster_pixels + 1,y;
-   asm lda.ax hazards + 2,x;
-   asm sta.ay monster_pixels + 2,y;
-   asm lda.ax hazards + 3,x;
-   asm sta.ay monster_pixels + 3,y;
-   asm lda.ax hazards + 4,x;
-   asm sta.ay monster_pixels + 4,y;
-   asm lda.ax hazards + 5,x;
-   asm sta.ay monster_pixels + 5,y;
-   asm lda.ax hazards + 6,x;
-   asm sta.ay monster_pixels + 6,y;
-   asm lda.ax hazards + 7,x;
-   asm sta.ay monster_pixels + 7,y;
+   asm {
+       ldx.a enemy_index
+       lda.ax enemy_delay,x
+       beq.same @active_art
+       rts
+       @active_art:
+       lda.ax enemy_kind,x
+       tax
+       lda.ax hazard_colors,x
+       ldy.a enemy_index
+       sta.ay enemy_color,y
+       txa
+       asl
+       asl
+       asl
+       asl
+       sta.z game_workspace
+       lda.a monster_tick
+       and #8
+       ora.z game_workspace
+       tax
+       lda.a enemy_index
+       asl
+       asl
+       asl
+       tay
+       lda.ax hazards,x
+       sta.ay monster_pixels,y
+       lda.ax hazards + 1,x
+       sta.ay monster_pixels + 1,y
+       lda.ax hazards + 2,x
+       sta.ay monster_pixels + 2,y
+       lda.ax hazards + 3,x
+       sta.ay monster_pixels + 3,y
+       lda.ax hazards + 4,x
+       sta.ay monster_pixels + 4,y
+       lda.ax hazards + 5,x
+       sta.ay monster_pixels + 5,y
+       lda.ax hazards + 6,x
+       sta.ay monster_pixels + 6,y
+       lda.ax hazards + 7,x
+       sta.ay monster_pixels + 7,y
+   }
 }
 
 bank3 void prepare_enemies(void) {
-   asm ldx #3;
-   asm @position:;
-   asm lda.ax enemy_x,x;
-   asm tay;
-   asm lda.ay enemy_position_table,y;
-   asm sta.ax enemy_position,x;
-   asm dex;
-   asm bpl.same @position;
+   asm {
+       ldx #3
+       @position:
+       lda.ax enemy_x,x
+       tay
+       lda.ay enemy_position_table,y
+       sta.ax enemy_position,x
+       dex
+       bpl.same @position
+   }
    game_PLAYER1_X := enemy_x[0];
    game_player1_y := 25;
    game_monster_color := enemy_color[0];
 }
 
 bank3 void advance_monsters(void) {
-   asm .callstackextra 4;
-   asm @move_slot:;
-   asm ldx.a enemy_index;
-   asm lda.ax enemy_delay,x;
-   asm beq.same @move_active;
-   asm sec;
-   asm sbc #1;
-   asm sta.ax enemy_delay,x;
-   asm bne @next_slot;
-   asm jsr new_hazard;
-   asm jmp @next_slot;
-   asm @move_active:;
-   asm lda.ax enemy_kind,x;
-   asm tay;
-   asm lda.ay hazard_tick_mask,y;
-   asm and.a run_frame;
-   asm bne.same @next_slot;
-   asm lda.ax enemy_direction,x;
-   asm bpl.same @right;
-   asm lda.ax enemy_x,x;
-   asm cmp #2;
-   asm bcc.same @respawn;
-   asm sec;
-   asm sbc #1;
-   asm jmp @store_x;
-   asm @right:;
-   asm lda.ax enemy_x,x;
-   asm cmp #152;
-   asm bcs.same @respawn;
-   asm clc;
-   asm adc #1;
-   asm @store_x:;
-   asm sta.ax enemy_x,x;
-   asm jmp @next_slot;
-   asm @respawn:;
-   asm jsr new_hazard;
-   asm @next_slot:;
-   asm lda.a enemy_index;
-   asm clc;
-   asm adc #1;
-   asm sta.a enemy_index;
-   asm cmp.a enemy_limit;
-   asm bne.same @move_slot;
+   asm {
+       .callstackextra 4
+       @move_slot:
+       ldx.a enemy_index
+       lda.ax enemy_delay,x
+       beq.same @move_active
+       sec
+       sbc #1
+       sta.ax enemy_delay,x
+       bne @next_slot
+       jsr new_hazard
+       jmp @next_slot
+       @move_active:
+       lda.ax enemy_kind,x
+       tay
+       lda.ay hazard_tick_mask,y
+       and.a run_frame
+       bne.same @next_slot
+       lda.ax enemy_direction,x
+       bpl.same @right
+       lda.ax enemy_x,x
+       cmp #2
+       bcc.same @respawn
+       sec
+       sbc #1
+       jmp @store_x
+       @right:
+       lda.ax enemy_x,x
+       cmp #152
+       bcs.same @respawn
+       clc
+       adc #1
+       @store_x:
+       sta.ax enemy_x,x
+       jmp @next_slot
+       @respawn:
+       jsr new_hazard
+       @next_slot:
+       lda.a enemy_index
+       clc
+       adc #1
+       sta.a enemy_index
+       cmp.a enemy_limit
+       bne.same @move_slot
+   }
 }
 
 bank3 void scroll_monsters(void) {
-   asm .callstackextra 4;
-   asm ldx #3;
-   asm lda.z world_request;
-   asm cmp #2;
-   asm beq.same @camera_right;
-   asm @camera_left:;
-   asm lda.ax enemy_x,x;
-   asm cmp #5;
-   asm bcc.same @camera_left_spawn;
-   asm sec;
-   asm sbc #4;
-   asm sta.ax enemy_x,x;
-   asm jmp @camera_left_next;
-   asm @camera_left_spawn:;
-   asm lda.ax enemy_delay,x;
-   asm bne.same @camera_left_next;
-   asm txa;
-   asm sta.a enemy_index;
-   asm jsr new_hazard;
-   asm @camera_left_next:;
-   asm dex;
-   asm bpl.same @camera_left;
-   asm jmp @camera_done;
-   asm @camera_right:;
-   asm lda.ax enemy_x,x;
-   asm cmp #149;
-   asm bcs.same @camera_right_spawn;
-   asm clc;
-   asm adc #4;
-   asm sta.ax enemy_x,x;
-   asm jmp @camera_right_next;
-   asm @camera_right_spawn:;
-   asm lda.ax enemy_delay,x;
-   asm bne.same @camera_right_next;
-   asm txa;
-   asm sta.a enemy_index;
-   asm jsr new_hazard;
-   asm @camera_right_next:;
-   asm dex;
-   asm bpl.same @camera_right;
-   asm @camera_done:;
+   asm {
+       .callstackextra 4
+       ldx #3
+       lda.z world_request
+       cmp #2
+       beq.same @camera_right
+       @camera_left:
+       lda.ax enemy_x,x
+       cmp #5
+       bcc.same @camera_left_spawn
+       sec
+       sbc #4
+       sta.ax enemy_x,x
+       jmp @camera_left_next
+       @camera_left_spawn:
+       lda.ax enemy_delay,x
+       bne.same @camera_left_next
+       txa
+       sta.a enemy_index
+       jsr new_hazard
+       @camera_left_next:
+       dex
+       bpl.same @camera_left
+       jmp @camera_done
+       @camera_right:
+       lda.ax enemy_x,x
+       cmp #149
+       bcs.same @camera_right_spawn
+       clc
+       adc #4
+       sta.ax enemy_x,x
+       jmp @camera_right_next
+       @camera_right_spawn:
+       lda.ax enemy_delay,x
+       bne.same @camera_right_next
+       txa
+       sta.a enemy_index
+       jsr new_hazard
+       @camera_right_next:
+       dex
+       bpl.same @camera_right
+       @camera_done:
+   }
 }
 
 // Prepare graphics before the renderer's VBLANK countdown setup.

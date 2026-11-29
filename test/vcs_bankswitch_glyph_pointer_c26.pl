@@ -9,6 +9,9 @@ use warnings;
 use Cwd qw(abs_path);
 use File::Find;
 use File::Spec;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_statements);
 
 my $repo=abs_path(shift @ARGV // die "usage: $0 REPO\n");
 die "usage: $0 REPO\n" if @ARGV;
@@ -21,7 +24,7 @@ find({no_chdir=>1,wanted=>sub {
    open(my $fh,'<:raw',$path) or die "read $path: $!\n";
    local $/; my $text=<$fh> // ''; close($fh);
 
-   if ($text =~ /^\s*asm\b[^\n]*(?:status_result_pointers|cart_type_pointers|(?:status_(?:big|small)|cart_type)_glyphs)/m) {
+    if (grep { /(?:status_result_pointers|cart_type_pointers|(?:status_(?:big|small)|cart_type)_glyphs)/ } assembly_statements($text)) {
       my $rel=File::Spec->abs2rel($path,$repo); $rel =~ s{\\}{/}g;
       die "bankswitch glyph-pointer setup uses inline asm in $rel\n";
    }

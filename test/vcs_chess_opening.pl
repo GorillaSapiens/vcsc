@@ -4,6 +4,7 @@
 # expectstdout: vcs_chess_opening ok
 # expectexit: 0
 use strict;use warnings;use File::Path qw(make_path);
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_statements);
 my($repo,$out)=@ARGV;make_path($out);
 my$example="$repo/examples/06_games/chess";
 sub load{open my$f,'<',$_[0]or die$!;local$/;return<$f>}
@@ -12,7 +13,7 @@ generate("$example/chess.c26");
 for(qw(opening.c26 opening_config.c26)){load("$out/$_")eq load("$example/$_")or die"stale generated $_";}
 system($^X,"$example/make_kernel.pl","$out/kernel.c26")==0 or die'kernel generation';
 load("$out/kernel.c26")eq load("$example/kernel.c26")or die'stale generated symbolic kernel';
-load("$out/kernel.c26")=~/asm jmp ir_next;/ or die'kernel return must remain a named symbolic jump';
+grep($_ eq 'jmp ir_next',assembly_statements(load("$out/kernel.c26"))) or die'kernel return must remain a named symbolic jump';
 load("$out/opening.c26")=~/jsr ui_opening_write/ or die'opening call must remain symbolic';
 load("$out/opening_config.c26")=~/UI_OPENING_CACHED := 1/ or die'opening cache disabled';
 my$s=load("$example/chess.c26");$s=~s/0x32,0x54/0x30,0x54/ or die'custom board fixture';

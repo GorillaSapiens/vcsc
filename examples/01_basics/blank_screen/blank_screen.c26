@@ -31,42 +31,44 @@ void main(void) {
    COLUBK := color;
 
    // 262 scanlines: 3 VSYNC, 37 vertical blank, 192 visible, 30 overscan.
-   asm @frame:;
-   // Align first, then assert/deassert VSYNC at the same instruction phase.
-   asm lda #2;
-   asm sta WSYNC;
-   asm sta VSYNC;
-   asm lda #0;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta VSYNC;
-   asm lda #2;
-   asm sta VBLANK;
-   asm lda #0;
-   asm ldx #37;
-   asm @vblank:;
-   asm sta WSYNC;
-   asm dex;
-   asm bne @vblank;
+   asm {
+       @frame:
+       ; Align first, then assert/deassert VSYNC at the same instruction phase.
+       lda #2
+       sta WSYNC
+       sta VSYNC
+       lda #0
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+       sta VSYNC
+       lda #2
+       sta VBLANK
+       lda #0
+       ldx #37
+       @vblank:
+       sta WSYNC
+       dex
+       bne @vblank
 
-   asm lda #0;
-   asm sta VBLANK;
-   asm ldx #192;
-   asm @visible:;
-   asm sta WSYNC;
-   asm dex;
-   asm bne @visible;
+       lda #0
+       sta VBLANK
+       ldx #192
+       @visible:
+       sta WSYNC
+       dex
+       bne @visible
 
-   asm lda #2;
-   asm sta VBLANK;
-   asm lda #0;
-   // The leading alignment WSYNC of the next frame is the 30th overscan
-   // scanline, so this loop emits the preceding 29.
-   asm ldx #29;
-   asm @overscan:;
-   asm sta WSYNC;
-   asm dex;
-   asm bne @overscan;
-   asm jmp @frame;
+       lda #2
+       sta VBLANK
+       lda #0
+       ; The leading alignment WSYNC of the next frame is the 30th overscan
+       ; scanline, so this loop emits the preceding 29.
+       ldx #29
+       @overscan:
+       sta WSYNC
+       dex
+       bne @overscan
+       jmp @frame
+   }
 }

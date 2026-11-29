@@ -35,10 +35,12 @@ void main(void) {
       layers_finish();
       vcs_ntsc_component_handoff(); score_draw();
       //176 gameplay +12 score +4 blank tail =192. Score returns at cycle8.
-      asm sta WSYNC;
-      asm sta WSYNC;
-      asm sta WSYNC;
-      asm sta WSYNC;
+      asm {
+          sta WSYNC
+          sta WSYNC
+          sta WSYNC
+          sta WSYNC
+      }
       vcs_ntsc_begin_overscan(); motion_update(); vcs_ntsc_end_overscan();
       asm sta WSYNC;
    }

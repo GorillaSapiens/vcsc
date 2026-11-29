@@ -102,49 +102,51 @@ void paddleball_prepare_vertical(void) {
 // M0/M1 use coarse RESP positioning only; fixed-X paddles never need HMOVE.
 // P0/P1 cannot be positioned here because the score component reuses them.
 inline void paddleball_position_fixed(void) {
-   asm lda #0;
-   asm sta HMCLR;              // all fixed paddles keep zero HM values
+   asm {
+       lda #0
+       sta HMCLR
+       ; all fixed paddles keep zero HM values
+       sta WSYNC
+       ldx #2
+       bit.z CXM0P
+       lda #24
+       sec
+       @m0_divide:
+       sbc #15
+       bcs.same @m0_divide
+       nop
+       nop
+       sta RESP0,x
 
-   asm sta WSYNC;
-   asm ldx #2;
-   asm bit.z CXM0P;
-   asm lda #24;
-   asm sec;
-   asm @m0_divide:;
-   asm sbc #15;
-   asm bcs.same @m0_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
+       sta WSYNC
+       ldx #3
+       bit.z CXM0P
+       lda #136
+       sec
+       @m1_divide:
+       sbc #15
+       bcs.same @m1_divide
+       nop
+       nop
+       sta RESP0,x
 
-   asm sta WSYNC;
-   asm ldx #3;
-   asm bit.z CXM0P;
-   asm lda #136;
-   asm sec;
-   asm @m1_divide:;
-   asm sbc #15;
-   asm bcs.same @m1_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
+       sta WSYNC
+       ldx #4
+       bit.z CXM0P
+       lda.z paddleball_ball_x
+       sec
+       @ball_divide:
+       sbc #15
+       bcs.same @ball_divide
+       nop
+       nop
+       sta RESP0,x
+       lda.z paddleball_ball_fine
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #4;
-   asm bit.z CXM0P;
-   asm lda.z paddleball_ball_x;
-   asm sec;
-   asm @ball_divide:;
-   asm sbc #15;
-   asm bcs.same @ball_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm lda.z paddleball_ball_fine;
-   asm sta HMP0,x;
-
-   asm sta WSYNC;
-   asm sta HMOVE;
+       sta WSYNC
+       sta HMOVE
+   }
    // Do not HMCLR while the TIA is still consuming the motion clocks. The
    // next positioning operation clears all HM registers before its HMOVE.
 }
@@ -154,23 +156,25 @@ inline void paddleball_position_fixed(void) {
 // the motion registers untouched while the TIA consumes this HMOVE; the next
 // positioning operation starts with HMCLR.
 inline void paddleball_position_ball(void) {
-   asm lda #0;
-   asm sta HMCLR;
-   asm sta WSYNC;
-   asm ldx #4;
-   asm bit.z CXM0P;
-   asm lda.z paddleball_ball_x;
-   asm sec;
-   asm @ball_divide:;
-   asm sbc #15;
-   asm bcs.same @ball_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm lda.z paddleball_ball_fine;
-   asm sta HMP0,x;
-   asm sta WSYNC;
-   asm sta HMOVE;
+   asm {
+       lda #0
+       sta HMCLR
+       sta WSYNC
+       ldx #4
+       bit.z CXM0P
+       lda.z paddleball_ball_x
+       sec
+       @ball_divide:
+       sbc #15
+       bcs.same @ball_divide
+       nop
+       nop
+       sta RESP0,x
+       lda.z paddleball_ball_fine
+       sta HMP0,x
+       sta WSYNC
+       sta HMOVE
+   }
    // Leave the motion value alone until the next HMCLR, rather than clearing
    // it while this HMOVE is still being applied during horizontal blank.
 }
@@ -182,267 +186,285 @@ inline void paddleball_draw(void) {
    // The score hands off at its documented component phase. Keep the work
    // before the first WSYNC intentionally short: line 0 must really be the
    // first blank score-to-wall scanline rather than an accidental overflow.
-   asm lda #0;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta ENAM0;
-   asm sta ENAM1;
-   asm sta ENABL;
+   asm {
+       lda #0
+       sta PF0
+       sta PF1
+       sta PF2
+       sta GRP0
+       sta GRP1
+       sta ENAM0
+       sta ENAM1
+       sta ENABL
+       ; Lines 0..2: black score-to-wall gap and fixed P0/P1 restoration.
+       ; The score reuses P0/P1, so clear every piece of score-owned horizontal
+       ; state while still on line 0. P0/P1 then get one clean RESP line each; no
+       ; HMP0/HMP1 values and no gameplay-paddle HMOVE are ever needed.
+       lda #0
+       sta HMCLR
+       sta REFP0
+       sta REFP1
+       sta VDELP0
+       sta VDELP1
+       sta RESMP0
+       sta RESMP1
+       sta CXCLR
+       sta WSYNC
+       ; Restore the left outer player with an early, fixed-phase coarse strobe.
+       ; Match the standard renderer's calibrated RESP phase.
+       ldx #0
+       bit.z CXM0P
+       lda #16
+       sec
+       @p0_divide:
+       sbc #15
+       bcs.same @p0_divide
+       nop
+       nop
+       sta RESP0,x
 
-   // Lines 0..2: black score-to-wall gap and fixed P0/P1 restoration.
-   // The score reuses P0/P1, so clear every piece of score-owned horizontal
-   // state while still on line 0. P0/P1 then get one clean RESP line each; no
-   // HMP0/HMP1 values and no gameplay-paddle HMOVE are ever needed.
-   asm lda #0;
-   asm sta HMCLR;
-   asm sta REFP0;
-   asm sta REFP1;
-   asm sta VDELP0;
-   asm sta VDELP1;
-   asm sta RESMP0;
-   asm sta RESMP1;
-   asm sta CXCLR;
-   asm sta WSYNC;
-
-   // Restore the left outer player with an early, fixed-phase coarse strobe.
-   // Match the standard renderer's calibrated RESP phase.
-   asm ldx #0;
-   asm bit.z CXM0P;
-   asm lda #16;
-   asm sec;
-   asm @p0_divide:;
-   asm sbc #15;
-   asm bcs.same @p0_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-
-   asm sta WSYNC;
-   // Restore the right outer player at coarse X=144. No HMP1 or HMOVE.
-   asm ldx #1;
-   asm bit.z CXM0P;
-   asm lda #144;
-   asm sec;
-   asm @p1_divide:;
-   asm sbc #15;
-   asm bcs.same @p1_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-
-   // Third gap line: no horizontal motion operation at all.
-   asm sta WSYNC;
-   // Start the wall before the visible part of line 3. The previous code did
-   // all gameplay configuration first and did not write PF2 until about cycle
-   // 69, which produced a visibly truncated first wall scanline.
-   asm lda #$ff;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm lda #$10;              // single players, 2-pixel missiles
-   asm sta NUSIZ0;
-   asm sta NUSIZ1;
-   asm lda #$84;
-   asm sta COLUP0;
-   asm lda #$46;
-   asm sta COLUP1;
-   asm lda #$0e;
-   asm sta COLUPF;
-   asm lda #$00;
-   asm sta COLUBK;
-   asm lda #$11;              // reflected PF, 2-pixel Ball
-   asm sta CTRLPF;
-
-   // Lines 3..6: full-width top wall. Commit the score's fixed-phase right
-   // pair latch on line 4, then account the remaining score/setup time on line
-   // 5. Both operations occur after the wall pixels are already established.
-   asm sta WSYNC;
+       sta WSYNC
+       ; Restore the right outer player at coarse X=144. No HMP1 or HMOVE.
+       ldx #1
+       bit.z CXM0P
+       lda #144
+       sec
+       @p1_divide:
+       sbc #15
+       bcs.same @p1_divide
+       nop
+       nop
+       sta RESP0,x
+       ; Third gap line: no horizontal motion operation at all.
+       sta WSYNC
+       ; Start the wall before the visible part of line 3. The previous code did
+       ; all gameplay configuration first and did not write PF2 until about cycle
+       ; 69, which produced a visibly truncated first wall scanline.
+       lda #$ff
+       sta PF0
+       sta PF1
+       sta PF2
+       lda #$10
+       ; single players, 2-pixel missiles
+       sta NUSIZ0
+       sta NUSIZ1
+       lda #$84
+       sta COLUP0
+       lda #$46
+       sta COLUP1
+       lda #$0e
+       sta COLUPF
+       lda #$00
+       sta COLUBK
+       lda #$11
+       ; reflected PF, 2-pixel Ball
+       sta CTRLPF
+       ; Lines 3..6: full-width top wall. Commit the score's fixed-phase right
+       ; pair latch on line 4, then account the remaining score/setup time on line
+       ; 5. Both operations occur after the wall pixels are already established.
+       sta WSYNC
+   }
    paddles_score_commit_latched23();
-   asm sta WSYNC;
-   asm lda #9;
+   asm {
+       sta WSYNC
+       lda #9
+   }
    paddles_score_account_a();
-   asm sta WSYNC;
-   asm sta WSYNC;
+   asm {
+       sta WSYNC
+       sta WSYNC
+       ; Line 7: black gap before the dashed center divider.
+       lda #0
+       sta PF0
+       sta PF1
+       sta PF2
+       ldx #4
+       ldy #$06
+       ; PADDLEBALL_OBJECT_ON
+       lda #$80
+       ; pair 4 starts an on divider run
+       sta WSYNC
+       sta PF2
+       ; commit immediately in line-8 horizontal blank
+       asl
+       ; 0x00/0x80 -> zero for player-end clears
 
-   // Line 7: black gap before the dashed center divider.
-   asm lda #0;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm ldx #4;
-   asm ldy #$06;              // PADDLEBALL_OBJECT_ON
-   asm lda #$80;              // pair 4 starts an on divider run
-   asm sta WSYNC;
-   asm sta PF2;               // commit immediately in line-8 horizontal blank
-   asm asl;                   // 0x00/0x80 -> zero for player-end clears
+       ; Process two two-line pairs per loop. The first pair samples left-port
+       ; channels 0/1, the second pair samples right-port channels 2/3. Thus each
+       ; analog input is sampled every four scanlines while the shared RC elapsed
+       ; clock advances every pair. One completed sample is the worst-case path on
+       ; each scanline; no line stacks multiple RC completions.
+       @pair01:
+       ; Pair line A: P0/P1 outer paddles, PF2, channel 0.
+       cpx.z paddleball_p0_start_pair
+       bne.same @p0_check_end_a
+       sty GRP0
+       beq.same @p0_done_a
+       ; CPX left Z=1; STY preserves flags
+       @p0_check_end_a:
+       cpx.z paddleball_p0_end_pair
+       bne.same @p0_done_a
+       sta GRP0
+       @p0_done_a:
 
-   // Process two two-line pairs per loop. The first pair samples left-port
-   // channels 0/1, the second pair samples right-port channels 2/3. Thus each
-   // analog input is sampled every four scanlines while the shared RC elapsed
-   // clock advances every pair. One completed sample is the worst-case path on
-   // each scanline; no line stacks multiple RC completions.
-   asm @pair01:;
-
-   // Pair line A: P0/P1 outer paddles, PF2, channel 0.
-   asm cpx.z paddleball_p0_start_pair;
-   asm bne.same @p0_check_end_a;
-   asm sty GRP0;
-   asm beq.same @p0_done_a;     // CPX left Z=1; STY preserves flags
-   asm @p0_check_end_a:;
-   asm cpx.z paddleball_p0_end_pair;
-   asm bne.same @p0_done_a;
-   asm sta GRP0;
-   asm @p0_done_a:;
-
-   asm cpx.z paddleball_p1_start_pair;
-   asm bne.same @p1_check_end_a;
-   asm sty GRP1;
-   asm beq.same @p1_done_a;
-   asm @p1_check_end_a:;
-   asm cpx.z paddleball_p1_end_pair;
-   asm bne.same @p1_done_a;
-   asm sta GRP1;
-   asm @p1_done_a:;
+       cpx.z paddleball_p1_start_pair
+       bne.same @p1_check_end_a
+       sty GRP1
+       beq.same @p1_done_a
+       @p1_check_end_a:
+       cpx.z paddleball_p1_end_pair
+       bne.same @p1_done_a
+       sta GRP1
+       @p1_done_a:
+   }
 
    paddles_sample0();
    WSYNC := $A;
 
    // Pair line B: M0/M1 inner paddles, Ball, channel 1.
-   asm cpx.z paddleball_m0_start_pair;
-   asm bne.same @m0_check_end_a;
-   asm sty ENAM0;
-   asm beq.same @m0_done_a;
-   asm @m0_check_end_a:;
-   asm cpx.z paddleball_m0_end_pair;
-   asm bne.same @m0_done_a;
-   asm sta ENAM0;
-   asm @m0_done_a:;
+   asm {
+       cpx.z paddleball_m0_start_pair
+       bne.same @m0_check_end_a
+       sty ENAM0
+       beq.same @m0_done_a
+       @m0_check_end_a:
+       cpx.z paddleball_m0_end_pair
+       bne.same @m0_done_a
+       sta ENAM0
+       @m0_done_a:
 
-   asm cpx.z paddleball_m1_start_pair;
-   asm bne.same @m1_check_end_a;
-   asm sty ENAM1;
-   asm beq.same @m1_done_a;
-   asm @m1_check_end_a:;
-   asm cpx.z paddleball_m1_end_pair;
-   asm bne.same @m1_done_a;
-   asm sta ENAM1;
-   asm @m1_done_a:;
+       cpx.z paddleball_m1_start_pair
+       bne.same @m1_check_end_a
+       sty ENAM1
+       beq.same @m1_done_a
+       @m1_check_end_a:
+       cpx.z paddleball_m1_end_pair
+       bne.same @m1_done_a
+       sta ENAM1
+       @m1_done_a:
 
-   asm cpx.z paddleball_ball_start_pair;
-   asm bne.same @ball_check_end_a;
-   asm sty ENABL;
-   asm beq.same @ball_done_a;
-   asm @ball_check_end_a:;
-   asm cpx.z paddleball_ball_end_pair;
-   asm bne.same @ball_done_a;
-   asm sta ENABL;
-   asm @ball_done_a:;
+       cpx.z paddleball_ball_start_pair
+       bne.same @ball_check_end_a
+       sty ENABL
+       beq.same @ball_done_a
+       @ball_check_end_a:
+       cpx.z paddleball_ball_end_pair
+       bne.same @ball_done_a
+       sta ENABL
+       @ball_done_a:
+   }
 
    paddles_sample1();
-   asm inx;
-   // PF2.7 is pair-index bit 2. Convert that carry bit to 0x80/0x00 now,
-   // while line B still has time, then commit it immediately after WSYNC.
-   asm txa;
-   asm and #4;
-   asm cmp #4;
-   asm lda #0;
-   asm ror;
-   asm sta WSYNC;
-   asm sta PF2;
-   asm asl;                   // keep A=0 through the player transition checks
+   asm {
+       inx
+       ; PF2.7 is pair-index bit 2. Convert that carry bit to 0x80/0x00 now,
+       ; while line B still has time, then commit it immediately after WSYNC.
+       txa
+       and #4
+       cmp #4
+       lda #0
+       ror
+       sta WSYNC
+       sta PF2
+       asl
+   }                   // keep A=0 through the player transition checks
    paddles_advance_pair();
 
    // Pair line A: same object schedule, channel 2.
-   asm cpx.z paddleball_p0_start_pair;
-   asm bne.same @p0_check_end_b;
-   asm sty GRP0;
-   asm beq.same @p0_done_b;     // CPX left Z=1; STY preserves flags
-   asm @p0_check_end_b:;
-   asm cpx.z paddleball_p0_end_pair;
-   asm bne.same @p0_done_b;
-   asm sta GRP0;
-   asm @p0_done_b:;
+   asm {
+       cpx.z paddleball_p0_start_pair
+       bne.same @p0_check_end_b
+       sty GRP0
+       beq.same @p0_done_b
+       ; CPX left Z=1; STY preserves flags
+       @p0_check_end_b:
+       cpx.z paddleball_p0_end_pair
+       bne.same @p0_done_b
+       sta GRP0
+       @p0_done_b:
 
-   asm cpx.z paddleball_p1_start_pair;
-   asm bne.same @p1_check_end_b;
-   asm sty GRP1;
-   asm beq.same @p1_done_b;
-   asm @p1_check_end_b:;
-   asm cpx.z paddleball_p1_end_pair;
-   asm bne.same @p1_done_b;
-   asm sta GRP1;
-   asm @p1_done_b:;
+       cpx.z paddleball_p1_start_pair
+       bne.same @p1_check_end_b
+       sty GRP1
+       beq.same @p1_done_b
+       @p1_check_end_b:
+       cpx.z paddleball_p1_end_pair
+       bne.same @p1_done_b
+       sta GRP1
+       @p1_done_b:
+   }
 
    paddles_sample2();
    WSYNC := $A;
 
    // Pair line B: same object schedule, channel 3.
-   asm cpx.z paddleball_m0_start_pair;
-   asm bne.same @m0_check_end_b;
-   asm sty ENAM0;
-   asm beq.same @m0_done_b;
-   asm @m0_check_end_b:;
-   asm cpx.z paddleball_m0_end_pair;
-   asm bne.same @m0_done_b;
-   asm sta ENAM0;
-   asm @m0_done_b:;
+   asm {
+       cpx.z paddleball_m0_start_pair
+       bne.same @m0_check_end_b
+       sty ENAM0
+       beq.same @m0_done_b
+       @m0_check_end_b:
+       cpx.z paddleball_m0_end_pair
+       bne.same @m0_done_b
+       sta ENAM0
+       @m0_done_b:
 
-   asm cpx.z paddleball_m1_start_pair;
-   asm bne.same @m1_check_end_b;
-   asm sty ENAM1;
-   asm beq.same @m1_done_b;
-   asm @m1_check_end_b:;
-   asm cpx.z paddleball_m1_end_pair;
-   asm bne.same @m1_done_b;
-   asm sta ENAM1;
-   asm @m1_done_b:;
+       cpx.z paddleball_m1_start_pair
+       bne.same @m1_check_end_b
+       sty ENAM1
+       beq.same @m1_done_b
+       @m1_check_end_b:
+       cpx.z paddleball_m1_end_pair
+       bne.same @m1_done_b
+       sta ENAM1
+       @m1_done_b:
 
-   asm cpx.z paddleball_ball_start_pair;
-   asm bne.same @ball_check_end_b;
-   asm sty ENABL;
-   asm beq.same @ball_done_b;
-   asm @ball_check_end_b:;
-   asm cpx.z paddleball_ball_end_pair;
-   asm bne.same @ball_done_b;
-   asm sta ENABL;
-   asm @ball_done_b:;
+       cpx.z paddleball_ball_start_pair
+       bne.same @ball_check_end_b
+       sty ENABL
+       beq.same @ball_done_b
+       @ball_check_end_b:
+       cpx.z paddleball_ball_end_pair
+       bne.same @ball_done_b
+       sta ENABL
+       @ball_done_b:
+   }
 
    paddles_sample3();
-   asm inx;
-   asm txa;
-   asm and #4;
-   asm cmp #4;
-   asm lda #0;
-   asm ror;
-   asm sta WSYNC;
-   asm sta PF2;
-   asm asl;                   // keep A=0 through the player transition checks
+   asm {
+       inx
+       txa
+       and #4
+       cmp #4
+       lda #0
+       ror
+       sta WSYNC
+       sta PF2
+       asl
+   }                   // keep A=0 through the player transition checks
    paddles_advance_pair();
-   asm cpx #88;
-   asm bne @pair01;
-
-   // Line 176: the x=88 precompute above already cleared PF2. Clear every
-   // gameplay object before the bottom wall.
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta ENAM0;
-   asm sta ENAM1;
-   asm sta ENABL;
-   asm sta WSYNC;
-
-   // Lines 177..180: four-line bottom wall.
-   asm lda #$ff;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
+   asm {
+       cpx #88
+       bne @pair01
+       ; Line 176: the x=88 precompute above already cleared PF2. Clear every
+       ; gameplay object before the bottom wall.
+       lda #0
+       sta GRP0
+       sta GRP1
+       sta ENAM0
+       sta ENAM1
+       sta ENABL
+       sta WSYNC
+       ; Lines 177..180: four-line bottom wall.
+       lda #$ff
+       sta PF0
+       sta PF1
+       sta PF2
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+   }
 }
 
 uint8_t ball_right := 1;

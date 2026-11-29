@@ -5,13 +5,15 @@
 # expectstdout: chess RAM symbols preserve exact ROM bytes
 # expectexit: 0
 use strict;use warnings;use Cwd qw(abs_path);use File::Find;use File::Basename qw(dirname);use File::Path qw(make_path);
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_statements);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);make_path($out);$out=abs_path($out);
 my$example="$repo/examples/06_games/chess";
 sub load{open my$f,'<:raw',$_[0]or die"$_[0]: $!";local$/;return<$f>}
 sub save{make_path(dirname($_[0]));open my$f,'>:raw',$_[0]or die$!;print$f $_[1];close$f or die$!}
 sub run{open my$f,'-|',@_ or die$!;local$/;my$s=<$f>//'';close$f or die"@_ failed\n$s";}
 my%value;my$layout=load("$example/ram_layout.c26");
-while($layout=~/asm (CHESS_\w+) = ([^;]+);/g){
+for my$statement(assembly_statements($layout)){
+ next unless $statement=~/\A(CHESS_\w+) = (.+)\z/;
  my($name,$expr)=($1,$2);
  $expr=~s/\$([0-9a-f]+)/hex($1)/gei;
  $expr=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:die"unknown $1"/ge;
@@ -26,7 +28,9 @@ find({no_chdir=>1,wanted=>sub{
  return unless -f$_&&/\.(?:c26|pl|dot)\z/;
  my$relative=substr($_,length($example)+1);my$text=load($_);
  if($relative=~/\.c26\z/&&$relative ne'ram_layout.c26'){
-  $text!~/\basm\s+(?:lda|sta|ldx|stx|ldy|sty)\s+\$(?:1[0-7][0-9a-f]{2}|3[ef])\b/i or die"literal RAM/mapper operand in $relative";
+  for my$statement(assembly_statements($text)){
+   $statement!~/\A(?:lda|sta|ldx|stx|ldy|sty)\s+\$(?:1[0-7][0-9a-f]{2}|3[ef])\b/i or die"literal RAM/mapper operand in $relative";
+  }
  }
  # Keep the canonical definitions and the generator that reads their bases.
  # Expand consumers independently to literal operands for a reference build.

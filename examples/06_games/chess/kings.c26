@@ -34,55 +34,140 @@ bank0 bank5 const uint8_t ui_status_art[27] := {
 };
 // Preserve the normal artwork pointer/Y unless this actual king has status.
 inline void ui_king_art(void) {
-    asm jsr ui_king_status;asm bcc.same @ordinary;asm tay;
-    asm lda #<ui_status_art;asm sta.z operand;asm lda #>ui_status_art;asm sta.z operand + 1;
-    asm @ordinary:;
+    asm {
+        jsr ui_king_status
+        bcc.same @ordinary
+        tay
+        lda #<ui_status_art
+        sta.z operand
+        lda #>ui_status_art
+        sta.z operand + 1
+        @ordinary:
+    }
 }
 bank0 bank5 void ui_king_status(void) {
-    asm lda.z ui_piece;asm and #7;asm cmp #6;asm bne.same @ordinary;
-    asm lda.z ui_game;asm and #2;asm beq.same @live;
-    asm lda.z ui_square;asm cmp.z ui_promotion;asm bne.same @ordinary;
-    asm lda #18;asm bit.z ui_game;asm bvc.same @status;
-    asm lda #9;asm bne.same @status;
-    asm @live:;asm lda.z ui_square;asm cmp.z ui_check;asm bne.same @ordinary;asm lda #0;
-    asm @status:;asm sec;asm rts;
-    asm @ordinary:;asm clc;
+    asm {
+        lda.z ui_piece
+        and #7
+        cmp #6
+        bne.same @ordinary
+        lda.z ui_game
+        and #2
+        beq.same @live
+        lda.z ui_square
+        cmp.z ui_promotion
+        bne.same @ordinary
+        lda #18
+        bit.z ui_game
+        bvc.same @status
+        lda #9
+        bne.same @status
+        @live:
+        lda.z ui_square
+        cmp.z ui_check
+        bne.same @ordinary
+        lda #0
+        @status:
+        sec
+        rts
+        @ordinary:
+        clc
+    }
 }
 // X is the physical louvre row; all status kings use normal piece ink below
 // their three red marker rows, irrespective of cursor/last-move accents.
 inline void ui_king_ink(void) {
-    asm lda.z kind;asm lsr a;asm bcc.same @ordinary;
-    asm lda #70;asm cpx #3;asm bcc.same @ready;
-    asm lda.z kind;asm and #14;
-    asm @ready:;asm sec;asm jmp @ink_end;
-    asm @ordinary:;asm clc;
-    asm @ink_end:;
+    asm {
+        lda.z kind
+        lsr a
+        bcc.same @ordinary
+        lda #70
+        cpx #3
+        bcc.same @ready
+        lda.z kind
+        and #14
+        @ready:
+        sec
+        jmp @ink_end
+        @ordinary:
+        clc
+        @ink_end:
+    }
 }
 // The status probe yields to live input/redraws and uses the same independent
 // cartridge context as human mobility, before that context is initialized.
 bank0 void ui_status_scan(void) {
-    asm lda.z ui_check;asm cmp #192;asm bcs.same @probe;
-    asm and #63;asm sta.z ui_dirty;asm lda #192;asm sta.z ui_check;
-    asm lda #0;asm sta.z ui_valid;
-    asm @return:;asm rts;asm @probe:;
+    asm {
+        lda.z ui_check
+        cmp #192
+        bcs.same @probe
+        and #63
+        sta.z ui_dirty
+        lda #192
+        sta.z ui_check
+        lda #0
+        sta.z ui_valid
+        @return:
+        rts
+        @probe:
+    }
     ui_mobility_swap();
-    asm lda.z ui_check;asm cmp #192;asm bne.same @resume;
-    asm ldx #0;asm lda.z ui_game;asm and #1;asm bne.same @black;
-    asm lda #14;asm ldx #63;asm bne.same @owner;
-    asm @black:;asm lda #6;
-    asm @owner:;asm sta.z ui_pixels;asm stx.z ui_pixels + 4;
-    asm lda #0;asm sta.z ui_colors + 5;asm lda #2;asm sta.z ui_colors + 4;asm sta.z ui_valid;
-    asm lda #255;asm sta.z ui_check;
-    asm @resume:;asm lda.z ui_reset;asm ora #192;asm sta.z ui_reset;
+    asm {
+        lda.z ui_check
+        cmp #192
+        bne.same @resume
+        ldx #0
+        lda.z ui_game
+        and #1
+        bne.same @black
+        lda #14
+        ldx #63
+        bne.same @owner
+        @black:
+        lda #6
+        @owner:
+        sta.z ui_pixels
+        stx.z ui_pixels + 4
+        lda #0
+        sta.z ui_colors + 5
+        lda #2
+        sta.z ui_colors + 4
+        sta.z ui_valid
+        lda #255
+        sta.z ui_check
+        @resume:
+        lda.z ui_reset
+        ora #192
+        sta.z ui_reset
+    }
     ui_rules_step();
-    asm lda.z ui_valid;asm cmp #64;asm bcc.same @suspend;
-    asm lda.z ui_pixels + 5;asm ldx.z ui_valid;asm cpx #70;asm beq.same @result;
-    asm ora #64;asm @result:;asm sta.z ui_check;
-    asm @suspend:;ui_mobility_swap();
-    asm lda.z ui_reset;asm and #31;asm sta.z ui_reset;
-    asm lda.z ui_check;asm cmp #64;asm bcs.same @done;
-    asm sta.z ui_dirty;asm lda #127;asm sta.z ui_sound;
-    // ui_mobility_swap leaves X=$ff after exchanging its two square bytes.
-    asm lda #0;asm sta.z ui_valid;asm stx.z ui_hover;
-    asm @done:;
+    asm {
+        lda.z ui_valid
+        cmp #64
+        bcc.same @suspend
+        lda.z ui_pixels + 5
+        ldx.z ui_valid
+        cpx #70
+        beq.same @result
+        ora #64
+        @result:
+        sta.z ui_check
+        @suspend:
+    }ui_mobility_swap();
+    asm {
+        lda.z ui_reset
+        and #31
+        sta.z ui_reset
+        lda.z ui_check
+        cmp #64
+        bcs.same @done
+        sta.z ui_dirty
+        lda #127
+        sta.z ui_sound
+        ; ui_mobility_swap leaves X=$ff after exchanging its two square bytes.
+        lda #0
+        sta.z ui_valid
+        stx.z ui_hover
+        @done:
+    }
 }

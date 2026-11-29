@@ -3,30 +3,79 @@
 // redraw/validation or commit is pending, so UI transfer buffers are dead.
 // Load/store the independent rules buffers; exchange live squares and phase.
 bank0 void ui_terminal_ready(void) {
-    asm lda.z ui_glyph;asm sta.z ui_promotion;asm sta.z ui_dirty;
-    asm lda.z ui_cursor;asm sta.z ui_dirty_next;
+    asm {
+        lda.z ui_glyph
+        sta.z ui_promotion
+        sta.z ui_dirty
+        lda.z ui_cursor
+        sta.z ui_dirty_next
+    }
     ui_terminal_finish();
 }
 bank5 void ui_terminal_finish(void) {
-    asm lda #0;asm sta.z ui_valid;asm sta.z ui_pending;asm sta.z ui_fire;
-    asm lda #255;asm sta.z ui_hover;asm sta.z ui_selected;
-    asm lda #128;asm sta.z ui_sound;asm lda #32;asm sta.z ui_flash;
+    asm {
+        lda #0
+        sta.z ui_valid
+        sta.z ui_pending
+        sta.z ui_fire
+        lda #255
+        sta.z ui_hover
+        sta.z ui_selected
+        lda #128
+        sta.z ui_sound
+        lda #32
+        sta.z ui_flash
+    }
 }
 // The suspended human rules context follows the seven 64-byte search slots.
 // The last slot holds one exact availability color per source square.
 // Search reuses the first 45 cache bytes; every new human turn refills them.
 bank7 void ui_mobility_swap(void) {
-    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
-    // Cursor 64 is the source-complete command, never a playable square.
-    asm ldx.z ui_cursor;asm cpx #64;asm bne @exchange;
-    asm ldx.z ui_selected;asm lda.z ui_valid;asm sta CHESS_CACHE_WRITE,x;asm jmp @restore_rom;
-    asm @exchange:;asm ldx #15;asm bit.z ui_reset;asm bvs @save;
-    // build.pl asserts that the sixteen rules-buffer bytes are contiguous.
-    asm @load:;asm lda CHESS_CONTEXT_READ,x;asm sta.zx ui_colors,x;asm dex;asm bpl @load;asm jmp @squares_begin;
-    asm @save:;asm lda.zx ui_colors,x;asm sta CHESS_CONTEXT_WRITE,x;asm dex;asm bpl @save;
-    asm @squares_begin:;
-    asm ldx #1;asm @squares:;asm lda.zx ui_cursor,x;asm ldy CHESS_CONTEXT_SQUARES_READ,x;
-    asm sta CHESS_CONTEXT_SQUARES_WRITE,x;asm tya;asm sta.zx ui_cursor,x;asm dex;asm bpl @squares;
-    asm ldy.z ui_valid;asm lda CHESS_CONTEXT_PHASE_READ;asm sta.z ui_valid;asm sty CHESS_CONTEXT_PHASE_WRITE;
-    asm @restore_rom:;asm lda #0;asm sta CHESS_ROM_SELECT;
+    asm {
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        ; Cursor 64 is the source-complete command, never a playable square.
+        ldx.z ui_cursor
+        cpx #64
+        bne @exchange
+        ldx.z ui_selected
+        lda.z ui_valid
+        sta CHESS_CACHE_WRITE,x
+        jmp @restore_rom
+        @exchange:
+        ldx #15
+        bit.z ui_reset
+        bvs @save
+        ; build.pl asserts that the sixteen rules-buffer bytes are contiguous.
+        @load:
+        lda CHESS_CONTEXT_READ,x
+        sta.zx ui_colors,x
+        dex
+        bpl @load
+        jmp @squares_begin
+        @save:
+        lda.zx ui_colors,x
+        sta CHESS_CONTEXT_WRITE,x
+        dex
+        bpl @save
+        @squares_begin:
+        ldx #1
+        @squares:
+        lda.zx ui_cursor,x
+        ldy CHESS_CONTEXT_SQUARES_READ,x
+        sta CHESS_CONTEXT_SQUARES_WRITE,x
+        tya
+        sta.zx ui_cursor,x
+        dex
+        bpl @squares
+        ldy.z ui_valid
+        lda CHESS_CONTEXT_PHASE_READ
+        sta.z ui_valid
+        sty CHESS_CONTEXT_PHASE_WRITE
+        @restore_rom:
+        lda #0
+        sta CHESS_ROM_SELECT
+    }
 }

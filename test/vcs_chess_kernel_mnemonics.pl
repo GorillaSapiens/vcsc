@@ -7,6 +7,7 @@
 # CC0-1.0. Independent reference for the formerly hand-encoded RAM kernel.
 use strict;use warnings;use Cwd qw(abs_path);use File::Find;
 use File::Basename qw(dirname);use File::Path qw(make_path);
+use FindBin;use lib $FindBin::Bin;use ExampleAssembly qw(assembly_statements);
 my($repo,$out)=@ARGV;$repo=abs_path($repo);make_path($out);$out=abs_path($out);
 my$example="$repo/examples/06_games/chess";
 sub load{open my$f,'<:raw',$_[0]or die"$_[0]: $!";local$/;return<$f>}
@@ -27,9 +28,12 @@ my@row=(
  36,64);
 @row==114 or die'legacy row size';
 my$kernel=load("$example/kernel.c26");
-$kernel!~/\basm\s+\.(?:byte|word)\b/ or die'instructions hidden in data directives';
-$kernel=~/asm SAX\.z PF0;/&&$kernel=~/asm inc\.a IR_RESP1_STROBE;/&&
- $kernel=~/asm inc\.z IR_RESP1_STROBE;/&&$kernel=~/asm jmp ir_next;/ or die'named kernel instructions missing';
+my@instructions=assembly_statements($kernel);
+!grep(/^\.(?:byte|word)\b/,@instructions) or die'instructions hidden in data directives';
+my%instructions=map{$_=>1}@instructions;
+for('SAX.z PF0','inc.a IR_RESP1_STROBE','inc.z IR_RESP1_STROBE','jmp ir_next'){
+ $instructions{$_} or die'named kernel instructions missing';
+}
 load("$example/build.pl")=~/'-Wa,--illegals'/ or die'unofficial mnemonic opt-in missing';
 
 my$copy="$out/reference-source";
@@ -38,8 +42,8 @@ find({no_chdir=>1,wanted=>sub{
  save("$copy/".substr($_,length($example)+1),load($_));
 }},$example);
 my$generator=load("$copy/make_kernel.pl");
-replace(\$generator,q{join('',@code)},'"asm .byte '.join(',',@row).';\n"');
-replace(\$generator,'asm ir_return:;asm jmp ir_next;',q{asm ir_return:;asm .byte \$4c,<ir_next,>ir_next;});
+replace(\$generator,q{join('',@code)},'"    .byte '.join(',',@row).'\n"');
+replace(\$generator,'    jmp ir_next',q{    .byte \$4c,<ir_next,>ir_next});
 save("$copy/make_kernel.pl",$generator);
 local$ENV{VCSC}="$repo/driver/vcsc";local$ENV{VCS_DIR}="$repo/libraries/vcs";
 run($^X,"$example/build.pl","$out/named");

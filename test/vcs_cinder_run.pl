@@ -51,16 +51,16 @@ for my$mode(qw(no_kill thick_ceiling bad_inverse forgotten_treasure chasing_mons
       $broken=~s/run_kill := CXM0P & 0x80;/run_kill := 0;/ or die 'kill boundary';
    }
    elsif($mode eq 'thick_ceiling') {
-       $broken=~s/asm adc #10;/asm adc #16;/ or die 'ceiling boundary';
+        $broken=~s/\badc #10\b/adc #16/ or die 'ceiling boundary';
    }
    elsif($mode eq 'bad_inverse') {
-      $broken=~s/asm eor #\$b4;/asm eor #\$b5;/ or die 'inverse boundary';
+       $broken=~s/\beor #\$b4\b/eor #\$b5/ or die 'inverse boundary';
    }
    elsif($mode eq 'forgotten_treasure') {
-       $broken=~s/asm ora.ax treasure_taken,x;/asm lda #0;/ or die 'treasure boundary';
+        $broken=~s/\bora.ax treasure_taken,x\b/lda #0/ or die 'treasure boundary';
    }
    elsif($mode eq 'red_monsters') {
-      $broken=~s/asm lda.ax hazard_colors,x;/asm lda #\$46;/ or die 'monster color boundary';
+       $broken=~s/\blda.ax hazard_colors,x\b/lda #\$46/ or die 'monster color boundary';
    }
     elsif($mode eq 'no_music') {
       $broken=~s/AUDV1 := 2;/AUDV1 := 0;/ or die 'music boundary';
@@ -68,7 +68,7 @@ for my$mode(qw(no_kill thick_ceiling bad_inverse forgotten_treasure chasing_mons
     elsif($mode eq 'superchip_dummy') {
        open my$k,'<',"$repo/examples/_common/cinder_run_wide.c26" or die$!;
        my$kernel=do {local$/;<$k>};close$k;
-       $kernel=~s/asm tya;\n   asm and #\$0f;\n   asm tay;\n   asm lda.ay game_reposition_table,y;/asm lda game_reposition_table + 16 - 256,y;/ or die 'Superchip lookup boundary';
+        $kernel=~s/\btya\s+and #\$0f\s+tay\s+lda.ay game_reposition_table,y\b/lda game_reposition_table + 16 - 256,y/ or die 'Superchip lookup boundary';
        open my$kout,'>',"$tmp/unsafe_wide.c26" or die$!;print{$kout}$kernel;close$kout;
        $broken=~s{\Q$repo/examples/_common/cinder_run_wide.c26\E}{$tmp/unsafe_wide.c26} or die 'Superchip kernel relocation';
     }
@@ -79,19 +79,19 @@ for my$mode(qw(no_kill thick_ceiling bad_inverse forgotten_treasure chasing_mons
        $broken=~s/(if \(run_shot_y > (?:29|45|61)\) \{ enemy_index := )[123];/${1}0;/g or die 'target slot boundary';
     }
     elsif($mode eq 'no_respawn_delay') {
-       $broken=~s/asm adc #48;/asm lda #1;/ or die 'respawn delay boundary';
+        $broken=~s/\badc #48\b/lda #1/ or die 'respawn delay boundary';
     }
     elsif($mode eq 'facing_spawns') {
-       $broken=~s/asm bcc.same \@spawn;/asm bit.a run_facing;\n   asm bpl.same \@spawn;/ or die 'random spawn side boundary';
+        $broken=~s/\bbcc.same \@spawn\b/bit.a run_facing\n       bpl.same \@spawn/ or die 'random spawn side boundary';
     }
     elsif($mode eq 'treasure_gunfire') {
        $broken=~s/run_sound := 0x8c;/run_sound := 0x26;/ or die 'treasure chime boundary';
     }
     elsif($mode eq 'resurrected_cache') {
-       $broken=~s/asm lda.ax enemy_delay,x;\n   asm beq.same \@active_art;/asm lda #0;\n   asm beq.same \@active_art;/ or die 'waiting artwork boundary';
+        $broken=~s/\blda.ax enemy_delay,x(\s+beq.same \@active_art\b)/lda #0$1/ or die 'waiting artwork boundary';
     }
     elsif($mode eq 'camera_respawn') {
-       $broken=~s/asm lda.ax enemy_delay,x;\n   asm bne.same \@camera_left_next;/asm lda #0;\n   asm bne.same \@camera_left_next;/ or die 'waiting camera boundary';
+        $broken=~s/\blda.ax enemy_delay,x(\s+bne.same \@camera_left_next\b)/lda #0$1/ or die 'waiting camera boundary';
     }
     elsif($mode eq 'no_life_reward') {
        $broken=~s/if \(run_lives < 11\) \{ run_lives\+\+; \}/if (run_lives < 11) { run_lives := run_lives; }/ or die 'life reward boundary';
@@ -103,7 +103,7 @@ for my$mode(qw(no_kill thick_ceiling bad_inverse forgotten_treasure chasing_mons
        $broken=~s/if \(run_mode == 2\) \{ COLUBK := 0; COLUPF := 0x04; \}/if (run_mode == 2) { COLUBK := 0x82; COLUPF := 0x26; }/ or die 'death palette boundary';
     }
    else {
-       $broken=~s/asm lda.ax enemy_direction,x;/asm lda #1;/ or die 'monster boundary';
+        $broken=~s/\blda.ax enemy_direction,x\b/lda #1/ or die 'monster boundary';
    }
    open my$f,'>',"$tmp/$mode.c26" or die$!; print{$f}$broken; close$f;
    run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$tmp/$mode.map",

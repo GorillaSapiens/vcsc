@@ -352,23 +352,27 @@ bank2 void read_board(void) {
 // not touch the scheduler's VBLANK/overscan deadlines. The next visible row's
 // WSYNC rounds each timer interval to a fixed number of scanlines.
 inline void startup_clear(void) {
-   asm sta WSYNC;
-   asm lda #0;
-   asm sta.z PF0;
-   asm sta.z PF1;
-   asm sta.z PF2;
+   asm {
+       sta WSYNC
+       lda #0
+       sta.z PF0
+       sta.z PF1
+       sta.z PF2
+   }
 }
 
 inline void startup_blank(uint8_t ticks) {
     asm sta WSYNC;
    TIM64T := ticks;
    startup_work();
-   asm @blank_wait:;
-   asm lda TIMINT;
-   asm bmi @blank_done;
-   asm lda INTIM;
-   asm bne @blank_wait;
-   asm @blank_done:;
+   asm {
+       @blank_wait:
+       lda TIMINT
+       bmi @blank_done
+       lda INTIM
+       bne @blank_wait
+       @blank_done:
+   }
 }
 
 bank1 void prepare_splash(void) {
@@ -380,16 +384,20 @@ bank1 void prepare_splash(void) {
    REFP0 := 0;REFP1 := 0;
    COLUP0 := 0x0e;COLUP1 := 0x0e;
    // Adjacent eight-pixel players, each with three close copies.
-   asm sta WSYNC;
-   asm ldx #7;
-   asm @splash_position:;
-   asm dex;
-   asm bne.same @splash_position;
-   asm sta.z RESP0;
-   asm sta.z RESP1;
+   asm {
+       sta WSYNC
+       ldx #7
+       @splash_position:
+       dex
+       bne.same @splash_position
+       sta.z RESP0
+       sta.z RESP1
+   }
    HMP0 := 0xe0;HMP1 := 0xf0;
-   asm sta WSYNC;
-   asm sta HMOVE;
+   asm {
+       sta WSYNC
+       sta HMOVE
+   }
    ENAM0 := 0;ENAM1 := 0;ENABL := 0;
 }
 
@@ -397,81 +405,89 @@ bank1 void draw_splash(void) {
    startup_clear();
    startup_blank(50);
    source := 0;
-   asm ldy #0;
-   asm @bitmap_line:;
-   asm sta WSYNC;
-   asm lda splash_bitmap_0,y;
-   asm sta.z GRP0;
-   asm lda splash_bitmap_1,y;
-   asm sta.z GRP1;
-   asm lda splash_bitmap_2,y;
-   asm sta.z GRP0;
-   asm lda splash_bitmap_3,y;
-   asm sta.z value;
-   asm ldx splash_bitmap_4,y;
-   asm lda splash_bitmap_5,y;
-   asm tay;
-   asm lda.z value;
-   asm sta.z GRP1;
-   asm stx.z GRP0;
-   asm sty.z GRP1;
-   asm sta.z GRP0;
-   asm ldy.z source;
-   asm iny;
-   asm sty.z source;
-   asm cpy #96;
-   asm bne.same @bitmap_line;
-   asm sta WSYNC;
-   asm lda #0;
-   asm sta.z GRP0;
-   asm sta.z GRP1;
-   asm sta.z GRP0;
+   asm {
+       ldy #0
+       @bitmap_line:
+       sta WSYNC
+       lda splash_bitmap_0,y
+       sta.z GRP0
+       lda splash_bitmap_1,y
+       sta.z GRP1
+       lda splash_bitmap_2,y
+       sta.z GRP0
+       lda splash_bitmap_3,y
+       sta.z value
+       ldx splash_bitmap_4,y
+       lda splash_bitmap_5,y
+       tay
+       lda.z value
+       sta.z GRP1
+       stx.z GRP0
+       sty.z GRP1
+       sta.z GRP0
+       ldy.z source
+       iny
+       sty.z source
+       cpy #96
+       bne.same @bitmap_line
+       sta WSYNC
+       lda #0
+       sta.z GRP0
+       sta.z GRP1
+       sta.z GRP0
+   }
    startup_clear();
    startup_blank(16);
    CTRLPF := 1;COLUPF := CHESS_BLUE;
-   asm ir_splash_progress:;asm .export ir_splash_progress;asm ldy.z ui_repeat;
-   asm ldx #8;
-   asm @progress_line:;
-   asm sta WSYNC;
-   asm lda splash_progress_1,y;
-   asm sta.z PF1;
-   asm lda splash_progress_2,y;
-   asm sta.z PF2;
-   asm dex;
-    asm bne @progress_line;
+   asm {
+       ir_splash_progress:
+       .export ir_splash_progress
+       ldy.z ui_repeat
+       ldx #8
+       @progress_line:
+       sta WSYNC
+       lda splash_progress_1,y
+       sta.z PF1
+       lda splash_progress_2,y
+       sta.z PF2
+       dex
+       bne @progress_line
+   }
     startup_clear();
     startup_blank(3);
     // Quiet 30x5 LOADING caption, centered inside the same 48-pixel strip.
     source := 96;
-    asm ldy #96;
-    asm @loading_line:;
-    asm sta WSYNC;
-    asm lda splash_bitmap_0,y;
-    asm sta.z GRP0;
-    asm lda splash_bitmap_1,y;
-    asm sta.z GRP1;
-    asm lda splash_bitmap_2,y;
-    asm sta.z GRP0;
-    asm lda splash_bitmap_3,y;
-    asm sta.z value;
-    asm ldx splash_bitmap_4,y;
-    asm lda splash_bitmap_5,y;
-    asm tay;
-    asm lda.z value;
-    asm sta.z GRP1;
-    asm stx.z GRP0;
-    asm sty.z GRP1;
-    asm sta.z GRP0;
-    asm ldy.z source;
-    asm iny;
-    asm sty.z source;
-    asm cpy #101;
-    asm bne.same @loading_line;
-    asm sta WSYNC;
-    asm lda #0;
-    asm sta.z GRP0;
-    asm sta.z GRP1;
-    asm sta.z GRP0;
+    asm {
+        ldy #96
+        @loading_line:
+        sta WSYNC
+        lda splash_bitmap_0,y
+        sta.z GRP0
+        lda splash_bitmap_1,y
+        sta.z GRP1
+        lda splash_bitmap_2,y
+        sta.z GRP0
+        lda splash_bitmap_3,y
+        sta.z value
+        ldx splash_bitmap_4,y
+        lda splash_bitmap_5,y
+        tay
+        lda.z value
+        sta.z GRP1
+        stx.z GRP0
+        sty.z GRP1
+        sta.z GRP0
+        ldy.z source
+        iny
+        sty.z source
+        cpy #101
+        bne.same @loading_line
+        sta WSYNC
+        lda #0
+        sta.z GRP0
+        sta.z GRP1
+        sta.z GRP0
+    }
     startup_blank(20);
     asm sta WSYNC;
 }
@@ -514,37 +530,71 @@ bank1 void prepare_refresh(void) {
     COLUP0 := 0x0e;COLUP1 := 0x0e;COLUPF := CHESS_BLUE;CTRLPF := 1;
     VDELP0 := 0;VDELP1 := 0;NUSIZ0 := 6;NUSIZ1 := 6;
     REFP0 := 0;REFP1 := 0;HMCLR := $A;
-    asm sta WSYNC;
-    asm ldx #5;
-    asm @wait_position:;asm dex;asm bne.same @wait_position;
-    asm nop;asm nop;asm sta.z RESP0;asm nop;asm sta.z RESP1;
+    asm {
+        sta WSYNC
+        ldx #5
+        @wait_position:
+        dex
+        bne.same @wait_position
+        nop
+        nop
+        sta.z RESP0
+        nop
+        sta.z RESP1
+    }
     HMP0 := 0;HMP1 := 0xf0;
-    asm sta WSYNC;asm sta HMOVE;
+    asm {
+        sta WSYNC
+        sta HMOVE
+    }
     refreshing := 2;
 }
 bank1 void draw_refresh(void) {
     asm sta WSYNC;
     ui_flip_blank(58);
-    asm ldy #0;
-    asm @wait_text:;
-    asm sta WSYNC;
-    asm lda wait_bitmap_0,y;asm sta.z GRP0;
-    asm lda wait_bitmap_1,y;asm sta.z GRP1;
-    asm .repeat 8;asm nop;asm .endrepeat;asm bit.z $40;
-    asm lda wait_bitmap_2,y;asm sta.z GRP0;
-    asm lda wait_bitmap_3,y;asm sta.z GRP1;
-    asm lda wait_bitmap_4,y;asm sta.z GRP0;
-    asm lda wait_bitmap_5,y;asm sta.z GRP1;
-    asm iny;asm cpy #32;asm bne.same @wait_text;
-    asm sta WSYNC;asm lda #0;asm sta.z GRP0;asm sta.z GRP1;
+    asm {
+        ldy #0
+        @wait_text:
+        sta WSYNC
+        lda wait_bitmap_0,y
+        sta.z GRP0
+        lda wait_bitmap_1,y
+        sta.z GRP1
+        .repeat 8
+        nop
+        .endrepeat
+        bit.z $40
+        lda wait_bitmap_2,y
+        sta.z GRP0
+        lda wait_bitmap_3,y
+        sta.z GRP1
+        lda wait_bitmap_4,y
+        sta.z GRP0
+        lda wait_bitmap_5,y
+        sta.z GRP1
+        iny
+        cpy #32
+        bne.same @wait_text
+        sta WSYNC
+        lda #0
+        sta.z GRP0
+        sta.z GRP1
+    }
     ui_flip_blank(6);
-    asm ldy.z rank;asm lda wait_progress_level,y;asm tay;
-    asm ldx #8;
-    asm @wait_progress:;
-    asm sta WSYNC;
-    asm lda splash_progress_1,y;asm sta.z PF1;
-    asm lda splash_progress_2,y;asm sta.z PF2;
-    asm dex;asm bne.same @wait_progress;
+    asm {
+        ldy.z rank
+        lda wait_progress_level,y
+        tay
+        ldx #8
+        @wait_progress:
+        sta WSYNC
+        lda splash_progress_1,y
+        sta.z PF1
+        lda splash_progress_2,y
+        sta.z PF2
+        dex
+        bne.same @wait_progress
+    }
     startup_clear();
     ui_flip_blank(101);
     asm sta WSYNC;
@@ -554,10 +604,15 @@ bank0 void ui_begin_frame(void) {
     vcs_ntsc_vsync();vcs_ntsc_begin_vblank();TIM64T := 52;poll_reset();poll_view();
     // A viewpoint rebuild reuses the glyph buffer. Restart any half-built
     // corner glyph rather than storing its overwritten pixels afterward.
-    asm lda.z ui_notice;asm bpl @level_buffer_ready;
-    asm lda.z refreshing;asm beq @level_buffer_ready;
-    asm lda #128;asm sta.z ui_notice;
-    asm @level_buffer_ready:;
+    asm {
+        lda.z ui_notice
+        bpl @level_buffer_ready
+        lda.z refreshing
+        beq @level_buffer_ready
+        lda #128
+        sta.z ui_notice
+        @level_buffer_ready:
+    }
 }
 
 include "kernel.c26"

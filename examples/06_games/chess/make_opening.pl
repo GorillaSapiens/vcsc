@@ -31,18 +31,55 @@ print$o "bank1 void ui_opening_seed(void) {\n";
 print$o "    if (!UI_OPENING_CACHED) { return; }\n";
 my@green=grep{$mask[int($_/8)]&(1<<(7-$_%8))}0..63;
 if($enabled){join(',',@green)eq'48,49,50,51,52,53,54,55,57,62' or die'opening source mask';}
-print$o "    asm lda #1;asm sta.z ui_glyph;asm ldx #63;asm lda #70;\n";
-print$o "    asm jsr ui_opening_write;\n";
-print$o "    asm lda #124;asm sta.z ui_check;\n";
-print$o "}\n";
-print$o "bank5 void ui_opening_green(void) {\n";
-print$o "    asm lda #5;asm sta.z ui_glyph;asm ldx #55;asm lda #198;\n";
-print$o "    asm \@opening_pawns:;asm jsr ui_opening_write;asm dex;asm cpx #47;asm bne \@opening_pawns;\n";
-print$o "    asm ldx #57;asm jsr ui_opening_write;asm ldx #62;asm jsr ui_opening_write;\n}\n";
-print$o "bank7 void ui_opening_write(void) {\n";
-print$o "    asm tay;asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;asm tya;asm cpx #63;asm bne \@opening_one;\n";
-print$o "    asm \@opening_fill:;asm sta CHESS_CACHE_WRITE,x;asm dex;asm bne \@opening_fill;\n";
-print$o "    asm \@opening_one:;asm sta CHESS_CACHE_WRITE,x;asm ldy.z ui_glyph;asm sty CHESS_ROM_SELECT;\n}\n";
+print$o <<'C26';
+    asm {
+        lda #1
+        sta.z ui_glyph
+        ldx #63
+        lda #70
+        jsr ui_opening_write
+        lda #124
+        sta.z ui_check
+    }
+}
+bank5 void ui_opening_green(void) {
+    asm {
+        lda #5
+        sta.z ui_glyph
+        ldx #55
+        lda #198
+        @opening_pawns:
+        jsr ui_opening_write
+        dex
+        cpx #47
+        bne @opening_pawns
+        ldx #57
+        jsr ui_opening_write
+        ldx #62
+        jsr ui_opening_write
+    }
+}
+bank7 void ui_opening_write(void) {
+    asm {
+        tay
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        tya
+        cpx #63
+        bne @opening_one
+        @opening_fill:
+        sta CHESS_CACHE_WRITE,x
+        dex
+        bne @opening_fill
+        @opening_one:
+        sta CHESS_CACHE_WRITE,x
+        ldy.z ui_glyph
+        sty CHESS_ROM_SELECT
+    }
+}
+C26
 close$o or die$!;
 my$config=$out;$config=~s{[^/]+$}{opening_config.c26};
 open my$c,'>',$config or die"$config: $!";

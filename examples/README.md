@@ -117,6 +117,15 @@ follow-up. `test/example_assembly_allowlist.pl` inventories every remaining
 example assembly block by normalized-statement hash, so new assembly cannot
 quietly enter the examples without review.
 
+Consecutive assembly instructions use `asm { ... }` blocks, with one assembler
+statement per line and `;` comments. Isolated instructions may retain the
+single-line `asm instruction;` form. Assembly blocks belong inside the ordinary
+braced bodies of conditionals and loops; they do not replace those braces.
+Line-oriented `alias` definitions retain single-line assembly because a multiline
+assembly block would terminate the alias definition prematurely.
+The inventory hashes individual assembly statements in either spelling, ignoring
+comments and block delimiters but preserving instruction order and operands.
+
 The animated sprite gallery is intentionally a high-level stress case: frame-page
 selection, pointer arithmetic, packed-color expansion, palette lookup, and frame
 installation are ordinary VCSC. Its remaining assembly is the small console

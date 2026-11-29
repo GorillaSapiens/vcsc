@@ -6,14 +6,14 @@ use FindBin;
 my($output)=@ARGV;@ARGV==1 or die"usage: $0 OUTPUT\n";
 open my$layout,'<',"$FindBin::Bin/ram_layout.c26" or die"RAM layout: $!";
 my$layout_text=do{local$/;<$layout>};close$layout;
-$layout_text=~/asm CHESS_RAM_WRITE = \$([0-9a-f]+);/i or die'RAM write-port base';
+$layout_text=~/\bCHESS_RAM_WRITE = \$([0-9a-f]+);?\s*$/mi or die'RAM write-port base';
 my$write_base=hex$1;
-$layout_text=~/asm CHESS_RAM_READ = \$([0-9a-f]+);/i or die'RAM read-port base';
+$layout_text=~/\bCHESS_RAM_READ = \$([0-9a-f]+);?\s*$/mi or die'RAM read-port base';
 my$read_base=hex$1;
  # Generate assembler instructions, not a hand-encoded byte stream. Track sizes
  # only to construct the operand-patching tables; the assembler owns encoding.
  my(@code,@glyph,@color,@edge);my($c,$pc)=(0,0);
- my$emit=sub{my($instruction,$size,$cycles)=@_;push@code,"asm $instruction;\n";$pc+=$size;$c+=$cycles;};
+ my$emit=sub{my($instruction,$size,$cycles)=@_;push@code,"    $instruction\n";$pc+=$size;$c+=$cycles;};
  my$ld=sub{my($op,$v)=@_;$emit->("$op #$v",2,2);};
  my$st=sub{my($op,$reg,$abs)=@_;my$mode=$abs?'a':'z';$emit->("$op.$mode $reg",$abs?3:2,$abs?4:3);};
  my$g=sub{my($col,$op)=@_;$op//='lda';$glyph[$col]=$pc+1;$ld->($op,0);};
@@ -25,7 +25,7 @@ my$read_base=hex$1;
   # SAX clears PF0's displayed high nibble: A has only edge/bank bits there,
   # while file d's right-shifted seven-bit artwork is below 64. Keep its cycle.
   $c=0;$emit->('nop',1,2);$p->(2,'ldy');$g->(3,'ldx');
-  push@code,"// Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.\n";
+   push@code,"    ; Unofficial NMOS SAX stores A & X; -Wa,--illegals is required.\n";
   $st->('SAX','PF0',0);
   $g->(0);$st->('sta','GRP0',0);$p->(0);$st->('sta','COLUP0',0);
  $g->(2);$st->('sta','GRP1',0);$st->('sty','COLUP1',0);
@@ -69,8 +69,8 @@ my$read_base=hex$1;
  $data.="bank2 void ir_templates(void) {\n".
         "// RESP1's \$51 mirror: reads return open bus; BOTH INC writes strobe it.\n".
         "// Use a hardware equate, not the write-only C RESP1 object, for this RMW.\n".
-        "asm IR_RESP1_STROBE = \$51;\nasm ir_row:;asm .export ir_row;\n".join('',@code).
-          "asm ir_return:;asm jmp ir_next;\n}\n";
+        "asm {\n    IR_RESP1_STROBE = \$51\n    ir_row:\n    .export ir_row\n".join('',@code).
+          "    ir_return:\n    jmp ir_next\n}\n}\n";
  $data.='bank7 const uint8_t ir_lo[9] := {'.join(',',map{$_&255}@base)."};\n";
  $data.='bank7 const uint8_t ir_hi[9] := {'.join(',',map{($write_base+$_)>>8}@base)."};\n";
  $data.="bank7 const uint8_t ir_first[4] := {0,4,0,4};\n";

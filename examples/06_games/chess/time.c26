@@ -6,81 +6,212 @@
 bank2 const uint8_t ai_frames_lo[7] := {0,132,8,140,172,180,192};
 bank2 const uint8_t ai_frames_hi[7] := {0,3,7,10,38,45,168};
 bank2 void ai_time_begin(void) {
-    asm ldy.z ui_level;asm lda ai_frames_lo,y;asm ldx #0;asm jsr ai_time_write;
-    asm ldy.z ui_level;asm lda ai_frames_hi,y;asm inx;asm jsr ai_time_write;
-    asm lda #255;asm inx;asm jsr ai_time_write;
-    asm lda #0;asm ldx #4;asm jsr ai_time_write;asm sta.z ui_dirty_next;
-    asm lda #1;asm sta.z ai_depth;
+    asm {
+        ldy.z ui_level
+        lda ai_frames_lo,y
+        ldx #0
+        jsr ai_time_write
+        ldy.z ui_level
+        lda ai_frames_hi,y
+        inx
+        jsr ai_time_write
+        lda #255
+        inx
+        jsr ai_time_write
+        lda #0
+        ldx #4
+        jsr ai_time_write
+        sta.z ui_dirty_next
+        lda #1
+        sta.z ai_depth
+    }
 }
 // Called once per frame at main's stack depth, never once per search quantum.
 // Does not borrow the live rules/evaluation buffers or history aliases.
 bank2 void ai_clock(void) {
-    asm lda.z ui_level;asm beq @done;
-    asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @done;
-    asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @done;
-    asm ldx #0;asm jsr ai_time_read;asm bne @low;
-    asm inx;asm jsr ai_time_read;asm beq @expired;
-    asm sec;asm sbc #1;asm jsr ai_time_write;
-    asm dex;asm lda #0;
-    asm @low:;asm sec;asm sbc #1;asm jsr ai_time_write;asm bne @done;
-    asm inx;asm jsr ai_time_read;asm bne @done;
-    asm @expired:;asm lda #1;asm sta.z ui_dirty_next;
-    asm @done:;
+    asm {
+        lda.z ui_level
+        beq @done
+        lda.z ui_game
+        and #92
+        cmp #4
+        bne @done
+        lda.z ui_game
+        and #1
+        cmp.z flipped
+        beq @done
+        ldx #0
+        jsr ai_time_read
+        bne @low
+        inx
+        jsr ai_time_read
+        beq @expired
+        sec
+        sbc #1
+        jsr ai_time_write
+        dex
+        lda #0
+        @low:
+        sec
+        sbc #1
+        jsr ai_time_write
+        bne @done
+        inx
+        jsr ai_time_read
+        bne @done
+        @expired:
+        lda #1
+        sta.z ui_dirty_next
+        @done:
+    }
 }
 inline void ai_timeout(void) {
-    asm ldx #2;asm jsr ai_time_read;asm cmp #255;asm beq @done;
-    asm sta.z ui_pending;asm inx;asm jsr ai_time_read;asm sta.z ui_promotion;
-    asm lda #0;asm sta.z ai_ply;asm lda #5;asm sta.z startup_phase;
-    asm @done:;
+    asm {
+        ldx #2
+        jsr ai_time_read
+        cmp #255
+        beq @done
+        sta.z ui_pending
+        inx
+        jsr ai_time_read
+        sta.z ui_promotion
+        lda #0
+        sta.z ai_ply
+        lda #5
+        sta.z startup_phase
+        @done:
+    }
 }
 // A fully validated root move is usable even before depth one completes.
 inline void ai_fallback(void) {
-    asm ldx #2;asm jsr ai_time_read;asm cmp #255;asm bne @done;
-    asm lda.z ui_selected;asm jsr ai_time_write;
-    asm inx;asm lda.z ui_cursor;asm jsr ai_time_write;
-    asm @done:;
+    asm {
+        ldx #2
+        jsr ai_time_read
+        cmp #255
+        bne @done
+        lda.z ui_selected
+        jsr ai_time_write
+        inx
+        lda.z ui_cursor
+        jsr ai_time_write
+        @done:
+    }
 }
 inline void ai_iteration(void) {
-    asm lda.z ui_dirty_next;asm bne @complete;asm lda.z ui_pending;asm cmp #255;asm beq @complete;
-    asm ldx #2;asm lda.z ui_pending;asm jsr ai_time_write;
-    asm inx;asm lda.z ui_promotion;asm jsr ai_time_write;
-    asm inx;asm lda.z ai_depth;asm jsr ai_time_write;
-    // Six plies fit the existing seven-slot stack. A proven mate can finish
-    // early; otherwise deepen until time expires or the allocated limit is met.
-    asm lda.z ai_depth;asm cmp #6;asm beq @complete;
-    asm lda.z offset + 1;asm cmp #117;asm bne @deepen;
-    asm lda.z offset;asm cmp #42;asm bcc @deepen;asm cmp #49;asm bcc @complete;
-    asm @deepen:;
+    asm {
+        lda.z ui_dirty_next
+        bne @complete
+        lda.z ui_pending
+        cmp #255
+        beq @complete
+        ldx #2
+        lda.z ui_pending
+        jsr ai_time_write
+        inx
+        lda.z ui_promotion
+        jsr ai_time_write
+        inx
+        lda.z ai_depth
+        jsr ai_time_write
+        ; Six plies fit the existing seven-slot stack. A proven mate can finish
+        ; early; otherwise deepen until time expires or the allocated limit is met.
+        lda.z ai_depth
+        cmp #6
+        beq @complete
+        lda.z offset + 1
+        cmp #117
+        bne @deepen
+        lda.z offset
+        cmp #42
+        bcc @deepen
+        cmp #49
+        bcc @complete
+        @deepen:
+    }
     ai_depth++;ai_new_node();
-    asm lda #207;asm sta.z operand;asm lda #138;asm sta.z operand + 1;
-    asm lda #49;asm sta.z write_port;asm lda #117;asm sta.z write_port + 1;
-    asm @complete:;
+    asm {
+        lda #207
+        sta.z operand
+        lda #138
+        sta.z operand + 1
+        lda #49
+        sta.z write_port
+        lda #117
+        sta.z write_port + 1
+        @complete:
+    }
 }
 bank2 void ai_control(void) {
-    asm lda.z startup_phase;asm bne @not_generate;asm lda.z ui_dirty_next;asm bne @not_generate;
+    asm {
+        lda.z startup_phase
+        bne @not_generate
+        lda.z ui_dirty_next
+        bne @not_generate
+    }
         ai_generate();
-        asm lda.z ui_cursor;asm cmp #64;asm bcs @generated;
-        ai_candidate();asm @generated:;asm rts;
-    asm @not_generate:;
-    asm lda.z startup_phase;asm cmp #10;asm bne @not_update;
-    asm jsr ai_reversal_score;
+        asm {
+            lda.z ui_cursor
+            cmp #64
+            bcs @generated
+        }
+        ai_candidate();asm {
+            @generated:
+            rts
+            @not_generate:
+            lda.z startup_phase
+            cmp #10
+            bne @not_update
+            jsr ai_reversal_score
+        }
     ai_update();return;
-    asm @not_update:;
-    asm lda.z ai_ply;asm bne @deadline;asm lda.z startup_phase;asm cmp #1;asm bne @deadline;
-    ai_fallback();asm @deadline:;
-    asm lda.z ui_dirty_next;asm beq @not_expired;
+    asm {
+        @not_update:
+        lda.z ai_ply
+        bne @deadline
+        lda.z startup_phase
+        cmp #1
+        bne @deadline
+    }
+    ai_fallback();asm {
+        @deadline:
+        lda.z ui_dirty_next
+        beq @not_expired
+    }
     ai_timeout();return;
-    asm @not_expired:;asm lda.z startup_phase;asm cmp #1;asm beq @finished;
+    asm {
+        @not_expired:
+        lda.z startup_phase
+        cmp #1
+        beq @finished
+    }
     ai_iteration();
     asm @finished:;
 }
 // Only fixed ROM can execute while cartridge RAM occupies the switch window.
 // Register-only bridges return to ROM 2, preserving X and the transferred A.
 bank7 void ai_time_read(void) {
-    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
-    asm lda CHESS_AI_READ,x;asm ldy #2;asm sty CHESS_ROM_SELECT;asm cmp #0;
+    asm {
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        lda CHESS_AI_READ,x
+        ldy #2
+        sty CHESS_ROM_SELECT
+        cmp #0
+    }
 }
 bank7 void ai_time_write(void) {
-    asm tay;asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
-    asm tya;asm sta CHESS_AI_WRITE,x;asm ldy #2;asm sty CHESS_ROM_SELECT;asm cmp #0;
+    asm {
+        tay
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        tya
+        sta CHESS_AI_WRITE,x
+        ldy #2
+        sty CHESS_ROM_SELECT
+        cmp #0
+    }
 }

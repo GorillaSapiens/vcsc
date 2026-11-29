@@ -109,9 +109,11 @@ void main(void) {
 
    // Prove the CV write alias functionally, while also embedding the exact
    // STA $F400,Y byte pattern Stella uses for CV autodetection.
-   asm lda #$11;
-   asm ldy #0;
-   asm sta cv_bss,y;
+   asm {
+       lda #$11
+       ldy #0
+       sta cv_bss,y
+   }
    cv_data := 0xA5;
    cv_bss[511] := 0x22;
    cv_bss[1022] := 0x33;

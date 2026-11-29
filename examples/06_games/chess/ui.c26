@@ -54,13 +54,15 @@ inline void ui_end_overscan(void) {
 }
 bank3 void ui_initialize(void) {
     chess_ram_symbols();
-    asm .def kind startup_scratch;
-    asm .def source startup_scratch + 1;
-    asm .def next_rank startup_scratch + 2;
-    asm .def cell startup_scratch + 3;
-    asm .def value startup_scratch + 4;
-    asm .def slot startup_scratch + 5;
-    asm .def startup_phase startup_scratch + 6;
+    asm {
+        .def kind startup_scratch
+        .def source startup_scratch + 1
+        .def next_rank startup_scratch + 2
+        .def cell startup_scratch + 3
+        .def value startup_scratch + 4
+        .def slot startup_scratch + 5
+        .def startup_phase startup_scratch + 6
+    }
     ui_cursor := 27;ui_selected := 255;ui_dirty := 27;ui_dirty_next := 255;ui_fire := 0;ui_repeat := 0;startup_phase := 0;
     ui_flash := 32;ui_sound := 0;ui_pending := 0;ui_joy := 255;ui_notice := 0;ui_pause := 0;AUDV0 := 0;AUDV1 := 0;
     ui_valid := 0;ui_hover := 255;ui_last := 255;ui_last_to := 255;ui_ep := 255;ui_promotion := 0;ui_game := UI_OPENING_CACHED * 32;
@@ -99,11 +101,23 @@ bank0 void ui_end_music(void) {
     if (ui_fire & 8) { AUDV0 := 4; }
     if ((ui_fire & 15) == 15) { AUDV0 := 0; }
     // Do not borrow glyph/rules buffers while the terminal king is being patched.
-    asm lda.z ui_fire;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm tax;
-    asm lda.z ui_game;asm and #64;asm beq @draw_note;
-    asm lda ui_mate_notes,x;asm bne @note_ready;
-    asm @draw_note:;asm lda ui_draw_notes,x;
-    asm @note_ready:;asm sta.z AUDF0;
+    asm {
+        lda.z ui_fire
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda.z ui_game
+        and #64
+        beq @draw_note
+        lda ui_mate_notes,x
+        bne @note_ready
+        @draw_note:
+        lda ui_draw_notes,x
+        @note_ready:
+        sta.z AUDF0
+    }
     ui_fire++;ui_sound--;
 }
 bank3 void ui_animate(void) {
@@ -147,26 +161,55 @@ bank3 void ui_write(void) {
 bank3 void ui_sample_joy(void) {
     // XOR only the joystick nibble; preserve packed castling rights without
     // borrowing rendering scratch that may still be live between frames.
-    asm lda SWCHA;asm eor.z ui_joy;asm and #240;asm beq.same @same_joy;
-    asm eor.z ui_joy;asm sta.z ui_joy;
-    asm and #240;asm cmp #240;asm beq.same @same_joy;
-    asm ldx.z ui_pending;asm cpx #1;asm beq.same @same_joy;asm sta.z ui_pending;
-    asm @same_joy:;
+    asm {
+        lda SWCHA
+        eor.z ui_joy
+        and #240
+        beq.same @same_joy
+        eor.z ui_joy
+        sta.z ui_joy
+        and #240
+        cmp #240
+        beq.same @same_joy
+        ldx.z ui_pending
+        cpx #1
+        beq.same @same_joy
+        sta.z ui_pending
+        @same_joy:
+    }
 }
 bank3 void ui_tick(void) {
-    asm lda.z ui_notice;asm bne.same @tick_return;
-    asm lda.z ui_game;asm bmi.same @tick_ready;
-    asm lda.z ui_reset;asm and #2;asm bne.same @tick_ready;
-    asm lda.z ui_game;asm and #30;asm bne.same @tick_return;
-    asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq.same @tick_ready;
-    asm @tick_return:;asm rts;asm @tick_ready:;
+    asm {
+        lda.z ui_notice
+        bne.same @tick_return
+        lda.z ui_game
+        bmi.same @tick_ready
+        lda.z ui_reset
+        and #2
+        bne.same @tick_ready
+        lda.z ui_game
+        and #30
+        bne.same @tick_return
+        lda.z ui_game
+        and #1
+        cmp.z flipped
+        beq.same @tick_ready
+        @tick_return:
+        rts
+        @tick_ready:
+    }
     // Sample edges even during a flash patch; a short Fire press or joystick
     // tap must not disappear just because two glyph banks are being updated.
     if (INPT4 & 128) { ui_fire := 0; }
     else { if (!ui_fire) { ui_fire := 1;ui_pending := 1; } }
     ui_sample_joy();
     // Repeat time is elapsed video frames, not available redraw/input slots.
-    asm lda.z ui_repeat;asm beq @repeat_clock_ready;asm dec.z ui_repeat;asm @repeat_clock_ready:;
+    asm {
+        lda.z ui_repeat
+        beq @repeat_clock_ready
+        dec.z ui_repeat
+        @repeat_clock_ready:
+    }
     if (ui_dirty != 255) {
         if (ui_valid >= 64 && startup_phase < 14) { ui_prepare_group(); }
         return;
@@ -197,12 +240,18 @@ bank3 void ui_tick(void) {
         return;
     }
     value := SWCHA;
-    if (ui_pending) { value := ui_pending;ui_pending := 0;asm lda #20;asm jmp @direction_ready; }
+    if (ui_pending) { value := ui_pending;ui_pending := 0;asm {
+        lda #20
+        jmp @direction_ready
+    } }
     else { if (ui_promotion && ui_valid == 0xc6 && !(value & 16)) { ui_repeat := 0;return; } }
     if ((value & 240) == 240) { ui_repeat := 0;return; }
     if (ui_repeat) { return; }
-    asm lda #8;
-    asm @direction_ready:;asm sta.z ui_repeat;ui_square := ui_cursor;
+    asm {
+        lda #8
+        @direction_ready:
+        sta.z ui_repeat
+    }ui_square := ui_cursor;
     if (!(value & 16) && ui_promotion && ui_valid == 0xc6) {
         if (ui_promotion == 5) { ui_promotion := 2; }
         else { if (ui_promotion == 2) { ui_promotion := 4; }
@@ -218,31 +267,61 @@ bank3 void ui_tick(void) {
         ui_flash := (ui_flash & 128) | 32;ui_sound := 131;
         ui_valid := 0;ui_hover := 255;
         if (ui_selected == 255) { ui_flash := 32; }
-        asm lda.z ui_last_to;asm cmp #255;asm beq.same @movement_done;
-        asm jmp ui_leave_origin;asm @movement_done:;
+        asm {
+            lda.z ui_last_to
+            cmp #255
+            beq.same @movement_done
+            jmp ui_leave_origin
+            @movement_done:
+        }
     } else { if (ui_selected != 255) { ui_sound := 104; } }
 }
 
 // The destination accent belongs to the cursor parked at the last origin.
 // Clear the destination, then erase the origin and draw the cursor last.
 bank3 void ui_leave_origin(void) {
-    asm lda.z ui_last;asm eor.z ui_square;asm and #191;asm bne.same @leave_done;
-    asm lda.z ui_last_to;asm sta.z ui_dirty;
-    asm lda.z ui_square;asm sta.z ui_dirty_next;
-    asm lda #255;asm sta.z ui_last_to;
-    asm lda.z ui_reset;asm ora #4;asm sta.z ui_reset;
-    asm @leave_done:;
+    asm {
+        lda.z ui_last
+        eor.z ui_square
+        and #191
+        bne.same @leave_done
+        lda.z ui_last_to
+        sta.z ui_dirty
+        lda.z ui_square
+        sta.z ui_dirty_next
+        lda #255
+        sta.z ui_last_to
+        lda.z ui_reset
+        ora #4
+        sta.z ui_reset
+        @leave_done:
+    }
 }
 
 bank3 void ui_apply_move(void) {
     // Erase the previous destination accent before replacing it; retain Fire.
-    asm lda.z ui_last_to;asm cmp #255;asm beq.same @commit_ready;
-    asm cmp.z ui_selected;asm beq.same @commit_ready;asm cmp.z ui_cursor;asm beq.same @commit_ready;
-    asm sta.z ui_dirty;asm lda #255;asm sta.z ui_last_to;asm rts;
-    asm @commit_ready:;
+    asm {
+        lda.z ui_last_to
+        cmp #255
+        beq.same @commit_ready
+        cmp.z ui_selected
+        beq.same @commit_ready
+        cmp.z ui_cursor
+        beq.same @commit_ready
+        sta.z ui_dirty
+        lda #255
+        sta.z ui_last_to
+        rts
+        @commit_ready:
+    }
     ui_rules_commit();
-    asm lda.z ui_game;asm and #4;asm beq @human_commit;
-    asm jsr ai_reversal_remember;asm @human_commit:;
+    asm {
+        lda.z ui_game
+        and #4
+        beq @human_commit
+        jsr ai_reversal_remember
+        @human_commit:
+    }
     ui_square := ui_selected;ui_read();
     ui_last := ui_selected;if (ui_piece & 8) { ui_last |= 64; }
     ui_last_to := ui_cursor;
@@ -251,24 +330,54 @@ bank3 void ui_apply_move(void) {
     ui_square := ui_selected;ui_piece := 0;ui_write();
     ui_dirty_next := ui_cursor;ui_cursor := ui_selected;
     ui_dirty := ui_cursor;ui_selected := 255;
-    asm lda.z ui_check;asm cmp #64;asm bcc.same @was_checked;asm lda #64;
-    asm @was_checked:;asm ora #128;asm sta.z ui_check;
+    asm {
+        lda.z ui_check
+        cmp #64
+        bcc.same @was_checked
+        lda #64
+        @was_checked:
+        ora #128
+        sta.z ui_check
+    }
     if (!(ui_game & 4)) { ui_flash := 32; }
     ui_sound := 88;ui_valid := 0;ui_hover := 255;ui_pending := 0;ui_promotion := 0;
-    asm lda.z ui_game;asm bmi.same @manual_move;
-    asm lda.z ui_reset;asm and #2;asm bne.same @manual_move;
-    asm lda.z ui_game;asm and #4;asm bne @pause_ready;
-    asm lda #15;asm sta.z ui_pause;asm @pause_ready:;
-    asm lda.z ui_reset;asm and #223;asm sta.z ui_reset;
-    asm lda.z ui_game;asm eor #1;asm and #223;asm sta.z ui_game;
-    asm and #8;asm beq.same @manual_move;
-    asm lda.z ui_game;asm eor #24;asm sta.z ui_game;
-    asm @manual_move:;
+    asm {
+        lda.z ui_game
+        bmi.same @manual_move
+        lda.z ui_reset
+        and #2
+        bne.same @manual_move
+        lda.z ui_game
+        and #4
+        bne @pause_ready
+        lda #15
+        sta.z ui_pause
+        @pause_ready:
+        lda.z ui_reset
+        and #223
+        sta.z ui_reset
+        lda.z ui_game
+        eor #1
+        and #223
+        sta.z ui_game
+        and #8
+        beq.same @manual_move
+        lda.z ui_game
+        eor #24
+        sta.z ui_game
+        @manual_move:
+    }
 }
 // CC0-1.0. Flip only live glyphs and piece colors, never kernel templates,
 // playfield masks, positioning, bank links, or return addresses.
 inline void ui_flip_blank(uint8_t ticks) {
     asm sta WSYNC;TIM64T := ticks;ui_flip_work();
-    asm @flip_wait:;asm lda TIMINT;asm bmi.same @flip_wait_done;
-    asm lda INTIM;asm bne.same @flip_wait;asm @flip_wait_done:;
+    asm {
+        @flip_wait:
+        lda TIMINT
+        bmi.same @flip_wait_done
+        lda INTIM
+        bne.same @flip_wait
+        @flip_wait_done:
+    }
 }

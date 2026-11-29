@@ -16,6 +16,20 @@ $frame=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadli
 # Preserve the scheduler's explicit loads/cycle phases while spelling strobe
 # stores as direct-register assignments, as required of public examples.
 $frame=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
+# Group complete assembly-only lines, retaining the library's mixed C26/strobe
+# lines unchanged. Semicolons and // comments become assembler block syntax.
+my$asm_line=qr/^[ \t]*asm [^;\n]*;?[ \t]*\n/m;
+my$comment_line=qr/^[ \t]*(?:\/\/[^\n]*)?\n/m;
+$frame=~s{($asm_line(?:(?:$comment_line)*$asm_line)+)}{
+ my$group=$1;$group=~/^([ \t]*)asm/ or die'frame assembly indentation';my$indent=$1;
+ my$body='';
+ for my$line(split /\n/,$group){
+  if($line=~s/^[ \t]*asm //){$line=~s/;?[ \t]*$//;$body.="$indent    $line\n";}
+  elsif($line=~s/^[ \t]*\/\//;/){$body.="$indent    $line\n";}
+  else{$body.="\n";}
+ }
+ "${indent}asm {\n$body$indent}\n";
+}gme;
 save("$generated/frame.c26","// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$frame);
 run($^X,"$here/make_wait.pl","$lib/fonts/big_ascii.c26","$generated/wait.c26");
 run($^X,"$here/make_navigation.pl","$generated/navigation_tables.c26");

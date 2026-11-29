@@ -7,85 +7,224 @@ enum chess_patch_instruction {
     IR_OPCODE_PHA := 0x48,
     IR_OPCODE_JMP_ABSOLUTE := 0x4c
 };
-inline void select_rank(void) { asm lda.z rank;asm lsr a;asm tax;asm lda ir_draw_banks,x;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT; }
-bank4 void select_rom(void) { asm lda #4;asm sta CHESS_ROM_SELECT; }
+inline void select_rank(void) { asm {
+    lda.z rank
+    lsr a
+    tax
+    lda ir_draw_banks,x
+    lsr a
+    lsr a
+    sta CHESS_RAM_SELECT
+} }
+bank4 void select_rom(void) { asm {
+    lda #4
+    sta CHESS_ROM_SELECT
+} }
 // Indexed writes into a 3E write port must NEVER cross a page: the 6502's
 // dummy read would write the open bus into the wrong-page RAM byte.
 inline void ir_poke(void) {
-    asm tya;asm clc;asm adc.z write_port;asm sta.z write_port;
-    asm bcc.same @ir_poke_carry;asm inc.z write_port + 1;asm @ir_poke_carry:;
-    asm ldy #0;asm lda.z value;asm sta (write_port),y;
+    asm {
+        tya
+        clc
+        adc.z write_port
+        sta.z write_port
+        bcc.same @ir_poke_carry
+        inc.z write_port + 1
+        @ir_poke_carry:
+        ldy #0
+        lda.z value
+        sta (write_port),y
+    }
 }
 
 // Rank selects a head/tail half; cell selects its chronological row. The
 // four/five-row startup phases now share one complete 1K rank bank.
 inline void ir_row_index(void) {
-    asm lda.z rank;asm and #3;asm tax;asm lda ir_first,x;
-    asm clc;asm adc.z cell;asm tax;
+    asm {
+        lda.z rank
+        and #3
+        tax
+        lda ir_first,x
+        clc
+        adc.z cell
+        tax
+    }
 }
 // Omit row zero's NOP; rows six/seven use PHA padding; row eight ends in JMP.
 // The complete rank is 1024 bytes, with no instruction at the write-port edge.
 bank2 void ir_copy_read(void) {
-    asm lda.z offset + 1;asm sta.z cell;
-    asm ldy #114;asm lda.z rank;asm and #1;asm bne @tail_length;
-    asm lda.z cell;asm bne @length_ready;asm dey;asm jmp @length_ready;
-    asm @tail_length:;asm lda.z cell;asm cmp #2;asm bcc @length_ready;
-    asm iny;asm cmp #4;asm beq @length_ready;asm dey;asm dey;
-    asm @length_ready:;asm sty.z value;
-    asm ldx.z offset;asm lda.z rank;asm and #1;asm bne @copy_ready;
-    asm lda.z cell;asm bne @copy_ready;asm inx;asm @copy_ready:;asm ldy #0;
-    asm @read:;asm lda ir_row,x;asm sta ui_pixels,y;asm inx;asm iny;asm cpy #8;asm bne.same @read;
+    asm {
+        lda.z offset + 1
+        sta.z cell
+        ldy #114
+        lda.z rank
+        and #1
+        bne @tail_length
+        lda.z cell
+        bne @length_ready
+        dey
+        jmp @length_ready
+        @tail_length:
+        lda.z cell
+        cmp #2
+        bcc @length_ready
+        iny
+        cmp #4
+        beq @length_ready
+        dey
+        dey
+        @length_ready:
+        sty.z value
+        ldx.z offset
+        lda.z rank
+        and #1
+        bne @copy_ready
+        lda.z cell
+        bne @copy_ready
+        inx
+        @copy_ready:
+        ldy #0
+        @read:
+        lda ir_row,x
+        sta ui_pixels,y
+        inx
+        iny
+        cpy #8
+        bne.same @read
+    }
     source := 8;
-    asm lda.z offset;asm cmp #112;asm bne @done;
+    asm {
+        lda.z offset
+        cmp #112
+        bne @done
+    }
     source := 2;
-    asm lda.z rank;asm and #1;asm bne @tail_end;
-    asm lda.z cell;asm bne @done;asm lda #1;asm sta.z source;asm jmp @done;
-    asm @tail_end:;asm lda.z cell;asm cmp #2;asm bcc @done;asm cmp #4;asm beq @jump_end;
-    ui_pixels[0] := IR_OPCODE_PHA;source := 1;asm jmp @done;
-    asm @jump_end:;ui_pixels[0] := IR_OPCODE_JMP_ABSOLUTE;
-    asm lda ir_return + 1;asm sta.z ui_pixels + 1;asm lda ir_return + 2;asm sta.z ui_pixels + 2;
+    asm {
+        lda.z rank
+        and #1
+        bne @tail_end
+        lda.z cell
+        bne @done
+        lda #1
+        sta.z source
+        jmp @done
+        @tail_end:
+        lda.z cell
+        cmp #2
+        bcc @done
+        cmp #4
+        beq @jump_end
+    }
+    ui_pixels[0] := IR_OPCODE_PHA;source := 1;asm {
+        jmp @done
+        @jump_end:
+    }ui_pixels[0] := IR_OPCODE_JMP_ABSOLUTE;
+    asm {
+        lda ir_return + 1
+        sta.z ui_pixels + 1
+        lda ir_return + 2
+        sta.z ui_pixels + 2
+    }
     source := 3;
     asm @done:;
 }
 bank7 void ir_copy(void) {
     ir_row_index();
-    asm clc;asm lda ir_lo,x;asm adc.z offset;asm sta.z write_port;
-    asm lda ir_hi,x;asm adc #0;asm sta.z write_port + 1;
-    asm lda.z rank;asm and #1;asm bne @copy_address_ready;asm lda.z cell;asm bne @copy_address_ready;
-    asm inc.z write_port;asm bne @copy_address_ready;asm inc.z write_port + 1;asm @copy_address_ready:;
-    select_rank();asm ldy #0;asm ldx #0;
-    // Port writes use Y=0, including chunks straddling a page boundary.
-    asm @write:;asm lda ui_pixels,x;asm sta (write_port),y;asm inc.z write_port;
-    asm bne.same @carry;asm inc.z write_port + 1;asm @carry:;
-    asm inx;asm cpx.z source;asm bne.same @write;
-    asm clc;asm lda.z offset;asm adc.z source;asm sta.z offset;
-    asm cmp.z value;asm bcc.same @done;
-    asm lda #0;asm sta.z offset;asm inc.z offset + 1;asm @done:;
-    asm lda #4;asm sta CHESS_ROM_SELECT;
+    asm {
+        clc
+        lda ir_lo,x
+        adc.z offset
+        sta.z write_port
+        lda ir_hi,x
+        adc #0
+        sta.z write_port + 1
+        lda.z rank
+        and #1
+        bne @copy_address_ready
+        lda.z cell
+        bne @copy_address_ready
+        inc.z write_port
+        bne @copy_address_ready
+        inc.z write_port + 1
+        @copy_address_ready:
+    }
+    select_rank();asm {
+        ldy #0
+        ldx #0
+        ; Port writes use Y=0, including chunks straddling a page boundary.
+        @write:
+        lda ui_pixels,x
+        sta (write_port),y
+        inc.z write_port
+        bne.same @carry
+        inc.z write_port + 1
+        @carry:
+        inx
+        cpx.z source
+        bne.same @write
+        clc
+        lda.z offset
+        adc.z source
+        sta.z offset
+        cmp.z value
+        bcc.same @done
+        lda #0
+        sta.z offset
+        inc.z offset + 1
+        @done:
+        lda #4
+        sta CHESS_ROM_SELECT
+    }
 }
 bank2 void ir_setup(void) {
     next_rank := 0;if (rank < 16 && !(rank & 2)) { next_rank := 192; }
     ir_row_index();
-    asm lda ir_lo,x;asm sta.z operand;asm lda ir_hi,x;asm sta.z operand + 1;
+    asm {
+        lda ir_lo,x
+        sta.z operand
+        lda ir_hi,x
+        sta.z operand + 1
+    }
     ui_colors[0] := next_rank;
     asm jmp ir_setup_write;
 }
 bank7 void ir_setup_write(void) {
-    asm lda.z operand;asm sta.z write_port;asm lda.z operand + 1;asm sta.z write_port + 1;
+    asm {
+        lda.z operand
+        sta.z write_port
+        lda.z operand + 1
+        sta.z write_port + 1
+    }
     select_rank();
     value := next_rank;asm ldy ir_edge;ir_poke();
-    asm lda.z operand;asm sta.z write_port;asm lda.z operand + 1;asm sta.z write_port + 1;
+    asm {
+        lda.z operand
+        sta.z write_port
+        lda.z operand + 1
+        sta.z write_port + 1
+    }
     value := ui_colors[0];asm ldy ir_edge + 1;ir_poke();
     cell++;
-    asm lda #2;asm sta CHESS_ROM_SELECT;
+    asm {
+        lda #2
+        sta CHESS_ROM_SELECT
+    }
 }
 bank7 void startup_work(void) {
-    asm lda.z rank;asm cmp #18;asm beq @startup_return;
-    asm lda INTIM;asm cmp #35;asm bcs @startup_ready;
-    asm @startup_return:;asm rts;asm @startup_ready:;
-    // Count bounded work units, not rank: startup revisits the even half
-    // after copying the odd half. These input bytes are idle until gameplay.
-    asm inc.z ui_pending;
+    asm {
+        lda.z rank
+        cmp #18
+        beq @startup_return
+        lda INTIM
+        cmp #35
+        bcs @startup_ready
+        @startup_return:
+        rts
+        @startup_ready:
+        ; Count bounded work units, not rank: startup revisits the even half
+        ; after copying the odd half. These input bytes are idle until gameplay.
+        inc.z ui_pending
+    }
     // 612 paired-copy units + 81 row setups + 162 artwork/color units.
     // ceil(855 / 16) keeps the sixteen-step splash bar monotonic.
     if (ui_pending == 54) { ui_pending := 0;asm inc.z ui_repeat; }
@@ -96,15 +235,32 @@ bank7 void startup_work(void) {
         ir_start_setup();return;
     }
     if (startup_phase == 2) { slot := offset;ui_flip_build();startup_phase := 3;return; }
-    ui_color_prepare();ui_store();asm dec.z rank;asm inc.z offset;startup_phase := 2;
-    asm lda.z offset + 1;asm bne @startup_done;asm lda.z offset;asm cmp #9;asm bne @startup_done;
-        asm inc.z rank;asm inc.z rank;offset := 0;startup_phase := 0;
+    ui_color_prepare();ui_store();asm {
+        dec.z rank
+        inc.z offset
+    }startup_phase := 2;
+    asm {
+        lda.z offset + 1
+        bne @startup_done
+        lda.z offset
+        cmp #9
+        bne @startup_done
+        inc.z rank
+        inc.z rank
+    }offset := 0;startup_phase := 0;
         if (rank == 18) { ui_repeat := 16; }
     asm @startup_done:;
 }
 bank5 void ir_start_setup(void) {
     ir_setup();
-    asm lda.z rank;asm and #3;asm tax;asm lda.z cell;asm cmp ir_count,x;asm bne @setup_return;
+    asm {
+        lda.z rank
+        and #3
+        tax
+        lda.z cell
+        cmp ir_count,x
+        bne @setup_return
+    }
     offset := 0;
     if (!(rank & 1)) { asm inc.z rank;startup_phase := 0; }
     else { asm dec.z rank;startup_phase := 2; }
@@ -115,10 +271,18 @@ bank4 void ir_start_copy(void) {
         ui_colors[1] := 2;
         asm @copy_chunk:;
         ir_copy_read();ir_copy();
-        asm lda.z rank;asm and #3;asm tax;
-        asm lda.z offset + 1;asm cmp ir_count,x;asm beq @copy_complete;
-        asm dec.z ui_colors + 1;asm bne @copy_chunk;asm jmp @ir_start_return;
-        asm @copy_complete:;
+        asm {
+            lda.z rank
+            and #3
+            tax
+            lda.z offset + 1
+            cmp ir_count,x
+            beq @copy_complete
+            dec.z ui_colors + 1
+            bne @copy_chunk
+            jmp @ir_start_return
+            @copy_complete:
+        }
             cell := 0;startup_phase := 1;
         asm @ir_start_return:;
         return;
@@ -137,27 +301,80 @@ bank4 void ui_build(void) {
     if (flipped) { slot := 63 - slot; }slot &= 7;
 }
 bank5 void ui_build_rows(void) {
-    asm @row:;asm lda #0;asm sta.z value;asm ldx.z cell;asm cpx #9;asm bcs @align;
-    asm lda.z ui_piece;asm and #7;asm sta.z kind;
-    asm lda.z ui_game;asm and #2;asm beq @live_art;
-    // Game over has no interactive cursor, but the final move still has a
-    // steady origin marker, including after a complete viewpoint rebuild.
-    asm lda.z ui_square;asm eor.z ui_last;asm and #191;asm bne @art;
-    asm lda #7;asm sta.z kind;asm jmp @art;
-    asm @live_art:;asm lda.z refreshing;asm bne.same @art;
-    asm @cursor:;asm lda.z ui_glyph;asm sta.z kind;
-    // Nine rows per piece: compute the offset instead of duplicating a table.
-    asm @art:;asm lda.z kind;asm asl a;asm asl a;asm asl a;asm clc;asm adc.z kind;asm tay;
-    asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
-    asm lda.z kind;asm cmp #6;asm bne.same @glyph_ready;
+    asm {
+        @row:
+        lda #0
+        sta.z value
+        ldx.z cell
+        cpx #9
+        bcs @align
+        lda.z ui_piece
+        and #7
+        sta.z kind
+        lda.z ui_game
+        and #2
+        beq @live_art
+        ; Game over has no interactive cursor, but the final move still has a
+        ; steady origin marker, including after a complete viewpoint rebuild.
+        lda.z ui_square
+        eor.z ui_last
+        and #191
+        bne @art
+        lda #7
+        sta.z kind
+        jmp @art
+        @live_art:
+        lda.z refreshing
+        bne.same @art
+        @cursor:
+        lda.z ui_glyph
+        sta.z kind
+        ; Nine rows per piece: compute the offset instead of duplicating a table.
+        @art:
+        lda.z kind
+        asl a
+        asl a
+        asl a
+        clc
+        adc.z kind
+        tay
+        lda #<ui_art
+        sta.z operand
+        lda #>ui_art
+        sta.z operand + 1
+        lda.z kind
+        cmp #6
+        bne.same @glyph_ready
+    }
     ui_king_art();
-    asm @glyph_ready:;
-    asm tya;asm clc;asm adc.z cell;asm tay;asm lda (operand),y;asm sta.z value;
-    asm @align:;asm lda.z slot;asm and #3;asm cmp #1;asm beq.same @left;
-    asm cmp #2;asm beq.same @store;asm lsr.z value;asm jmp @store;
-    asm @left:;asm asl.z value;
-    asm @store:;asm ldx.z cell;asm lda.z value;asm sta.zx ui_pixels,x;
-    asm inc.z cell;asm lda.z cell;asm and #1;asm bne @row;
+    asm {
+        @glyph_ready:
+        tya
+        clc
+        adc.z cell
+        tay
+        lda (operand),y
+        sta.z value
+        @align:
+        lda.z slot
+        and #3
+        cmp #1
+        beq.same @left
+        cmp #2
+        beq.same @store
+        lsr.z value
+        jmp @store
+        @left:
+        asl.z value
+        @store:
+        ldx.z cell
+        lda.z value
+        sta.zx ui_pixels,x
+        inc.z cell
+        lda.z cell
+        and #1
+        bne @row
+    }
 }
 bank3 void ui_prepare_group(void) {
     if (!startup_phase) { ui_build();cell := 0;startup_phase := 9;return; }
@@ -184,139 +401,367 @@ bank6 void ui_pump(void) {
     ui_color_prepare();ui_store();ui_dirty := ui_dirty_next;ui_dirty_next := 255;startup_phase := 0;
 }
 inline void ir_square_color(void) {
-    asm ldx #136;asm lda.z ui_piece;asm beq @piece_ink_ready;
-    asm ldx #0;asm and #8;asm beq @piece_ink_ready;asm ldx #14;
-    asm @piece_ink_ready:;asm stx.z kind;
+    asm {
+        ldx #136
+        lda.z ui_piece
+        beq @piece_ink_ready
+        ldx #0
+        and #8
+        beq @piece_ink_ready
+        ldx #14
+        @piece_ink_ready:
+        stx.z kind
+    }
     if (rank >= 16 || slot == 8) { ui_label_color();return; }
-    asm lda.z ui_last;asm cmp #255;asm beq.same @last_ink_ready;
-    asm lda.z ui_square;asm cmp.z ui_last_to;asm bne.same @last_ink_ready;
-    asm lda #128;asm bit.z ui_last;asm bvc.same @last_ink;asm lda #142;
-    asm @last_ink:;asm sta.z kind;
-    asm @last_ink_ready:;asm lda.z ui_game;asm and #2;asm beq @live_ink;
-    asm lda.z ui_square;asm eor.z ui_last;asm and #191;asm bne @ink_done;
-    ui_empty_cursor_color();asm jmp @ink_done;
-    asm @live_ink:;
-    asm lda.z refreshing;asm bne @ink_done;
-    asm lda.z ui_square;asm cmp.z ui_selected;asm bne.same @destination_ink;
-    asm cmp.z ui_cursor;asm bne.same @source_ink;
-    asm bit.z ui_flash;asm bpl.same @green_ink;
-    asm @source_ink:;
-    asm lda.z ui_piece;asm and #8;asm beq.same @source_dark;
-    asm lda #142;asm bne.same @store_cursor_ink;
-    asm @source_dark:;asm lda #128;asm bne.same @store_cursor_ink;
-    asm @destination_ink:;
-    asm cmp.z ui_cursor;asm bne @ink_done;
-    asm lda.z ui_selected;asm cmp #255;asm bne.same @cursor_ink;
-    asm bit.z ui_flash;asm bmi @ink_done;
-    asm @cursor_ink:;asm lda #70;asm ldx.z ui_valid;asm cpx #198;asm bne.same @store_cursor_ink;
-    asm @green_ink:;asm lda #198;
-    asm @store_cursor_ink:;asm sta.z kind;
-    asm lda.z ui_selected;asm cmp #255;asm bne.same @ink_done;
-    asm lda.z ui_piece;asm and #7;asm bne.same @ink_done;
+    asm {
+        lda.z ui_last
+        cmp #255
+        beq.same @last_ink_ready
+        lda.z ui_square
+        cmp.z ui_last_to
+        bne.same @last_ink_ready
+        lda #128
+        bit.z ui_last
+        bvc.same @last_ink
+        lda #142
+        @last_ink:
+        sta.z kind
+        @last_ink_ready:
+        lda.z ui_game
+        and #2
+        beq @live_ink
+        lda.z ui_square
+        eor.z ui_last
+        and #191
+        bne @ink_done
+    }
+    ui_empty_cursor_color();asm {
+        jmp @ink_done
+        @live_ink:
+        lda.z refreshing
+        bne @ink_done
+        lda.z ui_square
+        cmp.z ui_selected
+        bne.same @destination_ink
+        cmp.z ui_cursor
+        bne.same @source_ink
+        bit.z ui_flash
+        bpl.same @green_ink
+        @source_ink:
+        lda.z ui_piece
+        and #8
+        beq.same @source_dark
+        lda #142
+        bne.same @store_cursor_ink
+        @source_dark:
+        lda #128
+        bne.same @store_cursor_ink
+        @destination_ink:
+        cmp.z ui_cursor
+        bne @ink_done
+        lda.z ui_selected
+        cmp #255
+        bne.same @cursor_ink
+        bit.z ui_flash
+        bmi @ink_done
+        @cursor_ink:
+        lda #70
+        ldx.z ui_valid
+        cpx #198
+        bne.same @store_cursor_ink
+        @green_ink:
+        lda #198
+        @store_cursor_ink:
+        sta.z kind
+        lda.z ui_selected
+        cmp #255
+        bne.same @ink_done
+        lda.z ui_piece
+        and #7
+        bne.same @ink_done
+    }
     ui_empty_cursor_color();
     asm @ink_done:;
 }
 bank2 void ui_empty_cursor_color(void) {
-    asm ldx #34;
-    // Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
-    asm lda.z ui_last;asm eor.z ui_square;asm and #191;asm bne @cursor_tint;
-    asm ldx #128;asm bit.z ui_last;asm bvc @cursor_tint;asm ldx #142;
-    // Departure retires ui_last_to. Revisiting the empty origin then uses red
-    // (nothing selectable), not the one-time post-move blue accent.
-    asm @cursor_tint:;asm lda.z ui_last_to;asm cmp #255;asm bne.same @store_tint;
-    asm cpx #34;asm beq.same @store_tint;asm ldx #70;
-    asm @store_tint:;asm stx.z kind;
+    asm {
+        ldx #34
+        ; Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
+        lda.z ui_last
+        eor.z ui_square
+        and #191
+        bne @cursor_tint
+        ldx #128
+        bit.z ui_last
+        bvc @cursor_tint
+        ldx #142
+        ; Departure retires ui_last_to. Revisiting the empty origin then uses red
+        ; (nothing selectable), not the one-time post-move blue accent.
+        @cursor_tint:
+        lda.z ui_last_to
+        cmp #255
+        bne.same @store_tint
+        cpx #34
+        beq.same @store_tint
+        ldx #70
+        @store_tint:
+        stx.z kind
+    }
 }
 bank5 void ui_color_prepare(void) {
-    asm lda.z refreshing;asm bne @square_rank_ready;
-    asm lda.z slot;asm cmp #8;asm beq @square_rank_ready;
-    asm lda.z ui_square;asm ldx.z flipped;asm beq @square_rank_native;asm eor #63;
-    asm @square_rank_native:;asm and #56;asm lsr a;asm lsr a;asm sta.z rank;
-    asm @square_rank_ready:;
+    asm {
+        lda.z refreshing
+        bne @square_rank_ready
+        lda.z slot
+        cmp #8
+        beq @square_rank_ready
+        lda.z ui_square
+        ldx.z flipped
+        beq @square_rank_native
+        eor #63
+        @square_rank_native:
+        and #56
+        lsr a
+        lsr a
+        sta.z rank
+        @square_rank_ready:
+    }
     ir_square_color();
     // During live redraws only the actual king glyph receives status ink.
-    asm lda.z refreshing;asm bne.same @status_ink;
-    asm lda.z ui_game;asm and #2;asm bne.same @status_ink;
-    asm lda.z ui_glyph;asm cmp #6;asm bne.same @normal_ink;
-    asm @status_ink:;
-    asm jsr ui_king_status;
-    asm bcc.same @normal_ink;asm lda.z ui_piece;asm and #8;asm beq.same @status_black;asm lda #14;
-    asm @status_black:;asm ora #1;asm sta.z kind;asm @normal_ink:;
-    asm ldx.z slot;asm lda ir_glyph,x;asm sta.z ui_colors + 2;
-    asm lda ir_color,x;asm sta.z ui_colors + 3;
+    asm {
+        lda.z refreshing
+        bne.same @status_ink
+        lda.z ui_game
+        and #2
+        bne.same @status_ink
+        lda.z ui_glyph
+        cmp #6
+        bne.same @normal_ink
+        @status_ink:
+        jsr ui_king_status
+        bcc.same @normal_ink
+        lda.z ui_piece
+        and #8
+        beq.same @status_black
+        lda #14
+        @status_black:
+        ora #1
+        sta.z kind
+        @normal_ink:
+        ldx.z slot
+        lda ir_glyph,x
+        sta.z ui_colors + 2
+        lda ir_color,x
+        sta.z ui_colors + 3
+    }
 }
 bank7 void ui_store(void) {
     ir_store();rank++;
-    asm lda #6;asm sta CHESS_ROM_SELECT;
+    asm {
+        lda #6
+        sta CHESS_ROM_SELECT
+    }
 }
 inline void ir_store(void) {
     // Startup phases still split after row four, but both select the same bank.
     ui_colors[4] := 0;ui_colors[5] := 4;
-    select_rank();asm ldx #0;
-    asm @ir_store_row:;
-    // Keep Y zero: a page-crossing store's dummy read is itself a write on 3E.
-    asm txa;asm clc;asm adc.z ui_colors + 4;asm tay;
-    asm clc;asm lda ir_lo,y;asm adc.z ui_colors + 2;asm sta.z write_port;
-    asm lda ir_hi,y;asm adc #0;asm sta.z write_port + 1;
-    asm ldy #0;asm lda ui_pixels,x;asm sta (write_port),y;
-    asm txa;asm clc;asm adc.z ui_colors + 4;asm tay;
-    asm clc;asm lda ir_lo,y;asm adc.z ui_colors + 3;asm sta.z write_port;
-    asm lda ir_hi,y;asm adc #0;asm sta.z write_port + 1;asm ldy #0;
+    select_rank();asm {
+        ldx #0
+        @ir_store_row:
+        ; Keep Y zero: a page-crossing store's dummy read is itself a write on 3E.
+        txa
+        clc
+        adc.z ui_colors + 4
+        tay
+        clc
+        lda ir_lo,y
+        adc.z ui_colors + 2
+        sta.z write_port
+        lda ir_hi,y
+        adc #0
+        sta.z write_port + 1
+        ldy #0
+        lda ui_pixels,x
+        sta (write_port),y
+        txa
+        clc
+        adc.z ui_colors + 4
+        tay
+        clc
+        lda ir_lo,y
+        adc.z ui_colors + 3
+        sta.z write_port
+        lda ir_hi,y
+        adc #0
+        sta.z write_port + 1
+        ldy #0
+    }
     // Whole-glyph blink phases supply one ink; only king status splits rows.
     ui_king_ink();
-    asm bcs @ir_row_color_ready;
-    asm @ir_row_color_default:;asm lda.z kind;
-    asm @ir_row_color_ready:;asm sta (write_port),y;
-    asm @ir_store_next:;asm inx;asm cpx #9;asm bcc.same @ir_store_row;
+    asm {
+        bcs @ir_row_color_ready
+        @ir_row_color_default:
+        lda.z kind
+        @ir_row_color_ready:
+        sta (write_port),y
+        @ir_store_next:
+        inx
+        cpx #9
+        bcc.same @ir_store_row
+    }
 }
 bank0 void ui_flip_build(void) {
     ui_square := (rank << 2) + slot;if (flipped) { ui_square := 63 - ui_square; }
     if (rank < 16 && slot < 8) {
         ui_read();
-        asm lda #<ui_art;asm sta.z operand;asm lda #>ui_art;asm sta.z operand + 1;
+        asm {
+            lda #<ui_art
+            sta.z operand
+            lda #>ui_art
+            sta.z operand + 1
+        }
         value := ui_piece & 7;
-        asm lda.z value;asm asl a;asm asl a;asm asl a;asm clc;asm adc.z value;asm tay;
+        asm {
+            lda.z value
+            asl a
+            asl a
+            asl a
+            clc
+            adc.z value
+            tay
+        }
         ui_king_art();
     } else {
         ui_piece := 0;
         if (rank == 16) {
             value := slot;if (flipped) { value := 7 - value; }
-            asm lda #<ui_flip_files;asm sta.z operand;asm lda #>ui_flip_files;asm sta.z operand + 1;
+            asm {
+                lda #<ui_flip_files
+                sta.z operand
+                lda #>ui_flip_files
+                sta.z operand + 1
+            }
         } else {
             value := rank >> 1;if (flipped) { value := 7 - value; }
-            asm lda #<ui_flip_labels;asm sta.z operand;asm lda #>ui_flip_labels;asm sta.z operand + 1;
+            asm {
+                lda #<ui_flip_labels
+                sta.z operand
+                lda #>ui_flip_labels
+                sta.z operand + 1
+            }
         }
-        asm lda.z value;asm asl a;asm asl a;asm asl a;asm tay;
+        asm {
+            lda.z value
+            asl a
+            asl a
+            asl a
+            tay
+        }
     }
-    asm lda #9;asm sta.z source;asm lda.z rank;asm cmp #16;asm bcs.same @ir_text;
-    asm lda.z slot;asm cmp #8;asm bne.same @ir_read_art;
-    asm @ir_text:;asm dec.z source;asm lda #0;asm sta.z ui_pixels + 8;
-    asm @ir_read_art:;asm ldx #0;
-    asm @ir_art_row:;asm lda (operand),y;asm sta ui_pixels,x;asm iny;asm inx;asm cpx.z source;asm bcc.same @ir_art_row;
+    asm {
+        lda #9
+        sta.z source
+        lda.z rank
+        cmp #16
+        bcs.same @ir_text
+        lda.z slot
+        cmp #8
+        bne.same @ir_read_art
+        @ir_text:
+        dec.z source
+        lda #0
+        sta.z ui_pixels + 8
+        @ir_read_art:
+        ldx #0
+        @ir_art_row:
+        lda (operand),y
+        sta ui_pixels,x
+        iny
+        inx
+        cpx.z source
+        bcc.same @ir_art_row
+    }
     if (rank == 16 && slot == 8) {
         ui_level_corner();
     }
-    asm ldx #8;asm lda.z slot;asm cmp #8;asm beq.same @ir_margin;
-    asm and #3;asm cmp #1;asm beq.same @ir_shift_left;asm cmp #2;asm beq.same @ir_art_done;
-    asm @ir_shift_right:;asm lda ui_pixels,x;asm lsr a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_shift_right;asm rts;
-    asm @ir_shift_left:;asm lda ui_pixels,x;asm asl a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_shift_left;asm rts;
-    // Rank digits finish four pixels earlier, before its color is reused.
-    // PF0 is now cleared from a constant, not the margin bitmap in A.
-    asm @ir_margin:;asm lda ui_pixels,x;asm asl a;asm asl a;asm sta ui_pixels,x;asm dex;asm bpl.same @ir_margin;
-    asm @ir_art_done:;
+    asm {
+        ldx #8
+        lda.z slot
+        cmp #8
+        beq.same @ir_margin
+        and #3
+        cmp #1
+        beq.same @ir_shift_left
+        cmp #2
+        beq.same @ir_art_done
+        @ir_shift_right:
+        lda ui_pixels,x
+        lsr a
+        sta ui_pixels,x
+        dex
+        bpl.same @ir_shift_right
+        rts
+        @ir_shift_left:
+        lda ui_pixels,x
+        asl a
+        sta ui_pixels,x
+        dex
+        bpl.same @ir_shift_left
+        rts
+        ; Rank digits finish four pixels earlier, before its color is reused.
+        ; PF0 is now cleared from a constant, not the margin bitmap in A.
+        @ir_margin:
+        lda ui_pixels,x
+        asl a
+        asl a
+        sta ui_pixels,x
+        dex
+        bpl.same @ir_margin
+        @ir_art_done:
+    }
 }
 bank5 void ui_flip_work(void) {
-    asm @flip_next:;asm lda.z rank;asm cmp #18;asm bcs @flip_done;
-    asm lda INTIM;asm bmi @flip_done;asm cmp #41;asm bcc @flip_done;
-        asm lda.z offset;asm sta.z slot;ui_flip_build();ui_color_prepare();ui_store();
-        asm dec.z rank;asm inc.z offset;asm bne @offset_ready;asm inc.z offset + 1;
-        asm @offset_ready:;asm lda.z offset + 1;asm bne @flip_next;
-        asm lda.z offset;asm cmp #9;asm bne @flip_next;
-        asm inc.z rank;asm inc.z rank;asm lda #0;asm sta.z offset;asm sta.z offset + 1;
-    asm jmp @flip_next;asm @flip_done:;
-    asm lda.z rank;asm cmp #18;asm bne @flip_return;
-    asm lda #0;asm sta.z startup_phase;asm lda.z ui_cursor;asm sta.z ui_dirty;
-    asm lda.z ui_selected;asm sta.z ui_dirty_next;asm @flip_return:;
+    asm {
+        @flip_next:
+        lda.z rank
+        cmp #18
+        bcs @flip_done
+        lda INTIM
+        bmi @flip_done
+        cmp #41
+        bcc @flip_done
+        lda.z offset
+        sta.z slot
+    }ui_flip_build();ui_color_prepare();ui_store();
+        asm {
+            dec.z rank
+            inc.z offset
+            bne @offset_ready
+            inc.z offset + 1
+            @offset_ready:
+            lda.z offset + 1
+            bne @flip_next
+            lda.z offset
+            cmp #9
+            bne @flip_next
+            inc.z rank
+            inc.z rank
+            lda #0
+            sta.z offset
+            sta.z offset + 1
+            jmp @flip_next
+            @flip_done:
+            lda.z rank
+            cmp #18
+            bne @flip_return
+            lda #0
+            sta.z startup_phase
+            lda.z ui_cursor
+            sta.z ui_dirty
+            lda.z ui_selected
+            sta.z ui_dirty_next
+            @flip_return:
+        }
 }
 
 bank4 void prepare_board(void) {
@@ -325,53 +770,152 @@ bank4 void prepare_board(void) {
     PF0 := 0;PF1 := 0;PF2 := 0;NUSIZ0 := 4;NUSIZ1 := 4;REFP0 := 0;REFP1 := 0;
     VDELP0 := 0;VDELP1 := 0;VDELBL := 0;ENAM0 := 0;ENAM1 := 0;ENABL := 0;GRP0 := 0;GRP1 := 0;
     HMCLR := $A;HMP0 := 0x10;HMP1 := 0;
-    asm sta WSYNC;asm ldx #12;asm @edge_delay:;asm dex;asm bne.same @edge_delay;asm bit.z $40;
-    asm sta.z RESBL;HMBL := 0x10;asm sta WSYNC;asm sta HMOVE;asm sta WSYNC;
+    asm {
+        sta WSYNC
+        ldx #12
+        @edge_delay:
+        dex
+        bne.same @edge_delay
+        bit.z $40
+        sta.z RESBL
+    }HMBL := 0x10;asm {
+        sta WSYNC
+        sta HMOVE
+        sta WSYNC
+    }
     HMCLR := $A;HMP0 := 0x10;
-    asm sta WSYNC;asm ldx #11;asm @position_delay:;asm dex;asm bne.same @position_delay;
-    asm bit.z $40;asm sta.z RESP0;asm bit.z $40;asm nop;asm bit.z $40;asm sta.z RESP1;
+    asm {
+        sta WSYNC
+        ldx #11
+        @position_delay:
+        dex
+        bne.same @position_delay
+        bit.z $40
+        sta.z RESP0
+        bit.z $40
+        nop
+        bit.z $40
+        sta.z RESP1
+    }
     rank := 0;next_rank := 0x3c;
 }
 // poll_view consumes requested_view before drawing and resamples it next frame.
 // Reuse that byte for normal board BK, never suspended search/rules scratch.
 bank7 void draw_board(void) {
-    asm .callstackextra 2;
-        asm lda ir_draw_banks;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
-    asm ldx #0;asm ldy #14;asm lda #0;asm sta WSYNC;
-    asm ldx #10;asm @entry_delay:;asm dex;asm bne.same @entry_delay;
-    asm nop;asm nop;asm lda #195;asm sta.z PF2;asm bit.z $40;
-    asm lda #3;asm sta.z PF1;asm lda #2;asm sta.a ENABL;asm nop;asm nop;asm nop;asm nop;asm jmp ir_lead_blank;
-
-        // First trailing blank line: retain this rank's checkerboard.
-    asm ir_lead_blank:;
-    // Six cycles at the start of horizontal blank: no mid-line BK seam.
-    asm lda.z requested_view;asm sta.z COLUBK;
-    asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;
-    asm ldx.z rank;asm lda ir_draw_edge,x;
-    asm ldx #5;asm @edge_padding:;asm dex;asm bne.same @edge_padding;asm nop;asm nop;asm nop;
-    asm sta.z PF0;asm nop;asm nop;asm bit.z $40;asm jmp CHESS_RAM_READ;
-    // Second trailing blank line: late writes preserve the old rank,
-    // while preparing the next rank to start directly with graphics.
-    asm ir_next:;asm .export ir_next;
-    asm lda #0;asm sta.z PF0;asm sta.z GRP0;asm sta.z GRP1;asm ldy.z rank;asm lda ir_draw_edge,y;asm sta.z value;
-    asm iny;asm sty.z rank;asm cpy #9;asm bcs @ir_finish_rank;
-    asm lda ir_draw_banks,y;asm lsr a;asm lsr a;asm sta.z CHESS_RAM_SELECT;
-    asm ldx ir_draw_pf1,y;asm lda ir_draw_ball,y;asm sta.z next_rank;
-    asm lda ir_draw_pf2,y;asm ldy.z next_rank;
-    asm sta.z PF2;asm lda.z value;asm sta.z PF0;asm stx.z PF1;asm sty.z ENABL;asm pla;asm pla;asm jmp ir_lead_blank;
-    asm @ir_finish_rank:;asm pla;asm pla;asm sta WSYNC;asm jmp ir_done;
-asm ir_done:;asm .export ir_done;
-    asm lda #0;asm sta.z GRP0;asm sta.z GRP1;asm sta.z GRP0;
-    asm sta.z PF0;asm sta.z PF1;asm sta.z PF2;asm sta HMCLR;
-    asm lda #248;asm sta.z COLUBK;
-    asm .repeat 2;asm sta WSYNC;asm .endrepeat;
+    asm {
+        .callstackextra 2
+        lda ir_draw_banks
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        ldx #0
+        ldy #14
+        lda #0
+        sta WSYNC
+        ldx #10
+        @entry_delay:
+        dex
+        bne.same @entry_delay
+        nop
+        nop
+        lda #195
+        sta.z PF2
+        bit.z $40
+        lda #3
+        sta.z PF1
+        lda #2
+        sta.a ENABL
+        nop
+        nop
+        nop
+        nop
+        jmp ir_lead_blank
+        ; First trailing blank line: retain this rank's checkerboard.
+        ir_lead_blank:
+        ; Six cycles at the start of horizontal blank: no mid-line BK seam.
+        lda.z requested_view
+        sta.z COLUBK
+        lda #0
+        sta.z PF0
+        sta.z GRP0
+        sta.z GRP1
+        ldx.z rank
+        lda ir_draw_edge,x
+        ldx #5
+        @edge_padding:
+        dex
+        bne.same @edge_padding
+        nop
+        nop
+        nop
+        sta.z PF0
+        nop
+        nop
+        bit.z $40
+        jmp CHESS_RAM_READ
+        ; Second trailing blank line: late writes preserve the old rank,
+        ; while preparing the next rank to start directly with graphics.
+        ir_next:
+        .export ir_next
+        lda #0
+        sta.z PF0
+        sta.z GRP0
+        sta.z GRP1
+        ldy.z rank
+        lda ir_draw_edge,y
+        sta.z value
+        iny
+        sty.z rank
+        cpy #9
+        bcs @ir_finish_rank
+        lda ir_draw_banks,y
+        lsr a
+        lsr a
+        sta.z CHESS_RAM_SELECT
+        ldx ir_draw_pf1,y
+        lda ir_draw_ball,y
+        sta.z next_rank
+        lda ir_draw_pf2,y
+        ldy.z next_rank
+        sta.z PF2
+        lda.z value
+        sta.z PF0
+        stx.z PF1
+        sty.z ENABL
+        pla
+        pla
+        jmp ir_lead_blank
+        @ir_finish_rank:
+        pla
+        pla
+        sta WSYNC
+        jmp ir_done
+        ir_done:
+        .export ir_done
+        lda #0
+        sta.z GRP0
+        sta.z GRP1
+        sta.z GRP0
+        sta.z PF0
+        sta.z PF1
+        sta.z PF2
+        sta HMCLR
+        lda #248
+        sta.z COLUBK
+        .repeat 2
+        sta WSYNC
+        .endrepeat
+    }
     // Linker projections, not hand-assigned RAM bank numbers. Alignment of
     // each full-bank array makes the CPU entry offset zero in every bank.
 }
 bank7 void ir_bank_table(void) {
-    asm .pagecontain;
-    asm ir_draw_banks:;asm .export ir_draw_banks;
-    asm .byte >chess_rank_0,>chess_rank_1,>chess_rank_2,>chess_rank_3,>chess_rank_4,>chess_rank_5,>chess_rank_6,>chess_rank_7,>chess_rank_8;
+    asm {
+        .pagecontain
+        ir_draw_banks:
+        .export ir_draw_banks
+        .byte >chess_rank_0,>chess_rank_1,>chess_rank_2,>chess_rank_3,>chess_rank_4,>chess_rank_5,>chess_rank_6,>chess_rank_7,>chess_rank_8
+    }
 }
 bank7 const uint8_t ir_draw_pf1[9] := {3,60,3,60,3,60,3,60,0};
 bank7 const uint8_t ir_draw_pf2[9] := {195,60,195,60,195,60,195,60,0};
@@ -385,25 +929,56 @@ bank4 void ui_boot(void) {
 // search on its call stack. Uses no suspended rules scratch or extra RIOT RAM.
 // requested_view is consumed by poll_view and may be reused until next frame.
 bank3 void ui_thinking_prepare(void) {
-    asm lda #0;asm sta.z VDELP0;asm sta.z VDELP1;asm sta.z VDELBL;
-    asm sta.z GRP0;asm sta.z GRP1;asm sta.z ENAM0;asm sta.z ENAM1;asm sta.z ENABL;
-    asm sta.z PF0;asm sta.z PF1;asm sta.z PF2;
-    asm lda.z ui_flash;asm bne @hold_color;
-    asm lda.z ui_rng;asm lsr a;asm bcc @no_tap;asm eor #184;asm @no_tap:;
-    asm sta.z ui_rng;asm and #254;asm sta.z COLUBK;
-    asm @hold_color:;asm inc.z ui_flash;asm lda.z ui_flash;asm cmp #60;asm bne @clock_done;
-    asm lda #0;asm sta.z ui_flash;asm @clock_done:;
-    asm lda #2;asm sta.z requested_view;
+    asm {
+        lda #0
+        sta.z VDELP0
+        sta.z VDELP1
+        sta.z VDELBL
+        sta.z GRP0
+        sta.z GRP1
+        sta.z ENAM0
+        sta.z ENAM1
+        sta.z ENABL
+        sta.z PF0
+        sta.z PF1
+        sta.z PF2
+        lda.z ui_flash
+        bne @hold_color
+        lda.z ui_rng
+        lsr a
+        bcc @no_tap
+        eor #184
+        @no_tap:
+        sta.z ui_rng
+        and #254
+        sta.z COLUBK
+        @hold_color:
+        inc.z ui_flash
+        lda.z ui_flash
+        cmp #60
+        bne @clock_done
+        lda #0
+        sta.z ui_flash
+        @clock_done:
+        lda #2
+        sta.z requested_view
+    }
 }
 bank7 void main(void) {
     ui_boot();
     asm @splash_frame:;
         vcs_ntsc_vsync();vcs_ntsc_begin_vblank();prepare_splash();startup_work();vcs_ntsc_end_vblank();draw_splash();
         vcs_ntsc_begin_overscan();startup_work();
-        asm lda.z rank;asm cmp #18;asm beq @splash_complete;
+        asm {
+            lda.z rank
+            cmp #18
+            beq @splash_complete
+        }
         ui_end_overscan();asm lda #0;WSYNC := $A;
-        asm jmp @splash_frame;
-    asm @splash_complete:;vcs_ntsc_finish_deadline();
+        asm {
+            jmp @splash_frame
+            @splash_complete:
+        }vcs_ntsc_finish_deadline();
     refreshing := 0;ui_dirty := ui_cursor;ui_valid := 0;startup_phase := 0;offset := 0;ui_repeat := 0;ui_pending := 0;
     while (1) {
         ui_begin_frame();
@@ -412,29 +987,67 @@ bank7 void main(void) {
         } else {
             // Dispatch at the top level so the search does not add a nested
             // bank-call frame to the already stack-bounded rules validator.
-            asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @computer_tick;
-            asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @computer_tick;
-            ai_clock();ui_search_step();asm jmp @computer_done;
-            asm @computer_tick:;ui_computer();asm @computer_done:;
-            // Patch/commit underneath the solid screen, but never overlap
-            // transfer buffers with an active search or response-cache slice.
-            asm lda.z ui_game;asm and #28;asm cmp #4;asm beq @pump_done;
-            ui_pump();asm @pump_done:;
-            asm lda.z ui_game;asm and #68;asm cmp #4;asm bne @normal_board;
+            asm {
+                lda.z ui_game
+                and #92
+                cmp #4
+                bne @computer_tick
+                lda.z ui_game
+                and #1
+                cmp.z flipped
+                beq @computer_tick
+            }
+            ai_clock();ui_search_step();asm {
+                jmp @computer_done
+                @computer_tick:
+            }ui_computer();asm {
+                @computer_done:
+                ; Patch/commit underneath the solid screen, but never overlap
+                ; transfer buffers with an active search or response-cache slice.
+                lda.z ui_game
+                and #28
+                cmp #4
+                beq @pump_done
+            }
+            ui_pump();asm {
+                @pump_done:
+                lda.z ui_game
+                and #68
+                cmp #4
+                bne @normal_board
+            }
             ui_thinking_prepare();vcs_ntsc_end_vblank();
             // Two 92-line visible quanta. Keep calls at main's stack depth;
             // gameplay's board stays untouched; only history aliases return.
             asm @thinking_quantum:;TIM64T := 109;
-            asm @thinking_step:;
-            asm lda INTIM;asm bmi @thinking_wait;asm cmp #28;asm bcc @thinking_wait;
-            asm lda.z ui_game;asm and #92;asm cmp #4;asm bne @thinking_wait;
-            asm lda.z ui_game;asm and #1;asm cmp.z flipped;asm beq @human_cache;
-            ui_search_step();asm jmp @thinking_step;
-            asm @human_cache:;ui_mobility();asm jmp @thinking_step;
-            asm @thinking_wait:;vcs_ntsc_finish_deadline();asm sta WSYNC;
-            asm dec.z requested_view;asm bne @thinking_quantum;
-            asm jmp @board_done;
-            asm @normal_board:;prepare_board();vcs_ntsc_end_vblank();draw_board();
+            asm {
+                @thinking_step:
+                lda INTIM
+                bmi @thinking_wait
+                cmp #28
+                bcc @thinking_wait
+                lda.z ui_game
+                and #92
+                cmp #4
+                bne @thinking_wait
+                lda.z ui_game
+                and #1
+                cmp.z flipped
+                beq @human_cache
+            }
+            ui_search_step();asm {
+                jmp @thinking_step
+                @human_cache:
+            }ui_mobility();asm {
+                jmp @thinking_step
+                @thinking_wait:
+            }vcs_ntsc_finish_deadline();asm {
+                sta WSYNC
+                dec.z requested_view
+                bne @thinking_quantum
+                jmp @board_done
+                @normal_board:
+            }prepare_board();vcs_ntsc_end_vblank();draw_board();
             asm @board_done:;rank := 18;vcs_ntsc_begin_overscan();
         }
         ui_audio();poll_level();if (refreshing) { ui_flip_work(); } else { ui_tick();ui_animate(); }ui_end_overscan();

@@ -91,82 +91,86 @@ inline void paddleball_prepare_vertical(void) {
 // Initial fixed X positions for M0/M1 plus the initial Ball position. Call only
 // while VBLANK is asserted.
 inline void paddleball_position_all(void) {
-   asm lda #0;
-   asm sta HMM0;
-   asm sta HMM1;
-   asm sta HMBL;
+   asm {
+       lda #0
+       sta HMM0
+       sta HMM1
+       sta HMBL
 
-   asm sta WSYNC;
-   asm ldx #2;
-   asm bit.z CXM0P;
-   asm lda #16;
-   asm sec;
-   asm @m0_divide:;
-   asm sbc #15;
-   asm bcs.same @m0_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda paddleball_reposition_table + 16 - 256,y;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #2
+       bit.z CXM0P
+       lda #16
+       sec
+       @m0_divide:
+       sbc #15
+       bcs.same @m0_divide
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda paddleball_reposition_table + 16 - 256,y
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #3;
-   asm bit.z CXM0P;
-   asm lda #156;
-   asm sec;
-   asm @m1_divide:;
-   asm sbc #15;
-   asm bcs.same @m1_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda paddleball_reposition_table + 16 - 256,y;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #3
+       bit.z CXM0P
+       lda #156
+       sec
+       @m1_divide:
+       sbc #15
+       bcs.same @m1_divide
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda paddleball_reposition_table + 16 - 256,y
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #4;
-   asm bit.z CXM0P;
-   asm lda.z paddleball_ball_x;
-   asm sec;
-   asm @ball_divide:;
-   asm sbc #15;
-   asm bcs.same @ball_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda paddleball_reposition_table + 16 - 256,y;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #4
+       bit.z CXM0P
+       lda.z paddleball_ball_x
+       sec
+       @ball_divide:
+       sbc #15
+       bcs.same @ball_divide
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda paddleball_reposition_table + 16 - 256,y
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm sta HMOVE;
+       sta WSYNC
+       sta HMOVE
+   }
 }
 
 // Reposition only Ball; fixed paddle X positions survive the score component.
 inline void paddleball_position_ball(void) {
-   asm lda #0;
-   asm sta HMM0;
-   asm sta HMM1;
-   asm sta HMBL;
-   asm sta WSYNC;
-   asm ldx #4;
-   asm bit.z CXM0P;
-   asm lda.z paddleball_ball_x;
-   asm sec;
-   asm @ball_divide:;
-   asm sbc #15;
-   asm bcs.same @ball_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm tay;
-   asm lda paddleball_reposition_table + 16 - 256,y;
-   asm sta HMP0,x;
-   asm sta WSYNC;
-   asm sta HMOVE;
+   asm {
+       lda #0
+       sta HMM0
+       sta HMM1
+       sta HMBL
+       sta WSYNC
+       ldx #4
+       bit.z CXM0P
+       lda.z paddleball_ball_x
+       sec
+       @ball_divide:
+       sbc #15
+       bcs.same @ball_divide
+       nop
+       nop
+       sta RESP0,x
+       tay
+       lda paddleball_reposition_table + 16 - 256,y
+       sta HMP0,x
+       sta WSYNC
+       sta HMOVE
+   }
 }
 
 // Enter at the standard component cycle-3 phase after the score handoff.
@@ -174,106 +178,109 @@ inline void paddleball_position_ball(void) {
 inline void paddleball_draw(void) {
    // Clear PF first so the score hands off to black rather than leaving any
    // transient score/playfield residue below the digits.
-   asm lda #0;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
+   asm {
+       lda #0
+       sta PF0
+       sta PF1
+       sta PF2
 
-   asm lda #$10;              // 2-pixel missiles for thinner paddles
-   asm sta NUSIZ0;
-   asm sta NUSIZ1;
-   asm lda #$84;
-   asm sta COLUP0;
-   asm lda #$46;
-   asm sta COLUP1;
-   asm lda #$0e;
-   asm sta COLUPF;
-   asm lda #$00;
-   asm sta COLUBK;
-   asm lda #$11;              // reflected PF, 2-pixel Ball
-   asm sta CTRLPF;
-   asm lda #0;
-   asm sta ENAM0;
-   asm sta ENAM1;
-   asm sta ENABL;
-
-   // Lines 0..2: blank gap between the score and the top wall. The score
-   // sampled both channels in its first two scanlines and advanced one pair.
-   // Nine more pairs account the remaining score/setup time and the one odd
-   // VBLANK scanline intentionally left out of the pre-score gap.
-   asm sta WSYNC;
-   asm lda #9;
+       lda #$10
+       ; 2-pixel missiles for thinner paddles
+       sta NUSIZ0
+       sta NUSIZ1
+       lda #$84
+       sta COLUP0
+       lda #$46
+       sta COLUP1
+       lda #$0e
+       sta COLUPF
+       lda #$00
+       sta COLUBK
+       lda #$11
+       ; reflected PF, 2-pixel Ball
+       sta CTRLPF
+       lda #0
+       sta ENAM0
+       sta ENAM1
+       sta ENABL
+       ; Lines 0..2: blank gap between the score and the top wall. The score
+       ; sampled both channels in its first two scanlines and advanced one pair.
+       ; Nine more pairs account the remaining score/setup time and the one odd
+       ; VBLANK scanline intentionally left out of the pre-score gap.
+       sta WSYNC
+       lda #9
+   }
    paddles_score_account_a();
-   asm sta WSYNC;
-   asm sta WSYNC;
+   asm {
+       sta WSYNC
+       sta WSYNC
+       ; Lines 3..6: full-width top wall.
+       lda #$ff
+       sta PF0
+       sta PF1
+       sta PF2
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+       ; Line 7: blank gap between the top wall and the dashed center line.
+       lda #0
+       sta PF0
+       sta PF1
+       sta PF2
+       sta WSYNC
+       ; Interior pairs 4..87 cover gameplay lines 8..175.
+       ldx #4
+       @pair:
+       ; Ball is the only object that changes on line A. Sample channel 0 here
+       ; and channel 1 on line B. A completed RC sample takes substantially more
+       ; cycles than an unfinished sample; splitting the channels prevents two
+       ; simultaneous threshold crossings from overflowing one scanline. Paddle
+       ; graphics still transition together on line B, so their raster phase is
+       ; identical even though their analog samples are distributed across the pair.
+       cpx.z paddleball_ball_start_pair
+       bne.same @ball_not_start
+       lda #2
+       sta ENABL
+       @ball_not_start:
+       cpx.z paddleball_ball_end_pair
+       bne.same @ball_not_end
+       lda #0
+       sta ENABL
+       @ball_not_end:
 
-   // Lines 3..6: full-width top wall.
-   asm lda #$ff;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
-
-   // Line 7: blank gap between the top wall and the dashed center line.
-   asm lda #0;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm sta WSYNC;
-
-   // Interior pairs 4..87 cover gameplay lines 8..175.
-   asm ldx #4;
-   asm @pair:;
-
-   // Ball is the only object that changes on line A. Sample channel 0 here
-   // and channel 1 on line B. A completed RC sample takes substantially more
-   // cycles than an unfinished sample; splitting the channels prevents two
-   // simultaneous threshold crossings from overflowing one scanline. Paddle
-   // graphics still transition together on line B, so their raster phase is
-   // identical even though their analog samples are distributed across the pair.
-   asm cpx.z paddleball_ball_start_pair;
-   asm bne.same @ball_not_start;
-   asm lda #2;
-   asm sta ENABL;
-   asm @ball_not_start:;
-   asm cpx.z paddleball_ball_end_pair;
-   asm bne.same @ball_not_end;
-   asm lda #0;
-   asm sta ENABL;
-   asm @ball_not_end:;
-
-   asm lda paddleball_pf2_pairs,x;
-   asm sta PF2;
+       lda paddleball_pf2_pairs,x
+       sta PF2
+   }
    paddles_sample0();
    WSYNC := $A;
 
    // Both paddles transition on line B. Keeping M0 and M1 in the same raster
    // phase removes the one-scanline vertical bias that existed when M0 changed
    // on line A and M1 on line B.
-   asm cpx.z paddleball_left_start_pair;
-   asm bne.same @m0_not_start;
-   asm lda #2;
-   asm sta ENAM0;
-   asm @m0_not_start:;
-   asm cpx.z paddleball_left_end_pair;
-   asm bne.same @m0_not_end;
-   asm lda #0;
-   asm sta ENAM0;
-   asm @m0_not_end:;
+   asm {
+       cpx.z paddleball_left_start_pair
+       bne.same @m0_not_start
+       lda #2
+       sta ENAM0
+       @m0_not_start:
+       cpx.z paddleball_left_end_pair
+       bne.same @m0_not_end
+       lda #0
+       sta ENAM0
+       @m0_not_end:
 
-   asm cpx.z paddleball_right_start_pair;
-   asm bne.same @m1_not_start;
-   asm lda #2;
-   asm sta ENAM1;
-   asm @m1_not_start:;
-   asm cpx.z paddleball_right_end_pair;
-   asm bne.same @m1_not_end;
-   asm lda #0;
-   asm sta ENAM1;
-   asm @m1_not_end:;
+       cpx.z paddleball_right_start_pair
+       bne.same @m1_not_start
+       lda #2
+       sta ENAM1
+       @m1_not_start:
+       cpx.z paddleball_right_end_pair
+       bne.same @m1_not_end
+       lda #0
+       sta ENAM1
+       @m1_not_end:
+   }
 
    paddles_sample1();
 
@@ -281,36 +288,38 @@ inline void paddleball_draw(void) {
    // update off this already busy line leaves enough headroom for the worst
    // case where a paddle enable/disable transition and an RC threshold crossing
    // happen in the same scanline.
-   asm inx;
-   asm sta WSYNC;
+   asm {
+       inx
+       sta WSYNC
+   }
    paddles_advance_pair();
-   asm cpx #88;
-   asm beq @tail;
-   asm jmp @pair;
-
-   // Finish pair 87 at line 175 and enter line 176. Pair 87 already left PF
-   // black; hold one more blank scanline so the four-line bottom wall remains
-   // lines 177..180 and paddleball_draw() consumes the promised 181 visible lines.
-   asm @tail:;
-   // Clear the retained center bit during line-176 horizontal blank so the
-   // final dash ends on line 175 and line 176 is the same one-line wall gap
-   // used above the first dash.
-   asm lda #0;
-   asm sta PF2;
-   asm sta ENAM0;
-   asm sta ENAM1;
-   asm sta ENABL;
-   asm sta WSYNC;
-
-   // Lines 177..180: full-width bottom wall.
-   asm lda #$ff;
-   asm sta PF0;
-   asm sta PF1;
-   asm sta PF2;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
-   asm sta WSYNC;
+   asm {
+       cpx #88
+       beq @tail
+       jmp @pair
+       ; Finish pair 87 at line 175 and enter line 176. Pair 87 already left PF
+       ; black; hold one more blank scanline so the four-line bottom wall remains
+       ; lines 177..180 and paddleball_draw() consumes the promised 181 visible lines.
+       @tail:
+       ; Clear the retained center bit during line-176 horizontal blank so the
+       ; final dash ends on line 175 and line 176 is the same one-line wall gap
+       ; used above the first dash.
+       lda #0
+       sta PF2
+       sta ENAM0
+       sta ENAM1
+       sta ENABL
+       sta WSYNC
+       ; Lines 177..180: full-width bottom wall.
+       lda #$ff
+       sta PF0
+       sta PF1
+       sta PF2
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+       sta WSYNC
+   }
 }
 
 

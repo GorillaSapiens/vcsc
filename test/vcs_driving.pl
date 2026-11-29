@@ -58,14 +58,14 @@ $e =~ /left_missile_prepare_start := left_missile_start - 1/ &&
 $e =~ /left_missile_prepare_end := left_missile_end - 1/ &&
 $e =~ /right_missile_prepare_start := right_missile_start - 1/ &&
 $e =~ /right_missile_prepare_end := right_missile_end - 1/ &&
-$e =~ /asm sta WSYNC;\s*drive_apply_missiles\(\);/s
+$e =~ /\bsta WSYNC\s*}\s*drive_apply_missiles\(\);/s
    or die "public driving example lost 16-position 4x4 missile orbits\n";
-$e =~ /lda #42/ && $e =~ /lda #122/ && $e =~ /asm ldy #15/ &&
-$e =~ /asm \@glyph_rows:;\s*asm sta WSYNC;\s*drive_apply_missiles\(\);\s*asm lda\.iy \(left_glyph_pointer\),y;\s*asm sta GRP0/s &&
+$e =~ /lda #42/ && $e =~ /lda #122/ && $e =~ /\bldy #15/ &&
+$e =~ /\@glyph_rows:\s*sta WSYNC\s*}\s*drive_apply_missiles\(\);\s*asm \{\s*lda\.iy \(left_glyph_pointer\),y\s*sta GRP0/s &&
 $e =~ /drive_prepare_left_missile\(\)/ && $e =~ /drive_prepare_right_missile\(\)/ &&
 $e =~ /vcs_ntsc_wait_component_scanlines\(71\)/ &&
    $e =~ /vcs_ntsc_wait_scanlines\(72\)/ &&
-$e =~ /asm cpx #48/
+$e =~ /\bcpx #48/
    or die "public driving example lost centered P0\/P1 glyph-and-orbit raster or one-line-ahead missile scheduling\n";
 
 sub build_rom {

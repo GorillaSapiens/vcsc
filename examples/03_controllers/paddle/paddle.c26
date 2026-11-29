@@ -128,82 +128,84 @@ void paddle_prepare_patterns(void) {
 inline void paddle_position_objects(void) {
    HMCLR := $A;
 
-   asm sta WSYNC;
-   asm ldx #0;
-   asm bit.z CXM0P;
-   asm lda #26;
-   asm sec;
-   asm @p0_divide:;
-   asm sbc #15;
-   asm bcs.same @p0_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm eor #$07;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta HMP0,x;
+   asm {
+       sta WSYNC
+       ldx #0
+       bit.z CXM0P
+       lda #26
+       sec
+       @p0_divide:
+       sbc #15
+       bcs.same @p0_divide
+       nop
+       nop
+       sta RESP0,x
+       eor #$07
+       asl
+       asl
+       asl
+       asl
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #2;
-   asm bit.z CXM0P;
-   asm lda #67;
-   asm sec;
-   asm @m0_divide:;
-   asm sbc #15;
-   asm bcs.same @m0_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm eor #$07;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #2
+       bit.z CXM0P
+       lda #67
+       sec
+       @m0_divide:
+       sbc #15
+       bcs.same @m0_divide
+       nop
+       nop
+       sta RESP0,x
+       eor #$07
+       asl
+       asl
+       asl
+       asl
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #3;
-   asm bit.z CXM0P;
-   asm lda #107;
-   asm sec;
-   asm @m1_divide:;
-   asm sbc #15;
-   asm bcs.same @m1_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm eor #$07;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #3
+       bit.z CXM0P
+       lda #107
+       sec
+       @m1_divide:
+       sbc #15
+       bcs.same @m1_divide
+       nop
+       nop
+       sta RESP0,x
+       eor #$07
+       asl
+       asl
+       asl
+       asl
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #1;
-   asm bit.z CXM0P;
-   asm lda #146;
-   asm sec;
-   asm @p1_divide:;
-   asm sbc #15;
-   asm bcs.same @p1_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm eor #$07;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #1
+       bit.z CXM0P
+       lda #146
+       sec
+       @p1_divide:
+       sbc #15
+       bcs.same @p1_divide
+       nop
+       nop
+       sta RESP0,x
+       eor #$07
+       asl
+       asl
+       asl
+       asl
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm sta HMOVE;
-   asm sta WSYNC;
-   asm sta HMCLR;
+       sta WSYNC
+       sta HMOVE
+       sta WSYNC
+       sta HMCLR
+   }
 }
 
 // Boundary preparation is deliberately distributed across the four scanlines
@@ -211,71 +213,79 @@ inline void paddle_position_objects(void) {
 // needed, leaving the beginning of every visible scanline free for the four
 // TIA object writes and keeping the RC probe at a repeatable phase.
 inline void paddle_prepare_0(void) {
-   asm cpx.z paddle0_prepare_start;
-   asm bne.same @check_end;
-   asm lda.z paddle0_pattern_even;
-   asm sta.z paddle0_current_even;
-   asm lda.z paddle0_pattern_odd;
-   asm sta.z paddle0_current_odd;
-   asm jmp @done;
-   asm @check_end:;
-   asm cpx.z paddle0_prepare_end;
-   asm bne.same @done;
-   asm lda #0;
-   asm sta.z paddle0_current_even;
-   asm sta.z paddle0_current_odd;
-   asm @done:;
+   asm {
+       cpx.z paddle0_prepare_start
+       bne.same @check_end
+       lda.z paddle0_pattern_even
+       sta.z paddle0_current_even
+       lda.z paddle0_pattern_odd
+       sta.z paddle0_current_odd
+       jmp @done
+       @check_end:
+       cpx.z paddle0_prepare_end
+       bne.same @done
+       lda #0
+       sta.z paddle0_current_even
+       sta.z paddle0_current_odd
+       @done:
+   }
 }
 
 inline void paddle_prepare_1(void) {
-   asm cpx.z paddle1_start_group;
-   asm bne.same @check_end;
-   asm lda.z paddle1_pattern_even;
-   asm sta.z paddle1_current_even;
-   asm lda.z paddle1_pattern_odd;
-   asm sta.z paddle1_current_odd;
-   asm jmp @done;
-   asm @check_end:;
-   asm cpx.z paddle1_end_group;
-   asm bne.same @done;
-   asm lda #0;
-   asm sta.z paddle1_current_even;
-   asm sta.z paddle1_current_odd;
-   asm @done:;
+   asm {
+       cpx.z paddle1_start_group
+       bne.same @check_end
+       lda.z paddle1_pattern_even
+       sta.z paddle1_current_even
+       lda.z paddle1_pattern_odd
+       sta.z paddle1_current_odd
+       jmp @done
+       @check_end:
+       cpx.z paddle1_end_group
+       bne.same @done
+       lda #0
+       sta.z paddle1_current_even
+       sta.z paddle1_current_odd
+       @done:
+   }
 }
 
 inline void paddle_prepare_2(void) {
-   asm cpx.z paddle2_start_group;
-   asm bne.same @check_end;
-   asm lda.z paddle2_pattern_even;
-   asm sta.z paddle2_current_even;
-   asm lda.z paddle2_pattern_odd;
-   asm sta.z paddle2_current_odd;
-   asm jmp @done;
-   asm @check_end:;
-   asm cpx.z paddle2_end_group;
-   asm bne.same @done;
-   asm lda #0;
-   asm sta.z paddle2_current_even;
-   asm sta.z paddle2_current_odd;
-   asm @done:;
+   asm {
+       cpx.z paddle2_start_group
+       bne.same @check_end
+       lda.z paddle2_pattern_even
+       sta.z paddle2_current_even
+       lda.z paddle2_pattern_odd
+       sta.z paddle2_current_odd
+       jmp @done
+       @check_end:
+       cpx.z paddle2_end_group
+       bne.same @done
+       lda #0
+       sta.z paddle2_current_even
+       sta.z paddle2_current_odd
+       @done:
+   }
 }
 
 inline void paddle_prepare_3(void) {
-   asm cpx.z paddle3_start_group;
-   asm bne.same @check_end;
-   asm lda.z paddle3_pattern_even;
-   asm sta.z paddle3_current_even;
-   asm lda.z paddle3_pattern_odd;
-   asm sta.z paddle3_current_odd;
-   asm jmp @done;
-   asm @check_end:;
-   asm cpx.z paddle3_end_group;
-   asm bne.same @done;
-   asm lda #0;
-   asm sta.z paddle3_current_even;
-   asm sta.z paddle3_current_odd;
-   asm @done:;
+   asm {
+       cpx.z paddle3_start_group
+       bne.same @check_end
+       lda.z paddle3_pattern_even
+       sta.z paddle3_current_even
+       lda.z paddle3_pattern_odd
+       sta.z paddle3_current_odd
+       jmp @done
+       @check_end:
+       cpx.z paddle3_end_group
+       bne.same @done
+       lda #0
+       sta.z paddle3_current_even
+       sta.z paddle3_current_odd
+       @done:
+   }
 }
 
 
@@ -284,65 +294,77 @@ inline void paddle_prepare_3(void) {
 // This tutorial needs X for its 48-group raster counter, so it reserves Y=0
 // instead and uses the same 17-cycle completion path with STY.
 inline void paddle_sample0(void) {
-   asm lda.z paddles_active0;
-   asm and.z INPT0;
-   asm bpl.same @not_ready;
-   asm lda.z paddles_elapsed;
-   asm sta.z paddles_position0;
-   asm sty.z paddles_active0;
-   asm @not_ready:;
+   asm {
+       lda.z paddles_active0
+       and.z INPT0
+       bpl.same @not_ready
+       lda.z paddles_elapsed
+       sta.z paddles_position0
+       sty.z paddles_active0
+       @not_ready:
+   }
 }
 
 inline void paddle_sample1(void) {
-   asm lda.z paddles_active1;
-   asm and.z INPT1;
-   asm bpl.same @not_ready;
-   asm lda.z paddles_elapsed;
-   asm sta.z paddles_position1;
-   asm sty.z paddles_active1;
-   asm @not_ready:;
+   asm {
+       lda.z paddles_active1
+       and.z INPT1
+       bpl.same @not_ready
+       lda.z paddles_elapsed
+       sta.z paddles_position1
+       sty.z paddles_active1
+       @not_ready:
+   }
 }
 
 inline void paddle_sample2(void) {
-   asm lda.z paddles_active2;
-   asm and.z INPT2;
-   asm bpl.same @not_ready;
-   asm lda.z paddles_elapsed;
-   asm sta.z paddles_position2;
-   asm sty.z paddles_active2;
-   asm @not_ready:;
+   asm {
+       lda.z paddles_active2
+       and.z INPT2
+       bpl.same @not_ready
+       lda.z paddles_elapsed
+       sta.z paddles_position2
+       sty.z paddles_active2
+       @not_ready:
+   }
 }
 
 inline void paddle_sample3(void) {
-   asm lda.z paddles_active3;
-   asm and.z INPT3;
-   asm bpl.same @not_ready;
-   asm lda.z paddles_elapsed;
-   asm sta.z paddles_position3;
-   asm sty.z paddles_active3;
-   asm @not_ready:;
+   asm {
+       lda.z paddles_active3
+       and.z INPT3
+       bpl.same @not_ready
+       lda.z paddles_elapsed
+       sta.z paddles_position3
+       sty.z paddles_active3
+       @not_ready:
+   }
 }
 
 inline void paddle_draw_even(void) {
-   asm lda.z paddle0_current_even;
-   asm sta GRP0;
-   asm lda.z paddle1_current_even;
-   asm sta ENAM0;
-   asm lda.z paddle2_current_even;
-   asm sta ENAM1;
-   asm lda.z paddle3_current_even;
-   asm sta GRP1;
+   asm {
+       lda.z paddle0_current_even
+       sta GRP0
+       lda.z paddle1_current_even
+       sta ENAM0
+       lda.z paddle2_current_even
+       sta ENAM1
+       lda.z paddle3_current_even
+       sta GRP1
+   }
 }
 
 inline void paddle_draw_odd(void) {
-   asm lda.z paddle0_current_odd;
-   asm sta GRP0;
-   asm lda.z paddle1_current_odd;
-   asm sta ENAM0;
-   asm lda.z paddle2_current_odd;
-   asm sta ENAM1;
-   asm lda.z paddle3_current_odd;
-   asm sta GRP1;
+   asm {
+       lda.z paddle0_current_odd
+       sta GRP0
+       lda.z paddle1_current_odd
+       sta ENAM0
+       lda.z paddle2_current_odd
+       sta ENAM1
+       lda.z paddle3_current_odd
+       sta GRP1
+   }
 }
 
 inline void paddle_draw(void) {
@@ -350,14 +372,15 @@ inline void paddle_draw(void) {
    // 48 groups, letting the beam-critical loop terminate with a cheap BEQ
    // instead of a compare plus a long conditional branch. Start/end groups
    // stored above use the same bias.
-   asm ldx #$d0;
-   asm ldy #0;
-   asm @group:;
-
-   // Line 0: P0 boundary was prepared on the prior group's line 3. The first
-   // advance accounts the last two unsampled VBLANK scanlines; on later groups
-   // it advances over the preceding line-2/line-3 pair.
-   asm sta WSYNC;
+   asm {
+       ldx #$d0
+       ldy #0
+       @group:
+       ; Line 0: P0 boundary was prepared on the prior group's line 3. The first
+       ; advance accounts the last two unsampled VBLANK scanlines; on later groups
+       ; it advances over the preceding line-2/line-3 pair.
+       sta WSYNC
+   }
    paddle_draw_even();
    paddles_advance_pair();
    paddle_sample0();
@@ -383,18 +406,19 @@ inline void paddle_draw(void) {
    paddle_draw_odd();
    paddle_sample3();
    paddle_prepare_0();
-   asm inx;
-   asm beq.same @done;
-   asm jmp @group;
-   asm @done:;
-
-   // Finish the last visible scanline before blanking every object.
-   asm sta WSYNC;
-   asm lda #0;
-   asm sta GRP0;
-   asm sta GRP1;
-   asm sta ENAM0;
-   asm sta ENAM1;
+   asm {
+       inx
+       beq.same @done
+       jmp @group
+       @done:
+       ; Finish the last visible scanline before blanking every object.
+       sta WSYNC
+       lda #0
+       sta GRP0
+       sta GRP1
+       sta ENAM0
+       sta ENAM1
+   }
 }
 
 void main(void) {

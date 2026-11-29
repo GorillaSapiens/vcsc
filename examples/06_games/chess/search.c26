@@ -22,77 +22,191 @@ alias ai_beta write_port
 // 9 random probes, 10 parent update, 11 quiescence setup, 12 leaf dispatch.
 // Rules buffers stay live across slices.
 inline void ai_map_node(void) {
-    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
-    asm lda.z ai_ply;asm lsr a;asm lsr a;asm clc;asm adc #>CHESS_NODE_READ;asm sta.z next_rank;
-    asm lda.z ai_ply;asm ror a;asm ror a;asm ror a;asm and #192;asm sta.z source;
+    asm {
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        lda.z ai_ply
+        lsr a
+        lsr a
+        clc
+        adc #>CHESS_NODE_READ
+        sta.z next_rank
+        lda.z ai_ply
+        ror a
+        ror a
+        ror a
+        and #192
+        sta.z source
+    }
 }
 // Context/copy operations run at a shallow call depth and share this mapper.
 // Hot piece/byte accessors keep it inline to preserve their stack bound.
 bank7 void ai_map_context(void) { ai_map_node(); }
 bank7 void ai_history_load(void) { ai_map_context();asm jmp ai_history_read; }
 bank7 void ai_history_restore(void) {
-    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;
-    asm lda #<CHESS_NODE_READ;asm sta.z source;asm lda #>CHESS_NODE_READ;asm sta.z next_rank;
-    asm jmp ai_history_read;
+    asm {
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        lda #<CHESS_NODE_READ
+        sta.z source
+        lda #>CHESS_NODE_READ
+        sta.z next_rank
+        jmp ai_history_read
+    }
 }
 bank7 void ai_history_read(void) {
-    asm ldy #32;asm lda (source),y;asm sta.z ui_joy;asm iny;asm lda (source),y;asm sta.z ui_ep;
-    asm ai_rom4:;asm .export ai_rom4;
-    asm lda #4;asm sta CHESS_ROM_SELECT;
+    asm {
+        ldy #32
+        lda (source),y
+        sta.z ui_joy
+        iny
+        lda (source),y
+        sta.z ui_ep
+        ai_rom4:
+        .export ai_rom4
+        lda #4
+        sta CHESS_ROM_SELECT
+    }
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {
-    asm lda #>chess_work;asm lsr a;asm lsr a;asm sta CHESS_RAM_SELECT;asm ldx #31;
-    asm @save:;asm lda.zx board,x;asm sta CHESS_NODE_WRITE,x;
-    asm dex;asm bpl.same @save;
-    asm lda.z ui_joy;asm sta CHESS_NODE_RIGHTS_WRITE;asm lda.z ui_ep;asm sta CHESS_NODE_EP_WRITE;
-    asm lda #4;asm sta CHESS_ROM_SELECT;
+    asm {
+        lda #>chess_work
+        lsr a
+        lsr a
+        sta CHESS_RAM_SELECT
+        ldx #31
+        @save:
+        lda.zx board,x
+        sta CHESS_NODE_WRITE,x
+        dex
+        bpl.same @save
+        lda.z ui_joy
+        sta CHESS_NODE_RIGHTS_WRITE
+        lda.z ui_ep
+        sta CHESS_NODE_EP_WRITE
+        lda #4
+        sta CHESS_ROM_SELECT
+    }
 }
 // A child gets its own board before making the speculative move. Registers
 // transfer each byte directly between RAM banks, never through gameplay RAM.
 bank7 void ai_child_begin(void) {
-    ai_map_context();asm lda.z source;asm clc;asm adc #64;asm sta.z cell;
-    asm lda.z next_rank;asm adc #4;asm sta.z value;asm inc.z ai_ply;asm ldy #33;
-    asm @child_copy:;asm lda (source),y;asm sta (cell),y;asm dey;asm bpl.same @child_copy;
-    asm jmp ai_rom4;
+    ai_map_context();asm {
+        lda.z source
+        clc
+        adc #64
+        sta.z cell
+        lda.z next_rank
+        adc #4
+        sta.z value
+        inc.z ai_ply
+        ldy #33
+        @child_copy:
+        lda (source),y
+        sta (cell),y
+        dey
+        bpl.same @child_copy
+        jmp ai_rom4
+    }
 }
 bank7 void ai_history_save(void) {
-    ai_map_context();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
-    asm ldy #32;asm lda.z ui_joy;asm sta (source),y;asm iny;asm lda.z ui_ep;asm sta (source),y;
-    asm jmp ai_history_restore;
+    ai_map_context();asm {
+        lda.z next_rank
+        clc
+        adc #4
+        sta.z next_rank
+        ldy #32
+        lda.z ui_joy
+        sta (source),y
+        iny
+        lda.z ui_ep
+        sta (source),y
+        jmp ai_history_restore
+    }
 }
 bank7 void ai_context_save(void) {
-    ai_map_context();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
-    asm lda.z source;asm clc;asm adc #34;asm sta.z source;
-    asm ldy #11;asm @save_frame:;asm ldx ai_context_fields,y;
-    asm lda.zx $00,x;asm sta (source),y;asm dey;asm bpl.same @save_frame;
-    asm jmp ai_rom4;
+    ai_map_context();asm {
+        lda.z next_rank
+        clc
+        adc #4
+        sta.z next_rank
+        lda.z source
+        clc
+        adc #34
+        sta.z source
+        ldy #11
+        @save_frame:
+        ldx ai_context_fields,y
+        lda.zx $00,x
+        sta (source),y
+        dey
+        bpl.same @save_frame
+        jmp ai_rom4
+    }
 }
 bank7 void ai_context_load(void) {
     ai_map_context();
-    asm lda.z source;asm clc;asm adc #34;asm sta.z source;
-    asm ldy #11;asm @load_frame:;asm ldx ai_context_fields,y;
-    asm lda (source),y;asm sta.zx $00,x;asm dey;asm bpl.same @load_frame;
-    asm jmp ai_rom4;
+    asm {
+        lda.z source
+        clc
+        adc #34
+        sta.z source
+        ldy #11
+        @load_frame:
+        ldx ai_context_fields,y
+        lda (source),y
+        sta.zx $00,x
+        dey
+        bpl.same @load_frame
+        jmp ai_rom4
+    }
 }
 bank7 void ai_context_fields(void) {
-    asm .byte ui_selected,ui_cursor,ui_pending,ui_promotion;
-    asm .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover,ui_glyph;
+    asm {
+        .byte ui_selected,ui_cursor,ui_pending,ui_promotion
+        .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover,ui_glyph
+    }
 }
 inline void ai_new_node(void) {
     ai_first_source();ui_cursor := 0;ui_valid := 0;ui_hover := 0;ui_pending := 255;ui_promotion := 0;
     // -30001, the sentinel below all real scores (mate is +/-30000).
-    asm lda #207;asm sta.z offset;asm lda #138;asm sta.z offset + 1;
+    asm {
+        lda #207
+        sta.z offset
+        lda #138
+        sta.z offset + 1
+    }
     ai_phase := 2;
 }
 bank4 void ui_search_begin(void) {
     ai_time_begin();
     ai_ply := 0;ai_new_node();ui_glyph := 0;
-    asm lda #207;asm sta.z operand;asm lda #138;asm sta.z operand + 1;
-    asm lda #49;asm sta.z write_port;asm lda #117;asm sta.z write_port + 1;
+    asm {
+        lda #207
+        sta.z operand
+        lda #138
+        sta.z operand + 1
+        lda #49
+        sta.z write_port
+        lda #117
+        sta.z write_port + 1
+    }
     if (!ui_level) {
-        asm lda.z ui_rng;asm sta.z operand;asm eor #165;asm sta.z operand + 1;
-        asm lda #0;asm sta.z write_port;asm lda #4;asm sta.z write_port + 1;
+        asm {
+            lda.z ui_rng
+            sta.z operand
+            eor #165
+            sta.z operand + 1
+            lda #0
+            sta.z write_port
+            lda #4
+            sta.z write_port + 1
+        }
         ai_phase := 9;
     }
     ai_root_save();
@@ -103,34 +217,95 @@ bank4 void ui_search_begin(void) {
 bank5 void ai_random_draw(void) {
     // Maximal 16-bit LFSR. Accept 1..61440, giving each 12-bit pair
     // exactly fifteen representatives, including pair zero.
-    asm lsr.z operand + 1;asm ror.z operand;asm bcc @drawn;
-    asm lda.z operand + 1;asm eor #180;asm sta.z operand + 1;
-    asm @drawn:;asm lda.z operand + 1;asm cmp #240;asm bcc @candidate;
-    asm bne @retry;asm lda.z operand;asm bne @retry;
-    asm @candidate:;asm lda.z operand;asm and #63;asm sta.z ui_cursor;
-    asm lda.z operand;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm lsr a;asm sta.z value;
-    asm lda.z operand + 1;asm asl a;asm asl a;asm and #63;asm ora.z value;asm sta.z ui_selected;asm jmp @draw_done;
-    asm @retry:;asm lda #255;asm sta.z ui_selected;
-    asm @draw_done:;
+    asm {
+        lsr.z operand + 1
+        ror.z operand
+        bcc @drawn
+        lda.z operand + 1
+        eor #180
+        sta.z operand + 1
+        @drawn:
+        lda.z operand + 1
+        cmp #240
+        bcc @candidate
+        bne @retry
+        lda.z operand
+        bne @retry
+        @candidate:
+        lda.z operand
+        and #63
+        sta.z ui_cursor
+        lda.z operand
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta.z value
+        lda.z operand + 1
+        asl a
+        asl a
+        and #63
+        ora.z value
+        sta.z ui_selected
+        jmp @draw_done
+        @retry:
+        lda #255
+        sta.z ui_selected
+        @draw_done:
+    }
 }
 inline void ai_random_step(void) {
-    asm @random_continue:;asm lda INTIM;asm bmi @return;asm cmp #40;asm bcc @return;
-    asm lda.z ui_valid;asm bne @validate;
-    // Failed random probes never become the source of a mate claim:
-    // exhausting the budget restarts the proven complete enumerator.
-    asm lda.z write_port;asm ora.z write_port + 1;asm bne @budget;
+    asm {
+        @random_continue:
+        lda INTIM
+        bmi @return
+        cmp #40
+        bcc @return
+        lda.z ui_valid
+        bne @validate
+        ; Failed random probes never become the source of a mate claim:
+        ; exhausting the budget restarts the proven complete enumerator.
+        lda.z write_port
+        ora.z write_port + 1
+        bne @budget
+    }
     ai_random_exhausted();return;
-    asm @budget:;asm lda.z write_port;asm bne @decrement;
-    asm dec.z write_port + 1;asm @decrement:;asm dec.z write_port;
-    ai_random_draw();asm lda.z ui_selected;asm cmp #255;asm beq @random_continue;
-    asm @validate:;
+    asm {
+        @budget:
+        lda.z write_port
+        bne @decrement
+        dec.z write_port + 1
+        @decrement:
+        dec.z write_port
+    }
+    ai_random_draw();asm {
+        lda.z ui_selected
+        cmp #255
+        beq @random_continue
+        @validate:
+    }
     // Random probes are root-only: ownership already matches the real turn.
-    ai_rules();asm lda.z ui_valid;asm cmp #64;asm bcc @return;
-    asm cmp #198;asm bne @invalid;
-    asm lda.z ui_selected;asm sta.z ui_pending;asm lda.z ui_cursor;asm sta.z ui_promotion;
-    asm lda #5;asm sta.z startup_phase;asm rts;
-    asm @invalid:;asm lda #0;asm sta.z ui_valid;asm jmp @random_continue;
-    asm @return:;
+    ai_rules();asm {
+        lda.z ui_valid
+        cmp #64
+        bcc @return
+        cmp #198
+        bne @invalid
+        lda.z ui_selected
+        sta.z ui_pending
+        lda.z ui_cursor
+        sta.z ui_promotion
+        lda #5
+        sta.z startup_phase
+        rts
+        @invalid:
+        lda #0
+        sta.z ui_valid
+        jmp @random_continue
+        @return:
+    }
 }
 // Separate small helpers keep the sampler within the existing ROM-bank gaps.
 bank3 void ai_random_advance(void) { ai_next();ai_phase := 0; }
@@ -139,27 +314,74 @@ bank5 void ai_get(void) { asm ldy #5;ai_read_piece(); }
 bank4 void ai_peek(void) { asm ldy #4;ai_read_piece(); }
 bank7 void ai_read_piece(void) {
     ai_map_node();
-    asm sty.z slot;asm lda.z ui_square;asm lsr a;asm tay;asm lda (source),y;asm ldy.z slot;asm bcc.same @low;
-    asm lsr a;asm lsr a;asm lsr a;asm lsr a;
-    asm @low:;asm and #15;asm sta.z ui_piece;asm sta.z ui_pixels + 3;
-    asm sty CHESS_ROM_SELECT;
+    asm {
+        sty.z slot
+        lda.z ui_square
+        lsr a
+        tay
+        lda (source),y
+        ldy.z slot
+        bcc.same @low
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        @low:
+        and #15
+        sta.z ui_piece
+        sta.z ui_pixels + 3
+        sty CHESS_ROM_SELECT
+    }
 }
 bank7 void ai_read_byte(void) {
-    ai_map_node();asm lda.z ui_square;asm lsr a;asm tay;
-    asm lda (source),y;asm ldy #5;asm sty CHESS_ROM_SELECT;
+    ai_map_node();asm {
+        lda.z ui_square
+        lsr a
+        tay
+        lda (source),y
+        ldy #5
+        sty CHESS_ROM_SELECT
+    }
 }
 bank7 void ai_write_byte(void) {
-    ai_map_node();asm lda.z next_rank;asm clc;asm adc #4;asm sta.z next_rank;
-    asm lda.z ui_square;asm lsr a;asm tay;
-    asm lda.z value;asm sta (source),y;asm lda #5;asm sta CHESS_ROM_SELECT;
+    ai_map_node();asm {
+        lda.z next_rank
+        clc
+        adc #4
+        sta.z next_rank
+        lda.z ui_square
+        lsr a
+        tay
+        lda.z value
+        sta (source),y
+        lda #5
+        sta CHESS_ROM_SELECT
+    }
 }
 bank5 void ai_put(void) {
-    ai_read_byte();asm sta.z value;
-    asm lda.z ui_square;asm and #1;asm beq @even;
-    asm lda.z ui_piece;asm asl a;asm asl a;asm asl a;asm asl a;asm sta.z kind;
-    asm lda.z value;asm and #15;asm ora.z kind;asm sta.z value;asm jmp @put_done;
-    asm @even:;asm lda.z value;asm and #240;asm ora.z ui_piece;asm sta.z value;
-    asm @put_done:;ai_write_byte();
+    ai_read_byte();asm {
+        sta.z value
+        lda.z ui_square
+        and #1
+        beq @even
+        lda.z ui_piece
+        asl a
+        asl a
+        asl a
+        asl a
+        sta.z kind
+        lda.z value
+        and #15
+        ora.z kind
+        sta.z value
+        jmp @put_done
+        @even:
+        lda.z value
+        and #240
+        ora.z ui_piece
+        sta.z value
+        @put_done:
+    }ai_write_byte();
 }
 bank5 const uint8_t ai_rights_mask[8] := {254,255,255,255,252,255,255,253};
 inline void ai_rights(void) {
@@ -173,92 +395,268 @@ bank5 void ai_make(void) {
     ui_square := ui_cursor;ai_get();
     // Register-only special-move geometry avoids promoted arithmetic temporaries
     // and leaves enough VBLANK for the bounded child-copy/make slice.
-    asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @try_castle;
-    asm lda.z ui_piece;asm bne @place;asm lda.z ui_selected;asm eor.z ui_cursor;asm and #7;asm beq @place;
-    ui_square := ui_ep;ui_piece := 0;ai_put();asm jmp @place;
-    asm @try_castle:;asm cmp #6;asm bne @place;
-    asm sec;asm lda.z ui_cursor;asm sbc.z ui_selected;asm cmp #2;asm beq @castle;asm cmp #254;asm bne @place;
-    asm @castle:;asm lda.z ui_selected;asm and #56;asm sta.z ui_square;
-    asm lda.z ui_cursor;asm cmp.z ui_selected;asm bcc @castle_rook;
-    asm lda.z ui_square;asm ora #7;asm sta.z ui_square;
-    asm @castle_rook:;ui_piece := 0;ai_put();
-    asm clc;asm lda.z ui_selected;asm adc.z ui_cursor;asm lsr a;asm sta.z ui_square;
-    asm lda.z ui_glyph;asm and #8;asm ora #2;asm sta.z ui_piece;ai_put();
+    asm {
+        lda.z ui_glyph
+        and #7
+        cmp #1
+        bne @try_castle
+        lda.z ui_piece
+        bne @place
+        lda.z ui_selected
+        eor.z ui_cursor
+        and #7
+        beq @place
+    }
+    ui_square := ui_ep;ui_piece := 0;ai_put();asm {
+        jmp @place
+        @try_castle:
+        cmp #6
+        bne @place
+        sec
+        lda.z ui_cursor
+        sbc.z ui_selected
+        cmp #2
+        beq @castle
+        cmp #254
+        bne @place
+        @castle:
+        lda.z ui_selected
+        and #56
+        sta.z ui_square
+        lda.z ui_cursor
+        cmp.z ui_selected
+        bcc @castle_rook
+        lda.z ui_square
+        ora #7
+        sta.z ui_square
+        @castle_rook:
+    }ui_piece := 0;ai_put();
+    asm {
+        clc
+        lda.z ui_selected
+        adc.z ui_cursor
+        lsr a
+        sta.z ui_square
+        lda.z ui_glyph
+        and #8
+        ora #2
+        sta.z ui_piece
+    }ai_put();
     asm @place:;
     ui_square := ui_cursor;ui_piece := ui_glyph;
-    asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @write_piece;
-    asm lda.z ui_cursor;asm cmp #8;asm bcc @promote;asm cmp #56;asm bcc @write_piece;
-    asm @promote:;asm lda.z ui_glyph;asm and #8;asm ora #5;asm sta.z ui_piece;
-    asm @write_piece:;
+    asm {
+        lda.z ui_glyph
+        and #7
+        cmp #1
+        bne @write_piece
+        lda.z ui_cursor
+        cmp #8
+        bcc @promote
+        cmp #56
+        bcc @write_piece
+        @promote:
+        lda.z ui_glyph
+        and #8
+        ora #5
+        sta.z ui_piece
+        @write_piece:
+    }
     ai_put();ui_square := ui_selected;ui_piece := 0;ai_put();
     ui_square := ui_selected;ai_rights();ui_square := ui_cursor;ai_rights();ui_ep := 255;
-    asm lda.z ui_glyph;asm and #7;asm cmp #1;asm bne @made;
-    asm sec;asm lda.z ui_cursor;asm sbc.z ui_selected;asm cmp #16;asm beq @double;asm cmp #240;asm bne @made;
-    asm @double:;ui_ep := ui_cursor;asm @made:;
+    asm {
+        lda.z ui_glyph
+        and #7
+        cmp #1
+        bne @made
+        sec
+        lda.z ui_cursor
+        sbc.z ui_selected
+        cmp #16
+        beq @double
+        cmp #240
+        bne @made
+        @double:
+    }ui_ep := ui_cursor;asm @made:;
 }
 inline void ai_rules(void) {
     // Rules ownership follows this node, never the real game's turn. Restore
     // the real side even when the validator yields halfway through an attack ray.
-    asm lda.z ai_ply;asm and #1;asm eor.z ui_game;asm sta.z ui_game;
-    asm lda.z ui_reset;asm ora #128;asm sta.z ui_reset;
+    asm {
+        lda.z ai_ply
+        and #1
+        eor.z ui_game
+        sta.z ui_game
+        lda.z ui_reset
+        ora #128
+        sta.z ui_reset
+    }
     ui_rules_step();
-    asm lda.z ui_reset;asm and #127;asm sta.z ui_reset;
-    asm lda.z ai_ply;asm and #1;asm eor.z ui_game;asm sta.z ui_game;
+    asm {
+        lda.z ui_reset
+        and #127
+        sta.z ui_reset
+        lda.z ai_ply
+        and #1
+        eor.z ui_game
+        sta.z ui_game
+    }
 }
 bank5 void ai_source_filter(void) {
     ui_square := ui_selected;ai_get();
-    asm lda.z ui_piece;asm asl a;asm asl a;asm asl a;asm asl a;asm asl a;
-    asm ora.z ui_hover;asm sta.z ui_hover;
-    asm lda.z ui_piece;asm and #7;asm beq @skip_source;
-    asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm asl a;asm asl a;asm asl a;
-    asm eor.z ui_piece;asm and #8;asm bne @source_ready;
-    asm @skip_source:;asm lda #63;asm sta.z ui_cursor;asm lda #70;asm sta.z ui_valid;
-    asm @source_ready:;ui_hover |= 4;
+    asm {
+        lda.z ui_piece
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora.z ui_hover
+        sta.z ui_hover
+        lda.z ui_piece
+        and #7
+        beq @skip_source
+        lda.z ui_game
+        eor.z ai_ply
+        and #1
+        asl a
+        asl a
+        asl a
+        eor.z ui_piece
+        and #8
+        bne @source_ready
+        @skip_source:
+        lda #63
+        sta.z ui_cursor
+        lda #70
+        sta.z ui_valid
+        @source_ready:
+    }ui_hover |= 4;
 }
 inline void ai_first_source(void) {
-    asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;asm lda #6;asm bcs @first;
-    asm lda #57;asm @first:;asm sta.z ui_selected;
+    asm {
+        lda.z ui_game
+        eor.z ai_ply
+        lsr a
+        lda #6
+        bcs @first
+        lda #57
+        @first:
+        sta.z ui_selected
+    }
 }
 bank5 void ai_next(void) {
     ui_valid := 0;ui_cursor++;if (ui_cursor == 64) {
         ui_cursor := 0;
         // Start with a home knight; rotate the complete order for White.
         // XOR permutes all squares bijectively; 64 is the exhausted sentinel.
-        asm lda.z ui_game;asm eor.z ai_ply;asm lsr a;asm lda #6;asm bcs @mask;
-        asm lda #57;asm @mask:;asm sta.z value;
-        asm lda.z ui_selected;asm eor.z value;asm clc;asm adc #1;asm cmp #64;asm bcs @source_ready;
-        asm eor.z value;asm @source_ready:;asm sta.z ui_selected;ui_hover &= 27;
+        asm {
+            lda.z ui_game
+            eor.z ai_ply
+            lsr a
+            lda #6
+            bcs @mask
+            lda #57
+            @mask:
+            sta.z value
+            lda.z ui_selected
+            eor.z value
+            clc
+            adc #1
+            cmp #64
+            bcs @source_ready
+            eor.z value
+            @source_ready:
+            sta.z ui_selected
+        }ui_hover &= 27;
     }
 }
 // Signed 16-bit comparisons, register-only: ui_colors[0..1] is the returned
 // child value, offset the best, operand alpha, write_port beta.
 inline void ai_update(void) {
-    asm lda.z ui_colors + 1;asm eor #128;asm sta.z value;
-    asm lda.z offset + 1;asm eor #128;asm cmp.z value;asm bcc @better;asm bne @alpha;
-    asm lda.z offset;asm cmp.z ui_colors;asm bcs @alpha;
-    asm @better:;asm lda.z ui_colors;asm sta.z offset;asm lda.z ui_colors + 1;asm sta.z offset + 1;
+    asm {
+        lda.z ui_colors + 1
+        eor #128
+        sta.z value
+        lda.z offset + 1
+        eor #128
+        cmp.z value
+        bcc @better
+        bne @alpha
+        lda.z offset
+        cmp.z ui_colors
+        bcs @alpha
+        @better:
+        lda.z ui_colors
+        sta.z offset
+        lda.z ui_colors + 1
+        sta.z offset + 1
+    }
     ui_pending := ui_selected;ui_promotion := ui_cursor;
-    asm @alpha:;asm lda.z operand + 1;asm eor #128;asm cmp.z value;asm bcc @raise;asm bne @bound;
-    asm lda.z operand;asm cmp.z ui_colors;asm bcs @bound;
-    asm @raise:;asm lda.z ui_colors;asm sta.z operand;asm lda.z ui_colors + 1;asm sta.z operand + 1;
-    asm @bound:;asm lda.z write_port + 1;asm eor #128;asm sta.z value;
-    asm lda.z operand + 1;asm eor #128;asm cmp.z value;asm bcc @advance;asm bne @cut;
-    asm lda.z operand;asm cmp.z write_port;asm bcc @advance;
-    asm @cut:;ai_phase := 5;return;
+    asm {
+        @alpha:
+        lda.z operand + 1
+        eor #128
+        cmp.z value
+        bcc @raise
+        bne @bound
+        lda.z operand
+        cmp.z ui_colors
+        bcs @bound
+        @raise:
+        lda.z ui_colors
+        sta.z operand
+        lda.z ui_colors + 1
+        sta.z operand + 1
+        @bound:
+        lda.z write_port + 1
+        eor #128
+        sta.z value
+        lda.z operand + 1
+        eor #128
+        cmp.z value
+        bcc @advance
+        bne @cut
+        lda.z operand
+        cmp.z write_port
+        bcc @advance
+        @cut:
+    }ai_phase := 5;return;
     asm @advance:;ai_next();ai_phase := 0;
 }
 bank4 void ui_search_step(void) {
-    asm lda INTIM;asm bmi @early_return;asm cmp #28;asm bcs @slice_ready;
-    asm @early_return:;asm rts;asm @slice_ready:;
+    asm {
+        lda INTIM
+        bmi @early_return
+        cmp #28
+        bcs @slice_ready
+        @early_return:
+        rts
+        @slice_ready:
+    }
     if (ai_stop) { ai_control(); }
     if (ai_phase == 9) { ai_random_step();return; }
     if (ai_phase == 7) {
         // Set child bounds in their own slice, after the board copy is safe.
-        asm lda.z operand;asm sta.z ui_colors;asm lda.z operand + 1;asm sta.z ui_colors + 1;
-        asm sec;asm lda #0;asm sbc.z write_port;asm sta.z operand;
-        asm lda #0;asm sbc.z write_port + 1;asm sta.z operand + 1;
-        asm sec;asm lda #0;asm sbc.z ui_colors;asm sta.z write_port;
-        asm lda #0;asm sbc.z ui_colors + 1;asm sta.z write_port + 1;
+        asm {
+            lda.z operand
+            sta.z ui_colors
+            lda.z operand + 1
+            sta.z ui_colors + 1
+            sec
+            lda #0
+            sbc.z write_port
+            sta.z operand
+            lda #0
+            sbc.z write_port + 1
+            sta.z operand + 1
+            sec
+            lda #0
+            sbc.z ui_colors
+            sta.z write_port
+            lda #0
+            sbc.z ui_colors + 1
+            sta.z write_port + 1
+        }
         ai_new_node();return;
     }
     if (ai_phase == 5) {
@@ -273,73 +671,175 @@ bank4 void ui_search_step(void) {
             ui_game ^= 8;ui_pending := 1;ai_phase := 0;return;
         }
         // Negate child score before restoring the parent's register frame.
-        asm sec;asm lda #0;asm sbc.z offset;asm sta.z ui_colors;
-        asm lda #0;asm sbc.z offset + 1;asm sta.z ui_colors + 1;
+        asm {
+            sec
+            lda #0
+            sbc.z offset
+            sta.z ui_colors
+            lda #0
+            sbc.z offset + 1
+            sta.z ui_colors + 1
+        }
         ai_ply--;ai_context_load();ai_phase := 10;ai_control();return;
     }
     if (ai_ply) { ai_history_load(); }
-    asm lda.z startup_phase;asm cmp #1;asm bne @not_descend;
-        asm lda INTIM;asm cmp #32;asm bcc @done;
+    asm {
+        lda.z startup_phase
+        cmp #1
+        bne @not_descend
+        lda INTIM
+        cmp #32
+        bcc @done
+    }
         if (!ai_ply) { ai_control(); }
         // Copying and making are separate bounded units. Banked piece access
         // must not turn one make/cache slice into a video-deadline overrun.
-        ai_context_save();ai_child_begin();ai_phase := 8;asm jmp @done;
-    asm @not_descend:;asm cmp #8;asm bne @not_make;
-        // A castle touches four squares through banked read/write bridges.
-        // Run this indivisible make unit only with a larger bounded budget.
-        asm ldx #40;asm lda.z ui_colors + 5;asm beq @make_budget;asm ldx #56;
-        asm @make_budget:;asm stx.z value;
-        asm lda INTIM;asm cmp.z value;asm bcs @make_ready;asm jmp @done;
-        asm @make_ready:;
+        ai_context_save();ai_child_begin();ai_phase := 8;asm {
+            jmp @done
+            @not_descend:
+            cmp #8
+            bne @not_make
+            ; A castle touches four squares through banked read/write bridges.
+            ; Run this indivisible make unit only with a larger bounded budget.
+            ldx #40
+            lda.z ui_colors + 5
+            beq @make_budget
+            ldx #56
+            @make_budget:
+            stx.z value
+            lda INTIM
+            cmp.z value
+            bcs @make_ready
+            jmp @done
+            @make_ready:
+        }
         ai_make();ai_phase := 7;ai_history_save();return;
-    asm @not_make:;asm cmp #2;asm bne @not_check_setup;
+    asm {
+        @not_make:
+        cmp #2
+        bne @not_check_setup
+    }
         ui_pixels[0] := 14;ui_pixels[4] := 63;
-        asm lda.z ui_game;asm eor.z ai_ply;asm and #1;asm beq @white_king;
+        asm {
+            lda.z ui_game
+            eor.z ai_ply
+            and #1
+            beq @white_king
+        }
         ui_pixels[0] := 6;ui_pixels[4] := 0;
-        asm @white_king:;asm lda #2;asm sta.z ui_colors + 4;asm sta.z ui_valid;
-        asm lda #0;asm sta.z ui_colors + 5;asm lda #3;asm sta.z startup_phase;
-    asm @not_check_setup:;asm cmp #3;asm bne @not_check;
+        asm {
+            @white_king:
+            lda #2
+            sta.z ui_colors + 4
+            sta.z ui_valid
+            lda #0
+            sta.z ui_colors + 5
+            lda #3
+            sta.z startup_phase
+            @not_check_setup:
+            cmp #3
+            bne @not_check
+        }
         ai_rules();
-        asm lda.z ui_valid;asm cmp #64;asm bcc @done;
-        asm ldx #0;asm cmp #70;asm bne @check_ready;asm ldx #2;
-        asm lda.z ui_level;asm beq @check_ready;
-        // Sharing a 2x2 block proves the checker is adjacent: no interposition
-        // can stop it. Other checks retain the complete normal enumeration.
-        asm lda.z ui_pixels + 7;asm eor.z ui_pixels + 5;asm and #54;asm bne @check_ready;
-        asm lda.z ui_pixels + 7;asm sta.z ui_glyph;asm ldx #18;
-        asm @check_ready:;asm stx.z ui_hover;asm lda #0;asm sta.z ui_valid;asm sta.z startup_phase;
-        asm jmp @done;
-    asm @not_check:;asm cmp #11;asm bcc @not_leaf;asm cmp #13;asm bcs @not_leaf;
-    ai_leaf();asm jmp @done;asm @not_leaf:;
-    asm lda.z startup_phase;asm cmp #4;asm bne @not_evaluate;
-    ai_evaluate();asm jmp @done;asm @not_evaluate:;
-    asm cmp #6;asm bne @not_random;
-    ai_random_choice();asm jmp @done;asm @not_random:;
+        asm {
+            lda.z ui_valid
+            cmp #64
+            bcc @done
+            ldx #0
+            cmp #70
+            bne @check_ready
+            ldx #2
+            lda.z ui_level
+            beq @check_ready
+            ; Sharing a 2x2 block proves the checker is adjacent: no interposition
+            ; can stop it. Other checks retain the complete normal enumeration.
+            lda.z ui_pixels + 7
+            eor.z ui_pixels + 5
+            and #54
+            bne @check_ready
+            lda.z ui_pixels + 7
+            sta.z ui_glyph
+            ldx #18
+            @check_ready:
+            stx.z ui_hover
+            lda #0
+            sta.z ui_valid
+            sta.z startup_phase
+            jmp @done
+            @not_check:
+            cmp #11
+            bcc @not_leaf
+            cmp #13
+            bcs @not_leaf
+        }
+    ai_leaf();asm {
+        jmp @done
+        @not_leaf:
+        lda.z startup_phase
+        cmp #4
+        bne @not_evaluate
+    }
+    ai_evaluate();asm {
+        jmp @done
+        @not_evaluate:
+        cmp #6
+        bne @not_random
+    }
+    ai_random_choice();asm {
+        jmp @done
+        @not_random:
+    }
     while (1) {
-        asm lda INTIM;asm bmi @done;asm cmp #32;asm bcc @done;
+        asm {
+            lda INTIM
+            bmi @done
+            cmp #32
+            bcc @done
+        }
         if (ui_selected == 64) {
             if (!(ui_hover & 1)) {
                 ai_score := 0;
                 if (ui_hover & 2) {
                     // -30000 + ply: prefer quicker mates and delay defeat.
-                    asm clc;asm lda.z ai_ply;asm adc #208;asm sta.z offset;
-                    asm lda #138;asm adc #0;asm sta.z offset + 1;
+                    asm {
+                        clc
+                        lda.z ai_ply
+                        adc #208
+                        sta.z offset
+                        lda #138
+                        adc #0
+                        sta.z offset + 1
+                    }
                 }
             }
             ai_phase := 5;asm jmp @done;
         }
         if (!ui_cursor && !ui_valid && !(ui_hover & 4)) { ai_source_filter(); }
         if (!ui_valid) {
-            asm lda.z ui_hover;asm and #240;asm cmp #208;asm beq @normal_candidates;
-            asm and #16;asm beq @normal_candidates;
-            asm lda.z ui_ep;asm cmp.z ui_glyph;asm beq @normal_candidates;
-            // An unblockable adjacent check permits only king moves or a
-            // capture of this checker. Generate that one target directly.
-            asm lda.z ui_glyph;asm cmp.z ui_cursor;asm bcs @checker_candidate;
-            asm lda #64;asm bne @store_candidate;
-            asm @checker_candidate:;asm lda.z ui_glyph;
-            asm @store_candidate:;asm sta.z ui_cursor;asm jmp @candidate_ready;
-            asm @normal_candidates:;
+            asm {
+                lda.z ui_hover
+                and #240
+                cmp #208
+                beq @normal_candidates
+                and #16
+                beq @normal_candidates
+                lda.z ui_ep
+                cmp.z ui_glyph
+                beq @normal_candidates
+                ; An unblockable adjacent check permits only king moves or a
+                ; capture of this checker. Generate that one target directly.
+                lda.z ui_glyph
+                cmp.z ui_cursor
+                bcs @checker_candidate
+                lda #64
+                bne @store_candidate
+                @checker_candidate:
+                lda.z ui_glyph
+                @store_candidate:
+                sta.z ui_cursor
+                jmp @candidate_ready
+                @normal_candidates:
+            }
             ai_control();
             asm @candidate_ready:;
             if (ui_cursor == 64) { ui_cursor := 63;ai_next();continue; }
@@ -359,35 +859,84 @@ bank4 void ui_search_step(void) {
 // remainder before reservoir selection, avoiding modulo bias. Input/frame
 // timing stirs the same generator while the player is in control.
 bank4 void ui_random(void) {
-    asm lda.z ui_rng;asm lsr a;asm bcc @no_tap;asm eor #184;asm @no_tap:;asm sta.z ui_rng;
+    asm {
+        lda.z ui_rng
+        lsr a
+        bcc @no_tap
+        eor #184
+        @no_tap:
+        sta.z ui_rng
+    }
 }
 bank1 void ai_random_choice(void) {
     // Count a candidate once, even when rejection sampling yields a frame.
-    asm lda.z ui_valid;asm bne @counted;asm inc.z ui_glyph;
-    asm lda #1;asm sta.z ui_valid;
-    asm @counted:;asm lda #255;asm sta.z value;
-    ai_remainder();asm lda #255;asm sec;asm sbc.z value;asm sta.z cell;
-    ui_random();asm lda.z cell;asm cmp.z ui_rng;asm bcc @return;
-    asm lda.z ui_rng;asm sta.z value;ai_remainder();
-    asm lda.z value;asm bne @advance;
-    asm lda.z ui_selected;asm sta.z ui_pending;asm lda.z ui_cursor;asm sta.z ui_promotion;
-    asm @advance:;
+    asm {
+        lda.z ui_valid
+        bne @counted
+        inc.z ui_glyph
+        lda #1
+        sta.z ui_valid
+        @counted:
+        lda #255
+        sta.z value
+    }
+    ai_remainder();asm {
+        lda #255
+        sec
+        sbc.z value
+        sta.z cell
+    }
+    ui_random();asm {
+        lda.z cell
+        cmp.z ui_rng
+        bcc @return
+        lda.z ui_rng
+        sta.z value
+    }ai_remainder();
+    asm {
+        lda.z value
+        bne @advance
+        lda.z ui_selected
+        sta.z ui_pending
+        lda.z ui_cursor
+        sta.z ui_promotion
+        @advance:
+    }
     ai_random_advance();
     asm @return:;
 }
 bank4 void ai_remainder(void) {
     // Eight bounded binary division steps, including a ninth carry bit.
-    asm lda #0;asm ldx #8;
-    asm @divide:;asm asl.z value;asm rol a;asm bcs @subtract;
-    asm cmp.z ui_glyph;asm bcc @bit_done;
-    asm @subtract:;asm sec;asm sbc.z ui_glyph;
-    asm @bit_done:;asm dex;asm bne.same @divide;asm sta.z value;
+    asm {
+        lda #0
+        ldx #8
+        @divide:
+        asl.z value
+        rol a
+        bcs @subtract
+        cmp.z ui_glyph
+        bcc @bit_done
+        @subtract:
+        sec
+        sbc.z ui_glyph
+        @bit_done:
+        dex
+        bne.same @divide
+        sta.z value
+    }
 }
 // The enlarged bishop coordinate table needs bank 1's remaining bytes.
 bank2 void ai_random_exhausted(void) {
     // Root-only fallback: no minimax score is needed, and ui_glyph is still
     // the zero reservoir count installed at entry (random probes don't use it).
     ai_first_source();ui_pending := 255;
-    asm lda #0;asm sta.z ui_cursor;asm sta.z ui_valid;asm sta.z ui_hover;asm sta.z ui_promotion;
-    asm lda #2;asm sta.z startup_phase;
+    asm {
+        lda #0
+        sta.z ui_cursor
+        sta.z ui_valid
+        sta.z ui_hover
+        sta.z ui_promotion
+        lda #2
+        sta.z startup_phase
+    }
 }

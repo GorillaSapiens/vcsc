@@ -220,61 +220,65 @@ inline void keypad_prepare_glyphs(void) {
 inline void keypad_position_players(void) {
    HMCLR := $A;
 
-   asm sta WSYNC;
-   asm ldx #0;
-   asm bit.z CXM0P;
-   asm lda #36;
-   asm sec;
-   asm @p0_divide:;
-   asm sbc #15;
-   asm bcs.same @p0_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm eor #$07;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta HMP0,x;
+   asm {
+       sta WSYNC
+       ldx #0
+       bit.z CXM0P
+       lda #36
+       sec
+       @p0_divide:
+       sbc #15
+       bcs.same @p0_divide
+       nop
+       nop
+       sta RESP0,x
+       eor #$07
+       asl
+       asl
+       asl
+       asl
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm ldx #1;
-   asm bit.z CXM0P;
-   asm lda #116;
-   asm sec;
-   asm @p1_divide:;
-   asm sbc #15;
-   asm bcs.same @p1_divide;
-   asm nop;
-   asm nop;
-   asm sta RESP0,x;
-   asm eor #$07;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm asl;
-   asm sta HMP0,x;
+       sta WSYNC
+       ldx #1
+       bit.z CXM0P
+       lda #116
+       sec
+       @p1_divide:
+       sbc #15
+       bcs.same @p1_divide
+       nop
+       nop
+       sta RESP0,x
+       eor #$07
+       asl
+       asl
+       asl
+       asl
+       sta HMP0,x
 
-   asm sta WSYNC;
-   asm sta HMOVE;
-   asm sta WSYNC;
-   asm sta HMCLR;
+       sta WSYNC
+       sta HMOVE
+       sta WSYNC
+       sta HMCLR
+   }
 }
 
 // Draw exactly ten centered visible scanlines. The original Big-font glyphs
 // had two blank rows above and four below; those common rows are omitted from
 // ROM and replaced by the surrounding visible blank scanlines.
 inline void keypad_draw_glyphs(void) {
-   asm ldy #9;
-   asm @rows:;
-   asm lda.iy (left_glyph_pointer),y;
-   asm sta GRP0;
-   asm lda.iy (right_glyph_pointer),y;
-   asm sta GRP1;
-   asm sta WSYNC;
-   asm dey;
-   asm bpl.same @rows;
+   asm {
+       ldy #9
+       @rows:
+       lda.iy (left_glyph_pointer),y
+       sta GRP0
+       lda.iy (right_glyph_pointer),y
+       sta GRP1
+       sta WSYNC
+       dey
+       bpl.same @rows
+   }
    GRP0 := 0;
    GRP1 := 0;
 }
