@@ -32,5 +32,7 @@ my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'prod
 my$map=rom("$tmp/normal/chess.map");
 $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/
  or die'C26 label selection must match the original 19-byte assembly';
+$map=~/CODE\.bank0\.__vcsc_function\$ui_level_patch\s+load=\$[0-9A-Fa-f]+\s+size=\$002D\b/
+ or die'C26 corner patch must match the original 45-byte assembly';
 $normal eq rom("$tmp/bw/vcs_chess.3e.bin")or die'viewpoint must not be baked into separate ROMs';
 print"vcs_chess_ui ok\n";

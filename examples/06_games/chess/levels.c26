@@ -35,31 +35,18 @@ bank2 void ui_label_color(void) {
 }
 // Build and store the corner on separate frames, without hiding the board.
 bank0 void ui_level_patch(void) {
-   asm {
-      lda #16
-      sta.z rank
-      lda #8
-      sta.z slot
-      lda.z ui_notice
-      and #16
-      bne @level_patch_store
+   rank := 16;
+   slot := 8;
+   if (!(ui_notice & 16)) {
+      ui_flip_build();
+      ui_notice := 144;
    }
-   ui_flip_build();
-   asm {
-      lda #144
-      sta.z ui_notice
-      jmp @level_patch_done
-      @level_patch_store:
+   else {
+      ui_color_prepare();
+      ui_store();
+      ui_notice := 0;
    }
-   ui_color_prepare();
-   ui_store();
-   asm {
-      lda #0
-      sta.z ui_notice
-      @level_patch_done:
-      lda #18
-      sta.z rank
-   }
+   rank := 18;
 }
 
 bank4 void poll_level(void) {
