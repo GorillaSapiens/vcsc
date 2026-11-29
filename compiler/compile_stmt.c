@@ -866,6 +866,83 @@ static bool stmt_emit_u8_compound_to_live_a(Context *ctx, const LValueRef *dst,
    return false;
 }
 
+//! @brief Keep an assigned byte in A across one independent conditional update.
+//!
+//! Only ordinary scalar storage, a directly lowered byte RHS, an immediate equality test
+//! on another byte, and a single constant bitwise update are accepted. The
+//! condition must not observe the deferred store, and X must not be live.
+//! Absolute bindings (including hardware/aliases), refs, pointers, calls in the
+//! condition/update, and extra statements retain store-before-condition lowering.
+static int compile_direct_u8_conditional_update(ASTNode *list, int start, Context *ctx) {
+   ASTNode *first, *branch, *condition, *body, *update;
+   LValueRef dst, test, updated;
+   const char *op;
+   const char *label;
+   const char *formatted;
+   char dst_symbol[256], test_symbol[256], buffer[256];
+   long long comparison, mask;
+
+   if (!list || !ctx || ctx->register_x_active || start + 1 >= list->count) return 0;
+   first = list->children[start];
+   branch = list->children[start + 1];
+   if (!first || strcmp(first->name, "assign_expr") || first->count != 3 ||
+       !first->children[0]->strval || strcmp(first->children[0]->strval, ":=") ||
+       !stmt_direct_u8_scalar_symbol(ctx, first->children[1], &dst,
+                                     dst_symbol, sizeof(dst_symbol)) || dst.object_is_const ||
+       type_is_bcd_integer(expr_value_type(first->children[2], ctx)) ||
+       !direct_u8_expr_range(ctx, first->children[2], NULL, NULL) ||
+       !branch || strcmp(branch->name, "if_stmt") || branch->count < 2 ||
+       (branch->count > 2 && !is_empty(branch->children[2]))) return 0;
+   condition = (ASTNode *)unwrap_expr_node(branch->children[0]);
+   body = branch->children[1];
+   if (!condition || condition->count != 2 ||
+       (strcmp(condition->name, "==") && strcmp(condition->name, "!=")) ||
+       !expr_bare_identifier_name((ASTNode *)unwrap_expr_node(condition->children[0])) ||
+       !expr_is_integer_constant_expr(condition->children[1], &comparison) ||
+       type_is_bcd_integer(expr_value_type(condition->children[1], ctx)) ||
+       comparison < 0 || comparison > 255 ||
+       !stmt_direct_u8_scalar_symbol(ctx, condition->children[0], &test,
+                                     test_symbol, sizeof(test_symbol)) ||
+       (!strcmp(dst_symbol, test_symbol) && dst.offset == test.offset) ||
+       !body || strcmp(body->name, "statement_list") || body->count != 1) return 0;
+   update = (ASTNode *)unwrap_expr_node(body->children[0]);
+   if (!update || strcmp(update->name, "assign_expr") || update->count != 3 ||
+       !(op = update->children[0]->strval) ||
+       (strcmp(op, "|=") && strcmp(op, "&=") && strcmp(op, "^=")) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, update->children[1], &dst, &updated) ||
+       !expr_is_integer_constant_expr(update->children[2], &mask) ||
+       type_is_bcd_integer(expr_value_type(update->children[2], ctx)) || mask < 0 || mask > 255)
+      return 0;
+
+   require_lvalue_writable(&dst);
+   require_lvalue_readable(&test);
+   require_lvalue_readable(&updated);
+   label = next_label("u8_update_join");
+   if (!label) return 0;
+   if (!compile_direct_u8_expr_to_a(ctx, first->children[2])) {
+      free((void *)label);
+      return 0;
+   }
+   emit_statement_source_marker(branch);
+   emit_lvalue_semantic_use(ctx, &test, "read");
+   formatted = assembler_address_expr(test_symbol, buffer, sizeof(buffer));
+   if (test.offset) emit(&es_code, "    ldx %s + %d\n", formatted, test.offset);
+   else emit(&es_code, "    ldx %s\n", formatted);
+   emit(&es_code, "    cpx #$%02x\n    %s %s\n", (unsigned)comparison,
+         !strcmp(condition->name, "==") ? "bne" : "beq", label);
+   emit_statement_source_marker(update);
+   emit_lvalue_semantic_use(ctx, &updated, "read");
+   emit_lvalue_semantic_use(ctx, &updated, "write");
+   if (!stmt_emit_u8_compound_to_live_a(ctx, &updated, op, update->children[2]))
+      error_unreachable("prevalidated conditional byte update changed shape");
+   emit(&es_code, "%s:\n", label);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   formatted = assembler_address_expr(dst_symbol, buffer, sizeof(buffer));
+   emit_store_a_to_expr_address(formatted, dst.offset);
+   free((void *)label);
+   return 2;
+}
+
 //! @brief Keep adjacent simple byte assignments/compound updates in A until the join.
 //!
 //! This is the scalar analogue of the existing cross-statement range/update
@@ -4615,6 +4692,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      direct_u8_chain_count = compile_direct_u8_conditional_update(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
 
       direct_u8_chain_count = compile_dual_index_copy_loop(node, i, ctx);
       if (direct_u8_chain_count > 0) {

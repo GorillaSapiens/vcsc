@@ -297,19 +297,11 @@ bank0 void ui_mobility(void) {
    }
 }
 bank0 void ui_terminal_state(void) {
-   asm {
-      lda.z ui_game
-      and #1
-      ora #2
-      ldx.z ui_valid
-      cpx #70
-      bne.same @terminal_kind
-      ora #64
-      @terminal_kind:
-      sta.z ui_game
-      lda.z ui_pixels + 5
-      sta.z ui_glyph
+   ui_game := (ui_game & 1) | 2;
+   if (ui_valid == 70) {
+      ui_game |= 64;
    }
+   ui_glyph := ui_pixels[5];
 }
 inline void ui_no_moves(void) {
    asm {

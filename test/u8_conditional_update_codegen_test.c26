@@ -1,0 +1,27 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda state
+// expectasmordered: and #$01
+// expectasmordered: ora #$02
+// expectasmordered: ldx tag
+// expectasmordered: cpx #$46
+// expectasmordered: bne @u8_update_join_
+// expectasmordered: ora #$40
+// expectasmordered: sta  state
+// forbidcountasm: lda state|1
+// forbidcountasm: sta  state|1
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t tag;
+
+void update(void) {
+   state := (state & 1) | 2;
+   if (tag == 70) {
+      state |= 64;
+   }
+}
+
+void main(void) {
+   update();
+}

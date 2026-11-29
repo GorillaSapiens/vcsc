@@ -1,0 +1,81 @@
+// vcsc-cc1 -I .
+// forbidasm: @u8_update_join_
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t tag;
+uint8_t port@[0x0280/0x0280];
+uint8_t alias_state@[0x0281/0x0281];
+uint8_t alias_tag@[0x0281/0x0281];
+
+uint8_t probe(void) {
+   return state;
+}
+
+void self_test(void) {
+   state := (state & 1) | 2;
+   if (state == 2) {
+      state |= 64;
+   }
+}
+
+void aliased_test(void) {
+   alias_state := 2;
+   if (alias_tag == 2) {
+      alias_state |= 64;
+   }
+}
+
+void hardware_test(void) {
+   port := 2;
+   if (tag == 70) {
+      port |= 64;
+   }
+}
+
+void observable_condition(void) {
+   state := 2;
+   if (port == 70) {
+      state |= 64;
+   }
+}
+
+void call_test(void) {
+   state := 2;
+   if (probe() == 2) {
+      state |= 64;
+   }
+}
+
+void incdec_test(void) {
+   state := 2;
+   if (tag++ == 70) {
+      state |= 64;
+   }
+}
+
+void pointer_test(uint8_t *p) {
+   p[0] := 2;
+   if (tag == 70) {
+      p[0] |= 64;
+   }
+}
+
+void extra_statement(void) {
+   state := 2;
+   if (tag == 70) {
+      state |= 64;
+      tag++;
+   }
+}
+
+void main(void) {
+   self_test();
+   aliased_test();
+   hardware_test();
+   observable_condition();
+   call_test();
+   incdec_test();
+   pointer_test(&state);
+   extra_statement();
+}

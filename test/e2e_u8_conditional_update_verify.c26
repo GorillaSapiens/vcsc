@@ -1,0 +1,130 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1dff $rw $priority:2 };
+
+uint8_t state;
+uint8_t tag;
+uint8_t expected;
+uint8_t observed;
+uint8_t output[8];
+uint8_t alias_state@[0x1fff/0x1fff];
+uint8_t alias_tag@[0x1fff/0x1fff];
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void update(void) {
+   state := (state & 1) | 2;
+   if (tag == 70) {
+      state |= 64;
+   }
+}
+
+void clear(void) {
+   state := 255;
+   if (tag != 70) {
+      state &= 15;
+   }
+}
+
+void toggle(void) {
+   state := 42;
+   if (tag == 70) {
+      state ^= 255;
+   }
+}
+
+uint8_t probe(void) {
+   observed := state;
+   return 70;
+}
+
+void main(void) {
+   // Check every input byte against an arithmetic (not conditional-OR) oracle.
+   for (uint16_t input := 0; input < 256; input++) {
+      expected := (input & 1) + 2;
+      tag := 69;
+      state := input;
+      update();
+      if (state != expected) {
+         fail(1);
+      }
+      expected += 64;
+      tag := 70;
+      state := input;
+      update();
+      if (state != expected) {
+         fail(2);
+      }
+   }
+   tag := 70;
+   clear();
+   if (state != 255) {
+      fail(3);
+   }
+   toggle();
+   if (state != 213) {
+      fail(4);
+   }
+   tag := 69;
+   clear();
+   if (state != 15) {
+      fail(5);
+   }
+   toggle();
+   if (state != 42) {
+      fail(6);
+   }
+   state := 2;
+   if (state == 2) {
+      state |= 64;
+   }
+   if (state != 66) {
+      fail(7);
+   }
+   alias_state := 2;
+   if (alias_tag == 2) {
+      alias_state |= 64;
+   }
+   if (alias_state != 66) {
+      fail(8);
+   }
+   state := 2;
+   if (probe() == 70) {
+      state |= 64;
+   }
+   if (observed != 2 || state != 66) {
+      fail(9);
+   }
+   tag := 70;
+   state := 2;
+   if (tag++ == 70) {
+      state |= 64;
+   }
+   if (tag != 71 || state != 66) {
+      fail(10);
+   }
+   tag := 70;
+   for (uint8_t i := 0; i < 8; i++) {
+      state := (state & 1) | 2;
+      if (tag == 70) {
+         state |= 64;
+      }
+      output[i] := state;
+   }
+   if (output[0] != 66 || output[7] != 66) {
+      fail(11);
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

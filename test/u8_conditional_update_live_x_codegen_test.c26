@@ -1,0 +1,22 @@
+// vcsc-cc1 -I .
+// expectasmordered: ldx #$00
+// expectasmordered: lda tag
+// expectasmordered: cmp #$46
+// expectasmordered: sta output,x
+// forbidasm: @u8_update_join_
+// forbidasm: ldx tag
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t tag;
+uint8_t output[8];
+
+void main(void) {
+   for (uint8_t i := 0; i < 8; i++) {
+      state := (state & 1) | 2;
+      if (tag == 70) {
+         state |= 64;
+      }
+      output[i] := state;
+   }
+}
