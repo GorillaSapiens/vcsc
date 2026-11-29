@@ -1,0 +1,35 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda level
+// expectasmordered: asl
+// expectasmordered: asl
+// expectasmordered: asl
+// expectasmordered: clc
+// expectasmordered: adc level
+// expectasmordered: tay
+// expectasmordered: ldx #$00
+// expectasmordered: lda artwork,y
+// expectasmordered: sta pixels,x
+// expectasmordered: iny
+// expectasmordered: inx
+// expectasmordered: cpx #$09
+// expectasmordered: bcc @dual_index_copy_
+// forbidasm: copy$offset
+// forbidasm: copy$row
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t level;
+const uint8_t artwork[63] := {1,2,3};
+uint8_t pixels[9];
+
+void copy(void) {
+   uint8_t offset := level * 9;
+   for (uint8_t row := 0; row < 9; row++) {
+      pixels[row] := artwork[offset];
+      offset++;
+   }
+}
+
+void main(void) {
+   copy();
+}

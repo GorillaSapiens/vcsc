@@ -4423,6 +4423,123 @@ static bool register_x_local_tail_uses_are_indexes(ASTNode *node, const char *na
    return true;
 }
 
+//! @brief Check lexical uses before eliminating a loop-local storage slot.
+static bool dual_index_mentions(ASTNode *node, const char *name) {
+   if (!node) return false;
+   if (node->kind == AST_IDENTIFIER && node->strval && !strcmp(node->strval, name))
+      return true;
+   /* Inline assembly may spell the generated function$local symbol directly. */
+   if (node->kind == AST_ASM && node->strval && strstr(node->strval, name))
+      return true;
+   for (int i = 0; i < node->count; ++i) {
+      if (dual_index_mentions(node->children[i], name)) return true;
+   }
+   return false;
+}
+
+//! @brief Classify a direct byte-array access and format its base address.
+static bool dual_index_array(Context *ctx, ASTNode *expr, const char *index,
+                              LValueRef *lv, char *symbol, size_t size) {
+   ContextEntry base;
+   if (!counted_loop_x_direct_array_operand(expr, ctx, index) ||
+       !resolve_ref_argument_lvalue(ctx, expr, lv)) return false;
+   base = (ContextEntry){ .name = lv->name, .type = lv->base_type,
+      .declarator = lv->base_declarator, .is_static = lv->is_static,
+      .is_zeropage = lv->is_zeropage, .is_global = lv->is_global,
+      .offset = lv->base_offset,
+      .size = declarator_storage_size(lv->base_type, lv->base_declarator) };
+   return entry_symbol_name(ctx, &base, symbol, size);
+}
+
+//! @brief Keep both induction variables of a byte-copy loop in X and Y.
+//!
+//! Recognize a byte-local initializer immediately followed by a nonempty,
+//! unit-stride ascending counted loop containing only `dst[x] := src[y]; y++`
+//! (or y--). Neither local escapes, and Y is dead after the loop. Prove the
+//! entire shape before emitting: calls, pointers, address bindings, control
+//! transfers, extra work, and later uses retain ordinary lowering. This is not
+//! a memcpy: each read/write stays ordered, even for overlapping arrays.
+static int compile_dual_index_copy_loop(ASTNode *node, int start, Context *ctx) {
+   ASTNode *decl, *list, *item, *type, *declarator, *initializer;
+   ASTNode *loop, *body, *copy, *update;
+   ContextEntry *x_entry = NULL;
+   ContextEntry *y_entry;
+   const char *y_name;
+   const char *update_name;
+   const char *label;
+   const char *formatted;
+   int initial, limit, step;
+   bool increment, prefix;
+   LValueRef src, dst;
+   char src_symbol[256], dst_symbol[256], buffer[256];
+
+   if (!node || !ctx || ctx->register_x_active || pending_loop_label_name ||
+       start + 1 >= node->count) return 0;
+   decl = node->children[start];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
+       !(list = decl->children[0]) || list->count != 1 ||
+       !(item = list->children[0]) || item->count < 4 || !is_empty(item->children[0]))
+      return 0;
+   type = item->children[1];
+   declarator = (ASTNode *)stmt_decl_node_declarator(item);
+   initializer = item->children[item->count - 1];
+   y_name = declarator_name(declarator);
+   if (!y_name || is_empty(initializer) || type_size_from_node(type) != 1 ||
+       type_is_signed_integer(type) || type_is_bcd_integer(type) ||
+       !declarator_is_plain_value(declarator) ||
+       !direct_u8_expr_range(ctx, initializer, NULL, NULL) ||
+       dual_index_mentions(initializer, y_name)) return 0;
+   y_entry = ctx_lookup(ctx, y_name);
+   if (!y_entry || y_entry->size != 1 || y_entry->is_global ||
+       y_entry->is_absolute_ref || y_entry->is_ref || y_entry->is_swapram) return 0;
+   loop = node->children[start + 1];
+   if (!loop || strcmp(loop->name, "for_stmt") ||
+       !classify_register_counted_for(loop, ctx, &x_entry, &initial, &limit, &step) ||
+       step != 1 || initial >= limit || !x_entry ||
+       !strcmp(x_entry->name, y_name) || dual_index_mentions(initializer, x_entry->name))
+      return 0;
+   body = loop->children[3];
+   if (!body || strcmp(body->name, "statement_list") || body->count != 2) return 0;
+   copy = (ASTNode *)unwrap_expr_node(body->children[0]);
+   update = (ASTNode *)unwrap_expr_node(body->children[1]);
+   if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       !update || !classify_incdec_lvalue_expr(update, &increment, &prefix) ||
+       !(update_name = counted_loop_incdec_name(update)) || strcmp(update_name, y_name) ||
+       !dual_index_array(ctx, copy->children[1], x_entry->name,
+                         &dst, dst_symbol, sizeof(dst_symbol)) ||
+       !dual_index_array(ctx, copy->children[2], y_name,
+                         &src, src_symbol, sizeof(src_symbol))) return 0;
+   for (int i = start + 2; i < node->count; ++i) {
+      if (dual_index_mentions(node->children[i], y_name)) return 0;
+   }
+   for (int i = 0; i < start; ++i) {
+      if (dual_index_mentions(node->children[i], y_name)) return 0;
+   }
+   (void)prefix; /* The update's value is discarded. */
+   require_lvalue_readable(&src);
+   require_lvalue_writable(&dst);
+   label = next_label("dual_index_copy");
+   if (!label) return 0;
+   if (!compile_direct_u8_expr_to_index_register(ctx, initializer, 'y')) {
+      free((void *)label);
+      return 0;
+   }
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit(&es_code, "    ldx #$%02x\n%s:\n", (unsigned)initial, label);
+   formatted = assembler_address_expr(src_symbol, buffer, sizeof(buffer));
+   if (src.base_offset) emit(&es_code, "    lda %s + %d,y\n", formatted, src.base_offset);
+   else emit(&es_code, "    lda %s,y\n", formatted);
+   formatted = assembler_address_expr(dst_symbol, buffer, sizeof(buffer));
+   if (dst.base_offset) emit(&es_code, "    sta %s + %d,x\n", formatted, dst.base_offset);
+   else emit(&es_code, "    sta %s,x\n", formatted);
+   emit(&es_code, increment ? "    iny\n" : "    dey\n");
+   emit(&es_code, "    inx\n    cpx #$%02x\n    bcc %s\n", (unsigned)limit, label);
+   free((void *)label);
+   return 2;
+}
+
 //! @brief Keep one initialized byte local in X for a proven-safe statement tail.
 //!
 //! This is the non-loop counterpart to the counted-loop X allocator.  It is
@@ -4498,6 +4615,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      direct_u8_chain_count = compile_dual_index_copy_loop(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
 
       direct_u8_chain_count = compile_register_x_local_tail(node, i, ctx);
       if (direct_u8_chain_count > 0) {

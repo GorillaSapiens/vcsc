@@ -1,0 +1,64 @@
+// vcsc-cc1 -I .
+// forbidasm: @dual_index_copy_
+include "machine_6502.c26"
+
+uint8_t source[256];
+uint8_t output[16];
+uint8_t observed;
+
+void probe(void) {
+   observed++;
+}
+
+void live_after(void) {
+   uint8_t offset := 250;
+   for (uint8_t row := 0; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+   }
+   observed := offset;
+}
+
+void call_in_body(void) {
+   uint8_t offset := 0;
+   for (uint8_t row := 0; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+      probe();
+   }
+}
+
+void empty_loop(void) {
+   uint8_t offset := 0;
+   for (uint8_t row := 9; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+   }
+}
+
+void early_exit(void) {
+   uint8_t offset := 0;
+   for (uint8_t row := 0; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+      if (row == 3) {
+         break;
+      }
+   }
+}
+
+void pointer_source(uint8_t *p) {
+   uint8_t offset := 0;
+   for (uint8_t row := 0; row < 9; row++) {
+      output[row] := p[offset];
+      offset++;
+   }
+}
+
+void main(void) {
+   live_after();
+   call_in_body();
+   empty_loop();
+   early_exit();
+   pointer_source(source);
+}

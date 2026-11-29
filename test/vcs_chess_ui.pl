@@ -34,5 +34,7 @@ $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size
  or die'C26 label selection must match the original 19-byte assembly';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_level_patch\s+load=\$[0-9A-Fa-f]+\s+size=\$002D\b/
  or die'C26 corner patch must match the original 45-byte assembly';
+$map=~/CODE\.bank0\.__vcsc_function\$ui_level_corner\s+load=\$[0-9A-Fa-f]+\s+size=\$0017\b/
+ or die'C26 corner copy must match the original 23-byte assembly';
 $normal eq rom("$tmp/bw/vcs_chess.3e.bin")or die'viewpoint must not be baked into separate ROMs';
 print"vcs_chess_ui ok\n";

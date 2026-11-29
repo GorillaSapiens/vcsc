@@ -1,0 +1,99 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t source[256];
+uint8_t output[16];
+uint8_t seed;
+uint8_t calls;
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void ascending(void) {
+   uint8_t offset := seed;
+   for (uint8_t row := 0; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+   }
+}
+
+void descending(void) {
+   uint8_t offset := seed;
+   for (uint8_t row := 3; row < 12; row++) {
+      output[row] := source[offset];
+      offset--;
+   }
+}
+
+void overlap(void) {
+   uint8_t offset := 0;
+   for (uint8_t row := 1; row < 9; row++) {
+      output[row] := output[offset];
+      offset++;
+   }
+}
+
+void live_after(void) {
+   uint8_t offset := seed;
+   for (uint8_t row := 0; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+   }
+   calls := offset;
+}
+
+void empty_loop(void) {
+   uint8_t offset := seed;
+   for (uint8_t row := 9; row < 9; row++) {
+      output[row] := source[offset];
+      offset++;
+   }
+   calls := offset;
+}
+
+void main(void) {
+   // Fill all 256 bytes without depending on uint8_t index wrap to terminate.
+   for (uint8_t i := 0; i < 255; i++) {
+      source[i] := i;
+   }
+   source[255] := 255;
+   seed := 250;
+   ascending();
+   if (output[0] != 250 || output[5] != 255 || output[6] != 0 || output[8] != 2) {
+      fail(1);
+   }
+   output[2] := 77;
+   output[12] := 88;
+   seed := 2;
+   descending();
+   if (output[3] != 2 || output[5] != 0 || output[6] != 255 || output[11] != 250 ||
+       output[2] != 77 || output[12] != 88) {
+      fail(2);
+   }
+   output[0] := 42;
+   overlap();
+   if (output[1] != 42 || output[8] != 42) {
+      fail(3);
+   }
+   seed := 250;
+   live_after();
+   if (calls != 3 || output[8] != 2) {
+      fail(4);
+   }
+   output[9] := 66;
+   empty_loop();
+   if (calls != 250 || output[9] != 66) {
+      fail(5);
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

@@ -12,22 +12,10 @@ bank0 const uint8_t ui_level_corner_art[63] := {
    0x20,0x20,0x38,0,0x3c,0x20,0x3c,0x24,0x3c,
 };
 bank0 void ui_level_corner(void) {
-   asm {
-      lda.z ui_level
-      asl a
-      asl a
-      asl a
-      clc
-      adc.z ui_level
-      tay
-      ldx #0
-      @corner_row:
-      lda ui_level_corner_art,y
-      sta ui_pixels,x
-      iny
-      inx
-      cpx #9
-      bcc @corner_row
+   uint8_t offset := ui_level * 9;
+   for (uint8_t row := 0; row < 9; row++) {
+      ui_pixels[row] := ui_level_corner_art[offset];
+      offset++;
    }
 }
 bank2 void ui_label_color(void) {
