@@ -443,21 +443,11 @@ bank3 void ui_tick(void) {
 // The destination accent belongs to the cursor parked at the last origin.
 // Clear the destination, then erase the origin and draw the cursor last.
 bank3 void ui_leave_origin(void) {
-   asm {
-      lda.z ui_last
-      eor.z ui_square
-      and #191
-      bne.same @leave_done
-      lda.z ui_last_to
-      sta.z ui_dirty
-      lda.z ui_square
-      sta.z ui_dirty_next
-      lda #255
-      sta.z ui_last_to
-      lda.z ui_reset
-      ora #4
-      sta.z ui_reset
-      @leave_done:
+   if (((ui_last ^ ui_square) & 191) == 0) {
+      ui_dirty := ui_last_to;
+      ui_dirty_next := ui_square;
+      ui_last_to := 255;
+      ui_reset |= 4;
    }
 }
 

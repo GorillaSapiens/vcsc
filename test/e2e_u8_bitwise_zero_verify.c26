@@ -1,0 +1,126 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 180
+include "machine_6502.c26"
+
+uint8_t first;
+uint8_t second;
+uint8_t hit;
+uint8_t expected;
+uint16_t wide;
+int8_t signed_byte;
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void main(void) {
+   for (uint16_t a := 0; a < 256; a++) {
+      for (uint16_t b := 0; b < 256; b++) {
+         first := a;
+         second := b;
+         // Independent wide comparisons of the two retained bit fields.
+         expected := 0;
+         if (a % 64 == b % 64 && a / 128 == b / 128) {
+            expected := 1;
+         }
+         hit := 0;
+         if (((first ^ second) & 191) == 0) {
+            hit := 1;
+         }
+         if (hit != expected) {
+            fail(1);
+         }
+         hit := 0;
+         if (((first ^ second) & 191) != 0) {
+            hit := 1;
+         }
+         if (hit == expected) {
+            fail(2);
+         }
+         hit := 0;
+         if (((first | second) & 127) != 0) {
+            hit := 1;
+         }
+         expected := 0;
+         if (a % 128 != 0 || b % 128 != 0) {
+            expected := 1;
+         }
+         if (hit != expected) {
+            fail(3);
+         }
+         hit := 0;
+         if ((first ^ second) == 0) {
+            hit := 1;
+         }
+         expected := 0;
+         if (a == b) {
+            expected := 1;
+         }
+         if (hit != expected) {
+            fail(4);
+         }
+         hit := 0;
+         if ((first | second) != 0) {
+            hit := 1;
+         }
+         expected := 0;
+         if (a != 0 || b != 0) {
+            expected := 1;
+         }
+         if (hit != expected) {
+            fail(12);
+         }
+      }
+   }
+   first := 1;
+   hit := 0;
+   if ((first == 7 ? (uint8_t)3 : (uint8_t)0) == 0) {
+      hit := 1;
+   }
+   if (hit != 1) {
+      fail(5);
+   }
+   first := 7;
+   if ((first == 7 ? (uint8_t)3 : (uint8_t)0) == 0) {
+      fail(6);
+   }
+   first := 0;
+   second := 0;
+   hit := 0;
+   if (((first++ ^ second++) & 191) == 0) {
+      hit := 1;
+   }
+   if (hit != 1 || first != 1 || second != 1) {
+      fail(7);
+   }
+   wide := 256;
+   if ((wide & 511) == 0) {
+      fail(8);
+   }
+   signed_byte := -1;
+   if (signed_byte == 0) {
+      fail(9);
+   }
+   first := 128;
+   second := 0;
+   if (((first ^ second) & 191) < 0) {
+      fail(10);
+   }
+   hit := 0;
+   if (((first ^ second) & 191) >= 0) {
+      hit := 1;
+   }
+   if (hit != 1) {
+      fail(11);
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

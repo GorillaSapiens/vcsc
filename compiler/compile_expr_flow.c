@@ -2208,7 +2208,17 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
           (!strcmp(op, ">") || !strcmp(op, "<=")) && rhs_encoded < 0xff) {
          compare_encoded = (unsigned char)(rhs_encoded + 1);
       }
-      emit(&es_code, "    cmp #$%02x\n", (unsigned int) compare_encoded);
+      /* A final byte bitwise ALU operation establishes Z from exactly the
+         value being compared. Equality with zero needs no CMP; retain it for
+         relational tests (which need carry) and other expression forms. In
+         particular an A-preserving ternary can leave flags from its X test. */
+      if (!(lhs_direct_expr && compare_encoded == 0 &&
+            (!strcmp(op, "==") || !strcmp(op, "!=")) &&
+            lhs_expr->count == 2 &&
+            (!strcmp(lhs_expr->name, "&") || !strcmp(lhs_expr->name, "|") ||
+             !strcmp(lhs_expr->name, "^")))) {
+         emit(&es_code, "    cmp #$%02x\n", (unsigned int) compare_encoded);
+      }
    }
    else {
       if (lhs_direct_expr) {
