@@ -20,6 +20,7 @@
 #include "compile_expr_info.h"
 #include "compile_function.h"
 #include "compile_init.h"
+#include "compile_inline_specialize.h"
 #include "compile_internal.h"
 #include "compile_lvalue.h"
 #include "compile_function_registry.h"
@@ -1169,6 +1170,13 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
       ASTNode *test = expr_ternary_test(expr);
       ASTNode *yes = expr_ternary_true(expr);
       ASTNode *no = expr_ternary_false(expr);
+      InitConstValue bound = {0};
+      /* Match slot lowering: instantiated palettes and optimizer-bound tests
+         must select their arm before constructing runtime control flow. */
+      if (optimizer_eval_context_constant_expr(test, ctx, &bound) &&
+          bound.kind == INIT_CONST_INT) {
+         return compile_direct_u8_expr_to_a(ctx, bound.i ? yes : no);
+      }
       const char *false_label = next_label("u8_select_false");
       const char *end_label = next_label("u8_select_end");
       bool preserve = expr_is_integer_constant_expr(yes, NULL) &&

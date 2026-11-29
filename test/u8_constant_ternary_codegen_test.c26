@@ -1,0 +1,20 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda #$2e
+// expectasmordered: sta  $0080
+// expectasmordered: lda #$46
+// expectasmordered: sta  $0080
+// expectasmordered: lda #$8e
+// expectasmordered: sta  $0080
+// expectasmordered: lda #$ae
+// expectasmordered: sta  $0080
+// forbidasm: @u8_select_
+// forbidasm: @ternary_
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+instantiate "fixtures/constant_byte_palette/component.c26" as palette (
+   section1_lines := 4, section2_lines := 2, section3_lines := 2
+)
+
+void main(void) {
+   palette_draw();
+}

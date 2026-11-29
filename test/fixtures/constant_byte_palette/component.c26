@@ -1,0 +1,16 @@
+// CC0-1.0. Exercise instantiation-bound palettes in a direct hardware store.
+parameter section1_lines := 4;
+parameter section2_lines := 2;
+parameter section3_lines := 2;
+alias TEMPLATE_end1 (TEMPLATE_section1_lines)
+alias TEMPLATE_end2 (TEMPLATE_section1_lines + TEMPLATE_section2_lines)
+alias TEMPLATE_end3 (TEMPLATE_section1_lines + TEMPLATE_section2_lines + TEMPLATE_section3_lines)
+alias TEMPLATE_color(line) ((line) < TEMPLATE_end1 ? 46 : ((line) < TEMPLATE_end2 ? 70 : ((line) < TEMPLATE_end3 ? 142 : 174)))
+uint8_t TEMPLATE_port@[0x0080/0x0080];
+
+require inline void TEMPLATE_draw(void) {
+   TEMPLATE_port := TEMPLATE_color(0);
+   TEMPLATE_port := TEMPLATE_color(4);
+   TEMPLATE_port := TEMPLATE_color(6);
+   TEMPLATE_port := TEMPLATE_color(8);
+}

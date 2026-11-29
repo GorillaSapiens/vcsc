@@ -1,0 +1,80 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t output;
+uint8_t calls;
+uint8_t source;
+const int16_t end1 := 4;
+const int16_t end2 := 6;
+const int16_t end3 := 8;
+alias color(line) ((line) < end1 ? 46 : ((line) < end2 ? 70 : ((line) < end3 ? 142 : 174)))
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+uint8_t probe(void) {
+   calls++;
+   return source;
+}
+
+void main(void) {
+   output := color(0);
+   if (output != 46) {
+      fail(1);
+   }
+   output := color(4);
+   if (output != 70) {
+      fail(2);
+   }
+   output := color(6);
+   if (output != 142) {
+      fail(3);
+   }
+   output := color(8);
+   if (output != 174) {
+      fail(4);
+   }
+   calls := 0;
+   output := end1 < end2 ? 46 : probe();
+   if (output != 46 || calls != 0) {
+      fail(5);
+   }
+   source := 70;
+   output := end1 > end2 ? probe() : 142;
+   if (output != 142 || calls != 0) {
+      fail(6);
+   }
+   output := end1 < end2 ? probe() : 142;
+   if (output != 70 || calls != 1) {
+      fail(7);
+   }
+   for (uint16_t input := 0; input < 256; input++) {
+      source := input;
+      calls := 0;
+      output := probe() ? 70 : 142;
+      if (calls != 1) {
+         fail(8);
+      }
+      if (input == 0) {
+         if (output != 142) {
+            fail(9);
+         }
+      }
+      else {
+         if (output != 70) {
+            fail(10);
+         }
+      }
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}
