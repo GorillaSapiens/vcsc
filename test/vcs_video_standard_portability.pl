@@ -5,10 +5,13 @@
 # expectexit: 0
 
 use strict;
+use FindBin;
+use lib $FindBin::Bin;
+use ExampleAssembly qw(assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Spec;
-sub read_file { my($p)=@_; open(my$f,'<:raw',$p) or die"read $p: $!\n";local$/;my$d=<$f>//'';close$f;return$d; }
+sub read_file { my($p)=@_; open(my$f,'<:raw',$p) or die"read $p: $!\n";local$/;my$d=<$f>//'';close$f;return assembly_contract_source($p, $d); }
 @ARGV==1 or die"usage: $0 REPO\n";my$repo=abs_path($ARGV[0])//die"repo\n";my$vcs=File::Spec->catdir($repo,qw(libraries vcs));
 my@portable=(
  'renderers/all_five/all_five.c26',

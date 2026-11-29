@@ -11,7 +11,7 @@
 use strict;
 use FindBin;
 use lib $FindBin::Bin;
-use ExampleAssembly qw(assembly_legacy_view);
+use ExampleAssembly qw(assembly_legacy_view assembly_contract_source);
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
@@ -123,7 +123,7 @@ $profile='late' if$score_order;
 ($profile eq 'dense'||$profile eq 'packed'||$profile eq 'handoff'||$profile eq 'late'||$profile eq 'late_dense') or die 'unknown probe profile';
 my$later=$profile eq 'late'||$profile eq 'late_dense';
 $repo=abs_path($repo);$tmp=abs_path($tmp);
-sub slurp { open(my$f,'<',$_[0]) or die$!;local$/;return <$f>; }
+sub slurp { open(my$f,'<',$_[0]) or die$!;local$/;return assembly_contract_source($_[0], scalar <$f>); }
 sub save { open(my$f,'>',$_[0]) or die$!;print{$f}$_[1];close$f or die$!; }
 sub run {
    my$err=gensym;my$p=open3(my$i,my$o,$err,@_);close$i;

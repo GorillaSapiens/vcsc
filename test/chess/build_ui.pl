@@ -62,7 +62,7 @@ if($ENV{TEST_FLIP}){
  # not the full production bank 0 or the opening loader's fixed-ROM bank.
  # The normal sampler's callers and the production polling schedule are retained.
  $s=~s/bank0 void read_view\(void\)/bank6 void read_view(void)/ or die'flip sampler bank';
- $s=~s/(requested_view := 0;if \(!\(SWCHB & 8\)\) \{ requested_view := 1; \})/$1 asm lda.z ui_sound;asm cmp #2;asm bcc \@flip_sample_done;asm cmp #4;asm bcs \@flip_sample_done;asm lda.z requested_view;asm eor #1;asm sta.z requested_view;asm \@flip_sample_done:;/ or die'flip switch';
+  $s=~s/(requested_view\s*:=\s*0;\s*if\s*\(!\(SWCHB & 8\)\)\s*\{\s*requested_view\s*:=\s*1;\s*\})/$1 asm lda.z ui_sound;asm cmp #2;asm bcc \@flip_sample_done;asm cmp #4;asm bcs \@flip_sample_done;asm lda.z requested_view;asm eor #1;asm sta.z requested_view;asm \@flip_sample_done:;/ or die'flip switch';
 }
 if($ENV{TEST_ACCENTS}){
  # Keep the production startup path: replace initial data/constants rather than

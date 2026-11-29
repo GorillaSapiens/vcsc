@@ -1,3 +1,10 @@
+```text
+ __   __ ___  ___   ___
+ \ \ / // __|/ __| / __|
+  \ V /| (__ \__ \| (__
+   \_/  \___||___/ \___|
+```
+
 <!-- This file is covered under CC0-1.0. See libraries/LICENSE.txt. -->
 
 # Assembly block conversion verification
