@@ -42,5 +42,7 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_state\s+load=\$[0-9A-Fa-f]+\s+s
  or die'C26 terminal state must match the original 21-byte assembly';
 $map=~/CODE\.bank5\.__vcsc_function\$ui_pause_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$0021\b/
  or die'C26 pause tick must match the original 33-byte assembly';
+$map=~/CODE\.bank3\.__vcsc_function\$ui_sample_joy\s+load=\$[0-9A-Fa-f]+\s+size=\$001[Cc]\b/
+ or die'C26 joystick sampling must match the original 28-byte assembly';
 $normal eq rom("$tmp/bw/vcs_chess.3e.bin")or die'viewpoint must not be baked into separate ROMs';
 print"vcs_chess_ui ok\n";

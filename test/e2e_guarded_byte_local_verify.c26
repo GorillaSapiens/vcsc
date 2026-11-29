@@ -1,0 +1,208 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 180
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1dff $rw $priority:2 };
+
+uint8_t port@[0x1fff/0x1fff];
+uint8_t alias_port@[0x1fff/0x1fff];
+uint8_t state;
+uint8_t pending;
+uint8_t expected_state;
+uint8_t expected_pending;
+uint8_t source;
+uint8_t observed;
+uint8_t calls;
+uint8_t output[8];
+const uint8_t pending_cases[3] := {0,1,255};
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void sample(void) {
+   uint8_t changed := (port ^ state) & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state & 240) != 240 && pending != 1) {
+         pending := state & 240;
+      }
+   }
+}
+
+void or_fold(void) {
+   uint8_t bits := source & 15;
+   if (bits) {
+      state |= bits;
+      if ((state & 15) == 7 && pending == 0) {
+         pending := state & 15;
+      }
+   }
+}
+
+void and_fold(void) {
+   uint8_t bits := source | 128;
+   if (bits) {
+      state &= bits;
+      if ((state & 128) == 128) {
+         pending := state & 128;
+      }
+   }
+}
+
+uint8_t probe(void) {
+   calls++;
+   observed := state;
+   state := 32;
+   return pending;
+}
+
+void called_guard(void) {
+   uint8_t bits := source & 240;
+   if (bits) {
+      state ^= bits;
+      if ((state & 240) != 240 && probe() != 1) {
+         pending := state & 240;
+      }
+   }
+}
+
+void live_local(void) {
+   uint8_t bits := source & 240;
+   if (bits) {
+      state ^= bits;
+   }
+   observed := bits;
+}
+
+void ternary_flags(void) {
+   uint8_t bits := source == 0 ? 0 : 16;
+   if (bits) {
+      state ^= bits;
+   }
+}
+
+void aliased(void) {
+   uint8_t bits := source & 240;
+   if (bits) {
+      alias_port ^= bits;
+      if ((port & 240) != 240 && pending != 1) {
+         pending := port & 240;
+      }
+   }
+}
+
+void live_x(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      for (uint8_t i := 0; i < 8; i++) {
+         state ^= source;
+         if ((state & 240) != 240 && pending != 1) {
+            pending := state & 240;
+         }
+         output[i] := state;
+      }
+   }
+}
+
+void main(void) {
+   for (uint16_t input := 0; input < 256; input++) {
+      for (uint16_t old := 0; old < 256; old++) {
+         for (uint8_t p := 0; p < 3; p++) {
+            port := input;
+            state := old;
+            pending := pending_cases[p];
+            // Independent wide-arithmetic oracle, not XOR/update lowering.
+            expected_state := old;
+            expected_pending := pending_cases[p];
+            if (input / 16 != old / 16) {
+               expected_state := (input / 16) * 16 + old % 16;
+               if (input / 16 != 15 && p != 1) {
+                  expected_pending := (input / 16) * 16;
+               }
+            }
+            sample();
+            if (state != expected_state || pending != expected_pending) {
+               fail(1);
+            }
+         }
+      }
+   }
+   source := 7;
+   state := 128;
+   pending := 0;
+   or_fold();
+   if (state != 135 || pending != 7) {
+      fail(2);
+   }
+   source := 0;
+   state := 255;
+   pending := 0;
+   and_fold();
+   if (state != 128 || pending != 128) {
+      fail(3);
+   }
+   source := 16;
+   state := 3;
+   pending := 0;
+   calls := 0;
+   called_guard();
+   if (state != 32 || pending != 32 || observed != 19 || calls != 1) {
+      fail(4);
+   }
+   source := 240;
+   state := 3;
+   called_guard();
+   if (state != 243 || calls != 1) {
+      fail(5);
+   }
+   source := 16;
+   state := 1;
+   live_local();
+   if (state != 17 || observed != 16) {
+      fail(6);
+   }
+   source := 0;
+   state := 3;
+   ternary_flags();
+   if (state != 3) {
+      fail(7);
+   }
+   source := 1;
+   ternary_flags();
+   if (state != 19) {
+      fail(8);
+   }
+   source := 16;
+   port := 3;
+   pending := 0;
+   aliased();
+   if (port != 19 || pending != 16) {
+      fail(9);
+   }
+   state := 19;
+   live_x();
+   for (uint8_t i := 0; i < 8; i++) {
+      if (i & 1) {
+         if (output[i] != 3) {
+            fail(10);
+         }
+      }
+      else {
+         if (output[i] != 19) {
+            fail(11);
+         }
+      }
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}

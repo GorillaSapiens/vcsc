@@ -1,0 +1,27 @@
+// vcsc-cc1 -I .
+// expectasmordered: ldx #$00
+// expectasmordered: lda pending
+// expectasmordered: cmp #$01
+// expectasmordered: sta output,x
+// forbidasm: ldx pending
+// forbidasm: @masked_copy_end_
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t state;
+uint8_t pending;
+uint8_t output[8];
+
+void main(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      for (uint8_t i := 0; i < 8; i++) {
+         state ^= source;
+         if ((state & 240) != 240 && pending != 1) {
+            pending := state & 240;
+         }
+         output[i] := state;
+      }
+   }
+}

@@ -1,0 +1,38 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0280
+// expectasmordered: eor state
+// expectasmordered: and #$f0
+// expectasmordered: beq @byte_local_end_
+// expectasmordered: eor state
+// expectasmordered: sta  state
+// expectasmordered: and #$f0
+// expectasmordered: cmp #$f0
+// expectasmordered: beq @masked_copy_end_
+// expectasmordered: ldx pending
+// expectasmordered: cpx #$01
+// expectasmordered: beq @masked_copy_end_
+// expectasmordered: sta  pending
+// forbidcountasm: lda  $0280|1
+// forbidasm: sample$changed
+// forbidasm: lda state
+// forbidasm: lda pending
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t port@[0x0280/none];
+uint8_t state;
+uint8_t pending;
+
+void sample(void) {
+   uint8_t changed := (port ^ state) & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state & 240) != 240 && pending != 1) {
+         pending := state & 240;
+      }
+   }
+}
+
+void main(void) {
+   sample();
+}

@@ -1,0 +1,92 @@
+// vcsc-cc1 -I .
+// forbidasm: @byte_local_end_
+// forbidasm: @masked_copy_end_
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t state;
+uint8_t pending;
+uint8_t result;
+int8_t signed_state;
+uint8_t port@[0x0280/0x0280];
+
+void used_after(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+   }
+   result := changed;
+}
+
+void address_taken(void) {
+   uint8_t changed := source & 240;
+   uint8_t *ptr := &changed;
+   if (changed) {
+      state ^= changed;
+   }
+   result := *ptr;
+}
+
+void observed_in_guard(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      if (changed == 16) {
+         result := 1;
+      }
+   }
+}
+
+void hardware_update(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      port ^= changed;
+   }
+}
+
+void noncommutative(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state -= changed;
+   }
+}
+
+void ternary_flags(void) {
+   uint8_t changed := source == 0 ? 0 : 16;
+   if (changed) {
+      state ^= changed;
+   }
+}
+
+void signed_local(void) {
+   int8_t changed := source & 127;
+   if (changed) {
+      signed_state ^= changed;
+   }
+}
+
+void wide_local(void) {
+   uint16_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+   }
+}
+
+void ref_destination(ref uint8_t target) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      target ^= changed;
+   }
+}
+
+void main(void) {
+   used_after();
+   address_taken();
+   observed_in_guard();
+   hardware_update();
+   noncommutative();
+   ternary_flags();
+   signed_local();
+   wide_local();
+   ref_destination(state);
+}

@@ -1,0 +1,72 @@
+// vcsc-cc1 -I .
+// expectasm: @byte_local_end_
+// forbidasm: @masked_copy_end_
+// forbidasm: ldx port
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t state;
+uint8_t pending;
+uint8_t port@[0x0280/0x0280];
+
+uint8_t probe(void) {
+   return pending;
+}
+
+void hardware_guard(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state & 240) != 240 && port != 1) {
+         pending := state & 240;
+      }
+   }
+}
+
+void hardware_destination(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state & 240) != 240 && pending != 1) {
+         port := state & 240;
+      }
+   }
+}
+
+void called_guard(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state & 240) != 240 && probe() != 1) {
+         pending := state & 240;
+      }
+   }
+}
+
+void different_mask(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state & 240) != 240 && pending != 1) {
+         pending := state & 15;
+      }
+   }
+}
+
+void valued_update(void) {
+   uint8_t changed := source & 240;
+   if (changed) {
+      state ^= changed;
+      if ((state++ & 240) != 240 && pending != 1) {
+         pending := state & 240;
+      }
+   }
+}
+
+void main(void) {
+   hardware_guard();
+   hardware_destination();
+   called_guard();
+   different_mask();
+   valued_update();
+}

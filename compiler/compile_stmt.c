@@ -4676,6 +4676,167 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    return node->count - start;
 }
 
+//! @brief Match a side-effect-free mask of an ordinary byte already held in A.
+static bool live_a_mask(Context *ctx, ASTNode *expr, const LValueRef *src,
+                        long long *mask) {
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   return expr && expr->count == 2 && !strcmp(expr->name, "&") &&
+          stmt_direct_u8_lvalue_matches_ref(ctx, expr->children[0], src, NULL) &&
+          expr_is_integer_constant_expr(expr->children[1], mask) &&
+          *mask >= 0 && *mask <= 255 &&
+          !type_is_bcd_integer(expr_value_type(expr->children[1], ctx));
+}
+
+//! @brief Guard a masked copy while preserving the source value in A.
+//! The source's store has already happened. Only ordinary byte reads and an
+//! optional immediate equality test through free X may intervene; hardware,
+//! calls, aliases, and a live X retain ordinary lowering.
+static bool compile_live_a_masked_copy(ASTNode *branch, Context *ctx,
+                                       const LValueRef *src) {
+   ASTNode *condition, *test, *independent = NULL, *copy;
+   LValueRef dst, gate;
+   char symbol[256], gate_symbol[256], buffer[256];
+   long long mask, copy_mask, comparison, gate_value = 0;
+   const char *end, *formatted;
+   if (!branch || strcmp(branch->name, "if_stmt") || branch->count < 2 ||
+       (branch->count > 2 && !is_empty(branch->children[2]))) return false;
+   condition = (ASTNode *)unwrap_expr_node(branch->children[0]);
+   test = condition;
+   if (condition && condition->count == 2 && !strcmp(condition->name, "&&")) {
+      test = (ASTNode *)unwrap_expr_node(condition->children[0]);
+      independent = (ASTNode *)unwrap_expr_node(condition->children[1]);
+   }
+   if (!test || test->count != 2 ||
+       (strcmp(test->name, "==") && strcmp(test->name, "!=")) ||
+       !live_a_mask(ctx, test->children[0], src, &mask) ||
+       !expr_is_integer_constant_expr(test->children[1], &comparison) ||
+       comparison < 0 || comparison > 255 ||
+       type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
+   copy = single_branch_statement(branch->children[1]);
+   if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst, symbol, sizeof(symbol)) ||
+       dst.object_is_const || !live_a_mask(ctx, copy->children[2], src, &copy_mask) ||
+       mask != copy_mask) return false;
+   if (independent && (ctx->register_x_active || independent->count != 2 ||
+       (strcmp(independent->name, "==") && strcmp(independent->name, "!=")) ||
+       !expr_bare_identifier_name((ASTNode *)unwrap_expr_node(independent->children[0])) ||
+       !stmt_direct_u8_scalar_symbol(ctx, independent->children[0], &gate,
+                                     gate_symbol, sizeof(gate_symbol)) ||
+       !expr_is_integer_constant_expr(independent->children[1], &gate_value) ||
+       gate_value < 0 || gate_value > 255 ||
+       type_is_bcd_integer(expr_value_type(independent->children[1], ctx)))) return false;
+
+   require_lvalue_readable(src);
+   require_lvalue_writable(&dst);
+   if (independent) require_lvalue_readable(&gate);
+   end = next_label("masked_copy_end");
+   if (!end) return false;
+   emit_statement_source_marker(branch);
+   emit_lvalue_semantic_use(ctx, src, "read");
+   emit(&es_code, "    and #$%02x\n    cmp #$%02x\n    %s %s\n",
+         (unsigned)mask, (unsigned)comparison, !strcmp(test->name, "==") ? "bne" : "beq", end);
+   if (independent) {
+      emit_lvalue_semantic_use(ctx, &gate, "read");
+      formatted = assembler_address_expr(gate_symbol, buffer, sizeof(buffer));
+      if (gate.offset) emit(&es_code, "    ldx %s + %d\n", formatted, gate.offset);
+      else emit(&es_code, "    ldx %s\n", formatted);
+      emit(&es_code, "    cpx #$%02x\n    %s %s\n", (unsigned)gate_value,
+            !strcmp(independent->name, "==") ? "bne" : "beq", end);
+   }
+   emit_statement_source_marker(copy);
+   emit_lvalue_semantic_use(ctx, src, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   formatted = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   emit_store_a_to_expr_address(formatted, dst.offset);
+   emit(&es_code, "%s:\n", end);
+   free((void *)end);
+   return true;
+}
+
+//! @brief Forward a dead automatic byte into its guarded commutative consumer.
+//! `byte t := expr; if (t) { dst ^= t; ... }` needs neither a spill nor a
+//! reload. Prove all other lexical/assembly uses absent before eliminating t.
+//! Store dst immediately, allowing the following masked-copy guard to reuse A.
+static int compile_guarded_byte_local(ASTNode *node, int start, Context *ctx) {
+   ASTNode *decl, *items, *item, *declarator, *initializer, *branch, *body, *update;
+   ASTNode *condition, *value;
+   ContextEntry *entry;
+   LValueRef dst;
+   const char *name, *op, *end, *formatted;
+   char symbol[256], buffer[256];
+   if (!node || !ctx || start != 0 || ctx->statement_root != node || node->count < 2)
+      return 0;
+   decl = node->children[start];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
+       !(items = decl->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 || !is_empty(item->children[0]))
+      return 0;
+   declarator = (ASTNode *)stmt_decl_node_declarator(item);
+   initializer = item->children[item->count - 1];
+   value = (ASTNode *)unwrap_expr_node(initializer);
+   name = declarator_name(declarator);
+   if (!name || is_empty(initializer) || type_size_from_node(item->children[1]) != 1 ||
+       type_is_signed_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       declarator_pointer_depth(declarator) != 0 ||
+       dual_index_mentions(initializer, name) ||
+       /* A final bitwise ALU instruction establishes N/Z from the byte result.
+          In particular, an A-preserving ternary alone need not do so. */
+       !value || value->count != 2 ||
+       (strcmp(value->name, "&") && strcmp(value->name, "|") && strcmp(value->name, "^")) ||
+       !direct_u8_expr_range(ctx, initializer, NULL, NULL)) return 0;
+   entry = ctx_lookup(ctx, name);
+   if (!entry || entry->size != 1 || entry->is_global ||
+       entry->is_absolute_ref || entry->is_ref || entry->is_swapram || entry->is_register_x)
+      return 0;
+   branch = node->children[start + 1];
+   if (!branch || strcmp(branch->name, "if_stmt") || branch->count < 2 ||
+       (branch->count > 2 && !is_empty(branch->children[2]))) return 0;
+   condition = (ASTNode *)unwrap_expr_node(branch->children[0]);
+   body = branch->children[1];
+   if (!condition || !expr_bare_identifier_name(condition) ||
+       strcmp(expr_bare_identifier_name(condition), name) ||
+       !body || strcmp(body->name, "statement_list") || body->count < 1) return 0;
+   update = (ASTNode *)unwrap_expr_node(body->children[0]);
+   if (!update || strcmp(update->name, "assign_expr") || update->count != 3 ||
+       !(op = update->children[0]->strval) ||
+       (strcmp(op, "^=") && strcmp(op, "|=") && strcmp(op, "&=")) ||
+       !expr_bare_identifier_name((ASTNode *)unwrap_expr_node(update->children[2])) ||
+       strcmp(expr_bare_identifier_name((ASTNode *)unwrap_expr_node(update->children[2])), name) ||
+       dual_index_mentions(update->children[1], name) ||
+       !stmt_direct_u8_scalar_symbol(ctx, update->children[1], &dst, symbol, sizeof(symbol)) ||
+       dst.object_is_const) return 0;
+   for (int i = 1; i < body->count; ++i)
+      if (dual_index_mentions(body->children[i], name)) return 0;
+   for (int i = start + 2; i < node->count; ++i)
+      if (dual_index_mentions(node->children[i], name)) return 0;
+   require_lvalue_readable(&dst);
+   require_lvalue_writable(&dst);
+   end = next_label("byte_local_end");
+   if (!end) return 0;
+   if (!compile_direct_u8_expr_to_a(ctx, initializer)) {
+      free((void *)end);
+      return 0;
+   }
+   emit_statement_source_marker(branch);
+   emit(&es_code, "    beq %s\n", end);
+   emit_statement_source_marker(update);
+   emit_lvalue_semantic_use(ctx, &dst, "read");
+   formatted = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   if (dst.offset) emit(&es_code, "    %s %s + %d\n",
+         !strcmp(op, "^=") ? "eor" : !strcmp(op, "|=") ? "ora" : "and", formatted, dst.offset);
+   else emit(&es_code, "    %s %s\n",
+         !strcmp(op, "^=") ? "eor" : !strcmp(op, "|=") ? "ora" : "and", formatted);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit_store_a_to_expr_address(formatted, dst.offset);
+   if (body->count > 1 && compile_live_a_masked_copy(body->children[1], ctx, &dst))
+      compile_statement_list_range(body, ctx, 2);
+   else compile_statement_list_range(body, ctx, 1);
+   emit(&es_code, "%s:\n", end);
+   free((void *)end);
+   return 2;
+}
+
 //! @brief Prove an expression cannot observe a delayed ordinary-byte store.
 static bool zero_exit_expr_safe(ASTNode *expr, Context *ctx, const LValueRef *dst,
                                 const char *dst_symbol) {
@@ -4848,6 +5009,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      direct_u8_chain_count = compile_guarded_byte_local(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
 
       direct_u8_chain_count = compile_shared_zero_output_exit(node, i, ctx);
       if (direct_u8_chain_count > 0) {

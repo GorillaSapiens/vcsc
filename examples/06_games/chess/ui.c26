@@ -245,21 +245,12 @@ bank3 void ui_write(void) {
 bank3 void ui_sample_joy(void) {
    // XOR only the joystick nibble; preserve packed castling rights without
    // borrowing rendering scratch that may still be live between frames.
-   asm {
-      lda SWCHA
-      eor.z ui_joy
-      and #240
-      beq.same @same_joy
-      eor.z ui_joy
-      sta.z ui_joy
-      and #240
-      cmp #240
-      beq.same @same_joy
-      ldx.z ui_pending
-      cpx #1
-      beq.same @same_joy
-      sta.z ui_pending
-      @same_joy:
+   uint8_t changed := (SWCHA ^ ui_joy) & 240;
+   if (changed) {
+      ui_joy ^= changed;
+      if ((ui_joy & 240) != 240 && ui_pending != 1) {
+         ui_pending := ui_joy & 240;
+      }
    }
 }
 bank3 void ui_tick(void) {
