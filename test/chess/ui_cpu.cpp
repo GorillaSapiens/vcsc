@@ -356,6 +356,25 @@ int main(int argc,char**argv){
     }
     for(unsigned black=0;black<2;++black){
         RulesBoard b{};b[4]=6;b[60]=14;const unsigned source=black?2:61,color=black?0:8;
+        b[source]=uint8_t(color|3);fixture(b,black!=0);go(source);fire();frames(32);
+        direction(16);
+        Machine::check(state("ui_cursor")==unsigned(black?source+8:source-8)&&state("ui_selected")==source,"knight Up enters cardinal stage in either view");
+        Machine::check(state("ui_valid")!=0xc6,"knight cardinal intermediate square is illegal");
+        fire();Machine::check(state("ui_selected")==source&&piece_at(source)==(color|3),"Fire rejects knight intermediate square without committing");
+        direction(64);
+        Machine::check(state("ui_cursor")==unsigned(black?source+17:source-17)&&state("ui_valid")==0xc6,"knight Up then Left reaches legal L-shaped destination in either view");
+        go(source);direction(128);
+        Machine::check(state("ui_cursor")==unsigned(black?source-1:source+1),"knight Right enters horizontal cardinal stage");
+        direction(16);
+        Machine::check(state("ui_cursor")==unsigned(black?source+6:source-6)&&state("ui_valid")==0xc6,"knight Right then Up reaches the other L-shaped destination");
+        go(source);tones.clear();controls.clear();direction(32);
+        Machine::check(state("ui_cursor")==source&&tones.size()==8,"off-board knight stage buzzes without an alternate jump");
+        fire();verify();
+        Machine::check(state("ui_selected")==255&&piece_at(source)==(color|3),"knight staging and cancellation preserve the gameplay board");
+    }
+    std::puts("Knight CPU: both views, cardinal staging, illegal Fire rejection, both L-shaped entry paths, boundary buzz and cancellation: ok");
+    for(unsigned black=0;black<2;++black){
+        RulesBoard b{};b[4]=6;b[60]=14;const unsigned source=black?2:61,color=black?0:8;
         b[source]=uint8_t(color|4);fixture(b,black!=0);go(source);fire();frames(32);
         const unsigned target=black?source+9:source-9;
         tones.clear();controls.clear();direction(16);

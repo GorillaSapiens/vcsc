@@ -35,12 +35,12 @@ int main(int argc,char**argv){
         for(unsigned n=0;cpu.GetPC()!=0x1800;++n){Machine::check(n<3000,"bounded navigation step");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
         const unsigned expected=oracle.step(source,current,type,view!=0,dir);
         if(state("ui_cursor")!=expected)std::fprintf(stderr,"navigation type%u view%u source%u current%u direction%u actual%u expected%u\n",type,view,source,current,dir,state("ui_cursor"),expected);
-        Machine::check(state("ui_cursor")==expected,"navigation agrees with DOT graphs, bishop cardinal staging and knight edge fallbacks");
-        if(type==4&&source==current&&dir<4){
+        Machine::check(state("ui_cursor")==expected,"navigation agrees with DOT graphs and cardinal staging");
+        if((type==3||type==4)&&source==current&&dir<4){
             const unsigned origin=view?63-source:source;
             const int x=int(origin%8)+(dir==2?-1:dir==3?1:0),y=int(origin/8)+(dir==0?-1:dir==1?1:0);
             unsigned stage=current;if(x>=0&&x<8&&y>=0&&y<8){stage=unsigned(y*8+x);if(view)stage=63-stage;}
-            Machine::check(state("ui_cursor")==stage,"bishop starts with an adjacent cardinal square, not a diagonal jump");
+            Machine::check(state("ui_cursor")==stage,"knight and bishop start with an adjacent cardinal square, not a destination jump");
         }
         if(type==5&&dir<4){
             const unsigned origin=view?63-source:source,at=view?63-current:current;
@@ -57,5 +57,5 @@ int main(int argc,char**argv){
         max_cycles=std::max(max_cycles,cycles-start);++checks;
     }
     Machine::check(max_cycles<=1100,"navigation leaves overscan time for input/audio/redraw scheduling");
-    std::printf("Navigation CPU: 512 idle steps with edge wrapping, %u selected transitions, all pieces/origins/cursors/views/cardinal and diagonal inputs, boundary fallbacks, max %llu cycles: ok\n",checks,static_cast<unsigned long long>(max_cycles));
+    std::printf("Navigation CPU: 512 idle steps with edge wrapping, %u selected transitions, all pieces/origins/cursors/views/cardinal and diagonal inputs, off-board no-ops, max %llu cycles: ok\n",checks,static_cast<unsigned long long>(max_cycles));
 }

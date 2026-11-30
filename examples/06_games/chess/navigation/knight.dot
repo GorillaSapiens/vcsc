@@ -11,11 +11,30 @@ digraph knight {
     nru [pos="2,1!"];
     nld [pos="-2,-1!"];
     nrd [pos="2,-1!"];
+    north [pos="0,1!"];
+    south [pos="0,-1!"];
+    east [pos="1,0!"];
+    west [pos="-1,0!"];
     
-    o -> nul [label="up"];
-    o -> ndr [label="down"];
-    o -> nld [label="left"];
-    o -> nru [label="right"];
+    o -> north [label="up"];
+    o -> south [label="down"];
+    o -> west [label="left"];
+    o -> east [label="right"];
+
+    north -> o [label="down"];
+    south -> o [label="up"];
+    west -> o [label="right"];
+    east -> o [label="left"];
+
+    north -> nul [label="left"];
+    north -> nur [label="right"];
+    south -> ndl [label="left"];
+    south -> ndr [label="right"];
+
+    west -> nlu [label="up"];
+    west -> nld [label="down"];
+    east -> nru [label="up"];
+    east -> nrd [label="down"];
 
    nul -> o [label="down"];
    nur -> o [label="down"];

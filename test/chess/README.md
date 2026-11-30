@@ -133,14 +133,15 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
 - `test/vcs_chess_navigation.pl` checks graph-table regeneration and compares
   393,216 production-ROM transitions against a host parser of the approved DOT
   files: every piece, origin, cursor, cardinal/diagonal input and viewpoint,
-   including bishop cardinal intermediate squares, off-board no-ops and knight-origin
-   alternatives. Another 512 idle steps verify axis wrapping. Independent
+   including knight/bishop cardinal intermediate squares and off-board no-ops.
+   Another 512 idle steps verify axis wrapping. Independent
    coordinate checks require queen diagonals to step inward/outward along the
    same ray, including d1/g4 → f3 on either Down or Left. Navigation preserves the
    logical board/selection and stay within 1,100 CPU cycles. The focused
-   `ui_cpu.cpp --bishop-only` integration witness exercises real joystick/Fire
-   input in both views: cardinal staging, illegal intermediate-drop rejection,
-   perpendicular entry onto a diagonal, ray travel, boundary buzz and cancellation.
+    `ui_cpu.cpp --bishop-only` integration witness exercises real joystick/Fire
+    input in both views: knight/bishop cardinal staging, illegal intermediate-drop
+    rejection, both L-shaped knight entry paths, perpendicular entry onto a bishop
+    diagonal, ray travel, boundary buzz and cancellation.
    `--selection-only` checks both blink phases for every piece and viewpoint:
    idle X/normal-player piece, occupied-origin blue X/whole green piece,
    solid blue origin X while the destination is elsewhere, steady

@@ -17,7 +17,11 @@ run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic',
 run("$out/navigation-cpu","$out/vcs_chess.3e.bin","$out/chess.map");
 run($ENV{CXX}||'c++','-std=c++17','-O2','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES',
  '-I',"$repo/simulator/mos6502","$repo/test/chess/ui_cpu.cpp","$repo/simulator/mos6502/mos6502.cpp",'-o',"$out/ui-cpu");
-run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--bishop-only');
+open my$staging,'-|',"$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--bishop-only' or die$!;
+my$staging_result=do{local$/;<$staging>//''};close$staging or die"cardinal staging integration failed\n$staging_result";
+print$staging_result;
+$staging_result=~/Knight CPU: both views, cardinal staging, illegal Fire rejection, both L-shaped entry paths, boundary buzz and cancellation: ok/
+ or die"missing knight staging integration evidence\n$staging_result";
 run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--selection-only');
 run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--audio-only');
 run("$out/ui-cpu","$out/vcs_chess.3e.bin","$out/chess.map",'--hover-cache-only');

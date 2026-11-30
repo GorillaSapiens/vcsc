@@ -45,7 +45,6 @@ public:
             if(x<0||x>=8||y<0||y>=8)return 64u;
             const auto square=unsigned(y*8+x);return flipped?63-square:square;};
         unsigned next=project(g.edges.at(node).at(direction));
-        if(next==64&&type==3&&node=="o"){const char* alternate[]={"nur","ndl","nlu","nrd"};next=project(alternate[direction]);}
         return next==64?current:next;
     }
     std::vector<unsigned> destinations(unsigned source,unsigned type,bool flipped)const{

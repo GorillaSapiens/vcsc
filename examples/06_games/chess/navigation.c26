@@ -3,7 +3,7 @@
 // belong to navigation until the next dirty-square validation/build begins.
 // pixels: 0 old cursor, 1 encoded current x/y, 2 direction, 3 piece kind,
 // 4 encoded target, 5 table index, 6 origin file, 7 origin rank, 8 scratch,
-// 9 boundary-fallback attempted. No persistent RIOT state is added.
+// No persistent RIOT state is added.
 // Keep this beside selected navigation: bank 2 holds the expanded bishop table.
 bank3 void ui_cursor_step(void) {
    // Ordinary unselected cursor moves one square, wrapping each screen axis.
@@ -109,7 +109,7 @@ bank2 void ui_nav_ray(void) {
    asm {
       sec
       lda.z ui_pixels + 5
-      sbc #25
+       sbc #29
       asl a
       asl a
       ora.z ui_pixels + 2
@@ -122,19 +122,12 @@ bank4 void ui_nav_queen(void) {
    asm {
       sec
       lda.z ui_pixels + 5
-      sbc #87
+       sbc #91
       asl a
       asl a
       ora.z ui_pixels + 2
       tax
       lda nav_queen_moves,x
-      sta.z ui_pixels + 4
-   }
-}
-bank1 void ui_nav_alternate(void) {
-   asm {
-      ldx.z ui_pixels + 2
-      lda nav_knight_alt,x
       sta.z ui_pixels + 4
    }
 }
@@ -214,7 +207,6 @@ bank3 void ui_navigate(void) {
       @piece:
       and #7
       sta.z ui_pixels + 3
-      sty.z ui_pixels + 9
    }
    ui_nav_find();
    if (ui_pixels[5] == 255) {
@@ -270,10 +262,5 @@ bank3 void ui_navigate(void) {
       sta.z ui_cursor
       rts
       @offboard:
-   }
-   if (ui_pixels[3] == 3 && !ui_pixels[1] && !ui_pixels[9]) {
-      ui_pixels[9] := 1;
-      ui_nav_alternate();
-      asm jmp @project;
    }
 }

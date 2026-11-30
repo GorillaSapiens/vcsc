@@ -20,7 +20,9 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   and left/right edges in either viewpoint. Fire selects,
   places, or cancels on the source. Once selected, joystick presses
   navigate a piece-specific graph of possible destinations, not intervening
-  board squares. Knight moves jump directly to landing squares; pawn Left/Right
+   board squares. Knights first step to an adjacent cardinal square, then a
+   perpendicular press jumps to the corresponding L-shaped landing square;
+   pawn Left/Right
   chooses diagonal captures. Rook perpendicular presses jump to the first square
   on the requested ray. Bishops leave the origin through an adjacent cardinal
   square, then a perpendicular press joins a diagonal (for example, Up then
@@ -37,10 +39,10 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   buzz without selecting it. Holding Fire does not repeat the sound.
   A newly detected check gives a longer low buzz (31 frames, about half a second).
   Unavailable directions (including off-board destinations) give a brief buzz
-  without moving the selected piece. At the knight's origin, an off-board
-  preferred jump tries the other landing square in that direction (Up UL→UR,
-  Right RU→RD, Down DR→DL, Left LD→LU).
-  An off-board bishop target stays put and buzzes, without choosing a different
+   without moving the selected piece. Knight cardinal intermediate squares are
+   illegal placements: Fire rejects them, and the opposite direction cancels
+   back to the source. An off-board knight or bishop target stays put and buzzes,
+   without choosing a different
   ray. On-board illegal moves are not skipped:
   the cursor turns red. Every reachable destination retains a route back to the
   origin for cancellation.
@@ -217,8 +219,8 @@ recopying the executable templates.
 - `levels.c26`: Select debounce, search cancellation and persistent blue level artwork.
 - `navigation/*.dot`: editable, fixed-position destination/control graphs.
 - `make_navigation.pl` / `navigation_tables.c26`: checked packed graph tables.
-- `navigation.c26`: bounded graph lookup, bishop cardinal staging, screen-space projection and knight
-  edge fallbacks, using settled renderer scratch rather than new RIOT bytes.
+- `navigation.c26`: bounded graph lookup, knight/bishop cardinal staging, screen-space projection and
+   off-board no-ops, using settled renderer scratch rather than new RIOT bytes.
 - `renderer.c26`: initialization, atomic square patching, flips, and raster.
 - `make_kernel.pl`: generates one independent 76-cycle row template and the
   single-bank rank address tables. Startup expands the row into RAM.
