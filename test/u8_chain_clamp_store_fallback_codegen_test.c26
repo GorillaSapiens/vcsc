@@ -1,0 +1,33 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0280
+// expectasmordered: lda  $0280
+// expectasmordered: lda  $0280
+// expectasmordered: lda  $0280
+// expectasmordered: lda  $0281
+// expectasmordered: lda  $0281
+// expectasmordered: sta  $0282
+// expectasmordered: lda  $0283
+// forbidcountasm: lda  $0280|4
+// forbidcountasm: lda  $0281|2
+// forbidasm: lda  $0282
+// forbidcountasm: lda  $0283|1
+include "machine_6502.c26"
+
+uint8_t input@[0x0280/none];
+uint8_t clamp_input@[0x0281/none];
+uint8_t output@[none/0x0282];
+uint8_t output_alias@[0x0283/none];
+uint8_t selected;
+uint8_t cursor;
+uint8_t dirty;
+
+void main(void) {
+   if (input != 255 && input != selected && input != cursor) {
+      dirty := input;
+   }
+   dirty := clamp_input < 64 ? clamp_input : 64;
+   output := dirty;
+   if (output_alias & 8) {
+      dirty := 1;
+   }
+}

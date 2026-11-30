@@ -1653,20 +1653,30 @@ static bool compile_u8_shift_xor_carry_if(ASTNode *node, ASTNode *next_stmt, Con
    return true;
 }
 
-//! @brief Reuse N/Z after an immediately preceding direct-byte store in a simple if.
-//!
-//! 6502 STA leaves N/Z unchanged.  When the previous lowering proves that A and
-//! N/Z still describe the exact byte just stored, `if (x)` / `if (!x)` does not
-//! need to reload x merely to recreate those flags.  Keep this at statement
-//! level so absolute/indirect/aliased objects never enter the optimization.
-//! @brief Lower `byte := expr; if (byte)` while reusing the store's live N/Z flags.
-//!
-//! The ordinary direct-byte expression path computes the assigned value in A,
-//! and STA does not alter N/Z.  When the immediately following condition tests
-//! that exact byte for zero/nonzero, do not throw those flags away and reload
-//! the byte.  Restrict this to plain direct unsigned-byte storage so indexed,
-//! aliased, indirect, absolute, and packed-BCD lvalues keep their established
-//! lowering.
+//! @brief Recognize a plain stored-byte truth test, optionally masked/inverted.
+static ASTNode *stored_u8_test_value(Context *ctx, ASTNode *cond,
+                                      long long *mask, bool *inverted) {
+   ASTNode *value = (ASTNode *)unwrap_expr_node(cond);
+   *mask = -1;
+   *inverted = false;
+   if (value && value->count == 1 && !strcmp(value->name, "!")) {
+      *inverted = true;
+      value = (ASTNode *)unwrap_expr_node(value->children[0]);
+   }
+   if (value && value->count == 2 && !strcmp(value->name, "&")) {
+      long long bits;
+      if (!expr_is_integer_constant_expr(value->children[1], &bits) ||
+          type_is_bcd_integer(expr_value_type(value->children[1], ctx)) ||
+          bits < 0 || bits > 255) return NULL;
+      *mask = bits;
+      value = (ASTNode *)unwrap_expr_node(value->children[0]);
+   }
+   return value;
+}
+
+//! @brief Keep A/N/Z live from a plain byte assignment into its next truth test.
+//! STA preserves the expression's value and flags. Absolute, indirect, aliased,
+//! indexed, and packed-BCD lvalues retain their ordinary lowering.
 static bool compile_direct_u8_assignment_for_stored_nz(ASTNode *node, ASTNode *next_stmt,
                                                          Context *ctx,
                                                          LValueRef *stored_out) {
@@ -1679,10 +1689,13 @@ static bool compile_direct_u8_assignment_for_stored_nz(ASTNode *node, ASTNode *n
    char symbol[256];
    char expr_buf[256];
    const char *formatted;
+   long long mask;
+   bool inverted;
 
    if (!node || !next_stmt || !ctx || strcmp(node->name, "assign_expr") ||
        node->count != 3 || !(op = node->children[0] ? node->children[0]->strval : NULL) ||
        strcmp(op, ":=") || strcmp(next_stmt->name, "if_stmt") || next_stmt->count < 2 ||
+       ctx->pointer_low_range_known ||
        !resolve_lvalue(ctx, node->children[1], &dst) || !dst.name || dst.size != 1 ||
        dst.is_bitfield || dst.indirect || dst.needs_runtime_address || dst.is_absolute_ref ||
        declarator_pointer_depth(dst.declarator) != 0 || type_is_signed_integer(dst.type) ||
@@ -1692,17 +1705,8 @@ static bool compile_direct_u8_assignment_for_stored_nz(ASTNode *node, ASTNode *n
 
    cond = (ASTNode *)unwrap_expr_node(next_stmt->children[0]);
    if (!cond) return false;
-   value = cond;
-   if (cond->count == 1 && !strcmp(cond->name, "!")) {
-      value = (ASTNode *)unwrap_expr_node(cond->children[0]);
-   }
+   value = stored_u8_test_value(ctx, cond, &mask, &inverted);
    if (!stmt_direct_u8_lvalue_matches_ref(ctx, value, &dst, &cond_lv)) {
-      return false;
-   }
-
-   /* compile_direct_u8_expr_to_a() first proves that the whole RHS is supported,
-      so a false return emits nothing and the normal assignment path remains safe. */
-   if (!compile_direct_u8_expr_to_a(ctx, node->children[2])) {
       return false;
    }
 
@@ -1713,6 +1717,8 @@ static bool compile_direct_u8_assignment_for_stored_nz(ASTNode *node, ASTNode *n
    if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) {
       return false;
    }
+   /* Finish preflight before emitting any of the assignment. */
+   if (!compile_direct_u8_expr_to_a(ctx, node->children[2])) return false;
    formatted = assembler_address_expr(symbol, expr_buf, sizeof(expr_buf));
    emit_lvalue_semantic_use(ctx, &dst, "write");
    emit_store_a_to_expr_address(formatted, dst.offset);
@@ -1730,6 +1736,7 @@ static bool compile_direct_u8_if_from_stored_nz(ASTNode *node, Context *ctx,
    const char *false_label;
    const char *end_label;
    bool inverted = false;
+   long long mask;
 
    if (!node || !ctx || !stored || strcmp(node->name, "if_stmt") || node->count < 2 ||
        ctx->pointer_low_range_known) {
@@ -1738,11 +1745,7 @@ static bool compile_direct_u8_if_from_stored_nz(ASTNode *node, Context *ctx,
 
    cond = (ASTNode *)unwrap_expr_node(node->children[0]);
    if (!cond) return false;
-   value = cond;
-   if (cond->count == 1 && !strcmp(cond->name, "!")) {
-      value = (ASTNode *)unwrap_expr_node(cond->children[0]);
-      inverted = true;
-   }
+   value = stored_u8_test_value(ctx, cond, &mask, &inverted);
    if (!stmt_direct_u8_lvalue_matches_ref(ctx, value, stored, &cond_lv)) {
       return false;
    }
@@ -1757,6 +1760,7 @@ static bool compile_direct_u8_if_from_stored_nz(ASTNode *node, Context *ctx,
 
    emit_statement_source_marker(node);
    emit_lvalue_semantic_use(ctx, &cond_lv, "read");
+   if (mask >= 0) emit(&es_code, "    and #$%02x\n", (unsigned)mask);
    emit(&es_code, inverted ? "    bne %s\n" : "    beq %s\n", false_label);
 
    then_block = node->children[1];
@@ -2127,14 +2131,27 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
       merge_pointer_range = true;
    }
 
-   if (!compile_condition_branch_false(cond, ctx, false_label)) {
+   bool copied = !merge_pointer_range && then_block &&
+      !strcmp(then_block->name, "statement_list") && then_block->count > 0 &&
+      compile_direct_u8_compare_chain_copy(ctx, cond, then_block->children[0], false_label);
+   if (!copied && !compile_condition_branch_false(cond, ctx, false_label)) {
       error_user("[%s:%d.%d] invalid if condition", node->file, node->line, node->column);
       free((void *) false_label);
       free((void *) end_label);
       return;
    }
 
-   compile_statement_list(then_block, ctx);
+   if (copied) {
+      ASTNode *rest = malloc(sizeof(*rest) + then_block->count * sizeof(rest->children[0]));
+      if (!rest) error_unreachable("out of memory");
+      *rest = *then_block;
+      rest->count--;
+      memcpy(rest->children, then_block->children + 1,
+             rest->count * sizeof(rest->children[0]));
+      compile_statement_list(rest, ctx);
+      free(rest);
+   }
+   else compile_statement_list(then_block, ctx);
    int then_min = 0;
    int then_max = 0;
    if (merge_pointer_range && ctx->pointer_low_range_known && ctx->pointer_low_range_name &&
@@ -3149,7 +3166,9 @@ static void predeclare_local_decl_item(ASTNode *node, Context *ctx) {
                                                   address_spec_read_expr(addrspec),
                                                   address_spec_write_expr(addrspec),
                                                   size);
-      entry = (ContextEntry *) malloc(sizeof(ContextEntry));
+      /* Absolute bindings are never compile-time constants. Initialize every
+         entry field, including constant facts added to ContextEntry later. */
+      entry = (ContextEntry *) calloc(1, sizeof(ContextEntry));
       if (!entry) {
          error_unreachable("out of memory");
       }

@@ -1,0 +1,159 @@
+#!/usr/bin/perl
+# runner: perl @FILE@ @REPO@ @TMP@
+# phase: e2e
+# timeout: 120
+# expectstdout: resident call relaxation passed
+# expectexit: 0
+# CC0-1.0
+use strict;
+use warnings;
+use Cwd qw(abs_path);
+use File::Path qw(make_path);
+use IPC::Open3;
+use Symbol qw(gensym);
+
+my ($repo, $tmp) = @ARGV;
+$repo = abs_path($repo);
+make_path($tmp);
+sub load {
+   open my $f, '<:raw', $_[0] or die "$_[0]: $!";
+   local $/;
+   return <$f>;
+}
+sub run {
+   my $err = gensym;
+   my $pid = open3(my $in, my $out, $err, @_);
+   close $in;
+   local $/;
+   my $stdout = <$out> // '';
+   my $stderr = <$err> // '';
+   waitpid($pid, 0);
+   $? == 0 or die "@_: $stdout\n$stderr";
+   return $stdout;
+}
+sub symbol {
+   my ($map, $name) = @_;
+   $map =~ /^\s*\$([0-9a-f]+)\s+\Q$name\E\s/mi or die "missing $name";
+   return hex($1);
+}
+
+for my $mapper ('3E', '3F', '3EX') {
+   my @roms;
+   for my $inline (0, 1) {
+      my $base = "$tmp/$mapper-$inline";
+      my $payload = $inline ? '.banktarget resident' : '';
+      my $restore_payload = $inline ? '.banktarget restore_zero' : '';
+      open my $f, '>', "$base.c26" or die $!;
+      print $f <<"SOURCE";
+instantiate "$mapper/mapper.c26" as mapper (VCS_${mapper}_BANKS:=4)
+uint8_t hits;
+uint8_t loops;
+uint8_t marker;
+uint8_t pointer[2];
+bank3 void resident(void) {
+   hits++;
+}
+bank1 void switched(void) {
+   hits++;
+}
+// A resident body can leave a different lower bank selected. Both of these
+// calls require their bridge even though the entry point is always visible.
+bank3 void mapping_worker(void) {
+   switched();
+}
+bank3 void restore_one(void) {
+   asm {
+      lda #1
+      sta \$3f
+   }
+}
+// This suffix restores bank zero, so only its bank-zero call may shrink.
+bank3 void restore_zero(void) {
+   asm {
+      lda #0
+      sta \$3f
+   }
+}
+// An addressable inline payload must not be erased.
+bank0 void protected_probe(void) {
+   asm {
+      lda #<\@payload
+      sta pointer
+      lda #>\@payload
+      sta pointer+1
+      jsr resident
+      \@payload:
+      .banktarget resident
+   }
+}
+bank0 void probe(void) {
+   asm {
+      lda #2
+      sta loops
+      \@again:
+      jsr resident
+      $payload
+      dec loops
+      bne \@again
+      lda #<\@after
+      sta pointer
+      lda #>\@after
+      sta pointer+1
+      jsr resident
+      $payload
+      jmp \@after
+      .byte 0, 0, 0
+      \@after:
+      lda #73
+      sta marker
+      jsr switched
+      .banktarget switched
+      jsr mapping_worker
+      .banktarget mapping_worker
+      jsr restore_one
+      .banktarget restore_one
+      jsr restore_zero
+      $restore_payload
+      rts
+   }
+}
+bank3 void simulator_done(void) {
+   asm {
+      \@forever:
+      jmp \@forever
+   }
+}
+bank3 void main(void) {
+   hits := 0;
+   probe();
+   restore_zero();
+   simulator_done();
+}
+SOURCE
+      close $f;
+      run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$base.map",
+          "$base.c26", '-o', "$base.bin");
+      my $map = load("$base.map");
+      push @roms, load("$base.bin");
+      # The resident calls shrink, but the selectable-bank inline call remains.
+      $map =~ /CODE\.bank0\.__vcsc_function\$probe load=\$[0-9A-F]+ size=\$0037\b/
+         or die "$mapper probe size did not retain exactly the unsafe payloads\n";
+      $map =~ /CODE\.bank0\.__vcsc_function\$protected_probe load=\$[0-9A-F]+ size=\$000F\b/
+         or die "$mapper removed an addressable payload\n";
+      my $dump = run("$repo/simulator/vcsc-sim", '--map', "$base.map",
+         sprintf('--stop-pc=0x%04x', symbol($map, 'simulator_done')),
+         '--dump-on-stop', "$base.bin");
+      my %memory;
+      for my $line (split /\n/, $dump) {
+         next unless $line =~ /^:([0-9A-F]{2})([0-9A-F]{4})00([0-9A-F]*)[0-9A-F]{2}$/i;
+         my ($n, $at, $bytes) = (hex($1), hex($2), $3);
+         for my $i (0 .. $n - 1) {
+            $memory{$at + $i} = hex(substr($bytes, 2 * $i, 2));
+         }
+      }
+      ($memory{symbol($map, 'hits')} // -1) == 5 or die "$mapper call/return behavior";
+      ($memory{symbol($map, 'marker')} // -1) == 73 or die "$mapper branch behavior";
+   }
+   $roms[0] eq $roms[1] or die "$mapper relaxed ROM differs from direct-call oracle";
+}
+print "resident call relaxation passed\n";

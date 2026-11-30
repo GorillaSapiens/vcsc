@@ -1,0 +1,154 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 180
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1dff $rw $priority:2 };
+
+uint8_t source;
+uint8_t selected;
+uint8_t cursor;
+uint8_t dirty;
+uint8_t check;
+uint8_t game;
+uint8_t expected;
+uint8_t calls;
+uint8_t output[8];
+uint8_t port@[0x1fff/0x1fff];
+uint8_t alias_port@[0x1fff/0x1fff];
+
+void fail(void) {
+   asm {
+      ldx #1
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void chain(void) {
+   if (source != 255 && source != selected && source != cursor) {
+      dirty := source;
+   }
+}
+
+void clamp(void) {
+   check := (source < 64 ? source : 64) | 128;
+}
+
+void store(void) {
+   game := (source ^ 1) & 223;
+   if (game & 8) {
+      game ^= 24;
+   }
+}
+
+uint8_t changing(void) {
+   calls++;
+   return calls;
+}
+
+void main(void) {
+   source := 0;
+   do {
+      selected := source;
+      cursor := source ^ 1;
+      dirty := 17;
+      chain();
+      if (dirty != 17) {
+         fail();
+      }
+      selected := source ^ 1;
+      cursor := source;
+      chain();
+      if (dirty != 17) {
+         fail();
+      }
+      cursor := source ^ 2;
+      chain();
+      if (source == 255) {
+         if (dirty != 17) {
+            fail();
+         }
+      }
+      else {
+         if (dirty != source) {
+            fail();
+         }
+      }
+      clamp();
+      expected := 192;
+      if (source < 64) {
+         expected := source | 128;
+      }
+      if (check != expected) {
+         fail();
+      }
+      store();
+      expected := (source ^ 1) & 223;
+      if (expected & 8) {
+         expected ^= 24;
+      }
+      if (game != expected) {
+         fail();
+      }
+      source++;
+   } while (source);
+   // Side effects must not be collapsed into one comparison-chain load.
+   calls := 0;
+   if (changing() != 255 && changing() != 1 && changing() != 2) {
+      dirty := 33;
+   }
+   if (calls != 3 || dirty != 33) {
+      fail();
+   }
+   // Absolute aliases retain ordinary observable read/write behavior.
+   port := 5;
+   check := (port < 64 ? alias_port : 64) | 128;
+   if (check != 133) {
+      fail();
+   }
+   port := 8;
+   if (alias_port & 8) {
+      port := 24;
+   }
+   if (alias_port != 24) {
+      fail();
+   }
+   // Keep the array index live across all three accumulator optimizations.
+   selected := 2;
+   cursor := 4;
+   for (uint8_t i := 0; i < 8; i++) {
+      dirty := 255;
+      if (i != 255 && i != selected && i != cursor) {
+         dirty := i;
+      }
+      check := i < 4 ? i : 4;
+      game := check | 128;
+      if (game & 128) {
+         game ^= 128;
+      }
+      output[i] := dirty ^ game;
+   }
+   for (uint8_t j := 0; j < 8; j++) {
+      expected := 4;
+      if (j < 4) {
+         expected := j;
+      }
+      if (j == 2 || j == 4) {
+         expected ^= 255;
+      }
+      else {
+         expected ^= j;
+      }
+      if (output[j] != expected) {
+         fail();
+      }
+   }
+   asm {
+      ldx #0
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}

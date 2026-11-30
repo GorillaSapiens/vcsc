@@ -218,6 +218,8 @@ void emit_fixed_shift_scratch(const char *helper, int dst_offset, int lhs_offset
 bool compile_constant_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst);
 void emit_sub_scratch_from_scratch(const ASTNode *type, int dst_offset, int src_offset, int size);
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label);
+bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
+                                            ASTNode *copy, const char *false_label);
 void compile_expr(ASTNode *node, Context *ctx);
 void build_function_context(const ASTNode *node, Context *ctx);
 void emit_function_parameter_storage(const ASTNode *fn, Context *ctx);

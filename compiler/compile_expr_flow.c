@@ -516,6 +516,40 @@ static ASTNode *direct_single_subscript_expr(ASTNode *expr);
 static bool direct_lvalue_base_symbol(Context *ctx, const LValueRef *lv,
                                       char *symbol, size_t symbol_size);
 static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta);
+static bool direct_byte_operand_same_storage(const DirectByteOperand *a,
+                                              const DirectByteOperand *b);
+
+//! @brief Keep the tested RAM byte in A for an unsigned constant upper clamp.
+static bool compile_direct_u8_upper_clamp(Context *ctx, ASTNode *test,
+                                           ASTNode *yes, ASTNode *no) {
+   DirectByteOperand value, selected;
+   long long limit, replacement;
+   const char *ready;
+
+   test = (ASTNode *)unwrap_expr_node(test);
+   if (!test || test->count != 2 || strcmp(test->name, "<") ||
+       !expr_is_integer_constant_expr(test->children[1], &limit) ||
+       !expr_is_integer_constant_expr(no, &replacement) ||
+       type_is_bcd_integer(expr_value_type(test->children[1], ctx)) ||
+       type_is_bcd_integer(expr_value_type(no, ctx)) ||
+       limit < 0 || limit > 255 || replacement != limit) return false;
+   value = classify_direct_byte_operand(ctx, test->children[0], false);
+   selected = classify_direct_byte_operand(ctx, yes, false);
+   if (!direct_byte_operand_is_plain_uint8(&value) ||
+       !direct_byte_operand_is_plain_uint8(&selected) ||
+       value.lv.is_absolute_ref || value.lv.is_ref ||
+       selected.lv.is_absolute_ref || selected.lv.is_ref ||
+       (!value.direct_memory && !value.local_scratch && !value.register_x) ||
+       !direct_byte_operand_same_storage(&value, &selected)) return false;
+   ready = next_label("u8_clamp_ready");
+   if (!ready) return false;
+   emit_load_direct_byte_operand(ctx, &value);
+   emit_lvalue_semantic_use(ctx, &selected.lv, "read");
+   emit(&es_code, "    cmp #$%02x\n    bcc %s\n    lda #$%02x\n%s:\n",
+        (unsigned)limit, ready, (unsigned)limit, ready);
+   free((void *)ready);
+   return true;
+}
 static bool classify_direct_u8_indexed_x_operand(Context *ctx, ASTNode *expr,
                                                   DirectByteOperand *out);
 
@@ -1173,10 +1207,11 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
       InitConstValue bound = {0};
       /* Match slot lowering: instantiated palettes and optimizer-bound tests
          must select their arm before constructing runtime control flow. */
-      if (optimizer_eval_context_constant_expr(test, ctx, &bound) &&
-          bound.kind == INIT_CONST_INT) {
-         return compile_direct_u8_expr_to_a(ctx, bound.i ? yes : no);
-      }
+       if (optimizer_eval_context_constant_expr(test, ctx, &bound) &&
+           bound.kind == INIT_CONST_INT) {
+          return compile_direct_u8_expr_to_a(ctx, bound.i ? yes : no);
+       }
+       if (compile_direct_u8_upper_clamp(ctx, test, yes, no)) return true;
       const char *false_label = next_label("u8_select_false");
       const char *end_label = next_label("u8_select_end");
       bool preserve = expr_is_integer_constant_expr(yes, NULL) &&
@@ -2378,41 +2413,84 @@ static bool direct_byte_operand_same_storage(const DirectByteOperand *a,
    return false;
 }
 
-//! @brief Reuse A for consecutive immediate comparisons of the same plain byte.
-//! CMP and the intervening branch preserve A. Exclude observable address/ref
-//! bindings and valued updates: their second evaluation cannot be elided.
-static bool compile_direct_u8_compare_pair_branch_false(ASTNode *expr, Context *ctx,
-                                                        const char *false_label) {
-   DirectByteOperand operands[2];
-   long long values[2];
-   const char *branches[2];
+static void flow_emit_statement_source_marker(const ASTNode *node);
 
-   if (!expr || strcmp(expr->name, "&&") || expr->count != 2) return false;
-   for (int i = 0; i < 2; ++i) {
-      ASTNode *test = (ASTNode *)unwrap_expr_node(expr->children[i]);
-      if (!test || test->count != 2 ||
-          (strcmp(test->name, "==") && strcmp(test->name, "!=") &&
-           strcmp(test->name, "<") && strcmp(test->name, ">=")) ||
-          !expr_is_integer_constant_expr(test->children[1], &values[i]) ||
-          values[i] < 0 || values[i] > 255 ||
-          type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
-      operands[i] = classify_direct_byte_operand(ctx, test->children[0], false);
-      if (!direct_byte_operand_is_plain_uint8(&operands[i]) ||
-          operands[i].lv.is_absolute_ref || operands[i].lv.is_ref ||
-          (!operands[i].direct_memory && !operands[i].local_scratch &&
-           !operands[i].register_x)) return false;
-      branches[i] = !strcmp(test->name, "==") ? "bne" :
-                    !strcmp(test->name, "!=") ? "beq" :
-                    !strcmp(test->name, "<") ? "bcs" : "bcc";
+//! @brief Prove/emit a short-circuit comparison chain with one live RAM byte in A.
+static bool direct_u8_compare_chain(ASTNode *expr, Context *ctx,
+                                      DirectByteOperand *shared, int *count,
+                                      const char *false_label) {
+   DirectByteOperand lhs, rhs;
+   long long constant;
+   const char *branch;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || expr->count != 2) return false;
+   if (!strcmp(expr->name, "&&")) {
+      return direct_u8_compare_chain(expr->children[0], ctx, shared, count, false_label) &&
+             direct_u8_compare_chain(expr->children[1], ctx, shared, count, false_label);
    }
-   if (!direct_byte_operand_same_storage(&operands[0], &operands[1])) return false;
-   if (!emit_load_direct_byte_operand(ctx, &operands[0])) return false;
-   for (int i = 0; i < 2; ++i) {
-      if (i) emit_lvalue_semantic_use(ctx, &operands[i].lv, "read");
-      emit(&es_code, "    cmp #$%02x\n    %s %s\n",
-            (unsigned)values[i], branches[i], false_label);
+   branch = !strcmp(expr->name, "==") ? "bne" :
+            !strcmp(expr->name, "!=") ? "beq" :
+            !strcmp(expr->name, "<") ? "bcs" :
+            !strcmp(expr->name, ">=") ? "bcc" : NULL;
+   if (!branch) return false;
+   lhs = classify_direct_byte_operand(ctx, expr->children[0], false);
+   rhs = classify_direct_byte_operand(ctx, expr->children[1], false);
+   bool immediate = expr_is_integer_constant_expr(expr->children[1], &constant) &&
+      constant >= 0 && constant <= 255 &&
+      !type_is_bcd_integer(expr_value_type(expr->children[1], ctx));
+   if (!direct_byte_operand_is_plain_uint8(&lhs) ||
+       lhs.lv.is_absolute_ref || lhs.lv.is_ref ||
+       (!lhs.direct_memory && !lhs.local_scratch && !lhs.register_x) ||
+       (!immediate && (!direct_byte_operand_is_plain_uint8(&rhs) ||
+        rhs.lv.is_absolute_ref || rhs.lv.is_ref ||
+        (!rhs.immediate && !rhs.direct_memory && !rhs.local_scratch)))) return false;
+   if (*count && !direct_byte_operand_same_storage(shared, &lhs)) return false;
+   if (!*count) *shared = lhs;
+   if (false_label) {
+      if (!*count) emit_load_direct_byte_operand(ctx, &lhs);
+      else emit_lvalue_semantic_use(ctx, &lhs.lv, "read");
+      if (immediate) emit(&es_code, "    cmp #$%02x\n", (unsigned)constant);
+      else emit_cmp_direct_byte_operand(ctx, &rhs);
+      emit(&es_code, "    %s %s\n", branch, false_label);
    }
+   ++*count;
    return true;
+}
+
+//! @brief Extend a comparison chain's live A through its first plain-byte copy.
+bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
+                                            ASTNode *copy, const char *false_label) {
+   DirectByteOperand shared = {0}, source, dst;
+   int count = 0;
+   if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       !direct_u8_compare_chain(cond, ctx, &shared, &count, NULL) || count < 2)
+      return false;
+   source = classify_direct_byte_operand(ctx, copy->children[2], false);
+   dst = classify_direct_byte_operand(ctx, copy->children[1], false);
+   if (!direct_byte_operand_is_plain_uint8(&source) ||
+       source.lv.is_absolute_ref || source.lv.is_ref ||
+       !direct_byte_operand_same_storage(&shared, &source) ||
+       !direct_byte_operand_is_plain_uint8(&dst) || dst.lv.object_is_const ||
+       dst.lv.is_absolute_ref || dst.lv.is_ref ||
+       (!dst.direct_memory && !dst.local_scratch)) return false;
+   count = 0;
+   direct_u8_compare_chain(cond, ctx, &shared, &count, false_label);
+   flow_emit_statement_source_marker(copy);
+   emit_lvalue_semantic_use(ctx, &source.lv, "read");
+   emit_lvalue_semantic_use(ctx, &dst.lv, "write");
+   return emit_store_a_to_direct_byte_operand(&dst);
+}
+
+//! @brief Reuse A across independent comparisons of the same ordinary byte.
+static bool compile_direct_u8_compare_chain_branch_false(ASTNode *expr, Context *ctx,
+                                                         const char *false_label) {
+   DirectByteOperand shared = {0};
+   int count = 0;
+   if (!direct_u8_compare_chain(expr, ctx, &shared, &count, NULL) || count < 2)
+      return false;
+   count = 0;
+   return direct_u8_compare_chain(expr, ctx, &shared, &count, false_label);
 }
 
 //! @brief Lower `value < low || value > high` as one unsigned range test.
@@ -2735,7 +2813,7 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    }
 
    if (expr->count == 2 && !strcmp(expr->name, "&&")) {
-      if (compile_direct_u8_compare_pair_branch_false(expr, ctx, false_label)) return true;
+      if (compile_direct_u8_compare_chain_branch_false(expr, ctx, false_label)) return true;
       if (!compile_condition_branch_false(expr->children[0], ctx, false_label)) {
          return false;
       }

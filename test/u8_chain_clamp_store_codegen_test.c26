@@ -1,0 +1,43 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda source
+// expectasmordered: cmp #$ff
+// expectasmordered: beq @if_false_
+// expectasmordered: cmp selected
+// expectasmordered: beq @if_false_
+// expectasmordered: cmp cursor
+// expectasmordered: beq @if_false_
+// expectasmordered: sta dirty
+// expectasmordered: lda check
+// expectasmordered: cmp #$40
+// expectasmordered: bcc @u8_clamp_ready_
+// expectasmordered: lda #$40
+// expectasmordered: ora #$80
+// expectasmordered: sta check
+// expectasmordered: lda game
+// expectasmordered: eor #$01
+// expectasmordered: and #$df
+// expectasmordered: sta  game
+// expectasmordered: and #$08
+// forbidcountasm: lda source|1
+// forbidcountasm: lda check|1
+// forbidcountasm: lda game|2
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t selected;
+uint8_t cursor;
+uint8_t dirty;
+uint8_t check;
+uint8_t game;
+
+void main(void) {
+   if (source != 255 && source != selected && source != cursor) {
+      dirty := source;
+   }
+   check := (check < 64 ? check : 64) | 128;
+   game := (game ^ 1) & 223;
+   if (game & 8) {
+      game ^= 24;
+   }
+}

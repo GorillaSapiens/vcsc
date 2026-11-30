@@ -57,10 +57,15 @@ for my$mapper(qw(3F 3E 3EX)){
  $bytes eq pack('Cv',0x4c,$callee)or die"$mapper symbolic low/high bytes were not resolved to fixed ROM";
  substr($rom,2048+symbol($map,'resident_word')-0x1000,2)eq pack('v',$callee)or die"$mapper symbolic word did not resolve";
  my$lower=symbol($map,'lower');
- my$code=substr($rom,$lower-0x1000,40);
- index($code,pack('Cv',0x20,$callee))>=0 or die"$mapper raw JSR gained an unnecessary trampoline";
- index($code,pack('CvvC',0x20,0x1780,$callee,0xff))>=0 or die"$mapper inline banktarget ABI was incorrectly shortened";
- index($code,pack('Cv',0x4c,symbol($map,'resident_tail')))>=0 or die"$mapper fixed JMP was not direct";
+  $map=~/CODE\.bank0\.__vcsc_function\$lower\s+load=\$[0-9a-fA-F]+\s+size=\$0013\b/
+     or die"$mapper resident payload was not removed from the source layout";
+  my$code=substr($rom,$lower-0x1000,19);
+  # A mapper-neutral resident leaf now permits genuine payload removal. Require
+  # both adjacent direct JSRs followed immediately by the direct tail JMP: merely
+  # redirecting the inline call while leaving its payload would fail this check
+  # and the independent execution witness below.
+  index($code,pack('CvCvCv',0x20,$callee,0x20,$callee,0x4c,symbol($map,'resident_tail')))>=0
+     or die"$mapper raw/relaxed resident calls or fixed tail JMP were not direct";
  ($rc,$stdout,$err)=capture("$repo/simulator/vcsc-sim",'--map',"$base.map",sprintf('--stop-pc=0x%04x',symbol($map,'simulator_done')),'--dump-on-stop',"$base.bin");
  !$rc&&!length($err)or die"$mapper execution failed: $stdout$err";
  my%memory;for(split/\n/,$stdout){next unless/^:([0-9a-fA-F]{2})([0-9a-fA-F]{4})00([0-9a-fA-F]+)/;my($n,$a,$b)=(hex$1,hex$2,$3);$memory{$a+$_}=hex substr($b,2*$_,2)for 0..$n-1;}

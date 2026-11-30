@@ -10342,6 +10342,299 @@ static int jsr_has_inline_bank_target(const object_file_t *obj, uint8_t image_se
    return 0;
 }
 
+//! @brief Remove a resident call's payload inside its independently placed layout.
+//!
+//! Image/packed bases of other layouts stay unchanged: the abandoned trailing
+//! image bytes are not loaded. Only offsets inside this layout move. Do this
+//! before address allocation so ordinary branch/page validation sees final sizes.
+static int relax_resident_call(input_set_t *in, object_file_t *owner,
+                               object_layout_t *layout, o26_segment_t *image,
+                               size_t call_index)
+{
+   reloc_t *call = &image->relocs[call_index];
+   uint32_t cut = call->offset + 2u;
+   uint16_t local_cut = (uint16_t)(cut - layout->image_base);
+   uint16_t packed_cut = (uint16_t)(layout->packed_base + local_cut);
+   size_t li = (size_t)(layout - owner->layouts);
+   size_t i, s, r, payload = image->reloc_count;
+
+   if (local_cut + 3u > layout->size ||
+       find_replica_group_by_layout(in, owner, (uint16_t)li, NULL))
+      return 0;
+   for (i = 0; i < layout->read_hazard_constraint_count; ++i)
+      if (layout->read_hazard_constraints[i].operand_delta >= local_cut &&
+          layout->read_hazard_constraints[i].operand_delta < local_cut + 3u)
+         return 0;
+   for (r = 0; r < image->reloc_count; ++r)
+      if (relocation_is_bank_target(&image->relocs[r]) &&
+          image->relocs[r].offset == cut) payload = r;
+   if (payload == image->reloc_count) return 0;
+
+   /* Do not erase addressable data or a branch destination. Imported affine
+      references are handled below before their defining exports move. */
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      o26_segment_t *segments[2] = { &obj->text, &obj->data };
+      for (s = 0; s < 2; ++s) {
+         for (r = 0; r < segments[s]->reloc_count; ++r) {
+            reloc_t *rel = &segments[s]->relocs[r];
+            uint16_t delta;
+            if (obj == owner && segments[s] == image && r == payload) continue;
+            if (read_hazard_reloc_target(in, obj, rel,
+                  replica_reloc_word(segments[s], rel), &delta, NULL) == layout &&
+                ((delta >= local_cut && delta < local_cut + 3u) ||
+                 delta > layout->size)) return 0;
+            if (obj == owner && segments[s] == image &&
+                rel->offset >= cut && rel->offset < cut + 3u) return 0;
+         }
+      }
+   }
+   for (i = 0; i < owner->export_count; ++i) {
+      symbol_t *sym = &owner->exports[i];
+      if (sym->segid == layout->segid && sym->value >= packed_cut &&
+          sym->value < packed_cut + 3u) return 0;
+      if (sym->segid == layout->segid &&
+          sym->value == (uint32_t)layout->packed_base + layout->size) {
+         const object_layout_t *next = find_layout_for_value(owner, sym->segid, sym->value);
+         const char *function = next ? strstr(next->name, ".__vcsc_function$") : NULL;
+         /* An exported end label is ambiguous with the next packed layout's
+            base. Only a known next-function entry is independent of this cut. */
+         if (!function || strcmp(function + strlen(".__vcsc_function$"), sym->name))
+            return 0;
+      }
+   }
+   for (i = 0; i < owner->branch_count; ++i) {
+      branch_t *b = &owner->branches[i];
+      int source_inside = b->segid == layout->segid &&
+         b->source >= layout->packed_base &&
+         b->source < (uint32_t)layout->packed_base + layout->size;
+      int target_inside = b->segid == layout->segid &&
+         b->target >= layout->packed_base &&
+         b->target < (uint32_t)layout->packed_base + layout->size;
+      if (source_inside != target_inside) return 0;
+      if (b->segid == layout->segid &&
+          ((b->source >= packed_cut && b->source < packed_cut + 3u) ||
+           (b->target >= packed_cut && b->target < packed_cut + 3u))) return 0;
+   }
+
+   /* Adjust affine operands while symbol values still describe the old image.
+      For an imported symbol, its own movement is subtracted from the addend. */
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      o26_segment_t *segments[2] = { &obj->text, &obj->data };
+      for (s = 0; s < 2; ++s) {
+         for (r = 0; r < segments[s]->reloc_count; ++r) {
+            reloc_t *rel = &segments[s]->relocs[r];
+            uint16_t word = replica_reloc_word(segments[s], rel), delta;
+            if (read_hazard_reloc_target(in, obj, rel, word, &delta, NULL) == layout) {
+               int change = delta >= local_cut + 3u ? -3 : 0;
+               if (rel->segid == O26_SEG_UNDEF) {
+                  const symbol_t *sym = NULL;
+                  read_hazard_export_layout(in, obj->undefs[rel->undef_index], &sym);
+                  if (sym && sym->value >= packed_cut + 3u) change += 3;
+               }
+               if (change) replica_set_reloc_word(segments[s], rel,
+                                                     (uint16_t)(word + change));
+            }
+         }
+      }
+   }
+   for (i = 0; i < owner->export_count; ++i) {
+      symbol_t *sym = &owner->exports[i];
+      if (sym->segid == layout->segid &&
+          sym->value >= packed_cut + 3u &&
+          sym->value < (uint32_t)layout->packed_base + layout->size)
+         sym->value -= 3;
+   }
+   for (i = 0; i < owner->branch_count; ++i) {
+      branch_t *b = &owner->branches[i];
+      if (b->segid != layout->segid) continue;
+      if (b->source >= packed_cut + 3u &&
+          b->source < (uint32_t)layout->packed_base + layout->size) b->source -= 3;
+      if (b->target >= packed_cut + 3u &&
+          b->target < (uint32_t)layout->packed_base + layout->size) b->target -= 3;
+   }
+   for (i = 0; i < owner->listing_count; ++i) {
+      listing_record_t *record = &owner->listing[i];
+      uint32_t start = record->offset;
+      uint32_t end = start + record->size;
+      uint32_t overlap_start = start > local_cut ? start : local_cut;
+      uint32_t overlap_end = end < local_cut + 3u ? end : local_cut + 3u;
+      if (record->layout_index != li) continue;
+      if (start >= local_cut + 3u) record->offset -= 3;
+      else if (start >= local_cut) record->offset = local_cut;
+      if (overlap_end > overlap_start) record->size -= overlap_end - overlap_start;
+   }
+   memmove(image->data + cut, image->data + cut + 3u,
+           layout->image_base + layout->size - cut - 3u);
+   memmove(image->relocs + payload, image->relocs + payload + 1,
+           (image->reloc_count - payload - 1) * sizeof(*image->relocs));
+   image->reloc_count--;
+   for (r = 0; r < image->reloc_count; ++r)
+      if (image->relocs[r].offset >= cut + 3u &&
+          image->relocs[r].offset < (uint32_t)layout->image_base + layout->size)
+         image->relocs[r].offset -= 3;
+   layout->size -= 3;
+   for (i = 0; i < layout->read_hazard_constraint_count; ++i)
+      if (layout->read_hazard_constraints[i].operand_delta >= local_cut + 3u)
+         layout->read_hazard_constraints[i].operand_delta -= 3;
+   for (i = 0; i < owner->branch_count; ++i) {
+      const branch_t *b = &owner->branches[i];
+      if (b->segid == layout->segid && b->source >= layout->packed_base &&
+          b->source < (uint32_t)layout->packed_base + layout->size)
+         image->data[layout->image_base + b->source - layout->packed_base + 1u] =
+            (uint8_t)(b->target - b->source - 2);
+   }
+   return 1;
+}
+
+//! @brief Prove that a resident callee does not lose the caller's lower window.
+//!
+//! Visibility alone is insufficient: fixed code may call selectable code or
+//! manipulate RAM mapping. Accept a mapper-neutral leaf, or a single-exit body
+//! whose unconditional final selector write restores this caller's ROM bank.
+//! Unknown indirect/indexed writes and control flow retain the original bridge.
+static int resident_call_preserves_mapping(const linker_config_t *cfg,
+                                            const object_file_t *obj,
+                                            const object_layout_t *target,
+                                            const cartridge_bank_t *source_bank,
+                                            uint16_t delta)
+{
+   const o26_segment_t *image = object_image_segment(obj, target->image_segid);
+   const uint8_t *code;
+   uint8_t boundary[65536] = {0};
+   size_t at = 0, suffix = target->size, i;
+   int restores = 0;
+   if (!image || delta || !source_bank ||
+       !(c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg)) ||
+       (uint32_t)target->image_base + target->size > image->length) return 0;
+   code = image->data + target->image_base;
+   if (target->size >= 5 && code[target->size - 5] == 0xa9 &&
+       source_bank->has_bankcall_descriptor &&
+       source_bank->bankcall_descriptor != 0xff &&
+       code[target->size - 4] == source_bank->bankcall_descriptor &&
+       code[target->size - 3] == 0x85 && code[target->size - 2] == 0x3f &&
+       code[target->size - 1] == 0x60) {
+      suffix = target->size - 5;
+      restores = 1;
+      for (i = 0; i < image->reloc_count; ++i)
+         if (image->relocs[i].offset >= target->image_base + suffix &&
+             image->relocs[i].offset < (uint32_t)target->image_base + target->size)
+            return 0;
+   }
+   while (at < target->size) {
+      uint8_t op = code[at];
+      size_t size = nmos6502_instruction_size(op);
+      nmos_access_t access = nmos6502_access_kind(op);
+      boundary[at] = 1;
+      if (at + size > target->size || nmos6502_is_kil(op) ||
+          op == 0x00 || op == 0x40 || op == 0x4c || op == 0x6c) return 0;
+      if (op == 0x60 && restores && at != target->size - 1u) return 0;
+      if (nmos6502_is_branch(op)) {
+         int dest = (int)at + 2 + (int8_t)code[at + 1];
+         if (dest < 0 || dest >= target->size ||
+             (restores && dest > (int)suffix)) return 0;
+         for (i = 0; i < image->reloc_count; ++i)
+            if (image->relocs[i].offset == target->image_base + at + 1u) return 0;
+      }
+      if (op == 0x20) {
+         int inline_target = 0;
+         if (!restores) return 0;
+         for (i = 0; i < image->reloc_count; ++i)
+            if (image->relocs[i].offset == target->image_base + at + 1u &&
+                jsr_has_inline_bank_target(obj, target->image_segid, &image->relocs[i]))
+               inline_target = 1;
+         if (inline_target) size += 3;
+      }
+      if (!restores && (access == NMOS_ACCESS_WRITE || access == NMOS_ACCESS_RMW)) {
+         nmos_addr_mode_t mode = (nmos_addr_mode_t)nmos6502_addr_mode[op];
+         int ram_reloc = 0;
+         int has_reloc = 0;
+         if (mode != NMOS_ZP && mode != NMOS_ABS) return 0;
+         for (i = 0; i < image->reloc_count; ++i) {
+            const reloc_t *r = &image->relocs[i];
+            if (r->offset == target->image_base + at + 1u) has_reloc = 1;
+            if (r->offset == target->image_base + at + 1u &&
+                (r->segid == O26_SEG_BSS || r->segid == O26_SEG_ZP)) {
+               const object_layout_t *ram = find_layout_for_value(obj, r->segid,
+                                                   replica_reloc_word(image, r));
+               const memory_region_t *mem = ram ? bank_placement_layout_memory(cfg, ram) : NULL;
+               if (mem && mem->start >= 0x80 && (uint32_t)mem->start + mem->size <= 0x100)
+                  ram_reloc = 1;
+            }
+         }
+         if (!ram_reloc && (has_reloc || !(mode == NMOS_ZP && code[at + 1] >= 0x80)))
+            return 0;
+      }
+      at += size;
+   }
+   for (i = 0; i < target->size; ++i)
+      if (boundary[i] && nmos6502_is_branch(code[i]) &&
+          !boundary[(int)i + 2 + (int8_t)code[i + 1]]) return 0;
+   return at == target->size && target->size &&
+      boundary[target->size - 1u] && code[target->size - 1u] == 0x60;
+}
+
+//! @brief Relax inline-target calls only when visibility and return mapping are proven.
+static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in)
+{
+   size_t i, s, r;
+   int changed = 0;
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      o26_segment_t *segments[2] = { &obj->text, &obj->data };
+      uint8_t segids[2] = { O26_SEG_TEXT, O26_SEG_DATA };
+      for (s = 0; s < 2; ++s) {
+         o26_segment_t *seg = segments[s];
+         for (r = 0; r < seg->reloc_count; ++r) {
+            reloc_t *call = &seg->relocs[r];
+            uint16_t delta;
+            object_layout_t *target;
+            const object_layout_t *source;
+            if (!jsr_has_inline_bank_target(obj, segids[s], call)) continue;
+            target = read_hazard_reloc_target(in, obj, call,
+                        replica_reloc_word(seg, call), &delta, NULL);
+            if (!target || !c26_bank_directly_visible(cfg, NULL,
+                                 bank_placement_layout_bank(cfg, target))) continue;
+            source = find_layout_for_image_offset(obj, segids[s], call->offset);
+            if (source) {
+               object_file_t *target_obj = NULL;
+               size_t oi, lj;
+               for (oi = 0; oi < in->object_count; ++oi)
+                  for (lj = 0; lj < in->objects[oi].layout_count; ++lj)
+                     if (&in->objects[oi].layouts[lj] == target)
+                        target_obj = &in->objects[oi];
+               if (target_obj && !find_replica_group_by_layout(in, target_obj,
+                      (uint16_t)(target - target_obj->layouts), NULL) &&
+                   resident_call_preserves_mapping(cfg, target_obj, target,
+                                      bank_placement_layout_bank(cfg, source), delta))
+                  changed |= relax_resident_call(in, obj,
+                          &obj->layouts[source - obj->layouts], seg, r);
+            }
+         }
+      }
+   }
+   if (!changed) return;
+   /* Placement components are unchanged, but their byte counts have shrunk. */
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      for (s = 0; s < obj->layout_count; ++s) {
+         object_layout_t *lay = &obj->layouts[s];
+         uint32_t bytes = 0;
+         size_t oi, lj;
+         if (lay->placement_mode == BANK_PLACEMENT_NONE) continue;
+         for (oi = 0; oi < in->object_count; ++oi)
+            for (lj = 0; lj < in->objects[oi].layout_count; ++lj) {
+               const object_layout_t *other = &in->objects[oi].layouts[lj];
+               if (other->placement_mode != BANK_PLACEMENT_NONE &&
+                   other->placement_component == lay->placement_component)
+                  bytes += other->size;
+            }
+         lay->placement_component_bytes = bytes;
+      }
+   }
+}
+
 //! @brief Return whether every selector-controlled bank supplies the descriptor ABI byte.
 static int bankcall_descriptor_abi_enabled(const linker_config_t *cfg)
 {
@@ -14485,8 +14778,9 @@ int main(int argc, char **argv)
    prepare_replicated_rom(&cfg, &inputs);
    prepare_read_hazard_constraints(&cfg, &inputs);
    assign_automatic_bank_placements(&cfg, &inputs,
-                                    bank_placement_mode,
-                                    explain_bank_placement);
+                                     bank_placement_mode,
+                                     explain_bank_placement);
+   relax_resident_calls(&cfg, &inputs);
    {
       uint16_t weighted_call_depth = 0;
       uint16_t call_depth = enforce_symbol_backed_call_graph(
