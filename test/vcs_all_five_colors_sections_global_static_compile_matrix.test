@@ -1,4 +1,4 @@
-# runner: perl @REPO@/test/vcs_all_five_colors_sections_global_compile_matrix.pl @REPO@ @TMP@ fine_global_static_compile
+# runner: perl @REPO@/test/vcs_all_five_colors_sections_global_compile_matrix.pl @REPO@ @TMP@ fine_global_static_compile 0
 # phase: e2e
 # timeout: 600
 # expectstdout: global compile matrix ok
