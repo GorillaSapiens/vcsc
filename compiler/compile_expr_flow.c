@@ -2174,6 +2174,7 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
    LValueRef lhs_array;
    char lhs_array_symbol[256];
    bool lhs_direct_expr = false;
+   bool lhs_bounded_mask = false;
    const char *op;
    bool rhs_immediate = false;
    InitConstValue rhs_constant = {0};
@@ -2193,6 +2194,20 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
    lhs = classify_direct_byte_operand(ctx, lhs_expr, false);
    if (!lhs.valid) {
       lhs_type = expr_value_type(lhs_expr, ctx);
+      /* Integer promotion widens `byte & mask`, but its mathematical result
+         still fits a byte. Do not extend this to truncating sums/products. */
+      if (lhs_expr && lhs_expr->count == 2 && !strcmp(lhs_expr->name, "&")) {
+         long long mask;
+         const ASTNode *value_type = expr_value_type(lhs_expr->children[0], ctx);
+         const ASTNode *value_decl = expr_value_declarator(lhs_expr->children[0], ctx);
+         lhs_bounded_mask = value_type && type_size_from_node(value_type) == 1 &&
+            !type_is_signed_integer(value_type) && !type_is_bcd_integer(value_type) &&
+            declarator_pointer_depth(value_decl) == 0 &&
+            expr_is_integer_constant_expr(lhs_expr->children[1], &mask) &&
+            !type_is_bcd_integer(expr_value_type(lhs_expr->children[1], ctx)) &&
+            mask >= 0 && mask <= 255 && direct_u8_expr_supported(ctx, lhs_expr);
+         if (lhs_bounded_mask) lhs_type = value_type;
+      }
       /* Keep subscript lvalues on their dedicated path.  In particular a
          pointer local may live in ordinary BSS, while 6502 (zp),Y requires the
          pointer storage itself to be zero-page; the generic lvalue lowering
@@ -2264,28 +2279,31 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
       }
    }
    else {
-      if (lhs_direct_expr) {
-         return false;
-      }
       rhs = classify_direct_byte_operand(ctx, expr->children[1], true);
-      if (!rhs.valid) {
-         return false;
+      if (!rhs.valid) return false;
+      if (lhs_direct_expr) {
+         /* CMP must not need address setup after the result is live in A.
+            Signed/wide/ref/hardware operands retain the generic path. */
+         if (!lhs_bounded_mask || !direct_byte_operand_is_plain_uint8(&rhs) ||
+             rhs.lv.is_ref || rhs.lv.is_absolute_ref ||
+             (!rhs.direct_memory && !rhs.local_scratch)) return false;
+         if (!compile_direct_u8_expr_to_a(ctx, lhs_expr) ||
+             !emit_cmp_direct_byte_operand(ctx, &rhs)) return false;
       }
-      if (!rhs.direct_memory && !rhs.local_scratch) {
-         if (!emit_prepare_lvalue_ptr(ctx, &rhs.lv, LVALUE_ACCESS_READ)) {
-            return false;
-         }
-      }
-      if (!emit_load_direct_byte_operand(ctx, &lhs) ||
-          !emit_cmp_direct_byte_operand(ctx, &rhs)) {
-         return false;
-      }
+      else {
+         if (!rhs.direct_memory && !rhs.local_scratch &&
+             !emit_prepare_lvalue_ptr(ctx, &rhs.lv, LVALUE_ACCESS_READ)) return false;
+         if (!emit_load_direct_byte_operand(ctx, &lhs) ||
+             !emit_cmp_direct_byte_operand(ctx, &rhs)) return false;
+       }
    }
 
    /* A register-backed counted loop is already a compact-code contract.  For
       immediate byte comparisons, branch directly to the false destination.
       Normalize >C and <=C through C+1 so they also need only one branch. */
-   if (rhs_immediate && ctx && ctx->register_x_active) {
+   if ((rhs_immediate && ctx && ctx->register_x_active) ||
+       (lhs_bounded_mask && (!strcmp(op, "==") || !strcmp(op, "!=") ||
+                            !strcmp(op, "<") || !strcmp(op, ">=")))) {
       if (!strcmp(op, "==")) emit(&es_code, "    bne %s\n", false_label);
       else if (!strcmp(op, "!=")) emit(&es_code, "    beq %s\n", false_label);
       else if (!strcmp(op, "<")) emit(&es_code, "    bcs %s\n", false_label);
@@ -2418,15 +2436,18 @@ static void flow_emit_statement_source_marker(const ASTNode *node);
 //! @brief Prove/emit a short-circuit comparison chain with one live RAM byte in A.
 static bool direct_u8_compare_chain(ASTNode *expr, Context *ctx,
                                       DirectByteOperand *shared, int *count,
-                                      const char *false_label) {
+                                      const char *false_label, bool disjunction,
+                                      const char *true_label, int total) {
    DirectByteOperand lhs, rhs;
    long long constant;
    const char *branch;
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!expr || expr->count != 2) return false;
-   if (!strcmp(expr->name, "&&")) {
-      return direct_u8_compare_chain(expr->children[0], ctx, shared, count, false_label) &&
-             direct_u8_compare_chain(expr->children[1], ctx, shared, count, false_label);
+   if (!strcmp(expr->name, disjunction ? "||" : "&&")) {
+      return direct_u8_compare_chain(expr->children[0], ctx, shared, count,
+                                    false_label, disjunction, true_label, total) &&
+             direct_u8_compare_chain(expr->children[1], ctx, shared, count,
+                                    false_label, disjunction, true_label, total);
    }
    branch = !strcmp(expr->name, "==") ? "bne" :
             !strcmp(expr->name, "!=") ? "beq" :
@@ -2451,7 +2472,12 @@ static bool direct_u8_compare_chain(ASTNode *expr, Context *ctx,
       else emit_lvalue_semantic_use(ctx, &lhs.lv, "read");
       if (immediate) emit(&es_code, "    cmp #$%02x\n", (unsigned)constant);
       else emit_cmp_direct_byte_operand(ctx, &rhs);
-      emit(&es_code, "    %s %s\n", branch, false_label);
+      if (disjunction && *count + 1 < total) {
+         const char *inverse = !strcmp(branch, "bne") ? "beq" :
+            !strcmp(branch, "beq") ? "bne" : !strcmp(branch, "bcs") ? "bcc" : "bcs";
+         emit(&es_code, "    %s %s\n", inverse, true_label);
+      }
+      else emit(&es_code, "    %s %s\n", branch, false_label);
    }
    ++*count;
    return true;
@@ -2464,7 +2490,7 @@ bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
    int count = 0;
    if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
        !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
-       !direct_u8_compare_chain(cond, ctx, &shared, &count, NULL) || count < 2)
+       !direct_u8_compare_chain(cond, ctx, &shared, &count, NULL, false, NULL, 0) || count < 2)
       return false;
    source = classify_direct_byte_operand(ctx, copy->children[2], false);
    dst = classify_direct_byte_operand(ctx, copy->children[1], false);
@@ -2475,7 +2501,7 @@ bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
        dst.lv.is_absolute_ref || dst.lv.is_ref ||
        (!dst.direct_memory && !dst.local_scratch)) return false;
    count = 0;
-   direct_u8_compare_chain(cond, ctx, &shared, &count, false_label);
+   direct_u8_compare_chain(cond, ctx, &shared, &count, false_label, false, NULL, 0);
    flow_emit_statement_source_marker(copy);
    emit_lvalue_semantic_use(ctx, &source.lv, "read");
    emit_lvalue_semantic_use(ctx, &dst.lv, "write");
@@ -2487,10 +2513,104 @@ static bool compile_direct_u8_compare_chain_branch_false(ASTNode *expr, Context 
                                                          const char *false_label) {
    DirectByteOperand shared = {0};
    int count = 0;
-   if (!direct_u8_compare_chain(expr, ctx, &shared, &count, NULL) || count < 2)
+   if (!direct_u8_compare_chain(expr, ctx, &shared, &count, NULL, false, NULL, 0) || count < 2)
       return false;
    count = 0;
-   return direct_u8_compare_chain(expr, ctx, &shared, &count, false_label);
+   return direct_u8_compare_chain(expr, ctx, &shared, &count, false_label, false, NULL, 0);
+}
+
+//! @brief Keep a plain byte in A across an OR chain, branching on earlier hits.
+static bool compile_direct_u8_or_chain_branch_false(ASTNode *expr, Context *ctx,
+                                                     const char *false_label) {
+   DirectByteOperand shared = {0};
+   int count = 0;
+   if (!direct_u8_compare_chain(expr, ctx, &shared, &count, NULL, true, NULL, 0) || count < 2)
+      return false;
+   int total = count;
+   const char *ready = next_label("u8_or_ready");
+   if (!ready) return false;
+   count = 0;
+   direct_u8_compare_chain(expr, ctx, &shared, &count, false_label, true, ready, total);
+   emit(&es_code, "%s:\n", ready);
+   free((void *)ready);
+   return true;
+}
+
+//! @brief Prove/emit bounded byte guards without materializing their truth value.
+//! A NULL label is a side-effect-free proof pass. Hardware reads remain ordered
+//! and short-circuited; only the ordinary-RAM chain lowerer may reuse a load.
+bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
+                                   const char *label, bool branch_true) {
+   DirectByteOperand lhs, rhs;
+   ASTNode *source;
+   unsigned char mask = 0xff;
+   long long constant;
+   bool masked = false, immediate;
+   const char *op;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr) return false;
+   if (expr->count == 1 && !strcmp(expr->name, "!"))
+      return compile_direct_u8_guard_test(ctx, expr->children[0], label, !branch_true);
+   if (expr->count == 2 && !strcmp(expr->name, "&&")) {
+      if (!compile_direct_u8_guard_test(ctx, expr->children[0], NULL, false) ||
+          !compile_direct_u8_guard_test(ctx, expr->children[1], NULL, false)) return false;
+      if (!label) return true;
+      if (!branch_true) {
+         if (compile_direct_u8_compare_chain_branch_false(expr, ctx, label)) return true;
+         return compile_direct_u8_guard_test(ctx, expr->children[0], label, false) &&
+                compile_direct_u8_guard_test(ctx, expr->children[1], label, false);
+      }
+      const char *skip = next_label("guard_and_next");
+      if (!skip) return false;
+      compile_direct_u8_guard_test(ctx, expr->children[0], skip, false);
+      compile_direct_u8_guard_test(ctx, expr->children[1], label, true);
+      emit(&es_code, "%s:\n", skip);
+      free((void *)skip);
+      return true;
+   }
+   op = expr->name;
+   bool comparison = expr->count == 2 &&
+      (!strcmp(op, "==") || !strcmp(op, "!=") || !strcmp(op, "<") ||
+       !strcmp(op, ">=") || !strcmp(op, ">") || !strcmp(op, "<="));
+   source = comparison ? (ASTNode *)unwrap_expr_node(expr->children[0]) : expr;
+   if (source && source->count == 2 && !strcmp(source->name, "&")) {
+      masked = true;
+      lhs = classify_direct_byte_operand(ctx, source->children[0], false);
+      if (!direct_byte_operand_is_plain_uint8(&lhs) ||
+          !eval_direct_byte_constant(source->children[1], lhs.lv.type, &mask)) return false;
+   }
+   else lhs = classify_direct_byte_operand(ctx, source, false);
+   if (!direct_byte_operand_is_plain_uint8(&lhs) || lhs.immediate ||
+       (!lhs.direct_memory && !lhs.local_scratch && !lhs.register_x)) return false;
+   if (!comparison) {
+      if (!label) return true;
+      return compile_direct_u8_test_branch_false(expr, ctx, label, branch_true);
+   }
+   immediate = expr_is_integer_constant_expr(expr->children[1], &constant) &&
+      constant >= 0 && constant <= 255 &&
+      !type_is_bcd_integer(expr_value_type(expr->children[1], ctx));
+   rhs = classify_direct_byte_operand(ctx, expr->children[1], false);
+   if (!immediate && (!direct_byte_operand_is_plain_uint8(&rhs) ||
+       (!rhs.immediate && !rhs.direct_memory && !rhs.local_scratch))) return false;
+   if (!label) return true;
+   emit_load_direct_byte_operand(ctx, &lhs);
+   if (masked) emit(&es_code, "    and #$%02x\n", (unsigned)mask);
+   if (immediate) emit(&es_code, "    cmp #$%02x\n", (unsigned)constant);
+   else emit_cmp_direct_byte_operand(ctx, &rhs);
+   const char *branch = !strcmp(op, "==") ? (branch_true ? "beq" : "bne") :
+      !strcmp(op, "!=") ? (branch_true ? "bne" : "beq") :
+      !strcmp(op, "<") ? (branch_true ? "bcc" : "bcs") :
+      !strcmp(op, ">=") ? (branch_true ? "bcs" : "bcc") : NULL;
+   if (branch) emit(&es_code, "    %s %s\n", branch, label);
+   else if ((!strcmp(op, ">") && !branch_true) || (!strcmp(op, "<=") && branch_true))
+      emit(&es_code, "    bcc %s\n    beq %s\n", label, label);
+   else {
+      const char *equal = next_label("guard_equal_next");
+      if (!equal) error_unreachable("unable to allocate byte-guard label");
+      emit(&es_code, "    beq %s\n    bcs %s\n%s:\n", equal, label, equal);
+      free((void *)equal);
+   }
+   return true;
 }
 
 //! @brief Lower `value < low || value > high` as one unsigned range test.
@@ -2819,6 +2939,9 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
       }
       return compile_condition_branch_false(expr->children[1], ctx, false_label);
    }
+
+   if (expr->count == 2 && !strcmp(expr->name, "||") &&
+       compile_direct_u8_or_chain_branch_false(expr, ctx, false_label)) return true;
 
    if (expr->count == 2 && !strcmp(expr->name, "||") &&
        compile_direct_u8_outside_range_branch_false(expr, ctx, false_label)) {
@@ -3448,7 +3571,7 @@ static bool compile_direct_u8_not_assignment(Context *ctx, ASTNode *target,
    return emit_store_a_to_direct_byte_operand(&dst);
 }
 
-//! @brief Copy one byte directly from an lvalue into a write-only/read-write absolute external binding.
+//! @brief Evaluate a byte directly into a write-only/read-write absolute binding.
 //!
 //! This avoids allocating a one-byte BSS object merely to bridge an indexed
 //! source and a memory-mapped VCS register.
@@ -3459,11 +3582,23 @@ static bool compile_direct_byte_lvalue_to_absolute_ref(Context *ctx,
 
    if (!dst || !dst->is_absolute_ref || dst->is_bitfield || dst->size != 1 ||
        dst->indirect || dst->needs_runtime_address ||
-       !dst->write_expr || !*dst->write_expr ||
-       !resolve_ref_argument_lvalue(ctx, rhs, &src) || src.is_bitfield ||
-       src.size != 1) {
+       !dst->write_expr || !*dst->write_expr) {
       return false;
    }
+
+   /* Use the same byte-expression lowering as ordinary RAM assignments. In
+      particular a ROM table lookup needs LDA table,X/Y, not a runtime pointer
+      and shift helper. Its index lowering already preserves unrelated live X. */
+   if (!type_is_signed_integer(dst->type) && !type_is_bcd_integer(dst->type) &&
+       declarator_pointer_depth(dst->declarator) == 0 &&
+       direct_u8_expr_supported(ctx, rhs)) {
+      require_lvalue_writable(dst);
+      if (!compile_direct_u8_expr_to_a(ctx, rhs)) return false;
+      emit_lvalue_semantic_use(ctx, dst, "write");
+      return emit_store_a_to_direct_byte_lvalue(ctx, dst);
+   }
+   if (!resolve_ref_argument_lvalue(ctx, rhs, &src) || src.is_bitfield || src.size != 1)
+      return false;
 
    if (src.is_absolute_ref && src.read_expr && *src.read_expr &&
        !src.indirect && !src.needs_runtime_address) {

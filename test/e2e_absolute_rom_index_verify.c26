@@ -1,0 +1,105 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 180
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1d00 $rw $priority:2 };
+
+uint8_t port@[none/0x1fff];
+uint8_t observed@[0x1fff/none];
+uint8_t input@[0x1ffe/0x1ffe];
+uint8_t external[16]@[0x1f00/0x1f00];
+uint8_t source;
+uint8_t expected;
+uint8_t next;
+uint8_t held[16];
+uint8_t indexed[16];
+const uint8_t notes[16] := {1,4,7,10,13,16,19,22,25,28,31,34,37,40,43,46};
+const uint8_t reverse[16] := {46,43,40,37,34,31,28,25,22,19,16,13,10,7,4,1};
+
+void fail(void) {
+   asm {
+      ldx #1
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void local_index(void) {
+   uint8_t index := source >> 4;
+   if (source & 8) {
+      port := reverse[index];
+   }
+   else {
+      port := notes[index];
+   }
+}
+
+void generic_index(void) {
+   // Absolute array reads deliberately retain generic pointer lowering.
+   uint8_t index := source >> 4;
+   port := external[index];
+}
+
+void live_x(void) {
+   for (uint8_t i := 0; i < 16; i++) {
+      port := notes[source >> 4];
+      held[i] := observed;
+      port := notes[i];
+      indexed[i] := observed;
+   }
+}
+
+void main(void) {
+   for (uint8_t fill := 0; fill < 16; fill++) {
+      external[fill] := fill * 3 + 1;
+   }
+   source := 0;
+   do {
+      local_index();
+      expected := (source >> 4) * 3 + 1;
+      if (source & 8) {
+         expected := 46 - (source >> 4) * 3;
+      }
+      if (observed != expected) {
+         fail();
+      }
+      expected := (source >> 4) * 3 + 1;
+      port := notes[source >> 4];
+      if (observed != expected) {
+         fail();
+      }
+      input := source;
+      port := notes[input >> 4];
+      if (observed != expected || input != source) {
+         fail();
+      }
+      generic_index();
+      if (observed != expected) {
+         fail();
+      }
+      // The unrelated index must survive use of Y for the shifted subscript.
+      live_x();
+      for (uint8_t at := 0; at < 16; at++) {
+         if (held[at] != expected || indexed[at] != at * 3 + 1) {
+            fail();
+         }
+      }
+      source++;
+   } while (source);
+   // A side-effecting index must still execute exactly once on the fallback.
+   next := 0;
+   for (uint8_t j := 0; j < 16; j++) {
+      port := notes[next++];
+      if (observed != j * 3 + 1 || next != j + 1) {
+         fail();
+      }
+   }
+   asm {
+      ldx #0
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}

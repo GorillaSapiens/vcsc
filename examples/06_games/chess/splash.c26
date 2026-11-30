@@ -3,11 +3,11 @@
 // X = ink, . = transparent; each strip is eight pixels wide, rows top to bottom.
 // Strip 0: splash columns 0..7, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_0[101] := {
-   0b........, // Splash row 0
-   0b........, // Splash row 1
-   0b........, // Splash row 2
-   0b........, // Splash row 3
-   0b........, // Splash row 4
+   0bX...X..X, // Splash row 0
+   0bX...X.X., // Splash row 1
+   0b.X.X..X., // Splash row 2
+   0b.X.X..X., // Splash row 3
+   0b..X....X, // Splash row 4
    0b........, // Splash row 5
    0b........, // Splash row 6
    0b........, // Splash row 7
@@ -107,11 +107,11 @@ bank1 page const uint8_t splash_bitmap_0[101] := {
 };
 // Strip 1: splash columns 8..15, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_1[101] := {
-   0b........, // Splash row 0
-   0b........, // Splash row 1
-   0b........, // Splash row 2
-   0b........, // Splash row 3
-   0b........, // Splash row 4
+   0bXX...XXX, // Splash row 0
+   0b..X.X..., // Splash row 1
+   0b.....XXX, // Splash row 2
+   0b..X....., // Splash row 3
+   0bXX..XXXX, // Splash row 4
    0b........, // Splash row 5
    0b........, // Splash row 6
    0b........, // Splash row 7
@@ -211,11 +211,11 @@ bank1 page const uint8_t splash_bitmap_1[101] := {
 };
 // Strip 2: splash columns 16..23, followed by LOADING caption.
 bank1 page const uint8_t splash_bitmap_2[101] := {
-   0b........, // Splash row 0
-   0b........, // Splash row 1
-   0b........, // Splash row 2
-   0b........, // Splash row 3
-   0b........, // Splash row 4
+   0bX..XXX.., // Splash row 0
+   0b..X...X., // Splash row 1
+   0b..X....., // Splash row 2
+   0bX.X...X., // Splash row 3
+   0b...XXX.., // Splash row 4
    0b........, // Splash row 5
    0b........, // Splash row 6
    0b.......X, // Splash row 7

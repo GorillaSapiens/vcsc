@@ -78,7 +78,7 @@ $out =~ /\brom\s+used=(\d+)\s+bytes/ or die "blank_noasm build did not report RO
 my $rom_used=$1;
 $rom_used <= 520 or die "blank_noasm uses $rom_used ROM bytes; timer-demo budget is 520\n";
 $out =~ /\bram\s+used=(\d+)\s+bytes/ or die "blank_noasm build did not report RAM usage\n$out";
-$1 == 11 or die "blank_noasm uses $1 RAM bytes; expected 11 with compact startup and one real call slot\n";
+$1 == 9 or die "blank_noasm uses $1 RAM bytes; expected 9 with direct hardware loads and one real call slot\n";
 die "blank_noasm build wrote unexpected output\nstdout:\n$out\nstderr:\n$err"
    if without_cartridge_usage($out) ne '' || $err ne '';
 
@@ -86,6 +86,11 @@ die "blank_noasm build wrote unexpected output\nstdout:\n$out\nstderr:\n$err"
 die "blank_noasm compile exited $exit signal $sig\nstdout:\n$out\nstderr:\n$err" if $exit || $sig;
 die "blank_noasm compile wrote output\nstdout:\n$out\nstderr:\n$err" if $out ne '' || $err ne '';
 my $asm_text=read_file($asm);
+$asm_text =~ /jsr choose_background\b/ or die "blank_noasm lost its real initialization call\n";
+$asm_text =~ /lda main\$color\s+sta\s+\$09\b/
+   or die "blank_noasm background assignment lost its direct byte load\n";
+$asm_text !~ /\.zpimport _vcsc_ptr0\b/
+   or die "blank_noasm unnecessarily imported a pointer temporary\n";
 my @counts=($asm_text =~ /\bldx #\$([0-9a-fA-F]{2})\s+\@for_start_\d+:\s+sta\s+\$02\s+\@for_step_\d+:\s+dex\s+bne \@for_start_\d+/sg);
 @counts == 1 && join(',',map { lc($_) } @counts) eq 'c0'
    or die "blank_noasm visible countdown did not lower to the expected X loop\n";

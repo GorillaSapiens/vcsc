@@ -1,0 +1,72 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda state
+// expectasmordered: and #$01
+// expectasmordered: cmp view
+// expectasmordered: bne @if_false_
+// expectasmordered: lda ep
+// expectasmordered: cmp #$40
+// expectasmordered: bcc @u8_or_ready_
+// expectasmordered: cmp #$ff
+// expectasmordered: bne @if_false_
+// expectasmordered: lda notice
+// expectasmordered: bne @guard_return_
+// expectasmordered: lda reset
+// expectasmordered: and #$02
+// expectasmordered: bne @guard_return_
+// expectasmordered: lda state
+// expectasmordered: and #$82
+// expectasmordered: beq @guards_ready_
+// expectasmordered: rts
+// expectasmordered: jmp leaf
+// forbidcountasm: lda ep|1
+// forbidasm: jsr leaf
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t view;
+uint8_t ep;
+uint8_t notice;
+uint8_t reset;
+uint8_t output;
+
+void masked(void) {
+   if ((state & 1) == view) {
+      output := 1;
+   }
+}
+
+void either(void) {
+   if (ep < 64 || ep == 255) {
+      output := 2;
+   }
+}
+
+void guarded(void) {
+   if (notice) {
+      return;
+   }
+   if (reset & 2) {
+      return;
+   }
+   if (state & 130) {
+      return;
+   }
+   output := 3;
+}
+
+void leaf(void) {
+   output++;
+}
+
+void tail(void) {
+   leaf();
+   return;
+}
+
+void main(void) {
+   masked();
+   either();
+   guarded();
+   tail();
+}

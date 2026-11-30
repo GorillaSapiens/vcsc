@@ -1,0 +1,34 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda state
+// expectasmordered: and #$24
+// expectasmordered: cmp #$20
+// expectasmordered: beq @guard_return_
+// expectasmordered: lda ep
+// expectasmordered: cmp #$40
+// expectasmordered: bcc @guards_ready_
+// expectasmordered: cmp #$ff
+// expectasmordered: beq @guards_ready_
+// expectasmordered: rts
+// Two RTS instructions, plus the substring in the imports/exports headings.
+// forbidcountasm: rts|4
+// forbidcountasm: lda ep|1
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t ep;
+uint8_t output;
+
+void guarded(void) {
+   if ((state & 36) == 32) {
+      return;
+   }
+   if (ep >= 64 && ep != 255) {
+      return;
+   }
+   output++;
+}
+
+void main(void) {
+   guarded();
+}

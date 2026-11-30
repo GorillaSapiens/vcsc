@@ -909,6 +909,18 @@ static bool emit_load_simple_u8_index_to_a(Context *ctx, ASTNode *idx) {
       return false;
    }
 
+   /* Register-allocated locals have no RAM symbol. Generic pointer/index
+      lowering must read the live register too, not fabricate name$local. */
+   {
+      const char *name = expr_bare_identifier_name(idx);
+      ContextEntry *local = name ? ctx_lookup(ctx, name) : NULL;
+      if (local && local->is_register_x) {
+         emit_lvalue_semantic_use(ctx, &lv, "read");
+         emit(&es_code, "    txa\n");
+         return true;
+      }
+   }
+
    if (lv.is_absolute_ref) {
       if (!lv.read_expr || !*lv.read_expr) {
          return false;
@@ -2202,4 +2214,3 @@ bool resolve_lvalue(Context *ctx, ASTNode *node, LValueRef *out) {
    }
    return true;
 }
-

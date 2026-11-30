@@ -1,0 +1,19 @@
+// vcsc-cc1 -I .
+// expectasmordered: tax
+// expectasmordered: txa
+// expectasmordered: sta arg0
+// forbidasm: sample$index
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t port@[none/0x0280];
+uint8_t bytes[4]@[0x0300/none];
+
+void sample(void) {
+   uint8_t index := source & 3;
+   port := bytes[index];
+}
+
+void main(void) {
+   sample();
+}

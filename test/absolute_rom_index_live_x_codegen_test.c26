@@ -1,0 +1,29 @@
+// vcsc-cc1 -I .
+// expectasmordered: ldx #$00
+// expectasmordered: lda source
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: tay
+// expectasmordered: lda notes,y
+// expectasmordered: sta  $0280
+// expectasmordered: lda notes,x
+// expectasmordered: sta  $0280
+// expectasmordered: inx
+// forbidasm: ptr0
+// forbidasm: arg0
+// forbidasm: _shr8
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t port@[none/0x0280];
+const uint8_t notes[16] := {29,23,19,14,19,14,11,7,14,15,19,23,14,15,23,29};
+
+void main(void) {
+   for (uint8_t i := 0; i < 16; i++) {
+      port := notes[source >> 4];
+      port := notes[i];
+   }
+}

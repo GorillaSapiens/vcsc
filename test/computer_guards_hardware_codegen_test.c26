@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0280
+// expectasmordered: and #$01
+// expectasmordered: cmp view
+// expectasmordered: bne @if_false_
+// expectasmordered: lda  $0281
+// expectasmordered: lda  $0281
+// forbidcountasm: lda  $0280|1
+// forbidcountasm: lda  $0281|2
+include "machine_6502.c26"
+
+uint8_t input@[0x0280/none];
+uint8_t changing@[0x0281/none];
+uint8_t view;
+uint8_t output;
+
+void main(void) {
+   if ((input & 1) == view) {
+      output := 1;
+   }
+   if (changing < 64 || changing == 255) {
+      output := 2;
+   }
+}

@@ -4475,6 +4475,47 @@ static void compile_asm_stmt(ASTNode *node, Context *ctx) {
 }
 
 
+//! @brief Share one nearby RTS across consecutive simple void-return guards.
+//! The last guard falls through to RTS; its false edge skips it. This needs no
+//! extra unconditional jump, and bounded groups keep every shared exit nearby.
+static int compile_shared_guard_returns(ASTNode *list, int start, Context *ctx) {
+   int count = 0;
+   if (!ctx || !ctx->return_label || strcmp(ctx->return_label, "@fini") ||
+       !ctx->name || !strcmp(ctx->name, "main") || set_get(ctx->vars, "$$")) return 0;
+   while (start + count < list->count && count < 8) {
+      ASTNode *guard = list->children[start + count];
+      ASTNode *ret;
+      bool truth;
+      if (!guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+          (guard->count > 2 && !is_empty(guard->children[2])) ||
+          optimizer_bound_condition_truth(guard->children[0], ctx, &truth) ||
+          !(ret = single_branch_statement(guard->children[1])) ||
+          strcmp(ret->name, "return_stmt") ||
+          (ret->count && !is_empty(ret->children[0])) ||
+          !compile_direct_u8_guard_test(ctx, guard->children[0], NULL, true)) break;
+      count++;
+   }
+   if (count < 2) return 0;
+   const char *exit = next_label("guard_return");
+   const char *ready = next_label("guards_ready");
+   if (!exit || !ready) {
+      free((void *)exit);
+      free((void *)ready);
+      return 0;
+   }
+   for (int i = 0; i < count; ++i) {
+      ASTNode *guard = list->children[start + i];
+      emit_statement_source_marker(guard);
+      if (!compile_direct_u8_guard_test(ctx, guard->children[0],
+              i == count - 1 ? ready : exit, i != count - 1))
+         error_unreachable("prevalidated byte guard changed shape");
+   }
+   emit(&es_code, "%s:\n    rts\n%s:\n", exit, ready);
+   free((void *)exit);
+   free((void *)ready);
+   return count;
+}
+
 //! @brief Lower a suffix of one statement list.
 static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_index);
 
@@ -5022,6 +5063,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
    for (int i = start_index; i < node->count; i++) {
       ASTNode *stmt = node->children[i];
+      int shared_guards = compile_shared_guard_returns(node, i, ctx);
+      if (shared_guards) {
+         i += shared_guards - 1;
+         continue;
+      }
       const char *page_selector_target = NULL;
       bool page_selector_sequence = false;
       int reused_pointer_skip = 0;
@@ -5107,7 +5153,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          LValueRef stored_u8 = {0};
          bool consumed_shift_next = false;
          ASTNode *next_stmt = (i + 1 < node->count) ? node->children[i + 1] : NULL;
-         if (next_stmt && compile_direct_u8_update_if_adjust(stmt, next_stmt, ctx)) {
+         if (next_stmt && !strcmp(next_stmt->name, "return_stmt") &&
+             (!next_stmt->count || is_empty(next_stmt->children[0])) &&
+             compile_void_tail_call(stmt, ctx)) {
+            i++;
+         }
+         else if (next_stmt && compile_direct_u8_update_if_adjust(stmt, next_stmt, ctx)) {
             i++;
          }
          else if (next_stmt &&

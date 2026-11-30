@@ -1,0 +1,52 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda source
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: tax
+// expectasmordered: lda notes,x
+// expectasmordered: sta  $0280
+// expectasmordered: lda source
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: tax
+// expectasmordered: lda notes,x
+// expectasmordered: sta  $0280
+// expectasmordered: lda  $0281
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: tax
+// expectasmordered: lda notes,x
+// expectasmordered: sta  $0280
+// forbidcountasm: lda  $0281|1
+// forbidasm: ptr0
+// forbidasm: arg0
+// forbidasm: _shr8
+// forbidasm: __vcsc_scratch_
+// forbidasm: sample$index
+// forbidasm: lda  $0280
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t port@[none/0x0280];
+uint8_t input@[0x0281/none];
+const uint8_t notes[16] := {29,23,19,14,19,14,11,7,14,15,19,23,14,15,23,29};
+
+void sample(void) {
+   uint8_t index := source >> 4;
+   port := notes[index];
+}
+
+void main(void) {
+   port := notes[source >> 4];
+   sample();
+}
+
+void hardware_index(void) {
+   port := notes[input >> 4];
+}

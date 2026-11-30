@@ -653,6 +653,49 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
    return true;
 }
 
+//! @brief Lower a zero-argument void tail call only when no bank bridge is needed.
+//! Symbolic JMP relocation and ordinary call/lifetime metadata retain final
+//! linker visibility, recursion, and activation checks.
+bool compile_void_tail_call(ASTNode *expr, Context *ctx) {
+   const ASTNode *fn, *params;
+   ASTNode *args;
+   const char *name, *caller_region, *callee_region;
+   char symbol[256];
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "()") || expr->count < 1 || !ctx ||
+       !ctx->return_label || strcmp(ctx->return_label, "@fini") ||
+       !ctx->name || !strcmp(ctx->name, "main") || set_get(ctx->vars, "$$") ||
+       !current_call_graph_function) return false;
+   args = expr->count > 1 ? expr->children[1] : NULL;
+   if (args && !is_empty(args) && args->count) return false;
+   name = expr_bare_identifier_name(expr->children[0]);
+   if (!name || !strcmp(name, "main") || builtin_call_result_type_name(expr)) return false;
+   fn = resolve_function_call_target(name, expr, args, ctx);
+   if (!fn || function_is_inline(fn) || optimizer_inline_function_selected(fn) ||
+       strcmp(type_name_from_node(function_return_type(fn)), "void") ||
+       declarator_pointer_depth(function_return_declarator_from_callable(
+          function_declarator_node(fn))) != 0) return false;
+   params = declarator_parameter_list(function_declarator_node(fn));
+   if (params && !is_empty(params))
+      for (int i = 0; i < params->count; ++i)
+         if (!parameter_is_void(params->children[i])) return false;
+   caller_region = function_single_code_region_name(current_call_graph_function);
+   callee_region = function_single_code_region_name(fn);
+   if (caller_region || callee_region) {
+      if (!caller_region || !callee_region || strcmp(caller_region, callee_region)) return false;
+   }
+   else if (compile_cartridge_supports_bankcall()) return false;
+   if (!function_symbol_name(fn, name, symbol, sizeof(symbol))) return false;
+   emit_semantic_use_metadata("call", symbol, ctx->activation_owner, expr);
+   record_call_graph_edge(current_call_graph_function, fn);
+   if (current_activation_graph_function &&
+       current_activation_graph_function != current_call_graph_function)
+      record_activation_lifetime_edge(current_activation_graph_function, fn);
+   remember_symbol_import(symbol);
+   emit(&es_code, "    jmp %s\n", symbol);
+   return true;
+}
+
 //! @brief Lower call expression to slot from AST/semantic state into generated assembly or linker-visible metadata.
 bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
    if (!expr || strcmp(expr->name, "()") || expr->count < 1) {
@@ -765,4 +808,3 @@ bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
    return compile_direct_symbol_call(ctx, dst, callee, args, fn, declarator,
                                      ret_type, ret_size);
 }
-

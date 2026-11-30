@@ -1,0 +1,256 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 180
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t other;
+uint8_t result;
+uint8_t expected;
+uint8_t masked;
+uint8_t guard;
+uint8_t calls;
+uint8_t witness;
+uint16_t wide;
+int8_t negative;
+
+void fail(void) {
+   asm {
+      ldx witness
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void comparisons(void) {
+   result := 0;
+   if ((source & 15) == other) {
+      result |= 1;
+   }
+   if ((source & 15) != other) {
+      result |= 2;
+   }
+   if ((source & 15) < other) {
+      result |= 4;
+   }
+   if ((source & 15) >= other) {
+      result |= 8;
+   }
+   if ((source & 15) > other) {
+      result |= 16;
+   }
+   if ((source & 15) <= other) {
+      result |= 32;
+   }
+}
+
+void guarded(void) {
+   if (source & 1) {
+      return;
+   }
+   if (!(other & 2)) {
+      return;
+   }
+   if (guard) {
+      return;
+   }
+   result++;
+}
+
+uint8_t changing(void) {
+   calls++;
+   return calls;
+}
+
+void mobility_guards(void) {
+   if ((source & 36) == 32) {
+      return;
+   }
+   if (other >= 64 && other != 255) {
+      return;
+   }
+   result++;
+}
+
+void relational_guards(void) {
+   if (source > other) {
+      return;
+   }
+   if (!(source <= other)) {
+      return;
+   }
+   if (source < other && !(source >= other)) {
+      return;
+   }
+   if (source != other) {
+      return;
+   }
+   result++;
+}
+
+void side_effect_guards(void) {
+   if (source == 0) {
+      return;
+   }
+   if (changing() == 1 && changing() == 2) {
+      return;
+   }
+   result++;
+}
+
+void leaf(void) {
+   calls++;
+}
+
+void tail(void) {
+   leaf();
+   return;
+}
+
+void main(void) {
+   source := 0;
+   do {
+      other := 0;
+      do {
+         comparisons();
+         witness := 1;
+         masked := source & 15;
+         expected := 0;
+         if (masked == other) {
+            expected |= 1;
+         }
+         if (masked != other) {
+            expected |= 2;
+         }
+         if (masked < other) {
+            expected |= 4;
+         }
+         if (masked >= other) {
+            expected |= 8;
+         }
+         if (masked > other) {
+            expected |= 16;
+         }
+         if (masked <= other) {
+            expected |= 32;
+         }
+         if (result != expected) {
+            fail();
+         }
+         result := 0;
+         witness := 2;
+         if (source < 64 || source == 255 || source == other) {
+            result := 1;
+         }
+         expected := 0;
+         if (source < 64) {
+            expected := 1;
+         }
+         if (source == 255) {
+            expected := 1;
+         }
+         if (source == other) {
+            expected := 1;
+         }
+         if (result != expected) {
+            fail();
+         }
+         guard := 0;
+         witness := 3;
+         result := 0;
+         guarded();
+         expected := 0;
+         if (!(source & 1) && (other & 2)) {
+            expected := 1;
+         }
+         if (result != expected) {
+            fail();
+         }
+         guard := 1;
+         witness := 4;
+         result := 0;
+         guarded();
+         if (result) {
+            fail();
+         }
+         witness := 9;
+         result := 0;
+         mobility_guards();
+         expected := 0;
+         if ((source & 36) != 32) {
+            if (other < 64 || other == 255) {
+               expected := 1;
+            }
+         }
+         if (result != expected) {
+            fail();
+         }
+         witness := 10;
+         result := 0;
+         relational_guards();
+         expected := 0;
+         if (source == other) {
+            expected := 1;
+         }
+         if (result != expected) {
+            fail();
+         }
+         other++;
+      } while (other);
+      source++;
+   } while (source);
+   // Wide and signed RHS values must not be truncated into a byte comparison.
+   wide := 256;
+   witness := 5;
+   negative := -1;
+   if ((source & 1) == wide || (source & 1) == (uint16_t)negative) {
+      fail();
+   }
+   // A wide sum must not enter the bounded-mask optimization.
+   source := 255;
+   witness := 6;
+   other := 0;
+   if (((uint16_t)source + 1) == other) {
+      fail();
+   }
+   calls := 0;
+   witness := 7;
+   if (changing() == 0 || changing() == 2) {
+      if (calls != 2) {
+         fail();
+      }
+   }
+   else {
+      fail();
+   }
+   witness := 11;
+   calls := 0;
+   source := 0;
+   result := 0;
+   side_effect_guards();
+   if (calls || result) {
+      fail();
+   }
+   source := 1;
+   side_effect_guards();
+   if (calls != 2 || result) {
+      fail();
+   }
+   calls := 1;
+   side_effect_guards();
+   if (calls != 2 || result != 1) {
+      fail();
+   }
+   tail();
+   witness := 8;
+   if (calls != 3) {
+      fail();
+   }
+   asm {
+      ldx #0
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}

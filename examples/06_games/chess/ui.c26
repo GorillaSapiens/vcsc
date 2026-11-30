@@ -254,24 +254,16 @@ bank3 void ui_sample_joy(void) {
    }
 }
 bank3 void ui_tick(void) {
-   asm {
-      lda.z ui_notice
-      bne.same @tick_return
-      lda.z ui_game
-      bmi.same @tick_ready
-      lda.z ui_reset
-      and #2
-      bne.same @tick_ready
-      lda.z ui_game
-      and #30
-      bne.same @tick_return
-      lda.z ui_game
-      and #1
-      cmp.z flipped
-      beq.same @tick_ready
-      @tick_return:
-      rts
-      @tick_ready:
+   if (ui_notice) {
+      return;
+   }
+   if (!(ui_game & 128) && !(ui_reset & 2)) {
+      if (ui_game & 30) {
+         return;
+      }
+      if ((ui_game & 1) != flipped) {
+         return;
+      }
    }
    // Sample edges even during a flash patch; a short Fire press or joystick
    // tap must not disappear just because two glyph banks are being updated.
@@ -286,11 +278,8 @@ bank3 void ui_tick(void) {
    }
    ui_sample_joy();
    // Repeat time is elapsed video frames, not available redraw/input slots.
-   asm {
-      lda.z ui_repeat
-      beq @repeat_clock_ready
-      dec.z ui_repeat
-      @repeat_clock_ready:
+   if (ui_repeat) {
+      ui_repeat--;
    }
    if (ui_dirty != 255) {
       if (ui_valid >= 64 && startup_phase < 14) {
@@ -359,28 +348,21 @@ bank3 void ui_tick(void) {
    if (ui_pending) {
       value := ui_pending;
       ui_pending := 0;
-      asm {
-         lda #20
-         jmp @direction_ready
-      }
+      ui_repeat := 20;
    }
    else {
       if (ui_promotion && ui_valid == 0xc6 && !(value & 16)) {
          ui_repeat := 0;
          return;
       }
-   }
-   if ((value & 240) == 240) {
-      ui_repeat := 0;
-      return;
-   }
-   if (ui_repeat) {
-      return;
-   }
-   asm {
-      lda #8
-      @direction_ready:
-      sta.z ui_repeat
+      if ((value & 240) == 240) {
+         ui_repeat := 0;
+         return;
+      }
+      if (ui_repeat) {
+         return;
+      }
+      ui_repeat := 8;
    }
    ui_square := ui_cursor;
    if (!(value & 16) && ui_promotion && ui_valid == 0xc6) {
@@ -425,12 +407,8 @@ bank3 void ui_tick(void) {
       if (ui_selected == 255) {
          ui_flash := 32;
       }
-      asm {
-         lda.z ui_last_to
-         cmp #255
-         beq.same @movement_done
-         jmp ui_leave_origin
-         @movement_done:
+      if (ui_last_to != 255) {
+         ui_leave_origin();
       }
    }
    else {
@@ -453,27 +431,14 @@ bank3 void ui_leave_origin(void) {
 
 bank3 void ui_apply_move(void) {
    // Erase the previous destination accent before replacing it; retain Fire.
-   asm {
-      lda.z ui_last_to
-      cmp #255
-      beq.same @commit_ready
-      cmp.z ui_selected
-      beq.same @commit_ready
-      cmp.z ui_cursor
-      beq.same @commit_ready
-      sta.z ui_dirty
-      lda #255
-      sta.z ui_last_to
-      rts
-      @commit_ready:
+   if (ui_last_to != 255 && ui_last_to != ui_selected && ui_last_to != ui_cursor) {
+      ui_dirty := ui_last_to;
+      ui_last_to := 255;
+      return;
    }
    ui_rules_commit();
-   asm {
-      lda.z ui_game
-      and #4
-      beq @human_commit
-      jsr ai_reversal_remember
-      @human_commit:
+   if (ui_game & 4) {
+      ai_reversal_remember();
    }
    ui_square := ui_selected;
    ui_read();
@@ -494,15 +459,7 @@ bank3 void ui_apply_move(void) {
    ui_cursor := ui_selected;
    ui_dirty := ui_cursor;
    ui_selected := 255;
-   asm {
-      lda.z ui_check
-      cmp #64
-      bcc.same @was_checked
-      lda #64
-      @was_checked:
-      ora #128
-      sta.z ui_check
-   }
+   ui_check := (ui_check < 64 ? ui_check : 64) | 128;
    if (!(ui_game & 4)) {
       ui_flash := 32;
    }
@@ -511,32 +468,16 @@ bank3 void ui_apply_move(void) {
    ui_hover := 255;
    ui_pending := 0;
    ui_promotion := 0;
-   asm {
-      lda.z ui_game
-      bmi.same @manual_move
-      lda.z ui_reset
-      and #2
-      bne.same @manual_move
-      lda.z ui_game
-      and #4
-      bne @pause_ready
-      ; Half a second at NTSC rate, counted only after the move redraws drain.
-      lda #30
-      sta.z ui_pause
-      @pause_ready:
-      lda.z ui_reset
-      and #223
-      sta.z ui_reset
-      lda.z ui_game
-      eor #1
-      and #223
-      sta.z ui_game
-      and #8
-      beq.same @manual_move
-      lda.z ui_game
-      eor #24
-      sta.z ui_game
-      @manual_move:
+   if (!(ui_game & 128) && !(ui_reset & 2)) {
+      if (!(ui_game & 4)) {
+         // Half a second at NTSC rate, counted only after the move redraws drain.
+         ui_pause := 30;
+      }
+      ui_reset &= 223;
+      ui_game := (ui_game ^ 1) & 223;
+      if (ui_game & 8) {
+         ui_game ^= 24;
+      }
    }
 }
 // CC0-1.0. Flip only live glyphs and piece colors, never kernel templates,

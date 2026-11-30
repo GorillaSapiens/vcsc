@@ -1,0 +1,31 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0280
+// expectasmordered: cmp #$20
+// expectasmordered: beq @guard_return_
+// expectasmordered: lda  $0281
+// expectasmordered: cmp #$40
+// expectasmordered: bcc @guards_ready_
+// expectasmordered: lda  $0281
+// expectasmordered: cmp #$ff
+// expectasmordered: beq @guards_ready_
+// expectasmordered: rts
+// forbidcountasm: lda  $0281|2
+include "machine_6502.c26"
+
+uint8_t input@[0x0280/none];
+uint8_t changing@[0x0281/none];
+uint8_t output;
+
+void guarded(void) {
+   if (input == 32) {
+      return;
+   }
+   if (changing >= 64 && changing != 255) {
+      return;
+   }
+   output++;
+}
+
+void main(void) {
+   guarded();
+}

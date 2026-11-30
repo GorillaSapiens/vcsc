@@ -146,32 +146,20 @@ bank5 void ui_pause_tick(void) {
 // Human turn-entry probing owns a cartridge-RAM rules context, not the live
 // selection/cursor. Cache all sources before input; tail dispatch bounds stack.
 bank0 void ui_mobility(void) {
-   asm {
-      lda.z ui_game
-      and #36
-      cmp #32
-      beq.same @mobility_return
-      lda.z ui_ep
-      cmp #64
-      bcc.same @mobility_ready
-      cmp #255
-      beq.same @mobility_ready
-      @mobility_return:
-      rts
-      @mobility_ready:
-      bit.z ui_check
-      bpl.same @mobility_probe
-      jmp ui_status_scan
-      @mobility_probe:
-      ; Switch/difficulty interrupts share the search's parked-cursor handoff.
-      lda.z ui_game
-      and #4
-      bne @cache_parked
-      lda.z ui_cursor
-      sta.z ui_repeat
-      lda #0
-      sta.z ui_flash
-      @cache_parked:
+   if ((ui_game & 36) == 32) {
+      return;
+   }
+   if (ui_ep >= 64 && ui_ep != 255) {
+      return;
+   }
+   if (ui_check & 128) {
+      ui_status_scan();
+      return;
+   }
+   // Switch/difficulty interrupts share the search's parked-cursor handoff.
+   if (!(ui_game & 4)) {
+      ui_repeat := ui_cursor;
+      ui_flash := 0;
    }
    ui_game |= 4;
    ui_mobility_swap();

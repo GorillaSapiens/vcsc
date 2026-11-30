@@ -1,0 +1,58 @@
+// vcsc-cc1 -I ../libraries/vcs
+// expectasmordered: jsr switched
+// expectasmordered: .banktarget switched
+// expectasmordered: rts
+// expectasmordered: jmp local
+// expectasmordered: jsr resident
+// expectasmordered: .banktarget resident
+// expectasmordered: rts
+// expectasmordered: jsr argument
+// forbidasm: jmp switched
+// forbidasm: jmp resident
+// forbidasm: jmp argument
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+
+uint8_t output;
+
+bank1 void switched(void) {
+   output++;
+}
+
+bank0 void local(void) {
+   output++;
+}
+
+bank3 void resident(void) {
+   output++;
+}
+
+bank0 void argument(uint8_t value) {
+   output := value;
+}
+
+bank0 void cross_tail(void) {
+   switched();
+   return;
+}
+
+bank0 void local_tail(void) {
+   local();
+   return;
+}
+
+bank0 void resident_tail(void) {
+   resident();
+   return;
+}
+
+bank0 void argument_tail(void) {
+   argument(7);
+   return;
+}
+
+bank3 void main(void) {
+   cross_tail();
+   local_tail();
+   resident_tail();
+   argument_tail();
+}
