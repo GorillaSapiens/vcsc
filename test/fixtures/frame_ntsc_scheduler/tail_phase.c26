@@ -1,0 +1,24 @@
+include "4K/mapper.c26"
+include "frame_ntsc.c26"
+include "frame_pal.c26"
+include "frame_secam.c26"
+
+uint8_t tail_count;
+
+void ntsc_tail_probe(void) {
+   vcs_ntsc_wait_visible_tail_scanlines(tail_count);
+}
+
+void pal_tail_probe(void) {
+   vcs_pal_wait_visible_tail_scanlines(tail_count);
+}
+
+void secam_tail_probe(void) {
+   vcs_secam_wait_visible_tail_scanlines(tail_count);
+}
+
+void main(void) {
+   ntsc_tail_probe();
+   pal_tail_probe();
+   secam_tail_probe();
+}

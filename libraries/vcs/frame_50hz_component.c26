@@ -20,16 +20,29 @@ inline void TEMPLATE_wait_scanlines(uint8_t scanlines) {
 }
 
 inline void TEMPLATE_wait_visible_tail_scanlines(uint8_t scanlines) {
-   while (scanlines) {
-      WSYNC := 0;
-      scanlines--;
-   }
-
+   // Match NTSC's layout-independent 35-cycle return after the final WSYNC.
+   $Y := scanlines;
    asm {
-      ldy #3
-      @return_delay:
+      beq @tail_empty
+      lda #0
+      @tail_wait:
+      sta WSYNC
       dey
-      bne.same @return_delay
+      bne @tail_wait
+      nop
+      nop
+      nop
+      nop
+      nop
+      @tail_empty:
+      lda #0
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
       nop
       bit.z $00
    }
