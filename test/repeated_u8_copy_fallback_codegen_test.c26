@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $1fff
+// expectasmordered: sta first
+// expectasmordered: lda  $1fff
+// expectasmordered: sta second
+// expectasmordered: lda  source
+// expectasmordered: sta  source
+// expectasmordered: sta  first
+// expectasmordered: lda  source
+// expectasmordered: sta  source
+// expectasmordered: sta  second
+
+include "machine_6502.c26"
+
+uint8_t hardware@[0x1fff/0x1fff];
+uint8_t source;
+uint8_t first;
+uint8_t second;
+
+void main(void) {
+   first := hardware;
+   second := hardware;
+   first := source++;
+   second := source++;
+}

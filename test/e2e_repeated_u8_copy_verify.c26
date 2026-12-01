@@ -1,0 +1,75 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1dfe $rw $priority:2 };
+
+uint8_t source;
+uint8_t first;
+uint8_t second;
+uint8_t alias_source@[0x1fff/0x1fff];
+uint8_t alias_first@[0x1fff/0x1fff];
+uint8_t alias_other@[0x1ffe/0x1ffe];
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void copy(void) {
+   first := source;
+   second := source;
+}
+
+void main(void) {
+   for (uint16_t input := 0; input < 256; input++) {
+      source := input;
+      copy();
+      if (first != input || second != input || source != input) {
+         fail(1);
+      }
+      // Self-copy must retain the value used by the following destination.
+      source := source;
+      first := source;
+      if (first != input) {
+         fail(2);
+      }
+      // These expressions must not be treated as side-effect-free copies.
+      source := input;
+      first := source++;
+      second := source++;
+      if (first != input || second != ((input + 1) & 255)) {
+         fail(3);
+      }
+   }
+   // Absolute aliases may denote the same byte and must retain normal lowering.
+   alias_source := 37;
+   alias_first := alias_source;
+   alias_other := alias_source;
+   if (alias_other != 37) {
+      fail(4);
+   }
+   // Intervening writes and control flow end any reuse opportunity.
+   source := 12;
+   first := source;
+   source := 99;
+   second := source;
+   if (first != 12 || second != 99) {
+      fail(5);
+   }
+   for (uint8_t index := 0; index < 4; index++) {
+      first := index;
+      second := index;
+      if (first != index || second != index) {
+         fail(6);
+      }
+   }
+   asm ldx #0;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}

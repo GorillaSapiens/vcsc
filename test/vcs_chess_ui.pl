@@ -30,12 +30,15 @@ for my$view(0,1){for my$level(0..6){
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'production ROM size';
 my$map=rom("$tmp/normal/chess.map");
+$map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_ready\s+load=\$[0-9A-Fa-f]+\s+size=\$0011\b/
+   or die'C26 terminal ready must match the same-toolchain 17-byte assembly baseline';
 $map=~/CODE\.bank5\.__vcsc_function\$ui_terminal_finish\s+load=\$[0-9A-Fa-f]+\s+size=\$0017\b/
    or die'C26 terminal finish must match the same-toolchain 23-byte assembly baseline';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_computer\s+load=\$[0-9A-Fa-f]+\s+size=\$00[Ff]8\b/
    or die'computer controller must retain its original 248-byte assembly footprint';
-$map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[Ff]\b/
-   or die'C26 UI tick must retain its verified 543-byte size (594-byte assembly baseline)';
+# Repeated cursor copies now share one load (543 -> 541 bytes).
+$map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[Dd]\b/
+   or die'C26 UI tick must retain its verified 541-byte size (594-byte assembly baseline)';
 $map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$01[Ff][Cc]\b/
    or die'C26 move handoff must match the same-toolchain 508-byte assembly baseline';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$014[Bb]\b/

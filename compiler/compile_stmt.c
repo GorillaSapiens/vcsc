@@ -790,6 +790,50 @@ static bool stmt_direct_u8_scalar_symbol(Context *ctx, ASTNode *expr,
    return true;
 }
 
+//! @brief Copy one ordinary byte to two adjacent scalar destinations with one load.
+//! Restrict this to bare, non-reference scalars: neither store can change the
+//! source except by storing its own unchanged value. Do not cross statements
+//! with calls, hardware accesses, pointer aliases, or valued increment effects.
+static bool compile_repeated_u8_copy(ASTNode *first, ASTNode *second, Context *ctx) {
+   ASTNode *copies[2] = { first, second };
+   LValueRef src[2], dst[2];
+   char src_symbol[2][256], dst_symbol[2][256], buffer[256];
+   const char *formatted;
+
+   if (!ctx || ctx->register_x_active) return false;
+   for (int i = 0; i < 2; i++) {
+      ASTNode *copy = copies[i];
+      if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+          !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+          !expr_bare_identifier_name((ASTNode *)unwrap_expr_node(copy->children[1])) ||
+          !expr_bare_identifier_name((ASTNode *)unwrap_expr_node(copy->children[2])) ||
+          !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst[i],
+                                        dst_symbol[i], sizeof(dst_symbol[i])) ||
+          dst[i].object_is_const ||
+          !stmt_direct_u8_scalar_symbol(ctx, copy->children[2], &src[i],
+                                        src_symbol[i], sizeof(src_symbol[i]))) return false;
+   }
+   if (strcmp(src_symbol[0], src_symbol[1]) || src[0].offset != src[1].offset)
+      return false;
+
+   for (int i = 0; i < 2; i++) {
+      require_lvalue_readable(&src[i]);
+      require_lvalue_writable(&dst[i]);
+   }
+   for (int i = 0; i < 2; i++) {
+      emit_statement_source_marker(copies[i]);
+      emit_lvalue_semantic_use(ctx, &src[i], "read");
+      if (i == 0) {
+         formatted = assembler_address_expr(src_symbol[i], buffer, sizeof(buffer));
+         emit_load_a_from_expr_address(formatted, src[i].offset);
+      }
+      emit_lvalue_semantic_use(ctx, &dst[i], "write");
+      formatted = assembler_address_expr(dst_symbol[i], buffer, sizeof(buffer));
+      emit_store_a_to_expr_address(formatted, dst[i].offset);
+   }
+   return true;
+}
+
 //! @brief Emit one direct-byte compound operator using the current A value as lhs.
 static bool stmt_emit_u8_compound_to_live_a(Context *ctx, const LValueRef *dst,
                                              const char *op, ASTNode *rhs) {
@@ -5074,6 +5118,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      if (i + 1 < node->count &&
+          compile_repeated_u8_copy(stmt, node->children[i + 1], ctx)) {
+         i++;
+         continue;
+      }
 
       direct_u8_chain_count = compile_guarded_byte_local(node, i, ctx);
       if (direct_u8_chain_count > 0) {

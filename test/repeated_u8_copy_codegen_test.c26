@@ -1,0 +1,17 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  source
+// expectasmordered: sta  first
+// expectasmordered: sta  second
+// forbidcountasm: lda  source|1
+// forbidasm: __vcsc_scratch_
+
+include "machine_6502.c26"
+
+uint8_t source;
+uint8_t first;
+uint8_t second;
+
+void main(void) {
+   first := source;
+   second := source;
+}

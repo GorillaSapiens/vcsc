@@ -3,13 +3,9 @@
 // redraw/validation or commit is pending, so UI transfer buffers are dead.
 // Load/store the independent rules buffers; exchange live squares and phase.
 bank0 void ui_terminal_ready(void) {
-   asm {
-      lda.z ui_glyph
-      sta.z ui_promotion
-      sta.z ui_dirty
-      lda.z ui_cursor
-      sta.z ui_dirty_next
-   }
+   ui_promotion := ui_glyph;
+   ui_dirty := ui_glyph;
+   ui_dirty_next := ui_cursor;
    ui_terminal_finish();
 }
 bank5 void ui_terminal_finish(void) {
