@@ -34,24 +34,38 @@ inline void vcs_ntsc_wait_scanlines(uint8_t scanlines) {
 
 // Draw a blank visible tail and return at the established phase used before
 // entering overscan.  Unlike vcs_ntsc_wait_scanlines(), this helper has a
-// phase contract: compact uint8_t lowering removed nineteen cycles of generic
-// loop-exit bookkeeping, so the calibrated tail makes those cycles explicit.
+// phase contract: return 35 cycles after the final WSYNC. The terminal branch
+// must be untaken: a taken compiler-generated exit can gain a page-cross cycle.
 // Use this only for the final visible blank gap immediately before
 // vcs_ntsc_begin_overscan().
 inline void vcs_ntsc_wait_visible_tail_scanlines(uint8_t scanlines) {
-   while (scanlines) {
-      asm lda #0;
-      WSYNC := $A;
-      scanlines--;
-   }
-
+   $Y := scanlines;
    asm {
-      ldy #3
-      @return_delay:
+      beq @tail_empty
+      lda #0
+      @tail_wait:
+      sta WSYNC
       dey
-      bne.same @return_delay
-      ; Keep this return phase independent of whether compiler-owned byte locals
-      ; use zero-page or absolute addressing.
+      bne @tail_wait
+      ; DEY/BNE costs four cycles on exit. Add 31 without taken branches or
+      ; memory addressing relaxation: ten here, then the shared 21-cycle tail.
+      ; A loop-back page crossing is harmless before the next WSYNC.
+      nop
+      nop
+      nop
+      nop
+      nop
+      @tail_empty:
+      ; As before, a zero count emits no WSYNC and returns A=Y=0. Only this
+      ; no-scanline path can pay a taken-branch page-cross cycle.
+      lda #0
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
       nop
       bit.z $00
    }

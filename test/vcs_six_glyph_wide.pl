@@ -81,7 +81,12 @@ $rc==0 && !$sig or die "wide fixture build failed\n$out$err";
 without_usage($out) eq '' && $err eq '' or die "wide fixture build wrote output\n$out$err";
 -s $bin==4096 or die "wide fixture is not 4096 bytes\n";
 my $map_text=read_file($map);
-$map_text =~ /rom\s+used=1135 bytes/ or die "wide fixture ROM accounting changed\n";
+# The placement-independent visible-tail helper adds exactly seven bytes to
+# main (786 -> 793); component code and RAM are unchanged. The public example
+# uses the generic wait path and therefore retains its separate 1199-byte pin.
+$map_text =~ /rom\s+used=1142 bytes/ or die "wide fixture ROM accounting changed\n";
+$map_text =~ /CODE\.__vcsc_function\$main\s+load=\$[0-9A-Fa-f]+\s+size=\$0319\b/
+   or die "wide fixture main lost its accounted seven-byte scheduler delta\n";
 $map_text =~ /ram\s+used=27 bytes.*objects=23 bytes hardware-stack=4 bytes/ or die "wide fixture RAM accounting changed\n";
 $map_text =~ /score_pointers\s+run=\$[0-9A-Fa-f]+ size=\$000A/ or die "wide pointer allocation changed\n";
 $map_text =~ /score_offset2\s+run=\$[0-9A-Fa-f]+ size=\$0001/ or die "wide offset allocation changed\n";

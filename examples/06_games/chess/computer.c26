@@ -95,8 +95,11 @@ bank0 void ui_computer(void) {
    if (ui_game & 64) {
       // The physical turn-entry probe already classified king safety.
       ui_terminal_state();
-      ui_terminal_ready();
-      return;
+      // Explicit same-bank tail handoff preserves the original stack and
+      // 248-byte controller when compiler inference stops at opaque assembly.
+      asm {
+         jmp ui_terminal_ready
+      }
    }
    if (!(ui_game & 4)) {
       asm {
