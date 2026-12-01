@@ -13,12 +13,15 @@ uint8_t calls;
 uint8_t fallthroughs;
 
 void backward_leaf(void) {
+   calls++;
+}
+
+void backward_padding(void) {
    asm {
       .repeat 160
       nop
       .endrepeat
    }
-   calls++;
 }
 
 void backward_tail(void) {
@@ -64,6 +67,7 @@ void main(void) {
          jsr $ffff
       }
    }
+   backward_padding();
    padding();
    asm {
       ldx #0

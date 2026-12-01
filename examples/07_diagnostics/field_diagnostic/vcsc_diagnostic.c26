@@ -91,13 +91,16 @@ enum diagnostic_timing {
    DIAGNOSTIC_PAL_JOYSTICK_TAIL := 39,
    DIAGNOSTIC_PAL_PADDLE_TAIL := 50,
    DIAGNOSTIC_PAL_PADDLE_INIT_TAIL := 52,
-   DIAGNOSTIC_PAL_KEYPAD_TAIL := 51,
+   // The keypad boundary now aligns before returning, so steady and init
+   // frames share the same visible start and tail instead of trading a line
+   // of VBLANK against a line of visible-tail padding.
+   DIAGNOSTIC_PAL_KEYPAD_TAIL := 52,
    DIAGNOSTIC_PAL_KEYPAD_INIT_TAIL := 52,
    DIAGNOSTIC_PAL_DRIVING_TAIL := 49,
    DIAGNOSTIC_SECAM_JOYSTICK_TAIL := 38,
    DIAGNOSTIC_SECAM_PADDLE_TAIL := 50,
    DIAGNOSTIC_SECAM_PADDLE_INIT_TAIL := 52,
-   DIAGNOSTIC_SECAM_KEYPAD_TAIL := 51,
+   DIAGNOSTIC_SECAM_KEYPAD_TAIL := 52,
    DIAGNOSTIC_SECAM_KEYPAD_INIT_TAIL := 52,
    DIAGNOSTIC_SECAM_DRIVING_TAIL := 49
 };
@@ -2174,10 +2177,24 @@ bank3 void diagnostic_keypad_frame(void) {
    ENAM1 := 0;
    ENABL := 0;
 
-   diagnostic_keypad_finish_deadline();
+   // Keep the deadline sample and boundary together. A subroutine return here
+   // can move the first keypad-init frame one scanline late as callback code
+   // changes, even though the work completed well within its timer budget.
    asm {
+      @keypad_vblank_wait:
+      lda TIMINT
+      bmi @keypad_vblank_overrun
+      ldx INTIM
+      bmi @keypad_vblank_done
+      bne @keypad_vblank_wait
+      @keypad_vblank_done:
       sta WSYNC
       sta VBLANK
+      jmp @keypad_vblank_aligned
+      @keypad_vblank_overrun:
+      asl
+      jmp @keypad_vblank_done
+      @keypad_vblank_aligned:
    }
    if (diagnostic_frame_tv_mode == DIAGNOSTIC_TV_NTSC) {
       WSYNC := $A;

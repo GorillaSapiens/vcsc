@@ -152,9 +152,13 @@ bank0 void ui_mobility(void) {
    if (ui_ep >= 64 && ui_ep != 255) {
       return;
    }
-   if (ui_check & 128) {
-      ui_status_scan();
-      return;
+   // Explicit assembly handoff: preserve the bounded stack and 331-byte entry
+   // without asking the compiler to tail-call an opaque assembly routine.
+   asm {
+      bit.z ui_check
+      bpl.same @mobility_probe
+      jmp ui_status_scan
+      @mobility_probe:
    }
    // Switch/difficulty interrupts share the search's parked-cursor handoff.
    if (!(ui_game & 4)) {

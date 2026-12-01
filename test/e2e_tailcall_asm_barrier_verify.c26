@@ -1,0 +1,59 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// expectasm: jsr assembly_leaf
+// expectasm: jsr plain_leaf
+// forbidasm: jmp assembly_leaf
+// forbidasm: jmp plain_leaf
+include "machine_6502.c26"
+
+uint8_t entry_sp;
+uint8_t leaf_sp;
+uint8_t calls;
+
+void assembly_leaf(void) {
+   asm {
+      tsx
+      stx leaf_sp
+   }
+   calls++;
+}
+
+void plain_caller(void) {
+   assembly_leaf();
+   return;
+}
+
+void plain_leaf(void) {
+   calls++;
+}
+
+void assembly_caller(void) {
+   asm {
+      nop
+   }
+   plain_leaf();
+   return;
+}
+
+void main(void) {
+   asm {
+      tsx
+      stx entry_sp
+   }
+   plain_caller();
+   assembly_caller();
+   if (leaf_sp != entry_sp - 4 || calls != 2) {
+      asm {
+         ldx #1
+         lda #$ff
+         ldy #0
+         jsr $ffff
+      }
+   }
+   asm {
+      ldx #0
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}

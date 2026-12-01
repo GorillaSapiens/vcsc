@@ -653,7 +653,17 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
    return true;
 }
 
-//! @brief Lower a zero-argument void tail call only when no bank bridge is needed.
+//! @brief Assembly may depend on the call stack or exact call/return timing.
+static bool tail_call_contains_asm(const ASTNode *node) {
+   if (!node) return false;
+   if (node->kind == AST_ASM || !strcmp(node->name, "asm_stmt")) return true;
+   for (int i = 0; i < node->count; ++i) {
+      if (tail_call_contains_asm(node->children[i])) return true;
+   }
+   return false;
+}
+
+//! @brief Lower an assembly-free zero-argument void tail call without a bank bridge.
 //! Symbolic JMP relocation and ordinary call/lifetime metadata retain final
 //! linker visibility, recursion, and activation checks.
 bool compile_void_tail_call(ASTNode *expr, Context *ctx) {
@@ -665,13 +675,15 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx) {
    if (!expr || strcmp(expr->name, "()") || expr->count < 1 || !ctx ||
        !ctx->return_label || strcmp(ctx->return_label, "@fini") ||
        !ctx->name || !strcmp(ctx->name, "main") || set_get(ctx->vars, "$$") ||
-       !current_call_graph_function) return false;
+       !current_call_graph_function ||
+       tail_call_contains_asm(current_call_graph_function)) return false;
    args = expr->count > 1 ? expr->children[1] : NULL;
    if (args && !is_empty(args) && args->count) return false;
    name = expr_bare_identifier_name(expr->children[0]);
    if (!name || !strcmp(name, "main") || builtin_call_result_type_name(expr)) return false;
    fn = resolve_function_call_target(name, expr, args, ctx);
-   if (!fn || function_is_inline(fn) || optimizer_inline_function_selected(fn) ||
+   if (!fn || tail_call_contains_asm(fn) || function_is_inline(fn) ||
+       optimizer_inline_function_selected(fn) ||
        strcmp(type_name_from_node(function_return_type(fn)), "void") ||
        declarator_pointer_depth(function_return_declarator_from_callable(
           function_declarator_node(fn))) != 0) return false;

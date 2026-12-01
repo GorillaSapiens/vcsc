@@ -282,6 +282,12 @@ $idx =~ /DIAG_PAIR_F_SPACE\s*:=\s*116/ && $idx =~ /DIAG_PAIR_COUNT\s*:=\s*127/
 $src =~ /DIAGNOSTIC_TV_SECAM.*?COLUP0 := VCS_SECAM_YELLOW;\s*COLUP1 := VCS_SECAM_CYAN;\s*COLUPF := VCS_SECAM_MAGENTA;/s
    or die "diagnostic SECAM TIA colors are no longer distinctive\n";
 my $timing_source=File::Spec->catfile($repo,'test','vcs_frame_timing.cpp');
+my ($keypad_boundary)=read_file($source) =~ /bank3 void diagnostic_keypad_frame\(void\)\s*\{(.*?)bank4 void diagnostic_driving_frame/s;
+defined($keypad_boundary) &&
+   $keypad_boundary =~ /\@keypad_vblank_done:\s*sta WSYNC\s*sta VBLANK/ &&
+   $src =~ /DIAGNOSTIC_PAL_KEYPAD_TAIL := 52/ &&
+   $src =~ /DIAGNOSTIC_SECAM_KEYPAD_TAIL := 52/
+   or die "keypad deadline must align directly with equal init/steady visible tails\n";
 my $timing=File::Spec->catfile($tmp,'vcs_frame_timing_diagnostic');
 my $mos_dir=File::Spec->catdir($repo,'simulator','mos6502');
 my $mos_source=File::Spec->catfile($mos_dir,'mos6502.cpp');

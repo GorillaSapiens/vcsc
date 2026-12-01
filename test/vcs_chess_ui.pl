@@ -35,7 +35,7 @@ $map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[
 $map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$01[Ff][Cc]\b/
    or die'C26 move handoff must match the same-toolchain 508-byte assembly baseline';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$014[Bb]\b/
-   or die'C26 mobility entry must match the same-toolchain 331-byte assembly baseline';
+   or die'mobility entry with explicit status handoff must match the same-toolchain 331-byte assembly baseline';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/
  or die'C26 label selection must match the original 19-byte assembly';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_level_patch\s+load=\$[0-9A-Fa-f]+\s+size=\$002D\b/
