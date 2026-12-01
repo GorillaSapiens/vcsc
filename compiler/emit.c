@@ -444,7 +444,36 @@ static const char *inverse_branch_mnemonic(const char *mnemonic) {
    return NULL;
 }
 
-//! @brief Rewrite `Bcc true; JMP false; true:` as the inverse branch to false.
+//! @brief Prove a local target fits after removing the jump following a branch.
+//! Never turn a symbolic tail call into a relative cross-procedure relocation.
+//! Instruction sizes are upper bounds: other branches may expand to five bytes
+//! in the assembler, and ordinary symbolic memory operands may become absolute.
+//! Unknown layout, alignment, inline assembly and directives stop the proof.
+static bool inverted_branch_target_in_range(PeepholeLine *lines, int count,
+                                             int index, int jump_index,
+                                             const char *target) {
+   if (!target || target[0] != '@') return false;
+   for (int direction = -1; direction <= 1; direction += 2) {
+      int distance = direction < 0 ? 2 : 0;
+      for (int i = index + direction; i >= 0 && i < count; i += direction) {
+         PeepholeLine *line = &lines[i];
+         if (!line->keep || line->is_blank_or_comment) continue;
+         if (line->is_inline_asm || line->is_dra || line->is_directive) break;
+         if (line->is_label_only) {
+            if (!strcmp(line->label, target)) return true;
+            continue;
+         }
+         if (i == jump_index) continue;
+         if (!line->is_generated || !line->is_instruction || !line->size_relax_safe ||
+             line->size <= 0) break;
+         distance += is_branch_mnemonic(line->mnemonic) ? 5 : line->size;
+         if (distance > (direction < 0 ? 128 : 127)) break;
+      }
+   }
+   return false;
+}
+
+//! @brief Rewrite `Bcc true; JMP false; true:` only for a proven nearby false.
 static bool invert_branch_over_jump(PeepholeLine *lines, int count, int index,
                                     PeepholeStats *stats, int *changed) {
    PeepholeLine *branch = &lines[index];
@@ -465,7 +494,8 @@ static bool invert_branch_over_jump(PeepholeLine *lines, int count, int index,
    if (!jump->is_generated || jump->is_inline_asm || jump->is_dra || !jump->size_relax_safe ||
        !jump->is_instruction || strcmp(jump->mnemonic, "jmp") ||
        !jump->operand || !*jump->operand ||
-       !target_is_immediately_following_label(lines, count, jump_index, branch->operand)) {
+        !target_is_immediately_following_label(lines, count, jump_index, branch->operand) ||
+        !inverted_branch_target_in_range(lines, count, index, jump_index, jump->operand)) {
       return false;
    }
 

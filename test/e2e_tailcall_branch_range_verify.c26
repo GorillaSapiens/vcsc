@@ -1,0 +1,74 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// expectasm: jmp backward_leaf
+// expectasm: jmp forward_leaf
+// forbidasm: beq backward_leaf
+// forbidasm: beq forward_leaf
+// forbidasm: bne backward_leaf
+// forbidasm: bne forward_leaf
+include "machine_6502.c26"
+
+uint8_t gate;
+uint8_t calls;
+uint8_t fallthroughs;
+
+void backward_leaf(void) {
+   asm {
+      .repeat 160
+      nop
+      .endrepeat
+   }
+   calls++;
+}
+
+void backward_tail(void) {
+   if (!gate) {
+      backward_leaf();
+      return;
+   }
+   fallthroughs++;
+}
+
+void forward_tail(void) {
+   if (!gate) {
+      forward_leaf();
+      return;
+   }
+   fallthroughs++;
+}
+
+void padding(void) {
+   asm {
+      .repeat 160
+      nop
+      .endrepeat
+   }
+}
+
+void forward_leaf(void) {
+   calls++;
+}
+
+void main(void) {
+   gate := 0;
+   backward_tail();
+   forward_tail();
+   gate := 1;
+   backward_tail();
+   forward_tail();
+   if (calls != 2 || fallthroughs != 2) {
+      asm {
+         ldx #1
+         lda #$ff
+         ldy #0
+         jsr $ffff
+      }
+   }
+   padding();
+   asm {
+      ldx #0
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
