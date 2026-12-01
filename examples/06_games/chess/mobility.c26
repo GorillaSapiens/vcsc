@@ -13,19 +13,13 @@ bank0 void ui_terminal_ready(void) {
    ui_terminal_finish();
 }
 bank5 void ui_terminal_finish(void) {
-   asm {
-      lda #0
-      sta.z ui_valid
-      sta.z ui_pending
-      sta.z ui_fire
-      lda #255
-      sta.z ui_hover
-      sta.z ui_selected
-      lda #128
-      sta.z ui_sound
-      lda #32
-      sta.z ui_flash
-   }
+   ui_valid := 0;
+   ui_pending := 0;
+   ui_fire := 0;
+   ui_hover := 255;
+   ui_selected := 255;
+   ui_sound := 128;
+   ui_flash := 32;
 }
 // The suspended human rules context follows the seven 64-byte search slots.
 // The last slot holds one exact availability color per source square.
