@@ -4604,6 +4604,172 @@ static bool register_x_local_tail_uses_are_indexes(ASTNode *node, const char *na
    return true;
 }
 
+//! @brief Prove a conditional register-local expression cannot clobber X.
+//! Local uses are restricted to immediate equality tests. All other leaves
+//! are constants or ordinary direct byte scalars; no aliases or side effects.
+static bool conditional_x_expr(ASTNode *expr, Context *ctx, const char *name) {
+   long long value;
+   LValueRef lv;
+   char symbol[256];
+   const char *bare;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr) return false;
+   if (expr_is_integer_constant_expr(expr, &value))
+      return value >= 0 && value <= 255 &&
+             !type_is_bcd_integer(expr_value_type(expr, ctx));
+   bare = expr_bare_identifier_name(expr);
+   if (bare) return strcmp(bare, name) &&
+      stmt_direct_u8_scalar_symbol(ctx, expr, &lv, symbol, sizeof(symbol));
+   if (expr->count == 1 && !strcmp(expr->name, "!"))
+      return conditional_x_expr(expr->children[0], ctx, name);
+   if (expr->count != 2) return false;
+   if (!strcmp(expr->name, "==") || !strcmp(expr->name, "!=")) {
+      bare = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(expr->children[0]));
+      if (bare && !strcmp(bare, name))
+         return expr_is_integer_constant_expr(expr->children[1], &value) &&
+                value >= 0 && value <= 255 &&
+                !type_is_bcd_integer(expr_value_type(expr->children[1], ctx));
+   }
+   if (strcmp(expr->name, "&&") && strcmp(expr->name, "||") &&
+       strcmp(expr->name, "==") && strcmp(expr->name, "!=") &&
+       strcmp(expr->name, "&") && strcmp(expr->name, "|") && strcmp(expr->name, "^"))
+      return false;
+   if (strcmp(expr->name, "&&") && strcmp(expr->name, "||") &&
+       !register_x_local_uses_are_indexes(expr, name, false)) return false;
+   return conditional_x_expr(expr->children[0], ctx, name) &&
+          conditional_x_expr(expr->children[1], ctx, name);
+}
+
+//! @brief Accept only constant updates, conditional joins and direct X stores.
+static bool conditional_x_tail(ASTNode *body, int start, Context *ctx, const char *name) {
+   if (!body || strcmp(body->name, "statement_list")) return false;
+   for (int i = start; i < body->count; i++) {
+      ASTNode *stmt = body->children[i];
+      const char *dst, *src;
+      long long value;
+      LValueRef lv;
+      char symbol[256];
+      if (!stmt) return false;
+      if (!strcmp(stmt->name, "if_stmt") && stmt->count >= 2) {
+         if (!conditional_x_expr(stmt->children[0], ctx, name) ||
+             !conditional_x_tail(stmt->children[1], 0, ctx, name) ||
+             (stmt->count > 2 && !is_empty(stmt->children[2]) &&
+              !conditional_x_tail(stmt->children[2], 0, ctx, name))) return false;
+         continue;
+      }
+      if (strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+          !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=")) return false;
+      dst = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(stmt->children[1]));
+      if (dst && !strcmp(dst, name)) {
+         if (!expr_is_integer_constant_expr(stmt->children[2], &value) ||
+             value < 0 || value > 255 ||
+             type_is_bcd_integer(expr_value_type(stmt->children[2], ctx))) return false;
+      } else {
+         src = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(stmt->children[2]));
+         if (!src || strcmp(src, name) ||
+             !stmt_direct_u8_scalar_symbol(ctx, stmt->children[1], &lv, symbol, sizeof(symbol)) ||
+             lv.object_is_const) return false;
+      }
+   }
+   return true;
+}
+
+//! @brief Branch on a validated condition, consuming local tests with CPX.
+static void emit_conditional_x_branch(ASTNode *expr, Context *ctx, const char *name,
+                                       const char *label, bool when_true) {
+   const char *bare;
+   long long value;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (expr->count == 1 && !strcmp(expr->name, "!")) {
+      emit_conditional_x_branch(expr->children[0], ctx, name, label, !when_true);
+      return;
+   }
+   if (expr->count == 2 && (!strcmp(expr->name, "&&") || !strcmp(expr->name, "||"))) {
+      bool conjunction = !strcmp(expr->name, "&&");
+      if (conjunction != when_true) {
+         emit_conditional_x_branch(expr->children[0], ctx, name, label, when_true);
+         emit_conditional_x_branch(expr->children[1], ctx, name, label, when_true);
+      } else {
+         const char *end = next_label("x_condition_end");
+         emit_conditional_x_branch(expr->children[0], ctx, name, end, !when_true);
+         emit_conditional_x_branch(expr->children[1], ctx, name, label, when_true);
+         emit(&es_code, "%s:\n", end);
+         free((void *)end);
+      }
+      return;
+   }
+   bare = expr->count == 2 ?
+      expr_bare_identifier_name((ASTNode *)unwrap_expr_node(expr->children[0])) : NULL;
+   if (bare && !strcmp(bare, name) &&
+       (!strcmp(expr->name, "==") || !strcmp(expr->name, "!=")) &&
+       expr_is_integer_constant_expr(expr->children[1], &value)) {
+      LValueRef lv;
+      if (!resolve_ref_argument_lvalue(ctx, expr->children[0], &lv))
+         error_unreachable("conditional X local lost its lvalue");
+      require_lvalue_readable(&lv);
+      emit_lvalue_semantic_use(ctx, &lv, "read");
+      emit(&es_code, "    cpx #$%02x\n    %s %s\n", (unsigned)value,
+           (!strcmp(expr->name, "==") == when_true) ? "beq" : "bne", label);
+      return;
+   }
+   if (!when_true) {
+      if (!compile_condition_branch_false(expr, ctx, label))
+         error_unreachable("validated X condition failed to lower");
+   } else {
+      const char *end = next_label("x_condition_false");
+      if (!compile_condition_branch_false(expr, ctx, end))
+         error_unreachable("validated X condition failed to lower");
+      emit(&es_code, "    jmp %s\n%s:\n", label, end);
+      free((void *)end);
+   }
+}
+
+static void emit_conditional_x_tail(ASTNode *body, int start, Context *ctx, const char *name) {
+   for (int i = start; i < body->count; i++) {
+      ASTNode *stmt = body->children[i];
+      LValueRef lv;
+      char symbol[256], buffer[256];
+      long long value;
+      emit_statement_source_marker(stmt);
+      if (!strcmp(stmt->name, "if_stmt")) {
+         const char *otherwise = next_label("x_local_else");
+         bool has_else = stmt->count > 2 && !is_empty(stmt->children[2]);
+         const char *end = has_else ? next_label("x_local_end") : NULL;
+         emit_conditional_x_branch(stmt->children[0], ctx, name, otherwise, false);
+         emit_conditional_x_tail(stmt->children[1], 0, ctx, name);
+         if (has_else) emit(&es_code, "    jmp %s\n", end);
+         emit(&es_code, "%s:\n", otherwise);
+         if (has_else) {
+            emit_conditional_x_tail(stmt->children[2], 0, ctx, name);
+            emit(&es_code, "%s:\n", end);
+            free((void *)end);
+         }
+         free((void *)otherwise);
+      } else {
+         const char *dst = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(stmt->children[1]));
+         if (!resolve_lvalue(ctx, stmt->children[1], &lv))
+            error_unreachable("conditional X destination lost its lvalue");
+         require_lvalue_writable(&lv);
+         emit_lvalue_semantic_use(ctx, &lv, "write");
+         if (dst && !strcmp(dst, name)) {
+            if (!expr_is_integer_constant_expr(stmt->children[2], &value))
+               error_unreachable("conditional X constant changed");
+            emit(&es_code, "    ldx #$%02x\n", (unsigned)value);
+         } else {
+            LValueRef src;
+            if (!resolve_ref_argument_lvalue(ctx, stmt->children[2], &src) ||
+                !stmt_direct_u8_scalar_symbol(ctx, stmt->children[1], &lv, symbol, sizeof(symbol)))
+               error_unreachable("conditional X store changed");
+            require_lvalue_readable(&src);
+            emit_lvalue_semantic_use(ctx, &src, "read");
+            const char *address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+            if (lv.offset) emit(&es_code, "    stx %s + %d\n", address, lv.offset);
+            else emit(&es_code, "    stx %s\n", address);
+         }
+      }
+   }
+}
+
 //! @brief Check lexical uses before eliminating a loop-local storage slot.
 static bool dual_index_mentions(ASTNode *node, const char *name) {
    if (!node) return false;
@@ -4740,6 +4906,7 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    ContextEntry *entry;
    bool saved_register_x_active;
    bool saved_entry_register_x;
+   bool conditional_tail;
 
    if (!node || !ctx || ctx->register_x_active || start < 0 || start >= node->count)
       return 0;
@@ -4757,24 +4924,35 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    if (!name || !is_empty(modifiers) || is_empty(initializer) ||
        type_size_from_node(type) != 1 || type_is_signed_integer(type) ||
        type_is_bcd_integer(type) || declarator_pointer_depth(declarator) != 0 ||
-       !counted_loop_x_safe_byte_expr(initializer, ctx, NULL) ||
-       !counted_loop_x_safe_body_range(node, ctx, name, start + 1) ||
-       !register_x_local_tail_uses_are_indexes(node, name, start + 1))
-      return 0;
+       !counted_loop_x_safe_byte_expr(initializer, ctx, NULL))
+       return 0;
+   conditional_tail = conditional_x_tail(node, start + 1, ctx, name);
+   if (!conditional_tail &&
+       (!counted_loop_x_safe_body_range(node, ctx, name, start + 1) ||
+        !register_x_local_tail_uses_are_indexes(node, name, start + 1))) return 0;
 
    entry = ctx_lookup(ctx, name);
    if (!entry || entry->size != 1 || entry->is_global || entry->is_absolute_ref ||
        entry->is_ref || entry->is_swapram)
       return 0;
 
-   if (!compile_direct_u8_expr_to_index_register(ctx, initializer, 'x'))
-      return 0;
+   {
+      long long initial;
+      if (conditional_tail && expr_is_integer_constant_expr(initializer, &initial) &&
+          initial >= 0 && initial <= 255 &&
+          !type_is_bcd_integer(expr_value_type(initializer, ctx))) {
+         emit(&es_code, "    ldx #$%02x\n", (unsigned)initial);
+      } else if (!compile_direct_u8_expr_to_index_register(ctx, initializer, 'x')) {
+         return 0;
+      }
+   }
 
    saved_register_x_active = ctx->register_x_active;
    saved_entry_register_x = entry->is_register_x;
    entry->is_register_x = true;
    ctx->register_x_active = true;
-   compile_statement_list_range(node, ctx, start + 1);
+   if (conditional_tail) emit_conditional_x_tail(node, start + 1, ctx, name);
+   else compile_statement_list_range(node, ctx, start + 1);
    entry->is_register_x = saved_entry_register_x;
    ctx->register_x_active = saved_register_x_active;
    return node->count - start;

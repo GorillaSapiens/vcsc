@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// expectasm: guarded$tint
+// expectasmordered: lda  $1fff
+// expectasmordered: and #$40
+// forbidasm: bit $1fff
+
+include "machine_6502.c26"
+
+uint8_t hardware@[0x1fff/0x1fff];
+uint8_t output;
+
+void guarded(void) {
+   uint8_t tint := 34;
+   // Opaque assembly may inspect registers or storage: retain normal lowering.
+   asm nop;
+   if (hardware & 64) {
+      tint := 70;
+   }
+   output := tint;
+}
+
+void main(void) {
+   guarded();
+}

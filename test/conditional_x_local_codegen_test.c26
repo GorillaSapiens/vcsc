@@ -1,0 +1,37 @@
+// vcsc-cc1 -I .
+// expectasmordered: ldx #$22
+// expectasmordered: eor square
+// expectasmordered: ldx #$80
+// expectasmordered: bit last
+// expectasmordered: bvc
+// expectasmordered: ldx #$8e
+// expectasmordered: cpx #$22
+// expectasmordered: ldx #$46
+// expectasmordered: stx output
+// forbidasm: sample$tint
+// forbidasm: __vcsc_scratch_
+
+include "machine_6502.c26"
+
+uint8_t last;
+uint8_t square;
+uint8_t retired;
+uint8_t output;
+
+void sample(void) {
+   uint8_t tint := 34;
+   if (!((last ^ square) & 191)) {
+      tint := 128;
+      if (last & 64) {
+         tint := 142;
+      }
+   }
+   if (retired == 255 && tint != 34) {
+      tint := 70;
+   }
+   output := tint;
+}
+
+void main(void) {
+   sample();
+}

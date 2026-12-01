@@ -583,29 +583,20 @@ inline void ir_square_color(void) {
    asm @ink_done:;
 }
 bank2 void ui_empty_cursor_color(void) {
-   asm {
-      ldx #34
-      ; Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
-      lda.z ui_last
-      eor.z ui_square
-      and #191
-      bne @cursor_tint
-      ldx #128
-      bit.z ui_last
-      bvc @cursor_tint
-      ldx #142
-      ; Departure retires ui_last_to. Revisiting the empty origin then uses red
-      ; (nothing selectable), not the one-time post-move blue accent.
-      @cursor_tint:
-      lda.z ui_last_to
-      cmp #255
-      bne.same @store_tint
-      cpx #34
-      beq.same @store_tint
-      ldx #70
-      @store_tint:
-      stx.z kind
+   uint8_t tint := 34;
+   // Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
+   if (!((ui_last ^ ui_square) & 191)) {
+      tint := 128;
+      if (ui_last & 64) {
+         tint := 142;
+      }
    }
+   // Departure retires ui_last_to. Revisiting the empty origin then uses red
+   // (nothing selectable), not the one-time post-move blue accent.
+   if (ui_last_to == 255 && tint != 34) {
+      tint := 70;
+   }
+   kind := tint;
 }
 bank5 void ui_color_prepare(void) {
    asm {

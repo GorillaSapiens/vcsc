@@ -1,0 +1,146 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t last;
+uint8_t square;
+uint8_t retired;
+uint8_t output;
+uint8_t expected;
+uint8_t branch_output;
+uint8_t captured;
+uint8_t status;
+uint8_t taken;
+
+void fail(uint8_t code) {
+   asm ldy #0;
+   asm lda fail$code,y;
+   asm tax;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void sample(void) {
+   uint8_t tint := 34;
+   if (!((last ^ square) & 191)) {
+      tint := 128;
+      if (last & 64) {
+         tint := 142;
+      }
+   }
+   if (retired == 255 && tint != 34) {
+      tint := 70;
+   }
+   output := tint;
+}
+
+void joins(void) {
+   uint8_t result := 9;
+   if ((last & 128) || result == 9) {
+      if (!(last & 64)) {
+         result := 17;
+      }
+      else {
+         result := 23;
+      }
+   }
+   if (!(result == 17 || (last & 64))) {
+      result := 99;
+   }
+   branch_output := result;
+}
+
+void probe(void) {
+   asm {
+      lda #$a6
+      sec
+   }
+   if (last & 64) {
+      asm {
+         sta captured
+         php
+         pla
+         sta status
+      }
+      taken := 1;
+   }
+   else {
+      asm {
+         sta captured
+         php
+         pla
+         sta status
+      }
+      taken := 0;
+   }
+}
+
+void opaque(void) {
+   uint8_t tint := 34;
+   asm ldx #$ff;
+   if (last & 64) {
+      tint := 70;
+   }
+   output := tint;
+}
+
+void escaped(void) {
+   uint8_t tint := 34;
+   uint8_t *pointer := &tint;
+   *pointer := 70;
+   output := tint;
+}
+
+void main(void) {
+   escaped();
+   if (output != 70) {
+      fail(6);
+   }
+   for (uint16_t l := 0; l < 256; l++) {
+      last := l;
+      opaque();
+      expected := 34 + ((l / 64) & 1) * 36;
+      if (output != expected) {
+         fail(7);
+      }
+      probe();
+      if (captured != 166 || !(status & 1) ||
+          (status & 192) != (last & 192) || taken != ((l / 64) & 1)) {
+         fail(4);
+      }
+      if (((status & 2) != 0) != ((l & 166) == 0)) {
+         fail(5);
+      }
+      joins();
+      expected := (l / 64) & 1;
+      if ((!expected && branch_output != 17) || (expected && branch_output != 23)) {
+         fail(1);
+      }
+      for (uint16_t s := 0; s < 256; s++) {
+         square := s;
+         // Independent equality oracle, not XOR/mask or a register-local copy.
+         expected := 34;
+         if ((l & 191) == (s & 191)) {
+            expected := 128 + ((l / 64) & 1) * 14;
+         }
+         retired := 0;
+         sample();
+         if (output != expected) {
+            fail(2);
+         }
+         retired := 255;
+         sample();
+         if (expected != 34) {
+            expected := 70;
+         }
+         if (output != expected) {
+            fail(3);
+         }
+      }
+   }
+   asm ldx #0;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}

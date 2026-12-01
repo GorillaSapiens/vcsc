@@ -2113,6 +2113,20 @@ static bool compile_direct_u8_test_branch_false(ASTNode *expr, Context *ctx,
       }
    }
 
+   /* BIT exposes memory bits 6/7 directly in V/N without destroying A.
+      Ordinary direct storage only: never change hardware/ref read semantics. */
+   if ((mask == 0x40 || mask == 0x80) && operand.direct_memory &&
+       operand.symbol_backed && !operand.lv.is_ref && !operand.lv.is_absolute_ref) {
+      char buffer[256];
+      const char *address = assembler_address_expr(operand.expr, buffer, sizeof(buffer));
+      require_lvalue_readable(&operand.lv);
+      emit_lvalue_semantic_use(ctx, &operand.lv, "read");
+      if (operand.offset) emit(&es_code, "    bit %s + %d\n", address, operand.offset);
+      else emit(&es_code, "    bit %s\n", address);
+      emit(&es_code, "    %s %s\n", mask == 0x40 ? (invert ? "bvs" : "bvc") :
+           (invert ? "bmi" : "bpl"), false_label);
+      return true;
+   }
    if (!emit_load_direct_byte_operand(ctx, &operand)) {
       return false;
    }
