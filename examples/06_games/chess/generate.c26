@@ -10,7 +10,7 @@ bank2 const uint8_t ai_jump_candidates[26] := {
    247,248,249,254,255,1,2,7,8,9
 };
 inline void ai_generate(void) {
-   // ASM-MIGRATION: unvisited (generate.c26:ai_generate:1).
+   // ASM-MIGRATION: problematic (generate.c26:ai_generate:1). sweep-125 C26 sorted jump/ray enumeration overflows bank2.
    asm {
       @next:
       lda INTIM
@@ -169,7 +169,7 @@ inline void ai_generate(void) {
 // the speculative board and node side, never physical gameplay occupancy.
 inline void ai_candidate(void) {
    ui_square := ui_cursor;
-   // ASM-MIGRATION: unvisited (generate.c26:ai_candidate:2).
+   // ASM-MIGRATION: problematic (generate.c26:ai_candidate:2). sweep-126 C26 occupancy/pawn/quiescence filtering overflows bank2.
    asm {
       ldy #2
       jsr ai_read_piece

@@ -1,5 +1,14 @@
 # Off-beam assembly sweep
 
+## Current outcome
+
+All **176 counted original off-beam blocks have been tried**:
+**16 converted, 160 problematic, zero unvisited**. This completes the visitation
+sweep, not conversion of every block. Rejected candidates remain isolated and
+their original production assembly is retained with a reason. The conversions
+remove 118 executable instructions and eleven labels, plus one zero-byte equate.
+The historical checkpoints below retain their original per-batch scope.
+
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
 an `ASM-MIGRATION: unvisited` or `ASM-MIGRATION: problematic` comment immediately
 before it. IDs are not renumbered after conversions. Successful conversions
@@ -167,3 +176,37 @@ Opening status comments are kept in both generated output and its generator.
 
 This batch changes comments only. It does not add a validation-pass claim to the
 pending isolated batch 002 run or to batch 003's byte/size evidence.
+
+## Batch 005: visitation completed
+
+The final 31 original blocks were tried: **1 converted, 30 problematic**.
+Accepted `rules.c26:ui_rules_hover:6` (118) preserves its containing routine's
+117-byte footprint and independently reproduces the complete baseline ROM.
+The dispatch continues to route manual/search fixtures through full validation.
+
+| Trials | Result |
+| --- | --- |
+| 111-112 | C26 cannot take the linker-owned swapram object's address for bank selection |
+| 113-114 | root/history writes exceed bank7 capacity; original tail contracts retained |
+| 115 | coupled child/history/context bridges cannot address the function-backed field table from C26 |
+| 116-117 | special-move validation exceeds bank6; rights loop exceeds bank7 placement capacity |
+| 119-120 | ownership/hover-loop candidates grow hover 117 -> 138 / 132 bytes |
+| 121-122 | castle/virtual overlays grow fetch 223 -> 229 / 252 bytes |
+| 123-124 | geometry and coupled full rules state-machine candidates exceed bank6 capacity |
+| 125-126 | sorted enumeration and candidate prefilter exceed bank2 capacity |
+
+Large isolated candidates 123-126 retain the original text inside a disabled
+reference comment; only their replacement C26 is compiled. No executable
+assembly is added as a workaround. Duplicate inline local names encountered in
+116/125 were made unique before their final capacity measurements.
+
+Batch 002's supervised focused validation completed **9/9 passed**, exit 0,
+signal 0, in 1446.53 seconds. Both its JSON status and log summary were inspected.
+This is not a full-suite pass and does not certify later source changes.
+The final combined playable build is `asm-sweep-complete/vcs_chess.3e.bin` under
+the evidence root. Full-suite certification is still required before merging.
+The final ROM is byte-identical to the marked baseline and all 112 emitted
+routine sections retain exact baseline sizes. Marker coverage, reviewed
+assembly inventory, and whitespace checks pass. Final supervised full-suite
+evidence uses `asm-sweep-complete-full.{json,log}`; its result must be checked
+separately and is not implied by these build checks.

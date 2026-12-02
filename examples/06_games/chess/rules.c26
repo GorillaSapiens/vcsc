@@ -5,7 +5,7 @@
 
 // Geometry of special moves, before the ordinary path/king-safety scan.
 inline void ui_rules_special(void) {
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_special:1).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:1). Coupled sweep-116 with blocks 2-4 overflows bank6.
    asm {
       lda #0
       sta.z ui_colors + 5
@@ -50,7 +50,7 @@ inline void ui_rules_special(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_special:2).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:2). Coupled en-passant/castle validation in sweep-116 overflows bank6.
    asm {
       lda.z ui_pixels + 0
       eor #8
@@ -104,7 +104,7 @@ inline void ui_rules_special(void) {
       beq @special_done
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_special:3).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:3). Coupled en-passant/castle validation in sweep-116 overflows bank6.
    asm {
       lda.z ui_pixels + 0
       and #8
@@ -120,7 +120,7 @@ inline void ui_rules_special(void) {
       beq.same @castle_ok
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_special:4).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:4). Coupled en-passant/castle validation in sweep-116 overflows bank6.
    asm {
       lda.z ui_pixels + 3
       bne @special_done
@@ -140,7 +140,7 @@ inline void ui_rules_commit(void) {
    ui_read();
    ui_pixels[0] := ui_piece;
    // The same home-rank rights mask applies to source and destination.
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_commit:5).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_commit:5). sweep-117 C26 castling-rights loop exceeds bank7 placement capacity.
    asm {
       ldx.z ui_selected
       ldy #1
@@ -207,19 +207,13 @@ inline void ui_rules_commit(void) {
 // Normal hover reads the complete turn-entry cache. Manual analysis fixtures
 // retain the sliced king-safety validator below, without selecting a piece.
 bank6 void ui_rules_hover(void) {
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_hover:6).
-   asm {
-      bit.z ui_game
-      bmi @hover_slow
-      lda.z ui_reset
-      and #2
-      bne @hover_slow
+   // C26-MIGRATION: rules.c26:ui_rules_hover:6; 117 -> 117 bytes, identical ROM (sweep-118).
+   if (!(ui_game & 128) && !(ui_reset & 2)) {
+      ui_rules_cached_hover();
+      return;
    }
-   ui_rules_cached_hover();
-   return;
-   asm @hover_slow:;
    if (ui_hover == 255) {
-      // ASM-MIGRATION: unvisited (rules.c26:ui_rules_hover:7).
+      // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:7). sweep-119 grows ui_rules_hover 117 -> 138 bytes.
       asm {
          lda.z ui_cursor
          lsr a
@@ -249,7 +243,7 @@ bank6 void ui_rules_hover(void) {
       }
       ui_hover := 0;
    }
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_hover:8).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:8). Coupled sweep-120 with block 9 grows ui_rules_hover 117 -> 132 bytes.
    asm {
       @hover_next:
       lda INTIM
@@ -262,7 +256,7 @@ bank6 void ui_rules_hover(void) {
       sta.z ui_cursor
    }
    ui_rules_step();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_hover:9).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:9). Coupled hover loop in sweep-120 grows ui_rules_hover 117 -> 132 bytes.
    asm {
       lda.z ui_selected
       sta.z ui_cursor
@@ -301,7 +295,7 @@ bank2 void ui_rules_cached_hover(void) {
 }
 
 bank6 void ui_rules_fetch(void) {
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_fetch:10).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:10). Coupled sweep-122 with block 12 grows ui_rules_fetch 223 -> 252 bytes.
    asm {
       lda.z ui_colors + 4
       beq @raw
@@ -327,7 +321,7 @@ bank6 void ui_rules_fetch(void) {
    ui_pixels[8] := ui_selected;
    ui_pixels[8] += ui_cursor;
    ui_pixels[8] >>= 1;
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_fetch:11).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:11). sweep-121 grows ui_rules_fetch 223 -> 229 bytes.
    asm {
       lda.z ui_colors + 4
       cmp #3
@@ -358,7 +352,7 @@ bank6 void ui_rules_fetch(void) {
          }
       }
    }
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_fetch:12).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:12). Coupled virtual-board overlays in sweep-122 grow ui_rules_fetch 223 -> 252 bytes.
    asm {
       @ordinary:
       lda.z ui_pixels + 2
@@ -383,7 +377,7 @@ bank6 void ui_rules_fetch(void) {
 // A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
 // Pawn attack geometry deliberately differs from pawn movement geometry.
 bank6 void ui_rules_shape(void) {
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_shape:13).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_shape:13). sweep-123 C26 geometry and A-result ABI exceed bank6 capacity.
    asm {
       lda.z ui_pixels + 9
       cmp.z ui_pixels + 8
@@ -572,7 +566,7 @@ bank6 void ui_rules_shape(void) {
 }
 
 bank6 void ui_rules_step(void) {
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:14).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:14). Coupled sweep-124 with blocks 15-21 overflows bank6.
    asm {
       lda.z ui_valid
       cmp #64
@@ -615,7 +609,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:15).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:15). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       lda.z ui_pixels + 3
       sta.z ui_pixels + 0
@@ -649,7 +643,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:16).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:16). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       lda.z ui_pixels + 3
       sta.z ui_pixels + 1
@@ -668,7 +662,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 8
    }
    ui_rules_special();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:17).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:17). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       lda.z ui_colors + 5
       cmp #255
@@ -681,7 +675,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 3
    }
    ui_rules_shape();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:18).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:18). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       cmp #0
       beq @reject
@@ -698,7 +692,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:19).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:19). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       lda.z ui_pixels + 3
       and #7
@@ -733,7 +727,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:20).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:20). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       lda.z ui_pixels + 0
       and #8
@@ -781,7 +775,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: unvisited (rules.c26:ui_rules_step:21).
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:21). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       lda.z ui_pixels + 3
       and #7

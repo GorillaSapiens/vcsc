@@ -22,7 +22,7 @@ alias ai_beta write_port
 // 9 random probes, 10 parent update, 11 quiescence setup, 12 leaf dispatch.
 // Rules buffers stay live across slices.
 inline void ai_map_node(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_map_node:1).
+   // ASM-MIGRATION: problematic (search.c26:ai_map_node:1). sweep-111 cannot take chess_work's C26 swapram address to select its linker-owned bank.
    asm {
       lda #>chess_work
       lsr a
@@ -52,7 +52,7 @@ bank7 void ai_history_load(void) {
    asm jmp ai_history_read;
 }
 bank7 void ai_history_restore(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_history_restore:2).
+   // ASM-MIGRATION: problematic (search.c26:ai_history_restore:2). sweep-112 cannot take chess_work's C26 swapram address; replacing the tail handoff also needs stack proof.
    asm {
       lda #>chess_work
       lsr a
@@ -66,7 +66,7 @@ bank7 void ai_history_restore(void) {
    }
 }
 bank7 void ai_history_read(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_history_read:3).
+   // ASM-MIGRATION: problematic (search.c26:ai_history_read:3). Coupled sweep-115 with blocks 5/7/8 cannot address the function-backed context byte table from C26.
    asm {
       ldy #32
       lda (source),y
@@ -82,7 +82,7 @@ bank7 void ai_history_read(void) {
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_root_save:4).
+   // ASM-MIGRATION: problematic (search.c26:ai_root_save:4). sweep-113 C26 symbolic swapram board/history copy overflows bank7.
    asm {
       lda #>chess_work
       lsr a
@@ -106,7 +106,7 @@ bank7 void ai_root_save(void) {
 // transfer each byte directly between RAM banks, never through gameplay RAM.
 bank7 void ai_child_begin(void) {
    ai_map_context();
-   // ASM-MIGRATION: unvisited (search.c26:ai_child_begin:5).
+   // ASM-MIGRATION: problematic (search.c26:ai_child_begin:5). Coupled C26 context/child bridge trial sweep-115 cannot address the function-backed field table.
    asm {
       lda.z source
       clc
@@ -127,7 +127,7 @@ bank7 void ai_child_begin(void) {
 }
 bank7 void ai_history_save(void) {
    ai_map_context();
-   // ASM-MIGRATION: unvisited (search.c26:ai_history_save:6).
+   // ASM-MIGRATION: problematic (search.c26:ai_history_save:6). sweep-114 mapped history stores overflow bank7; its tail handoff must also preserve stack depth.
    asm {
       lda.z next_rank
       clc
@@ -144,7 +144,7 @@ bank7 void ai_history_save(void) {
 }
 bank7 void ai_context_save(void) {
    ai_map_context();
-   // ASM-MIGRATION: unvisited (search.c26:ai_context_save:7).
+   // ASM-MIGRATION: problematic (search.c26:ai_context_save:7). Coupled sweep-115 cannot use the assembler-byte function as a C26 address table.
    asm {
       lda.z next_rank
       clc
@@ -166,7 +166,7 @@ bank7 void ai_context_save(void) {
 }
 bank7 void ai_context_load(void) {
    ai_map_context();
-   // ASM-MIGRATION: unvisited (search.c26:ai_context_load:8).
+   // ASM-MIGRATION: problematic (search.c26:ai_context_load:8). Coupled sweep-115 cannot use the assembler-byte function as a C26 address table.
    asm {
       lda.z source
       clc
