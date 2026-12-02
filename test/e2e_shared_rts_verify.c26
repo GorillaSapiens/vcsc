@@ -1,0 +1,45 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t threshold;
+uint8_t sample;
+uint8_t output;
+uint8_t advanced;
+
+void guard(void) {
+   if (threshold < sample) {
+      return;
+   }
+   output := sample;
+   advanced := 1;
+}
+
+void main(void) {
+   threshold := 0;
+   do {
+      sample := 0;
+      do {
+         output := 85;
+         advanced := 0;
+         guard();
+         if ((threshold < sample && (output != 85 || advanced)) ||
+             (threshold >= sample && (output != sample || advanced != 1))) {
+            asm {
+               lda #$ff
+               ldx #1
+               ldy #0
+               jsr $ffff
+            }
+         }
+         sample++;
+      } while (sample);
+      threshold++;
+   } while (threshold);
+   asm {
+      lda #$ff
+      ldx #0
+      ldy #0
+      jsr $ffff
+   }
+}

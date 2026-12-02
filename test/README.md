@@ -23,6 +23,15 @@ It runs three kinds of files:
 - metadata-bearing `.pl` tests ... self-contained Perl drivers discovered and run directly by `test.pl`
 - `.test` files ... generic non-Perl command wrappers and runner-harness fixtures driven entirely by header comments
 
+## Shared conditional returns
+
+`shared_rts_codegen_test.c26` pins an early byte-comparison return sharing the
+final RTS. `e2e_shared_rts_verify.c26` checks all 65,536 threshold/sample pairs,
+including untouched rejection state and accepted continuation effects.
+`peephole_unit.pl` covers branch reach boundaries, bank descriptor widths,
+opaque assembly/DRA barriers, unknown directives, referenced return labels
+and reset tails. The rewrite never changes call or bank-bridge behavior.
+
 ## Adjacent shift/XOR masked stores
 
 `u8_shift_xor_masked_store_codegen_test.c26` pins reuse of the final accumulator

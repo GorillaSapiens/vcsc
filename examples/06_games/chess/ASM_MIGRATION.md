@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**17 converted, 159 problematic, zero unvisited**. This completes the visitation
+**18 converted, 158 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 147 executable instructions and fourteen labels, plus one zero-byte equate.
+remove 152 executable instructions and fifteen labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -267,4 +267,33 @@ repository hygiene/branding and migration/assembly inventory; both its status
 JSON and log summary were inspected (`thinking-prepare-focused.{json,log}`).
 All 112 emitted routine sections retain their exact same-toolchain baseline
 sizes. Full-suite validation uses `thinking-prepare-full.{json,log}` and is a
-separate pending result, not implied by the focused pass.
+separate result, not implied by the focused pass. That uninterrupted supervised
+run subsequently passed **1,445/1,445**, exit 0 and signal 0, in 3,587.38 seconds;
+both JSON status and log summary were inspected. The validated commit
+`f7c35b33` was fast-forwarded into local `chess` before follow-up 128.
+
+## Follow-up 128: reservoir rejection guard
+
+`search.c26:ai_random_choice:52` is now C26. The historical 071 trial grew
+68 -> 72 bytes; the current pre-change compiler produces 69 bytes, with one
+duplicated early RTS. A general peephole rewrite inverts the branch over that
+RTS and targets the nearby compiler-generated final RTS instead. It proves
+relative reach conservatively, counting potentially expanded branches and
+the fixed three-byte `.banktarget` descriptor. Unknown layout directives,
+inline assembly and DRA stop the proof; referenced early-return labels and
+reset tails retain their original behavior. No call or bank bridge changes.
+
+Same-updated-compiler assembly/C26 builds are **68 -> 68 bytes** with identical
+complete ROMs and exact sizes for all 112 emitted routine sections. Evidence:
+`reservoir-guard-assembly-baseline/`, `reservoir-guard-c26/`, and the pre-change
+`reservoir-guard-before-compiler/` under the existing evidence root.
+The rejection still yields without consuming the sampled value or advancing
+the candidate, preserving unbiased reservoir selection and stack bounds.
+
+Code-generation and peephole tests cover sharing, signed reach boundaries,
+bank descriptors, unknown directives, opaque assembly, DRA, referenced labels
+and reset tails. An executable oracle checks all 65,536 threshold/sample pairs.
+The supervised focused run passed **7/7**, exit 0 and signal 0; both status
+and log summary were inspected (`reservoir-guard-focused.{json,log}`).
+Fresh full-suite validation for this compiler change remains pending, recorded
+separately in `reservoir-guard-full.{json,log}`.

@@ -37,7 +37,7 @@ typedef struct {
 static const char *const peephole_rewrite_kind_names[] = {
    "branch_jmp_invert", "branch_next", "const_alu", "dead_load", "dup_lda", "dup_ldx", "dup_ldy",
    "dup_sta", "dup_status", "dup_stx", "dup_sty", "dup_tax", "dup_tay",
-   "dup_txa", "dup_tya", "jump_next", "never_branch", NULL
+   "dup_txa", "dup_tya", "jump_next", "never_branch", "shared_rts", NULL
 };
 
 typedef struct {
@@ -56,6 +56,7 @@ typedef struct {
    int pass_jump_next;
    int pass_branch_next;
    int pass_branch_jmp_invert;
+   int pass_shared_rts;
 } PeepholeStats;
 
 //! @brief Return xstrndup local data used by compiler assembly emitter; returned pointers alias existing storage unless explicitly allocated by the function name.
@@ -515,6 +516,88 @@ static bool invert_branch_over_jump(PeepholeLine *lines, int count, int index,
    stats->total_saved += jump->size;
    stats->pass_branch_jmp_invert++;
    log_rewrite("branch_jmp_invert", index, branch, jump->size);
+   *changed = 1;
+   return true;
+}
+
+//! @brief Share a conditional early RTS with the proven nearby final RTS.
+//! Only pure compiler procedures qualify. Calls retain their original form;
+//! the compiler-owned .banktarget descriptor has a fixed three-byte width.
+//! Unknown directives, opaque assembly, DRA and out-of-range targets stop proof.
+static bool share_conditional_rts(PeepholeLine *lines, int count, int index,
+                                  PeepholeStats *stats, int *changed) {
+   PeepholeLine *branch = &lines[index];
+   const char *inverse = inverse_branch_mnemonic(branch->mnemonic);
+   int ret_index;
+   int target_index = -1;
+   int distance = 0;
+   char buf[1024];
+   if (!branch->keep || !branch->is_generated || branch->is_inline_asm ||
+       branch->is_dra || !branch->size_relax_safe || !inverse ||
+       !branch->operand) return false;
+
+   ret_index = next_kept_effective_index(lines, count, index);
+   while (ret_index >= 0 && lines[ret_index].is_label_only) {
+      PeepholeLine *label = &lines[ret_index];
+      if (label->is_inline_asm || label->is_dra || !label->label) return false;
+      /* Removing the return must not change any other label entry edge. */
+      for (int j = 0; j < count; j++) {
+         if (j != ret_index && lines[j].keep && !lines[j].is_blank_or_comment &&
+             strstr(lines[j].trim, label->label)) return false;
+      }
+      ret_index = next_kept_effective_index(lines, count, ret_index);
+   }
+   if (ret_index < 0 || !lines[ret_index].is_generated ||
+       !lines[ret_index].size_relax_safe || lines[ret_index].is_inline_asm ||
+       lines[ret_index].is_dra || !lines[ret_index].is_instruction ||
+       strcmp(lines[ret_index].mnemonic, "rts") ||
+       !target_is_immediately_following_label(lines, count, ret_index, branch->operand))
+      return false;
+
+   for (int i = ret_index + 1; i < count; i++) {
+      PeepholeLine *line = &lines[i];
+      if (!line->keep || line->is_blank_or_comment) continue;
+      if (line->is_inline_asm || line->is_dra) return false;
+      if (line->is_label_only) {
+         if (line->label && !strcmp(line->label, "@fini")) {
+            int final_ret = next_kept_effective_index(lines, count, i);
+            if (final_ret < 0 || !lines[final_ret].is_generated ||
+                !lines[final_ret].size_relax_safe || !lines[final_ret].is_instruction ||
+                lines[final_ret].is_inline_asm || lines[final_ret].is_dra ||
+                strcmp(lines[final_ret].mnemonic, "rts")) return false;
+            target_index = i;
+            break;
+         }
+         continue;
+      }
+      if (line->is_directive) {
+         if (!line->is_generated || strncmp(line->trim, ".banktarget", 11) ||
+             !isspace((unsigned char)line->trim[11])) return false;
+         distance += 3;
+      }
+      else {
+         if (!line->is_generated || !line->size_relax_safe ||
+             !line->is_instruction || line->size <= 0) return false;
+         distance += is_branch_mnemonic(line->mnemonic) ? 5 : line->size;
+      }
+      if (distance > 127) return false;
+   }
+   if (target_index < 0) return false;
+   snprintf(buf, sizeof(buf), "    %s @fini", inverse);
+   free(branch->text);
+   branch->text = strdup(buf);
+   branch->trim = trim_in_place(branch->text);
+   free(branch->mnemonic);
+   branch->mnemonic = strdup(inverse);
+   free(branch->operand);
+   branch->operand = strdup("@fini");
+   branch->size = instruction_size_for(branch->mnemonic, branch->operand);
+   lines[ret_index].keep = false;
+   stats->pass_removed++;
+   stats->pass_saved++;
+   stats->total_saved++;
+   stats->pass_shared_rts++;
+   log_rewrite("shared_rts", index, branch, 1);
    *changed = 1;
    return true;
 }
@@ -991,6 +1074,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
    stats->pass_jump_next = 0;
    stats->pass_branch_next = 0;
    stats->pass_branch_jmp_invert = 0;
+   stats->pass_shared_rts = 0;
 
    for (int i = 0; i < count; i++) {
       PeepholeLine *line = &lines[i];
@@ -1022,7 +1106,8 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
       if (!line->is_instruction)
          continue;
 
-      if (invert_branch_over_jump(lines, count, i, stats, &changed)) {
+      if (invert_branch_over_jump(lines, count, i, stats, &changed) ||
+          share_conditional_rts(lines, count, i, stats, &changed)) {
          reset_peephole_state(&reg_a, &reg_x, &reg_y, &flags_value, mem_values);
          clear_state(&carry_state);
          clear_state(&decimal_state);
@@ -1341,7 +1426,7 @@ static void print_peephole_stats(int pass_index, const char *phase, PeepholeLine
    if (!get_xray(XRAY_PEEPHOLE))
       return;
 
-   message("%03d %-10s bytes=%d insns=%d removed=%d saved=%d total_saved=%d dup_load=%d dup_store=%d dup_transfer=%d dup_status=%d const_alu=%d dead_load=%d never_branch=%d jump_next=%d branch_next=%d branch_jmp_invert=%d",
+   message("%03d %-10s bytes=%d insns=%d removed=%d saved=%d total_saved=%d dup_load=%d dup_store=%d dup_transfer=%d dup_status=%d const_alu=%d dead_load=%d never_branch=%d jump_next=%d branch_next=%d branch_jmp_invert=%d shared_rts=%d",
          pass_index,
          phase,
          count_instruction_bytes(lines, count),
@@ -1358,7 +1443,8 @@ static void print_peephole_stats(int pass_index, const char *phase, PeepholeLine
          stats->pass_never_branch,
          stats->pass_jump_next,
          stats->pass_branch_next,
-         stats->pass_branch_jmp_invert);
+         stats->pass_branch_jmp_invert,
+         stats->pass_shared_rts);
 }
 
 //! @brief Emit peephole optimize for compiler assembly emitter diagnostics or output files.

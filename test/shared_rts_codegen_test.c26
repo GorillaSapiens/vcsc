@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// expectasmordered: .proc guard
+// expectasmordered: lda threshold
+// expectasmordered: cmp sample
+// expectasmordered: bcc @fini
+// expectasmordered: lda sample
+// expectasmordered: sta output
+// expectasmordered: @fini:
+// expectasmordered: rts
+include "machine_6502.c26"
+
+uint8_t threshold;
+uint8_t sample;
+uint8_t output;
+
+void guard(void) {
+   if (threshold < sample) {
+      return;
+   }
+   output := sample;
+}
+
+void main(void) {
+   guard();
+}

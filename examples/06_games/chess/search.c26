@@ -985,14 +985,11 @@ bank1 void ai_random_choice(void) {
    // C26-MIGRATION: search.c26:ai_random_choice:51; 68 -> 68 bytes, identical ROM (sweep-070).
    cell := 255 - value;
    ui_random();
-   // ASM-MIGRATION: problematic (search.c26:ai_random_choice:52). sweep-071 grows ai_random_choice 68 -> 72 bytes.
-   asm {
-      lda.z cell
-      cmp.z ui_rng
-      bcc @return
-      lda.z ui_rng
-      sta.z value
+   // C26-MIGRATION: search.c26:ai_random_choice:52; 68 -> 68 bytes, identical ROM (sweep-128).
+   if (cell < ui_rng) {
+      return;
    }
+   value := ui_rng;
    ai_remainder();
    // C26-MIGRATION: search.c26:ai_random_choice:53; 68 -> 68 bytes, identical ROM (sweep-072).
    if (!value) {
@@ -1000,7 +997,6 @@ bank1 void ai_random_choice(void) {
       ui_promotion := ui_cursor;
    }
    ai_random_advance();
-   asm @return:;
 }
 bank4 void ai_remainder(void) {
    // Eight bounded binary division steps, including a ninth carry bit.

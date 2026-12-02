@@ -93,6 +93,17 @@ static void check_branch_range(int padding, int backward, int expected) {
                 "branch inversion must honor signed displacement boundaries", out);
 }
 
+static void check_shared_return_range(int padding, const char *extra, int expected) {
+   char input[4096] = ".proc guarded\n    bcs @ready\n    rts\n@ready:\n";
+   if (extra) strcat(input, extra);
+   for (int i = 0; i < padding; ++i) strcat(input, "    nop\n");
+   strcat(input, "@fini:\n    rts\n.endproc\n");
+   char *out = run_pass(input);
+   require_true(contains(out, "bcc @fini") == expected &&
+                count_of(out, "    rts\n") == (expected ? 1 : 2),
+                "shared return must prove relative reach including descriptors", out);
+}
+
 int main(void) {
    char *out;
 
@@ -143,6 +154,23 @@ int main(void) {
    check_branch_range(128, 0, 0);
    check_branch_range(126, 1, 1);
    check_branch_range(127, 1, 0);
+
+   check_shared_return_range(127, NULL, 1);
+   check_shared_return_range(128, NULL, 0);
+   check_shared_return_range(121, "    jsr callee\n    .banktarget callee\n", 1);
+   check_shared_return_range(122, "    jsr callee\n    .banktarget callee\n", 0);
+   check_shared_return_range(1, "    .align 256\n", 0);
+   check_shared_return_range(1, "    .byte 0\n", 0);
+   check_shared_return_range(1, EMIT_INLINE_ASM_BEGIN_MARKER "\n    nop\n"
+                                 EMIT_INLINE_ASM_END_MARKER "\n", 0);
+   check_shared_return_range(1, EMIT_DRA_BEGIN_MARKER "\n    nop\n"
+                                 EMIT_DRA_END_MARKER "\n", 0);
+   out = run_pass(".proc guarded\n    bcs @ready\n@early:\n    rts\n@ready:\n    bne @early\n@fini:\n    rts\n.endproc\n");
+   require_true(count_of(out, "    rts\n") == 2 && !contains(out, "bcc @fini"),
+                 "a referenced early-return label must retain its entry behavior", out);
+   out = run_pass(".proc main\n    bcs @ready\n    rts\n@ready:\n    nop\n@fini:\n    jmp ($fffc)\n.endproc\n");
+   require_true(contains(out, "bcs @ready") && contains(out, "    rts\n") &&
+                !contains(out, "bcc @fini"), "reset tails are not shared RTS targets", out);
 
    out = run_pass(".proc callee\n    rts\n.endproc\n.proc caller\n    bne @continue\n    jmp callee\n@continue:\n    rts\n.endproc\n");
    require_true(contains(out, "bne @continue") && contains(out, "jmp callee") &&
