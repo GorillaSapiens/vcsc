@@ -1,0 +1,22 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda dirty
+// expectasmordered: and selected
+// expectasmordered: cmp #$ff
+// expectasmordered: bne @or_end_
+// expectasmordered: lda ep
+// expectasmordered: cmp #$40
+// forbidasm: jmp @or_end_
+include "machine_6502.c26"
+uint8_t dirty;
+uint8_t selected;
+uint8_t ep;
+uint8_t result;
+void guard(void) {
+   if ((dirty & selected) != 255 || (ep >= 64 && ep != 255)) {
+      return;
+   }
+   result := 1;
+}
+void main(void) {
+   guard();
+}

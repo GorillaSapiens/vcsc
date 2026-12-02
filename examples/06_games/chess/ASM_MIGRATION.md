@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**18 converted, 158 problematic, zero unvisited**. This completes the visitation
+**19 converted, 157 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 152 executable instructions and fifteen labels, plus one zero-byte equate.
+remove 162 executable instructions and seventeen labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -297,3 +297,30 @@ The supervised focused run passed **7/7**, exit 0 and signal 0; both status
 and log summary were inspected (`reservoir-guard-focused.{json,log}`).
 Fresh full-suite validation for this compiler change remains pending, recorded
 separately in `reservoir-guard-full.{json,log}`.
+
+## Follow-up 129: search-entry readiness guard
+
+`computer.c26:ui_computer:5` is now C26. The initial trial reproduced the
+historical growth **246 -> 252 bytes**. The compiler now emits a direct true
+branch for a memory-masked byte comparison at the left of `||`, eliminating
+the generic short-circuit jump bridge. The byte-guard classifier accepts an
+ordinary directly addressed unsigned-byte mask operand without runtime address
+setup, with semantic read metadata retained. Hardware/ref mask operands,
+BCD/signed values and side effects retain normal lowering. Existing scalar
+and constant-mask OR paths remain unchanged. RHS evaluation stays short-circuited.
+
+The routine is **246 -> 246 bytes** with the same updated compiler, and the
+entire ROM is byte-identical both to its assembly counterpart and to the
+pre-change build. Evidence: `entry-guard-baseline/`, `entry-guard-first/`,
+`entry-guard-final-baseline/` and `entry-guard-final/` under the existing root.
+No bank bridge, pause, stack, search budget or graphics sequence changes.
+
+The executable oracle checks every dirty/selected byte pair, every EP byte
+with drained state, short-circuit RHS call counts, and postfix mask side
+effects. A code-generation test pins the direct branch and forbids the old
+jump bridge. This work uses a separate worktree while follow-up 128's full
+suite runs on unchanged sources; no concurrent full suite is started here.
+Fresh full-suite certification for follow-up 129 remains pending.
+The supervised focused run passed **11/11**, exit 0 and signal 0; status JSON
+and log summary were both inspected (`entry-guard-focused.{json,log}`). All
+112 emitted routine sections retain exact same-toolchain baseline sizes.

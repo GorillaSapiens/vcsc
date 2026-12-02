@@ -1,0 +1,100 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t dirty;
+uint8_t selected;
+uint8_t ep;
+uint8_t result;
+uint8_t expected;
+uint8_t calls;
+uint8_t saved;
+
+void guard(void) {
+   if ((dirty & selected) != 255 || (ep >= 64 && ep != 255)) {
+      return;
+   }
+   result := 1;
+}
+
+uint8_t rhs(void) {
+   calls++;
+   return 1;
+}
+
+void verify(void) {
+   expected := 0;
+   if (dirty == 255 && selected == 255) {
+      if (ep < 64 || ep == 255) {
+         expected := 1;
+      }
+   }
+   result := 0;
+   guard();
+   if (result != expected) {
+      asm {
+         lda #$ff
+         ldx #1
+         ldy #0
+         jsr $ffff
+      }
+   }
+   calls := 0;
+   result := 0;
+   if ((dirty & selected) != 255 || rhs()) {
+      result := 1;
+   }
+   if (!result || (dirty == 255 && selected == 255 && calls != 1) ||
+       ((dirty != 255 || selected != 255) && calls)) {
+      asm {
+         lda #$ff
+         ldx #2
+         ldy #0
+         jsr $ffff
+      }
+   }
+   // A postfix mask operand must retain its update and original value.
+   saved := selected;
+   calls := 0;
+   result := 0;
+   if ((dirty & selected++) != 255 || rhs()) {
+      result := 1;
+   }
+   if (!result || selected != (uint8_t)(saved + 1) ||
+       (dirty == 255 && saved == 255 && calls != 1) ||
+       ((dirty != 255 || saved != 255) && calls)) {
+      asm {
+         lda #$ff
+         ldx #3
+         ldy #0
+         jsr $ffff
+      }
+   }
+   selected := saved;
+}
+
+void main(void) {
+   dirty := 0;
+   do {
+      selected := 0;
+      do {
+         ep := dirty ^ selected;
+         verify();
+         selected++;
+      } while (selected);
+      dirty++;
+   } while (dirty);
+   dirty := 255;
+   selected := 255;
+   ep := 0;
+   do {
+      verify();
+      ep++;
+   } while (ep);
+   asm {
+      lda #$ff
+      ldx #0
+      ldy #0
+      jsr $ffff
+   }
+}

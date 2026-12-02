@@ -23,6 +23,14 @@ It runs three kinds of files:
 - metadata-bearing `.pl` tests ... self-contained Perl drivers discovered and run directly by `test.pl`
 - `.test` files ... generic non-Perl command wrappers and runner-harness fixtures driven entirely by header comments
 
+## Memory-masked OR guards
+
+`u8_masked_or_guard_codegen_test.c26` pins direct true branching on a byte
+comparison masked by an ordinary memory byte at the left of `||`.
+`e2e_u8_masked_or_guard_verify.c26` checks all 65,536 dirty/selected pairs,
+all EP values with drained state, short-circuit RHS calls and postfix mask
+side effects. Existing scalar and constant-mask OR lowering remains unchanged.
+
 ## Shared conditional returns
 
 `shared_rts_codegen_test.c26` pins an early byte-comparison return sharing the

@@ -2556,6 +2556,7 @@ static bool compile_direct_u8_or_chain_branch_false(ASTNode *expr, Context *ctx,
 bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
                                    const char *label, bool branch_true) {
    DirectByteOperand lhs, rhs;
+   DirectByteOperand mask_operand = {0};
    ASTNode *source;
    unsigned char mask = 0xff;
    long long constant;
@@ -2590,8 +2591,14 @@ bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
    if (source && source->count == 2 && !strcmp(source->name, "&")) {
       masked = true;
       lhs = classify_direct_byte_operand(ctx, source->children[0], false);
-      if (!direct_byte_operand_is_plain_uint8(&lhs) ||
-          !eval_direct_byte_constant(source->children[1], lhs.lv.type, &mask)) return false;
+      if (!direct_byte_operand_is_plain_uint8(&lhs)) return false;
+      if (!eval_direct_byte_constant(source->children[1], lhs.lv.type, &mask)) {
+         mask_operand = classify_direct_byte_operand(ctx, source->children[1], false);
+         /* Do not move hardware reads or address setup across the live A value. */
+         if (!comparison || !direct_byte_operand_is_plain_uint8(&mask_operand) ||
+             !mask_operand.direct_memory || mask_operand.lv.is_absolute_ref ||
+             mask_operand.lv.is_ref) return false;
+      }
    }
    else lhs = classify_direct_byte_operand(ctx, source, false);
    if (!direct_byte_operand_is_plain_uint8(&lhs) || lhs.immediate ||
@@ -2608,7 +2615,13 @@ bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
        (!rhs.immediate && !rhs.direct_memory && !rhs.local_scratch))) return false;
    if (!label) return true;
    emit_load_direct_byte_operand(ctx, &lhs);
-   if (masked) emit(&es_code, "    and #$%02x\n", (unsigned)mask);
+   if (masked) {
+      if (mask_operand.valid) {
+         emit_lvalue_semantic_use(ctx, &mask_operand.lv, "read");
+         emit_fixed_address_op("and", mask_operand.expr, mask_operand.offset);
+      }
+      else emit(&es_code, "    and #$%02x\n", (unsigned)mask);
+   }
    if (immediate) emit(&es_code, "    cmp #$%02x\n", (unsigned)constant);
    else emit_cmp_direct_byte_operand(ctx, &rhs);
    const char *branch = !strcmp(op, "==") ? (branch_true ? "beq" : "bne") :
@@ -2968,6 +2981,24 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
       const char *end_label = next_label("or_end");
       if (!end_label) {
          return false;
+      }
+
+      /* A memory-masked comparison has a compact true edge as well as a
+         false edge. Keep existing scalar/constant-mask lowering unchanged. */
+      ASTNode *masked_lhs = lhs && lhs->count == 2
+         ? (ASTNode *)unwrap_expr_node(lhs->children[0]) : NULL;
+      long long mask_constant;
+      if (masked_lhs && masked_lhs->count == 2 && !strcmp(masked_lhs->name, "&") &&
+          !expr_is_integer_constant_expr(masked_lhs->children[1], &mask_constant) &&
+          compile_direct_u8_guard_test(ctx, lhs, NULL, true)) {
+         compile_direct_u8_guard_test(ctx, lhs, end_label, true);
+         if (!compile_condition_branch_false(expr->children[1], ctx, false_label)) {
+            free((void *)end_label);
+            return false;
+         }
+         emit(&es_code, "%s:\n", end_label);
+         free((void *)end_label);
+         return true;
       }
 
       /* !A || B is false only when A is true and B is false.  Branching to

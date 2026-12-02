@@ -102,20 +102,9 @@ bank0 void ui_computer(void) {
       }
    }
    if (!(ui_game & 4)) {
-      // ASM-MIGRATION: problematic (computer.c26:ui_computer:5). sweep-005 grows ui_computer 246 -> 252 bytes.
-      asm {
-         lda.z ui_dirty
-         and.z ui_selected
-         cmp #255
-         bne @entry_return
-         lda.z ui_ep
-         cmp #64
-         bcc @entry_ready
-         cmp #255
-         beq @entry_ready
-         @entry_return:
-         rts
-         @entry_ready:
+      // C26-MIGRATION: computer.c26:ui_computer:5; 246 -> 246 bytes, identical ROM (sweep-129).
+      if ((ui_dirty & ui_selected) != 255 || (ui_ep >= 64 && ui_ep != 255)) {
+         return;
       }
       ui_repeat := ui_cursor;
       ui_game |= 4;
