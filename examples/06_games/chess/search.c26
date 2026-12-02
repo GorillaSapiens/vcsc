@@ -183,7 +183,7 @@ bank7 void ai_context_load(void) {
    }
 }
 bank7 void ai_context_fields(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_context_fields:9).
+   // ASM-MIGRATION: problematic (search.c26:ai_context_fields:9). sweep-091 C26 byte-address array is rejected as lacking link-time initializers.
    asm {
       .byte ui_selected,ui_cursor,ui_pending,ui_promotion
       .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover,ui_glyph
@@ -218,7 +218,7 @@ bank4 void ui_search_begin(void) {
       sta.z write_port + 1
    }
    if (!ui_level) {
-      // ASM-MIGRATION: unvisited (search.c26:ui_search_begin:12).
+      // ASM-MIGRATION: problematic (search.c26:ui_search_begin:12). sweep-080 C26 sampler seed/budget setup overflows bank4.
       asm {
          lda.z ui_rng
          sta.z operand
@@ -239,7 +239,7 @@ bank4 void ui_search_begin(void) {
 bank5 void ai_random_draw(void) {
    // Maximal 16-bit LFSR. Accept 1..61440, giving each 12-bit pair
    // exactly fifteen representatives, including pair zero.
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_draw:13).
+   // ASM-MIGRATION: problematic (search.c26:ai_random_draw:13). sweep-081 word LFSR and coordinate extraction overflow bank5.
    asm {
       lsr.z operand + 1
       ror.z operand
@@ -280,7 +280,7 @@ bank5 void ai_random_draw(void) {
    }
 }
 inline void ai_random_step(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:14).
+   // ASM-MIGRATION: problematic (search.c26:ai_random_step:14). Coupled sweep-082 with blocks 15-17 overflows bank4.
    asm {
       @random_continue:
       lda INTIM
@@ -297,7 +297,7 @@ inline void ai_random_step(void) {
    }
    ai_random_exhausted();
    return;
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:15).
+   // ASM-MIGRATION: problematic (search.c26:ai_random_step:15). Coupled bounded sampler-loop rewrite in sweep-082 overflows bank4.
    asm {
       @budget:
       lda.z write_port
@@ -307,7 +307,7 @@ inline void ai_random_step(void) {
       dec.z write_port
    }
    ai_random_draw();
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:16).
+   // ASM-MIGRATION: problematic (search.c26:ai_random_step:16). Coupled bounded sampler-loop rewrite in sweep-082 overflows bank4.
    asm {
       lda.z ui_selected
       cmp #255
@@ -316,7 +316,7 @@ inline void ai_random_step(void) {
    }
    // Random probes are root-only: ownership already matches the real turn.
    ai_rules();
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:17).
+   // ASM-MIGRATION: problematic (search.c26:ai_random_step:17). Coupled bounded sampler-loop rewrite in sweep-082 overflows bank4.
    asm {
       lda.z ui_valid
       cmp #64
@@ -353,7 +353,7 @@ bank4 void ai_peek(void) {
 }
 bank7 void ai_read_piece(void) {
    ai_map_node();
-   // ASM-MIGRATION: unvisited (search.c26:ai_read_piece:18).
+   // ASM-MIGRATION: problematic (search.c26:ai_read_piece:18). sweep-090 mapped nibble read and register ABI restoration overflow bank7.
    asm {
       sty.z slot
       lda.z ui_square
@@ -375,7 +375,7 @@ bank7 void ai_read_piece(void) {
 }
 bank7 void ai_read_byte(void) {
    ai_map_node();
-   // ASM-MIGRATION: unvisited (search.c26:ai_read_byte:19).
+   // ASM-MIGRATION: problematic (search.c26:ai_read_byte:19). sweep-084 C26 mapped byte read/register result overflows bank7.
    asm {
       lda.z ui_square
       lsr a
@@ -387,7 +387,7 @@ bank7 void ai_read_byte(void) {
 }
 bank7 void ai_write_byte(void) {
    ai_map_node();
-   // ASM-MIGRATION: unvisited (search.c26:ai_write_byte:20).
+   // ASM-MIGRATION: problematic (search.c26:ai_write_byte:20). sweep-085 C26 mapped byte write overflows bank7.
    asm {
       lda.z next_rank
       clc
@@ -404,29 +404,14 @@ bank7 void ai_write_byte(void) {
 }
 bank5 void ai_put(void) {
    ai_read_byte();
-   // ASM-MIGRATION: unvisited (search.c26:ai_put:21).
-   asm {
-      sta.z value
-      lda.z ui_square
-      and #1
-      beq @even
-      lda.z ui_piece
-      asl a
-      asl a
-      asl a
-      asl a
-      sta.z kind
-      lda.z value
-      and #15
-      ora.z kind
-      sta.z value
-      jmp @put_done
-      @even:
-      lda.z value
-      and #240
-      ora.z ui_piece
-      sta.z value
-      @put_done:
+   // C26-MIGRATION: search.c26:ai_put:21; 45 -> 45 bytes, identical ROM (sweep-083).
+   value := $A;
+   if (ui_square & 1) {
+      kind := ui_piece << 4;
+      value := (value & 15) | kind;
+   }
+   else {
+      value := (value & 240) | ui_piece;
    }
    ai_write_byte();
 }
@@ -451,7 +436,7 @@ bank5 void ai_make(void) {
    ai_get();
    // Register-only special-move geometry avoids promoted arithmetic temporaries
    // and leaves enough VBLANK for the bounded child-copy/make slice.
-   // ASM-MIGRATION: unvisited (search.c26:ai_make:22).
+   // ASM-MIGRATION: problematic (search.c26:ai_make:22). Coupled sweep-086 with block 23 grows ai_make 381 -> 392 bytes.
    asm {
       lda.z ui_glyph
       and #7
@@ -467,7 +452,7 @@ bank5 void ai_make(void) {
    ui_square := ui_ep;
    ui_piece := 0;
    ai_put();
-   // ASM-MIGRATION: unvisited (search.c26:ai_make:23).
+   // ASM-MIGRATION: problematic (search.c26:ai_make:23). Coupled en-passant/castle geometry in sweep-086 grows ai_make 381 -> 392 bytes.
    asm {
       jmp @place
       @try_castle:
@@ -609,7 +594,7 @@ bank5 void ai_next(void) {
 // Signed 16-bit comparisons, register-only: ui_colors[0..1] is the returned
 // child value, offset the best, operand alpha, write_port beta.
 inline void ai_update(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_update:32).
+   // ASM-MIGRATION: problematic (search.c26:ai_update:32). Coupled sweep-087 with block 33 overflows bank2.
    asm {
       lda.z ui_colors + 1
       eor #128
@@ -630,7 +615,7 @@ inline void ai_update(void) {
    }
    ui_pending := ui_selected;
    ui_promotion := ui_cursor;
-   // ASM-MIGRATION: unvisited (search.c26:ai_update:33).
+   // ASM-MIGRATION: problematic (search.c26:ai_update:33). Coupled signed score/bounds update in sweep-087 overflows bank2.
    asm {
       @alpha:
       lda.z operand + 1
@@ -686,7 +671,7 @@ bank4 void ui_search_step(void) {
    }
    if (ai_phase == 7) {
       // Set child bounds in their own slice, after the board copy is safe.
-      // ASM-MIGRATION: unvisited (search.c26:ui_search_step:35).
+      // ASM-MIGRATION: problematic (search.c26:ui_search_step:35). sweep-089 C26 negated child-bound setup overflows bank4.
       asm {
          lda.z operand
          sta.z ui_colors
@@ -761,7 +746,7 @@ bank4 void ui_search_step(void) {
    if (ai_ply) {
       ai_history_load();
    }
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:37).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:37). Coupled sweep-088 with blocks 38-45 overflows bank4.
    asm {
       lda.z startup_phase
       cmp #1
@@ -778,7 +763,7 @@ bank4 void ui_search_step(void) {
    ai_context_save();
    ai_child_begin();
    ai_phase := 8;
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:38).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:38). Coupled bounded phase dispatch in sweep-088 overflows bank4.
    asm {
       jmp @done
       @not_descend:
@@ -802,7 +787,7 @@ bank4 void ui_search_step(void) {
    ai_phase := 7;
    ai_history_save();
    return;
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:39).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:39). Coupled bounded phase dispatch in sweep-088 overflows bank4.
    asm {
       @not_make:
       cmp #2
@@ -810,7 +795,7 @@ bank4 void ui_search_step(void) {
    }
    ui_pixels[0] := 14;
    ui_pixels[4] := 63;
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:40).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:40). Coupled check-setup phase dispatch in sweep-088 overflows bank4.
    asm {
       lda.z ui_game
       eor.z ai_ply
@@ -819,7 +804,7 @@ bank4 void ui_search_step(void) {
    }
    ui_pixels[0] := 6;
    ui_pixels[4] := 0;
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:41).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:41). Coupled check-setup phase dispatch in sweep-088 overflows bank4.
    asm {
       @white_king:
       lda #2
@@ -834,7 +819,7 @@ bank4 void ui_search_step(void) {
       bne @not_check
    }
    ai_rules();
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:42).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:42). Coupled check-result phase dispatch in sweep-088 overflows bank4.
    asm {
       lda.z ui_valid
       cmp #64
@@ -867,7 +852,7 @@ bank4 void ui_search_step(void) {
       bcs @not_leaf
    }
    ai_leaf();
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:43).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:43). Coupled leaf/evaluation phase dispatch in sweep-088 overflows bank4.
    asm {
       jmp @done
       @not_leaf:
@@ -876,7 +861,7 @@ bank4 void ui_search_step(void) {
       bne @not_evaluate
    }
    ai_evaluate();
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:44).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:44). Coupled leaf/evaluation phase dispatch in sweep-088 overflows bank4.
    asm {
       jmp @done
       @not_evaluate:
@@ -884,7 +869,7 @@ bank4 void ui_search_step(void) {
       bne @not_random
    }
    ai_random_choice();
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:45).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:45). Coupled random-selection phase dispatch in sweep-088 overflows bank4.
    asm {
       jmp @done
       @not_random:

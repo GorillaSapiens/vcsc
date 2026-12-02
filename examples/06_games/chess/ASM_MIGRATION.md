@@ -30,7 +30,8 @@ The annotation-only baseline is byte-identical to commit `65a9e588`'s ROM.
 ## Batch 001 checkpoint
 
 54 original blocks visited: **6 converted, 48 problematic, 122 unvisited**.
-The sweep is not complete. Six accepted blocks remove 64 assembly instructions;
+The sweep is not complete. Six accepted blocks remove 64 assembly statements
+(59 executable instructions and five labels);
 the combined production ROM is byte-identical to the annotation-only baseline.
 No compiler changes or new executable assembly are part of this batch.
 
@@ -90,7 +91,8 @@ No full suite has run on these sweep batches yet.
 47 more original blocks visited: **8 converted, 39 problematic**. Cumulative
 inventory: **14 converted, 87 problematic, 75 unvisited**. All counted off-beam
 blocks in `renderer.c26` and `kings.c26` have now been tried. The sweep remains
-incomplete. The two batches remove 102 handwritten executable instructions,
+incomplete. The two batches remove 102 handwritten assembly statements
+(94 executable instructions and eight labels),
 plus one assembler equate replaced by a zero-storage C26 hardware declaration.
 
 | ID | Trial | Assembled footprint |
@@ -121,3 +123,27 @@ capacity. Original carry/Y contracts remain untouched in production.
 
 Batch 002 focused validation uses separately named
 `asm-sweep-batch-002-focused` log/status files; it is not a full-suite run.
+
+## Batch 003 checkpoint
+
+25 more original blocks visited: **1 converted, 24 problematic**. Cumulative
+inventory: **15 converted, 111 problematic, 50 unvisited**. The sweep is not
+complete. The retained packed-piece write (`search.c26:ai_put:21`, trial 083)
+remains exactly 45 bytes and independently reproduced the baseline ROM.
+
+Trials 080-082, 084-085, and 087-090 exceed bank capacity. Coupled special-move
+geometry trial 086 grows `ai_make` from 381 to 392 bytes. Trial 091 cannot emit
+the byte-address context table as C26 constant link-time initializers. Original
+mapper, stack, score, special-move and table implementations remain intact.
+
+The 15 conversions remove **113 executable instructions and ten labels**, plus
+one separate zero-byte equate. Earlier batch counts described inventory
+statements as instructions; the distinction is corrected above. No size or ROM
+comparison relied on those source counts: all acceptance decisions use actual
+assembled sizes and complete ROM comparisons.
+
+The combined playable build is `asm-sweep-batch-003/vcs_chess.3e.bin` under the
+same evidence root. It is byte-identical to the baseline, and all 112 routine
+sections retain their exact baseline sizes. Marker coverage and the reviewed
+assembly allowlist pass. Batch 002's isolated nine-test supervised run remains
+separate from this source checkpoint; it cannot certify batch 003's sources.
