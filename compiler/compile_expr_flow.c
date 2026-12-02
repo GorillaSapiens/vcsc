@@ -2177,6 +2177,29 @@ static bool emit_cmp_direct_byte_operand(Context *ctx, const DirectByteOperand *
    return true;
 }
 
+//! @brief Prove a direct array comparison index is byte-sized without truncation.
+//! Integer-promoted sums/products must keep their full index, while byte masks
+//! have a mathematically bounded result even after integer promotion.
+static bool direct_u8_compare_array_index(Context *ctx, ASTNode *expr) {
+   ASTNode *index = (ASTNode *)unwrap_expr_node(direct_single_subscript_expr(expr));
+   const ASTNode *type;
+   long long value;
+   if (!index || !direct_u8_expr_supported(ctx, index)) return false;
+   if (expr_is_integer_constant_expr(index, &value)) return value >= 0 && value <= 255;
+   type = expr_value_type(index, ctx);
+   if (type && type_size_from_node(type) == 1 && !type_is_signed_integer(type) &&
+       !type_is_bcd_integer(type) &&
+       declarator_pointer_depth(expr_value_declarator(index, ctx)) == 0) return true;
+   if (index->count == 2 && !strcmp(index->name, "&") &&
+       expr_is_integer_constant_expr(index->children[1], &value) && value >= 0 && value <= 255) {
+      type = expr_value_type(index->children[0], ctx);
+      return type && type_size_from_node(type) == 1 && !type_is_signed_integer(type) &&
+         !type_is_bcd_integer(type) &&
+         declarator_pointer_depth(expr_value_declarator(index->children[0], ctx)) == 0;
+   }
+   return false;
+}
+
 //! @brief Emit the false branch for an unsigned byte comparison, if eligible.
 static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
                                                    const char *false_label) {
@@ -2189,6 +2212,7 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
    char lhs_array_symbol[256];
    bool lhs_direct_expr = false;
    bool lhs_bounded_mask = false;
+   bool lhs_direct_array = false;
    const char *op;
    bool rhs_immediate = false;
    InitConstValue rhs_constant = {0};
@@ -2241,7 +2265,8 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
          if (!direct_single_subscript_expr(lhs_expr) ||
              !resolve_ref_argument_lvalue(ctx, lhs_expr, &lhs_array) ||
              lhs_array.size != 1 || lhs_array.is_bitfield || lhs_array.is_absolute_ref ||
-             lhs_array.is_ref || lhs_array.object_is_const ||
+             lhs_array.is_ref ||
+             !direct_u8_compare_array_index(ctx, lhs_expr) ||
              type_is_signed_integer(lhs_array.type) || type_is_bcd_integer(lhs_array.type) ||
              declarator_pointer_depth(lhs_array.base_declarator) > 0 ||
              declarator_array_count(lhs_array.base_declarator) <= 0 ||
@@ -2251,6 +2276,7 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
             return false;
          }
          lhs_direct_expr = true;
+         lhs_direct_array = true;
          lhs_type = expr_value_type(lhs_expr, ctx);
       }
    }
@@ -2298,7 +2324,7 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
       if (lhs_direct_expr) {
          /* CMP must not need address setup after the result is live in A.
             Signed/wide/ref/hardware operands retain the generic path. */
-         if (!lhs_bounded_mask || !direct_byte_operand_is_plain_uint8(&rhs) ||
+         if (!(lhs_bounded_mask || lhs_direct_array) || !direct_byte_operand_is_plain_uint8(&rhs) ||
              rhs.lv.is_ref || rhs.lv.is_absolute_ref ||
              (!rhs.direct_memory && !rhs.local_scratch)) return false;
          if (!compile_direct_u8_expr_to_a(ctx, lhs_expr) ||

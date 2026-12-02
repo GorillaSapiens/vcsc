@@ -1,0 +1,115 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+const uint8_t counts[4] := {4,5,17,255};
+uint8_t rank;
+uint8_t cell;
+uint8_t output;
+uint8_t expected;
+uint8_t flags;
+uint8_t expected_flags;
+uint8_t wide[257];
+
+void guard(void) {
+   if (counts[rank & 3] != cell) {
+      return;
+   }
+   output := 1;
+}
+
+void fail(uint8_t code) {
+   asm {
+      ldy #0
+      lda fail$code,y
+      tax
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void main(void) {
+   rank := 0;
+   do {
+      expected := 4;
+      if (rank % 4 == 1) {
+         expected := 5;
+      }
+      if (rank % 4 == 2) {
+         expected := 17;
+      }
+      if (rank % 4 == 3) {
+         expected := 255;
+      }
+      cell := 0;
+      do {
+         output := 0;
+         guard();
+         if ((cell == expected && output != 1) || (cell != expected && output)) {
+            fail(1);
+         }
+         flags := 0;
+         expected_flags := 0;
+         if (counts[rank & 3] < cell) {
+            flags |= 1;
+         }
+         if (expected < cell) {
+            expected_flags |= 1;
+         }
+         if (counts[rank & 3] <= cell) {
+            flags |= 2;
+         }
+         if (expected <= cell) {
+            expected_flags |= 2;
+         }
+         if (counts[rank & 3] > cell) {
+            flags |= 4;
+         }
+         if (expected > cell) {
+            expected_flags |= 4;
+         }
+         if (counts[rank & 3] >= cell) {
+            flags |= 8;
+         }
+         if (expected >= cell) {
+            expected_flags |= 8;
+         }
+         if (counts[rank & 3] == cell) {
+            flags |= 16;
+         }
+         if (expected == cell) {
+            expected_flags |= 16;
+         }
+         if (flags != expected_flags) {
+            fail(5);
+         }
+         cell++;
+      } while (cell);
+      rank++;
+   } while (rank);
+
+   // Explicitly wide addition must remain a 16-bit index.
+   wide[0] := 11;
+   wide[256] := 99;
+   rank := 255;
+   cell := 99;
+   if (wide[(uint16_t)rank + 1] != cell) {
+      fail(2);
+   }
+   if (wide[(uint16_t)rank + 1] != 99) {
+      fail(3);
+   }
+   // A postfix index must retain its side effect and old value.
+   rank := 0;
+   cell := 4;
+   if (counts[rank++] != cell || rank != 1) {
+      fail(4);
+   }
+   asm {
+      lda #$ff
+      ldx #0
+      ldy #0
+      jsr $ffff
+   }
+}

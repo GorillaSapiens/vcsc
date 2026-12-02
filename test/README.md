@@ -23,6 +23,15 @@ It runs three kinds of files:
 - metadata-bearing `.pl` tests ... self-contained Perl drivers discovered and run directly by `test.pl`
 - `.test` files ... generic non-Perl command wrappers and runner-harness fixtures driven entirely by header comments
 
+## Indexed byte-table comparisons
+
+`u8_indexed_table_compare_codegen_test.c26` requires a direct indexed const-table
+load followed by a memory-byte comparison, without pointer or expression scratch.
+`e2e_u8_indexed_table_compare_verify.c26` checks every rank/sample byte pair
+across all six comparison operators, plus wide-index and postfix-index fallbacks.
+Direct arrays use the existing index-register lowering, preserving live X-loop
+counters; pointer/ref-backed arrays and hardware RHS operands keep generic paths.
+
 ## Fixed-bank C26 calls
 
 `vcs_fixed_window_relocations.pl` exercises ordinary C26 calls to neutral and

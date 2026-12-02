@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**19 converted, 157 problematic, zero unvisited**. This completes the visitation
+**20 converted, 156 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 162 executable instructions and seventeen labels, plus one zero-byte equate.
+remove 168 executable instructions and eighteen labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -363,3 +363,39 @@ The supervised final focused run passed **5/5**, exit 0 and signal 0; status
 and log summary were inspected (`fixed-bank-call-final-focused.{json,log}`).
 The execution witness also checks restoration of the CPU stack pointer. This
 is focused validation, not a new full-suite certification of the parent work.
+
+## Follow-up 130: setup-count guard
+
+`renderer.c26:ir_start_setup:19` is now C26. The first trial still overflowed
+bank5: the existing comparison lowerer excluded const arrays and used generic
+pointer/expression scratch for a table-versus-byte comparison. The compiler
+now allows a directly allocated unsigned-byte array load to compare against
+an ordinary directly addressed unsigned byte without materializing scratch.
+The existing array load lowerer owns X/Y selection and preserves live X-loop
+counters. Pointer/ref arrays, hardware RHS reads, signed/BCD bytes, side effects
+and explicitly wide indices keep their normal paths. A byte-index proof avoids
+narrowing explicitly wide arithmetic merely to obtain indexed addressing.
+
+The source spells the equality comparison with the table first, so the existing
+direct load path can consume its result in A. The two legacy single-line rank
+INC/DEC operations in this routine are also C26, permitting the rejection guard
+to share the final RTS without an opaque-assembly boundary. Those two operations
+were outside the counted 176-block inventory and retain identical instructions.
+
+Same-updated-compiler comparison: **46 -> 46 bytes**, and all **112 routine
+sections retain exact sizes**. The updated compiler leaves the original-assembly
+ROM unchanged. The conversion changes only five ROM bytes: `LDA cell; CMP table,X`
+becomes `LDA table,X; CMP cell`. Instruction widths and combined cycle counts
+(including indexed page-cross penalties) are equal. Equality controls the same
+branch; on the continuing equal path A and carry also match. The only caller is
+C26 `startup_work`, which consumes no returned register/flags on rejection.
+There is no bank/stack, search-budget, pause, graphics-clear or raster change.
+
+Evidence under the existing root: `setup-count-assembly-baseline/`, the failed
+`setup-count-first.log`, `setup-count-final-baseline/`, and `setup-count-final/`.
+The codegen fixture forbids scratch; an executable oracle checks all 65,536
+rank/sample pairs across all six comparison operators, explicit wide indexing
+and postfix side effects. Native/full-suite validation remains pending and is
+recorded separately in `setup-count-full.{json,log}`.
+The supervised focused run passed **10/10**, exit 0 and signal 0; both status
+JSON and log summary were inspected (`setup-count-focused.{json,log}`).

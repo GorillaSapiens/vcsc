@@ -297,25 +297,19 @@ bank7 void startup_work(void) {
 }
 bank5 void ir_start_setup(void) {
    ir_setup();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_start_setup:19). sweep-050 C26 setup-count guard overflows bank5.
-   asm {
-      lda.z rank
-      and #3
-      tax
-      lda.z cell
-      cmp ir_count,x
-      bne @setup_return
+   // C26-MIGRATION: renderer.c26:ir_start_setup:19; 46 -> 46 bytes, equality operands reversed (sweep-130).
+   if (ir_count[rank & 3] != cell) {
+      return;
    }
    offset := 0;
    if (!(rank & 1)) {
-      asm inc.z rank;
+      rank++;
       startup_phase := 0;
    }
    else {
-      asm dec.z rank;
+      rank--;
       startup_phase := 2;
    }
-   asm @setup_return:;
 }
 // The copy orchestration executes in ROM 4; only ir_copy touches mapped RAM.
 bank4 void ir_start_copy(void) {

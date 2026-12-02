@@ -1,0 +1,23 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda rank
+// expectasmordered: and #$03
+// expectasmordered: tax
+// expectasmordered: lda counts,x
+// expectasmordered: cmp cell
+// expectasmordered: bne @fini
+// forbidasm: __vcsc_scratch_
+// forbidasm: ptr0
+include "machine_6502.c26"
+const uint8_t counts[4] := {4,5,4,5};
+uint8_t rank;
+uint8_t cell;
+uint8_t output;
+void guard(void) {
+   if (counts[rank & 3] != cell) {
+      return;
+   }
+   output := 1;
+}
+void main(void) {
+   guard();
+}
