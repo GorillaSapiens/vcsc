@@ -30,7 +30,7 @@ bank2 void ai_time_begin(void) {
 // Called once per frame at main's stack depth, never once per search quantum.
 // Does not borrow the live rules/evaluation buffers or history aliases.
 bank2 void ai_clock(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_clock:2).
+   // ASM-MIGRATION: problematic (time.c26:ai_clock:2). sweep-095 C26 frame-budget decrement/register calls overflow bank2.
    asm {
       lda.z ui_level
       beq @done
@@ -207,7 +207,7 @@ bank2 void ai_control(void) {
 // Only fixed ROM can execute while cartridge RAM occupies the switch window.
 // Register-only bridges return to ROM 2, preserving X and the transferred A.
 bank7 void ai_time_read(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_time_read:13).
+   // ASM-MIGRATION: problematic (time.c26:ai_time_read:13). sweep-096 symbolic swapram control-byte read overflows bank7; carry ABI also needs proof.
    asm {
       lda #>chess_work
       lsr a
@@ -220,7 +220,7 @@ bank7 void ai_time_read(void) {
    }
 }
 bank7 void ai_time_write(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_time_write:14).
+   // ASM-MIGRATION: problematic (time.c26:ai_time_write:14). sweep-097 symbolic swapram control-byte write overflows bank7; carry ABI also needs proof.
    asm {
       tay
       lda #>chess_work

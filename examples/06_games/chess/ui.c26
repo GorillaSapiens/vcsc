@@ -56,7 +56,7 @@ inline void ui_end_overscan(void) {
 }
 bank3 void ui_initialize(void) {
    chess_ram_symbols();
-   // ASM-MIGRATION: unvisited (ui.c26:ui_initialize:1).
+   // ASM-MIGRATION: problematic (ui.c26:ui_initialize:1). sweep-109 proves C26 aliases alone leave unresolved assembler names; these zero-byte definitions are still required.
    asm {
       .def kind startup_scratch
       .def source startup_scratch + 1
@@ -162,7 +162,7 @@ bank0 void ui_end_music(void) {
       AUDV0 := 0;
    }
    // Do not borrow glyph/rules buffers while the terminal king is being patched.
-   // ASM-MIGRATION: unvisited (ui.c26:ui_end_music:2).
+   // ASM-MIGRATION: problematic (ui.c26:ui_end_music:2). sweep-110 C26 note-table selection overflows the RIOT activation overlay.
    asm {
       lda.z ui_fire
       lsr a

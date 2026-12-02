@@ -147,3 +147,23 @@ same evidence root. It is byte-identical to the baseline, and all 112 routine
 sections retain their exact baseline sizes. Marker coverage and the reviewed
 assembly allowlist pass. Batch 002's isolated nine-test supervised run remains
 separate from this source checkpoint; it cannot certify batch 003's sources.
+
+## Batch 004 checkpoint
+
+19 more original blocks visited, all **problematic**; none of their production
+assembly was replaced. Cumulative inventory: **15 converted, 130 problematic,
+31 unvisited**. Trials 092-110 cover the generated opening routines, frame clock,
+time bridges, reversal history, mobility exchange, all navigation blocks and UI
+metadata/music. Remaining unvisited blocks are confined to `search.c26`,
+`rules.c26`, and `generate.c26`.
+
+Measured growth: opening seed 16 -> 19 bytes (092), ordinary cursor step
+79 -> 149 bytes (102), and navigation projection 229 -> 278 bytes (108).
+Other executable candidates fail bank capacity, except end-music selection
+(110), which exceeds the RIOT activation overlay. Removing the zero-byte
+assembler alias definitions (109) leaves unresolved names despite the existing
+C26 aliases, so those definitions are retained and explicitly classified.
+Opening status comments are kept in both generated output and its generator.
+
+This batch changes comments only. It does not add a validation-pass claim to the
+pending isolated batch 002 run or to batch 003's byte/size evidence.

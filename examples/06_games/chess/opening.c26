@@ -4,7 +4,7 @@ bank1 void ui_opening_seed(void) {
    if (!UI_OPENING_CACHED) {
       return;
    }
-   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_seed:1).
+   // ASM-MIGRATION: problematic (opening.c26:ui_opening_seed:1). sweep-092 grows ui_opening_seed 16 -> 19 bytes.
    asm {
       lda #1
       sta.z ui_glyph
@@ -16,7 +16,7 @@ bank1 void ui_opening_seed(void) {
    }
 }
 bank5 void ui_opening_green(void) {
-   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_green:2).
+   // ASM-MIGRATION: problematic (opening.c26:ui_opening_green:2). sweep-093 C26 source loop/register calls overflow bank5.
    asm {
       lda #5
       sta.z ui_glyph
@@ -34,7 +34,7 @@ bank5 void ui_opening_green(void) {
    }
 }
 bank7 void ui_opening_write(void) {
-   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_write:3).
+   // ASM-MIGRATION: problematic (opening.c26:ui_opening_write:3). sweep-094 symbolic swapram cache writes overflow bank7.
    asm {
       tay
       lda #>chess_work

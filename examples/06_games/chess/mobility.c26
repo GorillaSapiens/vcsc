@@ -21,7 +21,7 @@ bank5 void ui_terminal_finish(void) {
 // The last slot holds one exact availability color per source square.
 // Search reuses the first 45 cache bytes; every new human turn refills them.
 bank7 void ui_mobility_swap(void) {
-   // ASM-MIGRATION: unvisited (mobility.c26:ui_mobility_swap:1).
+   // ASM-MIGRATION: problematic (mobility.c26:ui_mobility_swap:1). sweep-101 symbolic swapram buffer/phase exchange with X/Y restoration overflows bank7.
    asm {
       lda #>chess_work
       lsr a
