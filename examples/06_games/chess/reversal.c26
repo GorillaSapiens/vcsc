@@ -3,6 +3,7 @@
 // discourages undoing the last computer move, but is smaller than a pawn.
 // Keep separate histories for both colors and update only at actual commit.
 bank7 void ai_reversal_clear(void) {
+   // ASM-MIGRATION: unvisited (reversal.c26:ai_reversal_clear:1).
    asm {
       lda #>chess_work
       lsr a
@@ -19,6 +20,7 @@ bank7 void ai_reversal_clear(void) {
    }
 }
 bank7 void ai_reversal_remember(void) {
+   // ASM-MIGRATION: unvisited (reversal.c26:ai_reversal_remember:2).
    asm {
       lda #>chess_work
       lsr a
@@ -37,6 +39,7 @@ bank7 void ai_reversal_remember(void) {
    }
 }
 bank7 void ai_reversal_score(void) {
+   // ASM-MIGRATION: unvisited (reversal.c26:ai_reversal_score:3).
    asm {
       lda.z ai_ply
       bne @done

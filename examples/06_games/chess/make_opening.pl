@@ -32,6 +32,7 @@ print$o "   if (!UI_OPENING_CACHED) {\n      return;\n   }\n";
 my@green=grep{$mask[int($_/8)]&(1<<(7-$_%8))}0..63;
 if($enabled){join(',',@green)eq'48,49,50,51,52,53,54,55,57,62' or die'opening source mask';}
 print$o <<'C26';
+   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_seed:1).
    asm {
       lda #1
       sta.z ui_glyph
@@ -43,6 +44,7 @@ print$o <<'C26';
    }
 }
 bank5 void ui_opening_green(void) {
+   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_green:2).
    asm {
       lda #5
       sta.z ui_glyph
@@ -60,6 +62,7 @@ bank5 void ui_opening_green(void) {
    }
 }
 bank7 void ui_opening_write(void) {
+   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_write:3).
    asm {
       tay
       lda #>chess_work

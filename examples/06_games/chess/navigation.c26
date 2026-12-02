@@ -7,6 +7,7 @@
 // Keep this beside selected navigation: bank 2 holds the expanded bishop table.
 bank3 void ui_cursor_step(void) {
    // Ordinary unselected cursor moves one square, wrapping each screen axis.
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_cursor_step:1).
    asm {
       ldx #0
       lda.z value
@@ -62,6 +63,7 @@ bank3 void ui_cursor_step(void) {
    }
 }
 bank1 void ui_nav_find(void) {
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_nav_find:2).
    asm {
       ldx.z ui_pixels + 3
       lda nav_end,x
@@ -95,6 +97,7 @@ bank1 void ui_nav_find(void) {
    }
 }
 bank0 void ui_nav_small(void) {
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_nav_small:3).
    asm {
       lda.z ui_pixels + 5
       asl a
@@ -106,6 +109,7 @@ bank0 void ui_nav_small(void) {
    }
 }
 bank2 void ui_nav_ray(void) {
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_nav_ray:4).
    asm {
       sec
       lda.z ui_pixels + 5
@@ -119,6 +123,7 @@ bank2 void ui_nav_ray(void) {
    }
 }
 bank4 void ui_nav_queen(void) {
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_nav_queen:5).
    asm {
       sec
       lda.z ui_pixels + 5
@@ -133,6 +138,7 @@ bank4 void ui_nav_queen(void) {
 }
 bank3 void ui_navigate(void) {
    // Cardinal priority matches ordinary cursor input: Up, Down, Left, Right.
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_navigate:6).
    asm {
       ldx #0
       lda.z value
@@ -223,6 +229,7 @@ bank3 void ui_navigate(void) {
          ui_nav_small();
       }
    }
+   // ASM-MIGRATION: unvisited (navigation.c26:ui_navigate:7).
    asm {
       @project:
       lda.z ui_pixels + 4

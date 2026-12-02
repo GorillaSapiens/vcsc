@@ -22,6 +22,7 @@ alias ai_beta write_port
 // 9 random probes, 10 parent update, 11 quiescence setup, 12 leaf dispatch.
 // Rules buffers stay live across slices.
 inline void ai_map_node(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_map_node:1).
    asm {
       lda #>chess_work
       lsr a
@@ -51,6 +52,7 @@ bank7 void ai_history_load(void) {
    asm jmp ai_history_read;
 }
 bank7 void ai_history_restore(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_history_restore:2).
    asm {
       lda #>chess_work
       lsr a
@@ -64,6 +66,7 @@ bank7 void ai_history_restore(void) {
    }
 }
 bank7 void ai_history_read(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_history_read:3).
    asm {
       ldy #32
       lda (source),y
@@ -79,6 +82,7 @@ bank7 void ai_history_read(void) {
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_root_save:4).
    asm {
       lda #>chess_work
       lsr a
@@ -102,6 +106,7 @@ bank7 void ai_root_save(void) {
 // transfer each byte directly between RAM banks, never through gameplay RAM.
 bank7 void ai_child_begin(void) {
    ai_map_context();
+   // ASM-MIGRATION: unvisited (search.c26:ai_child_begin:5).
    asm {
       lda.z source
       clc
@@ -122,6 +127,7 @@ bank7 void ai_child_begin(void) {
 }
 bank7 void ai_history_save(void) {
    ai_map_context();
+   // ASM-MIGRATION: unvisited (search.c26:ai_history_save:6).
    asm {
       lda.z next_rank
       clc
@@ -138,6 +144,7 @@ bank7 void ai_history_save(void) {
 }
 bank7 void ai_context_save(void) {
    ai_map_context();
+   // ASM-MIGRATION: unvisited (search.c26:ai_context_save:7).
    asm {
       lda.z next_rank
       clc
@@ -159,6 +166,7 @@ bank7 void ai_context_save(void) {
 }
 bank7 void ai_context_load(void) {
    ai_map_context();
+   // ASM-MIGRATION: unvisited (search.c26:ai_context_load:8).
    asm {
       lda.z source
       clc
@@ -175,6 +183,7 @@ bank7 void ai_context_load(void) {
    }
 }
 bank7 void ai_context_fields(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_context_fields:9).
    asm {
       .byte ui_selected,ui_cursor,ui_pending,ui_promotion
       .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover,ui_glyph
@@ -188,6 +197,7 @@ inline void ai_new_node(void) {
    ui_pending := 255;
    ui_promotion := 0;
    // -30001, the sentinel below all real scores (mate is +/-30000).
+   // ASM-MIGRATION: unvisited (search.c26:ai_new_node:10).
    asm {
       lda #207
       sta.z offset
@@ -201,6 +211,7 @@ bank4 void ui_search_begin(void) {
    ai_ply := 0;
    ai_new_node();
    ui_glyph := 0;
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_begin:11).
    asm {
       lda #207
       sta.z operand
@@ -212,6 +223,7 @@ bank4 void ui_search_begin(void) {
       sta.z write_port + 1
    }
    if (!ui_level) {
+      // ASM-MIGRATION: unvisited (search.c26:ui_search_begin:12).
       asm {
          lda.z ui_rng
          sta.z operand
@@ -232,6 +244,7 @@ bank4 void ui_search_begin(void) {
 bank5 void ai_random_draw(void) {
    // Maximal 16-bit LFSR. Accept 1..61440, giving each 12-bit pair
    // exactly fifteen representatives, including pair zero.
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_draw:13).
    asm {
       lsr.z operand + 1
       ror.z operand
@@ -272,6 +285,7 @@ bank5 void ai_random_draw(void) {
    }
 }
 inline void ai_random_step(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:14).
    asm {
       @random_continue:
       lda INTIM
@@ -288,6 +302,7 @@ inline void ai_random_step(void) {
    }
    ai_random_exhausted();
    return;
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:15).
    asm {
       @budget:
       lda.z write_port
@@ -297,6 +312,7 @@ inline void ai_random_step(void) {
       dec.z write_port
    }
    ai_random_draw();
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:16).
    asm {
       lda.z ui_selected
       cmp #255
@@ -305,6 +321,7 @@ inline void ai_random_step(void) {
    }
    // Random probes are root-only: ownership already matches the real turn.
    ai_rules();
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_step:17).
    asm {
       lda.z ui_valid
       cmp #64
@@ -341,6 +358,7 @@ bank4 void ai_peek(void) {
 }
 bank7 void ai_read_piece(void) {
    ai_map_node();
+   // ASM-MIGRATION: unvisited (search.c26:ai_read_piece:18).
    asm {
       sty.z slot
       lda.z ui_square
@@ -362,6 +380,7 @@ bank7 void ai_read_piece(void) {
 }
 bank7 void ai_read_byte(void) {
    ai_map_node();
+   // ASM-MIGRATION: unvisited (search.c26:ai_read_byte:19).
    asm {
       lda.z ui_square
       lsr a
@@ -373,6 +392,7 @@ bank7 void ai_read_byte(void) {
 }
 bank7 void ai_write_byte(void) {
    ai_map_node();
+   // ASM-MIGRATION: unvisited (search.c26:ai_write_byte:20).
    asm {
       lda.z next_rank
       clc
@@ -389,6 +409,7 @@ bank7 void ai_write_byte(void) {
 }
 bank5 void ai_put(void) {
    ai_read_byte();
+   // ASM-MIGRATION: unvisited (search.c26:ai_put:21).
    asm {
       sta.z value
       lda.z ui_square
@@ -435,6 +456,7 @@ bank5 void ai_make(void) {
    ai_get();
    // Register-only special-move geometry avoids promoted arithmetic temporaries
    // and leaves enough VBLANK for the bounded child-copy/make slice.
+   // ASM-MIGRATION: unvisited (search.c26:ai_make:22).
    asm {
       lda.z ui_glyph
       and #7
@@ -450,6 +472,7 @@ bank5 void ai_make(void) {
    ui_square := ui_ep;
    ui_piece := 0;
    ai_put();
+   // ASM-MIGRATION: unvisited (search.c26:ai_make:23).
    asm {
       jmp @place
       @try_castle:
@@ -476,6 +499,7 @@ bank5 void ai_make(void) {
    }
    ui_piece := 0;
    ai_put();
+   // ASM-MIGRATION: unvisited (search.c26:ai_make:24).
    asm {
       clc
       lda.z ui_selected
@@ -491,6 +515,7 @@ bank5 void ai_make(void) {
    asm @place:;
    ui_square := ui_cursor;
    ui_piece := ui_glyph;
+   // ASM-MIGRATION: unvisited (search.c26:ai_make:25).
    asm {
       lda.z ui_glyph
       and #7
@@ -517,6 +542,7 @@ bank5 void ai_make(void) {
    ui_square := ui_cursor;
    ai_rights();
    ui_ep := 255;
+   // ASM-MIGRATION: unvisited (search.c26:ai_make:26).
    asm {
       lda.z ui_glyph
       and #7
@@ -537,6 +563,7 @@ bank5 void ai_make(void) {
 inline void ai_rules(void) {
    // Rules ownership follows this node, never the real game's turn. Restore
    // the real side even when the validator yields halfway through an attack ray.
+   // ASM-MIGRATION: unvisited (search.c26:ai_rules:27).
    asm {
       lda.z ai_ply
       and #1
@@ -547,6 +574,7 @@ inline void ai_rules(void) {
       sta.z ui_reset
    }
    ui_rules_step();
+   // ASM-MIGRATION: unvisited (search.c26:ai_rules:28).
    asm {
       lda.z ui_reset
       and #127
@@ -560,6 +588,7 @@ inline void ai_rules(void) {
 bank5 void ai_source_filter(void) {
    ui_square := ui_selected;
    ai_get();
+   // ASM-MIGRATION: unvisited (search.c26:ai_source_filter:29).
    asm {
       lda.z ui_piece
       asl a
@@ -591,6 +620,7 @@ bank5 void ai_source_filter(void) {
    ui_hover |= 4;
 }
 inline void ai_first_source(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_first_source:30).
    asm {
       lda.z ui_game
       eor.z ai_ply
@@ -609,6 +639,7 @@ bank5 void ai_next(void) {
       ui_cursor := 0;
       // Start with a home knight; rotate the complete order for White.
       // XOR permutes all squares bijectively; 64 is the exhausted sentinel.
+      // ASM-MIGRATION: unvisited (search.c26:ai_next:31).
       asm {
          lda.z ui_game
          eor.z ai_ply
@@ -634,6 +665,7 @@ bank5 void ai_next(void) {
 // Signed 16-bit comparisons, register-only: ui_colors[0..1] is the returned
 // child value, offset the best, operand alpha, write_port beta.
 inline void ai_update(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ai_update:32).
    asm {
       lda.z ui_colors + 1
       eor #128
@@ -654,6 +686,7 @@ inline void ai_update(void) {
    }
    ui_pending := ui_selected;
    ui_promotion := ui_cursor;
+   // ASM-MIGRATION: unvisited (search.c26:ai_update:33).
    asm {
       @alpha:
       lda.z operand + 1
@@ -690,6 +723,7 @@ inline void ai_update(void) {
    ai_phase := 0;
 }
 bank4 void ui_search_step(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:34).
    asm {
       lda INTIM
       bmi @early_return
@@ -708,6 +742,7 @@ bank4 void ui_search_step(void) {
    }
    if (ai_phase == 7) {
       // Set child bounds in their own slice, after the board copy is safe.
+      // ASM-MIGRATION: unvisited (search.c26:ui_search_step:35).
       asm {
          lda.z operand
          sta.z ui_colors
@@ -763,6 +798,7 @@ bank4 void ui_search_step(void) {
          return;
       }
       // Negate child score before restoring the parent's register frame.
+      // ASM-MIGRATION: unvisited (search.c26:ui_search_step:36).
       asm {
          sec
          lda #0
@@ -781,6 +817,7 @@ bank4 void ui_search_step(void) {
    if (ai_ply) {
       ai_history_load();
    }
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:37).
    asm {
       lda.z startup_phase
       cmp #1
@@ -797,6 +834,7 @@ bank4 void ui_search_step(void) {
    ai_context_save();
    ai_child_begin();
    ai_phase := 8;
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:38).
    asm {
       jmp @done
       @not_descend:
@@ -820,6 +858,7 @@ bank4 void ui_search_step(void) {
    ai_phase := 7;
    ai_history_save();
    return;
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:39).
    asm {
       @not_make:
       cmp #2
@@ -827,6 +866,7 @@ bank4 void ui_search_step(void) {
    }
    ui_pixels[0] := 14;
    ui_pixels[4] := 63;
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:40).
    asm {
       lda.z ui_game
       eor.z ai_ply
@@ -835,6 +875,7 @@ bank4 void ui_search_step(void) {
    }
    ui_pixels[0] := 6;
    ui_pixels[4] := 0;
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:41).
    asm {
       @white_king:
       lda #2
@@ -849,6 +890,7 @@ bank4 void ui_search_step(void) {
       bne @not_check
    }
    ai_rules();
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:42).
    asm {
       lda.z ui_valid
       cmp #64
@@ -881,6 +923,7 @@ bank4 void ui_search_step(void) {
       bcs @not_leaf
    }
    ai_leaf();
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:43).
    asm {
       jmp @done
       @not_leaf:
@@ -889,6 +932,7 @@ bank4 void ui_search_step(void) {
       bne @not_evaluate
    }
    ai_evaluate();
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:44).
    asm {
       jmp @done
       @not_evaluate:
@@ -896,11 +940,13 @@ bank4 void ui_search_step(void) {
       bne @not_random
    }
    ai_random_choice();
+   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:45).
    asm {
       jmp @done
       @not_random:
    }
    while (1) {
+      // ASM-MIGRATION: unvisited (search.c26:ui_search_step:46).
       asm {
          lda INTIM
          bmi @done
@@ -912,6 +958,7 @@ bank4 void ui_search_step(void) {
             ai_score := 0;
             if (ui_hover & 2) {
                // -30000 + ply: prefer quicker mates and delay defeat.
+               // ASM-MIGRATION: unvisited (search.c26:ui_search_step:47).
                asm {
                   clc
                   lda.z ai_ply
@@ -930,6 +977,7 @@ bank4 void ui_search_step(void) {
          ai_source_filter();
       }
       if (!ui_valid) {
+         // ASM-MIGRATION: unvisited (search.c26:ui_search_step:48).
          asm {
             lda.z ui_hover
             and #240
@@ -988,6 +1036,7 @@ bank4 void ui_search_step(void) {
 // remainder before reservoir selection, avoiding modulo bias. Input/frame
 // timing stirs the same generator while the player is in control.
 bank4 void ui_random(void) {
+   // ASM-MIGRATION: unvisited (search.c26:ui_random:49).
    asm {
       lda.z ui_rng
       lsr a
@@ -999,6 +1048,7 @@ bank4 void ui_random(void) {
 }
 bank1 void ai_random_choice(void) {
    // Count a candidate once, even when rejection sampling yields a frame.
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:50).
    asm {
       lda.z ui_valid
       bne @counted
@@ -1010,6 +1060,7 @@ bank1 void ai_random_choice(void) {
       sta.z value
    }
    ai_remainder();
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:51).
    asm {
       lda #255
       sec
@@ -1017,6 +1068,7 @@ bank1 void ai_random_choice(void) {
       sta.z cell
    }
    ui_random();
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:52).
    asm {
       lda.z cell
       cmp.z ui_rng
@@ -1025,6 +1077,7 @@ bank1 void ai_random_choice(void) {
       sta.z value
    }
    ai_remainder();
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:53).
    asm {
       lda.z value
       bne @advance
@@ -1039,6 +1092,7 @@ bank1 void ai_random_choice(void) {
 }
 bank4 void ai_remainder(void) {
    // Eight bounded binary division steps, including a ninth carry bit.
+   // ASM-MIGRATION: unvisited (search.c26:ai_remainder:54).
    asm {
       lda #0
       ldx #8
@@ -1063,6 +1117,7 @@ bank2 void ai_random_exhausted(void) {
    // the zero reservoir count installed at entry (random probes don't use it).
    ai_first_source();
    ui_pending := 255;
+   // ASM-MIGRATION: unvisited (search.c26:ai_random_exhausted:55).
    asm {
       lda #0
       sta.z ui_cursor

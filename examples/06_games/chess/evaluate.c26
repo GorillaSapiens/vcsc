@@ -13,6 +13,7 @@ bank5 const uint8_t ai_center[32] := {
 // ui_colors[0..1] is an unsigned contribution; ui_piece supplies its owner.
 // Sign follows the node's side to move. No machine stack recursion is used.
 bank5 void ai_add(void) {
+   // ASM-MIGRATION: unvisited (evaluate.c26:ai_add:1).
    asm {
       lda.z ui_game
       eor.z ai_ply
@@ -45,6 +46,7 @@ bank5 void ai_evaluate(void) {
    while (1) {
       // Compact equivalent of INTIM < 28 || (INTIM & 128), leaving space for
       // the generated opening cache loader without changing search work.
+      // ASM-MIGRATION: unvisited (evaluate.c26:ai_evaluate:2).
       asm {
          lda INTIM
          cmp #28
@@ -58,6 +60,7 @@ bank5 void ai_evaluate(void) {
       if (ui_pixels[1] != 64) {
          ui_square := ui_pixels[1];
          ai_get();
+         // ASM-MIGRATION: unvisited (evaluate.c26:ai_evaluate:3).
          asm {
             lda.z ui_piece
             and #7
@@ -169,6 +172,7 @@ bank5 void ai_evaluate(void) {
          asm jmp @next_unit;
       }
       if (ui_hover & 2) {
+         // ASM-MIGRATION: unvisited (evaluate.c26:ai_evaluate:4).
          asm {
             sec
             lda.z offset
@@ -183,6 +187,7 @@ bank5 void ai_evaluate(void) {
       // stopping after QxN alone misvalues a pawn-defended knight.
       // Two exchange plies remain within the absolute six-ply cap.
       ai_phase := 5;
+      // ASM-MIGRATION: unvisited (evaluate.c26:ai_evaluate:5).
       asm {
          lda.z ai_ply
          cmp #6
@@ -205,6 +210,7 @@ bank5 void ai_leaf(void) {
    if (ai_phase == 12) {
       if (ui_hover & 8) {
          // Original validated operands distinguish EP and quiet promotion.
+         // ASM-MIGRATION: unvisited (evaluate.c26:ai_leaf:6).
          asm {
             lda.z ui_hover
             and #2
@@ -243,6 +249,7 @@ bank5 void ai_leaf(void) {
       return;
    }
    // A checked king cannot stand pat: search every legal evasion instead.
+   // ASM-MIGRATION: unvisited (evaluate.c26:ai_leaf:7).
    asm {
       lda.z ui_hover
       and #2

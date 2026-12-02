@@ -4,6 +4,7 @@ bank1 void ui_opening_seed(void) {
    if (!UI_OPENING_CACHED) {
       return;
    }
+   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_seed:1).
    asm {
       lda #1
       sta.z ui_glyph
@@ -15,6 +16,7 @@ bank1 void ui_opening_seed(void) {
    }
 }
 bank5 void ui_opening_green(void) {
+   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_green:2).
    asm {
       lda #5
       sta.z ui_glyph
@@ -32,6 +34,7 @@ bank5 void ui_opening_green(void) {
    }
 }
 bank7 void ui_opening_write(void) {
+   // ASM-MIGRATION: unvisited (opening.c26:ui_opening_write:3).
    asm {
       tay
       lda #>chess_work
