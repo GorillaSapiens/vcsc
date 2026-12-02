@@ -408,6 +408,29 @@ Run independent test cases in parallel with `--jobs N`:
 ./test.pl --jobs 8
 ```
 
+For long runs, supervise the runner in a separate child process:
+
+```sh
+perl supervise.pl --log /path/to/new-suite.log --status /path/to/new-suite.json -- perl test.pl --jobs 4
+```
+
+The supervisor refuses to overwrite existing evidence. It streams the child's
+combined output to the log, publishes an atomic JSON heartbeat every ten seconds,
+and records elapsed time, PIDs, Linux process-start/boot identities when available,
+last reported progress, exit code and terminating signal. It prints a liveness
+notice approximately once a minute even when ordered test output is quiet.
+Exit status is 0 for a complete passing run, 1 for a complete failing run, and 2
+for an incomplete run. A pass requires both exit zero and a consistent final
+summary/progress count; a missing summary is never a pass. It imposes no suite
+timeout, changes no test timeout, and does not retry or resume tests automatically.
+
+No parent can report its own SIGKILL, host reboot, or simultaneous process-tree
+termination. In those cases the JSON record remains `starting` or `running` with
+a stale heartbeat; check its recorded boot/process identity before interpreting
+it as live. Partial results do not establish an uninterrupted full-suite pass.
+`runner_supervisor_smoke.pl` checks pass/fail, inconsistent/missing summaries,
+abnormal exits, fatal signals, and heartbeat/partial-progress persistence.
+
 The top-level Makefile exposes the same setting as `TEST_JOBS`:
 
 ```sh
