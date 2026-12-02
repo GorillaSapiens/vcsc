@@ -667,7 +667,7 @@ inline void ai_update(void) {
    ai_phase := 0;
 }
 bank4 void ui_search_step(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_step:34).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_step:34). sweep-076 grows ui_search_step 949 -> 958 bytes.
    asm {
       lda INTIM
       bmi @early_return
@@ -742,7 +742,7 @@ bank4 void ui_search_step(void) {
          return;
       }
       // Negate child score before restoring the parent's register frame.
-      // ASM-MIGRATION: unvisited (search.c26:ui_search_step:36).
+      // ASM-MIGRATION: problematic (search.c26:ui_search_step:36). sweep-077 word negation/split score stores overflow bank4.
       asm {
          sec
          lda #0
@@ -890,7 +890,7 @@ bank4 void ui_search_step(void) {
       @not_random:
    }
    while (1) {
-      // ASM-MIGRATION: unvisited (search.c26:ui_search_step:46).
+      // ASM-MIGRATION: problematic (search.c26:ui_search_step:46). sweep-078 grows ui_search_step 949 -> 955 bytes.
       asm {
          lda INTIM
          bmi @done
@@ -902,7 +902,7 @@ bank4 void ui_search_step(void) {
             ai_score := 0;
             if (ui_hover & 2) {
                // -30000 + ply: prefer quicker mates and delay defeat.
-               // ASM-MIGRATION: unvisited (search.c26:ui_search_step:47).
+               // ASM-MIGRATION: problematic (search.c26:ui_search_step:47). sweep-074 word mate-distance addition overflows bank4.
                asm {
                   clc
                   lda.z ai_ply
@@ -921,7 +921,7 @@ bank4 void ui_search_step(void) {
          ai_source_filter();
       }
       if (!ui_valid) {
-         // ASM-MIGRATION: unvisited (search.c26:ui_search_step:48).
+         // ASM-MIGRATION: problematic (search.c26:ui_search_step:48). sweep-079 grows ui_search_step 949 -> 961 bytes.
          asm {
             lda.z ui_hover
             and #240
@@ -980,39 +980,27 @@ bank4 void ui_search_step(void) {
 // remainder before reservoir selection, avoiding modulo bias. Input/frame
 // timing stirs the same generator while the player is in control.
 bank4 void ui_random(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ui_random:49).
-   asm {
-      lda.z ui_rng
-      lsr a
-      bcc @no_tap
-      eor #184
-      @no_tap:
-      sta.z ui_rng
+   // C26-MIGRATION: search.c26:ui_random:49; 10 -> 10 bytes, identical ROM (sweep-068).
+   if (ui_rng & 1) {
+      ui_rng := (ui_rng >> 1) ^ 184;
+   }
+   else {
+      ui_rng >>= 1;
    }
 }
 bank1 void ai_random_choice(void) {
    // Count a candidate once, even when rejection sampling yields a frame.
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:50).
-   asm {
-      lda.z ui_valid
-      bne @counted
-      inc.z ui_glyph
-      lda #1
-      sta.z ui_valid
-      @counted:
-      lda #255
-      sta.z value
+   // C26-MIGRATION: search.c26:ai_random_choice:50; 68 -> 68 bytes, identical ROM (sweep-069).
+   if (!ui_valid) {
+      ui_glyph++;
+      ui_valid := 1;
    }
+   value := 255;
    ai_remainder();
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:51).
-   asm {
-      lda #255
-      sec
-      sbc.z value
-      sta.z cell
-   }
+   // C26-MIGRATION: search.c26:ai_random_choice:51; 68 -> 68 bytes, identical ROM (sweep-070).
+   cell := 255 - value;
    ui_random();
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:52).
+   // ASM-MIGRATION: problematic (search.c26:ai_random_choice:52). sweep-071 grows ai_random_choice 68 -> 72 bytes.
    asm {
       lda.z cell
       cmp.z ui_rng
@@ -1021,22 +1009,17 @@ bank1 void ai_random_choice(void) {
       sta.z value
    }
    ai_remainder();
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_choice:53).
-   asm {
-      lda.z value
-      bne @advance
-      lda.z ui_selected
-      sta.z ui_pending
-      lda.z ui_cursor
-      sta.z ui_promotion
-      @advance:
+   // C26-MIGRATION: search.c26:ai_random_choice:53; 68 -> 68 bytes, identical ROM (sweep-072).
+   if (!value) {
+      ui_pending := ui_selected;
+      ui_promotion := ui_cursor;
    }
    ai_random_advance();
    asm @return:;
 }
 bank4 void ai_remainder(void) {
    // Eight bounded binary division steps, including a ninth carry bit.
-   // ASM-MIGRATION: unvisited (search.c26:ai_remainder:54).
+   // ASM-MIGRATION: problematic (search.c26:ai_remainder:54). sweep-075 C26 modulo lowering overflows bank4.
    asm {
       lda #0
       ldx #8
@@ -1061,14 +1044,10 @@ bank2 void ai_random_exhausted(void) {
    // the zero reservoir count installed at entry (random probes don't use it).
    ai_first_source();
    ui_pending := 255;
-   // ASM-MIGRATION: unvisited (search.c26:ai_random_exhausted:55).
-   asm {
-      lda #0
-      sta.z ui_cursor
-      sta.z ui_valid
-      sta.z ui_hover
-      sta.z ui_promotion
-      lda #2
-      sta.z startup_phase
-   }
+   // C26-MIGRATION: search.c26:ai_random_exhausted:55; 32 -> 32 bytes, identical ROM (sweep-073).
+   ui_cursor := 0;
+   ui_valid := 0;
+   ui_hover := 0;
+   ui_promotion := 0;
+   startup_phase := 2;
 }

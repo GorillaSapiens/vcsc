@@ -34,7 +34,7 @@ bank0 bank5 const uint8_t ui_status_art[27] := {
 };
 // Preserve the normal artwork pointer/Y unless this actual king has status.
 inline void ui_king_art(void) {
-   // ASM-MIGRATION: unvisited (kings.c26:ui_king_art:1).
+   // ASM-MIGRATION: problematic (kings.c26:ui_king_art:1). Coupled sweep-066 replaces carry/Y status ABI and its renderer callers; build exceeds bank7 capacity.
    asm {
       jsr ui_king_status
       bcc.same @ordinary
@@ -47,7 +47,7 @@ inline void ui_king_art(void) {
    }
 }
 bank0 bank5 void ui_king_status(void) {
-   // ASM-MIGRATION: unvisited (kings.c26:ui_king_status:2).
+   // ASM-MIGRATION: problematic (kings.c26:ui_king_status:2). Coupled C26 value-return status ABI in sweep-066 exceeds bank7 capacity.
    asm {
       lda.z ui_piece
       and #7
@@ -79,7 +79,7 @@ bank0 bank5 void ui_king_status(void) {
 // X is the physical louvre row; all status kings use normal piece ink below
 // their three red marker rows, irrespective of cursor/last-move accents.
 inline void ui_king_ink(void) {
-   // ASM-MIGRATION: unvisited (kings.c26:ui_king_ink:3).
+   // ASM-MIGRATION: problematic (kings.c26:ui_king_ink:3). Coupled C26 row/ink value ABI in sweep-066 exceeds bank7 capacity.
    asm {
       lda.z kind
       lsr a

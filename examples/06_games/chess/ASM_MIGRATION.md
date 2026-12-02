@@ -79,4 +79,45 @@ above. This is not a full-suite validation claim. The first focused test launch
 also stopped before running tests because two requested test filenames were
 incorrect; its supervisor correctly recorded `incomplete`. Corrected focused
 validation uses the separately named `asm-sweep-batch-001-focused-corrected`
-log/status files. No full suite has run on this sweep batch yet.
+log/status files. That run completed with **6 passed, 1 failed** (exit 1,
+signal 0). The TIA fixture stopped before emulation because its source matcher
+did not permit the new migration comment after `ui_king_ink()`. Batch 002 fixes
+only that comment boundary; the required assembly sequence is unchanged.
+No full suite has run on these sweep batches yet.
+
+## Batch 002 checkpoint
+
+47 more original blocks visited: **8 converted, 39 problematic**. Cumulative
+inventory: **14 converted, 87 problematic, 75 unvisited**. All counted off-beam
+blocks in `renderer.c26` and `kings.c26` have now been tried. The sweep remains
+incomplete. The two batches remove 102 handwritten executable instructions,
+plus one assembler equate replaced by a zero-storage C26 hardware declaration.
+
+| ID | Trial | Assembled footprint |
+| --- | --- | --- |
+| `renderer.c26:select_rom:2` | 044 | 5 -> 5 bytes |
+| `renderer.c26:ir_setup_write:15` | 045 | 80 -> 80 bytes |
+| `renderer.c26:ui_store:28` | 046 | 107 -> 107 bytes |
+| `search.c26:ui_random:49` | 068 | 10 -> 10 bytes |
+| `search.c26:ai_random_choice:50` | 069 | 68 -> 68 bytes |
+| `search.c26:ai_random_choice:51` | 070 | 68 -> 68 bytes |
+| `search.c26:ai_random_choice:53` | 072 | 68 -> 68 bytes |
+| `search.c26:ai_random_exhausted:55` | 073 | 32 -> 32 bytes |
+
+Each accepted trial independently reproduced the baseline ROM. The combined
+`asm-sweep-batch-002/vcs_chess.3e.bin` is also byte-identical, and all 112 routine
+sections retain their exact baseline sizes. No compiler changes or executable
+assembly additions were used. The independent literal-reference RAM/mapper test
+retains its 26-definition assertion, pins the C26 ROM selector to hardware $3f,
+and uses a separately declared literal-address object for reference C26 stores;
+assembly consumers still expand to literal operands.
+
+Rejected trials 047-067, 071, and 074-079 are retained beside batch 001 evidence.
+Their per-block comments distinguish measured growth, bank capacity failure and
+assembler-only symbol visibility errors. Trial 066 couples all eight affected
+king-status/ink ABI and renderer-caller blocks, using C26 value returns rather
+than introducing assembly flag workarounds; the resulting build exceeds bank7
+capacity. Original carry/Y contracts remain untouched in production.
+
+Batch 002 focused validation uses separately named
+`asm-sweep-batch-002-focused` log/status files; it is not a full-suite run.

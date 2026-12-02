@@ -170,7 +170,7 @@ if($ENV{TEST_LOUVRE}){
   asm lda #30;asm bne @fill;asm @left:;asm lda #120;asm bne @fill;asm @center:;asm lda #60;
   asm @fill:;asm ldx #8;asm @row:;asm sta ui_pixels,x;asm dex;asm bpl @row;asm @done:;';
  $s=~s/ir_square_color\(\);/$fill/ or die'louvre fill';
-   $s=~s/ui_king_ink\(\);\s*asm \{\s*bcs \@ir_row_color_ready\s+.*?\@ir_row_color_ready:\s*sta \(write_port\),y/asm {\n    lda.z rank\n    cmp #16\n    bcs \@test_coordinate_color\n    lda.z slot\n    cmp #8\n    bcs \@test_coordinate_color\n    txa\n    clc\n    adc.z ui_square\n    asl a\n    asl a\n    asl a\n    asl a\n    ora #14\n    bne \@test_color_ready\n    \@test_coordinate_color:\n    lda.z kind\n    \@test_color_ready:\n    sta (write_port),y/s or die'louvre color store';
+    $s=~s/ui_king_ink\(\);\s*(?:\/\/ ASM-MIGRATION: (?:unvisited|problematic) \(renderer\.c26:ir_store:30\)\.[^\n]*\n\s*)?asm \{\s*bcs \@ir_row_color_ready\s+.*?\@ir_row_color_ready:\s*sta \(write_port\),y/asm {\n    lda.z rank\n    cmp #16\n    bcs \@test_coordinate_color\n    lda.z slot\n    cmp #8\n    bcs \@test_coordinate_color\n    txa\n    clc\n    adc.z ui_square\n    asl a\n    asl a\n    asl a\n    asl a\n    ora #14\n    bne \@test_color_ready\n    \@test_coordinate_color:\n    lda.z kind\n    \@test_color_ready:\n    sta (write_port),y/s or die'louvre color store';
 }
 {
  open my$f,'>',"$out/fixture.c26"or die$!;print$f $s;close$f or die$!;@source=("$out/fixture.c26");

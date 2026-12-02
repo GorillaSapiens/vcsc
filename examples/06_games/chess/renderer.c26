@@ -8,7 +8,7 @@ enum chess_patch_instruction {
    IR_OPCODE_JMP_ABSOLUTE := 0x4c
 };
 inline void select_rank(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:select_rank:1).
+   // ASM-MIGRATION: problematic (renderer.c26:select_rank:1). sweep-051 cannot access assembler-only relocation table ir_draw_banks from C26.
    asm {
       lda.z rank
       lsr a
@@ -20,16 +20,13 @@ inline void select_rank(void) {
    }
 }
 bank4 void select_rom(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:select_rom:2).
-   asm {
-      lda #4
-      sta CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: renderer.c26:select_rom:2; 5 -> 5 bytes, identical ROM (sweep-044).
+   CHESS_ROM_SELECT := 4;
 }
 // Indexed writes into a 3E write port must NEVER cross a page: the 6502's
 // dummy read would write the open bus into the wrong-page RAM byte.
 inline void ir_poke(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_poke:3).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_poke:3). sweep-059 pointer displacement/zero-index port store overflows bank7.
    asm {
       tya
       clc
@@ -61,7 +58,7 @@ inline void ir_row_index(void) {
 // Omit row zero's NOP; rows six/seven use PHA padding; row eight ends in JMP.
 // The complete rank is 1024 bytes, with no instruction at the write-port edge.
 bank2 void ir_copy_read(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy_read:5).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:5). sweep-065 cannot access assembler-only kernel byte array ir_row from C26.
    asm {
       lda.z offset + 1
       sta.z cell
@@ -102,14 +99,14 @@ bank2 void ir_copy_read(void) {
       bne.same @read
    }
    source := 8;
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy_read:6).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:6). Coupled sweep-056 with blocks 7/8 overflows bank2.
    asm {
       lda.z offset
       cmp #112
       bne @done
    }
    source := 2;
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy_read:7).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:7). Coupled copy-tail decision rewrite in sweep-056 overflows bank2.
    asm {
       lda.z rank
       and #1
@@ -128,13 +125,13 @@ bank2 void ir_copy_read(void) {
    }
    ui_pixels[0] := IR_OPCODE_PHA;
    source := 1;
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy_read:8).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:8). Coupled copy-tail decision rewrite in sweep-056 overflows bank2.
    asm {
       jmp @done
       @jump_end:
    }
    ui_pixels[0] := IR_OPCODE_JMP_ABSOLUTE;
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy_read:9).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:9). sweep-054 cannot access assembler-only kernel label ir_return from C26.
    asm {
       lda ir_return + 1
       sta.z ui_pixels + 1
@@ -146,7 +143,7 @@ bank2 void ir_copy_read(void) {
 }
 bank7 void ir_copy(void) {
    ir_row_index();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy:10).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy:10). sweep-058 address construction and pointer increment overflow bank7.
    asm {
       clc
       lda ir_lo,x
@@ -166,7 +163,7 @@ bank7 void ir_copy(void) {
       @copy_address_ready:
    }
    select_rank();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_copy:11).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy:11). sweep-064 zero-index pointer-write loop and offset update overflow bank7.
    asm {
       ldy #0
       ldx #0
@@ -201,7 +198,7 @@ bank2 void ir_setup(void) {
       next_rank := 192;
    }
    ir_row_index();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_setup:12).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_setup:12). sweep-057 split-table word construction overflows bank2.
    asm {
       lda ir_lo,x
       sta.z operand
@@ -234,14 +231,11 @@ bank7 void ir_setup_write(void) {
    asm ldy ir_edge + 1;
    ir_poke();
    cell++;
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_setup_write:15).
-   asm {
-      lda #2
-      sta CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: renderer.c26:ir_setup_write:15; 80 -> 80 bytes, identical ROM (sweep-045).
+   CHESS_ROM_SELECT := 2;
 }
 bank7 void startup_work(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:startup_work:16).
+   // ASM-MIGRATION: problematic (renderer.c26:startup_work:16). sweep-047 grows startup_work 139 -> 148 bytes.
    asm {
       lda.z rank
       cmp #18
@@ -278,13 +272,13 @@ bank7 void startup_work(void) {
    }
    ui_color_prepare();
    ui_store();
-   // ASM-MIGRATION: unvisited (renderer.c26:startup_work:17).
+   // ASM-MIGRATION: problematic (renderer.c26:startup_work:17). sweep-048 byte-pointer low-byte increment overflows bank7.
    asm {
       dec.z rank
       inc.z offset
    }
    startup_phase := 2;
-   // ASM-MIGRATION: unvisited (renderer.c26:startup_work:18).
+   // ASM-MIGRATION: problematic (renderer.c26:startup_work:18). sweep-049 C26 completion guard overflows bank7.
    asm {
       lda.z offset + 1
       bne @startup_done
@@ -303,7 +297,7 @@ bank7 void startup_work(void) {
 }
 bank5 void ir_start_setup(void) {
    ir_setup();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_start_setup:19).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_start_setup:19). sweep-050 C26 setup-count guard overflows bank5.
    asm {
       lda.z rank
       and #3
@@ -329,7 +323,7 @@ bank4 void ir_start_copy(void) {
    asm @copy_chunk:;
    ir_copy_read();
    ir_copy();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_start_copy:20).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_start_copy:20). sweep-055 C26 bounded copy loop overflows bank4.
    asm {
       lda.z rank
       and #3
@@ -382,7 +376,7 @@ bank4 void ui_build(void) {
    slot &= 7;
 }
 bank5 void ui_build_rows(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_build_rows:21).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:21). Coupled sweep-066 with block 22 and king-status callers exceeds bank7 capacity.
    asm {
       @row:
       lda #0
@@ -429,7 +423,7 @@ bank5 void ui_build_rows(void) {
       bne.same @glyph_ready
    }
    ui_king_art();
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_build_rows:22).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:22). Coupled C26 artwork/status rewrite in sweep-066 exceeds bank7 capacity.
    asm {
       @glyph_ready:
       tya
@@ -534,7 +528,7 @@ inline void ir_square_color(void) {
       ui_label_color();
       return;
    }
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_square_color:24).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:24). Coupled sweep-067 with block 25 overflows bank5.
    asm {
       lda.z ui_last
       cmp #255
@@ -558,7 +552,7 @@ inline void ir_square_color(void) {
       bne @ink_done
    }
    ui_empty_cursor_color();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_square_color:25).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:25). Coupled C26 source/destination/history ink rewrite in sweep-067 overflows bank5.
    asm {
       jmp @ink_done
       @live_ink:
@@ -644,7 +638,7 @@ bank5 void ui_color_prepare(void) {
    }
    ir_square_color();
    // During live redraws only the actual king glyph receives status ink.
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_color_prepare:27).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_color_prepare:27). Coupled C26 value-return king-status ABI in sweep-066 exceeds bank7 capacity.
    asm {
       lda.z refreshing
       bne.same @status_ink
@@ -675,18 +669,15 @@ bank5 void ui_color_prepare(void) {
 bank7 void ui_store(void) {
    ir_store();
    rank++;
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_store:28).
-   asm {
-      lda #6
-      sta CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: renderer.c26:ui_store:28; 107 -> 107 bytes, identical ROM (sweep-046).
+   CHESS_ROM_SELECT := 6;
 }
 inline void ir_store(void) {
    // Startup phases still split after row four, but both select the same bank.
    ui_colors[4] := 0;
    ui_colors[5] := 4;
    select_rank();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_store:29).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_store:29). Coupled C26 zero-index row-write/ink rewrite in sweep-066 exceeds bank7 capacity.
    asm {
       ldx #0
       @ir_store_row:
@@ -720,7 +711,7 @@ inline void ir_store(void) {
    }
    // Whole-glyph blink phases supply one ink; only king status splits rows.
    ui_king_ink();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_store:30).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_store:30). Coupled C26 row/ink value ABI in sweep-066 exceeds bank7 capacity.
    asm {
       bcs @ir_row_color_ready
       @ir_row_color_default:
@@ -767,7 +758,7 @@ bank0 void ui_flip_build(void) {
          if (flipped) {
             value := 7 - value;
          }
-         // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:33).
+         // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:33). sweep-052 symbolic file-art address cast overflows bank0.
          asm {
             lda #<ui_flip_files
             sta.z operand
@@ -780,7 +771,7 @@ bank0 void ui_flip_build(void) {
          if (flipped) {
             value := 7 - value;
          }
-         // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:34).
+         // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:34). sweep-053 symbolic rank-art address cast overflows bank0.
          asm {
             lda #<ui_flip_labels
             sta.z operand
@@ -797,7 +788,7 @@ bank0 void ui_flip_build(void) {
          tay
       }
    }
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:36).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:36). sweep-062 indexed artwork copy overflows bank0.
    asm {
       lda #9
       sta.z source
@@ -824,7 +815,7 @@ bank0 void ui_flip_build(void) {
    if (rank == 16 && slot == 8) {
       ui_level_corner();
    }
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:37).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:37). sweep-060 row-shift loops overflow bank0.
    asm {
       ldx #8
       lda.z slot
@@ -862,7 +853,7 @@ bank0 void ui_flip_build(void) {
    }
 }
 bank5 void ui_flip_work(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_work:38).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:38). Coupled sweep-061 with block 39 overflows bank5.
    asm {
       @flip_next:
       lda.z rank
@@ -878,7 +869,7 @@ bank5 void ui_flip_work(void) {
    ui_flip_build();
    ui_color_prepare();
    ui_store();
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_work:39).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:39). Coupled viewpoint-rebuild loop in sweep-061 overflows bank5.
    asm {
       dec.z rank
       inc.z offset
@@ -1107,7 +1098,7 @@ bank4 void ui_boot(void) {
 // search on its call stack. Uses no suspended rules scratch or extra RIOT RAM.
 // requested_view is consumed by poll_view and may be reused until next frame.
 bank3 void ui_thinking_prepare(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_thinking_prepare:45).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_thinking_prepare:45). sweep-063 grows ui_thinking_prepare 58 -> 60 bytes.
    asm {
       lda #0
       sta.z VDELP0

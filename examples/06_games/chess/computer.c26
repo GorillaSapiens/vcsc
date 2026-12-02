@@ -95,7 +95,7 @@ bank0 void ui_computer(void) {
       // The physical turn-entry probe already classified king safety.
       ui_terminal_state();
       // Explicit same-bank tail handoff preserves the original stack and
-      // 248-byte controller when compiler inference stops at opaque assembly.
+      // 246-byte controller when compiler inference stops at opaque assembly.
       // ASM-MIGRATION: problematic (computer.c26:ui_computer:4). sweep-004 grows ui_computer 246 -> 247 bytes and adds a call frame.
       asm {
          jmp ui_terminal_ready
@@ -156,7 +156,7 @@ bank0 void ui_mobility(void) {
    if (ui_ep >= 64 && ui_ep != 255) {
       return;
    }
-   // Explicit assembly handoff: preserve the bounded stack and 331-byte entry
+   // Explicit assembly handoff: preserve the bounded stack and 329-byte entry
    // without asking the compiler to tail-call an opaque assembly routine.
    // ASM-MIGRATION: problematic (computer.c26:ui_mobility:6). sweep-009 grows ui_mobility 329 -> 330 bytes and adds a call frame.
    asm {
@@ -194,7 +194,7 @@ bank0 void ui_mobility(void) {
       }
       else {
          if (!ui_cursor && !ui_valid) {
-             // ASM-MIGRATION: problematic (computer.c26:ui_mobility:7). Coupled sweep-010 with blocks 8/9 overflows bank0 from a 329-byte routine baseline.
+            // ASM-MIGRATION: problematic (computer.c26:ui_mobility:7). Coupled sweep-010 with blocks 8/9 overflows bank0 from a 329-byte routine baseline.
             asm {
                lda.z ui_selected
                lsr a
@@ -222,13 +222,13 @@ bank0 void ui_mobility(void) {
             }
             ui_cursor := 63;
             ui_valid := 0x46;
-             // ASM-MIGRATION: problematic (computer.c26:ui_mobility:8). Coupled ownership control flow in sweep-010 overflows bank0.
+            // ASM-MIGRATION: problematic (computer.c26:ui_mobility:8). Coupled ownership control flow in sweep-010 overflows bank0.
             asm {
                jmp @source_ready
                @source_owned:
             }
             ui_cursor := 255;
-             // ASM-MIGRATION: problematic (computer.c26:ui_mobility:9). Coupled ownership control flow in sweep-010 overflows bank0.
+            // ASM-MIGRATION: problematic (computer.c26:ui_mobility:9). Coupled ownership control flow in sweep-010 overflows bank0.
             asm {
                jmp @mobility_done
                @source_ready:
