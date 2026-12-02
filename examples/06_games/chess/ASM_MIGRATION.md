@@ -1,4 +1,13 @@
+```text
+ __   __ ___  ___   ___
+ \ \ / // __|/ __| / __|
+  \ V /| (__ \__ \| (__
+   \_/  \___||___/ \___|
+```
+
 # Off-beam assembly sweep
+
+<!-- This file is covered under CC0-1.0. See examples/LICENSE.txt. -->
 
 ## Current outcome
 
@@ -210,3 +219,22 @@ routine sections retain exact baseline sizes. Marker coverage, reviewed
 assembly inventory, and whitespace checks pass. Final supervised full-suite
 evidence uses `asm-sweep-complete-full.{json,log}`; its result must be checked
 separately and is not implied by these build checks.
+
+## Repository-check fixes and fresh certification
+
+The first completed-sweep full-suite attempt was interrupted by SIGTERM after
+1228 reported results, including a source-hygiene failure. Its separate manual
+continuation ran the remaining 213 tests: 212 passed and branding failed.
+Combined coverage was 1439 passed and two failed, not an uninterrupted pass.
+
+The documentation now carries the required VCSC banner and explicit CC0 notice.
+Source hygiene explicitly classifies the migration-marker audit as a public
+source metadata check, like the existing artwork/navigation audits, not an
+exact compiler golden driver. The audit's complete 176-ID assertion remains
+unchanged, as does the ban on golden drivers consuming editable examples.
+
+The corrected supervised repository checks passed 4/4 (hygiene, branding,
+migration coverage, assembly allowlist), exit 0 and signal 0; evidence is
+`asm-sweep-repo-checks-fixed.{json,log}`. Fresh full-suite certification uses
+`asm-sweep-fixed-full.{json,log}` and must be inspected independently. No merge
+or push is authorized by these checks.

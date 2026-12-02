@@ -1153,7 +1153,10 @@ for my $path (@test_files) {
    next if basename($path) eq 'vcs_examples_build.pl';
    # The chess artwork audit deliberately checks the public source's visual-row
    # format, bank replication and generated-caption layout, not a compiler golden.
-   next if basename($path) eq 'vcs_chess_artwork.pl';
+    next if basename($path) eq 'vcs_chess_artwork.pl';
+    # Migration metadata audit: checks stable IDs, marker coverage and reasons
+    # in public sources; it has no compiler, ROM, artwork or RGB golden.
+    next if basename($path) eq 'vcs_chess_asm_migration.pl';
    # Graph-navigation behavioral audit: regenerate editable DOT inputs and
    # compare execution to their semantics, without a pinned compiler ROM golden.
    next if basename($path) eq 'vcs_chess_navigation.pl';
