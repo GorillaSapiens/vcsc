@@ -23,6 +23,15 @@ It runs three kinds of files:
 - metadata-bearing `.pl` tests ... self-contained Perl drivers discovered and run directly by `test.pl`
 - `.test` files ... generic non-Perl command wrappers and runner-harness fixtures driven entirely by header comments
 
+## Fixed-bank C26 calls
+
+`vcs_fixed_window_relocations.pl` exercises ordinary C26 calls to neutral and
+caller-mapping-restoring fixed-bank helpers across 3F, 3E and 3EX. It checks
+that descriptor payloads are removed, while a mapping-changing helper retains
+its bridge, and executes the resulting calls/returns in the simulator. Reverse
+visibility, copied symbolic references and branch-range failures remain gated.
+No compiler bypass of the linker's mapping-preservation proof is needed.
+
 ## Memory-masked OR guards
 
 `u8_masked_or_guard_codegen_test.c26` pins direct true branching on a byte

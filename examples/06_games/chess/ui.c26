@@ -88,7 +88,8 @@ bank3 void ui_initialize(void) {
    ui_ep := 255;
    ui_promotion := 0;
    ui_game := UI_OPENING_CACHED * 32;
-   asm jsr ai_reversal_clear;
+   // Fixed-bank call relaxation proves the helper restores caller bank3.
+   ai_reversal_clear();
    if (!UI_OPENING_CACHED) {
       ui_check := 192;
    }

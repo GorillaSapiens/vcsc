@@ -324,3 +324,24 @@ Fresh full-suite certification for follow-up 129 remains pending.
 The supervised focused run passed **11/11**, exit 0 and signal 0; status JSON
 and log summary were both inspected (`entry-guard-focused.{json,log}`). All
 112 emitted routine sections retain exact same-toolchain baseline sizes.
+
+## Fixed-bank initialization call cleanup
+
+The legacy single-line `asm jsr ai_reversal_clear` in `ui_initialize` is now
+`ai_reversal_clear();`. This call was outside the counted 176-block scope, so
+the **19 converted / 157 problematic** tally is unchanged. Existing linker
+relaxation already proves fixed-window visibility and caller-bank restoration
+and removes the C26 descriptor payload, leaving the original direct JSR.
+No compiler/linker change is needed. Bypassing this proof in the compiler based
+only on fixed visibility would be unsafe for helpers that change the lower map.
+
+The complete ROM is byte-identical to the original build, and `ui_initialize`
+remains 84 bytes. Evidence: `fixed-bank-existing-c26/` compared with
+`entry-guard-final/` under the existing evidence root. All production compiler
+and linker sources are unchanged for this cleanup. Fixed-window regressions
+now cover C26 neutral/restoring calls and a mapping-changing helper whose
+bridge must remain, across 3F/3E/3EX, with simulator return-path witnesses.
+The supervised final focused run passed **5/5**, exit 0 and signal 0; status
+and log summary were inspected (`fixed-bank-call-final-focused.{json,log}`).
+The execution witness also checks restoration of the CPU stack pointer. This
+is focused validation, not a new full-suite certification of the parent work.
