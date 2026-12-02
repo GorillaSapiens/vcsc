@@ -30,6 +30,12 @@ for my$view(0,1){for my$level(0..6){
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'production ROM size';
 my$map=rom("$tmp/normal/chess.map");
+# Off-beam sweep: inline conversions must not grow any containing routine.
+for my$pin ([5,'ai_make',381],[5,'ai_source_filter',54],[4,'ui_search_begin',99],[4,'ui_search_step',949],[2,'ai_control',672]) {
+   my($bank,$name,$bytes)=@$pin;
+   $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
+      or die"off-beam C26 sweep must retain $name at $bytes bytes";
+}
 $map=~/CODE\.bank2\.__vcsc_function\$ui_rules_cached_hover\s+load=\$[0-9A-Fa-f]+\s+size=\$0028\b/
    or die'C26 cached hover must match the same-toolchain 40-byte assembly baseline';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_empty_cursor_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0021\b/

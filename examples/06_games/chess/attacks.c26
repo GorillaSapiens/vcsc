@@ -6,7 +6,7 @@ bank6 const uint8_t ui_attack_kind[16] := {4,4,4,4,2,2,2,2,3,3,3,3,3,3,3,3};
 bank6 const uint8_t ui_attack_step[16] := {9,7,249,247,8,248,1,255,239,241,246,250,6,10,15,17};
 // Tail transfer from ui_rules_fetch: no extra machine-stack frame.
 bank7 void ui_rules_physical(void) {
-   // ASM-MIGRATION: unvisited (attacks.c26:ui_rules_physical:1).
+   // ASM-MIGRATION: problematic (attacks.c26:ui_rules_physical:1). 23-byte baseline; C26 trial sweep-001 overflows bank7.
    asm {
       bit.z ui_reset
       bpl @gameplay_board
@@ -27,7 +27,7 @@ bank7 void ui_rules_physical(void) {
    }
 }
 bank7 void ui_rules_search_read(void) {
-   // ASM-MIGRATION: unvisited (attacks.c26:ui_rules_search_read:2).
+   // ASM-MIGRATION: problematic (attacks.c26:ui_rules_search_read:2). 10 -> 10 bytes, but sweep-002 replaces tail JMP with JSR/RTS and adds a stack frame.
    asm {
       lda.z ui_pixels + 2
       sta.z ui_square

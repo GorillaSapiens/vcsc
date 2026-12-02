@@ -5,13 +5,13 @@
 // selection/cursor; ui_repeat parks the old cursor during search, then holds
 // the chosen source square until the computer's redraws have drained.
 bank0 void ui_computer(void) {
-   // ASM-MIGRATION: unvisited (computer.c26:ui_computer:1).
+   // ASM-MIGRATION: problematic (computer.c26:ui_computer:1). Coupled sweep-006 with block 2 overflows bank0 from a 246-byte routine baseline.
    asm {
       lda.z ui_pause
       beq @pause_done
    }
    ui_pause_tick();
-   // ASM-MIGRATION: unvisited (computer.c26:ui_computer:2).
+   // ASM-MIGRATION: problematic (computer.c26:ui_computer:2). Coupled sweep-006 with block 1 overflows bank0; C26 mobility dispatch also adds a call frame.
    asm {
       lda.z value
       bne.same @computer_return
@@ -87,26 +87,22 @@ bank0 void ui_computer(void) {
       ui_fire := 1;
       return;
    }
-   // ASM-MIGRATION: unvisited (computer.c26:ui_computer:3).
-   asm {
-      lda.z ui_game
-      and #8
-      beq @not_committing
-      rts
-      @not_committing:
+   // C26-MIGRATION: computer.c26:ui_computer:3; 246 -> 246 bytes, identical ROM (sweep-003).
+   if (ui_game & 8) {
+      return;
    }
    if (ui_game & 64) {
       // The physical turn-entry probe already classified king safety.
       ui_terminal_state();
       // Explicit same-bank tail handoff preserves the original stack and
       // 248-byte controller when compiler inference stops at opaque assembly.
-      // ASM-MIGRATION: unvisited (computer.c26:ui_computer:4).
+      // ASM-MIGRATION: problematic (computer.c26:ui_computer:4). sweep-004 grows ui_computer 246 -> 247 bytes and adds a call frame.
       asm {
          jmp ui_terminal_ready
       }
    }
    if (!(ui_game & 4)) {
-      // ASM-MIGRATION: unvisited (computer.c26:ui_computer:5).
+      // ASM-MIGRATION: problematic (computer.c26:ui_computer:5). sweep-005 grows ui_computer 246 -> 252 bytes.
       asm {
          lda.z ui_dirty
          and.z ui_selected
@@ -162,7 +158,7 @@ bank0 void ui_mobility(void) {
    }
    // Explicit assembly handoff: preserve the bounded stack and 331-byte entry
    // without asking the compiler to tail-call an opaque assembly routine.
-   // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:6).
+   // ASM-MIGRATION: problematic (computer.c26:ui_mobility:6). sweep-009 grows ui_mobility 329 -> 330 bytes and adds a call frame.
    asm {
       bit.z ui_check
       bpl.same @mobility_probe
@@ -198,7 +194,7 @@ bank0 void ui_mobility(void) {
       }
       else {
          if (!ui_cursor && !ui_valid) {
-            // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:7).
+             // ASM-MIGRATION: problematic (computer.c26:ui_mobility:7). Coupled sweep-010 with blocks 8/9 overflows bank0 from a 329-byte routine baseline.
             asm {
                lda.z ui_selected
                lsr a
@@ -226,13 +222,13 @@ bank0 void ui_mobility(void) {
             }
             ui_cursor := 63;
             ui_valid := 0x46;
-            // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:8).
+             // ASM-MIGRATION: problematic (computer.c26:ui_mobility:8). Coupled ownership control flow in sweep-010 overflows bank0.
             asm {
                jmp @source_ready
                @source_owned:
             }
             ui_cursor := 255;
-            // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:9).
+             // ASM-MIGRATION: problematic (computer.c26:ui_mobility:9). Coupled ownership control flow in sweep-010 overflows bank0.
             asm {
                jmp @mobility_done
                @source_ready:
@@ -245,7 +241,7 @@ bank0 void ui_mobility(void) {
       if (ui_valid < 64) {
          asm jmp @mobility_done;
       }
-      // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:10).
+      // ASM-MIGRATION: problematic (computer.c26:ui_mobility:10). Coupled sweep-011 with blocks 11/12 overflows bank0 from a 329-byte routine baseline.
       asm {
          lda.z ui_valid
          cmp #198
@@ -263,7 +259,7 @@ bank0 void ui_mobility(void) {
       }
       ui_mobility_swap();
       // The source-complete command returns A=0 after restoring ROM bank 0.
-      // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:11).
+      // ASM-MIGRATION: problematic (computer.c26:ui_mobility:11). Coupled cache-advance control flow in sweep-011 overflows bank0.
       asm {
          sta.z ui_cursor
          inc.z ui_selected
@@ -280,7 +276,7 @@ bank0 void ui_mobility(void) {
       // The parked-cursor alias becomes the input repeat clock again here.
       ui_game &= 251;
       ui_repeat := 0;
-      // ASM-MIGRATION: unvisited (computer.c26:ui_mobility:12).
+      // ASM-MIGRATION: problematic (computer.c26:ui_mobility:12). Coupled cache-advance control flow in sweep-011 overflows bank0.
       asm {
          jmp @mobility_done
          @cache_continue:

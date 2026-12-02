@@ -197,13 +197,8 @@ inline void ai_new_node(void) {
    ui_pending := 255;
    ui_promotion := 0;
    // -30001, the sentinel below all real scores (mate is +/-30000).
-   // ASM-MIGRATION: unvisited (search.c26:ai_new_node:10).
-   asm {
-      lda #207
-      sta.z offset
-      lda #138
-      sta.z offset + 1
-   }
+   // C26-MIGRATION: search.c26:ai_new_node:10; all emitted routine sizes unchanged, identical ROM (sweep-007).
+   offset := 35535;
    ai_phase := 2;
 }
 bank4 void ui_search_begin(void) {
@@ -211,7 +206,7 @@ bank4 void ui_search_begin(void) {
    ai_ply := 0;
    ai_new_node();
    ui_glyph := 0;
-   // ASM-MIGRATION: unvisited (search.c26:ui_search_begin:11).
+   // ASM-MIGRATION: problematic (search.c26:ui_search_begin:11). sweep-008 grows ui_search_begin 99 -> 107 bytes.
    asm {
       lda #207
       sta.z operand
@@ -499,7 +494,7 @@ bank5 void ai_make(void) {
    }
    ui_piece := 0;
    ai_put();
-   // ASM-MIGRATION: unvisited (search.c26:ai_make:24).
+   // ASM-MIGRATION: problematic (search.c26:ai_make:24). sweep-041 castle midpoint/piece assignments overflow bank5.
    asm {
       clc
       lda.z ui_selected
@@ -515,23 +510,9 @@ bank5 void ai_make(void) {
    asm @place:;
    ui_square := ui_cursor;
    ui_piece := ui_glyph;
-   // ASM-MIGRATION: unvisited (search.c26:ai_make:25).
-   asm {
-      lda.z ui_glyph
-      and #7
-      cmp #1
-      bne @write_piece
-      lda.z ui_cursor
-      cmp #8
-      bcc @promote
-      cmp #56
-      bcc @write_piece
-      @promote:
-      lda.z ui_glyph
-      and #8
-      ora #5
-      sta.z ui_piece
-      @write_piece:
+   // C26-MIGRATION: search.c26:ai_make:25; 381 -> 381 bytes, identical ROM (sweep-039).
+   if ((ui_glyph & 7) == 1 && (ui_cursor < 8 || ui_cursor >= 56)) {
+      ui_piece := (ui_glyph & 8) | 5;
    }
    ai_put();
    ui_square := ui_selected;
@@ -542,7 +523,7 @@ bank5 void ai_make(void) {
    ui_square := ui_cursor;
    ai_rights();
    ui_ep := 255;
-   // ASM-MIGRATION: unvisited (search.c26:ai_make:26).
+   // ASM-MIGRATION: problematic (search.c26:ai_make:26). sweep-040 grows ai_make 381 -> 385 bytes.
    asm {
       lda.z ui_glyph
       and #7
@@ -563,64 +544,27 @@ bank5 void ai_make(void) {
 inline void ai_rules(void) {
    // Rules ownership follows this node, never the real game's turn. Restore
    // the real side even when the validator yields halfway through an attack ray.
-   // ASM-MIGRATION: unvisited (search.c26:ai_rules:27).
-   asm {
-      lda.z ai_ply
-      and #1
-      eor.z ui_game
-      sta.z ui_game
-      lda.z ui_reset
-      ora #128
-      sta.z ui_reset
-   }
+   // C26-MIGRATION: search.c26:ai_rules:27; all emitted routine sizes unchanged, identical ROM (sweep-036).
+   ui_game := (ai_ply & 1) ^ ui_game;
+   ui_reset |= 128;
    ui_rules_step();
-   // ASM-MIGRATION: unvisited (search.c26:ai_rules:28).
-   asm {
-      lda.z ui_reset
-      and #127
-      sta.z ui_reset
-      lda.z ai_ply
-      and #1
-      eor.z ui_game
-      sta.z ui_game
-   }
+   // C26-MIGRATION: search.c26:ai_rules:28; all emitted routine sizes unchanged, identical ROM (sweep-037).
+   ui_reset &= 127;
+   ui_game := (ai_ply & 1) ^ ui_game;
 }
 bank5 void ai_source_filter(void) {
    ui_square := ui_selected;
    ai_get();
-   // ASM-MIGRATION: unvisited (search.c26:ai_source_filter:29).
-   asm {
-      lda.z ui_piece
-      asl a
-      asl a
-      asl a
-      asl a
-      asl a
-      ora.z ui_hover
-      sta.z ui_hover
-      lda.z ui_piece
-      and #7
-      beq @skip_source
-      lda.z ui_game
-      eor.z ai_ply
-      and #1
-      asl a
-      asl a
-      asl a
-      eor.z ui_piece
-      and #8
-      bne @source_ready
-      @skip_source:
-      lda #63
-      sta.z ui_cursor
-      lda #70
-      sta.z ui_valid
-      @source_ready:
+   // C26-MIGRATION: search.c26:ai_source_filter:29; 54 -> 54 bytes, identical ROM (sweep-042).
+   ui_hover := (ui_piece << 5) | ui_hover;
+   if (!(ui_piece & 7) || !(((((ui_game ^ ai_ply) & 1) << 3) ^ ui_piece) & 8)) {
+      ui_cursor := 63;
+      ui_valid := 70;
    }
    ui_hover |= 4;
 }
 inline void ai_first_source(void) {
-   // ASM-MIGRATION: unvisited (search.c26:ai_first_source:30).
+   // ASM-MIGRATION: problematic (search.c26:ai_first_source:30). sweep-038 conditional first-source local overflows bank2.
    asm {
       lda.z ui_game
       eor.z ai_ply
@@ -639,7 +583,7 @@ bank5 void ai_next(void) {
       ui_cursor := 0;
       // Start with a home knight; rotate the complete order for White.
       // XOR permutes all squares bijectively; 64 is the exhausted sentinel.
-      // ASM-MIGRATION: unvisited (search.c26:ai_next:31).
+      // ASM-MIGRATION: problematic (search.c26:ai_next:31). sweep-043 grows ai_next 54 -> 64 bytes.
       asm {
          lda.z ui_game
          eor.z ai_ply

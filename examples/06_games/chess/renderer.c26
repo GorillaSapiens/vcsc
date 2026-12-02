@@ -47,7 +47,7 @@ inline void ir_poke(void) {
 // Rank selects a head/tail half; cell selects its chronological row. The
 // four/five-row startup phases now share one complete 1K rank bank.
 inline void ir_row_index(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_row_index:4).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_row_index:4). sweep-020 grows ir_setup 53 -> 56 and ir_copy 95 -> 98 bytes.
    asm {
       lda.z rank
       and #3
@@ -212,7 +212,7 @@ bank2 void ir_setup(void) {
    asm jmp ir_setup_write;
 }
 bank7 void ir_setup_write(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_setup_write:13).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_setup_write:13). sweep-021 pointer assignment overflows bank7.
    asm {
       lda.z operand
       sta.z write_port
@@ -223,7 +223,7 @@ bank7 void ir_setup_write(void) {
    value := next_rank;
    asm ldy ir_edge;
    ir_poke();
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_setup_write:14).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_setup_write:14). sweep-022 pointer assignment overflows bank7.
    asm {
       lda.z operand
       sta.z write_port
@@ -518,7 +518,7 @@ bank6 void ui_pump(void) {
    startup_phase := 0;
 }
 inline void ir_square_color(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ir_square_color:23).
+   // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:23). sweep-023 conditional ink local overflows bank5.
    asm {
       ldx #136
       lda.z ui_piece
@@ -624,7 +624,7 @@ bank2 void ui_empty_cursor_color(void) {
    kind := tint;
 }
 bank5 void ui_color_prepare(void) {
-   // ASM-MIGRATION: unvisited (renderer.c26:ui_color_prepare:26).
+   // ASM-MIGRATION: problematic (renderer.c26:ui_color_prepare:26). sweep-024 conditional square local overflows bank5.
    asm {
       lda.z refreshing
       bne @square_rank_ready
@@ -740,7 +740,7 @@ bank0 void ui_flip_build(void) {
    }
    if (rank < 16 && slot < 8) {
       ui_read();
-      // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:31).
+      // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:31). sweep-027 symbolic artwork-address cast overflows bank0.
       asm {
          lda #<ui_art
          sta.z operand
@@ -748,7 +748,7 @@ bank0 void ui_flip_build(void) {
          sta.z operand + 1
       }
       value := ui_piece & 7;
-      // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:32).
+      // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:32). sweep-025 grows ui_flip_build 262 -> 265 bytes.
       asm {
          lda.z value
          asl a
@@ -788,7 +788,7 @@ bank0 void ui_flip_build(void) {
             sta.z operand + 1
          }
       }
-      // ASM-MIGRATION: unvisited (renderer.c26:ui_flip_build:35).
+      // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:35). sweep-026 grows ui_flip_build 262 -> 265 bytes.
       asm {
          lda.z value
          asl a

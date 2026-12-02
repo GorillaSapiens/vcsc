@@ -18,6 +18,12 @@ for my $path (sort glob("$repo/examples/06_games/chess/*.c26")) {
    next if $excluded{$file};
    open my $f, '<', $path or die $!;
    my $source = do { local $/; <$f> };
+   while ($source =~ /\/\/ C26-MIGRATION: ([^;\n]+); ([^\n]+)/g) {
+      my ($id, $evidence) = ($1, $2);
+      $id =~ /^\Q$file\E:\w+:\d+$/ or die "invalid converted block ID: $id\n";
+      !$ids{$id}++ or die "duplicate block ID: $id\n";
+      $evidence =~ /sweep-\d+/ or die "converted block lacks trial evidence: $id\n";
+   }
    my @functions;
    while ($source =~ /^\s*(?:(?:bank\d+|inline|static)\s+)*(?:void|bool|u?int\d+_t)\s+(\w+)\s*\([^;\n]*\)\s*\{/mg) {
       push @functions, [$-[0], $1];
@@ -44,4 +50,5 @@ for my $path (sort glob("$repo/examples/06_games/chess/*.c26")) {
       }
    }
 }
+scalar(keys %ids) == 176 or die "migration inventory must retain all 176 original IDs\n";
 print "chess off-beam assembly migration markers complete\n";

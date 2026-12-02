@@ -6,7 +6,7 @@
 bank2 const uint8_t ai_frames_lo[7] := {0,132,8,140,172,180,192};
 bank2 const uint8_t ai_frames_hi[7] := {0,3,7,10,38,45,168};
 bank2 void ai_time_begin(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_time_begin:1).
+   // ASM-MIGRATION: problematic (time.c26:ai_time_begin:1). sweep-031 C26 register-ABI calls overflow bank2.
    asm {
       ldy.z ui_level
       lda ai_frames_lo,y
@@ -68,7 +68,7 @@ bank2 void ai_clock(void) {
    }
 }
 inline void ai_timeout(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_timeout:3).
+   // ASM-MIGRATION: problematic (time.c26:ai_timeout:3). sweep-032 C26 retained-move guard overflows bank2.
    asm {
       ldx #2
       jsr ai_time_read
@@ -87,7 +87,7 @@ inline void ai_timeout(void) {
 }
 // A fully validated root move is usable even before depth one completes.
 inline void ai_fallback(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_fallback:4).
+   // ASM-MIGRATION: problematic (time.c26:ai_fallback:4). sweep-033 C26 retained-move guard overflows bank2.
    asm {
       ldx #2
       jsr ai_time_read
@@ -102,7 +102,7 @@ inline void ai_fallback(void) {
    }
 }
 inline void ai_iteration(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_iteration:5).
+   // ASM-MIGRATION: problematic (time.c26:ai_iteration:5). Coupled sweep-034 with block 6 overflows bank2.
    asm {
       lda.z ui_dirty_next
       bne @complete
@@ -135,7 +135,7 @@ inline void ai_iteration(void) {
    }
    ai_depth++;
    ai_new_node();
-   // ASM-MIGRATION: unvisited (time.c26:ai_iteration:6).
+   // ASM-MIGRATION: problematic (time.c26:ai_iteration:6). Coupled sweep-034 iteration/bounds rewrite overflows bank2.
    asm {
       lda #207
       sta.z operand
@@ -149,7 +149,7 @@ inline void ai_iteration(void) {
    }
 }
 bank2 void ai_control(void) {
-   // ASM-MIGRATION: unvisited (time.c26:ai_control:7).
+   // ASM-MIGRATION: problematic (time.c26:ai_control:7). Coupled sweep-035 with blocks 8-12 overflows bank2.
    asm {
       lda.z startup_phase
       bne @not_generate
@@ -157,14 +157,14 @@ bank2 void ai_control(void) {
       bne @not_generate
    }
    ai_generate();
-   // ASM-MIGRATION: unvisited (time.c26:ai_control:8).
+   // ASM-MIGRATION: problematic (time.c26:ai_control:8). Coupled dispatch rewrite in sweep-035 overflows bank2.
    asm {
       lda.z ui_cursor
       cmp #64
       bcs @generated
    }
    ai_candidate();
-   // ASM-MIGRATION: unvisited (time.c26:ai_control:9).
+   // ASM-MIGRATION: problematic (time.c26:ai_control:9). Coupled dispatch rewrite in sweep-035 overflows bank2.
    asm {
       @generated:
       rts
@@ -176,7 +176,7 @@ bank2 void ai_control(void) {
    }
    ai_update();
    return;
-   // ASM-MIGRATION: unvisited (time.c26:ai_control:10).
+   // ASM-MIGRATION: problematic (time.c26:ai_control:10). Coupled dispatch rewrite in sweep-035 overflows bank2.
    asm {
       @not_update:
       lda.z ai_ply
@@ -186,7 +186,7 @@ bank2 void ai_control(void) {
       bne @deadline
    }
    ai_fallback();
-   // ASM-MIGRATION: unvisited (time.c26:ai_control:11).
+   // ASM-MIGRATION: problematic (time.c26:ai_control:11). Coupled dispatch rewrite in sweep-035 overflows bank2.
    asm {
       @deadline:
       lda.z ui_dirty_next
@@ -194,7 +194,7 @@ bank2 void ai_control(void) {
    }
    ai_timeout();
    return;
-   // ASM-MIGRATION: unvisited (time.c26:ai_control:12).
+   // ASM-MIGRATION: problematic (time.c26:ai_control:12). Coupled dispatch rewrite in sweep-035 overflows bank2.
    asm {
       @not_expired:
       lda.z startup_phase
