@@ -309,6 +309,12 @@ the notice return and random-step gate; no raster references are changed.
 The corrected postconditions pass against the retained UI artifacts. Fresh
 execution of the corrected UI driver is tracked separately, not relabeled
 as part of the original continuation (`reservoir-guard-remaining.{json,log}`).
+That fresh corrected UI-driver run subsequently passed **1/1**, exit 0 and
+signal 0, in 1,145.24 seconds on `8ee1f176`. Both the supervisor JSON and log
+summary were inspected (`fixed-bank-corrected-ui.{json,log}`). This resolves
+the recorded failure with a separately verified corrected test; it does not
+turn the interrupted original run into an uninterrupted full-suite pass or
+establish a full-suite pass for all later source changes.
 
 ## Follow-up 129: search-entry readiness guard
 
