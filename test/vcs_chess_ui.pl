@@ -61,8 +61,21 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_level_patch\s+load=\$[0-9A-Fa-f]+\s+size
  or die'C26 corner patch must match the original 45-byte assembly';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_level_corner\s+load=\$[0-9A-Fa-f]+\s+size=\$0017\b/
  or die'C26 corner copy must match the original 23-byte assembly';
-$map=~/CODE\.bank4\.__vcsc_function\$poll_level\s+load=\$[0-9A-Fa-f]+\s+size=\$00C3\b/
- or die'C26 level controls must retain the verified 195-byte size';
+# Shared-return lowering removes only the ui_notice guard's duplicate RTS.
+# Keep an exact size AND a separate instruction oracle, not a relaxed ceiling.
+$map=~/CODE\.bank4\.__vcsc_function\$poll_level\s+load=\$([0-9A-Fa-f]+)\s+size=\$00C2\b/
+  or die'C26 level controls must retain the verified 194-byte shared-return size';
+my$poll_level=hex$1;
+sub mapped_symbol {
+   my($name)=@_;
+   $map=~/^\s+\$([0-9A-Fa-f]+)\s+\Q$name\E\s+\//m or die"missing $name";
+   return hex$1;
+}
+my$shared_return=pack('C*',0xa5,mapped_symbol('ui_notice'),0xd0,9,
+   0xa5,mapped_symbol('ui_game'),0x29,4,0xd0,3,0x20,
+   mapped_symbol('ui_random')&255,mapped_symbol('ui_random')>>8,0x60);
+substr($normal,4*2048+$poll_level-0x1000+180,14)eq$shared_return
+  or die'level notice guard must share the final RTS without changing random-step gating';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_state\s+load=\$[0-9A-Fa-f]+\s+size=\$0015\b/
  or die'C26 terminal state must match the original 21-byte assembly';
 $map=~/CODE\.bank5\.__vcsc_function\$ui_pause_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$0021\b/

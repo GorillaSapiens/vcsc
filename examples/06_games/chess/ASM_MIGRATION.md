@@ -297,6 +297,18 @@ The supervised focused run passed **7/7**, exit 0 and signal 0; both status
 and log summary were inspected (`reservoir-guard-focused.{json,log}`).
 Fresh full-suite validation for this compiler change remains pending, recorded
 separately in `reservoir-guard-full.{json,log}`.
+That run was interrupted after 1,234 passes. The user-authorized continuation
+completed all remaining 213 tests: 212 passed and `vcs_chess_ui.pl` failed its
+stale exact 195-byte `poll_level` size assertion. Combined recorded coverage
+is **1,446 passed / one failed**, not a passing full-suite certification.
+The UI driver had completed its gameplay/native-raster cases before reaching
+the size assertion. Byte inspection shows the shared-return rewrite removes
+only the notice guard's duplicate RTS (195 -> 194 bytes). The corrected test
+requires exactly 194 bytes plus an independent 14-byte instruction oracle for
+the notice return and random-step gate; no raster references are changed.
+The corrected postconditions pass against the retained UI artifacts. Fresh
+execution of the corrected UI driver is tracked separately, not relabeled
+as part of the original continuation (`reservoir-guard-remaining.{json,log}`).
 
 ## Follow-up 129: search-entry readiness guard
 
