@@ -277,32 +277,18 @@ bank6 void ui_rules_hover(void) {
 bank2 void ui_rules_cached_hover(void) {
    // Post-move origin redraws must drain before the computer can start;
    // they do not need availability for the side no longer on move.
-   asm {
-      lda.z ui_game
-      eor.z flipped
-      and #27
-      bne @hover_reject
-      lda.z ui_game
-      and #36
-      cmp #32
-      beq @cache_ready
-      rts
-      ; Search is idle on a human turn; reuse its fixed-ROM byte reader.
-      @cache_ready:
-      lda #CHESS_SEARCH_LAST_PLY
-      sta.z ai_ply
-      lda.z ui_cursor
-      asl a
-      sta.z ui_square
+   if ((ui_game ^ flipped) & 27) {
+      ui_valid := 70;
+      return;
    }
+   if ((ui_game & 36) != 32) {
+      return;
+   }
+   // Search is idle on a human turn; reuse its fixed-ROM byte reader.
+   ai_ply := CHESS_SEARCH_LAST_PLY_VALUE;
+   ui_square := ui_cursor << 1;
    ai_read_byte();
-   asm {
-      sta.z ui_valid
-      rts
-      @hover_reject:
-      lda #70
-      sta.z ui_valid
-   }
+   ui_valid := $A;
 }
 
 bank6 void ui_rules_fetch(void) {

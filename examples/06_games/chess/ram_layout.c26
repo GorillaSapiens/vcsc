@@ -17,6 +17,8 @@ noinit swapram uint8_t chess_rank_6[1024];
 noinit swapram uint8_t chess_rank_7[1024];
 noinit swapram uint8_t chess_rank_8[1024];
 noinit swapram uint8_t chess_work[472];
+// One compile-time value shared by C26 setup and assembler layout expressions.
+enum ChessSearchLayout { CHESS_SEARCH_LAST_PLY_VALUE := 6 };
 inline void chess_ram_symbols(void) {
    asm {
       .segmentalign "BSS.swapram.__vcsc_noinit$.__vcsc_object$chess_work", 1024
@@ -25,7 +27,7 @@ inline void chess_ram_symbols(void) {
       CHESS_RAM_READ = $1000
       CHESS_RAM_WRITE = $1400
       CHESS_RAM_PORT_DELTA = CHESS_RAM_WRITE - CHESS_RAM_READ
-      CHESS_SEARCH_LAST_PLY = 6
+      CHESS_SEARCH_LAST_PLY = CHESS_SEARCH_LAST_PLY_VALUE
       CHESS_NODE_READ = CHESS_RAM_READ
       CHESS_NODE_WRITE = CHESS_NODE_READ + CHESS_RAM_PORT_DELTA
       CHESS_NODE_RIGHTS_READ = CHESS_NODE_READ + 32

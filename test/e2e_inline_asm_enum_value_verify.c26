@@ -1,0 +1,44 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+enum Layout { SLOT_VALUE := 6, OFFSET_VALUE := 2 };
+uint8_t observed;
+uint8_t expected;
+
+void fail(void) {
+   asm ldx #1;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void main(void) {
+   expected := SLOT_VALUE;
+   asm {
+      SEARCH_SLOT = SLOT_VALUE
+      lda #SEARCH_SLOT
+      sta observed
+   }
+   if (observed != expected) {
+      fail();
+   }
+   asm {
+      lda #{7 - OFFSET_VALUE * 3}
+      sta observed
+   }
+   if (observed != 1) {
+      fail();
+   }
+   asm {
+      lda #SLOT_VALUE
+      sta observed
+   }
+   if (observed != 6) {
+      fail();
+   }
+   asm ldx #0;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}

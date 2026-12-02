@@ -12,10 +12,15 @@ sub load{open my$f,'<:raw',$_[0]or die"$_[0]: $!";local$/;return<$f>}
 sub save{make_path(dirname($_[0]));open my$f,'>:raw',$_[0]or die$!;print$f $_[1];close$f or die$!}
 sub run{open my$f,'-|',@_ or die$!;local$/;my$s=<$f>//'';close$f or die"@_ failed\n$s";}
 my%value;my$layout=load("$example/ram_layout.c26");
+$layout=~/enum ChessSearchLayout\s*\{\s*CHESS_SEARCH_LAST_PLY_VALUE\s*:=\s*(\d+)\s*\};/
+ or die'missing shared search-slot constant';
+my$last_ply=0+$1;
+$last_ply==6 or die'search cache must remain in the seventh search slot';
 for my$statement(assembly_statements($layout)){
  next unless $statement=~/\A(CHESS_\w+) = (.+)\z/;
  my($name,$expr)=($1,$2);
- $expr=~s/\$([0-9a-f]+)/hex($1)/gei;
+  $expr=~s/\$([0-9a-f]+)/hex($1)/gei;
+  $expr=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
  $expr=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:die"unknown $1"/ge;
   $expr=~/\A\s*\d+(?:\s*[+*-]\s*\d+)*\s*\z/ or die"unsupported layout expression: $expr";
   $value{$name}=eval $expr;die$@ if$@;
@@ -34,7 +39,8 @@ find({no_chdir=>1,wanted=>sub{
  }
  # Keep the canonical definitions and the generator that reads their bases.
  # Expand consumers independently to literal operands for a reference build.
- if($relative ne'ram_layout.c26'&&$relative ne'make_kernel.pl'){
+  if($relative ne'ram_layout.c26'&&$relative ne'make_kernel.pl'){
+   $text=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
   $text=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:$1/ge;
  }
  save("$copy/$relative",$text);

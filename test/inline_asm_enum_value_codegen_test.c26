@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// expectasm: SEARCH_SLOT = {6}
+// expectasm: lda #{6}
+// expectasm: lda #{7 - {2} * 3}
+// expectasm: lda #@SLOT_VALUE
+// expectasm: .byte "SLOT_VALUE"
+// expectasm: lda SLOT_VALUE
+
+include "machine_6502.c26"
+
+enum Layout { SLOT_VALUE := 6, OFFSET_VALUE := 2 };
+
+void main(void) {
+   asm {
+      SEARCH_SLOT = SLOT_VALUE
+      lda #SLOT_VALUE
+      lda #{7 - OFFSET_VALUE * 3}
+      lda #@SLOT_VALUE
+      @SLOT_VALUE:
+      .byte "SLOT_VALUE"
+      ; Ordinary memory/label operands keep the assembler namespace.
+      lda SLOT_VALUE
+      lda #SLOT_VALUE ; SLOT_VALUE remains a comment
+   }
+}

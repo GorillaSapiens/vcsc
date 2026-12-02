@@ -25,6 +25,7 @@
 #include "compile_stmt.h"
 #include "compile_type.h"
 #include "emit.h"
+#include "enumname.h"
 #include "messages.h"
 #include "pair.h"
 #include "set.h"
@@ -4312,6 +4313,7 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
    char mnemonic[32];
    size_t mnemonic_len;
    InlineAsmRefAccess access;
+   bool enum_value_operand;
    char *out = NULL;
    size_t out_len = 0;
    size_t out_cap = 0;
@@ -4363,6 +4365,10 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
    if (*operand_start == '#') {
       access = INLINE_ASM_REF_ADDRESS;
    }
+   /* Enum values are compile-time integers, not addresses. Resolve them only
+      in explicit immediate/value contexts; ordinary assembler labels and
+      memory operands retain their existing namespace and meaning. */
+   enum_value_operand = *operand_start == '#' || *operand_start == '=';
 
    inline_asm_append(&out, &out_len, &out_cap, line, (size_t)(operand_start - line));
    p = operand_start;
@@ -4384,6 +4390,10 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
          inline_asm_append(&out, &out_len, &out_cap, p, 1);
          p++;
          continue;
+      }
+      if (*p == ';') {
+         inline_asm_append(&out, &out_len, &out_cap, p, strlen(p));
+         break;
       }
       if (inline_asm_identifier_start((unsigned char)*p)) {
          const char *start = p;
@@ -4408,6 +4418,18 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
          if (start > operand_start && start[-1] == '@') {
             inline_asm_append(&out, &out_len, &out_cap, start, name_len);
             continue;
+         }
+
+         if (enum_value_operand && !ctx_lookup(ctx, name) && !global_decl_lookup(name)) {
+            ASTNode *enumerator = get_enumname_node(name);
+            long long value;
+            if (enumerator && enumerator->count >= 2 &&
+                expr_is_integer_constant_expr(enumerator->children[1], &value) &&
+                !type_is_bcd_integer(expr_value_type(enumerator->children[1], ctx))) {
+               snprintf(address, sizeof(address), "{%lld}", value);
+               inline_asm_append(&out, &out_len, &out_cap, address, strlen(address));
+               continue;
+            }
          }
 
          inline_asm_note_phase_use(ctx, name);

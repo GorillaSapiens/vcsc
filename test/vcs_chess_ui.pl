@@ -30,6 +30,8 @@ for my$view(0,1){for my$level(0..6){
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'production ROM size';
 my$map=rom("$tmp/normal/chess.map");
+$map=~/CODE\.bank2\.__vcsc_function\$ui_rules_cached_hover\s+load=\$[0-9A-Fa-f]+\s+size=\$0028\b/
+   or die'C26 cached hover must match the same-toolchain 40-byte assembly baseline';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_empty_cursor_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0021\b/
    or die'C26 empty cursor tint must match the same-toolchain 33-byte assembly baseline';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_ready\s+load=\$[0-9A-Fa-f]+\s+size=\$0011\b/
