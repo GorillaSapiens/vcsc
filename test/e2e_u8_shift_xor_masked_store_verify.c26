@@ -1,0 +1,71 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t output;
+uint8_t input;
+uint16_t expected;
+
+void fail(void) {
+   asm {
+      lda #$ff
+      ldx #1
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void main(void) {
+   input := 0;
+   do {
+      expected := (uint16_t)input / 2;
+      if (input % 2) {
+         expected ^= 184;
+      }
+      state := input;
+      if (state & 1) {
+         state := (state >> 1) ^ 184;
+      }
+      else {
+         state >>= 1;
+      }
+      output := state & 254;
+      if (state != expected || output != (expected & 254)) {
+         fail();
+      }
+
+      // Commuted mask and a destination alias must preserve the state update.
+      state := input;
+      if (state & 1) {
+         state := (state >> 1) ^ 184;
+      }
+      else {
+         state >>= 1;
+      }
+      state := 15 & state;
+      if (state != (expected & 15)) {
+         fail();
+      }
+
+      // A side-effecting read is not the already-stored scalar value.
+      state := input;
+      if (state & 1) {
+         state := (state >> 1) ^ 184;
+      }
+      else {
+         state >>= 1;
+      }
+      output := state++ & 254;
+      if (output != (expected & 254) || state != (uint8_t)(expected + 1)) {
+         fail();
+      }
+      input++;
+   } while (input);
+   asm {
+      lda #$ff
+      ldx #0
+      ldy #0
+      jsr $ffff
+   }
+}

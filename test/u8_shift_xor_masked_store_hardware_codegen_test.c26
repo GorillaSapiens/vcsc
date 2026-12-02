@@ -1,0 +1,21 @@
+// vcsc-cc1 -I .
+// expectasmordered: sta  $4000
+// expectasmordered: sta  $4000
+// expectasmordered: @if_end_
+// expectasmordered: lda  $4000
+// expectasmordered: and #$fe
+include "machine_6502.c26"
+
+uint8_t state @[0x4000/0x4000];
+uint8_t output;
+
+void main(void) {
+   // An absolute hardware source must still be read again after its store.
+   if (state & 1) {
+      state := (state >> 1) ^ 184;
+   }
+   else {
+      state >>= 1;
+   }
+   output := state & 254;
+}

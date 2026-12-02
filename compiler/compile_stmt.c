@@ -1698,6 +1698,64 @@ static bool compile_u8_shift_xor_carry_if(ASTNode *node, ASTNode *next_stmt, Con
    return true;
 }
 
+//! @brief Reuse the byte still in A for an immediately following masked store.
+//! Only ordinary-memory source reads are elided; hardware, indexed, indirect,
+//! BCD and side-effecting sources keep their normal evaluation. No fact escapes
+//! this adjacent statement pair or crosses a call/opaque-assembly boundary.
+static bool compile_masked_store_from_stored_u8(ASTNode *node, Context *ctx,
+                                               const LValueRef *stored) {
+   ASTNode *rhs;
+   ASTNode *value;
+   const char *op;
+   long long mask;
+   LValueRef dst;
+   LValueRef src;
+   ContextEntry entry;
+   char symbol[256];
+   char expr_buf[256];
+   const char *formatted;
+
+   if (!node || !ctx || !stored || stored->is_swapram ||
+       strcmp(node->name, "assign_expr") || node->count != 3 ||
+       !(op = node->children[0] ? node->children[0]->strval : NULL) ||
+       strcmp(op, ":=")) return false;
+   rhs = (ASTNode *)unwrap_expr_node(node->children[2]);
+   if (!rhs || rhs->count != 2 || strcmp(rhs->name, "&")) return false;
+   value = rhs->children[0];
+   if (!expr_is_integer_constant_expr(rhs->children[1], &mask)) {
+      value = rhs->children[1];
+      if (!expr_is_integer_constant_expr(rhs->children[0], &mask)) return false;
+   }
+   if (mask < 0 || mask > 255 ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, value, stored, &src) ||
+       !resolve_lvalue(ctx, node->children[1], &dst) || dst.is_swapram ||
+       dst.size != 1 || dst.is_bitfield || dst.indirect || dst.needs_runtime_address ||
+       declarator_pointer_depth(dst.declarator) != 0 ||
+       type_is_signed_integer(dst.type) || type_is_bcd_integer(dst.type)) return false;
+
+   /* Resolve the destination completely before emitting the mask. */
+   if (dst.is_absolute_ref) {
+      if (!dst.write_expr || !*dst.write_expr) return false;
+      formatted = dst.write_expr;
+   }
+   else {
+      if (!(dst.is_static || dst.is_zeropage || dst.is_global)) return false;
+      entry = (ContextEntry){ .name = dst.name, .type = dst.type,
+         .declarator = dst.declarator, .is_static = dst.is_static,
+         .is_zeropage = dst.is_zeropage, .is_global = dst.is_global,
+         .offset = dst.offset, .size = dst.size };
+      if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) return false;
+      formatted = assembler_address_expr(symbol, expr_buf, sizeof(expr_buf));
+   }
+   require_lvalue_writable(&dst);
+   emit_statement_source_marker(node);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit(&es_code, "    and #$%02x\n", (unsigned int)mask);
+   emit_store_a_to_expr_address(formatted, dst.offset);
+   return true;
+}
+
 //! @brief Recognize a plain stored-byte truth test, optionally masked/inverted.
 static ASTNode *stored_u8_test_value(Context *ctx, ASTNode *cond,
                                       long long *mask, bool *inverted) {
@@ -5424,10 +5482,14 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             if (consumed_shift_next) {
                i++;
             }
-            else if (next_stmt &&
-                     compile_direct_u8_if_from_stored_nz(next_stmt, ctx, &stored_u8)) {
-               i++;
-            }
+             else if (next_stmt &&
+                      compile_direct_u8_if_from_stored_nz(next_stmt, ctx, &stored_u8)) {
+                i++;
+             }
+             else if (next_stmt &&
+                      compile_masked_store_from_stored_u8(next_stmt, ctx, &stored_u8)) {
+                i++;
+             }
          }
          else if (!strcmp(stmt->name, "return_stmt")) {
             compile_return_stmt(stmt, ctx);

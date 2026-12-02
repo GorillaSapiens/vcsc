@@ -32,7 +32,7 @@ my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'prod
 my$map=rom("$tmp/normal/chess.map");
 # Off-beam sweep: inline conversions must not grow any containing routine.
 for my$pin ([5,'ai_make',381],[5,'ai_source_filter',54],[4,'ui_search_begin',99],[4,'ui_search_step',949],[2,'ai_control',672],
-   [4,'select_rom',5],[7,'ir_setup_write',80],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',68],[2,'ai_random_exhausted',32],[5,'ai_put',45],[6,'ui_rules_hover',117]) {
+   [4,'select_rom',5],[7,'ir_setup_write',80],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',68],[2,'ai_random_exhausted',32],[5,'ai_put',45],[6,'ui_rules_hover',117],[3,'ui_thinking_prepare',58]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
       or die"off-beam C26 sweep must retain $name at $bytes bytes";

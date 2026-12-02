@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  state
+// expectasmordered: lsr
+// expectasmordered: bcc @u8_shift_xor_skip_
+// expectasmordered: eor #$b8
+// expectasmordered: sta  state
+// expectasmordered: and #$fe
+// expectasmordered: sta  $4000
+// forbidcountasm: lda  state|1
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+uint8_t state;
+uint8_t output @[none/0x4000];
+
+void main(void) {
+   if (state & 1) {
+      state := (state >> 1) ^ 184;
+   }
+   else {
+      state >>= 1;
+   }
+   output := state & 254;
+}

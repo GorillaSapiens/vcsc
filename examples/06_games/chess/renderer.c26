@@ -1098,41 +1098,32 @@ bank4 void ui_boot(void) {
 // search on its call stack. Uses no suspended rules scratch or extra RIOT RAM.
 // requested_view is consumed by poll_view and may be reused until next frame.
 bank3 void ui_thinking_prepare(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ui_thinking_prepare:45). sweep-063 grows ui_thinking_prepare 58 -> 60 bytes.
-   asm {
-      lda #0
-      sta.z VDELP0
-      sta.z VDELP1
-      sta.z VDELBL
-      sta.z GRP0
-      sta.z GRP1
-      sta.z ENAM0
-      sta.z ENAM1
-      sta.z ENABL
-      sta.z PF0
-      sta.z PF1
-      sta.z PF2
-      lda.z ui_flash
-      bne @hold_color
-      lda.z ui_rng
-      lsr a
-      bcc @no_tap
-      eor #184
-      @no_tap:
-      sta.z ui_rng
-      and #254
-      sta.z COLUBK
-      @hold_color:
-      inc.z ui_flash
-      lda.z ui_flash
-      cmp #60
-      bne @clock_done
-      lda #0
-      sta.z ui_flash
-      @clock_done:
-      lda #2
-      sta.z requested_view
+   // C26-MIGRATION: renderer.c26:ui_thinking_prepare:45; 58 -> 58 bytes, identical ROM (sweep-127).
+   VDELP0 := 0;
+   VDELP1 := 0;
+   VDELBL := 0;
+   GRP0 := 0;
+   GRP1 := 0;
+   ENAM0 := 0;
+   ENAM1 := 0;
+   ENABL := 0;
+   PF0 := 0;
+   PF1 := 0;
+   PF2 := 0;
+   if (!ui_flash) {
+      if (ui_rng & 1) {
+         ui_rng := (ui_rng >> 1) ^ 184;
+      }
+      else {
+         ui_rng >>= 1;
+      }
+      COLUBK := ui_rng & 254;
    }
+   ui_flash++;
+   if (ui_flash == 60) {
+      ui_flash := 0;
+   }
+   requested_view := 2;
 }
 bank7 void main(void) {
    ui_boot();

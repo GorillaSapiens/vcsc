@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**16 converted, 160 problematic, zero unvisited**. This completes the visitation
+**17 converted, 159 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 118 executable instructions and eleven labels, plus one zero-byte equate.
+remove 147 executable instructions and fourteen labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -238,3 +238,33 @@ migration coverage, assembly allowlist), exit 0 and signal 0; evidence is
 `asm-sweep-repo-checks-fixed.{json,log}`. Fresh full-suite certification uses
 `asm-sweep-fixed-full.{json,log}` and must be inspected independently. No merge
 or push is authorized by these checks.
+
+## Follow-up 127: thinking preparation
+
+`renderer.c26:ui_thinking_prepare:45` is now C26, replacing the previously
+problematic 063 trial. Its 60-byte C26 output had one unnecessary two-byte
+`LDA ui_rng` between storing the updated LFSR byte and masking it for COLUBK.
+The compiler now reuses the byte still in A for an immediately adjacent
+`destination := state & constant` following its recognized shift/XOR update.
+Only side-effect-free ordinary-memory sources qualify; absolute hardware,
+indirect/indexed storage, swapram, BCD, and side-effecting reads keep normal
+lowering. The destination is fully preflighted before any instruction is emitted.
+No accumulator fact crosses an intervening statement, call, or opaque-assembly barrier.
+
+Both the original assembly and converted source were built with the same
+updated compiler: **58 -> 58 bytes**, byte-identical complete ROM. Evidence is
+`thinking-prepare-assembly-baseline/` and `thinking-prepare-c26/` under the same
+evidence root. Graphics clears retain their original order and exact machine
+instructions. No executable assembly was added to production.
+
+Dedicated code-generation tests pin accumulator reuse, register barriers, and
+hardware rereads. An exhaustive executable oracle checks all 256 input bytes,
+including the stored state, masked output, destination aliasing, commuted mask,
+and a side-effecting postfix read. These focused checks do not establish a
+fresh uninterrupted full-suite pass for the compiler change.
+The supervised focused run passed **10/10**, exit 0 and signal 0, including
+repository hygiene/branding and migration/assembly inventory; both its status
+JSON and log summary were inspected (`thinking-prepare-focused.{json,log}`).
+All 112 emitted routine sections retain their exact same-toolchain baseline
+sizes. Full-suite validation uses `thinking-prepare-full.{json,log}` and is a
+separate pending result, not implied by the focused pass.

@@ -23,6 +23,19 @@ It runs three kinds of files:
 - metadata-bearing `.pl` tests ... self-contained Perl drivers discovered and run directly by `test.pl`
 - `.test` files ... generic non-Perl command wrappers and runner-harness fixtures driven entirely by header comments
 
+## Adjacent shift/XOR masked stores
+
+`u8_shift_xor_masked_store_codegen_test.c26` pins reuse of the final accumulator
+byte after a conditional shift/XOR store, including a write-only hardware
+destination. `u8_shift_xor_masked_store_barrier_codegen_test.c26` requires a
+reload across an intervening register assignment;
+`u8_shift_xor_masked_store_hardware_codegen_test.c26` retains hardware-source
+rereads. `e2e_u8_shift_xor_masked_store_verify.c26` exhausts all 256 inputs,
+checking the updated state, masked output, a commuted mask with destination
+aliasing, and side-effecting postfix reads. Existing
+`u8_shift_xor_carry_codegen_test.c26` and
+`u8_shift_xor_zero_replacement_codegen_test.c26` retain their independent gates.
+
 ## Host C string-search const correctness
 
 After `make tools`, run from `test/`:
