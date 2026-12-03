@@ -44,16 +44,9 @@ inline void ir_poke(void) {
 // Rank selects a head/tail half; cell selects its chronological row. The
 // four/five-row startup phases now share one complete 1K rank bank.
 inline void ir_row_index(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ir_row_index:4). sweep-020 grows ir_setup 53 -> 56 and ir_copy 95 -> 98 bytes.
-   asm {
-      lda.z rank
-      and #3
-      tax
-      lda ir_first,x
-      clc
-      adc.z cell
-      tax
-   }
+   // C26-MIGRATION: renderer.c26:ir_row_index:4; ir_setup 53 -> 53, ir_copy 95 -> 95 bytes, identical ROM (sweep-141).
+   uint8_t row_index := ir_first[rank & 3] + cell;
+   $X := row_index;
 }
 // Omit row zero's NOP; rows six/seven use PHA padding; row eight ends in JMP.
 // The complete rank is 1024 bytes, with no instruction at the write-port edge.

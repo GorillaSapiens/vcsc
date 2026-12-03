@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**27 converted, 149 problematic, zero unvisited**. This completes the visitation
+**28 converted, 148 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 210 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 217 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -918,4 +918,67 @@ log summaries and the final status JSON were inspected. The JSON summary
 retains only the final 55-check phase; the log and timing report cover all
 three phases. The final extended executable fixture is included in this pass.
 `git diff --check` passed. This is iteration validation, not fresh full-suite
+or native certification.
+
+## Follow-up 141: row-index calculation and register handoff
+
+`renderer.c26:ir_row_index:4` now initializes an automatic byte with
+`ir_first[rank & 3] + cell`, then explicitly loads `$X` from that byte.
+Seven assembly instructions are removed. Tally: **28 converted / 148
+problematic / zero unvisited**. The original seven-instruction block remains
+available in parent commit `7bb8f868` and the baseline generated assembly.
+
+The first direct `$X := ir_first[rank & 3] + cell` trial was rejected by the
+existing direct-register operand contract (`row-index-141-first.log`). A
+separately assigned byte compiled but grew `ir_setup` **53 -> 56 bytes** and
+`ir_copy` **95 -> 98 bytes**, changing the ROM (`row-index-141-local/`). An
+initial forwarding experiment still retained those spills
+(`row-index-141-forwarded/`); compiler context storage flags do not alone
+distinguish source automatic declarations from static backing storage.
+Those trials are not accepted conversions.
+
+The retained compiler optimization requires the entire function or inline body
+to be exactly one initialized, unmodified automatic unsigned binary byte
+declaration followed by its explicit `$X` or `$Y` load. Source modifiers,
+pointer/array declarations, self-references, runtime effects unsupported by
+the established direct-byte expression classifier, and additional statements
+are excluded. The expression is lowered through the existing byte-to-A path;
+only its dead spill/reload becomes TAX/TAY, retaining direct-register markers.
+No arbitrary-expression direct-register extension or inline-assembly peephole
+policy change is made. Persistent/static locals, live locals and `$A` loads
+retain their existing paths.
+
+The codegen fixture pins the seven original instructions with no local spill
+or scratch. Fallback coverage retains live/persistent local accesses and the
+existing arbitrary-expression register-load diagnostic. The executable test
+checks all **65,536 rank/cell pairs**, both X and Y destinations, accumulator
+results, carry/zero/negative flags, and the other register's established value.
+The initial fallback test wrongly expected the static initializer's store
+inside its procedure; generated assembly confirmed the existing startup
+initializer performs that store, and the corrected oracle checks both the
+procedure load and startup store. The corrected four focused fixtures passed.
+
+Old-tool assembly, updated-tool assembly and updated-tool candidate ROMs are
+byte-identical, with all **112 routine layouts and nine stack metrics**
+unchanged: `ir_setup` **53 -> 53 bytes**, `ir_copy` **95 -> 95 bytes**.
+ROM SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Thus production mapper, register/flag, timing, search-budget, video, graphics
+clearing and post-human-move pause behavior is unchanged.
+
+Evidence is under `/home/opencode/chess-c26-conversion/`:
+`row-index-141-assembly/`, `row-index-141-updated-assembly/`,
+`row-index-141-candidate/`, their build logs, `row-index-141-comparison.json`,
+the rejected trial directories/logs above, and the `row-index-141-focused`
+and `row-index-141-iteration` log/status families. Supervised final results
+will be recorded when complete; no fresh full-suite/native certification
+is claimed.
+The supervised final focused run passed **4/4**, exit 0, signal 0, in
+2.05 seconds. Its log summary and final status JSON were inspected.
+The fresh supervised short iteration gate passed **666 compile + 152 C26 e2e
++ 55 component/chess = 873 checks**, exit 0, signal 0, in **197.10 seconds**.
+All three log summaries and the final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`row-index-141-iteration.{json,log}` and `row-index-141-iteration-times.tsv`.
+`git diff --check` passed. This is short-gate validation, not fresh full-suite
 or native certification.

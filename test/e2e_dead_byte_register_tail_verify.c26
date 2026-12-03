@@ -1,0 +1,66 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t rank;
+uint8_t cell;
+const uint8_t table[4] := {0,4,0,4};
+uint8_t actual_x;
+uint8_t actual_y;
+uint8_t actual_a;
+uint8_t status;
+uint16_t expected;
+void row(void) {
+   uint8_t index := table[rank & 3] + cell;
+   $X := index;
+}
+void row_y(void) {
+   uint8_t index := table[rank & 3] + cell;
+   $Y := index;
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   rank := 0;
+   do {
+      cell := 0;
+      do {
+         $Y := 0xa7;
+         row();
+         actual_x := $X;
+         actual_y := $Y;
+         actual_a := $A;
+         asm {
+            php
+            pla
+         }
+         status := $A;
+         expected := (uint16_t)table[rank & 3] + cell;
+         if (actual_x != (uint8_t)expected || actual_a != (uint8_t)expected || actual_y != 0xa7) {
+            fail(1);
+         }
+         if ((status & 1) != (expected > 255) || ((status & 2) != 0) != (actual_x == 0) || ((status & 128) != 0) != (actual_x >= 128)) {
+            fail(2);
+         }
+         row_y();
+         actual_y := $Y;
+         actual_x := $X;
+         actual_a := $A;
+         if (actual_y != (uint8_t)expected || actual_a != (uint8_t)expected || actual_x != (rank & 3)) {
+            fail(3);
+         }
+         cell++;
+      }
+      while (cell);
+      rank++;
+   }
+   while (rank);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

@@ -1,0 +1,23 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc row
+// expectasmordered: lda rank
+// expectasmordered: and #$03
+// expectasmordered: tax
+// expectasmordered: lda table,x
+// expectasmordered: clc
+// expectasmordered: adc cell
+// expectasmordered: tax
+// forbidasm: row$index
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t rank;
+uint8_t cell;
+const uint8_t table[4] := {0,4,0,4};
+void row(void) {
+   uint8_t index := table[rank & 3] + cell;
+   $X := index;
+}
+void main(void) {
+   row();
+}

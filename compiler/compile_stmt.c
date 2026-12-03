@@ -5041,6 +5041,47 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    return node->count - start;
 }
 
+//! @brief Forward a dead automatic byte into a final explicit X/Y load.
+//! The complete function/inline body must be exactly the initialized declaration
+//! and register load. No address escape, later use, shadowing declaration, label,
+//! inline assembly, or intervening effect can observe the eliminated spill.
+static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ctx) {
+   ASTNode *decl, *items, *item, *initializer, *load;
+   const ASTNode *declarator;
+   const char *name, *source, *reg;
+   ContextEntry *entry;
+   if (!node || !ctx || start != 0 || ctx->statement_root != node ||
+       node->count != 2 || ctx->register_x_active) return 0;
+   decl = node->children[0];
+   load = node->children[1];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
+       !(items = decl->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 ||
+       !is_empty(item->children[0]) || !load || strcmp(load->name, "dra_assign") ||
+       load->count != 2 || load->children[0]->kind != AST_DRA) return 0;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   initializer = item->children[item->count - 1];
+   source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(load->children[1]));
+   reg = load->children[0]->strval;
+   if (!name || !source || strcmp(name, source) || !reg ||
+       (strcmp(reg, "$X") && strcmp(reg, "$Y")) ||
+       type_size_from_node(item->children[1]) != 1 ||
+       type_is_signed_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       declarator_pointer_depth(declarator) || declarator_array_count(declarator) ||
+       is_empty(initializer) || dual_index_mentions(initializer, name) ||
+       !direct_u8_expr_range(ctx, initializer, NULL, NULL)) return 0;
+   entry = ctx_lookup(ctx, name);
+   if (!entry || entry->size != 1 || entry->is_global ||
+       entry->is_absolute_ref || entry->is_ref ||
+       entry->is_swapram || entry->is_register_x) return 0;
+   if (!compile_direct_u8_expr_to_a(ctx, initializer)) return 0;
+   emit_statement_source_marker(load);
+   emit(&es_code, "%s\n    %s\n%s\n", EMIT_DRA_BEGIN_MARKER,
+        !strcmp(reg, "$X") ? "tax" : "tay", EMIT_DRA_END_MARKER);
+   return 2;
+}
+
 //! @brief Match a side-effect-free mask of an ordinary byte already held in A.
 static bool live_a_mask(Context *ctx, ASTNode *expr, const LValueRef *src,
                         long long *mask) {
@@ -5383,6 +5424,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       if (i + 1 < node->count &&
           compile_repeated_u8_copy(stmt, node->children[i + 1], ctx)) {
          i++;
+         continue;
+      }
+
+      direct_u8_chain_count = compile_dead_byte_register_tail(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
          continue;
       }
 

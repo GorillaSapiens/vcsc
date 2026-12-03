@@ -1,0 +1,9 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectfail
+// expecterr: direct-register load requires an immediate byte or directly addressable object
+include "machine_6502.c26"
+uint8_t source;
+void main(void) {
+   $X := source + 1;
+}
