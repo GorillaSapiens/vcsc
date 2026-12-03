@@ -442,3 +442,23 @@ The supervised focused run passed **12/12**, exit 0 and signal 0; status JSON
 and log summary were both inspected (`copy-loop-focused.{json,log}`). The final
 unsigned-type preflight build in `copy-loop-verified-final/` matches the
 measured 39-byte candidate ROM exactly.
+
+## Long-run execution finding
+
+Follow-up 130's full run was interrupted after **1,238/1,451 reported passes**
+(`setup-count-full.{json,log}`). The supervisor recorded incoming TERM, then
+forwarded it to the runner; this was not a per-test timeout or a suite timeout
+in `test.pl`/`supervise.pl`. Inspection of the installed OpenCode binary found
+the location-activity service's default 60-minute inactivity lifetime and
+one-minute sweep. The service log records eviction of
+`/home/opencode/chess-setup-count-c26` at 2026-12-03 00:32:13.195 UTC; the
+supervisor's termination record follows at 00:32:13.236 UTC. Moving the session
+to another worktree did not preserve the old location merely because its
+background test process was still running. Earlier service-restart explanations
+were not established for this event.
+
+Future full-suite certification should be launched from an independent external
+terminal/job manager, not another location-owned OpenCode background shell.
+No test timeouts, assertions or raster references are changed to address this.
+The latest combined compiler/conversion work still needs fresh full-suite/native
+certification on unchanged sources; partial earlier coverage is not relabeled.

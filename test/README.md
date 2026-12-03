@@ -483,6 +483,17 @@ for an incomplete run. A pass requires both exit zero and a consistent final
 summary/progress count; a missing summary is never a pass. It imposes no suite
 timeout, changes no test timeout, and does not retry or resume tests automatically.
 
+Start long certification runs from a terminal or job manager independent of an
+AI tool session. The installed OpenCode build used during chess migration has
+a 60-minute location-inactivity eviction; background shell activity does not
+keep an abandoned worktree's location alive. Eviction can terminate the
+supervisor and its runner even though neither has a suite-wide timeout. A
+terminal opened outside OpenCode (optionally inside an externally started
+tmux session) avoids that ownership. Do not assume `nohup`, shell background
+mode, or the supervisor alone protects against tool-owned process cleanup.
+Keep the source tree unchanged, run one full suite at a time, and use fresh
+log/status paths. Check both the final log summary and JSON status afterward.
+
 No parent can report its own SIGKILL, host reboot, or simultaneous process-tree
 termination. In those cases the JSON record remains `starting` or `running` with
 a stale heartbeat; check its recorded boot/process identity before interpreting
