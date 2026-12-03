@@ -52,6 +52,13 @@ void main(void) {
       if (marker != (low != 9)) {
          fail(11);
       }
+      marker := 8;
+      if ((uint8_t)word == 112) {
+         marker := 2;
+      }
+      if (marker != (uint8_t)(low == 112 ? 2 : 8)) {
+         fail(17);
+      }
       if ((uint8_t)(word >> 8) != 0) {
          if (high == 0) {
             fail(4);

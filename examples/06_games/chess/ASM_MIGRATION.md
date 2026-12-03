@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**28 converted, 148 problematic, zero unvisited**. This completes the visitation
+**29 converted, 147 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 217 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 220 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -982,3 +982,54 @@ summary retains only the final 55-check phase. Evidence:
 `row-index-141-iteration.{json,log}` and `row-index-141-iteration-times.tsv`.
 `git diff --check` passed. This is short-gate validation, not fresh full-suite
 or native certification.
+
+## Follow-up 142: isolated copy-read low-byte guard
+
+`renderer.c26:ir_copy_read:6` is now a positive C26 guard,
+`if ((uint8_t)offset == 112)`, enclosing the existing completion tail.
+Only this three-instruction assembly guard is converted; blocks 5 and 7–9
+retain their original instructions, including their shared `@done` exits.
+The zero-byte `@done` label remains after the C26 guard. Block 5 still reads
+the assembler-only `ir_row` kernel byte array and is not rewritten here.
+Tally: **29 converted / 147 problematic / zero unvisited**.
+
+Unlike coupled sweep-056, this isolated conversion uses the byte-slice
+immediate comparison lowering accepted in follow-up 140. The generated
+LDA-low-byte/CMP-112/BNE sequence is identical to the original, including the
+branch displacement. The high byte is deliberately ignored: the comparison
+is not `offset == 112`. The existing exhaustive byte-slice executable fixture
+now additionally checks all 65,536 word values against an independently
+incremented low-byte counter, checking both the matching value's update
+and the nonmatching value's unchanged state.
+
+No compiler changes are needed. Same-tool assembly baseline and final C26
+build have identical complete ROM bytes, all **112 routine layouts** and
+all **nine stack metrics**, with `ir_copy_read` **133 -> 133 bytes**.
+SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+The original source is retained in parent commit `22500ace`; generated
+assembly and build outputs are retained under
+`/home/opencode/chess-c26-conversion/copy-read-guard-142-assembly/` and
+`copy-read-guard-142-final/`, with neighboring build logs and
+`copy-read-guard-142-comparison.json`. The initial successful candidate
+build is retained separately as `copy-read-guard-142-candidate/`.
+The unchanged ROM preserves timing, mapper/register behavior, video/graphics
+clearing, search budgets and the 30-frame post-human-move pause.
+
+Focused and short-gate evidence uses fresh `copy-read-guard-142-focused`
+and `copy-read-guard-142-iteration` log/status families. Results will be
+recorded when complete. No fresh full/native certification is claimed.
+The initial focused run reported **2 passed / 1 failed**: the added test's
+ternary expected value needed an explicit unsigned-byte cast under C26's
+signed/unsigned comparison rules. Its failed log/status are preserved as
+`copy-read-guard-142-focused.{log,json}`; the corrected run uses a fresh
+`copy-read-guard-142-focused-corrected` evidence prefix.
+The corrected supervised focused run passed **3/3**, exit 0, signal 0, in
+2.58 seconds; its log summary and final status JSON were inspected. The
+fresh supervised short iteration gate passed **666 compile + 152 C26 e2e +
+55 component/chess = 873 checks**, exit 0, signal 0, in **192.90 seconds**.
+All three log summaries and final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence is retained in
+`copy-read-guard-142-iteration.{json,log}` and its `-times.tsv`.
+`git diff --check` passed. This is iteration validation, not fresh full/native
+certification.
