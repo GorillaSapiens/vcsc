@@ -1,0 +1,124 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+uint16_t word;
+uint24_t medium;
+uint32_t wide;
+uint8_t low;
+uint8_t high;
+uint8_t actual;
+uint8_t marker;
+uint8_t shift;
+uint16_t words[2];
+uint8_t index;
+int16_t signed_word;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+uint8_t through_ref(ref uint16_t value) {
+   return (uint8_t)(value >> 8);
+}
+void main(void) {
+   uint16_t local;
+   static uint16_t local_static;
+   word := 0;
+   low := 0;
+   high := 0;
+   do {
+      actual := (uint8_t)word;
+      if (actual != low) {
+         fail(1);
+      }
+      actual := (uint8_t)(word >> 8);
+      if (actual != high) {
+         fail(2);
+      }
+      marker := 0;
+      if ((uint8_t)(word >> 8) == 0) {
+         if ((uint8_t)word == 9) {
+            marker := 1;
+         }
+      }
+      if (marker != (high == 0 && low == 9)) {
+         fail(3);
+      }
+      marker := 0;
+      if ((uint8_t)word != 9) {
+         marker := 1;
+      }
+      if (marker != (low != 9)) {
+         fail(11);
+      }
+      if ((uint8_t)(word >> 8) != 0) {
+         if (high == 0) {
+            fail(4);
+         }
+      }
+      else {
+         if (high != 0) {
+            fail(5);
+         }
+      }
+      actual := (uint8_t)(word >> 7);
+      if (actual != (uint8_t)((low >> 7) | (high << 1))) {
+         fail(6);
+      }
+      word++;
+      low++;
+      if (low == 0) {
+         high++;
+      }
+   }
+   while (word);
+   medium := 0xabcdef;
+   wide := 0x89abcdef;
+   if ((uint8_t)(medium >> 16) != 0xab || (uint8_t)(wide >> 24) != 0x89 || (uint8_t)(wide >> 8) != 0xcd) {
+      fail(7);
+   }
+   word := 0x12ff;
+   actual := (uint8_t)(word++ >> 8);
+   if (word != 0x1300 || actual != 0x12 || through_ref(word) != 0x13) {
+      fail(8);
+   }
+   shift := 8;
+   actual := (uint8_t)(word >> shift);
+   if (actual != 0x13) {
+      fail(9);
+   }
+   signed_word := -257;
+   actual := (uint8_t)(signed_word >> 8);
+   if (actual != 0xfe) {
+      fail(10);
+   }
+   words[0] := 0x1234;
+   words[1] := 0x5678;
+   index := 0;
+   actual := (uint8_t)(words[index++] >> 8);
+   if (actual != 0x12 || index != 1) {
+      fail(12);
+   }
+   word := 1;
+   words[1] := 1;
+   if ((uint8_t)word != (uint8_t)words[word++]) {
+      fail(13);
+   }
+   if (word != 2) {
+      fail(14);
+   }
+   local := 0x4321;
+   local_static := 0x8765;
+   if ((uint8_t)(local >> 8) != 0x43 || (uint8_t)local_static != 0x65) {
+      fail(15);
+   }
+   words[1] := 0xabcd;
+   if ((uint8_t)(words[1] >> 8) != 0xab) {
+      fail(16);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

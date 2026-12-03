@@ -1,0 +1,34 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// expectasm: bne @if_false_
+include "machine_6502.c26"
+uint16_t word;
+uint8_t hits;
+void guard(void) {
+   if ((uint8_t)(word >> 8) == 0) {
+      if ((uint8_t)word == 9) {
+         asm {
+            .repeat 180
+            nop
+            .endrepeat
+         }
+         hits++;
+      }
+   }
+}
+void main(void) {
+   hits := 0;
+   word := 9;
+   guard();
+   word := 0x0109;
+   guard();
+   word := 8;
+   guard();
+   $X := 0;
+   if (hits != 1) {
+      $X := 1;
+   }
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

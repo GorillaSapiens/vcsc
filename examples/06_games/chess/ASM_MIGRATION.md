@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**26 converted, 150 problematic, zero unvisited**. This completes the visitation
+**27 converted, 149 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 203 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 210 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -811,3 +811,111 @@ All three final log summaries and the final JSON were inspected
 summary contains the final 55-check phase, not the aggregate. This completes
 the iteration gate, not full-suite/native certification. `git diff --check`
 also passed.
+
+## Follow-up 139: startup completion guard remains assembly
+
+After merging follow-up 138 as `db6e3c33`, retested
+`renderer.c26:startup_work:18` in isolation. Its assembly tests the high byte of
+`offset` first, then the low byte against 9, then increments `rank` twice before
+the completion tail. Two C26 early-return guards with the same test order fail
+bank7 page/alignment capacity on the parent compiler. No completed linked size
+is claimed for that candidate.
+
+A trial general unsigned-integer byte-slice classifier eliminates scratch for
+`(uint8_t)(offset >> 8)` and `(uint8_t)offset`. With that same trial compiler,
+the original assembly remains **139 bytes** and byte-identical to the parent
+ROM; the early-return candidate builds at **144 bytes**, and nested positive
+guards wrapping the completion tail build at **147 bytes**. Both are rejected.
+The nested generated assembly adds `CMP #0` and uses `BEQ true; JMP false`
+for both guards. `compiler/emit.c` deliberately restricts branch/jump shortening
+to pure compiler procedures; this routine still contains inline assembly.
+That safety policy is not relaxed. Byte extraction alone is insufficient for
+an unchanged conversion, so the experimental compiler change was removed in
+full rather than retained without an accepted conversion and regression suite.
+
+Original assembly remains, with only its rejection marker updated. Tally:
+**26 converted / 150 problematic / zero unvisited**. No executable production
+or compiler source change is retained. Durable evidence under
+`/home/opencode/chess-c26-conversion/`: `startup-completion-139-assembly/`,
+`startup-completion-139-guards.log`, `startup-completion-139-sliced-guards/`,
+`startup-completion-139-nested/`, `startup-completion-139-experimental-assembly/`,
+their build logs, `startup-completion-139-nested-source.s26`,
+`startup-completion-139-rejected-byte-slice.patch`, and
+`startup-completion-139-candidates.txt`. Restored-source iteration validation
+is recorded separately; rejected candidates have no accepted-test claim.
+After restoring the original compiler and assembly, the retained ROM rebuilt
+successfully and compared byte-for-byte equal to the parent assembly baseline
+(`startup-completion-139-retained/` and its build log). The fresh supervised
+iteration gate passed **660 compile + 149 C26 e2e + 55 component/chess = 864
+checks**, exit 0, signal 0, in **188.09 seconds**
+(`startup-completion-139-iteration.{json,log}` and its `-times.tsv`). All three
+log summaries and final status JSON were inspected. The JSON summary covers
+only the last phase; the log/timing report retain all phases. This validates
+the restored checkpoint, not either rejected candidate or a fresh native suite.
+
+## Follow-up 140: compact byte-slice guards and startup completion
+
+`renderer.c26:startup_work:18` is now two nested positive C26 guards:
+`(uint8_t)(offset >> 8) == 0`, followed by `(uint8_t)offset == 9`, enclosing
+the two rank increments and the existing completion tail. Source read order
+and short-circuit behavior are unchanged. Seven executable assembly
+instructions are removed; the legacy zero-byte `@startup_done` label remains.
+Tally: **27 converted / 149 problematic / zero unvisited**.
+
+A general compiler classifier recognizes unsigned-byte truncation of direct,
+ordinary 16/24/32-bit unsigned binary integers, optionally shifted right by a
+constant, in-range multiple of eight. It reads only the selected byte, including
+fixed struct/array-element offsets and ordinary local storage. Signed, BCD,
+hardware, ref, swapram, bitfield, runtime-indexed, const-storage and side-effecting
+sources keep their established paths. Comparisons against an evaluated RHS also
+keep the snapshot path so the source read precedes RHS address effects.
+
+Equality/inequality of such a slice against an immediate now emits a conditional
+branch directly; a zero comparison consumes Z from the actual byte load without
+an extra CMP. The assembler already expands out-of-range conditional branches
+to long form. A far-target executable fixture covers that behavior, including
+inline assembly in the skipped body. **No mixed-assembly peephole policy is
+relaxed, and `compiler/emit.c` is unchanged.** This producer-side lowering fixes
+the new expression class rather than making older compiler/inline-assembly
+regions eligible for cycle-changing transformations. Other guard patterns keep
+their previous lowering, including the completion tail's existing rank test.
+
+The near-target codegen oracle pins the original high-byte load/branch, then
+low-byte load/CMP/branch, with no scratch or CMP-zero. An executable fixture
+checks all 65,536 words against independently incremented byte counters, both
+equality senses, non-byte-aligned and dynamic shift fallbacks, 24/32-bit slices,
+signed fallback, ref access, valued source/index increments and RHS evaluation
+order. Hardware retains both original word reads; BCD retains its existing
+conversion diagnostic. The production startup oracle additionally pins the
+actual 14-byte completion sequence, executes its ROM bytes for all 65,536 words,
+and checks all 256 rank-wrap cases when the word is 9. Earlier rank/timer and
+pending-wrap assertions remain intact.
+
+Old-tool assembly, final updated-tool assembly and final updated-tool C26 ROMs
+are identical; **139 -> 139 bytes** for `startup_work`, all **112 routine
+addresses/sizes** and all nine recorded stack metrics unchanged. ROM SHA-256:
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+This preserves mapper/return/register/flag behavior, graphics clearing, cycles,
+search budgets and the 30-frame post-human-move pause in the production ROM.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/`:
+`startup-completion-139-assembly/` (old-tool baseline),
+`startup-completion-140-final-assembly/`,
+`startup-completion-140-final-candidate/`, their build logs,
+`startup-completion-140-comparison.json`, and the `startup-completion-140-focused`
+and `startup-completion-140-iteration` log/status families. The five new fixtures
+passed an initial focused check; supervised production-oracle and full iteration
+results are recorded below when complete. No fresh full-suite/native
+certification is claimed for this compiler change.
+The supervised six-case focused run passed **6/6**, exit 0, signal 0, in
+31.77 seconds; its final summary and status JSON were inspected. The executable
+fixture was then extended with automatic/static-local and constant-index array
+slice checks; the forthcoming iteration gate covers that final fixture text.
+The fresh supervised iteration gate passed **663 compile + 151 C26 e2e + 55
+component/chess = 869 checks**, exit 0, signal 0, in **251.57 seconds**
+(`startup-completion-140-iteration.{json,log}` and its `-times.tsv`). All three
+log summaries and the final status JSON were inspected. The JSON summary
+retains only the final 55-check phase; the log and timing report cover all
+three phases. The final extended executable fixture is included in this pass.
+`git diff --check` passed. This is iteration validation, not fresh full-suite
+or native certification.

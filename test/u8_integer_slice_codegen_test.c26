@@ -1,0 +1,29 @@
+// vcsc-cc1 -I .
+// expectasmordered: .proc guard
+// expectasmordered: lda word + 1
+// expectasmordered: bne @if_false_
+// expectasmordered: lda word
+// expectasmordered: cmp #$09
+// expectasmordered: bne @if_false_
+// expectasmordered: lda frame + 2
+// forbidasm: __vcsc_scratch_
+// forbidasm: cmp #$00
+include "machine_6502.c26"
+uint16_t word;
+uint8_t result;
+struct Frame {
+   uint8_t padding;
+   uint16_t word;
+};
+Frame frame;
+void guard(void) {
+   if ((uint8_t)(word >> 8) == 0) {
+      if ((uint8_t)word == 9) {
+         result++;
+      }
+   }
+   result := (uint8_t)(frame.word >> 8);
+}
+void main(void) {
+   guard();
+}

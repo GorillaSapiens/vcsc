@@ -88,4 +88,57 @@ for my $pending (0..255) {
    my ($actual) = execute_guard(0, 35, $pending);
    $actual == (($pending + 1) & 255) or die 'pending wrap mismatch';
 }
+my $offset_address = symbol('offset');
+$offset_address < 255 or die 'completion word must fit in zero page';
+my $routine = substr($rom, 7 * 2048 + $entry - 0x1800, 139);
+my $completion_start = index($routine, pack('C*', 0xa5, $offset_address + 1, 0xd0));
+$completion_start >= 0 or die 'missing high-byte-first completion guard';
+my $done = 138 - $completion_start;
+substr($routine, 138, 1) eq pack('C', 0x60) or die 'completion target must be final RTS';
+my @completion = unpack('C*', substr($routine, $completion_start, 14));
+pack('C*', @completion) eq pack('C*',
+   0xa5, $offset_address + 1, 0xd0, $done - 4,
+   0xa5, $offset_address, 0xc9, 9, 0xd0, $done - 10,
+   0xe6, $rank_address, 0xe6, $rank_address)
+   or die 'completion guard must retain its original 14-byte instruction sequence';
+sub execute_completion {
+   my ($word, $rank) = @_;
+   my ($pc, $a, $zero, $reads) = (0, 0, 0, 0);
+   while ($pc < @completion) {
+      my $op = $completion[$pc++];
+      if ($op == 0xa5) {
+         my $address = $completion[$pc++];
+         $a = $address == $offset_address + 1 ? $word >> 8 : $word & 255;
+         $zero = $a == 0;
+         $reads++;
+      }
+      elsif ($op == 0xc9) {
+         $zero = $a == $completion[$pc++];
+      }
+      elsif ($op == 0xd0) {
+         my $delta = $completion[$pc++];
+         $delta -= 256 if $delta & 128;
+         $pc += $delta unless $zero;
+      }
+      elsif ($op == 0xe6) {
+         $completion[$pc++] == $rank_address or die 'unexpected completion write';
+         $rank = ($rank + 1) & 255;
+         $zero = $rank == 0;
+      }
+      else {
+         die "unexpected completion opcode $op";
+      }
+   }
+   $pc == 14 || $pc == $done or die 'unexpected completion destination';
+   return ($rank, $pc == 14, $reads);
+}
+for my $word (0..65535) {
+   my ($rank, $completed, $reads) = execute_completion($word, 37);
+   $rank == (37 + 2 * ($word == 9)) && $completed == ($word == 9) &&
+      $reads == ($word < 256 ? 2 : 1) or die "completion mismatch at $word";
+}
+for my $before (0..255) {
+   my ($rank, $completed) = execute_completion(9, $before);
+   $rank == (($before + 2) & 255) && $completed or die 'completion rank wrap mismatch';
+}
 print "chess startup guard: exact bytes and exhaustive rank/timer gating ok\n";

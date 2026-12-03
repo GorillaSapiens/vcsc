@@ -261,20 +261,17 @@ bank7 void startup_work(void) {
    rank--;
    (*(uint8_t *)&offset)++;
    startup_phase := 2;
-   // ASM-MIGRATION: problematic (renderer.c26:startup_work:18). sweep-049 C26 completion guard overflows bank7.
-   asm {
-      lda.z offset + 1
-      bne @startup_done
-      lda.z offset
-      cmp #9
-      bne @startup_done
-      inc.z rank
-      inc.z rank
-   }
-   offset := 0;
-   startup_phase := 0;
-   if (rank == 18) {
-      ui_repeat := 16;
+   // C26-MIGRATION: renderer.c26:startup_work:18; 139 -> 139 bytes, identical ROM (sweep-140).
+   if ((uint8_t)(offset >> 8) == 0) {
+      if ((uint8_t)offset == 9) {
+         rank++;
+         rank++;
+         offset := 0;
+         startup_phase := 0;
+         if (rank == 18) {
+            ui_repeat := 16;
+         }
+      }
    }
    asm @startup_done:;
 }

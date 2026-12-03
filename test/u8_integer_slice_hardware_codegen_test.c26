@@ -1,0 +1,11 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0400
+// expectasmordered: sta  __vcsc_scratch_
+// expectasmordered: lda  $0400 + 1
+// expectasmordered: sta  __vcsc_scratch_
+include "machine_6502.c26"
+uint16_t port @[0x0400/none];
+uint8_t result;
+void main(void) {
+   result := (uint8_t)(port >> 8);
+}

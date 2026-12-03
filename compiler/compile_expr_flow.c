@@ -475,6 +475,59 @@ static bool emit_load_direct_byte_operand(Context *ctx, const DirectByteOperand 
    return emit_load_direct_byte_operand_impl(ctx, op, true);
 }
 
+//! @brief Classify truncation of a direct unsigned binary integer to one byte.
+static bool classify_direct_u8_byte_slice(Context *ctx, ASTNode *expr,
+                                           DirectByteOperand *out) {
+   ASTNode *source;
+   const ASTNode *type;
+   const ASTNode *decl;
+   const ASTNode *target;
+   const ASTNode *target_decl;
+   LValueRef lv;
+   DirectByteOperand op = {0};
+   long long shift = 0;
+
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "cast") || expr->count != 2 || !out) return false;
+   target = expr_value_type(expr, ctx);
+   target_decl = cast_expr_target_declarator(expr);
+   if (!target || type_size_from_node(target) != 1 ||
+       !type_is_unsigned_integer(target) || type_is_bcd_integer(target) ||
+       declarator_pointer_depth(target_decl) || declarator_array_count(target_decl)) return false;
+   source = (ASTNode *)unwrap_expr_node(expr->children[1]);
+   if (source && !strcmp(source->name, ">>") && source->count == 2) {
+      if (!expr_is_integer_constant_expr_in_scope(source->children[1], ctx, &shift) ||
+          shift < 0 || shift % 8 != 0) return false;
+      source = (ASTNode *)unwrap_expr_node(source->children[0]);
+   }
+   type = expr_value_type(source, ctx);
+   decl = expr_value_declarator(source, ctx);
+   if (!type || !type_is_unsigned_integer(type) || type_is_bcd_integer(type) ||
+       declarator_pointer_depth(decl) || declarator_array_count(decl) ||
+       !resolve_ref_argument_lvalue(ctx, source, &lv) || lv.size < 2 || lv.size > 4 ||
+       shift / 8 >= lv.size || lv.is_ref || lv.is_absolute_ref || lv.is_swapram ||
+       lv.is_bitfield || lv.indirect || lv.needs_runtime_address || lv.object_is_const ||
+       lv.offset < 0 || lv.offset > INT_MAX - shift / 8) return false;
+   op.lv = lv;
+   op.lv.type = target;
+   op.lv.size = 1;
+   op.lv.offset += (int)(shift / 8);
+   op.offset = op.lv.offset;
+   if (lv.is_static || lv.is_zeropage || lv.is_global) {
+      ContextEntry entry = { .name = lv.name, .type = lv.type, .declarator = lv.declarator,
+         .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global };
+      if (!entry_symbol_name(ctx, &entry, op.expr, sizeof(op.expr))) return false;
+      op.direct_memory = true;
+      op.symbol_backed = true;
+   }
+   else {
+      op.local_scratch = true;
+   }
+   op.valid = true;
+   *out = op;
+   return true;
+}
+
 //! @brief Classify an explicit uint8_t cast whose source is one ordinary integer byte.
 static bool classify_direct_u8_cast_operand(Context *ctx, ASTNode *expr,
                                             DirectByteOperand *out) {
@@ -485,6 +538,7 @@ static bool classify_direct_u8_cast_operand(Context *ctx, ASTNode *expr,
    ASTNode *source;
    DirectByteOperand op;
 
+   if (classify_direct_u8_byte_slice(ctx, expr, out)) return true;
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!expr || strcmp(expr->name, "cast") || expr->count < 2 || !out) {
       return false;
@@ -2257,6 +2311,7 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
    bool lhs_direct_expr = false;
    bool lhs_bounded_mask = false;
    bool lhs_direct_array = false;
+   bool lhs_byte_slice = false;
    const char *op;
    bool rhs_immediate = false;
    InitConstValue rhs_constant = {0};
@@ -2274,6 +2329,7 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
 
    lhs_expr = (ASTNode *) unwrap_expr_node(expr->children[0]);
    lhs = classify_direct_byte_operand(ctx, lhs_expr, false);
+   if (!lhs.valid) lhs_byte_slice = classify_direct_u8_byte_slice(ctx, lhs_expr, &lhs);
    if (!lhs.valid) {
       lhs_type = expr_value_type(lhs_expr, ctx);
       /* Integer promotion widens `byte & mask`, but its mathematical result
@@ -2350,11 +2406,13 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
           (!strcmp(op, ">") || !strcmp(op, "<=")) && rhs_encoded < 0xff) {
          compare_encoded = (unsigned char)(rhs_encoded + 1);
       }
-      /* A final byte bitwise ALU operation establishes Z from exactly the
+      /* A direct byte-slice load or final byte bitwise ALU operation establishes Z from exactly the
          value being compared. Equality with zero needs no CMP; retain it for
          relational tests (which need carry) and other expression forms. In
          particular an A-preserving ternary can leave flags from its X test. */
-      if (!(lhs_direct_expr && compare_encoded == 0 &&
+      if (!(lhs_byte_slice && compare_encoded == 0 &&
+            (!strcmp(op, "==") || !strcmp(op, "!="))) &&
+          !(lhs_direct_expr && compare_encoded == 0 &&
             (!strcmp(op, "==") || !strcmp(op, "!=")) &&
             lhs_expr->count == 2 &&
             (!strcmp(lhs_expr->name, "&") || !strcmp(lhs_expr->name, "|") ||
@@ -2363,6 +2421,9 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
       }
    }
    else {
+      /* Keep byte-slice comparisons with an evaluated RHS on the snapshot
+         path, preserving the source read before any RHS address effects. */
+      if (lhs_byte_slice) return false;
       rhs = classify_direct_byte_operand(ctx, expr->children[1], true);
       if (!rhs.valid && lhs_direct_expr)
          rhs = classify_direct_extracted_u8_operand(ctx, expr->children[1]);
@@ -2384,10 +2445,14 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
        }
    }
 
-   /* A register-backed counted loop is already a compact-code contract.  For
+   /* A byte-slice equality is newly lowered directly from its source read;
+      use one branch and let assembler range relaxation expand it if needed.
+      This does not enable cycle-changing peepholes on mixed-assembly routines.
+      A register-backed counted loop is already a compact-code contract. For
       immediate byte comparisons, branch directly to the false destination.
       Normalize >C and <=C through C+1 so they also need only one branch. */
-   if ((rhs_immediate && ctx && ctx->register_x_active) ||
+   if ((rhs_immediate && lhs_byte_slice && (!strcmp(op, "==") || !strcmp(op, "!="))) ||
+       (rhs_immediate && ctx && ctx->register_x_active) ||
        (lhs_bounded_mask && (!strcmp(op, "==") || !strcmp(op, "!=") ||
                             !strcmp(op, "<") || !strcmp(op, ">=")))) {
       if (!strcmp(op, "==")) emit(&es_code, "    bne %s\n", false_label);
