@@ -455,6 +455,33 @@ this helper.
 
 ## Common usage
 
+### Chess conversion iteration gate
+
+From the repository root, run `make iteration TEST_JOBS=4`. This runs every
+compile-phase check, every C26 simulator e2e case, assembler/linker/scratch
+component checks, assembly inventory/format checks, and selected chess CPU,
+startup, cached-hover, search-budget and symbolic RAM/stack checks. The generic
+component selection is maintained in `test/Makefile` as `ITERATION_COMPONENTS`.
+The runner's `--simulator-only` option selects all runnable C26 e2e cases through
+normal discovery, excluding helper translation units and include-only sources.
+Timing reports use the existing `TEST_TIMINGS` option; choose a fresh durable
+path when retaining evidence. Run under `test/supervise.pl` for status/log capture.
+
+For each conversion, additionally compare assembly and C26 using the same
+compiler: complete ROM bytes, containing routine size, all routine layouts and
+stack metrics. A compiler change also needs an old/new assembly ROM comparison.
+These comparisons are conversion-specific evidence, not performed by this target.
+
+This is **not full certification**. It excludes the long native chess UI/video,
+navigation and computer-game matrices and unrelated platform/renderer matrices.
+It also does not run the full source-tree hygiene scan (including the known,
+user-deferred recheck-133 CC0-notice failure). No existing checks or assertions
+are weakened or removed from `make test`. Keep prior native evidence explicitly
+scoped to its tested checkpoint; byte identity does not turn an iteration run
+into a fresh native pass. Run affected native checks immediately if ROM bytes
+change, and full certification periodically/after batches, especially for general
+compiler changes. Do not run concurrent certification suites or change timeouts.
+
 Run the whole suite from `test/`:
 
 ```sh

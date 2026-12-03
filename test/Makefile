@@ -6,6 +6,21 @@ TEST_SLOWEST ?= 20
 STELLA ?= $(if $(VCSC_STELLA),$(VCSC_STELLA),stella)
 XVFB ?= $(if $(VCSC_XVFB),$(VCSC_XVFB),Xvfb)
 
+# Chess conversion iteration gate, not full native certification. Keep every
+# C26 simulator case; select generic component checks by family plus explicit
+# chess CPU/metadata oracles. Full `test` selection is unchanged.
+ITERATION_COMPONENTS := $(sort $(wildcard assembler_*.pl linker_*.pl scratch_*.pl example_assembly_*.pl) \
+ software_stack_inventory.pl runtime_workspace_split.pl runner_simulator_selection_smoke.pl \
+ c26_indentation.pl \
+ vcs_chess_asm_migration.pl vcs_chess_ram_symbols.pl \
+ vcs_chess_startup_guard.pl vcs_chess_cached_hover.pl \
+ vcs_chess_opening.pl vcs_chess_random.pl vcs_chess_timed_search.pl)
+
+iteration:
+	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --compile-only
+	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --timings-append --simulator-only
+	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --timings-append --e2e-only $(ITERATION_COMPONENTS)
+
 unit:
 	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --compile-only
 
@@ -29,4 +44,4 @@ slow-tests:
 	@printf 'seconds\tstatus\tphase\ttest\n'
 	@tail -n +2 "$(TEST_TIMINGS)" | sort -nr | head -n $(TEST_SLOWEST)
 
-.PHONY: all unit e2e test stella-deps slow-tests rawstream2png
+.PHONY: all unit e2e test iteration stella-deps slow-tests rawstream2png

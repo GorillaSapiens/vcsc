@@ -372,6 +372,9 @@ patch:
 unit: tools
 	@$(MAKE) --no-print-directory -C ./test unit TEST_JOBS=$(TEST_JOBS) TEST_TIMINGS="$(TEST_TIMINGS)"
 
+iteration: tools
+	@$(MAKE) --no-print-directory -C ./test iteration TEST_JOBS=$(TEST_JOBS) TEST_TIMINGS="$(TEST_TIMINGS)"
+
 
 
 e2e: tools

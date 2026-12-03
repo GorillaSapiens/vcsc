@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**24 converted, 152 problematic, zero unvisited**. This completes the visitation
+**25 converted, 151 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 197 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 201 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -665,3 +665,53 @@ compiler indentation cleanup, a fresh `-Werror` build and final preflight ROM
 build (`pointer-copy-135-final-preflight/`) retained exact ROM identity. The
 three new regressions also passed their fresh final-oracle run, exit 0 and
 signal 0 (`pointer-copy-135-final-oracles.{json,log}`, inspected summary/status).
+
+### Follow-up 135 iteration gate and shorter validation policy
+
+The new `make iteration TEST_JOBS=4` gate runs all compile-phase checks, all
+runnable C26 simulator e2e cases, and the assembler/linker/scratch and selected
+chess CPU/metadata checks listed in `test/Makefile`. It does not replace full
+certification. For each conversion, separately require same-compiler complete
+ROM identity, unchanged routine layouts/sizes and stack metrics. Run affected
+native checks if ROM bytes change; keep periodic full-suite coverage for batches
+and general compiler changes. Prior native evidence remains scoped to its
+original checkpoint. Full `make test` and all assertions/timeouts are unchanged.
+
+The first iteration launch completed **650/650 compile checks** but failed
+before e2e execution because the new target explicitly selected helper sources;
+it is an incomplete gate, not a pass (`pointer-copy-135-iteration.{json,log}`).
+The corrected target uses normal runnable-test discovery with `--simulator-only`
+and a regression for its selection boundary. A fresh supervised run passed
+**650 compile + 148 C26 e2e + 55 component/chess = 853 checks**, exit 0,
+signal 0, in **190.32 seconds**. All three log summaries and the final JSON
+were inspected (`pointer-copy-135-iteration-fixed.{json,log}` and
+`pointer-copy-135-iteration-fixed-times.tsv`). The supervisor JSON retains only
+the last phase's 55-check summary; the log and timing TSV retain all three.
+The retained three-way ROM hashes were verified again before the next trial.
+The known deferred full-tree CC0-notice failure is not covered by this gate.
+
+## Follow-up 136: second setup write-port copy
+
+`renderer.c26:ir_setup_write:14` is now `write_port := operand;`. This isolated
+trial converts only the second copy, using the compiler already accepted in
+follow-up 135; no further compiler change is needed. Four more executable
+assembly instructions are removed, with no labels removed.
+
+Same-compiler assembly/C26 builds retain **80 -> 80 bytes** for `ir_setup_write`,
+all **112 routine addresses/sizes**, all nine recorded stack metrics and a
+byte-identical complete ROM. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Therefore instruction order, mapper/return behavior, graphics clearing, flags,
+cycles, search budgets and the post-human-move pause are unchanged. The earlier
+sweep's bank-overflow result remains historical; the fresh trial builds safely.
+Current tally: **25 converted / 151 problematic / zero unvisited**.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/`:
+`pointer-copy-136-assembly/`, `pointer-copy-136-candidate/`, their build logs and
+`pointer-copy-136-comparison.json`. Fresh supervised iteration validation for
+this new source checkpoint passed **650 compile + 148 C26 e2e + 55
+component/chess = 853 checks**, exit 0, signal 0, in **187.28 seconds**
+(`pointer-copy-136-iteration.{json,log}` and its `-times.tsv`). All three log
+summaries and final status JSON were inspected; as above, the JSON summary
+contains only the final phase, not the aggregate. No fresh full-suite/native
+certification is claimed.

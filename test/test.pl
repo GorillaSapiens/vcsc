@@ -35,6 +35,7 @@ my @LINE = ( " ",
 
 my $compile_only = 0;
 my $e2e_only = 0;
+my $simulator_only = 0;
 my $jobs = 1;
 my $timings_file;
 my $timings_append = 0;
@@ -42,6 +43,7 @@ my $help = 0;
 GetOptions(
    'compile-only' => \$compile_only,
    'e2e-only' => \$e2e_only,
+   'simulator-only' => \$simulator_only,
    'jobs=i' => \$jobs,
    'timings=s' => \$timings_file,
    'timings-append' => \$timings_append,
@@ -49,6 +51,7 @@ GetOptions(
 ) or die usage();
 die usage() if $help;
 die usage() if $compile_only && $e2e_only;
+die usage() if $compile_only && $simulator_only;
 die "[$FAIL] --jobs must be at least 1\n" if $jobs < 1;
 # TEST_TIMINGS=0 is the Makefile-level opt-out.  The nested test Makefile
 # still passes --timings 0 (and, for the second phase, --timings-append),
@@ -82,7 +85,7 @@ my %tool_alias = (
 );
 
 sub usage {
-   return "usage: $0 [--compile-only] [--e2e-only] [--jobs N] [--timings FILE] [--timings-append] [test-file ...]\n";
+   return "usage: $0 [--compile-only] [--e2e-only] [--simulator-only] [--jobs N] [--timings FILE] [--timings-append] [test-file ...]\n";
 }
 
 sub slurp_file {
@@ -812,6 +815,7 @@ sub load_case {
 
 sub should_include_case {
    my ($case) = @_;
+   return 0 if $simulator_only && $case->{kind} ne 'vcsc-e2e';
    my $phase = $case->{meta}->{phase};
    my $is_e2e = ($case->{kind} eq 'vcsc-e2e') || ($case->{kind} eq 'generic' && (!defined($phase) || $phase eq 'e2e'));
    $is_e2e = 0 if defined($phase) && $phase eq 'compile';
