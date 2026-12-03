@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**25 converted, 151 problematic, zero unvisited**. This completes the visitation
+**26 converted, 150 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 201 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 203 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -715,3 +715,99 @@ component/chess = 853 checks**, exit 0, signal 0, in **187.28 seconds**
 summaries and final status JSON were inspected; as above, the JSON summary
 contains only the final phase, not the aggregate. No fresh full-suite/native
 certification is claimed.
+
+## Follow-up 137: startup byte increment remains assembly
+
+Retested `renderer.c26:startup_work:17` in isolation on parent `3c04dae2`.
+The block decrements `rank` and increments only the low byte of `offset`,
+without carrying into its high byte. An ordinary `offset++` is not equivalent.
+The direct `((uint8_t *)&offset)[0]++` and `(*(uint8_t *)&offset)++`
+spellings are rejected by the current lvalue grammar (unexpected `[` and
+`TYPENAME`, respectively). A legal local `uint8_t *offset_byte`, assigned
+`(uint8_t *)&offset`, followed by `rank--; (*offset_byte)++;` fails bank7
+page/alignment capacity at pinned component 158. There is no completed linked
+routine size for that candidate; no hypothetical size is reported.
+
+Original two-instruction assembly is retained. No compiler change is accepted,
+and the tally remains **25 converted / 151 problematic / zero unvisited**.
+This needs general address-provenance/direct-byte-update lowering (or separate
+lvalue grammar work), not a widened increment or new production assembly.
+Durable evidence under `/home/opencode/chess-c26-conversion/`:
+`startup-byte-137-assembly/` and its build log, the three rejected candidate
+logs (`startup-byte-137-first.log`, `startup-byte-137-deref.log`,
+`startup-byte-137-pointer.log`), and `startup-byte-137-candidates.txt` with exact
+replacement snippets. The parent iteration gate remains the last complete
+gate; retained-source validation after restoring assembly is recorded separately.
+After restoring the assembly, `startup-byte-137-retained/` rebuilt successfully
+and its ROM compared byte-for-byte equal to `startup-byte-137-assembly/`.
+The supervised four-check format/inventory/allowlist/migration run passed
+**4/4**, exit 0 and signal 0 (`startup-byte-137-metadata.{json,log}`; summary
+and status inspected). Only the rejection marker and this ledger differ from
+the parent executable source; no new full or iteration-suite pass is claimed.
+
+## Follow-up 138: cast-pointer lvalues and startup byte increment
+
+The compiler now accepts cast-pointer dereferences as lvalues, including
+`(*(uint8_t *)&offset)++;`. `renderer.c26:startup_work:17` becomes two C26
+statements, `rank--;` and that byte-view increment. The emitted instructions
+are exactly the old decrement and zero-page byte increment. No production
+assembly is introduced. Current tally: **26 converted / 150 problematic**;
+two more executable assembly instructions are removed, with no labels removed.
+
+The parser adds a cast-pointer dereference alternative to `unary_lvalue`.
+Explicit call precedence makes `*(T *)function()` dereference the call result;
+Bison still requires zero shift/reduce and reduce/reduce conflicts. An ordinary
+fixed-storage address-of/cast/dereference resolves as a typed view of the same
+storage, retaining its symbol, byte offset, const/access restrictions and semantic
+use metadata. Existing direct byte-inc/dec lowering then emits `INC`/`DEC` with
+no pointer temporary or scratch. This applies to globals, locals and constant
+subobject offsets, not specifically to chess or the name `offset`.
+
+Other cast pointers retain expression-based address evaluation. Hardware,
+split-address, ref, swapram, bitfield and runtime-indexed sources are not folded
+into ordinary fixed storage. Dynamic read/modify/write paths snapshot their
+computed address once for valued increments and compound assignments, so calls
+and postfix pointer/index side effects are not repeated during writeback or
+result readback. Cast temporaries carry the cast target's pointer access
+qualifier instead of silently defaulting to read/write. Ordinary assignment
+lowering is factored to allow a resolved target to be reused after snapshotting.
+
+The executable regression checks low-byte increment/decrement for all 65,536
+word values, all 256 high-byte wrap boundaries, pre/post results, assignments,
+calls and pointer/index side effects, compound assignment results, struct byte
+offsets, nested dereferences and ref parameters. Codegen oracles require direct
+`DEC`/`INC` without scratch for ordinary storage and retain indirect loads/stores
+for hardware. Negative cases cover const objects, const/writeonly pointees,
+access recovery, non-pointer casts, split-address objects and swapram addresses.
+The eleven focused fixtures passed before the final iteration gate.
+
+Old-compiler assembly, updated-compiler assembly and updated-compiler C26 builds
+are byte-identical. `startup_work` remains **139 -> 139 bytes**, all **112
+routine addresses/sizes** and all nine recorded stack metrics are unchanged.
+ROM SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Mapper/return/register/flag behavior, graphics clearing, cycle counts, search
+budgets and post-human-move pause are therefore unchanged in this ROM.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/`:
+`startup-byte-137-assembly/` (old-tool baseline),
+`startup-cast-138-final-assembly/`, `startup-cast-138-final-candidate/`, their
+logs and `startup-cast-138-comparison.json`. Earlier exploratory builds are
+retained separately. The fresh iteration gate is pending; this general compiler
+change has no fresh full-suite/native certification. Earlier native evidence is
+not relabeled as a new pass.
+The first iteration gate (`startup-cast-138-iteration.{json,log}`) stopped after
+the compile phase: **658 passed / two failed / 660 total**, make exit 2, signal
+0, supervisor state incomplete. `blanket.c26` and `coverage.c26` require every
+instrumented grammar rule to be exercised and lacked the new cast-dereference
+alternative; a separate diagnostic identified exactly `COVERAGE MISSING 991`.
+Both fixtures now include the new expression. Coverage enforcement is unchanged;
+no e2e/component coverage is claimed for that stopped run. Corrected fresh gate
+evidence uses `startup-cast-138-iteration-fixed` paths.
+The corrected supervised iteration gate passed **660 compile + 149 C26 e2e +
+55 component/chess = 864 checks**, exit 0, signal 0, in **242.79 seconds**.
+All three final log summaries and the final JSON were inspected
+(`startup-cast-138-iteration-fixed.{json,log}` and its `-times.tsv`). The JSON
+summary contains the final 55-check phase, not the aggregate. This completes
+the iteration gate, not full-suite/native certification. `git diff --check`
+also passed.

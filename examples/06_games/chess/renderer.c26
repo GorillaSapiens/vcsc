@@ -257,11 +257,9 @@ bank7 void startup_work(void) {
    }
    ui_color_prepare();
    ui_store();
-   // ASM-MIGRATION: problematic (renderer.c26:startup_work:17). sweep-048 byte-pointer low-byte increment overflows bank7.
-   asm {
-      dec.z rank
-      inc.z offset
-   }
+   // C26-MIGRATION: renderer.c26:startup_work:17; 139 -> 139 bytes, identical ROM (sweep-138).
+   rank--;
+   (*(uint8_t *)&offset)++;
    startup_phase := 2;
    // ASM-MIGRATION: problematic (renderer.c26:startup_work:18). sweep-049 C26 completion guard overflows bank7.
    asm {

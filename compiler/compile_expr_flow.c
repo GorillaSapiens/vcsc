@@ -4421,15 +4421,36 @@ void compile_expr(ASTNode *node, Context *ctx) {
    }
 
    LValueRef lv;
+   const char *op = node->children[0] ? node->children[0]->strval : NULL;
+   if (!resolve_lvalue(ctx, node->children[1], &lv)) {
+      error_unresolved_assignment_target(ctx, node->children[1], node);
+      return;
+   }
+   if ((lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address)) &&
+       op && strcmp(op, ":=")) {
+      CompilerScratchLease address;
+      require_lvalue_readable(&lv);
+      require_lvalue_writable(&lv);
+      compiler_scratch_acquire(ctx, get_size("*"), &address);
+      if (!emit_save_lvalue_address(ctx, &lv, address.symbol, 0)) {
+         compiler_scratch_release(&address);
+         error_user("[%s:%d.%d] invalid computed assignment address", node->file, node->line, node->column);
+      }
+      compile_assignment_lvalue(node, ctx, lv);
+      compiler_scratch_release(&address);
+   }
+   else {
+      compile_assignment_lvalue(node, ctx, lv);
+   }
+}
+
+//! @brief Lower assignment using a resolved, optionally snapshotted target.
+void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
    ContextEntry dst_store;
    ContextEntry *dst;
    const char *op = node->children[0] ? node->children[0]->strval : NULL;
    ASTNode *rhs = node->children[2];
    ASTNode *urhs = (ASTNode *) unwrap_expr_node(rhs);
-   if (!resolve_lvalue(ctx, node->children[1], &lv)) {
-      error_unresolved_assignment_target(ctx, node->children[1], node);
-      return;
-   }
    dst_store = (ContextEntry){ .name = lv.name, .type = lv.type, .declarator = lv.declarator, .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global, .is_ref = lv.is_ref, .is_absolute_ref = lv.is_absolute_ref, .read_expr = lv.read_expr, .write_expr = lv.write_expr, .target_typed = true,
       .pointer_access = lv.pointer_access, .offset = lv.offset, .size = lv.size };
    dst = &dst_store;

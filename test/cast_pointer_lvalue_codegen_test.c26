@@ -1,0 +1,23 @@
+// vcsc-cc1 -I .
+// expectasmordered: .proc update
+// expectasmordered: dec rank
+// expectasmordered: inc offset
+// expectasmordered: inc frame + 1
+// forbidasm: __vcsc_scratch_
+// forbidasm: adc #1
+include "machine_6502.c26"
+uint8_t rank;
+uint16_t offset;
+struct Frame {
+   uint8_t padding;
+   uint16_t word;
+};
+Frame frame;
+void update(void) {
+   rank--;
+   (*(uint8_t *)&offset)++;
+   (*(uint8_t *)&frame.word)++;
+}
+void main(void) {
+   update();
+}

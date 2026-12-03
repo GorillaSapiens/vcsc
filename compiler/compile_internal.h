@@ -110,6 +110,11 @@ typedef struct LValueRef {
    const ASTNode *base_type;
    const ASTNode *base_declarator;
    const ASTNode *suffixes;
+   /* A cast-pointer expression whose value supplies the lvalue address. */
+   const ASTNode *pointer_expr;
+   bool is_address_view;
+   const char *saved_address_symbol;
+   int saved_address_offset;
    bool is_static;
    bool is_zeropage;
    bool is_global;
@@ -140,6 +145,8 @@ typedef struct LValueRef {
    int bit_width;
    int bit_storage_size;
 } LValueRef;
+
+void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv);
 
 typedef struct AggregateMemberInfo {
    const ASTNode *type;

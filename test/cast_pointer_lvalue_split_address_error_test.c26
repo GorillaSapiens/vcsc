@@ -1,0 +1,9 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: does not have one conventional read/write address for plain '&'
+include "machine_6502.c26"
+mem cartram { $read_start:0xF080 $write_start:0xF000 $size:0x80 $rw };
+cartram uint16_t word;
+void main(void) {
+   (*(uint8_t *)&word)++;
+}

@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: pointer cast
+include "machine_6502.c26"
+const uint8_t *pointer;
+void main(void) {
+   (*(uint8_t *)pointer)++;
+}

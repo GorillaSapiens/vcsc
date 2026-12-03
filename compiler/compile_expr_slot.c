@@ -540,8 +540,6 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
          return true;
       }
 
-      compile_expr(expr, ctx);
-
       load_size = lv.size < dst->size ? lv.size : dst->size;
       if (load_size <= 0) {
          load_size = dst->size > 0 ? dst->size : lv.size;
@@ -550,10 +548,32 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
          return false;
       }
 
+      CompilerScratchLease address;
+      bool save_address = lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address);
+      if (save_address) {
+         require_lvalue_readable(&lv);
+         require_lvalue_writable(&lv);
+         compiler_scratch_acquire(ctx, get_size("*"), &address);
+         if (!emit_save_lvalue_address(ctx, &lv, address.symbol, 0)) {
+            compiler_scratch_release(&address);
+            return false;
+         }
+         compile_assignment_lvalue(expr, ctx, lv);
+      }
+      else {
+         compile_expr(expr, ctx);
+      }
+
       if (!emit_copy_lvalue_to_scratch(ctx, dst->offset, &lv, load_size)) {
+         if (save_address) {
+            compiler_scratch_release(&address);
+         }
          return false;
       }
       emit_copy_scratch_to_scratch_convert(dst->offset, dst->size, dst->type, dst->offset, load_size, lv.type);
+      if (save_address) {
+         compiler_scratch_release(&address);
+      }
       return true;
    }
 
@@ -578,6 +598,7 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
       slot_fixed_scratch_begin(ctx, target_size, &scratch);
       tmp = (ContextEntry){ .name = "$cast", .type = target_type, .declarator = target_decl,
                             .is_static = false, .is_zeropage = false, .is_global = false,
+                            .pointer_access = expr_pointer_access(expr, ctx),
                             .target_typed = true, .offset = 0, .size = target_size };
       if (!compile_expr_to_slot(expr->children[1], ctx, &tmp)) {
          slot_fixed_scratch_abort(ctx, &scratch);
@@ -1061,5 +1082,3 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
 
    return false;
 }
-
-

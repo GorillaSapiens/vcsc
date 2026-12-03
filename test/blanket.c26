@@ -286,6 +286,7 @@ label2:
    int8_t *datamsg := "data";
    int16_t *rawptr := 3;
    int16_t *castptr := (int16_t *) 3;
+   (*(uint8_t *)&a)++;
    a := (int8_t) a;
    voidcallbox vboxes[1] := { { &3, takes_voidp } };
    vboxes[0].func("x", vboxes[0].data);

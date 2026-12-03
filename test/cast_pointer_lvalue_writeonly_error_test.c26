@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: cannot read through writeonly pointer
+include "machine_6502.c26"
+uint16_t word;
+void main(void) {
+   (*(writeonly uint8_t *)&word)++;
+}

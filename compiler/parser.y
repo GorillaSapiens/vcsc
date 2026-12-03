@@ -383,6 +383,7 @@ static ASTNode *make_array_extent_leaf(ASTNode *extent) {
 %token XOR_ASSIGN
 
 %precedence LOWER_THAN_RPAREN
+%precedence '('
 %precedence ')'
 
 
@@ -987,6 +988,7 @@ unary_lvalue:
   | INC unary_lvalue                        { COVER; $$ = append_child($2, make_identifier_leaf("pre++")); }
   | DEC unary_lvalue                        { COVER; $$ = append_child($2, make_identifier_leaf("pre--")); }
   | '*' unary_lvalue                        { COVER; $$ = MAKE_NAMED_NODE("lvalue", MAKE_NAMED_NODE("*", $2), make_empty_leaf()); }
+  | '*' '(' cast_type ')' unary_expr        { COVER; $$ = MAKE_NAMED_NODE("lvalue", MAKE_NAMED_NODE("*", MAKE_NAMED_NODE("cast", $3, $5)), make_empty_leaf()); }
   ;
 
 postfix_lvalue:
@@ -1009,7 +1011,7 @@ lvalue_primary:
   ;
 
 unary_expr:
-    postfix_expr                             { COVER; $$ = $1; }
+    postfix_expr %prec LOWER_THAN_RPAREN      { COVER; $$ = $1; }
   | SIZEOF sizeof_operand                    { COVER; $$ = MAKE_NAMED_NODE("sizeof", $2); }
   | '!' unary_expr                           { COVER; $$ = MAKE_NAMED_NODE("!", $2); }
   | '~' unary_expr                           { COVER; $$ = MAKE_NAMED_NODE("~", $2); }

@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: cannot write const object
+include "machine_6502.c26"
+const uint16_t word := 0x1234;
+void main(void) {
+   (*(uint8_t *)&word)++;
+}

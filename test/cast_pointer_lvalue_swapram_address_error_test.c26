@@ -1,0 +1,8 @@
+// vcsc-cc1 -I ../libraries/vcs
+// expectfail
+// expecterr: has no ordinary CPU address
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+swapram uint16_t word;
+void main(void) {
+   (*(uint8_t *)&word)++;
+}

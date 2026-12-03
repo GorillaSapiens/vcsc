@@ -817,7 +817,12 @@ bool compile_expr_operator_to_slot(ASTNode *expr, Context *ctx, ContextEntry *ds
          unsigned char *one;
          ExprFixedScratch scratch;
          tmp_size = lv.size > 0 ? lv.size : dst->size;
-         expr_fixed_scratch_prepare(ctx, tmp_size, &scratch);
+         bool save_address = lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address);
+         expr_fixed_scratch_prepare(ctx, tmp_size + (save_address ? get_size("*") : 0), &scratch);
+         if (save_address && !emit_save_lvalue_address(ctx, &lv, scratch.symbol, tmp_size)) {
+            expr_fixed_scratch_finish(&scratch);
+            return false;
+         }
          if (!emit_copy_lvalue_to_symbol(ctx, scratch.symbol, 0, &lv, tmp_size)) {
             expr_fixed_scratch_finish(&scratch);
             return false;

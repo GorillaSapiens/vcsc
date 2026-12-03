@@ -1,0 +1,7 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: cannot dereference non-pointer cast
+include "machine_6502.c26"
+void main(void) {
+   (*(uint16_t)42)++;
+}

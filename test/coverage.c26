@@ -184,6 +184,7 @@ empty_cov: ;
    int8_t *datamsg := "data";
    int16_t *rawptr := 3;
    int16_t *castptr := (int16_t *) 3;
+   (*(uint8_t *)&a)++;
    a := (int8_t) a;
    uint_cov ucov;
    ucov := ($unsigned)a;

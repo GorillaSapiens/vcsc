@@ -15,6 +15,7 @@
 #include "compile_internal.h"
 #include "compile_support.h"
 #include "compile_lvalue.h"
+#include "compile_expr_info.h"
 #include "compile_function_registry.h"
 #include "compile_type.h"
 #include "abi_meta.h"
@@ -1136,6 +1137,20 @@ void emit_lvalue_semantic_use(Context *ctx, const LValueRef *lv, const char *kin
                               lv->use_site);
 }
 
+//! @brief Snapshot a computed address for a read/modify/write expression.
+bool emit_save_lvalue_address(Context *ctx, LValueRef *lv, const char *symbol, int offset) {
+   if (!emit_prepare_lvalue_ptr(ctx, lv, LVALUE_ACCESS_READ)) {
+      return false;
+   }
+   for (int i = 0; i < get_size("*"); i++) {
+      emit(&es_code, i == 0 ? "    lda ptr0\n" : "    lda ptr0+1\n");
+      emit_store_a_to_expr_address(symbol, offset + i);
+   }
+   lv->saved_address_symbol = symbol;
+   lv->saved_address_offset = offset;
+   return true;
+}
+
 //! @brief Emit prepare lvalue ptr for compiler lvalue lowering diagnostics or output files.
 bool emit_prepare_lvalue_ptr(Context *ctx, const LValueRef *lv, LValueAccessMode mode) {
    ContextEntry base_entry;
@@ -1188,7 +1203,56 @@ bool emit_prepare_lvalue_ptr(Context *ctx, const LValueRef *lv, LValueAccessMode
    emit_lvalue_semantic_use(ctx, lv,
       mode == LVALUE_ACCESS_READ ? "read" :
       mode == LVALUE_ACCESS_WRITE ? "write" :
-      mode == LVALUE_ACCESS_REF ? "ref" : "address");
+       mode == LVALUE_ACCESS_REF ? "ref" : "address");
+
+   if (lv->saved_address_symbol) {
+      emit_load_ptr_from_symbol(0, lv->saved_address_symbol, lv->saved_address_offset);
+      return true;
+   }
+
+   if (lv->is_address_view) {
+      if (lv->is_static || lv->is_zeropage || lv->is_global) {
+         base_entry = (ContextEntry){ .name = lv->name, .type = lv->base_type,
+            .declarator = lv->base_declarator, .is_static = lv->is_static,
+            .is_zeropage = lv->is_zeropage, .is_global = lv->is_global };
+         if (!entry_symbol_name(ctx, &base_entry, sym, sizeof(sym))) {
+            return false;
+         }
+         emit_load_address_to_ptr(0, sym, lv->base_offset);
+      }
+      else {
+         emit_prepare_scratch_ptr(0, lv->base_offset);
+      }
+      for (int i = 0; i < lv->deref_depth; i++) {
+         emit_deref_ptr(0);
+      }
+      type = lv->base_type;
+      decl = lv->base_declarator;
+      return emit_prepare_lvalue_ptr_suffixes(ctx, lv->suffixes, &type, &decl,
+                                              &pointer_value_already_loaded);
+   }
+
+   if (lv->pointer_expr) {
+      int size = get_size("*");
+      LValueFixedScratch scratch;
+      ContextEntry tmp = { .name = "$lvalue_pointer", .type = expr_value_type((ASTNode *) lv->pointer_expr, ctx),
+         .declarator = expr_value_declarator((ASTNode *) lv->pointer_expr, ctx),
+         .offset = 0, .size = size };
+      lvalue_fixed_scratch_begin(ctx, size, &scratch);
+      if (!compile_expr_to_slot((ASTNode *) lv->pointer_expr, ctx, &tmp)) {
+         lvalue_fixed_scratch_end(ctx, &scratch);
+         return false;
+      }
+      emit_load_ptr_from_scratch(0, 0);
+      lvalue_fixed_scratch_end(ctx, &scratch);
+      for (int i = 0; i < lv->deref_depth; i++) {
+         emit_deref_ptr(0);
+      }
+      type = lv->base_type;
+      decl = lv->base_declarator;
+      return emit_prepare_lvalue_ptr_suffixes(ctx, lv->suffixes, &type, &decl,
+                                              &pointer_value_already_loaded);
+   }
 
    if (lv->is_absolute_ref) {
       switch (mode) {
@@ -2165,6 +2229,55 @@ static bool resolve_lvalue_base(Context *ctx, ASTNode *base, LValueRef *out) {
    }
 
    if (!strcmp(base->name, "*") && base->count > 0) {
+      ASTNode *pointer = (ASTNode *) unwrap_expr_node(base->children[0]);
+      if (pointer && !strcmp(pointer->name, "cast")) {
+         const ASTNode *type = expr_value_type(pointer, ctx);
+         const ASTNode *decl = cast_expr_target_declarator(pointer);
+         const ASTNode *pointee;
+         ASTNode *operand = (ASTNode *) unwrap_expr_node(pointer->children[1]);
+         LValueRef addressed;
+         PointerAccessQualifier access = expr_pointer_access(pointer, ctx);
+         if (declarator_pointer_depth(decl) <= 0) {
+            error_user("[%s:%d.%d] cannot dereference non-pointer cast",
+                       base->file, base->line, base->column);
+         }
+         validate_pointer_access_conversion(pointer, access,
+            expr_pointer_access(operand, ctx), "pointer cast");
+         pointee = declarator_after_deref(decl);
+         /* A direct address-of/cast/dereference is a view of the same storage,
+            not a pointer object to construct and reload. Only ordinary fixed
+            storage is folded; all address-producing effects stay on the
+            expression path below. Retain source const/access restrictions. */
+         if (operand && !strcmp(operand->name, "&") && operand->count == 1 &&
+             resolve_ref_argument_lvalue(ctx, operand->children[0], &addressed) &&
+             !addressed.is_ref && !addressed.is_absolute_ref && !addressed.is_swapram &&
+             !addressed.is_bitfield && !addressed.indirect &&
+             !addressed.needs_runtime_address && !addressed.pointer_expr &&
+             declarator_storage_size(type, pointee) <= addressed.size) {
+            *out = addressed;
+            out->type = type;
+            out->declarator = pointee;
+            out->base_type = type;
+            out->base_declarator = pointee;
+            out->base_offset = addressed.offset;
+            out->is_address_view = true;
+            out->suffixes = NULL;
+         }
+         else {
+            out->name = "<cast pointer>";
+            out->type = out->base_type = type;
+            out->declarator = out->base_declarator = pointee;
+            out->pointer_expr = pointer;
+            out->indirect = true;
+            out->needs_runtime_address = true;
+         }
+         out->size = declarator_storage_size(type, pointee);
+         out->pointer_access = access;
+         out->pointer_access_depth = declarator_pointer_depth(decl);
+         out->pointer_access_dereferences = 0;
+         lvalue_note_pointer_dereference(out);
+         return true;
+      }
       if (base->children[0] && !strcmp(base->children[0]->name, "lvalue")) {
          if (!resolve_lvalue(ctx, base->children[0], out)) {
             return false;
@@ -2207,6 +2320,10 @@ bool resolve_lvalue(Context *ctx, ASTNode *node, LValueRef *out) {
 
    if (!resolve_lvalue_base(ctx, base, out)) {
       return false;
+   }
+
+   if (out->pointer_expr || out->is_address_view) {
+      out->suffixes = node->children[1];
    }
 
    if (!resolve_lvalue_suffixes(ctx, node->children[1], out)) {
