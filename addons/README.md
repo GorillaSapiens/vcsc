@@ -48,8 +48,10 @@ ordinary C.  In particular, the C26 highlighter understands:
 - `$flag` and `$flag:value` declaration flags;
 - the C26 conditional-compilation directives `#if`, `#ifdef`, `#ifndef`,
   `#elif`, `#else`, and `#endif`;
-- inline `asm ...;` with separate colors for the opcode, opcode/addressing
-  modifier, and operand.
+- legacy `asm ...;` and braced `asm { ... }`, including nested expression
+  braces, labels, directives, comments, and literals;
+- Direct Register Access (`$A`, `$X`, etc.); obsolete `_`, `$_`, `$P`, and
+  `$exactops` spellings are highlighted as errors.
 
 The S26 highlighter follows the VCSC assembler syntax, including labels,
 directives, official and enabled unofficial opcodes, raw `opXX` opcodes, and
@@ -71,12 +73,15 @@ same `vcscAsm*` highlight groups, so the colors match by construction:
 
 ## Vim installation
 
-Copy or symlink the syntax files into `~/.vim/syntax/`:
+Copy or symlink the syntax, ftplugin, and indent files into your Vim runtime:
 
 ```sh
-mkdir -p ~/.vim/syntax ~/.vim/ftdetect
+mkdir -p ~/.vim/syntax ~/.vim/ftdetect ~/.vim/ftplugin ~/.vim/indent
 ln -s /path/to/vcsc/addons/c26.vim ~/.vim/syntax/c26.vim
 ln -s /path/to/vcsc/addons/s26.vim ~/.vim/syntax/s26.vim
+ln -s /path/to/vcsc/addons/ftplugin/c26.vim ~/.vim/ftplugin/c26.vim
+ln -s /path/to/vcsc/addons/ftplugin/s26.vim ~/.vim/ftplugin/s26.vim
+ln -s /path/to/vcsc/addons/indent/c26.vim ~/.vim/indent/c26.vim
 ```
 
 Then create `~/.vim/ftdetect/vcsc.vim` containing:
@@ -88,8 +93,18 @@ augroup filetypedetect
 augroup END
 ```
 
-For Neovim, use `~/.config/nvim/syntax/` and
-`~/.config/nvim/ftdetect/vcsc.vim` instead.
+Enable `filetype plugin indent on` and `syntax enable` in your vimrc.
+For Neovim, use the corresponding directories under `~/.config/nvim/`.
+
+Both filetypes use spaces and three-space indentation steps. S26 preserves
+the preceding line's indentation; assembler expression braces do not add levels.
+C26's `=` operator follows the formatter's scope, continuation, alias, and
+conditional-branch rules, including braced assembly. It works on incomplete
+buffers without rewriting statements. Explicit `gq` uses the canonical Perl
+formatter (`format_c26.pl --stdin`) and also expands statements and blocks.
+Keep the addon directory together (symlinks resolve to it) so this command can
+find the formatter. Perl is needed for `gq`, not for interactive indentation.
+Use `gg=G` to reindent a buffer, or `gggqG` to format its complete layout.
 
 For a one-off buffer, either of these also works:
 
@@ -100,3 +115,9 @@ For a one-off buffer, either of these also works:
 
 The files use standard Vim highlight groups rather than hard-coded colors, so
 they follow the active colorscheme.
+
+Run editor regressions with `perl test/addons_vim.pl /absolute/path/to/vcsc`.
+The test uses headless Vim without user configuration, checks syntax boundaries
+and indentation against the Perl formatter, and exercises explicit formatting.
+If Vim is not installed it reports a skip on stderr; Vim is not required to
+build the compiler or use the standalone formatter.

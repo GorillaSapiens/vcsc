@@ -22,8 +22,9 @@ syn case ignore
 
 syn keyword s26Todo contained TODO FIXME XXX NOTE BUG HACK
 syn match   s26Comment ";.*$" contains=s26Todo,@Spell
-syn region  s26String start=+"+ skip=+\\.+ end=+"+
-syn region  s26Character start=+'+ skip=+\\.+ end=+'+
+syn region  s26String start=+"+ skip=+\\.+ end=+"+ oneline
+" S26 permits a one-character literal with or without its closing quote.
+syn match   s26Character /'\%([^'\\]\|\\.\)'\?/
 
 " Labels may use VCSC's @/? local-symbol spelling and may prefix a directive or
 " instruction on the same line.

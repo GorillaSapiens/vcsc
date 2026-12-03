@@ -49,12 +49,12 @@ for my $pair (
 $make =~ /^package:.*?rm -rf \$\(PACKAGE_STAGING\).*?tar .*?\n\trm -rf \$\(PACKAGE_STAGING\)/sm
    or die "generic package target does not clean its staging tree\n";
 
-for my $rel (qw(addons/README.md addons/LICENSE.txt addons/c26.vim addons/s26.vim addons/format_c26.pl)) {
+for my $rel (qw(addons/README.md addons/LICENSE.txt addons/c26.vim addons/s26.vim addons/format_c26.pl addons/ftplugin/c26.vim addons/ftplugin/s26.vim addons/indent/c26.vim)) {
    -f File::Spec->catfile($repo, split('/', $rel))
       or die "required packaged addon is missing: $rel\n";
 }
 
-for my $name (qw(c26.vim s26.vim format_c26.pl)) {
+for my $name (qw(c26.vim s26.vim format_c26.pl ftplugin/c26.vim ftplugin/s26.vim indent/c26.vim)) {
    my $text = read_file(File::Spec->catfile($repo, 'addons', $name));
    $text =~ /SPDX-License-Identifier: CC0-1\.0/
       or die "addon must retain its CC0-1.0 notice: $name\n";

@@ -273,6 +273,11 @@ sub format_source {
 }
 
 sub main {
+   if (@ARGV == 1 && $ARGV[0] eq '--stdin') {
+      local $/;
+      print format_source(<STDIN> // '', 'stdin');
+      return 0;
+   }
    my $write = @ARGV && $ARGV[0] eq '--write' ? shift @ARGV : '';
    @ARGV or die "usage: $0 [--write] FILE.c26 ...\n";
    my $changed = 0;

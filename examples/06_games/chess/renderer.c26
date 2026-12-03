@@ -323,7 +323,8 @@ bank4 void ir_start_copy(void) {
          startup_phase := 1;
          return;
       }
-   } while (--ui_colors[1]);
+   }
+   while (--ui_colors[1]);
 }
 
 bank4 void ui_build(void) {

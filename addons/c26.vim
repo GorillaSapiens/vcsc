@@ -77,8 +77,10 @@ syn match c26InvalidDots "\.\.\+"
 " declarations, e.g. $size:2 or $integer:unsigned.
 syn match c26Flag "\$[A-Za-z0-9_]\+\%(:[A-Za-z0-9_]\+\)\?"
 
-" The discard identifier is a real token in C26.
-syn match c26Discard "\<_\>"
+" Direct Register Access is not declaration-flag syntax. Unsupported historical
+" discard/register spellings must not be presented as valid language tokens.
+syn match c26Register "\$[AXYSCZIDVN]\>"
+syn match c26Unsupported "\<_\>\|\$\%(P\|_\|exactops\)\>"
 
 " ---------------------------------------------------------------------------
 " Numeric literals
@@ -110,7 +112,10 @@ syn keyword c26PreProcDefined contained defined
 " Start immediately after the 'asm' keyword and stop at C26's statement ';'.
 " The body is non-transparent so ordinary C26 identifiers do not leak their
 " colors into assembler operands.
-syn region c26AsmStatement matchgroup=c26AsmKeyword start="\<asm\>\s\+" end=";" keepend contains=vcscAsmOpcode,vcscAsmRawOpcode,vcscAsmInvalidDots
+syn region c26AsmStatement matchgroup=c26AsmKeyword start="\<asm\>[ \t]\+\ze[^ \t{]" end=";" contains=vcscAsmOpcode,vcscAsmRawOpcode,vcscAsmInvalidDots,vcscAsmLabel,vcscAsmDirective,vcscAsmString,vcscAsmCharacter
+" The outer assembly brace belongs to C26; expression braces recurse inside it.
+" Contained comments/literals shield braces and semicolons from region endings.
+syn region c26AsmBlock matchgroup=c26AsmKeyword start="\<asm\>\_s*{" end="}" contains=vcscAsmOpcode,vcscAsmRawOpcode,vcscAsmInvalidDots,vcscAsmLabel,vcscAsmDirective,vcscAsmComment,vcscAsmExpression,vcscAsmString,vcscAsmCharacter
 
 " 6502/6507 official mnemonics plus the unofficial names enabled by VCSC's
 " assembler/illegals.cfg.  Matching is case-insensitive because vcsc-as is.
@@ -123,14 +128,18 @@ syn match vcscAsmModifier "\c\.\%(z\|zx\|zy\|a\|ax\|ay\|i\|ix\|iy\|flex\|same\|c
 " The rest of an instruction is the operand/argument.  Numbers, registers,
 " immediate markers, and operators get nested highlighting while identifiers
 " retain the common argument color.
-syn match vcscAsmArgument "[^.;][^;]*" contained contains=vcscAsmInvalidDots,vcscAsmNumber,vcscAsmRegister,vcscAsmImmediate,vcscAsmOperator,vcscAsmString,vcscAsmCharacter
+syn match vcscAsmArgument "[^.;}][^;}]*" contained contains=vcscAsmInvalidDots,vcscAsmNumber,vcscAsmRegister,vcscAsmImmediate,vcscAsmOperator,vcscAsmString,vcscAsmCharacter,vcscAsmExpression
+syn match vcscAsmLabel "[A-Za-z_@?][A-Za-z0-9_@?$]*\ze\s*:" contained
+syn match vcscAsmDirective "\.[A-Za-z_][A-Za-z0-9_]*\>" contained nextgroup=vcscAsmArgument skipwhite
+syn match vcscAsmComment ";.*$" contained
+syn region vcscAsmExpression start="{" end="}" contained contains=vcscAsmExpression,vcscAsmNumber,vcscAsmRegister,vcscAsmImmediate,vcscAsmOperator,vcscAsmString,vcscAsmCharacter,vcscAsmComment
 syn match vcscAsmInvalidDots "\.\.\+" contained
 syn match vcscAsmNumber "\c\$[0-9a-f]\+\|%[01]\+\|\<[0-9]\+\>" contained
 syn match vcscAsmRegister "\c\<[axy]\>" contained
 syn match vcscAsmImmediate "#" contained
 syn match vcscAsmOperator "<<\|>>\|<=\|>=\|==\|!=\|&&\|||\|?=\|[-+*/%<>&|^!~(),]" contained
-syn region vcscAsmString start=+"+ skip=+\\.+ end=+"+ contained
-syn region vcscAsmCharacter start=+'+ skip=+\\.+ end=+'+ contained
+syn region vcscAsmString start=+"+ skip=+\\.+ end=+"+ oneline contained
+syn match vcscAsmCharacter /'\%([^'\\]\|\\.\)'\?/ contained
 
 " ---------------------------------------------------------------------------
 " Comments
@@ -171,7 +180,8 @@ hi def link c26InvalidAssignment Error
 hi def link c26InvalidDots Error
 hi def link c26Operator Operator
 hi def link c26Flag Special
-hi def link c26Discard Special
+hi def link c26Register Special
+hi def link c26Unsupported Error
 hi def link c26Number Number
 
 hi def link c26PreProc PreProc
@@ -183,6 +193,10 @@ hi def link vcscAsmOpcode Statement
 hi def link vcscAsmRawOpcode Statement
 hi def link vcscAsmModifier Type
 hi def link vcscAsmArgument Identifier
+hi def link vcscAsmLabel Label
+hi def link vcscAsmDirective PreProc
+hi def link vcscAsmComment Comment
+hi def link vcscAsmExpression Identifier
 hi def link vcscAsmInvalidDots Error
 hi def link vcscAsmNumber Number
 hi def link vcscAsmRegister Special
