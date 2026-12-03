@@ -235,21 +235,16 @@ bank7 void ir_setup_write(void) {
    CHESS_ROM_SELECT := 2;
 }
 bank7 void startup_work(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:startup_work:16). sweep-047 grows startup_work 139 -> 148 bytes.
-   asm {
-      lda.z rank
-      cmp #18
-      beq @startup_return
-      lda INTIM
-      cmp #35
-      bcs @startup_ready
-      @startup_return:
-      rts
-      @startup_ready:
-      ; Count bounded work units, not rank: startup revisits the even half
-      ; after copying the odd half. These input bytes are idle until gameplay.
-      inc.z ui_pending
+   // C26-MIGRATION: renderer.c26:startup_work:16; 139 -> 139 bytes, identical ROM (sweep-132).
+   if (rank == 18) {
+      return;
    }
+   if (INTIM < 35) {
+      return;
+   }
+   // Count bounded work units, not rank: startup revisits the even half
+   // after copying the odd half. These input bytes are idle until gameplay.
+   ui_pending++;
    // 612 paired-copy units + 81 row setups + 162 artwork/color units.
    // ceil(855 / 16) keeps the sixteen-step splash bar monotonic.
    if (ui_pending == 54) {

@@ -1,0 +1,109 @@
+# CC0-1.0. See examples/LICENSE.txt.
+# At completion of recheck 133, every listed ID was still problematic; no conversion was accepted.
+# Historical results: later follow-ups in ASM_MIGRATION.md may convert listed IDs.
+# Trial numbers refer to the original candidates, rebuilt in recheck 133.
+# trial	original-block-ids	still-problematic-reason
+001	attacks.c26:ui_rules_physical:1	bank capacity
+002	attacks.c26:ui_rules_search_read:2	generated code changed
+004	computer.c26:ui_computer:4	generated code changed
+006	computer.c26:ui_computer:1, computer.c26:ui_computer:2	bank capacity
+008	search.c26:ui_search_begin:11	generated code changed
+009	computer.c26:ui_mobility:6	generated code changed
+010	computer.c26:ui_mobility:7, computer.c26:ui_mobility:8, computer.c26:ui_mobility:9	bank capacity
+011	computer.c26:ui_mobility:10, computer.c26:ui_mobility:11, computer.c26:ui_mobility:12	generated code changed
+012	evaluate.c26:ai_add:1	bank capacity
+013	evaluate.c26:ai_evaluate:2	generated code changed
+014	evaluate.c26:ai_evaluate:4	bank capacity
+015	evaluate.c26:ai_evaluate:5	bank capacity
+016	kings.c26:ui_status_scan:4	generated code changed
+017	kings.c26:ui_status_scan:5	generated code changed
+018	kings.c26:ui_status_scan:6	bank capacity
+019	kings.c26:ui_status_scan:7	generated code changed
+020	renderer.c26:ir_row_index:4	generated code changed
+021	renderer.c26:ir_setup_write:13	bank capacity
+022	renderer.c26:ir_setup_write:14	bank capacity
+023	renderer.c26:ir_square_color:23	bank capacity
+024	renderer.c26:ui_color_prepare:26	bank capacity
+025	renderer.c26:ui_flip_build:32	generated code changed
+026	renderer.c26:ui_flip_build:35	generated code changed
+027	renderer.c26:ui_flip_build:31	bank capacity
+028	evaluate.c26:ai_evaluate:3	bank capacity
+029	evaluate.c26:ai_leaf:6	generated code changed
+030	evaluate.c26:ai_leaf:7	bank capacity
+031	time.c26:ai_time_begin:1	bank capacity
+032	time.c26:ai_timeout:3	bank capacity
+033	time.c26:ai_fallback:4	bank capacity
+034	time.c26:ai_iteration:5, time.c26:ai_iteration:6	bank capacity
+035	time.c26:ai_control:7, time.c26:ai_control:8, time.c26:ai_control:9, time.c26:ai_control:10, time.c26:ai_control:11, time.c26:ai_control:12	bank capacity
+038	search.c26:ai_first_source:30	generated code changed
+040	search.c26:ai_make:26	generated code changed
+041	search.c26:ai_make:24	bank capacity
+043	search.c26:ai_next:31	generated code changed
+048	renderer.c26:startup_work:17	bank capacity
+049	renderer.c26:startup_work:18	bank capacity
+051	renderer.c26:select_rank:1	C26 visibility: ir_draw_banks
+052	renderer.c26:ui_flip_build:33	bank capacity
+053	renderer.c26:ui_flip_build:34	bank capacity
+054	renderer.c26:ir_copy_read:9	C26 visibility: ir_return
+056	renderer.c26:ir_copy_read:6, renderer.c26:ir_copy_read:7, renderer.c26:ir_copy_read:8	bank capacity
+057	renderer.c26:ir_setup:12	bank capacity
+058	renderer.c26:ir_copy:10	bank capacity
+059	renderer.c26:ir_poke:3	bank capacity
+060	renderer.c26:ui_flip_build:37	bank capacity
+061	renderer.c26:ui_flip_work:38, renderer.c26:ui_flip_work:39	bank capacity
+062	renderer.c26:ui_flip_build:36	bank capacity
+064	renderer.c26:ir_copy:11	bank capacity
+065	renderer.c26:ir_copy_read:5	C26 visibility: ir_row
+066	kings.c26:ui_king_art:1, kings.c26:ui_king_status:2, kings.c26:ui_king_ink:3, renderer.c26:ui_build_rows:21, renderer.c26:ui_build_rows:22, renderer.c26:ui_color_prepare:27, renderer.c26:ir_store:29, renderer.c26:ir_store:30	bank capacity
+067	renderer.c26:ir_square_color:24, renderer.c26:ir_square_color:25	bank capacity
+074	search.c26:ui_search_step:47	bank capacity
+075	search.c26:ai_remainder:54	bank capacity
+076	search.c26:ui_search_step:34	generated code changed
+077	search.c26:ui_search_step:36	bank capacity
+078	search.c26:ui_search_step:46	generated code changed
+079	search.c26:ui_search_step:48	generated code changed
+080	search.c26:ui_search_begin:12	bank capacity
+081	search.c26:ai_random_draw:13	bank capacity
+082	search.c26:ai_random_step:14, search.c26:ai_random_step:15, search.c26:ai_random_step:16, search.c26:ai_random_step:17	bank capacity
+084	search.c26:ai_read_byte:19	bank capacity
+085	search.c26:ai_write_byte:20	bank capacity
+086	search.c26:ai_make:22, search.c26:ai_make:23	generated code changed
+087	search.c26:ai_update:32, search.c26:ai_update:33	bank capacity
+088	search.c26:ui_search_step:37, search.c26:ui_search_step:38, search.c26:ui_search_step:39, search.c26:ui_search_step:40, search.c26:ui_search_step:41, search.c26:ui_search_step:42, search.c26:ui_search_step:43, search.c26:ui_search_step:44, search.c26:ui_search_step:45	bank capacity
+089	search.c26:ui_search_step:35	bank capacity
+090	search.c26:ai_read_piece:18	bank capacity
+091	search.c26:ai_context_fields:9	link-time initializer unavailable
+092	opening.c26:ui_opening_seed:1	generated code changed
+093	opening.c26:ui_opening_green:2	bank capacity
+094	opening.c26:ui_opening_write:3	bank capacity
+095	time.c26:ai_clock:2	bank capacity
+096	time.c26:ai_time_read:13	bank capacity
+097	time.c26:ai_time_write:14	bank capacity
+098	reversal.c26:ai_reversal_clear:1	bank capacity
+099	reversal.c26:ai_reversal_remember:2	bank capacity
+100	reversal.c26:ai_reversal_score:3	bank capacity
+101	mobility.c26:ui_mobility_swap:1	bank capacity
+102	navigation.c26:ui_cursor_step:1	generated code changed
+103	navigation.c26:ui_nav_find:2	bank capacity
+104	navigation.c26:ui_nav_small:3	bank capacity
+105	navigation.c26:ui_nav_ray:4	bank capacity
+106	navigation.c26:ui_nav_queen:5	bank capacity
+107	navigation.c26:ui_navigate:6	bank capacity
+108	navigation.c26:ui_navigate:7	generated code changed
+109	ui.c26:ui_initialize:1	assembler alias unresolved
+110	ui.c26:ui_end_music:2	activation RAM overflow
+111	search.c26:ai_map_node:1	kernel generator rejected mapper alias
+112	search.c26:ai_history_restore:2	kernel generator rejected mapper alias
+113	search.c26:ai_root_save:4	bank capacity
+114	search.c26:ai_history_save:6	bank capacity
+115	search.c26:ai_history_read:3, search.c26:ai_child_begin:5, search.c26:ai_context_save:7, search.c26:ai_context_load:8	function-backed table not addressable
+116	rules.c26:ui_rules_special:1, rules.c26:ui_rules_special:2, rules.c26:ui_rules_special:3, rules.c26:ui_rules_special:4	bank capacity
+117	rules.c26:ui_rules_commit:5	bank capacity
+119	rules.c26:ui_rules_hover:7	generated code changed
+120	rules.c26:ui_rules_hover:8, rules.c26:ui_rules_hover:9	generated code changed
+121	rules.c26:ui_rules_fetch:11	generated code changed
+122	rules.c26:ui_rules_fetch:10, rules.c26:ui_rules_fetch:12	generated code changed
+123	rules.c26:ui_rules_shape:13	bank capacity
+124	rules.c26:ui_rules_step:14, rules.c26:ui_rules_step:15, rules.c26:ui_rules_step:16, rules.c26:ui_rules_step:17, rules.c26:ui_rules_step:18, rules.c26:ui_rules_step:19, rules.c26:ui_rules_step:20, rules.c26:ui_rules_step:21	bank capacity
+125	generate.c26:ai_generate:1	bank capacity
+126	generate.c26:ai_candidate:2	bank capacity

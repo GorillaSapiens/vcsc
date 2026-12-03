@@ -1,0 +1,88 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t *byte_pointer;
+int8_t *signed_pointer;
+uint32_t *wide_pointer;
+uint8_t **nested_pointer;
+bcd8_t *bcd_pointer;
+struct PointerSlots {
+   uint8_t *first;
+   uint8_t *second;
+};
+PointerSlots pointers;
+uint8_t calls;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void set_ref(ref uint8_t *target) {
+   target := 0xabcd;
+}
+uint8_t *next_value(void) {
+   calls++;
+   return (uint8_t *)0x9876;
+}
+void main(void) {
+   static uint8_t *local_pointer;
+   uint8_t **target := &pointers.first;
+   byte_pointer := 30001;
+   signed_pointer := 0x80aa;
+   wide_pointer := 0xffff;
+   nested_pointer := 0x1234;
+   local_pointer := 0xdead;
+   pointers.first := 0x5678;
+   bcd_pointer := 0xabcd;
+   if ((uint16_t)bcd_pointer != 0xabcd) {
+      fail(13);
+   }
+   if ((uint16_t)byte_pointer != 30001 || (uint16_t)signed_pointer != 0x80aa) {
+      fail(1);
+   }
+   if ((uint16_t)wide_pointer != 0xffff || (uint16_t)nested_pointer != 0x1234) {
+      fail(2);
+   }
+   if ((uint16_t)local_pointer != 0xdead || (uint16_t)pointers.first != 0x5678) {
+      fail(3);
+   }
+   byte_pointer := 0;
+   signed_pointer := 255;
+   if ((uint16_t)byte_pointer || (uint16_t)signed_pointer != 255) {
+      fail(4);
+   }
+   byte_pointer := -1;
+   if ((uint16_t)byte_pointer != 0xffff) {
+      fail(5);
+   }
+   byte_pointer := (uint8_t)0x1234;
+   if ((uint16_t)byte_pointer != 0x34) {
+      fail(7);
+   }
+   set_ref(byte_pointer);
+   if ((uint16_t)byte_pointer != 0xabcd) {
+      fail(8);
+   }
+   calls := 0;
+   pointers.second := next_value();
+   if (calls != 1 || (uint16_t)pointers.second != 0x9876) {
+      fail(9);
+   }
+   calls := 0;
+   target[calls++] := 0x1357;
+   if (calls != 1 || (uint16_t)pointers.first != 0x1357) {
+      fail(10);
+   }
+   if ((uint16_t)(byte_pointer := 0xfedc) != 0xfedc || (uint16_t)byte_pointer != 0xfedc) {
+      fail(11);
+   }
+   wide_pointer := (uint32_t *)(byte_pointer := 0x4567);
+   if ((uint16_t)wide_pointer != 0x4567 || (uint16_t)byte_pointer != 0x4567) {
+      fail(12);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

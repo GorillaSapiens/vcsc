@@ -3211,21 +3211,38 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    }
 }
 
-//! @brief Assign a one- through four-byte integer constant directly without a fixed BSS bridge object.
+//! @brief Assign a one- through four-byte integer/pointer constant without a fixed BSS bridge object.
 static bool compile_direct_scalar_constant_assignment(Context *ctx,
                                                        const LValueRef *dst,
                                                        ASTNode *rhs) {
    InitConstValue value = {0};
    ContextEntry entry;
+   const ASTNode *encoding_type;
    char symbol[256];
    unsigned char encoded[4] = {0, 0, 0, 0};
 
    if (!dst || dst->is_swapram || dst->size < 1 || dst->size > 4 || dst->is_bitfield ||
        !eval_constant_initializer_expr_in_scope(rhs, ctx, &value) ||
-       value.kind != INIT_CONST_INT || !integer_value_fits_type(value.i, dst->type)) {
+       value.kind != INIT_CONST_INT) {
       return false;
    }
-   if (!encode_integer_initializer_value(value.i, encoded, dst->size, dst->type)) {
+   encoding_type = dst->type;
+   if (declarator_pointer_depth(dst->declarator) > 0) {
+      /* A pointer's type node describes its pointee, not the address value.
+         Only plain direct objects take this path; keep ref/hardware/indirect
+         writes and constants needing truncation on their established paths. */
+      if (dst->is_ref || dst->is_absolute_ref || dst->indirect ||
+          dst->needs_runtime_address ||
+          (!dst->is_static && !dst->is_zeropage && !dst->is_global) ||
+          value.i < 0 || (unsigned long long)value.i >= (1ULL << (dst->size * 8))) {
+         return false;
+      }
+      encoding_type = required_typename_node("*");
+   }
+   else if (!integer_value_fits_type(value.i, dst->type)) {
+      return false;
+   }
+   if (!encode_integer_initializer_value(value.i, encoded, dst->size, encoding_type)) {
       return false;
    }
 

@@ -206,17 +206,9 @@ bank4 void ui_search_begin(void) {
    ai_ply := 0;
    ai_new_node();
    ui_glyph := 0;
-   // ASM-MIGRATION: problematic (search.c26:ui_search_begin:11). sweep-008 grows ui_search_begin 99 -> 107 bytes.
-   asm {
-      lda #207
-      sta.z operand
-      lda #138
-      sta.z operand + 1
-      lda #49
-      sta.z write_port
-      lda #117
-      sta.z write_port + 1
-   }
+   // C26-MIGRATION: search.c26:ui_search_begin:11; 99 -> 99 bytes, identical ROM (sweep-134).
+   operand := 35535;
+   write_port := 30001;
    if (!ui_level) {
       // ASM-MIGRATION: problematic (search.c26:ui_search_begin:12). sweep-080 C26 sampler seed/budget setup overflows bank4.
       asm {

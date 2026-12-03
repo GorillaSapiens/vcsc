@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**21 converted, 155 problematic, zero unvisited**. This completes the visitation
+**23 converted, 153 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 177 executable instructions and nineteen labels, plus one zero-byte equate.
+remove 193 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -462,3 +462,151 @@ terminal/job manager, not another location-owned OpenCode background shell.
 No test timeouts, assertions or raster references are changed to address this.
 The latest combined compiler/conversion work still needs fresh full-suite/native
 certification on unchanged sources; partial earlier coverage is not relabeled.
+
+## Follow-up 132: startup work guard
+
+`renderer.c26:startup_work:16` is now C26. Two explicit early-return guards
+preserve short-circuit RIOT access: rank 18 returns without reading INTIM;
+all other ranks read INTIM once and return below 35. Only the ready path
+increments the work-unit byte, including its original wraparound behavior.
+The subsequent 54-unit splash accounting, phase dispatch, and remaining
+assembly blocks are unchanged. No compiler change is required.
+
+The first combined `rank == 18 || INTIM < 35` candidate still grew the
+containing routine **139 -> 148 bytes** and was rejected. The separate guards
+use the existing bounded shared-return lowering and reproduce the original
+16-byte entry sequence exactly. Accepted same-compiler comparison:
+**139 -> 139 bytes**, all **112 routine sizes unchanged**, and a byte-identical
+16,384-byte ROM (SHA-256
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`).
+This removes eight executable assembly instructions and two labels, without
+changing timing, bank mapping, stack depth, search budgets, graphics clearing,
+or the post-move pause. Stable original IDs still total 176.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`startup-guard-assembly-baseline/`, rejected `startup-guard-first/`, accepted
+`startup-guard-split/`, their build logs, and `startup-guard-comparison.txt`.
+The new production-ROM regression pins the entry bytes independently and
+executes them for all 65,536 rank/timer pairs with both 0 and 255 pending
+counts, plus all 256 pending counts on a ready path. It checks return gating,
+RIOT read count, and increment wrap. The UI oracle also pins the containing
+routine to exactly 139 bytes; no raster references or assertions are relaxed.
+
+The supervised focused run (`startup-guard-focused.{json,log}`) is
+**incomplete**, not a passing suite: the launching shell tool's 120-second
+limit sent TERM after six reported passes (formatting, assembly scanner,
+allowlist, migration markers, RAM symbols, and kernel mnemonics). The completed
+worker result for `vcs_chess_startup_guard.pl` was recovered separately as
+`startup-guard-recovered-result.json` (pass, 36.82s); ordered reporting was
+blocked behind the native TIA test. Thus seven focused checks have passing
+evidence, but the native TIA check is unreported. No automatic retry, timeout
+change, or new full-suite launch was performed.
+
+Separately, the user's external-terminal full run on parent `af0908a2`
+completed uninterrupted in 4,451.45s with **1,454 passed / one failed**,
+exit 1 and signal 0 (`merged-af0908a2-full.{json,log}`). Its only failure was
+the renderer's do/while layout, fixed in `af176c54` and passing its focused
+recheck. This is prior-source evidence, not a full-suite pass for follow-up 132.
+
+## Recheck 133: all remaining problematic blocks
+
+Rebuilt saved C26 candidates for **all 154 currently problematic IDs**, using
+the current, unchanged toolchain and source snapshot including follow-up 132.
+The 104 sequential trials retain coupled label/register-contract groups rather
+than attempting unsafe partial rewrites. Each ID appears in exactly one trial.
+The per-ID disposition is [ASM_RECHECK_133.tsv](ASM_RECHECK_133.tsv): every
+listed block is **still problematic**, and its original production assembly
+and migration marker are retained unchanged.
+
+Acceptance in this recheck is stricter than the historical no-growth rule:
+require the complete ROM to be byte-identical, every emitted routine's address
+and size unchanged, and all recorded stack bounds unchanged. Source locations,
+comments and generated local-label names are not executable-code differences.
+No compiler, assembler, linker or runtime change was made during the sweep;
+toolchain hashes were recorded and checked again at completion.
+
+**No new conversions were accepted.** Of 104 trials, 27 built but changed the
+ROM; 77 failed bank/activation capacity, C26 visibility/link-time addressing,
+assembler alias resolution, or a kernel-generator assertion. A failed build
+has no claimed final ROM/routine size. The mapper-alias trials 111/112 stop at
+the independent kernel generator; that assertion was not weakened to continue.
+The trials assess these concrete translations, not every possible C26 spelling.
+Final tally remains **22 converted / 154 problematic / zero unvisited**, out
+of the independent 176-ID inventory.
+
+Evidence: `/home/opencode/chess-c26-conversion/problematic-recheck-133/` contains
+the frozen `initial-source/`, `baseline-build/`, every trial's isolated source,
+build outputs/log, `plan.json`, `preflight.json`, `results.json`, `toolchain.json`,
+and `complete.json`. All 104 trials completed without an interruption or retry.
+`combined-source/`, `combined-build/`, and `combined-summary.json` confirm the
+retained production ROM remains byte-identical (SHA-256
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`).
+The new sweep is conversion/build evidence, not a fresh full-suite/native pass.
+Post-sweep metadata checks passed **4/4**, exit 0 and signal 0, in 8.06s
+(`metadata-checks.{json,log}` in that evidence directory). They cover formatting,
+the assembly scanner, reviewed allowlist, and 176-ID migration markers. A
+separate ledger audit matched all 154 unique IDs to the recorded trial results
+and verified production C26 sources and toolchain binaries stayed unchanged
+throughout this recheck.
+
+## Follow-up 134: root search bounds
+
+`search.c26:ui_search_begin:11` is now C26: `operand := 35535;` and
+`write_port := 30001;` replace eight assembly instructions. The recheck-133
+trial grew the containing routine **99 -> 107 bytes**: the integer destination
+was direct, but the pointer assignment materialized two scratch bytes and
+copied them back into the destination.
+
+The constant-store compiler helper incorrectly tested a pointer constant
+against its pointee's integer range (`uint8_t` here), not the pointer object's
+storage width. It now recognizes nonnegative, width-fitting integer constants
+for ordinary directly addressed pointer objects and encodes binary address
+bytes using the machine's pointer type. Existing semantic writes, writability
+checks and pointer-access conversion checks remain in their original order.
+Ref/hardware/indirect destinations and negative/out-of-range constants retain
+their existing paths; valued/chained assignments retain their result-preserving
+lowering. This is a general compiler change, not a chess-specific emitter or
+new production assembly workaround.
+
+Same-updated-compiler comparison: **99 -> 99 bytes**, byte-identical complete
+ROM. All **112 routine addresses/sizes** and all nine recorded stack metrics
+are unchanged. The updated compiler also leaves the original-assembly ROM
+byte-identical to the frozen recheck-133 baseline. All three ROMs have SHA-256
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Thus instruction ordering, A/flags at the following assembly boundary, mapper
+bridges, search budgets, pause logic and raster behavior are unchanged.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`root-bounds-134-updated-assembly/`, `root-bounds-134-candidate/`, their logs,
+and `root-bounds-134-comparison.json`. The prior failing C26 translation remains
+in `problematic-recheck-133/008-root-bounds-{source,build}` with its original
+log/result. Recheck 133's ledger is historical; this later tool change accepts
+one of its listed IDs. Current tally: **23 converted / 153 problematic**.
+
+New codegen fixtures pin scratch-free pointer stores (byte/signed/wide/BCD pointees,
+pointer-to-pointer and offset struct fields), preserve write-only hardware
+stores without readback, and preserve the existing out-of-range diagnostic.
+An executable regression covers null/high-bit/max addresses, negative values,
+explicit narrowing, static and member destinations, ref/indirect writes,
+side-effect counts, and valued/chained assignment results. Fixture development
+corrected unsupported test lvalue spellings and an incorrect assumption that an
+oversized pointer literal wraps; the existing compiler correctly rejects it.
+No language acceptance or diagnostic was weakened to accommodate those tests.
+Final supervised focused validation is recorded separately in
+`root-bounds-134-focused.{json,log}`. No fresh full-suite/native certification
+is claimed for this compiler change.
+The focused run passed **19/19**, exit 0 and signal 0, in 58.53s. The two
+pointer fixtures were subsequently extended to cover a BCD pointee (the pointer
+address must still use binary encoding) and both passed their separate fresh
+recheck, `root-bounds-134-bcd-pointee.{json,log}`. Both runs' final summaries
+and status JSON were inspected. No compiler/production source changed between
+these validation runs; the later two-case run covers the final fixture text.
+
+The user's external-terminal full suite completed uninterrupted on this source
+checkpoint: **1,460 passed / one failed / 1,461 total**, exit 1, signal 0,
+in 4,659.83s (`root-bounds-134-full.{json,log}`). Both the final log summary
+and status JSON were inspected. The sole failure is `source_tree_hygiene.pl`:
+`ASM_RECHECK_133.tsv` does not have the checker's exact explicit CC0 notice.
+The user requested merging without addressing that notice. All other reported
+tests, including native UI/video coverage, passed; this remains a completed
+failing suite, not a 1,461/1,461 pass. This record does not certify later changes.
