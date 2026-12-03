@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**20 converted, 156 problematic, zero unvisited**. This completes the visitation
+**21 converted, 155 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 168 executable instructions and eighteen labels, plus one zero-byte equate.
+remove 177 executable instructions and nineteen labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -399,3 +399,46 @@ and postfix side effects. Native/full-suite validation remains pending and is
 recorded separately in `setup-count-full.{json,log}`.
 The supervised focused run passed **10/10**, exit 0 and signal 0; both status
 JSON and log summary were inspected (`setup-count-focused.{json,log}`).
+
+## Follow-up 131: bounded startup-copy loop
+
+`renderer.c26:ir_start_copy:20` is now C26, including its two legacy external
+labels (outside the counted braced-block inventory). The source performs at
+most two copy operations per call, checks row completion before decrementing
+the shared byte counter, and sets cell/phase only on completion, just as before.
+The first C26 trial still exceeded bank4 capacity. An adjacent table-versus-
+extracted-byte comparison now reads the selected byte of an ordinary unsigned
+2-4-byte object directly for `(uint8_t)(word >> 8*k)`. Only direct RAM/ROM storage
+qualifies; hardware/ref/indirect storage, signed/BCD types, non-byte shifts and
+side-effecting operands keep normal evaluation. Semantic read metadata remains.
+
+Moving the decrement into the loop condition avoids a redundant reload. The
+compiler also emits the existing valued INC/DEC truth-test lowering directly
+to a do-loop head. This removes the unnecessary branch/JMP bridge even when
+bank-call descriptor directives prevent the ordinary peephole inversion. Prefix
+uses the updated byte's flags; postfix retains the original value for its test.
+Break/continue still use the original end/condition labels.
+
+Same-updated-compiler builds give **42 -> 39 bytes**; the other **111 routines
+retain exact sizes**, with no growth anywhere. The updated compiler leaves
+the original-assembly ROM unchanged. The conversion is not byte-identical:
+equality operands are reversed and completion/return blocks are rearranged.
+The loop backedge remains bounded and neither copy call, mapper bridge nor
+stack depth changes. Completion returns one conditional-branch cycle sooner;
+incomplete paths do not add copy work or consume search time. Native frame and
+splash timing remain subject to the unchanged video tests, not a claimed pass.
+
+Evidence under the existing root: `copy-loop-original-baseline/`, failed
+`copy-loop-first.log`, `copy-loop-final-assembly-baseline/`, and
+`copy-loop-direct-final/`. Codegen pins selected-byte reads and direct loop
+backedges, with a separate hardware-read fallback fixture. The executable
+state oracle checks all 65,536 rank/high-byte pairs, including the neighboring
+counter byte, retained low byte, completion state, two-copy limit and wrap.
+Another executable oracle exhausts all initial counters for prefix/postfix
+INC/DEC and verifies break/continue behavior. Follow-up 130's full suite remains
+on unchanged sources in its separate worktree; no concurrent full suite for
+131 is launched. Fresh full-suite/native certification for 131 is pending.
+The supervised focused run passed **12/12**, exit 0 and signal 0; status JSON
+and log summary were both inspected (`copy-loop-focused.{json,log}`). The final
+unsigned-type preflight build in `copy-loop-verified-final/` matches the
+measured 39-byte candidate ROM exactly.

@@ -1,0 +1,36 @@
+// vcsc-cc1 -I .
+// expectasmordered: .proc work
+// expectasmordered: lda counts,x
+// expectasmordered: cmp offset + 1
+// expectasmordered: sta phase
+// expectasmordered: rts
+// expectasmordered: dec colors + 1
+// expectasmordered: bne @do_start_
+include "machine_6502.c26"
+const uint8_t counts[4] := {4,5,4,5};
+uint8_t rank;
+uint16_t offset;
+uint8_t colors[2];
+uint8_t cell;
+uint8_t phase;
+void copy_read(void) {
+   offset += 256;
+}
+void copy(void) {
+   cell++;
+}
+void work(void) {
+   colors[1] := 2;
+   do {
+      copy_read();
+      copy();
+      if (counts[rank & 3] == (uint8_t)(offset >> 8)) {
+         cell := 0;
+         phase := 1;
+         return;
+      }
+   } while (--colors[1]);
+}
+void main(void) {
+   work();
+}

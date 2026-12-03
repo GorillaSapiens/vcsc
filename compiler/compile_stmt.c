@@ -3719,11 +3719,14 @@ static void compile_do_stmt(ASTNode *node, Context *ctx) {
       bool bound_truth = false;
       bool bound_condition = optimizer_bound_condition_truth(node->children[1], ctx,
                                                              &bound_truth);
-      if (!bound_condition &&
+      bool direct_incdec = !bound_condition &&
+         compile_direct_u8_incdec_branch_true(node->children[1], ctx, start_label);
+      if (!bound_condition && !direct_incdec &&
           !compile_condition_branch_false(node->children[1], ctx, end_label)) {
          error_user("[%s:%d.%d] invalid do/while condition", node->file, node->line, node->column);
       }
-      if (!bound_condition || bound_truth) emit(&es_code, "    jmp %s\n", start_label);
+      if (!direct_incdec && (!bound_condition || bound_truth))
+         emit(&es_code, "    jmp %s\n", start_label);
    }
    emit(&es_code, "%s:\n", end_label);
    pop_loop_labels();

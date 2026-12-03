@@ -1,0 +1,145 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+const uint8_t counts[4] := {4,5,4,5};
+uint8_t rank;
+uint8_t high;
+uint8_t low;
+uint16_t offset;
+uint8_t colors[2];
+uint8_t cell;
+uint8_t phase;
+uint8_t calls;
+uint8_t expected_calls;
+uint8_t expected_high;
+uint8_t expected_remaining;
+uint8_t target;
+uint8_t completed;
+uint32_t wide;
+int16_t signed_word;
+
+void fail(uint8_t code) {
+   asm {
+      ldy #0
+      lda fail$code,y
+      tax
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void copy_read(void) {
+   offset += 256;
+   calls++;
+}
+
+void copy(void) {
+   cell++;
+}
+
+void work(void) {
+   colors[1] := 2;
+   do {
+      copy_read();
+      copy();
+      if (counts[rank & 3] == (uint8_t)(offset >> 8)) {
+         cell := 0;
+         phase := 1;
+         return;
+      }
+   } while (--colors[1]);
+}
+
+void main(void) {
+   rank := 0;
+   do {
+      target := 4;
+      if (rank % 2) {
+         target := 5;
+      }
+      high := 0;
+      do {
+         // Independent two-step state model, including high-byte wrap.
+         expected_calls := 1;
+         expected_high := high + 1;
+         expected_remaining := 2;
+         completed := 0;
+         if (expected_high == target) {
+            completed := 1;
+         }
+         else {
+            expected_calls := 2;
+            expected_high++;
+            expected_remaining := 1;
+            if (expected_high == target) {
+               completed := 1;
+            }
+            else {
+               expected_remaining := 0;
+            }
+         }
+         low := rank ^ high;
+         offset := ((uint16_t)high << 8) | low;
+         calls := 0;
+         cell := 7;
+         phase := 3;
+         colors[0] := 91;
+         work();
+         if (calls != expected_calls || colors[1] != expected_remaining || colors[0] != 91 ||
+             offset != (((uint16_t)expected_high << 8) | low)) {
+            fail(1);
+         }
+         if (completed) {
+            if (phase != 1 || cell) {
+               fail(2);
+            }
+         }
+         else {
+            if (phase != 3 || cell != 7 + expected_calls) {
+               fail(3);
+            }
+         }
+         high++;
+      } while (high);
+      rank++;
+   } while (rank);
+
+   // Other byte positions share the extraction rule, but no neighboring reads.
+   rank := 0;
+   wide := 0x04050405;
+   if (counts[rank] != (uint8_t)(wide >> 8)) {
+      fail(4);
+   }
+   if (counts[rank] != (uint8_t)(wide >> 24)) {
+      fail(5);
+   }
+   rank := 1;
+   if (counts[rank] != (uint8_t)(wide >> 16)) {
+      fail(6);
+   }
+   if (counts[rank] != (uint8_t)(wide >> 0)) {
+      fail(7);
+   }
+   // Non-byte shifts and side effects must keep their ordinary evaluation.
+   wide := 8;
+   rank := 0;
+   if (counts[rank] != (uint8_t)(wide >> 1)) {
+      fail(8);
+   }
+   offset := 0x04ff;
+   if (counts[rank] != (uint8_t)(offset++ >> 8) || offset != 0x0500) {
+      fail(9);
+   }
+   signed_word := -1024;
+   if (counts[rank] == (uint8_t)(signed_word >> 8)) {
+      fail(10);
+   }
+   asm {
+      lda #$ff
+      ldx #0
+      ldy #0
+      jsr $ffff
+   }
+}

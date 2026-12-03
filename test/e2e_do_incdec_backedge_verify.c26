@@ -1,0 +1,97 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t input;
+uint8_t counter[2];
+uint16_t visits;
+uint16_t expected;
+
+void fail(uint8_t code) {
+   asm {
+      ldy #0
+      lda fail$code,y
+      tax
+      lda #$ff
+      ldy #0
+      jsr $ffff
+   }
+}
+
+void main(void) {
+   input := 0;
+   do {
+      counter[0] := 91;
+      counter[1] := input;
+      visits := 0;
+      do {
+         visits++;
+      } while (--counter[1]);
+      expected := input;
+      if (!input) {
+         expected := 256;
+      }
+      if (visits != expected || counter[1] || counter[0] != 91) {
+         fail(1);
+      }
+
+      counter[1] := input;
+      visits := 0;
+      do {
+         visits++;
+      } while (counter[1]--);
+      expected := (uint16_t)input + 1;
+      if (visits != expected || counter[1] != 255) {
+         fail(2);
+      }
+
+      counter[1] := input;
+      visits := 0;
+      do {
+         visits++;
+      } while (++counter[1]);
+      expected := 256 - (uint16_t)input;
+      if (visits != expected || counter[1]) {
+         fail(3);
+      }
+
+      counter[1] := input;
+      visits := 0;
+      do {
+         visits++;
+      } while (counter[1]++);
+      expected := 1;
+      if (input) {
+         expected := 257 - (uint16_t)input;
+      }
+      if (visits != expected || counter[1] != 1) {
+         fail(4);
+      }
+      input++;
+   } while (input);
+
+   counter[1] := 3;
+   visits := 0;
+   do {
+      visits++;
+      if (visits == 1) {
+         continue;
+      }
+   } while (--counter[1]);
+   if (visits != 3 || counter[1]) {
+      fail(5);
+   }
+   counter[1] := 3;
+   do {
+      break;
+   } while (--counter[1]);
+   if (counter[1] != 3) {
+      fail(6);
+   }
+   asm {
+      lda #$ff
+      ldx #0
+      ldy #0
+      jsr $ffff
+   }
+}

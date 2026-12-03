@@ -732,6 +732,11 @@ static bool compile_direct_u8_incdec_test_branch_false(ASTNode *expr, Context *c
    return true;
 }
 
+//! @brief Branch directly to a loop head on a valued byte update's truth value.
+bool compile_direct_u8_incdec_branch_true(ASTNode *expr, Context *ctx, const char *label) {
+   return compile_direct_u8_incdec_test_branch_false(expr, ctx, label, true);
+}
+
 //! @brief Return the sole subscript expression of a simple lvalue, or NULL.
 static ASTNode *direct_single_subscript_expr(ASTNode *expr) {
    ASTNode *suffix;
@@ -2200,6 +2205,45 @@ static bool direct_u8_compare_array_index(Context *ctx, ASTNode *expr) {
    return false;
 }
 
+//! @brief Classify an explicitly extracted byte of ordinary unsigned storage.
+//! `(uint8_t)(word >> 8*k)` needs only one read of the selected byte. Restrict
+//! this comparison operand to direct RAM/ROM; hardware, refs and side effects
+//! must retain normal evaluation and its full access behavior.
+static DirectByteOperand classify_direct_extracted_u8_operand(Context *ctx, ASTNode *expr) {
+   DirectByteOperand out = {0};
+   ASTNode *shift;
+   const ASTNode *target_type;
+   const ASTNode *target_decl;
+   LValueRef lv;
+   long long bits;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "cast") || expr->count < 2) return out;
+   target_type = cast_expr_target_type(expr);
+   target_decl = cast_expr_target_declarator(expr);
+   if (!target_type || type_size_from_node(target_type) != 1 ||
+       !type_is_unsigned_integer(target_type) || type_is_bcd_integer(target_type) ||
+       declarator_pointer_depth(target_decl) != 0) return out;
+   shift = (ASTNode *)unwrap_expr_node(expr->children[1]);
+   if (!shift || shift->count != 2 || strcmp(shift->name, ">>") ||
+       !expr_is_integer_constant_expr(shift->children[1], &bits) ||
+       bits < 0 || bits % 8 ||
+       !resolve_ref_argument_lvalue(ctx, shift->children[0], &lv) ||
+       lv.size < 2 || lv.size > 4 || bits >= lv.size * 8 ||
+       lv.is_bitfield || lv.is_absolute_ref || lv.is_ref || lv.is_swapram ||
+       lv.indirect || lv.needs_runtime_address ||
+       !type_is_unsigned_integer(lv.type) || type_is_bcd_integer(lv.type) ||
+       declarator_pointer_depth(lv.declarator) != 0 ||
+       !direct_lvalue_base_symbol(ctx, &lv, out.expr, sizeof(out.expr))) return out;
+   out.lv = lv;
+   out.lv.offset += (int)(bits / 8);
+   out.lv.size = 1;
+   out.offset = out.lv.offset;
+   out.valid = true;
+   out.direct_memory = true;
+   out.symbol_backed = true;
+   return out;
+}
+
 //! @brief Emit the false branch for an unsigned byte comparison, if eligible.
 static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
                                                    const char *false_label) {
@@ -2320,6 +2364,8 @@ static bool compile_direct_u8_compare_branch_false(ASTNode *expr, Context *ctx,
    }
    else {
       rhs = classify_direct_byte_operand(ctx, expr->children[1], true);
+      if (!rhs.valid && lhs_direct_expr)
+         rhs = classify_direct_extracted_u8_operand(ctx, expr->children[1]);
       if (!rhs.valid) return false;
       if (lhs_direct_expr) {
          /* CMP must not need address setup after the result is live in A.

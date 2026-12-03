@@ -1,0 +1,16 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $4000
+// expectasmordered: lda  $4000 + 1
+// forbidasm: cmp $4000 + 1
+include "machine_6502.c26"
+
+const uint8_t counts[4] := {4,5,4,5};
+uint8_t rank;
+uint16_t hardware @[0x4000/0x4000];
+uint8_t output;
+
+void main(void) {
+   if (counts[rank & 3] == (uint8_t)(hardware >> 8)) {
+      output := 1;
+   }
+}

@@ -23,6 +23,17 @@ It runs three kinds of files:
 - metadata-bearing `.pl` tests ... self-contained Perl drivers discovered and run directly by `test.pl`
 - `.test` files ... generic non-Perl command wrappers and runner-harness fixtures driven entirely by header comments
 
+## Extracted-byte comparisons and loop backedges
+
+`u8_table_extracted_byte_codegen_test.c26` pins a direct table comparison against
+the extracted high byte of ordinary storage and a DEC/BNE loop backedge.
+`u8_table_extracted_byte_hardware_codegen_test.c26` retains both hardware reads.
+`e2e_table_extracted_byte_copy_verify.c26` checks the bounded-copy state machine
+for every rank/high-byte pair, including yields, completion, counter/scratch
+preservation and byte wrap, plus extraction positions and fallback side effects.
+`e2e_do_incdec_backedge_verify.c26` exhausts all initial byte counters for
+prefix/postfix increment/decrement, and checks break/continue behavior.
+
 ## Indexed byte-table comparisons
 
 `u8_indexed_table_compare_codegen_test.c26` requires a direct indexed const-table

@@ -313,27 +313,17 @@ bank5 void ir_start_setup(void) {
 }
 // The copy orchestration executes in ROM 4; only ir_copy touches mapped RAM.
 bank4 void ir_start_copy(void) {
+   // C26-MIGRATION: renderer.c26:ir_start_copy:20; 42 -> 39 bytes, bounded two-copy loop (sweep-131).
    ui_colors[1] := 2;
-   asm @copy_chunk:;
-   ir_copy_read();
-   ir_copy();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_start_copy:20). sweep-055 C26 bounded copy loop overflows bank4.
-   asm {
-      lda.z rank
-      and #3
-      tax
-      lda.z offset + 1
-      cmp ir_count,x
-      beq @copy_complete
-      dec.z ui_colors + 1
-      bne @copy_chunk
-      jmp @ir_start_return
-      @copy_complete:
-   }
-   cell := 0;
-   startup_phase := 1;
-   asm @ir_start_return:;
-   return;
+   do {
+      ir_copy_read();
+      ir_copy();
+      if (ir_count[rank & 3] == (uint8_t)(offset >> 8)) {
+         cell := 0;
+         startup_phase := 1;
+         return;
+      }
+   } while (--ui_colors[1]);
 }
 
 bank4 void ui_build(void) {
