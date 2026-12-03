@@ -3301,6 +3301,42 @@ static bool compile_direct_scalar_constant_assignment(Context *ctx,
    return true;
 }
 
+//! @brief Copy an equal-width binary address into an ordinary direct pointer object.
+static bool compile_direct_pointer_integer_assignment(Context *ctx,
+                                                       const LValueRef *dst,
+                                                       ASTNode *rhs) {
+   LValueRef src;
+   char dst_symbol[256];
+   char src_symbol[256];
+
+   if (!ctx || !dst || declarator_pointer_depth(dst->declarator) == 0 ||
+       dst->size < 1 || dst->size > 4 || dst->is_ref || dst->is_absolute_ref ||
+       dst->is_swapram || dst->is_bitfield || dst->indirect ||
+       dst->needs_runtime_address || dst->offset < 0 ||
+       (!dst->is_static && !dst->is_global && !dst->is_zeropage) ||
+       classify_incdec_lvalue_expr(rhs, NULL, NULL) ||
+       !resolve_ref_argument_lvalue(ctx, rhs, &src) || src.size != dst->size ||
+       declarator_pointer_depth(src.declarator) != 0 ||
+       declarator_array_count(src.declarator) != 0 ||
+       !type_is_unsigned_integer(src.type) || type_is_bcd_integer(src.type) ||
+       src.is_ref || src.is_absolute_ref || src.is_swapram || src.is_bitfield ||
+       src.indirect || src.needs_runtime_address || src.offset < 0 ||
+       (!src.is_static && !src.is_global && !src.is_zeropage) ||
+       !lvalue_fixed_symbol_name(ctx, dst, dst_symbol, sizeof(dst_symbol)) ||
+       !lvalue_fixed_symbol_name(ctx, &src, src_symbol, sizeof(src_symbol))) {
+      return false;
+   }
+
+   /* Direct stores run low byte first. Preserve the generic snapshot when a
+      shifted destination would overwrite a source byte not yet loaded. */
+   if (!strcmp(dst_symbol, src_symbol) && dst->offset > src.offset &&
+       (long long)dst->offset - src.offset < src.size) {
+      return false;
+   }
+   require_lvalue_readable(&src);
+   return emit_copy_lvalue_to_symbol(ctx, dst_symbol, dst->offset, &src, dst->size);
+}
+
 //! @brief Lower packed-BCD +=/-= from a runtime-indexed direct array element.
 //!
 //! This keeps ordinary score-digit editing out of the generic pointer/multiply
@@ -4536,6 +4572,9 @@ void compile_expr(ASTNode *node, Context *ctx) {
          }
       }
       if (compile_direct_scalar_constant_assignment(ctx, &lv, rhs)) {
+         return;
+      }
+      if (compile_direct_pointer_integer_assignment(ctx, &lv, rhs)) {
          return;
       }
       if (compile_direct_u8_copy_constant_assignment(ctx, node->children[1], rhs)) {

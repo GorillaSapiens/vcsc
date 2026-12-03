@@ -209,13 +209,8 @@ bank2 void ir_setup(void) {
    asm jmp ir_setup_write;
 }
 bank7 void ir_setup_write(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ir_setup_write:13). sweep-021 pointer assignment overflows bank7.
-   asm {
-      lda.z operand
-      sta.z write_port
-      lda.z operand + 1
-      sta.z write_port + 1
-   }
+   // C26-MIGRATION: renderer.c26:ir_setup_write:13; 80 -> 80 bytes, identical ROM (sweep-135).
+   write_port := operand;
    select_rank();
    value := next_rank;
    asm ldy ir_edge;

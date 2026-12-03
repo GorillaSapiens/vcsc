@@ -1,0 +1,27 @@
+// vcsc-cc1 -I .
+// expectasmordered: .proc copy_address
+// expectasmordered: lda  address
+// expectasmordered: sta  pointer
+// expectasmordered: lda  address + 1
+// expectasmordered: sta  pointer + 1
+// expectasmordered: lda  frame + 1
+// expectasmordered: sta  frame + 3
+// expectasmordered: lda  frame + 2
+// expectasmordered: sta  frame + 4
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint16_t address;
+uint8_t *pointer;
+struct Frame {
+   uint8_t before;
+   uint16_t source;
+   uint8_t *destination;
+};
+Frame frame;
+void copy_address(void) {
+   pointer := address;
+   frame.destination := frame.source;
+}
+void main(void) {
+   copy_address();
+}

@@ -1,0 +1,132 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+uint16_t address;
+uint8_t *pointer;
+int8_t *signed_pointer;
+bcd8_t *bcd_pointer;
+uint8_t calls;
+uint8_t index;
+uint16_t words[2];
+struct PointerShift {
+   uint8_t padding;
+   uint8_t *pointer;
+};
+union Hazard {
+   uint16_t source;
+   PointerShift shifted;
+};
+Hazard hazard;
+struct WordShift {
+   uint8_t padding;
+   uint16_t source;
+};
+union Safe {
+   uint8_t *pointer;
+   WordShift shifted;
+};
+Safe safe;
+union Exact {
+   uint16_t source;
+   uint8_t *pointer;
+};
+Exact exact;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void copy_address(void) {
+   pointer := address;
+   signed_pointer := address;
+   bcd_pointer := address;
+}
+void copy_ref(ref uint8_t *target, ref uint16_t source) {
+   target := source;
+}
+uint16_t next_value(void) {
+   calls++;
+   return address;
+}
+void main(void) {
+   static uint8_t *local_pointer;
+   uint8_t narrow;
+   int16_t negative;
+   uint16_t result;
+   address := 0;
+   do {
+      copy_address();
+      if ((uint16_t)pointer != address || (uint16_t)signed_pointer != address || (uint16_t)bcd_pointer != address) {
+         fail(1);
+      }
+      address++;
+   }
+   while (address);
+   address := 0xabcd;
+   local_pointer := address;
+   if ((uint16_t)local_pointer != address) {
+      fail(2);
+   }
+   hazard.source := 0x1234;
+   hazard.shifted.pointer := hazard.source;
+   if ((uint16_t)hazard.shifted.pointer != 0x1234) {
+      fail(3);
+   }
+   safe.shifted.source := 0x5678;
+   safe.pointer := safe.shifted.source;
+   if ((uint16_t)safe.pointer != 0x5678) {
+      fail(4);
+   }
+   exact.source := 0x9abc;
+   exact.pointer := exact.source;
+   if ((uint16_t)exact.pointer != 0x9abc) {
+      fail(5);
+   }
+   narrow := 0x81;
+   pointer := narrow;
+   if ((uint16_t)pointer != 0x81) {
+      fail(6);
+   }
+   negative := -2;
+   pointer := negative;
+   if ((uint16_t)pointer != 0xfffe) {
+      fail(7);
+   }
+   pointer := (uint8_t)address;
+   if ((uint16_t)pointer != 0xcd) {
+      fail(8);
+   }
+   copy_ref(pointer, address);
+   if ((uint16_t)pointer != 0xabcd) {
+      fail(9);
+   }
+   calls := 0;
+   pointer := next_value();
+   if (calls != 1 || (uint16_t)pointer != 0xabcd) {
+      fail(10);
+   }
+   pointer := address++;
+   if ((uint16_t)pointer != 0xabcd || address != 0xabce) {
+      fail(11);
+   }
+   words[0] := 0x2468;
+   words[1] := 0x1357;
+   index := 0;
+   pointer := words[index++];
+   if ((uint16_t)pointer != 0x2468 || index != 1) {
+      fail(12);
+   }
+   result := (uint16_t)(pointer := address);
+   if (result != address || (uint16_t)pointer != address) {
+      fail(13);
+   }
+   pointer := signed_pointer := address;
+   if ((uint16_t)pointer != address || (uint16_t)signed_pointer != address) {
+      fail(14);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

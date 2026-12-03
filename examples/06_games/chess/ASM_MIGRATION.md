@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**23 converted, 153 problematic, zero unvisited**. This completes the visitation
+**24 converted, 152 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 193 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 197 executable instructions and twenty-one labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -610,3 +610,58 @@ and status JSON were inspected. The sole failure is `source_tree_hygiene.pl`:
 The user requested merging without addressing that notice. All other reported
 tests, including native UI/video coverage, passed; this remains a completed
 failing suite, not a 1,461/1,461 pass. This record does not certify later changes.
+
+## Follow-up 135: setup write-port copy
+
+`renderer.c26:ir_setup_write:13` is now `write_port := operand;`. Only the
+first of this routine's two pointer-copy blocks is converted; block 14 remains
+assembly for its own isolated trial. Four executable assembly instructions are
+removed, with no labels removed. Current tally: **24 converted / 152 problematic**.
+
+With the parent toolchain the C26 candidate now builds, but grows the routine
+**80 -> 88 bytes**. It creates a two-byte scratch snapshot, then copies that
+snapshot to the pointer: the existing same-type direct-copy shortcut compares
+pointee `uint8_t` to source `uint16_t`, although both values occupy two bytes.
+The historical bank-capacity failure remains historical evidence, not the
+result claimed for this fresh first trial.
+
+A general compiler path now copies an equal-width unsigned binary integer
+directly into an ordinary pointer object. Both operands must have fixed direct
+storage, without refs, hardware bindings, swapram, bitfields, runtime addressing
+or side effects. Signed, BCD, differently sized and computed sources retain
+the established paths. Existing writability and pointer-access validation still
+precede the optimization; source-read metadata is emitted by the existing
+lvalue copier. Low-byte-first copying is rejected when the destination overlaps
+and would clobber an unread source byte. Identical ranges and overlap in the
+safe direction retain correct byte order. Valued/chained assignments keep their
+existing result-preserving lowering. No new executable assembly is introduced.
+
+Same-updated-compiler comparison: **80 -> 80 bytes**, complete byte-identical
+ROM; all **112 routine addresses/sizes** and nine recorded stack metrics are
+unchanged. The updated compiler also preserves the original assembly ROM
+exactly. All three ROMs have SHA-256
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+There is no mapper, return/register/flag, cycle-count, stack, search-budget,
+graphics-clear or post-human-move pause change.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`pointer-copy-135-original-assembly/`, the rejected `pointer-copy-135-first/`,
+`pointer-copy-135-updated-assembly/`, `pointer-copy-135-candidate/`, their logs,
+and `pointer-copy-135-comparison.json`. The codegen regression pins direct
+low/high loads/stores for a scalar and offset struct fields with no scratch.
+The fallback regression pins hardware and packed-BCD sources to their existing
+snapshot paths. The executable oracle checks all 65,536 address values for
+byte, signed-byte and BCD pointees, plus static storage, hazardous/safe/exact
+overlaps, narrowing, signed sources, refs, calls, postfix source/index effects,
+and valued/chained results.
+
+Focused validation is recorded separately in `pointer-copy-135-focused.{json,log}`.
+The parent's external full-suite evidence does not certify this compiler change;
+fresh full-suite/native validation remains pending. The user-requested CC0-notice
+exception from the parent merge is not changed here.
+The supervised focused run passed **23/23**, exit 0 and signal 0, in 48.86s;
+its final summary and status JSON were inspected. After a whitespace-only
+compiler indentation cleanup, a fresh `-Werror` build and final preflight ROM
+build (`pointer-copy-135-final-preflight/`) retained exact ROM identity. The
+three new regressions also passed their fresh final-oracle run, exit 0 and
+signal 0 (`pointer-copy-135-final-oracles.{json,log}`, inspected summary/status).

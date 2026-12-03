@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda  $0410
+// expectasmordered: sta  __vcsc_scratch_
+// expectasmordered: lda  $0410 + 1
+// expectasmordered: sta  __vcsc_scratch_
+// expectasmordered: lda  __vcsc_scratch_
+// expectasmordered: sta  pointer
+// expectasmordered: .proc copy_packed
+// expectasmordered: lda  packed
+// expectasmordered: sta  __vcsc_scratch_
+// expectasmordered: lda  packed + 1
+// expectasmordered: sta  __vcsc_scratch_
+// expectasmordered: lda  __vcsc_scratch_
+// expectasmordered: sta  pointer
+// forbidasm: sta  $0410
+include "machine_6502.c26"
+uint16_t input @[0x0410/none];
+uint8_t *pointer;
+bcd16_t packed;
+void main(void) {
+   pointer := input;
+}
+void copy_packed(void) {
+   pointer := packed;
+}
