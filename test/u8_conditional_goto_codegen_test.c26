@@ -1,0 +1,52 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc guard
+// expectasmordered: lda rank
+// expectasmordered: and #$01
+// expectasmordered: bne @user_tail
+// expectasmordered: lda cell
+// expectasmordered: beq @user_done
+// expectasmordered: lda #$01
+// expectasmordered: sta result
+// expectasmordered: jmp @user_done
+// expectasmordered: @user_tail:
+// expectasmordered: lda cell
+// expectasmordered: cmp #$02
+// expectasmordered: bcc @user_done
+// expectasmordered: cmp #$04
+// expectasmordered: beq @user_jump
+// forbidcountasm: lda cell|2
+// forbidasm: cmp #$00
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t rank;
+uint8_t cell;
+uint8_t result;
+void guard(void) {
+   asm {
+      nop
+   }
+   if (rank & 1) {
+      goto tail;
+   }
+   if (cell == 0) {
+      goto done;
+   }
+   result := 1;
+   goto done;
+   tail:;
+   if (cell < 2) {
+      goto done;
+   }
+   if (cell == 4) {
+      goto jump;
+   }
+   result := 2;
+   goto done;
+   jump:;
+   result := 3;
+   done:;
+}
+void main(void) {
+   guard();
+}

@@ -2188,6 +2188,27 @@ static bool optimizer_bound_condition_truth(ASTNode *expr, Context *ctx, bool *t
    return true;
 }
 
+//! @brief Prove one if has only a goto arm and a bounded direct-byte test.
+static ASTNode *direct_byte_guard_goto(ASTNode *node, Context *ctx) {
+   ASTNode *jump;
+   bool truth;
+   if (!node || strcmp(node->name, "if_stmt") || node->count < 2 ||
+       (node->count > 2 && !is_empty(node->children[2])) ||
+       optimizer_bound_condition_truth(node->children[0], ctx, &truth) ||
+       !(jump = single_branch_statement(node->children[1])) ||
+       strcmp(jump->name, "goto_stmt") || jump->count != 1 ||
+       !jump->children[0] || !jump->children[0]->strval ||
+       !compile_direct_u8_goto_test(ctx, node->children[0], NULL)) return NULL;
+   return jump;
+}
+
+//! @brief Format the same user-label namespace as ordinary goto/label lowering.
+static void guard_goto_target(ASTNode *jump, Context *ctx, char *label, size_t size) {
+   char base[384];
+   snprintf(base, sizeof(base), "user_%s", jump->children[0]->strval);
+   format_context_local_label(ctx, base, label, size);
+}
+
 //! @brief Lower if stmt from AST/semantic state into generated assembly or linker-visible metadata.
 static void compile_if_stmt(ASTNode *node, Context *ctx) {
    ASTNode *bound_cond = node && node->count > 0 ? node->children[0] : NULL;
@@ -2200,6 +2221,14 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
       if (selected && !is_empty(selected)) {
          compile_statement_list(selected, ctx);
       }
+      return;
+   }
+   ASTNode *guard_jump = direct_byte_guard_goto(node, ctx);
+   if (guard_jump) {
+      char target[512];
+      guard_goto_target(guard_jump, ctx, target, sizeof(target));
+      if (!compile_direct_u8_goto_test(ctx, node->children[0], target))
+         error_unreachable("prevalidated goto guard changed shape");
       return;
    }
    if (compile_compact_pointer_u8_conditional_update(node, ctx)) return;
@@ -5420,6 +5449,22 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      if (i + 1 < node->count) {
+         ASTNode *first_jump = direct_byte_guard_goto(stmt, ctx);
+         ASTNode *second_guard = node->children[i + 1];
+         ASTNode *second_jump = direct_byte_guard_goto(second_guard, ctx);
+         if (first_jump && second_jump) {
+            char first_target[512], second_target[512];
+            guard_goto_target(first_jump, ctx, first_target, sizeof(first_target));
+            guard_goto_target(second_jump, ctx, second_target, sizeof(second_target));
+            if (compile_direct_u8_goto_pair(ctx, stmt->children[0], first_target,
+                                             second_guard->children[0], second_target)) {
+               i++;
+               continue;
+            }
+         }
+      }
 
       if (i + 1 < node->count &&
           compile_repeated_u8_copy(stmt, node->children[i + 1], ctx)) {

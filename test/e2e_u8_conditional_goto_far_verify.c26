@@ -1,0 +1,101 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+// expectasm: bne @user_far
+// expectasm: bcc @user_far
+// expectasm: beq @user_far
+include "machine_6502.c26"
+uint8_t value;
+uint8_t result;
+uint8_t expected;
+uint8_t loops;
+void forward(void) {
+   if (value != 0) {
+      goto far;
+   }
+   result := 1;
+   asm {
+      .repeat 180
+      nop
+      .endrepeat
+   }
+   far:;
+}
+void forward_pair(void) {
+   if (value < 2) {
+      goto far;
+   }
+   if (value == 4) {
+      goto far;
+   }
+   result := 1;
+   asm {
+      .repeat 180
+      nop
+      .endrepeat
+   }
+   far:;
+}
+void backward(void) {
+   loops := 0;
+   far:;
+   loops++;
+   asm {
+      .repeat 180
+      nop
+      .endrepeat
+   }
+   if (loops < 2) {
+      goto far;
+   }
+}
+inline void inline_guard(void) {
+   if (value == 0) {
+      goto done;
+   }
+   result++;
+   done:;
+}
+void main(void) {
+   value := 0;
+   do {
+      result := 0;
+      forward();
+      if (result != (value == 0)) {
+         goto fail;
+      }
+      result := 0;
+      forward_pair();
+      expected := 1;
+      if (value < 2 || value == 4) {
+         expected := 0;
+      }
+      if (result != expected) {
+         goto fail;
+      }
+      result := 0;
+      inline_guard();
+      inline_guard();
+      expected := 0;
+      if (value) {
+         expected := 2;
+      }
+      if (result != expected) {
+         goto fail;
+      }
+      value++;
+   }
+   while (value);
+   backward();
+   if (loops != 2) {
+      goto fail;
+   }
+   $X := 0;
+   goto exit;
+   fail:;
+   $X := 1;
+   exit:;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

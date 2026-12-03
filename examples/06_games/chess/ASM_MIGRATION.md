@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**29 converted, 147 problematic, zero unvisited**. This completes the visitation
+**30 converted, 146 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 220 executable instructions and twenty-one labels, plus one zero-byte equate.
+remove 233 executable instructions and twenty-two labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -1033,3 +1033,109 @@ summary retains only the final 55-check phase. Evidence is retained in
 `copy-read-guard-142-iteration.{json,log}` and its `-times.tsv`.
 `git diff --check` passed. This is iteration validation, not fresh full/native
 certification.
+
+## Follow-up 143: rejected isolated copy-tail decisions
+
+Retried `renderer.c26:ir_copy_read:7` after accepting block 6. Both trials
+retained block 8's existing jump and zero-byte `@jump_end` label, and block
+9's assembler-only return-address reads. No new production assembly was
+introduced. The first spelling used nested positive guards for even/odd
+rank, `cell >= 2`, and `cell != 4`; the second used early returns for the
+even-rank and `cell < 2` exits, followed by the guarded PHA path. Both used
+the same unchanged compiler as the assembly baseline.
+
+**Both rejected:** the linker reported pinned bank-placement component 153
+cannot satisfy final page/alignment capacity in bank2. Neither trial linked;
+there is no candidate ROM or linked candidate routine size to compare. No
+assertions, bank constraints, peephole policy or compiler code were changed.
+The original block-7 assembly is restored, with only its rejection marker
+updated. Historical sweep-056 remains unchanged. The tally remains
+**29 converted / 147 problematic / zero unvisited**.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/`:
+`copy-tail-143-assembly/` and its build log; exact candidate diffs
+`copy-tail-143-nested.patch` and `copy-tail-143-returns.patch`; corresponding
+failed build logs and generated-fragment directories; and the restored
+`copy-tail-143-restored/` build and log. The restored playable
+`vcs_chess.3e.bin` compares byte-for-byte equal to the assembly baseline.
+The accepted production ROM and its timing/gameplay guarantees are unchanged.
+The fresh restored-source short gate passed **666 compile + 152 C26 e2e +
+55 component/chess = 873 checks**, exit 0, signal 0, in **195.79 seconds**.
+All three log summaries and final status JSON were inspected. Evidence:
+`copy-tail-143-iteration.{json,log}` and `copy-tail-143-iteration-times.tsv`;
+the JSON summary retains only the final 55-check phase. `git diff --check`
+passed. This validates the restored assembly checkpoint, not either rejected
+candidate or fresh full/native certification.
+
+## Follow-up 144: compact conditional gotos and copy-tail decisions
+
+Accepted follow-up to the rejected block-7 trials above. The isolated conversion
+of `renderer.c26:ir_copy_read:7` uses ordinary C26 `if`/`goto` guards and C26
+labels for the even/odd rank decision, the `cell < 2` exit and the `cell == 4`
+jump-patch path. Blocks 8 and 9 retain every original assembly instruction
+and label. The new C26 convergence labels share their existing addresses;
+no production assembly was added. **13 executable assembly instructions and
+one assembly-only label** are removed. Tally: **30 converted / 146 problematic /
+zero unvisited**. The original block remains in parent commit `d29bf778`.
+
+The compiler recognizes an if with no else whose sole arm is a goto, using
+the existing bounded direct-byte guard proof. It emits a conditional branch
+straight to the user label, not a branch-over-JMP around another JMP.
+Direct-byte equality/inequality against zero consumes Z from its load;
+runtime masks retain their existing compare path. The separate entry point
+leaves established structured-if and shared-return lowering unchanged.
+Assembler range expansion supplies long branches when needed. Inline label
+names use the existing context-local user-label namespace.
+
+Two adjacent compare/goto statements can additionally share A when both test
+the exact same ordinary unsigned byte against immediate constants with
+`==`, `!=`, `<` or `>=`. The proof excludes hardware/ref/swapram/bitfield or
+runtime-addressed sources, distinct storage, labels, intervening statements
+and RHS effects. CMP and both short/expanded branches preserve A on the
+fallthrough path. The second compare always refreshes its flags, including
+when comparing against zero. No facts are carried across an intervening statement,
+label or inline-assembly boundary. **`compiler/emit.c` and its mixed-assembly
+cycle-changing peephole restriction are unchanged.**
+
+The parent compiler's assembly for the goto candidate is captured in
+`copy-tail-144-parent-goto.s26`: it demonstrates the extra branch/JMP bridges
+and repeated cell load. The updated output `copy-tail-144-final-goto.s26`
+reproduces the original guard/compare instruction sequence. This is a
+producer-side conditional-goto optimization, not blanket shortening of older
+ordinary comparisons. Both old/new compiler assembly-baseline ROMs remain
+identical, so it does not silently change the existing application's timing.
+
+Five focused regressions cover: exact near-target codegen in a mixed-assembly
+procedure; retained hardware/distinct-storage/intervening-assembly loads;
+all **65,536 rank/value decision pairs**; all byte values for relational and
+zero comparisons, second-CMP flags, and 255 boundaries; forward/backward
+far targets, shared-load far targets and repeated inline expansion; all
+**65,536 value/mask pairs** with runtime masks; all signed-word bit patterns;
+ref fallback and valued index/call effects. The first focused run passed 3/4
+but its barrier codegen fixture used incorrect hardware-load whitespace and
+had an unobservable final branch to the next instruction. The corrected
+fixture checks an observable skipped store without disabling the valid
+branch-to-next optimization. Failed evidence is retained as
+`copy-tail-144-focused.{json,log}`; the corrected four-case run has its own
+`copy-tail-144-focused-corrected` prefix. After adding fallback coverage and
+restricting the zero shortcut to a direct-byte load, the final supervised
+run passed **5/5**, exit 0, signal 0, in **1.32 seconds**; its summary and
+status JSON were inspected (`copy-tail-144-focused-final.{json,log}`).
+
+Old-tool assembly, final updated-tool assembly and final updated-tool C26
+ROMs are byte-identical: **133 -> 133 bytes** for `ir_copy_read`, all **112
+routine layouts and nine stack metrics unchanged**. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Thus mapper/register/flag behavior, timing/video, graphics clearing, search
+budgets and the 30-frame post-human-move pause remain unchanged in production.
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes
+`copy-tail-144-parent-assembly/`, `copy-tail-144-final-assembly/`,
+`copy-tail-144-final-candidate/`, their build logs,
+`copy-tail-144-comparison.json`, the generated assembly files above, and
+candidate patch snapshots. The fresh supervised short gate passed **668 compile
++ 155 C26 e2e + 55 component/chess = 878 checks**, exit 0, signal 0, in
+**249.91 seconds**. All three log summaries and the final status JSON were
+inspected; the JSON summary retains only the final 55-check phase. Evidence:
+`copy-tail-144-iteration.{json,log}` and `copy-tail-144-iteration-times.tsv`.
+`git diff --check` passed. This is short-gate validation; no fresh full/native
+certification is claimed for this compiler change.

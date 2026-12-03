@@ -1,0 +1,67 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc hardware
+// expectasmordered: lda  $0400
+// expectasmordered: cmp #$02
+// expectasmordered: bcc @user_done
+// expectasmordered: lda  $0400
+// expectasmordered: cmp #$04
+// expectasmordered: beq @user_done
+// expectasmordered: .proc barrier
+// expectasmordered: lda value
+// expectasmordered: cmp #$02
+// expectasmordered: bcc @user_done
+// expectasmordered: nop
+// expectasmordered: lda value
+// expectasmordered: cmp #$04
+// expectasmordered: beq @user_done
+// expectasmordered: .proc distinct
+// expectasmordered: lda value
+// expectasmordered: cmp #$02
+// expectasmordered: bcc @user_done
+// expectasmordered: lda other
+// expectasmordered: cmp #$04
+// expectasmordered: beq @user_done
+include "machine_6502.c26"
+uint8_t port @[0x0400/none];
+uint8_t value;
+uint8_t other;
+uint8_t result;
+void hardware(void) {
+   if (port < 2) {
+      goto done;
+   }
+   if (port == 4) {
+      goto done;
+   }
+   result := 1;
+   done:;
+}
+void barrier(void) {
+   if (value < 2) {
+      goto done;
+   }
+   asm {
+      nop
+   }
+   if (value == 4) {
+      goto done;
+   }
+   result := 1;
+   done:;
+}
+void distinct(void) {
+   if (value < 2) {
+      goto done;
+   }
+   if (other == 4) {
+      goto done;
+   }
+   result := 1;
+   done:;
+}
+void main(void) {
+   hardware();
+   barrier();
+   distinct();
+}

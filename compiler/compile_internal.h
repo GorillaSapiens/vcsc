@@ -227,7 +227,10 @@ void emit_sub_scratch_from_scratch(const ASTNode *type, int dst_offset, int src_
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label);
 bool compile_void_tail_call(ASTNode *expr, Context *ctx);
 bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
-                                   const char *label, bool branch_true);
+                                    const char *label, bool branch_true);
+bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label);
+bool compile_direct_u8_goto_pair(Context *ctx, ASTNode *first, const char *first_label,
+                                  ASTNode *second, const char *second_label);
 bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
                                             ASTNode *copy, const char *false_label);
 void compile_expr(ASTNode *node, Context *ctx);

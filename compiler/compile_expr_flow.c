@@ -2777,6 +2777,60 @@ bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
    return true;
 }
 
+//! @brief Emit a conditional goto directly, including load-produced Z for ==/!=0.
+//! Separate entry point keeps existing structured-if and shared-return shapes.
+bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label) {
+   long long constant;
+   DirectByteOperand source;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!compile_direct_u8_guard_test(ctx, expr, NULL, true)) return false;
+   if (!label) return true;
+   if (expr->count == 2 && (!strcmp(expr->name, "==") || !strcmp(expr->name, "!=")) &&
+       expr_is_integer_constant_expr(expr->children[1], &constant) && constant == 0) {
+      source = classify_direct_byte_operand(ctx, expr->children[0], false);
+      if (direct_byte_operand_is_plain_uint8(&source))
+         return compile_direct_u8_test_branch_false(expr->children[0], ctx, label,
+                                                   !strcmp(expr->name, "!="));
+   }
+   return compile_direct_u8_guard_test(ctx, expr, label, true);
+}
+
+//! @brief Share A across two adjacent immediate compare/goto guards of ordinary RAM.
+//! CMP and either short or assembler-expanded branches preserve A on fallthrough.
+//! No label, statement, RHS effect or hardware/ref read can occur between guards.
+bool compile_direct_u8_goto_pair(Context *ctx, ASTNode *first, const char *first_label,
+                                  ASTNode *second, const char *second_label) {
+   DirectByteOperand lhs[2];
+   ASTNode *expr[2] = { (ASTNode *)unwrap_expr_node(first),
+                      (ASTNode *)unwrap_expr_node(second) };
+   long long constant[2];
+   const char *branch[2];
+   for (int i = 0; i < 2; ++i) {
+      if (!expr[i] || expr[i]->count != 2) return false;
+      const char *op = expr[i]->name;
+      branch[i] = !strcmp(op, "==") ? "beq" : !strcmp(op, "!=") ? "bne" :
+         !strcmp(op, "<") ? "bcc" : !strcmp(op, ">=") ? "bcs" : NULL;
+      if (!branch[i] ||
+          !expr_is_integer_constant_expr(expr[i]->children[1], &constant[i]) ||
+          constant[i] < 0 || constant[i] > 255 ||
+          type_is_bcd_integer(expr_value_type(expr[i]->children[1], ctx))) return false;
+      lhs[i] = classify_direct_byte_operand(ctx, expr[i]->children[0], false);
+      if (!direct_byte_operand_is_plain_uint8(&lhs[i]) ||
+          (!lhs[i].direct_memory && !lhs[i].local_scratch) ||
+          lhs[i].lv.is_absolute_ref || lhs[i].lv.is_ref || lhs[i].lv.is_swapram ||
+          lhs[i].lv.is_bitfield || lhs[i].lv.indirect || lhs[i].lv.needs_runtime_address)
+         return false;
+   }
+   if (!direct_byte_operand_same_storage(&lhs[0], &lhs[1])) return false;
+   if (!compile_direct_u8_goto_test(ctx, first, first_label))
+      error_unreachable("prevalidated first compare/goto changed shape");
+   emit_lvalue_semantic_use(ctx, &lhs[1].lv, "read");
+   /* Even ==0 must refresh Z here: the first CMP may have changed it. */
+   emit(&es_code, "    cmp #$%02x\n    %s %s\n", (unsigned)constant[1],
+        branch[1], second_label);
+   return true;
+}
+
 //! @brief Lower `value < low || value > high` as one unsigned range test.
 //!
 //! Subtracting the lower bound modulo 256 maps the inclusive legal interval
