@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: lda #<{art + 2}
+// expectasmordered: sta word
+// expectasmordered: lda #>{art + 2}
+// expectasmordered: sta word + 1
+// expectasmordered: lda #<{art + 3}
+// expectasmordered: sta box + 1
+// expectasmordered: lda #>{art + 3}
+// expectasmordered: sta box + 2
+// forbidasm: ptr0
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+const uint8_t art[4] := {1,2,3,4};
+uint16_t word;
+struct Box {
+   uint8_t prefix;
+   uint16_t address;
+};
+Box box;
+void main(void) {
+   word := (uint16_t)&art[2];
+   box.address := (uint16_t)&art[3];
+}

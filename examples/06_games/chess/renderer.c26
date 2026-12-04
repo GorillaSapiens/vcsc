@@ -312,63 +312,48 @@ bank4 void ui_build(void) {
    slot &= 7;
 }
 bank5 void ui_build_rows(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:21). Coupled sweep-066 with block 22 and king-status callers exceeds bank7 capacity.
-   asm {
-      @row:
-      lda #0
-      sta.z value
-      ldx.z cell
-      cpx #9
-      bcs @align
-      lda.z ui_piece
-      and #7
-      sta.z kind
-      lda.z ui_game
-      and #2
-      beq @live_art
-      ; Game over has no interactive cursor, but the final move still has a
-      ; steady origin marker, including after a complete viewpoint rebuild.
-      lda.z ui_square
-      eor.z ui_last
-      and #191
-      bne @art
-      lda #7
-      sta.z kind
-      jmp @art
-      @live_art:
-      lda.z refreshing
-      bne.same @art
-      @cursor:
-      lda.z ui_glyph
-      sta.z kind
-      ; Nine rows per piece: compute the offset instead of duplicating a table.
-      @art:
-      lda.z kind
-      asl a
-      asl a
-      asl a
-      clc
-      adc.z kind
-      tay
-      lda #<ui_art
-      sta.z operand
-      lda #>ui_art
-      sta.z operand + 1
-      lda.z kind
-      cmp #6
-      bne.same @glyph_ready
+   // C26-MIGRATION: renderer.c26:ui_build_rows:21; 125 -> 125 bytes, identical ROM (sweep-161).
+   build_row:;
+   value := 0;
+   $X := cell;
+   uint8_t physical_row;
+   physical_row := $X;
+   if (physical_row >= 9) {
+      goto align_row;
+   }
+   kind := ui_piece & 7;
+   if (!(ui_game & 2)) {
+      goto live_art;
+   }
+   // Terminal artwork retains a steady origin marker, not the live cursor.
+   if ((ui_square ^ ui_last) & 191) {
+      goto art_ready;
+   }
+   kind := 7;
+   goto art_ready;
+   live_art:;
+   if (refreshing) {
+      goto art_ready;
+   }
+   kind := ui_glyph;
+   art_ready:;
+   uint8_t art_offset := (uint8_t)((kind << 3) + kind);
+   $Y := art_offset;
+   operand := (uint16_t)&ui_art[0];
+   if (kind != 6) {
+      goto glyph_ready;
    }
    ui_king_art();
    // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:22). Coupled C26 artwork/status rewrite in sweep-066 exceeds bank7 capacity.
    asm {
-      @glyph_ready:
+      @user_glyph_ready:
       tya
       clc
       adc.z cell
       tay
       lda (operand),y
       sta.z value
-      @align:
+      @user_align_row:
       lda.z slot
       and #3
       cmp #1
@@ -386,7 +371,7 @@ bank5 void ui_build_rows(void) {
       inc.z cell
       lda.z cell
       and #1
-      bne @row
+      bne @user_build_row
    }
 }
 bank3 void ui_prepare_group(void) {

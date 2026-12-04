@@ -1,0 +1,47 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$offset
+// expectasmordered: ldy observed$offset
+// expectasmordered: .proc snapshot
+// expectasmordered: stx snapshot$physical
+// expectasmordered: .proc escape
+// expectasmordered: sta escape$offset
+// expectasmordered: .proc assembly_use
+// expectasmordered: sta assembly_use$offset
+include "machine_6502.c26"
+uint8_t input;
+uint8_t result;
+uint8_t *address;
+void observed(void) {
+   uint8_t offset := (uint8_t)((input << 3) + input);
+   $Y := offset;
+   result := offset;
+}
+void snapshot(void) {
+   uint8_t physical;
+   physical := $X;
+   if (physical >= 9) {
+      goto done;
+   }
+   result := physical;
+   done:;
+}
+void escape(void) {
+   uint8_t offset := (uint8_t)((input << 3) + input);
+   $Y := offset;
+   address := &offset;
+}
+void assembly_use(void) {
+   uint8_t offset := (uint8_t)((input << 3) + input);
+   $Y := offset;
+   asm {
+      lda assembly_use$offset
+   }
+}
+void main(void) {
+   observed();
+   snapshot();
+   escape();
+   assembly_use();
+}

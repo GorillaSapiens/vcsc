@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc hardware
+// expectasmordered: jsr _shl8
+// expectasmordered: sta  hardware$offset
+// expectasmordered: ldy hardware$offset
+// expectasmordered: .proc reference
+// expectasmordered: jsr _shl8
+// expectasmordered: sta  reference$offset
+// expectasmordered: ldy reference$offset
+include "machine_6502.c26"
+uint8_t port @[0x0400/none];
+uint8_t input;
+void hardware(void) {
+   uint8_t offset := (uint8_t)((port << 3) + port);
+   $Y := offset;
+}
+void reference(ref uint8_t value) {
+   uint8_t offset := (uint8_t)((value << 3) + value);
+   $Y := offset;
+}
+void main(void) {
+   hardware();
+   reference(input);
+}

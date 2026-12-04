@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**34 converted, 142 problematic, zero unvisited**. This completes the visitation
+**35 converted, 141 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
 remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
@@ -1278,6 +1278,274 @@ summary retains only the final 55-check phase. Evidence:
 `setup-word-155-iteration.{log,json}` and its `-times.tsv`.
 `git diff --check` passed. This is short-gate validation, not fresh full/native
 certification. Follow-up 155 remains uncommitted.
+
+## Follow-ups 156–158: isolated row-art preparation
+
+Validated follow-up 155 was committed as `6c68d7c8` and fast-forward merged
+into local `chess`; nothing was pushed. Blocks 13–20 are already converted,
+so the next remaining block is `renderer.c26:ui_build_rows:21`.
+
+Unlike the historical coupled sweep-066, these trials replace block 21 alone,
+retaining the `ui_king_art`/`ui_king_status` carry/Y ABI and all block-22
+instructions. Cross-block labels move to C labels: `build_row`, `glyph_ready`
+and `align_row`. Block 22's backedge changes only its label operand to
+`@user_build_row`; its assembly is split around the C alignment label. No
+new assembly instructions are introduced, and no status caller is rewritten.
+The readable candidate is:
+
+```c
+   build_row:;
+   value := 0;
+   if (cell >= 9) {
+      goto align_row;
+   }
+   kind := ui_piece & 7;
+   if (ui_game & 2) {
+      if (!((ui_square ^ ui_last) & 191)) {
+         kind := 7;
+      }
+   }
+   else {
+      if (!refreshing) {
+         kind := ui_glyph;
+      }
+   }
+   uint8_t art_offset := (uint8_t)((kind << 3) + kind);
+   $Y := art_offset;
+   operand := (uint16_t)&ui_art[0];
+   if (kind != 6) {
+      goto glyph_ready;
+   }
+   ui_king_art();
+```
+
+Terminal artwork still tests the masked last-move square, never the interactive
+cursor glyph. Refreshing live rows retain ordinary piece artwork. Y is set
+before the existing status probe; that probe can override Y and `operand` for
+status kings exactly as before. Out-of-range physical rows skip artwork and
+enter the retained alignment path with a zero value.
+
+Sweep 156 originally tried `$Y := (uint8_t)((kind << 3) + kind);` directly.
+The compiler rejects that form: Direct Register Access loads currently require
+an immediate byte or directly addressable object. Its failed source/build log
+is preserved separately. Sweep 157 uses the supported automatic-byte handoff
+shown above; it compiles but fails bank5 final page/alignment capacity.
+
+Actual `build-rows-157.s26` output at lines 7103–7129 shows compact direct
+guards, masks and XOR. Lines 7130–7163 expand the shift through `_shl8`, pointer
+arguments and scratch copies, then spill/reload `art_offset` for Y. Lines
+7164–7179 materialize the relocatable constant `&ui_art[0]` through ptr0 and
+two scratch copies before storing `operand`. The kind comparison and preserved
+inline status probe follow at lines 7180–7193. This is not a king-status ABI
+or bank7 failure: the isolated block now fails **bank5** capacity.
+
+Sweep 158 separates the byte arithmetic:
+
+```c
+   uint8_t art_offset := kind;
+   art_offset <<= 3;
+   art_offset += kind;
+   $Y := art_offset;
+```
+
+That legal trial also fails bank5 capacity. Its actual lines 7122–7131 now use
+three direct ASLs and ADC-kind with **no shift helper**, but still retain
+STA-art_offset / LDA-art_offset before the shift and STA-art_offset /
+LDY-art_offset afterward. The constant artwork-address expansion remains at
+lines 7132–7147. Thus splitting the arithmetic removes one concrete source of
+overhead but is insufficient for acceptance. Neither legal trial links, so
+no candidate routine size or ROM-equivalence claim is made.
+
+General compiler fixes suggested by this output:
+
+1. Lower side-effect-free unsigned byte shift/add trees directly in A,
+   recognizing `(byte << 3) + byte` as LDA / ASL / ASL / ASL / CLC / ADC.
+   Respect modulo-256 semantics, volatile/hardware/ref reads, aliases and
+   evaluation counts; do not silently generalize to signed or BCD arithmetic.
+2. Generalize dead automatic-byte forwarding beyond a complete-function tail:
+   a proven unescaped arithmetic temporary consumed only by the adjacent Y
+   load can end in TAY instead of memory spill/reload. Likewise, the split
+   spelling's initial store/reload can be elided when unobservable. Prove
+   liveness across this row backedge and reject assembly mentions, address
+   escapes and intervening clobbers; retain required register-access metadata.
+3. Treat an explicitly cast relocatable address of a fixed array element as
+   an unsigned two-byte constant assignment: LDA-#low / STA-low /
+   LDA-#high / STA-high. Preserve relocation, bank visibility, destination
+   write permissions, symbol reachability and alias metadata. Hardware/ref/
+   split destinations must keep their correct access lowering.
+4. Exact-ROM acceptance additionally needs guard register selection and branch
+   layout to match: the current cell guard uses LDA/CMP rather than the
+   original LDX/CPX, and the nested terminal-art branch reaches an extra JMP
+   on one path. Proven X-bound byte guards (including explicit-register forms)
+   and shared-join branch threading should reproduce the original targets
+   without relaxing mixed-assembly cycle-changing peephole restrictions.
+
+Regression targets include all 256 unsigned shift/add inputs, discarded and
+observable temporaries, row-backedge liveness, DRA clobbers, relocatable arrays
+and nonzero elements, const/hardware/ref exclusions, all live/terminal/
+refresh/last-move combinations, and status king pointer/Y preservation.
+Acceptance remains the original **125-byte `ui_build_rows`**, identical ROM,
+112 layouts and nine stack metrics; compiler edits also need an old/new
+compiler assembly-baseline comparison.
+
+Original assembly is retained, with no production/compiler conversion accepted.
+Tally stays **34 converted / 142 problematic / zero unvisited**. Evidence under
+`/home/opencode/chess-c26-conversion/` includes the three
+`build-rows-{156,157,158}-{renderer,source}.c26` snapshots and build logs,
+legal `build-rows-{157,158}-{compile.c26,s26}` and compile logs, and their
+candidate directories. `build-rows-158-retained/` rebuilds the playable ROM
+identically; `build-rows-158-retained-comparison.json` confirms unchanged
+112 layouts and nine stack metrics against follow-up 155. The fresh
+retained-source short gate passed **679 compile + 158 C26 e2e +
+55 component/chess = 892 checks**, exit 0, signal 0, in **201.98 seconds**.
+All three log summaries and the final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`build-rows-158-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not fresh full/native certification.
+Trial notes remain uncommitted; nothing was pushed.
+
+## Follow-ups 159–162: compiler-enabled row-art preparation
+
+Implemented the general tool fixes suggested above and converted
+`renderer.c26:ui_build_rows:21`. The proposed shift/add expression is retained:
+
+```c
+   uint8_t art_offset := (uint8_t)((kind << 3) + kind);
+   $Y := art_offset;
+   operand := (uint16_t)&ui_art[0];
+```
+
+It now emits exactly LDA-kind / ASL / ASL / ASL / CLC / ADC-kind / TAY /
+LDA-#low(ui_art) / STA-operand / LDA-#high(ui_art) / STA-operand+1.
+There is no `_shl8` call, temporary spill, runtime pointer setup or scratch copy.
+
+The guard explicitly preserves the original register interface without adding
+a new DRA condition language feature:
+
+```c
+   value := 0;
+   $X := cell;
+   uint8_t physical_row;
+   physical_row := $X;
+   if (physical_row >= 9) {
+      goto align_row;
+   }
+```
+
+The proven-dead snapshot is forwarded into CPX-9, giving the original LDX-cell /
+CPX-9 / BCS-align. C labels/gotos express the original live/terminal-art joins;
+the masked XOR truth guard now emits LDA-square / EOR-last / AND-191 / BNE-art
+directly, not an inverted branch over JMP. The game-over origin marker, live
+refresh behavior, king-only status probe and ordinary/status pointer/Y ABI are
+unchanged. Block 22's existing instructions remain assembly; its entry/alignment
+labels use the corresponding `@user_` names so C gotos can reach them, and its
+row backedge refers to `@user_build_row`. It remains one braced assembly block
+with its original independent inventory ID. The unused original cursor label
+is removed. No assembly instructions are added.
+
+General compiler changes:
+
+* `compile_expr_flow.c` now allows explicit unsigned binary byte casts around
+  recursively supported ordinary byte expressions, retaining modulo-256
+  shift/add lowering in A. New algebraic cast and complex masked-truth paths
+  exclude hardware/ref/swapram/bitfield, indirect/runtime-addressed reads and
+  valued increment/decrement effects. Signed/BCD and unsupported forms keep
+  their existing lowering/diagnostics.
+* `compile_stmt.c` forwards adjacent automatic-byte initializer / X-or-Y load
+  pairs anywhere at function scope, not only a complete two-statement body.
+  It rejects any other lexical or assembly mention, address escape, shadow or
+  observable later use. No label can enter between the adjacent operations;
+  a backedge simply repeats initialization and consumption. Source/DRA markers
+  remain emitted. No intervening effects are skipped.
+* The existing relocatable-address-to-word assignment lowering now also
+  supports ordinary fixed scalar, automatic and field word destinations,
+  using the resolved byte offset and existing relocation representation.
+  Const/access checks and destination semantic-use metadata are retained;
+  hardware/ref/swapram/runtime-addressed, pointer, signed and BCD destinations
+  stay out of the new path.
+* The captured-X consumer proof now accepts a bounded conditional-goto guard
+  as well as a split-table assignment. An unmasked immediate comparison of
+  an X-bound byte emits CPX, not TXA/CMP. The binding is restored on success
+  or fallback. Ordinary direct-register conditions remain rejected.
+* A complex ordinary expression with a final constant byte mask can branch
+  directly on its A result, including negation. This is deliberately not
+  applied to an unmasked promoted sum: 255+1 is nonzero, even though its low
+  byte is zero. No mixed-assembly peephole restriction was relaxed.
+
+Trial history is preserved. Sweep 159 tried an explicit `$X >= 9` condition;
+the unchanged DRA validator correctly rejected it. That compiler experiment's
+direct-DRA comparator was removed rather than weakening the language validator.
+Sweep 160 uses the supported snapshot form and links, but grows the routine
+**125 -> 128 bytes** and changes ROM bytes because the complex masked goto
+still expands to an inverted branch over JMP. Its source, build and generated
+assembly are retained as rejected evidence. Sweep 161's direct masked-truth
+lowering removes that final three-byte bridge and reproduces the original ROM.
+
+Accepted result: **125 -> 125 bytes**, identical full ROM, **112 unchanged
+routine layouts and nine unchanged stack metrics**. A three-way comparison
+includes the old compiler assembly baseline, updated compiler assembly baseline
+and updated compiler final C26 source. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+**36 assembly instructions and four assembly-only labels** are removed or
+replaced by C labels: **40 scanned assembly statements** in total. Block 22's
+two entry/alignment labels are retained with the C-goto namespace spelling.
+Tally: **35 converted / 141 problematic / zero unvisited**. Historical trial
+ledgers remain intact; this is their accepted compiler-enabled follow-up.
+
+Eight new fixtures pin the exact register/arithmetic/address/branch output,
+observable-temp and captured-index fallbacks, assembly-name/address escapes,
+hardware/ref expression fallbacks, nonzero relocatable array elements and field
+offsets, const-object and readonly-hardware diagnostics. Executable checks cover
+all 256 byte inputs for the arithmetic and captured-X guard, 65,536 XOR/mask
+input pairs for both truth polarities, an independent 255+1 nonzero check,
+backedge initialization, canaries, ordinary/local/static/ref address destinations
+and actual dereferences of the relocated words. A separate row-preparation
+fixture checks **262,144 square/last/mode combinations**, including live,
+terminal, refreshing, masked origin markers, out-of-range rows, all byte glyph
+values and normal/status king pointer/Y behavior. Its expected offsets are
+built independently by repeated +9; the test double captures the incoming
+pointer/Y before optionally overriding them. Production status assembly remains
+untouched.
+
+The final focused run passes **11/11**, including three existing DRA rejection/
+lifetime regressions, exit 0, signal 0, in **3.43 seconds**; summary/status were
+inspected. The prior expanded run passed 10/11 solely because the fallback
+assembly oracle expected one space after STA while generic output has two;
+the corrected oracle still requires both stores/reloads and `_shl8` fallbacks.
+Its failed log remains separate. Earlier passing 5/5 and 9/9 runs also remain.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes
+`row-art-159-parent-assembly/`, `row-art-161-final-{assembly,candidate}/`, build
+logs, `row-art-161-comparison.json`, final renderer/compile snapshots and
+`row-art-161-final.s26`, plus rejected 159/160 sources/logs/output and all
+`row-art-161-focused*` log/status families. The reviewed renderer assembly
+allowlist is now **545 scanned assembly statements**, hash
+`7182bb37029334781821f4664bdf1cf4fb195368fe29ac930b220b60a29d74e0`.
+
+The first short gate (`row-art-161-iteration.{log,json}`) completed **685 compile
++ 160 C26 e2e + 54/55 component/chess** checks: **899 passed, one failed**,
+exit 2, signal 0, in **257.58 seconds** (supervisor state `incomplete`). The
+failure was the unchanged migration-inventory assertion: moving block 22's
+entry/alignment labels into C had split that original block and detached its
+marker. Sweep 162 corrects the boundary by keeping both labels in the original
+single braced assembly block, renamed into the existing C-goto namespace.
+No scanner rule, assertion, inventory ID, timeout or coverage requirement was
+changed. The independent migration check passes with all 176 original IDs.
+The old failed source snapshots and gate evidence remain intact.
+
+The corrected production build is still byte-identical, with unchanged 112
+layouts and nine stack metrics; `row-art-162-comparison.json` records the
+three-way comparison against the same old/new compiler assembly baselines.
+Corrected source/output and build evidence are retained as
+`row-art-162-final-{renderer,compile}.c26`, `row-art-162-final.s26`,
+`row-art-162-final-candidate/` and their logs. The corrected fresh short gate
+passed **685 compile + 160 C26 e2e + 55 component/chess = 900 checks**,
+exit 0, signal 0, in **260.71 seconds**. All three log summaries and final
+status JSON were inspected; the JSON summary retains only the final 55-check
+phase. Evidence is `row-art-162-iteration.{log,json}` and its `-times.tsv`,
+separate from the preserved failed gate. This is short-gate validation, not
+new full/native certification. Nothing has been pushed, and these changes
+remain uncommitted.
 
 ## Follow-up 147: rejected isolated copy-address construction
 

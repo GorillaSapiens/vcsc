@@ -914,6 +914,39 @@ static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
    return true;
 }
 
+//! @brief Recognize an explicit binary unsigned-byte cast, not a pointer cast.
+static ASTNode *direct_u8_cast_value(ASTNode *expr) {
+   const ASTNode *type, *decl;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "cast") || expr->count != 2) return NULL;
+   type = cast_expr_target_type(expr);
+   decl = cast_expr_target_declarator(expr);
+   if (!type || type_size_from_node(type) != 1 || !type_is_unsigned_integer(type) ||
+       type_is_bcd_integer(type) || declarator_pointer_depth(decl) ||
+       declarator_array_count(decl)) return NULL;
+   return expr->children[1];
+}
+
+//! @brief Exclude observable/ref/runtime-address reads from new algebraic cast paths.
+static bool direct_u8_expr_is_ordinary(Context *ctx, ASTNode *expr) {
+   LValueRef lv;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr) return false;
+   if (expr_is_integer_constant_expr(expr, NULL)) return true;
+   if (expr->kind == AST_IDENTIFIER || !strcmp(expr->name, "lvalue")) {
+      return !classify_incdec_lvalue_expr(expr, NULL, NULL) &&
+         resolve_ref_argument_lvalue(ctx, expr, &lv) && !lv.is_absolute_ref &&
+         !lv.is_ref && !lv.is_swapram && !lv.is_bitfield && !lv.indirect &&
+         !lv.needs_runtime_address;
+   }
+   if (!strcmp(expr->name, "cast") && expr->count == 2)
+      return direct_u8_expr_is_ordinary(ctx, expr->children[1]);
+   if (expr->count < 1 || expr->count > 2) return false;
+   for (int i = 0; i < expr->count; ++i)
+      if (!direct_u8_expr_is_ordinary(ctx, expr->children[i])) return false;
+   return true;
+}
+
 //! @brief Return whether an expression can be evaluated directly into A as uint8_t.
 static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
    DirectByteOperand op;
@@ -936,6 +969,10 @@ static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
 
    if (classify_direct_u8_cast_operand(ctx, expr, &op)) {
       return true;
+   }
+   if (direct_u8_cast_value(expr)) {
+      return direct_u8_expr_is_ordinary(ctx, direct_u8_cast_value(expr)) &&
+             direct_u8_expr_supported(ctx, direct_u8_cast_value(expr));
    }
 
    /* Integer promotions may widen an expression whose low-byte result can still
@@ -1306,6 +1343,9 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    if (classify_direct_u8_cast_operand(ctx, expr, &op)) {
       return emit_load_direct_byte_operand(ctx, &op);
    }
+   if (direct_u8_cast_value(expr)) {
+      return compile_direct_u8_expr_to_a(ctx, direct_u8_cast_value(expr));
+   }
 
    op = classify_direct_byte_operand(ctx, expr, false);
    if (direct_byte_operand_is_plain_uint8(&op)) {
@@ -1506,16 +1546,14 @@ static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta) {
    return false;
 }
 
-//! @brief Lower a constant-index uint16_t array store from one relocatable address.
-static bool compile_direct_u16_array_address_assignment(Context *ctx, ASTNode *target,
-                                                        ASTNode *rhs) {
+//! @brief Store one relocatable address directly into an ordinary unsigned word.
+static bool compile_direct_u16_address_assignment(Context *ctx, ASTNode *target,
+                                                   ASTNode *rhs) {
    LValueRef dst;
-   ASTNode *index;
    ASTNode *value_expr;
    const ASTNode *cast_type;
    const ASTNode *cast_decl;
    InitConstValue value = {0};
-   long long index_value;
    char symbol[256];
    char expr_buf[256];
    char address_buf[512];
@@ -1523,17 +1561,19 @@ static bool compile_direct_u16_array_address_assignment(Context *ctx, ASTNode *t
    const char *address_expr;
    int byte_offset;
 
-   index = direct_single_subscript_expr(target);
    rhs = (ASTNode *)unwrap_expr_node(rhs);
-   if (!index || !rhs || strcmp(rhs->name, "cast") || rhs->count < 2 ||
-       !expr_is_integer_constant_expr(index, &index_value) || index_value < 0 ||
+   if (!rhs || strcmp(rhs->name, "cast") || rhs->count != 2 ||
        !resolve_ref_argument_lvalue(ctx, target, &dst) || dst.size != 2 ||
-       dst.is_bitfield || dst.is_absolute_ref || dst.is_ref || dst.object_is_const ||
-       declarator_array_count(dst.base_declarator) <= 0 ||
-       declarator_first_element_size(dst.base_type, dst.base_declarator) != 2 ||
-       !direct_lvalue_base_symbol(ctx, &dst, symbol, sizeof(symbol))) {
+       dst.is_bitfield || dst.is_absolute_ref || dst.is_ref || dst.is_swapram ||
+       dst.indirect || dst.needs_runtime_address || dst.offset < 0 || dst.offset == INT_MAX ||
+       !type_is_unsigned_integer(dst.type) || type_is_bcd_integer(dst.type) ||
+       declarator_pointer_depth(dst.declarator) || declarator_array_count(dst.declarator)) {
       return false;
    }
+   if (dst.is_global || dst.is_static || dst.is_zeropage) {
+      if (!direct_lvalue_base_symbol(ctx, &dst, symbol, sizeof(symbol))) return false;
+   }
+   else snprintf(symbol, sizeof(symbol), "%s", compiler_scratch_active_symbol());
    cast_type = cast_expr_target_type(rhs);
    cast_decl = cast_expr_target_declarator(rhs);
    if (!cast_type || type_size_from_node(cast_type) != 2 ||
@@ -1549,7 +1589,8 @@ static bool compile_direct_u16_array_address_assignment(Context *ctx, ASTNode *t
 
    formatted = assembler_address_expr(symbol, expr_buf, sizeof(expr_buf));
    address_expr = assembler_address_expr(value.symbol, address_buf, sizeof(address_buf));
-   byte_offset = dst.base_offset + (int)index_value * 2;
+   byte_offset = dst.offset;
+   require_lvalue_writable(&dst);
    emit_lvalue_semantic_use(ctx, &dst, "write");
    emit(&es_code, "    lda #<{%s + %lld}\n", address_expr, value.addend);
    if (byte_offset == 0) emit(&es_code, "    sta %s\n", formatted);
@@ -2751,16 +2792,22 @@ bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
    if (!immediate && (!direct_byte_operand_is_plain_uint8(&rhs) ||
        (!rhs.immediate && !rhs.direct_memory && !rhs.local_scratch))) return false;
    if (!label) return true;
-   emit_load_direct_byte_operand(ctx, &lhs);
-   if (masked) {
-      if (mask_operand.valid) {
-         emit_lvalue_semantic_use(ctx, &mask_operand.lv, "read");
-         emit_fixed_address_op("and", mask_operand.expr, mask_operand.offset);
-      }
-      else emit(&es_code, "    and #$%02x\n", (unsigned)mask);
+   if (lhs.register_x && !masked && immediate) {
+      emit_lvalue_semantic_use(ctx, &lhs.lv, "read");
+      emit(&es_code, "    cpx #$%02x\n", (unsigned)constant);
    }
-   if (immediate) emit(&es_code, "    cmp #$%02x\n", (unsigned)constant);
-   else emit_cmp_direct_byte_operand(ctx, &rhs);
+   else {
+      emit_load_direct_byte_operand(ctx, &lhs);
+      if (masked) {
+         if (mask_operand.valid) {
+            emit_lvalue_semantic_use(ctx, &mask_operand.lv, "read");
+            emit_fixed_address_op("and", mask_operand.expr, mask_operand.offset);
+         }
+         else emit(&es_code, "    and #$%02x\n", (unsigned)mask);
+      }
+      if (immediate) emit(&es_code, "    cmp #$%02x\n", (unsigned)constant);
+      else emit_cmp_direct_byte_operand(ctx, &rhs);
+   }
    const char *branch = !strcmp(op, "==") ? (branch_true ? "beq" : "bne") :
       !strcmp(op, "!=") ? (branch_true ? "bne" : "beq") :
       !strcmp(op, "<") ? (branch_true ? "bcc" : "bcs") :
@@ -2783,7 +2830,27 @@ bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label)
    long long constant;
    DirectByteOperand source;
    expr = (ASTNode *)unwrap_expr_node(expr);
-   if (!compile_direct_u8_guard_test(ctx, expr, NULL, true)) return false;
+   if (!compile_direct_u8_guard_test(ctx, expr, NULL, true)) {
+      ASTNode *value_expr = expr;
+      bool negated = false;
+      while (value_expr && value_expr->count == 1 && !strcmp(value_expr->name, "!")) {
+         negated = !negated;
+         value_expr = (ASTNode *)unwrap_expr_node(value_expr->children[0]);
+      }
+      /* A final byte mask makes truth depend on the low byte even when
+         promotions widen an inner expression. Never apply this to an
+         unmasked sum: 255+1 is nonzero despite its zero low byte. */
+      if (!value_expr || value_expr->count != 2 || strcmp(value_expr->name, "&") ||
+          !expr_is_integer_constant_expr(value_expr->children[1], &constant) ||
+          constant < 0 || constant > 255 ||
+          !direct_u8_expr_is_ordinary(ctx, value_expr) ||
+          !direct_u8_expr_supported(ctx, value_expr)) return false;
+      if (!label) return true;
+      if (!compile_direct_u8_expr_to_a(ctx, value_expr))
+         error_unreachable("prevalidated masked byte guard changed shape");
+      emit(&es_code, "    %s %s\n", negated ? "beq" : "bne", label);
+      return true;
+   }
    if (!label) return true;
    if (expr->count == 2 && (!strcmp(expr->name, "==") || !strcmp(expr->name, "!=")) &&
        expr_is_integer_constant_expr(expr->children[1], &constant) && constant == 0) {
@@ -4853,7 +4920,7 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
       if (compile_direct_pointer_array_assignment(ctx, node->children[1], rhs)) {
          return;
       }
-      if (compile_direct_u16_array_address_assignment(ctx, node->children[1], rhs)) {
+      if (compile_direct_u16_address_assignment(ctx, node->children[1], rhs)) {
          return;
       }
       /* A runtime-indexed direct byte array must reach the compact indexed

@@ -1,0 +1,53 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc prepare
+// expectasmordered: ldx row
+// expectasmordered: cpx #$09
+// expectasmordered: bcs @user_done
+// expectasmordered: lda input
+// expectasmordered: asl
+// expectasmordered: asl
+// expectasmordered: asl
+// expectasmordered: clc
+// expectasmordered: adc input
+// expectasmordered: tay
+// expectasmordered: lda #<{art + 0}
+// expectasmordered: sta word
+// expectasmordered: lda #>{art + 0}
+// expectasmordered: sta word + 1
+// expectasmordered: lda input
+// expectasmordered: eor other
+// expectasmordered: and #$bf
+// expectasmordered: bne @user_done
+// forbidasm: prepare$physical
+// forbidasm: prepare$offset
+// forbidasm: __vcsc_scratch_
+// forbidasm: ptr0
+// forbidasm: _shl8
+include "machine_6502.c26"
+uint8_t input;
+uint8_t other;
+uint8_t row;
+uint16_t word;
+const uint8_t art[4] := {1,2,3,4};
+void prepare(void) {
+   again:;
+   $X := row;
+   uint8_t physical;
+   physical := $X;
+   if (physical >= 9) {
+      goto done;
+   }
+   uint8_t offset := (uint8_t)((input << 3) + input);
+   $Y := offset;
+   word := (uint16_t)&art[0];
+   if ((input ^ other) & 191) {
+      goto done;
+   }
+   row++;
+   goto again;
+   done:;
+}
+void main(void) {
+   prepare();
+}

@@ -5070,19 +5070,18 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    return node->count - start;
 }
 
-//! @brief Forward a dead automatic byte into a final explicit X/Y load.
-//! The complete function/inline body must be exactly the initialized declaration
-//! and register load. No address escape, later use, shadowing declaration, label,
-//! inline assembly, or intervening effect can observe the eliminated spill.
+//! @brief Forward a dead automatic byte into an adjacent explicit X/Y load.
+//! At function scope no other lexical/assembly use or shadow can observe the
+//! slot. Even a backedge repeats the initializer and consumer atomically.
 static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ctx) {
    ASTNode *decl, *items, *item, *initializer, *load;
    const ASTNode *declarator;
    const char *name, *source, *reg;
    ContextEntry *entry;
-   if (!node || !ctx || start != 0 || ctx->statement_root != node ||
-       node->count != 2 || ctx->register_x_active) return 0;
-   decl = node->children[0];
-   load = node->children[1];
+   if (!node || !ctx || ctx->statement_root != node ||
+       start + 1 >= node->count || ctx->register_x_active) return 0;
+   decl = node->children[start];
+   load = node->children[start + 1];
    if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
        !(items = decl->children[0]) || items->count != 1 ||
        !(item = items->children[0]) || item->count < 4 ||
@@ -5100,6 +5099,10 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
        declarator_pointer_depth(declarator) || declarator_array_count(declarator) ||
        is_empty(initializer) || dual_index_mentions(initializer, name) ||
        !direct_u8_expr_range(ctx, initializer, NULL, NULL)) return 0;
+   for (int i = 0; i < node->count; ++i) {
+      if (i == start || i == start + 1) continue;
+      if (dual_index_mentions(node->children[i], name)) return 0;
+   }
    entry = ctx_lookup(ctx, name);
    if (!entry || entry->size != 1 || entry->is_global ||
        entry->is_absolute_ref || entry->is_ref ||
@@ -5111,10 +5114,10 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
    return 2;
 }
 
-//! @brief Forward an otherwise unobservable automatic X snapshot into a split address.
-//! The declaration, capture and assignment are adjacent at function scope. No
+//! @brief Forward an unobservable automatic X snapshot into a split address or goto guard.
+//! The declaration, capture and consumer are adjacent at function scope. No
 //! earlier/later C use, address escape or assembler spelling may observe the slot.
-static int compile_captured_x_split_address(ASTNode *list, int start, Context *ctx) {
+static int compile_captured_x_consumer(ASTNode *list, int start, Context *ctx) {
    ASTNode *decl, *items, *item, *capture, *source;
    const ASTNode *declarator;
    const char *name, *target;
@@ -5149,6 +5152,15 @@ static int compile_captured_x_split_address(ASTNode *list, int start, Context *c
    entry->is_register_x = true;
    ctx->register_x_active = true;
    lowered = compile_direct_indexed_split_address(ctx, list->children[start + 2]);
+   if (!lowered) {
+      ASTNode *guard = list->children[start + 2];
+      ASTNode *jump = direct_byte_guard_goto(guard, ctx);
+      if (jump) {
+         char target[512];
+         guard_goto_target(jump, ctx, target, sizeof(target));
+         lowered = compile_direct_u8_goto_test(ctx, guard->children[0], target);
+      }
+   }
    entry->is_register_x = false;
    ctx->register_x_active = false;
    return lowered ? 3 : 0;
@@ -5493,7 +5505,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
       emit_statement_source_marker(stmt);
 
-      direct_u8_chain_count = compile_captured_x_split_address(node, i, ctx);
+      direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
       if (direct_u8_chain_count > 0) {
          i += direct_u8_chain_count - 1;
          continue;

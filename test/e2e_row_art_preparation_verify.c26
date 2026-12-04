@@ -1,0 +1,167 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t cell;
+uint8_t value;
+uint8_t kind;
+uint8_t piece;
+uint8_t game;
+uint8_t square;
+uint8_t last;
+uint8_t glyph;
+uint8_t refreshing;
+uint16_t operand;
+const uint8_t art[72] := {0};
+const uint8_t status_art[27] := {0};
+uint8_t status;
+uint8_t status_row;
+uint8_t called;
+uint8_t seen_y;
+uint16_t seen_operand;
+uint8_t saved_y;
+uint8_t saved_x;
+uint8_t mode;
+uint8_t expected_kind;
+uint8_t expected_y;
+uint16_t expected_operand;
+uint8_t offsets[256];
+uint8_t index;
+uint8_t next_offset;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+// Test double for the retained pointer/Y status interface. Capture what the
+// caller supplied before conditionally overriding it, without changing X.
+void king_art(void) {
+   seen_y := $Y;
+   seen_operand := operand;
+   called++;
+   if (status) {
+      $Y := status_row;
+      operand := (uint16_t)&status_art[0];
+   }
+}
+void prepare(void) {
+   value := 0;
+   $X := cell;
+   uint8_t physical_row;
+   physical_row := $X;
+   if (physical_row >= 9) {
+      goto align_row;
+   }
+   kind := piece & 7;
+   if (!(game & 2)) {
+      goto live_art;
+   }
+   if ((square ^ last) & 191) {
+      goto art_ready;
+   }
+   kind := 7;
+   goto art_ready;
+   live_art:;
+   if (refreshing) {
+      goto art_ready;
+   }
+   kind := glyph;
+   art_ready:;
+   uint8_t art_offset := (uint8_t)((kind << 3) + kind);
+   $Y := art_offset;
+   operand := (uint16_t)&art[0];
+   if (kind != 6) {
+      goto glyph_ready;
+   }
+   king_art();
+   glyph_ready:;
+   align_row:;
+}
+void main(void) {
+   index := 0;
+   next_offset := 0;
+   do {
+      offsets[index] := next_offset;
+      next_offset += 9;
+      index++;
+   }
+   while (index);
+   mode := 0;
+   do {
+      game := 0x80;
+      if (mode & 1) {
+         game := 0x82;
+      }
+      refreshing := mode & 2;
+      square := 0;
+      do {
+         piece := square;
+         cell := square & 15;
+         status := square & 1;
+         status_row := 18;
+         last := 0;
+         do {
+            glyph := last;
+            kind := 0x55;
+            operand := 0x1234;
+            value := 0xff;
+            called := 0;
+            $Y := 0xa7;
+            prepare();
+            saved_y := $Y;
+            saved_x := $X;
+            if (saved_x != cell || value != 0) {
+               fail(1);
+            }
+            if (cell >= 9) {
+               if (kind != 0x55 || operand != 0x1234 || saved_y != 0xa7 || called != 0) {
+                  fail(2);
+               }
+            }
+            else {
+               expected_kind := piece & 7;
+               if (game & 2) {
+                  if ((square & 191) == (last & 191)) {
+                     expected_kind := 7;
+                  }
+               }
+               else {
+                  if (!refreshing) {
+                     expected_kind := glyph;
+                  }
+               }
+               expected_y := offsets[expected_kind];
+               expected_operand := (uint16_t)&art[0];
+               if (expected_kind == 6) {
+                  if (called != 1 || seen_y != expected_y || seen_operand != expected_operand) {
+                     fail(3);
+                  }
+                  if (status) {
+                     expected_y := 18;
+                     expected_operand := (uint16_t)&status_art[0];
+                  }
+               }
+               else {
+                  if (called != 0) {
+                     fail(4);
+                  }
+               }
+               if (kind != expected_kind || saved_y != expected_y || operand != expected_operand) {
+                  fail(5);
+               }
+            }
+            last++;
+         }
+         while (last);
+         square++;
+      }
+      while (square);
+      mode++;
+   }
+   while (mode != 4);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

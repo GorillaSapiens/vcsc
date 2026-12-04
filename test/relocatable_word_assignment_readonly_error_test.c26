@@ -1,0 +1,10 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: absolute external binding 'word' is read-only
+// CC0-1.0.
+include "machine_6502.c26"
+const uint8_t art[4] := {1,2,3,4};
+uint16_t word @[0x0400/none];
+void main(void) {
+   word := (uint16_t)&art[0];
+}

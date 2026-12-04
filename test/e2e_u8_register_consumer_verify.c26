@@ -1,0 +1,160 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t input;
+uint8_t other;
+uint8_t row;
+uint8_t saved_x;
+uint8_t saved_y;
+uint8_t saved_a;
+uint8_t expected;
+uint8_t result;
+uint8_t calls;
+uint16_t word;
+const uint8_t art[4] := {1,2,3,4};
+struct Box {
+   uint8_t before;
+   uint16_t address;
+   uint8_t after;
+};
+Box box;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void arithmetic(void) {
+   uint8_t offset := (uint8_t)((input << 3) + input);
+   $Y := offset;
+}
+void snapshot(void) {
+   uint8_t physical;
+   physical := $X;
+   if (physical >= 9) {
+      goto large;
+   }
+   result := 1;
+   goto done;
+   large:;
+   result := 2;
+   done:;
+}
+void masked(void) {
+   if ((input ^ other) & 191) {
+      goto different;
+   }
+   result := 1;
+   goto done;
+   different:;
+   result := 2;
+   done:;
+}
+void negated(void) {
+   if (!((input ^ other) & 191)) {
+      goto same;
+   }
+   result := 2;
+   goto done;
+   same:;
+   result := 1;
+   done:;
+}
+void unmasked(void) {
+   if ((uint16_t)input + (uint16_t)other) {
+      result := 1;
+   }
+   else {
+      result := 0;
+   }
+}
+void local_address(void) {
+   uint16_t local;
+   static uint16_t persistent;
+   local := (uint16_t)&art[2];
+   persistent := (uint16_t)&art[3];
+   if (*(uint8_t *)local != 3 || *(uint8_t *)persistent != 4) {
+      fail(7);
+   }
+}
+void word_ref(ref uint16_t target) {
+   target := (uint16_t)&art[1];
+}
+void loop(void) {
+   again:;
+   uint8_t offset := (uint8_t)((row << 3) + row);
+   $Y := offset;
+   saved_y := $Y;
+   if (saved_y != expected) {
+      fail(8);
+   }
+   expected += 9;
+   row++;
+   if (row) {
+      goto again;
+   }
+}
+void main(void) {
+   expected := 0;
+   input := 0;
+   do {
+      $X := 0xa7;
+      arithmetic();
+      saved_x := $X;
+      saved_y := $Y;
+      saved_a := $A;
+      if (saved_y != expected || saved_a != expected || saved_x != 0xa7) {
+         fail(1);
+      }
+      $X := input;
+      snapshot();
+      saved_x := $X;
+      if (saved_x != input || (input < 9 && result != 1) || (input >= 9 && result != 2)) {
+         fail(2);
+      }
+      other := 0;
+      do {
+         masked();
+         if (((input & 191) == (other & 191) && result != 1) ||
+             ((input & 191) != (other & 191) && result != 2)) {
+            fail(3);
+         }
+         negated();
+         if (((input & 191) == (other & 191) && result != 1) ||
+             ((input & 191) != (other & 191) && result != 2)) {
+            fail(4);
+         }
+         other++;
+      }
+      while (other);
+      input++;
+      expected += 9;
+   }
+   while (input);
+   input := 255;
+   other := 1;
+   unmasked();
+   if (result != 1) {
+      fail(5);
+   }
+   word := (uint16_t)&art[0];
+   box.before := 0x5a;
+   box.after := 0xa5;
+   box.address := (uint16_t)&art[3];
+   if (*(uint8_t *)word != 1 || *(uint8_t *)box.address != 4 || box.before != 0x5a || box.after != 0xa5) {
+      fail(6);
+   }
+   local_address();
+   word_ref(word);
+   if (*(uint8_t *)word != 2) {
+      fail(9);
+   }
+   row := 0;
+   expected := 0;
+   loop();
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
