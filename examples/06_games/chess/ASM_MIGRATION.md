@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**30 converted, 146 problematic, zero unvisited**. This completes the visitation
+**31 converted, 145 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 233 executable instructions and twenty-two labels, plus one zero-byte equate.
+remove 234 executable instructions and twenty-four labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -907,6 +907,40 @@ and `startup-completion-140-iteration` log/status families. The five new fixture
 passed an initial focused check; supervised production-oracle and full iteration
 results are recorded below when complete. No fresh full-suite/native
 certification is claimed for this compiler change.
+
+## Follow-up 145: copy-tail exit handoff
+
+`renderer.c26:ir_copy_read:8` is now `goto copy_done;`, using the C26
+convergence label introduced by follow-up 144. Its one assembly JMP is
+removed along with the now-unreferenced `@jump_end` label. The final zero-byte
+`asm @done:;` is also removed: block 8 contained its last incoming reference,
+and all other exits already target the C26 label. No instruction in blocks 5
+or 9 is changed. Tally: **31 converted / 145 problematic / zero unvisited**.
+The original source remains in parent commit `06098b3e`.
+
+No compiler change was needed. Same-tool assembly and final C26 builds are
+byte-identical, with `ir_copy_read` **133 -> 133 bytes**, all **112 routine
+layouts** and all **nine stack metrics** unchanged. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+The emitted JMP retains its original absolute target, preserving
+mapper/register/flag behavior, timing/video, graphics clearing, search budgets
+and the 30-frame post-human-move pause.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`copy-tail-exit-145-assembly/`, `copy-tail-exit-145-candidate/`,
+`copy-tail-exit-145-final/`, their build logs and
+`copy-tail-exit-145-comparison.json`. The supervised focused run passed
+**3/3**, exit 0, signal 0, in **0.32 seconds**; its log summary and final
+status JSON were inspected (`copy-tail-exit-145-focused.{json,log}`). It
+includes the existing exhaustive copy-tail decision and far-goto fixtures,
+plus the independent migration inventory check. `git diff --check` passed.
+The fresh supervised short gate passed **668 compile + 155 C26 e2e +
+55 component/chess = 878 checks**, exit 0, signal 0, in **205.14 seconds**.
+All three log summaries and final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`copy-tail-exit-145-iteration.{json,log}` and its `-times.tsv`.
+`git diff --check` passed. This is short-gate validation, not fresh full/native
+certification.
 The supervised six-case focused run passed **6/6**, exit 0, signal 0, in
 31.77 seconds; its final summary and status JSON were inspected. The executable
 fixture was then extended with automatic/static-local and constant-index array

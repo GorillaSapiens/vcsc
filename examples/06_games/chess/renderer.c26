@@ -113,11 +113,8 @@ bank2 void ir_copy_read(void) {
       }
       ui_pixels[0] := IR_OPCODE_PHA;
       source := 1;
-      // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:8). Coupled copy-tail decision rewrite in sweep-056 overflows bank2.
-      asm {
-         jmp @done
-         @jump_end:
-      }
+      // C26-MIGRATION: renderer.c26:ir_copy_read:8; 133 -> 133 bytes, identical ROM (sweep-145).
+      goto copy_done;
       copy_jump:;
       ui_pixels[0] := IR_OPCODE_JMP_ABSOLUTE;
       // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:9). sweep-054 cannot access assembler-only kernel label ir_return from C26.
@@ -129,7 +126,6 @@ bank2 void ir_copy_read(void) {
       }
       source := 3;
    }
-   asm @done:;
    copy_done:;
 }
 bank7 void ir_copy(void) {
