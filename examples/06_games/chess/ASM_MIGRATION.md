@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**39 converted, 137 problematic, zero unvisited**. This completes the visitation
+**40 converted, 136 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
+remove 259 executable instructions and twenty-seven labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -2209,6 +2209,106 @@ Evidence: `square-rank-188-iteration.{log,json}` and its `-times.tsv`.
 The separately failing mapper hygiene check remains outside iteration selection.
 This is short-gate validation, not fresh full/native certification.
 New changes remain uncommitted; nothing was pushed.
+
+## Follow-ups 189–194: king-status ink and final table reads
+
+The centered bank-switching diagnostic splash was committed and fast-forward
+merged into local `chess` as `993cfffa`, separately from this conversion. Nothing
+was pushed. The next original block, `renderer.c26:ui_color_prepare:27`, is now
+C26 without changing `ui_king_status` or any of its artwork/carry callers:
+
+```c
+   if (refreshing) {
+      goto status_ink;
+   }
+   if (ui_game & 2) {
+      goto status_ink;
+   }
+   if (ui_glyph != 6) {
+      goto normal_ink;
+   }
+   status_ink:;
+   ui_king_status();
+   if ($C) {
+      kind := ((ui_piece & 8) ? 14 : 0) | 1;
+   }
+   normal_ink:;
+   uint8_t ink_slot := slot;
+   ui_colors[2] := ir_glyph[ink_slot];
+   ui_colors[3] := ir_color[ink_slot];
+```
+
+The immediate `$C` test retains the existing machine carry ABI. It does not
+replace the status routine with a value-return wrapper, introduce a new bank
+bridge, or alter the returned artwork offset/Y convention. `ink_slot` is an
+ordinary dead byte snapshot, not a new DRA expression form.
+
+Isolated evidence under `/home/opencode/chess-c26-conversion/king-ink-*` retains
+the original assembly and unsuccessful candidates:
+
+- **189:** `ir_glyph[$X]` is not legal C26; the parser rejection is retained.
+  The same-compiler assembly baseline builds successfully.
+- **190:** legal ordinary slot reads and a mask/conditional local link, but
+  grow the containing routine **237 -> 247 bytes**. The flag-goto expansion,
+  stored/reloaded mask snapshot and repeated X loads are visible in `.s26`.
+- **191:** a structured `if ($C)`, ordinary constant-arm ternary and dead
+  local index snapshot improve the source but still grow **237 -> 245 bytes**.
+  This is rejected, not treated as bank capacity being the endpoint.
+- **192:** the two value/index lowering fixes reproduce the 45-byte block,
+  but removing the procedure's last asm block lets a cycle-changing peephole
+  shrink an earlier OR guard by three bytes. The **234-byte** routine and
+  changed ROM are not accepted as byte-equivalent evidence.
+- **193:** the general explicit-flag control-flow timing barrier restores
+  the original guard layout. The block remains **45 bytes**, and the complete
+  containing `ui_color_prepare` remains **237 bytes**.
+
+General compiler changes, rather than executable assembly workarounds:
+
+1. `compile_expr_flow.c` forwards the zero already in A on the false edge of
+   an ordinary unsigned-byte mask's `condition ? byte_constant : 0`. It keeps
+   the existing BIT-preserving palette path preferred and excludes signed,
+   BCD, ref/hardware, pointer, side-effecting and wider-mask operands.
+2. `compile_stmt.c` permits the existing X-backed dead-local tail allocation
+   across fixed ordinary-byte stores from `plain_byte_array[that_local]`.
+   Runtime-addressed/observable/aliased destinations, counter writes and
+   different or valued-postfix indexes remain excluded. Both table reads now
+   share one `LDX slot`; no local storage or extra X reload is emitted.
+3. `emit.c` treats explicit DRA flag branches as programmer-managed control
+   flow for the existing conservative cycle-changing size-relaxation policy.
+   This strengthens the boundary; it does **not** relax the mixed-assembly
+   restriction or disable ordinary pure-C control-flow optimization.
+
+`king-ink-193/comparison.json` independently compares old-compiler assembly,
+updated-compiler assembly and updated-compiler C26: the full ROM, all **112
+routine load/size pairs** and all **nine stack metrics** match. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+The original compiler executable is retained in the 189 evidence directory.
+Follow-up 194 repeats this comparison with the final production-source snapshot
+and rebuilt compiler: `king-ink-194/comparison.json` again confirms all three
+equalities. Its playable ROM is `king-ink-194/final/vcs_chess.3e.bin`.
+
+Four new fixtures pin exact mask/index output, conservative signed/ref/valued
+fallbacks and the explicit-flag timing barrier. Executable coverage exercises
+**1,048,576 piece/index/guard/carry cases**, checking independent probe-call
+counts, suppressed-store sentinels, both table values and postfix index
+wraparound. Side-effecting mask and wider-mask fallbacks are checked separately.
+The final focused selection also includes the existing DRA flag and X-local
+regressions: **7/7 pass** (`king-ink-193/focused-04.log`). Earlier fixture-only
+failures (spacing, illegal cast spelling and a missing simulator-success trap)
+are retained in the numbered focused logs; no timeout was raised.
+
+Removal: **21 instructions and three labels**, 24 scanned statements. Renderer
+allowlist: **433 statements**, hash
+`e339d3a63b1800621c679e3833fe5724eb4720b24ba509b177a4aa566371aaa4`.
+The independent 176-ID inventory and assertions are unchanged.
+**Running tally: 40 converted / 136 pending / zero unvisited (176 total).**
+
+The final short gate passes **697 compile + 167 C26 e2e + 55 component/chess =
+919/919 checks**, exit zero. All three summaries were inspected in
+`king-ink-193/iteration.log`; durations are in `iteration-times.tsv`.
+This is not fresh full/native certification; the known
+mapper/notice hygiene failures are not exempted or hidden. Conversion/compiler
+changes remain uncommitted; the diagnostic centering is already merged.
 
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 

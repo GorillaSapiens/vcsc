@@ -2713,6 +2713,26 @@ static bool counted_loop_x_safe_dra_a_store(ASTNode *stmt, Context *ctx,
           lv.offset >= 0;
 }
 
+//! @brief A fixed ordinary byte store whose value cannot clobber a live X index.
+//! Runtime addresses, aliases, observable hardware and writes to the counter
+//! itself remain excluded. The source must be a plain byte array indexed by
+//! that exact live local: the complete lowering is LDA table,X followed by STA.
+static bool counted_loop_x_safe_fixed_store(ASTNode *stmt, Context *ctx,
+                                             const char *counter) {
+   LValueRef dst;
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0] || !stmt->children[0]->strval ||
+       strcmp(stmt->children[0]->strval, ":=") ||
+       !resolve_ref_argument_lvalue(ctx, stmt->children[1], &dst) ||
+       dst.size != 1 || dst.is_bitfield || dst.is_ref || dst.is_absolute_ref ||
+       dst.is_swapram || dst.is_address_view || dst.pointer_expr || dst.indirect ||
+       dst.needs_runtime_address || dst.object_is_const ||
+       !dst.name || (counter && !strcmp(dst.name, counter)) ||
+       type_is_signed_integer(dst.type) || type_is_bcd_integer(dst.type)) return false;
+   return counted_loop_x_direct_array_operand(stmt->children[2], ctx, counter);
+}
+
 //! @brief Verify a small counted-loop body cannot clobber its X-backed counter.
 static bool counted_loop_x_safe_body_range(ASTNode *body, Context *ctx,
                                                const char *counter, int start) {
@@ -2722,7 +2742,8 @@ static bool counted_loop_x_safe_body_range(ASTNode *body, Context *ctx,
       ASTNode *stmt = body->children[i];
       ASTNode *target;
       ASTNode *rhs;
-      if (counted_loop_x_safe_dra_a_store(stmt, ctx, counter)) continue;
+       if (counted_loop_x_safe_dra_a_store(stmt, ctx, counter)) continue;
+       if (counted_loop_x_safe_fixed_store(stmt, ctx, counter)) continue;
       if (stmt && (!strcmp(stmt->name, "break_stmt") ||
                    !strcmp(stmt->name, "continue_stmt"))) {
          continue;

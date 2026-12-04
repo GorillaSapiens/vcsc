@@ -1,0 +1,32 @@
+// vcsc-cc1 -I .
+// expectasmordered: lda piece
+// expectasmordered: and #$08
+// expectasmordered: beq @u8_mask_select_end_
+// expectasmordered: lda #$0e
+// expectasmordered: ora #$01
+// expectasmordered: sta result
+// expectasmordered: ldx selected
+// expectasmordered: lda glyphs,x
+// expectasmordered: sta  output + 2
+// expectasmordered: lda inks,x
+// expectasmordered: sta  output + 3
+// forbidcountasm: ldx selected|1
+// forbidasm: sample$index
+// forbidasm: jmp @u8_select_end_
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t piece;
+uint8_t selected;
+uint8_t result;
+uint8_t output[4];
+uint8_t glyphs[256];
+uint8_t inks[256];
+void sample(void) {
+   result := ((piece & 8) ? 14 : 0) | 1;
+   uint8_t index := selected;
+   output[2] := glyphs[index];
+   output[3] := inks[index];
+}
+void main(void) {
+   sample();
+}

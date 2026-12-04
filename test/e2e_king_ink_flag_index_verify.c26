@@ -1,0 +1,136 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t piece;
+uint8_t selected;
+uint8_t refreshing;
+uint8_t game;
+uint8_t glyph;
+uint8_t status;
+uint8_t calls;
+uint8_t result;
+uint8_t output[4];
+uint8_t glyphs[256];
+uint8_t inks[256];
+uint8_t mode;
+uint8_t expected;
+uint16_t wide;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void probe(void) {
+   calls++;
+   if (status) {
+      $C := 1;
+   }
+   else {
+      $C := 0;
+   }
+}
+void sample(void) {
+   if (refreshing) {
+      goto status_ink;
+   }
+   if (game & 2) {
+      goto status_ink;
+   }
+   if (glyph != 6) {
+      goto normal_ink;
+   }
+   status_ink:;
+   probe();
+   if ($C) {
+      result := ((piece & 8) ? 14 : 0) | 1;
+   }
+   normal_ink:;
+   uint8_t index := selected;
+   output[2] := glyphs[index];
+   output[3] := inks[index];
+}
+void fallback(void) {
+   uint8_t index := selected;
+   output[2] := glyphs[index++];
+   output[3] := inks[index];
+}
+void main(void) {
+   selected := 0;
+   do {
+      glyphs[selected] := selected ^ 165;
+      inks[selected] := selected ^ 90;
+      selected++;
+   } while (selected);
+   mode := 0;
+   do {
+      refreshing := mode & 1;
+      game := mode & 2;
+      glyph := 5;
+      if (mode & 4) {
+         glyph := 6;
+      }
+      status := mode & 8;
+      selected := 0;
+      do {
+         piece := 0;
+         do {
+            result := 136;
+            calls := 0;
+            sample();
+            expected := 0;
+            if (refreshing || game || glyph == 6) {
+               expected := 1;
+            }
+            if (calls != expected) {
+               fail(1);
+            }
+            if (expected && status) {
+               expected := 1;
+               if ((piece / 8) & 1) {
+                  expected := 15;
+               }
+            }
+            else {
+               expected := 136;
+            }
+            if (result != expected || output[2] != (selected ^ 165) || output[3] != (selected ^ 90)) {
+               fail(2);
+            }
+            piece++;
+         } while (piece);
+         fallback();
+         expected := selected + 1;
+         if (output[2] != (selected ^ 165) || output[3] != (expected ^ 90)) {
+            fail(3);
+         }
+         selected++;
+      } while (selected);
+      mode++;
+   } while (mode != 16);
+   piece := 255;
+   result := ((piece++ & 8) ? 14 : 0) | 1;
+   if (piece != 0 || result != 15) {
+      fail(4);
+   }
+   piece := 0;
+   result := ((piece++ & 8) ? 14 : 0) | 1;
+   if (piece != 1 || result != 1) {
+      fail(5);
+   }
+   wide := 256;
+   result := (wide & 256) ? 14 : 0;
+   if (result != 14) {
+      fail(6);
+   }
+   wide := 255;
+   result := (wide & 256) ? 14 : 0;
+   if (result != 0) {
+      fail(7);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

@@ -1327,7 +1327,36 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
           return compile_direct_u8_expr_to_a(ctx, bound.i ? yes : no);
        }
        if (compile_direct_u8_upper_clamp(ctx, test, yes, no)) return true;
-      const char *false_label = next_label("u8_select_false");
+       /* An unsigned-byte mask is already zero on the false edge. Reuse that
+          A value instead of branching around a redundant LDA #0. Keep the
+          existing BIT-preserving palette path preferred when available. */
+       {
+          ASTNode *mask = (ASTNode *)unwrap_expr_node(test);
+          long long bits, zero, selected;
+          DirectByteOperand source;
+          if (mask && !strcmp(mask->name, "&") && mask->count == 2 &&
+              expr_is_integer_constant_expr(mask->children[1], &bits) && bits >= 0 && bits <= 255 &&
+              !type_is_bcd_integer(expr_value_type(mask->children[1], ctx)) &&
+              expr_is_integer_constant_expr(no, &zero) && zero == 0 &&
+              expr_is_integer_constant_expr(yes, &selected) && selected >= 0 && selected <= 255 &&
+              !type_is_bcd_integer(expr_value_type(yes, ctx)) &&
+              !type_is_bcd_integer(expr_value_type(no, ctx)) &&
+              !ternary_condition_preserving_a(ctx, test, NULL) &&
+              (source = classify_direct_byte_operand(ctx, mask->children[0], false),
+               direct_byte_operand_is_plain_uint8(&source)) &&
+              !source.lv.is_ref && !source.lv.is_absolute_ref && !source.lv.is_swapram &&
+              !source.lv.is_address_view && !source.lv.pointer_expr) {
+             const char *end = next_label("u8_mask_select_end");
+             bool ok = compile_direct_u8_expr_to_a(ctx, test);
+             if (!end || !ok) error_unreachable("validated byte mask selection failed");
+             emit(&es_code, "    beq %s\n", end);
+             ok = compile_direct_u8_expr_to_a(ctx, yes);
+             emit(&es_code, "%s:\n", end);
+             free((void *)end);
+             return ok;
+          }
+       }
+       const char *false_label = next_label("u8_select_false");
       const char *end_label = next_label("u8_select_end");
       bool preserve = expr_is_integer_constant_expr(yes, NULL) &&
                       expr_is_integer_constant_expr(no, NULL) &&

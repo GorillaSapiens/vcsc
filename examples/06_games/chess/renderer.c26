@@ -547,33 +547,26 @@ bank5 void ui_color_prepare(void) {
    square_rank_ready:;
    ir_square_color();
    // During live redraws only the actual king glyph receives status ink.
-   // ASM-MIGRATION: problematic (renderer.c26:ui_color_prepare:27). Coupled C26 value-return king-status ABI in sweep-066 exceeds bank7 capacity.
-   asm {
-      lda.z refreshing
-      bne.same @status_ink
-      lda.z ui_game
-      and #2
-      bne.same @status_ink
-      lda.z ui_glyph
-      cmp #6
-      bne.same @normal_ink
-      @status_ink:
-      jsr ui_king_status
-      bcc.same @normal_ink
-      lda.z ui_piece
-      and #8
-      beq.same @status_black
-      lda #14
-      @status_black:
-      ora #1
-      sta.z kind
-      @normal_ink:
-      ldx.z slot
-      lda ir_glyph,x
-      sta.z ui_colors + 2
-      lda ir_color,x
-      sta.z ui_colors + 3
+   // C26-MIGRATION: renderer.c26:ui_color_prepare:27; 45 -> 45 bytes, identical ROM (sweep-193).
+   if (refreshing) {
+      goto status_ink;
    }
+   if (ui_game & 2) {
+      goto status_ink;
+   }
+   if (ui_glyph != 6) {
+      goto normal_ink;
+   }
+   status_ink:;
+   ui_king_status();
+   // Keep the existing machine carry ABI; no value-return wrapper is needed.
+   if ($C) {
+      kind := ((ui_piece & 8) ? 14 : 0) | 1;
+   }
+   normal_ink:;
+   uint8_t ink_slot := slot;
+   ui_colors[2] := ir_glyph[ink_slot];
+   ui_colors[3] := ir_color[ink_slot];
 }
 bank7 void ui_store(void) {
    ir_store();

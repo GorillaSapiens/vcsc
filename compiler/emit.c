@@ -393,7 +393,10 @@ static void annotate_dra_lines(PeepholeLine *lines, int count) {
    }
 }
 
-//! @brief Mark pure compiler-generated procedures as safe for cycle-changing size relaxations.
+//! @brief Mark pure compiler control flow as safe for cycle-changing size relaxations.
+//! Explicit DRA flag branches also expose programmer-managed machine control
+//! flow. Keep those procedures under the same conservative timing policy as
+//! mixed assembly, even after their last handwritten asm block is converted.
 static void annotate_size_relax_safe_procedures(PeepholeLine *lines, int count) {
    int proc_start = -1;
    bool has_inline_asm = false;
@@ -405,7 +408,9 @@ static void annotate_size_relax_safe_procedures(PeepholeLine *lines, int count) 
          has_inline_asm = false;
          continue;
       }
-      if (proc_start >= 0 && lines[i].is_inline_asm) {
+      if (proc_start >= 0 && (lines[i].is_inline_asm ||
+          (lines[i].is_dra && lines[i].is_instruction &&
+           is_branch_mnemonic(lines[i].mnemonic)))) {
          has_inline_asm = true;
       }
       if (proc_start >= 0 && lines[i].is_directive && !strcmp(lines[i].trim, ".endproc")) {
