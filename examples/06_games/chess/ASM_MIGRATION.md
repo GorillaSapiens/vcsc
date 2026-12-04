@@ -1444,3 +1444,103 @@ summary retains only the final 55-check phase. Evidence:
 `indexed-address-151-iteration.{log,json}` and its `-times.tsv`.
 This is short-gate validation, not new full/native certification.
 Changes remain uncommitted and nothing has been pushed.
+
+## Follow-ups 152–154: copy-write loop and byte-offset tail
+
+Validated work through follow-up 151 was committed as `01a372ba` and
+fast-forward merged into local `chess`; nothing was pushed. The next independent
+block is `renderer.c26:ir_copy:11`. Its readable sweep-152 candidate is:
+
+```c
+   uint8_t copy_index := 0;
+   do {
+      *write_port := ui_pixels[copy_index];
+      write_port++;
+      copy_index++;
+   }
+   while (copy_index != source);
+   *(uint8_t *)&offset += source;
+   if ((uint8_t)offset >= value) {
+      *(uint8_t *)&offset := 0;
+      (*(uint8_t *)((uint8_t *)&offset + 1))++;
+   }
+   CHESS_ROM_SELECT := 4;
+```
+
+The do/while preserves the original 256 iterations when `source` is zero.
+The low-byte update intentionally wraps **before** the comparison; it is not
+equivalent to adding `source` to the full word. The port must still be written
+through Y=0, including chunks crossing a page, by incrementing the pointer
+itself rather than using an increasing indirect Y displacement.
+
+The legal sweep-152 trial failed bank7 final page/alignment capacity. Actual
+`copy-write-152.s26` output at lines 6732–6771 spills the induction byte,
+constructs `ui_pixels + copy_index` through ptr0/arg0/arg1 each iteration,
+copies `write_port` into ptr0 and stages the loaded value through scratch.
+The pointer increment itself is now the desired compact three instructions.
+The loop test still emits a conditional branch and two jumps. Lines 6772–6838
+show a direct low-byte add/store followed by scratch-based boolean comparison
+and a runtime-address construction for the high-byte increment.
+
+Sweep 153 tried a conditional goto for the offset guard and `+= 1` for the
+high-byte view, but omitted required braces around the goto and failed parsing.
+Its source/logs are retained as failed evidence, not counted as a legal trial.
+The corrected, separately preserved sweep-154 source uses:
+
+```c
+   if ((uint8_t)offset < value) {
+      goto copy_offset_done;
+   }
+   *(uint8_t *)&offset := 0;
+   (*(uint8_t *)((uint8_t *)&offset + 1)) += 1;
+   copy_offset_done:;
+```
+
+That legal trial also fails bank7 capacity. Its emitted lines 6775–6864 still
+materialize the comparison result and expand the high-byte address/update;
+neither alternate spelling fixes the underlying lowering. No linked candidate
+routine size or ROM-equivalence claim is possible for either legal trial.
+
+Concrete general compiler fixes needed to reach the original sequence:
+
+1. Extend unsigned-byte counted-loop recognition to this do/while, retaining
+   the index in X and emitting LDX-0 / INX / CPX-source / BNE-loop. Prove the
+   index does not escape, body does not clobber X, and zero-count wrap semantics
+   are preserved; do not replace it with a zero-trip loop.
+2. Lower ordinary fixed byte-array reads with that index directly as
+   `LDA ui_pixels,X`, then store through an ordinary zero-page byte pointer as
+   `STA (write_port),Y`. Prove Y is zero and remains so before hoisting LDY-0;
+   preserve read/write metadata and directional/hardware pointer permissions.
+   Reject unsafe aliasing, side effects, nonzero displacements and clobbers.
+3. Extend direct unsigned byte-slice relational guards to `<`/`>=` against
+   ordinary byte RAM, then safely forward the just-stored low-byte sum in A
+   into `CMP value; BCC done`. Preserve modulo-256 addition, evaluation count,
+   and fallback for signed/BCD/ref/hardware storage.
+4. Resolve a constant byte-address view of an ordinary word at offset one to
+   fixed storage, allowing `INC offset + 1` without runtime pointer setup.
+   Keep const/access diagnostics and avoid RMW on hardware/split bindings.
+
+Regressions for those fixes should cover counts 0/1/255, page-crossing writes,
+canaries, every low-byte/source comparison combination, high-byte wraparound,
+index/address side effects and X/Y clobber fallbacks, plus permissions and
+hardware/ref/BCD exclusions. The target remains the existing **95-byte
+`ir_copy`**, identical full ROM, all 112 layouts and nine stack metrics, with
+old/new compiler assembly-baseline comparison for any compiler changes.
+
+No production/compiler conversion was accepted in these trials. Original
+assembly is retained; tally remains **33 converted / 143 problematic / zero
+unvisited**. Evidence under `/home/opencode/chess-c26-conversion/` includes
+`copy-write-{152,153,154}-{renderer,source,compile}.c26`, legal generated
+`copy-write-{152,154}.s26`, compile/build logs and candidate directories.
+The initial sweep-152 assembly-inspection command had an incorrect absolute
+color-library include path; the corrected compile source uses the standard
+library include and compiled successfully. Its linked-trial failure is
+independently retained in `copy-write-152-candidate.log`.
+`copy-write-152-retained/` rebuilt the playable ROM identically; its comparison
+JSON confirms unchanged 112 layouts and nine stack metrics against follow-up
+151. The fresh retained-source short gate passed **675 compile + 157 C26 e2e +
+55 component/chess = 887 checks**, exit 0, signal 0, in **201.02 seconds**.
+All three log summaries and the final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`copy-write-154-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not fresh full/native certification.

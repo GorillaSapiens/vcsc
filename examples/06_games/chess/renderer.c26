@@ -137,7 +137,7 @@ bank7 void ir_copy(void) {
       write_port++;
    }
    select_rank();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_copy:11). sweep-064 zero-index pointer-write loop and offset update overflow bank7.
+   // ASM-MIGRATION: problematic (renderer.c26:ir_copy:11). sweeps-152/154 loop and byte-offset trials still exceed bank7; original assembly retained.
    asm {
       ldy #0
       ldx #0
