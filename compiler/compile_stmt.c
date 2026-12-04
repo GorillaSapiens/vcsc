@@ -2209,6 +2209,67 @@ static void guard_goto_target(ASTNode *jump, Context *ctx, char *label, size_t s
    format_context_local_label(ctx, base, label, size);
 }
 
+//! @brief Classify an immediate X/Y load that leaves A and ordinary RAM untouched.
+static bool immediate_index_register_load(ASTNode *stmt, const char **reg,
+                                           long long *value) {
+   ASTNode *src;
+   const char *name;
+   if (!stmt || strcmp(stmt->name, "dra_assign") || stmt->count != 2 ||
+       !stmt->children[0] || stmt->children[0]->kind != AST_DRA ||
+       !(name = stmt->children[0]->strval) ||
+       (strcmp(name, "$X") && strcmp(name, "$Y")) ||
+       !(src = (ASTNode *)unwrap_expr_node(stmt->children[1])) || src->kind != AST_INTEGER ||
+       !expr_is_integer_constant_expr(src, value) || *value < 0 || *value > 255) return false;
+   *reg = name;
+   return true;
+}
+
+//! @brief Reuse a byte truth-test's A across an X/Y-only load and nested mask test.
+//! No call, alias write, label or hardware/ref read may intervene. The two arms
+//! remain explicit DRA loads; this is AST lowering, not a mixed-asm peephole.
+static bool compile_index_register_mask_select(ASTNode *node, Context *ctx) {
+   ASTNode *body, *nested, *mask, *last, *test;
+   LValueRef src;
+   const char *reg, *last_reg, *ready;
+   long long initial, final, bits;
+   if (!ctx || !node || strcmp(node->name, "if_stmt") || node->count < 2 ||
+       (node->count > 2 && !is_empty(node->children[2])) ||
+       !(body = node->children[1]) || strcmp(body->name, "statement_list") ||
+       body->count != 2 || !immediate_index_register_load(body->children[0], &reg, &initial) ||
+       (ctx->register_x_active && !strcmp(reg, "$X")) ||
+       !(nested = body->children[1]) || strcmp(nested->name, "if_stmt") || nested->count < 2 ||
+       (nested->count > 2 && !is_empty(nested->children[2])) ||
+       !(last = single_branch_statement(nested->children[1])) ||
+       !immediate_index_register_load(last, &last_reg, &final) || strcmp(reg, last_reg) ||
+       !(mask = (ASTNode *)unwrap_expr_node(nested->children[0])) ||
+       strcmp(mask->name, "&") || mask->count != 2 ||
+       !expr_is_integer_constant_expr(mask->children[1], &bits) || bits < 0 || bits > 255 ||
+       type_is_bcd_integer(expr_value_type(mask->children[1], ctx)) ||
+       !(test = (ASTNode *)unwrap_expr_node(node->children[0])) ||
+       !resolve_ref_argument_lvalue(ctx, test, &src) ||
+       src.is_ref || src.is_swapram || src.is_address_view || src.pointer_expr ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, test, &src, NULL) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, mask->children[0], &src, NULL)) return false;
+   ready = next_label("register_mask_ready");
+   if (!ready) return false;
+   if (!compile_direct_u8_expr_to_a(ctx, node->children[0])) {
+      free((void *)ready);
+      return false;
+   }
+   emit(&es_code, "    beq %s\n", ready);
+   emit_statement_source_marker(body->children[0]);
+   emit(&es_code, "%s\n    %s #$%02x\n%s\n", EMIT_DRA_BEGIN_MARKER,
+        !strcmp(reg, "$X") ? "ldx" : "ldy", (unsigned)initial, EMIT_DRA_END_MARKER);
+   emit_statement_source_marker(nested);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit(&es_code, "    and #$%02x\n    beq %s\n", (unsigned)bits, ready);
+   emit_statement_source_marker(last);
+   emit(&es_code, "%s\n    %s #$%02x\n%s\n%s:\n", EMIT_DRA_BEGIN_MARKER,
+        !strcmp(reg, "$X") ? "ldx" : "ldy", (unsigned)final, EMIT_DRA_END_MARKER, ready);
+   free((void *)ready);
+   return true;
+}
+
 //! @brief Lower if stmt from AST/semantic state into generated assembly or linker-visible metadata.
 static void compile_if_stmt(ASTNode *node, Context *ctx) {
    ASTNode *bound_cond = node && node->count > 0 ? node->children[0] : NULL;
@@ -2231,6 +2292,7 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
          error_unreachable("prevalidated goto guard changed shape");
       return;
    }
+   if (compile_index_register_mask_select(node, ctx)) return;
    if (compile_compact_pointer_u8_conditional_update(node, ctx)) return;
 
    if (node && node->count > 2 && node->children[2] && !is_empty(node->children[2])) {

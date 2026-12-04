@@ -433,18 +433,15 @@ bank6 void ui_pump(void) {
    startup_phase := 0;
 }
 inline void ir_square_color(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:23). sweep-023 conditional ink local overflows bank5.
-   asm {
-      ldx #136
-      lda.z ui_piece
-      beq @piece_ink_ready
-      ldx #0
-      and #8
-      beq @piece_ink_ready
-      ldx #14
-      @piece_ink_ready:
-      stx.z kind
+   // C26-MIGRATION: renderer.c26:ir_square_color:23; 16 -> 16 bytes, identical ROM (sweep-169).
+   $X := 136;
+   if (ui_piece) {
+      $X := 0;
+      if (ui_piece & 8) {
+         $X := 14;
+      }
    }
+   kind := $X;
    if (rank >= 16 || slot == 8) {
       ui_label_color();
       return;

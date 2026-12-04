@@ -1,0 +1,178 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t input;
+uint8_t bits;
+uint8_t result;
+uint8_t saved_a;
+uint8_t saved_x;
+uint8_t saved_y;
+uint8_t expected;
+uint8_t expected_a;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void x8(void) {
+   $X := 136;
+   if (input) {
+      $X := 0;
+      if (input & 8) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void x1(void) {
+   $X := 136;
+   if (input) {
+      $X := 0;
+      if (input & 1) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void x128(void) {
+   $X := 136;
+   if (input) {
+      $X := 0;
+      if (input & 128) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void x255(void) {
+   $X := 136;
+   if (input) {
+      $X := 0;
+      if (input & 255) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void x0(void) {
+   $X := 136;
+   if (input) {
+      $X := 0;
+      if (input & 0) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void y8(void) {
+   $Y := 136;
+   if (input) {
+      $Y := 0;
+      if (input & 8) {
+         $Y := 14;
+      }
+   }
+   result := $Y;
+}
+void effect(void) {
+   $X := 136;
+   if (input++) {
+      $X := 0;
+      if (input & 8) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void check_x(void) {
+   expected := 136;
+   expected_a := 0;
+   if (input != 0) {
+      expected := 0;
+      expected_a := input & bits;
+      if (expected_a != 0) {
+         expected := 14;
+      }
+   }
+   if (result != expected || saved_x != expected || saved_y != 0xa7 || saved_a != expected_a) {
+      fail(1);
+   }
+}
+void main(void) {
+   input := 0;
+   do {
+      bits := 8;
+      $Y := 0xa7;
+      x8();
+      saved_a := $A;
+      saved_x := $X;
+      saved_y := $Y;
+      check_x();
+      bits := 1;
+      $Y := 0xa7;
+      x1();
+      saved_a := $A;
+      saved_x := $X;
+      saved_y := $Y;
+      check_x();
+      bits := 128;
+      $Y := 0xa7;
+      x128();
+      saved_a := $A;
+      saved_x := $X;
+      saved_y := $Y;
+      check_x();
+      bits := 255;
+      $Y := 0xa7;
+      x255();
+      saved_a := $A;
+      saved_x := $X;
+      saved_y := $Y;
+      check_x();
+      bits := 0;
+      $Y := 0xa7;
+      x0();
+      saved_a := $A;
+      saved_x := $X;
+      saved_y := $Y;
+      check_x();
+      $X := 0xb8;
+      y8();
+      saved_a := $A;
+      saved_x := $X;
+      saved_y := $Y;
+      expected := 136;
+      if (input) {
+         expected := 0;
+         if (input & 8) {
+            expected := 14;
+         }
+      }
+      if (result != expected || saved_y != expected || saved_x != 0xb8 || saved_a != (input & 8)) {
+         fail(2);
+      }
+      input++;
+   }
+   while (input);
+   input := 7;
+   effect();
+   if (input != 8 || result != 14) {
+      fail(3);
+   }
+   input := 255;
+   effect();
+   if (input != 0 || result != 0) {
+      fail(4);
+   }
+   input := 0;
+   effect();
+   if (input != 1 || result != 136) {
+      fail(5);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

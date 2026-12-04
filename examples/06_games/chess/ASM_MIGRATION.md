@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**35 converted, 141 problematic, zero unvisited**. This completes the visitation
+**36 converted, 140 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
 remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
@@ -2011,3 +2011,116 @@ status JSON were inspected; the JSON summary retains only the final 55-check
 phase. Evidence: `row-tail-165-iteration.{log,json}` and its `-times.tsv`.
 This is short-gate validation, not fresh full/native certification.
 Trial notes remain uncommitted.
+
+## Follow-ups 166–169: piece-ink selection and shared-A register guards
+
+Block-22 trial notes and retained-source validation were committed as
+`3f50534e` and fast-forward merged into local `chess`; nothing was pushed.
+For `renderer.c26:ir_square_color:23`, sweep 166 first tried an ordinary local:
+
+```c
+   uint8_t piece_ink := 136;
+   if (ui_piece) {
+      piece_ink := 0;
+      if (ui_piece & 8) {
+         piece_ink := 14;
+      }
+   }
+   kind := piece_ink;
+```
+
+That isolated trial compiles but fails bank5 final page/alignment capacity.
+`piece-ink-166.s26:7372–7386` shows three stores to the local, its final reload,
+and two loads of `ui_piece`. The general tool fix for this spelling would be
+to prove the conditional local unescaped/dead after its final store and keep
+its three selected constants in X, while retaining A across X-only updates.
+The ordinary-local allocation extension is not implemented or claimed here.
+
+Sweep 167 uses the existing, supported register interface to make that register
+allocation explicit in C26 instead:
+
+```c
+   $X := 136;
+   if (ui_piece) {
+      $X := 0;
+      if (ui_piece & 8) {
+         $X := 14;
+      }
+   }
+   kind := $X;
+```
+
+It links before the compiler fix, but reloads `ui_piece` after LDX-0, growing
+the inline block **16 -> 18 bytes** and its `ui_color_prepare` caller
+**237 -> 239 bytes**, with changed ROM. This was rejected, not accepted merely
+because it fit. Its build/map/ROM and `piece-ink-167-before.s26` are retained.
+
+Implemented a general AST lowering in `compiler/compile_stmt.c` for an ordinary
+unsigned byte truth test whose body is an immediate X/Y load followed by a
+nested mask test of that same byte and an immediate load of the same register.
+The X/Y-only load cannot alter A or memory, so the second test reuses A and
+both false branches share their existing join. It emits the original:
+
+```asm
+   ldx #136
+   lda ui_piece
+   beq ready
+   ldx #0
+   and #8
+   beq ready
+   ldx #14
+   ready:
+   stx kind
+```
+
+The proof excludes hardware/ref/swapram, indirect/runtime-addressed and explicit
+address-view reads, signed/BCD bytes, valued increments/decrements, mismatched
+sources/field offsets or target registers, non-immediate loads, else arms and
+intervening statements. A live compiler-bound X retains its normal lowering.
+Source and DRA markers are emitted for the retained register loads, and both
+ordinary source-read semantic uses remain represented even though their equal
+values share one load. No production assembly, runtime helper, DRA syntax or
+mixed-assembly peephole rule was added or changed.
+
+Sweep 168's first implementation did not normalize the outer expression wrapper
+before the ordinary-lvalue equality proof, so it safely fell back and still
+produced the rejected 239-byte caller. A minimal parse-only AST probe and that
+trial's output are preserved. Sweep 169 corrects the proof input and produces
+the original byte-identical sequence. No capacity or byte-equivalence assertion
+was weakened to accept it.
+
+Accepted result: block **16 -> 16 bytes**, `ui_color_prepare` **237 -> 237
+bytes**, identical full ROM, all **112 routine layouts and nine stack metrics
+unchanged**. The final three-way comparison covers old compiler assembly,
+updated compiler assembly and updated compiler C26 sources. ROM SHA-256 stays
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Eight assembly instructions and one label are removed: nine scanned statements.
+Tally: **36 converted / 140 problematic / zero unvisited**.
+
+Three new fixtures pin one source load for both X and Y selection, reject
+hardware/ref/explicit-address reads, different fields/registers, A clobbers,
+side effects, signed bytes, runtime register loads and intervening assembly,
+and execute all 256 source bytes with masks **0, 1, 8, 128 and 255**. Executable
+checks include A and both index-register results, the untouched other index
+register, the Y form, and postfix side-effect/wraparound fallbacks. These plus
+two existing DRA transfer/rejection checks pass **5/5**, exit 0, signal 0,
+in **0.18 seconds**; final summary and status JSON were inspected. An earlier
+5/5 focused run is preserved separately from the extended fallback coverage.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes
+`piece-ink-166-*`, `piece-ink-167-{renderer,source,compile}.c26` and rejected
+before-fix build/output, the rejected `piece-ink-168-*` trial and AST probe,
+`piece-ink-167-parent-assembly/`, final updated-compiler
+`piece-ink-169-complete-{assembly,candidate}/` and their logs,
+`piece-ink-169-complete-comparison.json`, final source/output snapshots and
+`piece-ink-169-focused-complete.{log,json}`. Earlier intermediate builds and
+comparisons also remain at their original prefixes. The reviewed renderer
+allowlist is **536 scanned statements**, hash
+`abcb09888abf8d36d634d5a6bbf2fb9dc72f5dffe21ede7f3ec1572747cf14bb`.
+The fresh supervised short gate passed **687 compile + 161 C26 e2e +
+55 component/chess = 903 checks**, exit 0, signal 0, in **262.68 seconds**.
+All three log summaries and final status JSON were inspected; the JSON summary
+retains only the final 55-check phase. Evidence:
+`piece-ink-169-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not new full/native certification.
+Changes remain uncommitted and nothing has been pushed.

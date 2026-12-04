@@ -1,0 +1,108 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// forbidasm: @register_mask_ready_
+include "machine_6502.c26"
+uint8_t input;
+uint8_t other;
+uint8_t port @[0x0400/none];
+int8_t signed_input;
+struct Box {
+   uint8_t first;
+   uint8_t second;
+};
+Box box;
+void hardware(void) {
+   if (port) {
+      $X := 0;
+      if (port & 8) {
+         $X := 14;
+      }
+   }
+}
+void reference(ref uint8_t value) {
+   if (value) {
+      $X := 0;
+      if (value & 8) {
+         $X := 14;
+      }
+   }
+}
+void different_fields(void) {
+   if (box.first) {
+      $X := 0;
+      if (box.second & 8) {
+         $X := 14;
+      }
+   }
+}
+void clobber_a(void) {
+   if (input) {
+      $A := 0;
+      if (input & 8) {
+         $X := 14;
+      }
+   }
+}
+void different_registers(void) {
+   if (input) {
+      $X := 0;
+      if (input & 8) {
+         $Y := 14;
+      }
+   }
+}
+void side_effect(void) {
+   if (input++) {
+      $X := 0;
+      if (input & 8) {
+         $X := 14;
+      }
+   }
+}
+void signed_value(void) {
+   if (signed_input) {
+      $X := 0;
+      if (signed_input & 8) {
+         $X := 14;
+      }
+   }
+}
+void runtime_load(void) {
+   if (input) {
+      $X := other;
+      if (input & 8) {
+         $X := 14;
+      }
+   }
+}
+void explicit_address(void) {
+   if (*(uint8_t *)0x0400) {
+      $X := 0;
+      if ((*(uint8_t *)0x0400) & 8) {
+         $X := 14;
+      }
+   }
+}
+void intervening_assembly(void) {
+   if (input) {
+      $X := 0;
+      asm {
+         lda #0
+      }
+      if (input & 8) {
+         $X := 14;
+      }
+   }
+}
+void main(void) {
+   hardware();
+   reference(input);
+   different_fields();
+   clobber_a();
+   different_registers();
+   side_effect();
+   signed_value();
+   runtime_load();
+   explicit_address();
+   intervening_assembly();
+}

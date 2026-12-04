@@ -1,0 +1,51 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc choose_x
+// expectasmordered: ldx #$88
+// expectasmordered: lda input_x
+// expectasmordered: beq @register_mask_ready_
+// expectasmordered: ldx #$00
+// expectasmordered: and #$08
+// expectasmordered: beq @register_mask_ready_
+// expectasmordered: ldx #$0e
+// expectasmordered: stx result
+// expectasmordered: .proc choose_y
+// expectasmordered: ldy #$88
+// expectasmordered: lda input_y
+// expectasmordered: beq @register_mask_ready_
+// expectasmordered: ldy #$00
+// expectasmordered: and #$80
+// expectasmordered: beq @register_mask_ready_
+// expectasmordered: ldy #$0e
+// expectasmordered: sty result
+// forbidcountasm: lda input_x|2
+// forbidcountasm: lda input_y|2
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t input_x;
+uint8_t input_y;
+uint8_t result;
+void choose_x(void) {
+   $X := 136;
+   if (input_x) {
+      $X := 0;
+      if (input_x & 8) {
+         $X := 14;
+      }
+   }
+   result := $X;
+}
+void choose_y(void) {
+   $Y := 136;
+   if (input_y) {
+      $Y := 0;
+      if (input_y & 128) {
+         $Y := 14;
+      }
+   }
+   result := $Y;
+}
+void main(void) {
+   choose_x();
+   choose_y();
+}
