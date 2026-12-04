@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**33 converted, 143 problematic, zero unvisited**. This completes the visitation
+**34 converted, 142 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
 remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
@@ -1212,6 +1212,72 @@ and status JSON were inspected (`copy-return-bytes-146-focused.{json,log}`).
 inspected; the JSON summary retains only the last 55-check phase. Evidence:
 `copy-return-bytes-146-iteration.{json,log}` and its `-times.tsv`.
 This is short-gate validation, not fresh full/native certification.
+
+## Follow-up 155: split-table setup word
+
+Block-11 trial notes and retained-source validation were committed as
+`5599a509` and fast-forward merged into local `chess`; nothing was pushed.
+The next block, `renderer.c26:ir_setup:12`, is now C26:
+
+```c
+   uint8_t row_index;
+   row_index := $X;
+   operand := (uint16_t)ir_lo[row_index] + ((uint16_t)ir_hi[row_index] << 8);
+```
+
+Before the compiler change this isolated candidate failed bank2 final
+page/alignment capacity. `setup-word-155-before.s26` retains the actual output:
+at line 6787 it spills X to `ir_setup$row_index`, constructs both indexed
+addresses through runtime pointer machinery, and calls `_shl16` at line 6849,
+then copies the widened arithmetic result through scratch. No linked size or
+candidate-ROM claim is made for that rejected pre-fix build.
+
+Extended the general indexed split-table lowering in
+`compiler/compile_expr_flow.c` to accept a plain unsigned binary two-byte
+destination and the two explicitly widened byte-table reads combined with
+addition or OR, without the pointer cast/addend required by follow-up 151.
+It reuses that lowering's existing adjacent captured-X forwarding and
+read-only table classification, ordinary fixed destination checks, const/write
+diagnostics and semantic-use metadata. Pointer destinations retain the
+previous compatible explicit pointer cast and byte-addend requirements;
+signed/BCD/array, hardware/ref/swapram/bitfield and runtime-addressed
+destinations do not enter the new word path. No kernel, runtime helper,
+bank handoff, mixed-assembly peephole rule or calling convention changed.
+
+The resulting sequence is exactly the original **LDA ir_lo,X / STA operand /
+LDA ir_hi,X / STA operand+1**, with no shift helper, index spill, carry clear
+or arithmetic. `ir_setup` remains **53 -> 53 bytes**. Four assembly instructions
+and no labels are removed. Tally: **34 converted / 142 problematic / zero
+unvisited**. Historical sweep-057 rejection remains intact; this is the accepted
+compiler-enabled follow-up.
+
+Five new fixtures pin the four-instruction lowering, retain observable capture,
+mutable-table, split-hardware destination and ref fallbacks, and preserve
+const-object and signed-mixing errors. Executable checks cover every byte index
+0–255 (including 0x0000/0xffff constructed words), addition and OR, zero-page,
+global, automatic, static and fixed-field destinations, untouched canaries,
+both incoming carry states, preserved X/Y and final A. These five plus the
+five existing split-address regressions pass **10/10**, exit 0, signal 0,
+in **3.03 seconds**; summary and final status JSON were inspected.
+
+Three-way old-compiler assembly / updated-compiler assembly /
+updated-compiler C26 comparison confirms identical full ROM bytes, all
+**112 routine layouts and nine stack metrics**. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes
+`setup-word-155-{parent-assembly,updated-assembly,final-candidate}/`, their
+logs, `setup-word-155-comparison.json`, candidate and assembly-baseline source
+snapshots, before/after `.s26` files, the failed `-before-candidate` and passing
+`-after-candidate` builds, and `setup-word-155-focused.{log,json}`.
+The reviewed renderer assembly allowlist is now **585 instructions**, hash
+`ebb8b5dcaa94f263e1b856d860d25ec2b6cf99f5350e14b62ad79385ae47d92f`.
+The fresh supervised short gate passed **679 compile + 158 C26 e2e +
+55 component/chess = 892 checks**, exit 0, signal 0, in **201.82 seconds**.
+All three log summaries and the final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`setup-word-155-iteration.{log,json}` and its `-times.tsv`.
+`git diff --check` passed. This is short-gate validation, not fresh full/native
+certification. Follow-up 155 remains uncommitted.
 
 ## Follow-up 147: rejected isolated copy-address construction
 

@@ -1,0 +1,44 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc live
+// expectasmordered: stx live$selected
+// expectasmordered: .proc mutable_table
+// expectasmordered: stx mutable_table$selected
+// expectasmordered: .proc hardware
+// expectasmordered: stx hardware$selected
+// expectasmordered: .proc reference
+// expectasmordered: stx reference$selected
+include "machine_6502.c26"
+const uint8_t low[4] := {0,255,128,1};
+const uint8_t high[4] := {255,255,18,0};
+uint8_t changing[4];
+uint16_t destination;
+uint16_t port @[0x0400/0x0500];
+uint8_t observed;
+void live(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint16_t)low[selected] + ((uint16_t)high[selected] << 8);
+   observed := selected;
+}
+void mutable_table(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint16_t)low[selected] + ((uint16_t)changing[selected] << 8);
+}
+void hardware(void) {
+   uint8_t selected;
+   selected := $X;
+   port := (uint16_t)low[selected] + ((uint16_t)high[selected] << 8);
+}
+void reference(ref uint16_t target) {
+   uint8_t selected;
+   selected := $X;
+   target := (uint16_t)low[selected] + ((uint16_t)high[selected] << 8);
+}
+void main(void) {
+   live();
+   mutable_table();
+   hardware();
+   reference(destination);
+}

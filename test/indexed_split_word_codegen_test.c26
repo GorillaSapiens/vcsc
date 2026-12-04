@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc build
+// expectasmordered: lda low,x
+// expectasmordered: sta  destination
+// expectasmordered: lda high,x
+// expectasmordered: sta  destination + 1
+// forbidasm: build$selected
+// forbidasm: __vcsc_scratch_
+// forbidasm: jsr _shl16
+// forbidasm: clc
+// forbidasm: adc
+// forbidasm: stx
+include "machine_6502.c26"
+const uint8_t low[4] := {0,255,128,1};
+const uint8_t high[4] := {255,255,18,0};
+zeropage uint16_t destination;
+void build(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint16_t)low[selected] + ((uint16_t)high[selected] << 8);
+}
+void main(void) {
+   build();
+}

@@ -172,13 +172,10 @@ bank2 void ir_setup(void) {
       next_rank := 192;
    }
    ir_row_index();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_setup:12). sweep-057 split-table word construction overflows bank2.
-   asm {
-      lda ir_lo,x
-      sta.z operand
-      lda ir_hi,x
-      sta.z operand + 1
-   }
+   // C26-MIGRATION: renderer.c26:ir_setup:12; 53 -> 53 bytes, identical ROM (sweep-155).
+   uint8_t row_index;
+   row_index := $X;
+   operand := (uint16_t)ir_lo[row_index] + ((uint16_t)ir_hi[row_index] << 8);
    ui_colors[0] := next_rank;
    asm jmp ir_setup_write;
 }

@@ -1,0 +1,13 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: mixed signed/unsigned ordinary integer operator '+' requires an explicit cast
+// CC0-1.0.
+include "machine_6502.c26"
+const uint8_t low[4] := {0,255,128,1};
+const uint8_t high[4] := {255,255,18,0};
+uint16_t destination;
+void main(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (int16_t)low[selected] + ((uint16_t)high[selected] << 8);
+}
