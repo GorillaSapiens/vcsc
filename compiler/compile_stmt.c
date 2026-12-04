@@ -4638,6 +4638,41 @@ static bool inline_c_label_use(const ASTNode *node, const char *kind,
    return false;
 }
 
+//! @brief Detect an assembler-owned label definition before bridging a C label.
+//! Ignore quoted strings and comments; a private @user_name definition must
+//! retain its assembly namespace even when a C name label also exists.
+static bool inline_asm_defines_label(const ASTNode *node, const char *name, size_t length) {
+   if (!node) return false;
+   if (node->kind == AST_ASM && node->strval) {
+      const char *p = node->strval;
+      char quote = '\0';
+      while (*p) {
+         if (quote) {
+            if (*p == '\\' && p[1]) p++;
+            else if (*p == quote) quote = '\0';
+         }
+         else if (*p == '\'' || *p == '"') quote = *p;
+         else if (*p == ';') {
+            while (*p && *p != '\n') p++;
+            if (!*p) break;
+         }
+         else if (*p == '@' &&
+                  (p == node->strval || !inline_asm_identifier_continue((unsigned char)p[-1]))) {
+            const char *end = p + 1;
+            while (inline_asm_identifier_continue((unsigned char)*end)) end++;
+            if ((size_t)(end - p - 1) == length && !memcmp(p + 1, name, length)) {
+               while (*end == ' ' || *end == '\t') end++;
+               if (*end == ':' || *end == '=') return true;
+            }
+         }
+         p++;
+      }
+   }
+   for (int i = 0; i < node->count; ++i)
+      if (inline_asm_defines_label(node->children[i], name, length)) return true;
+   return false;
+}
+
 //! @brief Give assembler-local labels inside one inline expansion a call-site prefix.
 static char *rewrite_inline_asm_local_labels(const Context *ctx, const char *line) {
    const char *p = line;
@@ -4682,14 +4717,15 @@ static char *rewrite_inline_asm_local_labels(const Context *ctx, const char *lin
          while (inline_asm_identifier_continue((unsigned char)*name_end)) {
             name_end++;
          }
-         /* An otherwise undefined C goto may intentionally target an assembly
-            @user_name label, just as in a non-inline body. Keep that bridge
-            in the C-label namespace at each inline site. If a real C label
-            exists, preserve the private assembly namespace instead. */
-         size_t length = (size_t)(name_end - name_start);
-         bool bridge = length > 5 && !strncmp(name_start, "user_", 5) &&
-            inline_c_label_use(ctx->statement_root, "goto_stmt", name_start + 5, length - 5) &&
-            !inline_c_label_use(ctx->statement_root, "label_stmt", name_start + 5, length - 5);
+          /* Bridge both C gotos to assembly definitions and assembly references
+             to real C labels. An assembly definition with the same spelling
+             always keeps the private namespace when a real C label exists. */
+          size_t length = (size_t)(name_end - name_start);
+          bool bridge = length > 5 && !strncmp(name_start, "user_", 5) &&
+             ((inline_c_label_use(ctx->statement_root, "goto_stmt", name_start + 5, length - 5) &&
+               !inline_c_label_use(ctx->statement_root, "label_stmt", name_start + 5, length - 5)) ||
+              (inline_c_label_use(ctx->statement_root, "label_stmt", name_start + 5, length - 5) &&
+               !inline_asm_defines_label(ctx->statement_root, name_start, length)));
          snprintf(prefix, sizeof(prefix), bridge ? "@%s_" : "@%s_asm_", ctx->inline_label_prefix);
          inline_asm_append(&out, &out_len, &out_cap, prefix, strlen(prefix));
          inline_asm_append(&out, &out_len, &out_cap, name_start,

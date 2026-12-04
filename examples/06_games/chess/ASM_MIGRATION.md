@@ -2310,6 +2310,114 @@ This is not fresh full/native certification; the known
 mapper/notice hygiene failures are not exempted or hidden. Conversion/compiler
 changes remain uncommitted; the diagnostic centering is already merged.
 
+## Follow-ups 195–198: isolated row-store address construction
+
+Block 27 and its general compiler fixes were committed as `1e1bd6fe` and
+fast-forward merged into local `chess`; nothing was pushed. The previously
+merged centered diagnostic splash remains included. Block 28 is already C26,
+so the next pending block is `renderer.c26:ir_store:29`.
+
+These trials isolate block 29. They do not change `ui_king_ink`, the king-status
+carry ABI or block 30's instruction sequence. The latter's backedge spelling
+alone becomes `@user_ir_store_row` to target the candidate's C label. Stable
+IDs, the independent inventory and the original production assembly remain
+intact. Evidence directories are
+`/home/opencode/chess-c26-conversion/store-address-{195,196,197,198}/`.
+
+The first readable trial uses an ordinary physical-row snapshot, a byte-wrapped
+`physical_row + ui_colors[4]`, the existing split-table word expression with
+glyph/color byte addends, a typed-pointer store and explicit X/Y handoffs:
+
+```c
+   $X := 0;
+   ir_store_row:;
+   uint8_t physical_row;
+   physical_row := $X;
+   uint8_t row_index := physical_row + ui_colors[4];
+   write_port := (uint8_t *)((uint16_t)ir_lo[row_index] +
+      ((uint16_t)ir_hi[row_index] << 8) + ui_colors[2]);
+   *write_port := ui_pixels[physical_row];
+   row_index := physical_row + ui_colors[4];
+   write_port := (uint8_t *)((uint16_t)ir_lo[row_index] +
+      ((uint16_t)ir_hi[row_index] << 8) + ui_colors[3]);
+   $X := physical_row;
+   $Y := 0;
+```
+
+**195:** the old compiler incorrectly prefixes the retained assembly backedge
+as `@inline_33_asm_user_ir_store_row`, while the C label is
+`@inline_33_user_ir_store_row`. The assembler fails its `.same` constraint;
+this diagnostic alone does not establish whether the target is out of range.
+The failed source/log and actual generated `.s26` are retained.
+
+**196:** a general inline namespace fix allows an assembly reference to a real
+C label when no assembler-owned definition of that exact spelling exists.
+Both colon labels and equals aliases retain their private namespace on a
+collision. Strings and comments are ignored, and the existing C-goto-to-asm
+bridge is preserved. The candidate backedge now resolves correctly, but the
+expanded body genuinely exceeds the existing short-branch constraint. The
+constraint is not weakened. Actual output contains **259 instructions** versus
+the original block's **27**, including scratch words and `_shl16` calls.
+
+**197:** attempted `$X := physical_row + ui_colors[4]` is outside the supported
+DRA load surface. Its parse/lowering rejection is retained; no new general
+DRA expression form is introduced as a workaround.
+
+**198:** ordinary dead byte temporaries followed by legal `$X` loads and
+adjacent captured-X snapshots enable the existing split-address lowering.
+Both addresses now use the compact low-table ADC / high-table ADC-0 sequence,
+but use X instead of Y, requiring a physical-row spill/reload. The data load
+and pointer store still materialize `ptr0`, `arg0/arg1` and scratch. The body
+has **50 instructions**; it assembles without changing `.same`, but fails
+bank7 final page/alignment capacity. No candidate ROM or linked routine size
+is claimed. `store-address-198/codegen-measurements.json` retains the measured
+instruction counts and complete compared block output. The corrected counting
+script treats no-operand instructions as separate lines.
+
+Concrete remaining general lowering work, not a request to remove capacity
+or timing checks:
+
+1. Generalize captured-index split-table address lowering to Y, with both
+   readonly byte tables using the same proven-dead local snapshot. Preserve
+   byte wrap before indexing, the low-add carry into `ADC #0`, access metadata,
+   evaluation counts and existing signed/BCD/ref/hardware exclusions.
+2. Forward the physical-row X snapshot across those Y-only calculations and
+   final X handoff without spilling or changing the incoming loop X value.
+   Reject escapes, ambiguous aliases, X clobbers and intervening calls. Every
+   retained backedge must repeat the capture before its consumers.
+3. Lower `*ordinary_zero_page_byte_pointer := indexed_byte_value` stores through
+   the pointed-to object directly as `LDY #0; LDA bytes,X; STA (pointer),Y`,
+   not through a copied ptr0 and scratch value. This is a dereference store,
+   not pointer assignment. Prove read/write permissions, unchanged pointer
+   value and Y=0 on every edge: a 3E page-cross dummy read can itself be a RAM
+   write, so a nonzero-Y substitute is not equivalent.
+
+Required executable regression coverage for these remaining fixes includes
+all row/addend wrap cases, carry from low to high address bytes, page-crossing
+port writes with canaries, all nine physical rows, both king-status ink paths,
+X/Y clobber fallbacks, and private/public label collisions at multiple inline
+sites. No coupled value-return ink rewrite is accepted in place of these fixes.
+
+The implemented namespace fix has a codegen fixture and an executable fixture
+covering all **256 loop-count bytes at two inline sites**, including zero's
+256-iteration wrap, plus an independent private-label collision check.
+The new fixtures and original C-goto bridge fixture pass **3/3** in
+`store-address-196/focused.log`. Original-compiler and updated-compiler assembly
+baseline comparison (`store-address-198/comparison.json`) preserves the full
+ROM, **112 routine layouts** and **nine stack metrics**; SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+The old compiler executable and original sources remain in the 195 directory.
+
+Block 29 is **not converted**. Its production assembly and assembly fingerprint
+are unchanged; only its migration-reason comment is updated. **Running tally:
+40 converted / 136 pending / zero unvisited (176 total).** The namespace fix,
+fixtures and this follow-up remain uncommitted. The short gate passes **698
+compile + 168 C26 e2e + 55 component/chess = 921/921 checks**. All three
+summaries were inspected in `store-address-198/iteration.log`; durations are
+in `iteration-times.tsv`. This is not fresh full/native certification.
+No existing assertions, raster oracles, timeouts,
+bank capacities or deferred mapper/notice hygiene failures are weakened.
+
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 
 Validated work through follow-up 151 was committed as `01a372ba` and

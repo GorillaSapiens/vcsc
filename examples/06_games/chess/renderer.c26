@@ -579,7 +579,7 @@ inline void ir_store(void) {
    ui_colors[4] := 0;
    ui_colors[5] := 4;
    select_rank();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_store:29). Coupled C26 zero-index row-write/ink rewrite in sweep-066 exceeds bank7 capacity.
+   // ASM-MIGRATION: problematic (renderer.c26:ir_store:29). Isolated sweeps-195/198 need Y-indexed split addresses, X-row forwarding and direct zero-index port stores; original assembly retained.
    asm {
       ldx #0
       @ir_store_row:

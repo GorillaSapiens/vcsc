@@ -1,0 +1,33 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasm: _user_again:
+// expectasm: bne.same @inline_
+// forbidasm: _asm_user_again
+// expectasm: _asm_user_private:
+// expectasm: _user_private:
+include "machine_6502.c26"
+uint8_t remaining;
+uint8_t result;
+inline void bridge(void) {
+   again:;
+   result++;
+   asm {
+      dec remaining
+      bne.same @user_again
+   }
+}
+inline void private_collision(void) {
+   private:;
+   result++;
+   asm {
+      dec remaining
+      bne.same @user_private
+      @user_private:
+      nop
+   }
+}
+void main(void) {
+   bridge();
+   bridge();
+   private_collision();
+}

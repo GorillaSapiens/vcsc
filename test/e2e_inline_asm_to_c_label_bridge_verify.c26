@@ -1,0 +1,55 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t remaining;
+uint8_t result;
+uint8_t count;
+inline void bridge(void) {
+   again:;
+   result++;
+   asm {
+      dec remaining
+      bne.same @user_again
+   }
+}
+inline void private_collision(void) {
+   private:;
+   result++;
+   asm {
+      dec remaining
+      bne.same @user_private
+      @user_private:
+      nop
+   }
+}
+void stop(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   count := 0;
+   do {
+      result := 0;
+      remaining := count;
+      bridge();
+      if (result != count || remaining) {
+         stop(1);
+      }
+      remaining := count;
+      bridge();
+      if (result != (uint8_t)(count + count) || remaining) {
+         stop(2);
+      }
+      result := 0;
+      remaining := count;
+      private_collision();
+      if (result != 1 || remaining != (uint8_t)(count - 1)) {
+         stop(3);
+      }
+      count++;
+   } while (count);
+   stop(0);
+}
