@@ -1878,3 +1878,136 @@ All three log summaries and the final status JSON were inspected; the JSON
 summary retains only the final 55-check phase. Evidence:
 `copy-write-154-iteration.{log,json}` and its `-times.tsv`.
 This is short-gate validation, not fresh full/native certification.
+
+## Follow-ups 163–165: C26 row read, alignment and store
+
+Validated compiler work and conversion through follow-up 162 were committed
+as `4d6e204a` and fast-forward merged into local `chess`; nothing was pushed.
+For the next block, `renderer.c26:ui_build_rows:22`, the preferred readable
+C26 trial is the typed-pointer form from sweep 165:
+
+```c
+   glyph_ready:;
+   uint8_t art_row;
+   art_row := $Y;
+   art_row += cell;
+   uint8_t *artwork := (uint8_t *)operand;
+   value := artwork[art_row];
+   align_row:;
+   uint8_t alignment := slot & 3;
+   if (alignment == 1) {
+      goto left_row;
+   }
+   if (alignment == 2) {
+      goto store_row;
+   }
+   value >>= 1;
+   goto store_row;
+   left_row:;
+   value <<= 1;
+   store_row:;
+   ui_pixels[cell] := value;
+   cell++;
+   if (cell & 1) {
+      goto build_row;
+   }
+```
+
+The original Y supplied by ordinary/status artwork is captured at `glyph_ready`.
+The byte addition wraps **before** indexing from `operand`; it must not become
+an untruncated word sum of Y and cell. `align_row` can be entered directly
+from block 21 for out-of-artwork rows, with its existing zero `value`; it must
+not read the uninitialized artwork locals. Alignment 1 shifts left, 2 leaves
+the byte alone, and 0/3 shift right. The store and increment precede the odd
+cell backedge, preserving the original two-row work slices and byte wrap.
+
+The assembly goal for the read is exactly:
+
+```asm
+   tya
+   clc
+   adc.z cell
+   tay
+   lda (operand),y
+   sta.z value
+```
+
+The rest should retain LDA-slot / AND-3 / CMP-1 / BEQ-left / CMP-2 / BEQ-store,
+memory LSR/ASL-value, then LDX-cell / LDA-value / STA-ui_pixels,X /
+INC-cell / LDA-cell / AND-1 / BNE-build_row. No new bank/status ABI is needed.
+
+Actual-output findings and concrete general tool fixes:
+
+1. **Captured Y and indirect read.** Sweep 165's emitted lines 7152–7171
+   contain STY-art_row / LDA-art_row / CLC / ADC-cell / STA-art_row, copy the
+   word `operand` through two scratch areas into `artwork`, then reload Y
+   before the indirect load. Extend adjacent dead-register snapshot forwarding
+   to a Y-byte-add/index consumer, and forward the unescaped typed pointer alias
+   into the fixed ordinary word backing it. Emit TYA/CLC/ADC/TAY followed by
+   `LDA (operand),Y` directly. Prove the byte sum wraps, pointer element size is
+   one, the base has suitable zero-page placement, and neither local escapes
+   or is observable elsewhere. Reject aliases/intervening writes to the base,
+   side-effectful indices, register clobbers, refs and split/hardware pointer
+   storage. Preserve target-read/access metadata and the caller's status Y.
+2. **Masked alignment and guards.** Lines 7173–7180 already share the two CMPs
+   in A, but spill/reload `alignment` first. Generalize store-to-adjacent-guard
+   forwarding to an unobservable local initialized by a direct mask and consumed
+   only by this guard chain. Omit the spill/reload; do not reread `slot` between
+   compares. Retain fallthrough A and branch targets, lexical/assembly-use and
+   address-escape checks, and separate hardware reads where required.
+3. **Discarded fixed-byte shifts.** Lines 7181–7188 use LDA / LSR-or-ASL / STA.
+   Extend the ordinary discarded compound-byte update path to memory LSR/ASL
+   for a one-bit shift of a fixed writable binary byte. This gives the original
+   RMW instruction and leaves A's alignment value intact. Do not use RMW for
+   hardware/ref/swapram/bitfield/runtime-addressed storage or change valued
+   expression semantics. Preserve permissions and semantic-use metadata.
+4. **Final indexed store.** Lines 7189–7193 load value, spill it to arg0, load
+   cell into Y and store with Y. Extend safe direct-byte array stores to use
+   a proven available/captured X index, load the index before A, and emit
+   LDX-cell / LDA-value / STA-ui_pixels,X. If an explicit X reload/snapshot is
+   needed to express the required register interface, generalize the existing
+   captured-X consumer proof to this indexed store. Retain conservative
+   fallbacks for a live unrelated X, hardware/ref bases, side effects, aliases
+   and non-unit stride. The cell increment and masked backedge at lines
+   7194–7197 already lower exactly as desired and need no fix.
+
+Sweep 163's initial `((uint8_t *)operand)[...]` spelling fails parsing: the
+current grammar does not subscript that cast-pointer expression. It is preserved
+as a syntax failure, not counted as a legal capacity trial. Sweep 164 uses the
+supported dereference spelling:
+
+```c
+   value := *(uint8_t *)((uint8_t *)operand + (uint8_t)(art_row + cell));
+```
+
+It compiles but fails bank5 final page/alignment capacity. Its actual output
+at `row-tail-164.s26:7158–7208` constructs the cast-pointer address and byte sum
+through scratch/ptr0, then reads with Y=0. The typed-pointer sweep 165 removes
+much of that generic address arithmetic and exposes the shorter fix targets
+above, but still fails bank5 capacity. Neither legal trial links; no candidate
+routine size or candidate-ROM equivalence is claimed. The parser limitation
+need not be changed to support the preferred typed-pointer C26.
+
+Regression targets for these tool changes are all byte Y/cell sums, page-edge
+base pointers, normal/status Y handoffs, all 256 pixel values and four alignment
+classes, canaries, direct alignment entry, odd/even and 255-to-0 cell backedges,
+observable/escaped locals, base aliases, index effects, register clobbers and
+const/ref/hardware/BCD exclusions. The acceptance target is the existing
+**125-byte `ui_build_rows`**, byte-identical ROM, all 112 layouts and nine stack
+metrics, plus old/new compiler assembly-baseline comparison for compiler edits.
+
+Original assembly is retained with its stable ID; no production/compiler
+conversion was accepted here. Tally remains **35 converted / 141 problematic /
+zero unvisited**. Durable evidence under
+`/home/opencode/chess-c26-conversion/` includes the three
+`row-tail-{163,164,165}-{renderer,source}.c26` snapshots and build logs, legal
+`row-tail-{164,165}-{compile.c26,s26}` output and compile logs, and candidate
+directories. `row-tail-165-retained/` rebuilt the playable ROM identically;
+`row-tail-165-retained-comparison.json` confirms unchanged 112 routine layouts
+and nine stack metrics against follow-up 162. The fresh retained-source short
+gate passed **685 compile + 160 C26 e2e + 55 component/chess = 900 checks**,
+exit 0, signal 0, in **197.39 seconds**. All three log summaries and the final
+status JSON were inspected; the JSON summary retains only the final 55-check
+phase. Evidence: `row-tail-165-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not fresh full/native certification.
+Trial notes remain uncommitted.

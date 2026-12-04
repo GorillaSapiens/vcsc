@@ -344,7 +344,7 @@ bank5 void ui_build_rows(void) {
       goto glyph_ready;
    }
    ui_king_art();
-   // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:22). Coupled C26 artwork/status rewrite in sweep-066 exceeds bank7 capacity.
+   // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:22). Isolated sweeps-164/165 identify Y/read/alignment/store lowering fixes; both still exceed bank5.
    asm {
       @user_glyph_ready:
       tya
