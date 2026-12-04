@@ -3910,6 +3910,149 @@ static bool emit_fixed_assignment_value_to_lvalue(Context *ctx, const LValueRef 
    return emit_copy_preserved_symbol_to_lvalue(ctx, dst, symbol, size);
 }
 
+//! @brief Increment a directly stored byte pointer whose expression result is unused.
+//! Never use 6502 RMW on hardware/ref/swapram or runtime-addressed storage.
+//! Valued prefix/postfix expressions and non-unit strides keep their normal path.
+static bool compile_discarded_byte_pointer_increment(Context *ctx, ASTNode *expr) {
+   LValueRef lv;
+   ContextEntry entry;
+   bool increment;
+   char symbol[256];
+   char expr_buf[256];
+   const char *formatted;
+   const char *done;
+
+   if (!classify_incdec_lvalue_expr(expr, &increment, NULL) || !increment ||
+       !resolve_lvalue(ctx, expr, &lv) || lv.size != 2 ||
+       declarator_pointer_depth(lv.declarator) != 1 ||
+       declarator_array_count(lv.declarator) != 0 ||
+       declarator_first_element_size(lv.type, lv.declarator) != 1 ||
+       lv.is_absolute_ref || lv.is_ref || lv.is_swapram || lv.is_bitfield ||
+       lv.indirect || lv.needs_runtime_address || lv.offset < 0 || lv.offset == INT_MAX)
+      return false;
+   if (lv.is_static || lv.is_zeropage || lv.is_global) {
+      entry = (ContextEntry){ .name = lv.name, .type = lv.type,
+         .declarator = lv.declarator, .is_static = lv.is_static,
+         .is_zeropage = lv.is_zeropage, .is_global = lv.is_global };
+      if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) return false;
+   }
+   else {
+      snprintf(symbol, sizeof(symbol), "%s", compiler_scratch_active_symbol());
+   }
+   require_lvalue_readable(&lv);
+   require_lvalue_writable(&lv);
+   done = next_label("ptr_inc_done");
+   if (!done) error_unreachable("unable to allocate pointer-increment label");
+   formatted = assembler_address_expr(symbol, expr_buf, sizeof(expr_buf));
+   emit_lvalue_semantic_use(ctx, &lv, "read");
+   emit_lvalue_semantic_use(ctx, &lv, "write");
+   if (lv.offset) emit(&es_code, "    inc %s + %d\n", formatted, lv.offset);
+   else emit(&es_code, "    inc %s\n", formatted);
+   emit(&es_code, "    bne %s\n    inc %s + %d\n%s:\n",
+        done, formatted, lv.offset + 1, done);
+   free((void *)done);
+   if (ctx && ctx->pointer_low_range_name && lv.name &&
+       !strcmp(ctx->pointer_low_range_name, lv.name)) {
+      ctx->pointer_low_range_known = false;
+      ctx->pointer_low_range_name = NULL;
+   }
+   return true;
+}
+
+//! @brief Strip an explicit unsigned binary word cast, without accepting effects.
+static ASTNode *split_address_word_cast(ASTNode *expr) {
+   const ASTNode *type;
+   const ASTNode *decl;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "cast") || expr->count != 2) return NULL;
+   type = cast_expr_target_type(expr);
+   decl = cast_expr_target_declarator(expr);
+   if (!type || type_size_from_node(type) != 2 || !type_is_unsigned_integer(type) ||
+       type_is_bcd_integer(type) || declarator_pointer_depth(decl) ||
+       declarator_array_count(decl)) return NULL;
+   return (ASTNode *)unwrap_expr_node(expr->children[1]);
+}
+
+//! @brief Fuse (word)low[X] + ((word)high[X] << 8) + byte into a pointer store.
+//! Read-only ordinary tables and a fixed ordinary addend permit moving its read
+//! before the high-table read. A distinct writable destination cannot alias ROM.
+//! LDA/STA preserve the low ADC carry until ADC #0 computes the upper byte.
+bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment) {
+   ASTNode *cast, *sum, *pair, *low_expr, *shift, *high_expr;
+   const ASTNode *cast_type;
+   const ASTNode *cast_decl;
+   DirectByteOperand low, high, addend;
+   LValueRef dst;
+   ContextEntry entry;
+   long long bits;
+   char symbol[256];
+   if (!ctx || !ctx->register_x_active || !assignment ||
+       strcmp(assignment->name, "assign_expr") || assignment->count != 3 ||
+       !assignment->children[0]->strval || strcmp(assignment->children[0]->strval, ":="))
+      return false;
+   cast = (ASTNode *)unwrap_expr_node(assignment->children[2]);
+   if (!cast || strcmp(cast->name, "cast") || cast->count != 2) return false;
+   cast_type = cast_expr_target_type(cast);
+   cast_decl = cast_expr_target_declarator(cast);
+   if (!cast_type || declarator_pointer_depth(cast_decl) != 1 ||
+       declarator_array_count(cast_decl) ||
+       declarator_first_element_size(cast_type, cast_decl) != 1 ||
+       expr_pointer_access(cast, ctx) != POINTER_ACCESS_READWRITE ||
+       !resolve_ref_argument_lvalue(ctx, assignment->children[1], &dst) ||
+       dst.size != 2 || declarator_pointer_depth(dst.declarator) != 1 ||
+       declarator_array_count(dst.declarator) ||
+       !pointer_types_compatible(dst.type, dst.declarator, cast_type, cast_decl) ||
+       dst.pointer_access != POINTER_ACCESS_READWRITE || dst.is_absolute_ref ||
+       dst.is_ref || dst.is_swapram || dst.is_bitfield || dst.indirect ||
+       dst.needs_runtime_address || dst.offset < 0 || dst.offset == INT_MAX)
+      return false;
+   sum = (ASTNode *)unwrap_expr_node(cast->children[1]);
+   if (!sum || strcmp(sum->name, "+") || sum->count != 2) return false;
+   pair = (ASTNode *)unwrap_expr_node(sum->children[0]);
+   if (!pair || pair->count != 2 || (strcmp(pair->name, "+") && strcmp(pair->name, "|")))
+      return false;
+   low_expr = split_address_word_cast(pair->children[0]);
+   shift = (ASTNode *)unwrap_expr_node(pair->children[1]);
+   if (!low_expr || !shift || strcmp(shift->name, "<<") || shift->count != 2 ||
+       !expr_is_integer_constant_expr(shift->children[1], &bits) || bits != 8 ||
+       type_is_bcd_integer(expr_value_type(shift->children[1], ctx)) ||
+       !(high_expr = split_address_word_cast(shift->children[0])) ||
+       !classify_direct_u8_indexed_x_operand(ctx, low_expr, &low) ||
+       !classify_direct_u8_indexed_x_operand(ctx, high_expr, &high) ||
+       !low.lv.object_is_const || !high.lv.object_is_const ||
+       !low.lv.name || !high.lv.name || !dst.name ||
+       !strcmp(dst.name, low.lv.name) || !strcmp(dst.name, high.lv.name) ||
+       !classify_direct_u8_value_operand(ctx, sum->children[1], &addend) ||
+       !direct_byte_operand_is_plain_uint8(&addend) || addend.indexed_x || addend.register_x ||
+       (!addend.immediate && !addend.direct_memory && !addend.local_scratch) ||
+       addend.lv.is_absolute_ref || addend.lv.is_ref || addend.lv.is_swapram ||
+       addend.lv.indirect || addend.lv.needs_runtime_address) return false;
+   if (dst.is_static || dst.is_zeropage || dst.is_global) {
+      entry = (ContextEntry){ .name = dst.name, .type = dst.type,
+         .declarator = dst.declarator, .is_static = dst.is_static,
+         .is_zeropage = dst.is_zeropage, .is_global = dst.is_global };
+      if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) return false;
+   }
+   else snprintf(symbol, sizeof(symbol), "%s", compiler_scratch_active_symbol());
+   require_lvalue_writable(&dst);
+   require_lvalue_readable(&low.lv);
+   require_lvalue_readable(&high.lv);
+   if (!addend.immediate) require_lvalue_readable(&addend.lv);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit(&es_code, "    clc\n");
+   emit_load_direct_byte_operand(ctx, &low);
+   emit_alu_direct_byte_operand(ctx, "adc", &addend);
+   emit_store_a_to_expr_address(symbol, dst.offset);
+   emit_load_direct_byte_operand(ctx, &high);
+   emit(&es_code, "    adc #0\n");
+   emit_store_a_to_expr_address(symbol, dst.offset + 1);
+   if (ctx->pointer_low_range_name && !strcmp(ctx->pointer_low_range_name, dst.name)) {
+      ctx->pointer_low_range_known = false;
+      ctx->pointer_low_range_name = NULL;
+   }
+   return true;
+}
+
 //! @brief Lower a discarded one-byte increment/decrement without result scratch.
 static bool compile_discarded_byte_incdec(Context *ctx, ASTNode *expr) {
    LValueRef lv;
@@ -4512,6 +4655,9 @@ void compile_expr(ASTNode *node, Context *ctx) {
    }
 
    if (!node || strcmp(node->name, "assign_expr") || node->count != 3) {
+      if (compile_discarded_byte_pointer_increment(ctx, node)) {
+         return;
+      }
       if (compile_discarded_byte_incdec(ctx, node)) {
          return;
       }
@@ -4536,6 +4682,9 @@ void compile_expr(ASTNode *node, Context *ctx) {
       return;
    }
    if (compile_discarded_simple_assignment_chain(ctx, node)) {
+      return;
+   }
+   if (compile_direct_indexed_split_address(ctx, node)) {
       return;
    }
 

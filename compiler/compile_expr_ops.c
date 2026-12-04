@@ -817,7 +817,11 @@ bool compile_expr_operator_to_slot(ASTNode *expr, Context *ctx, ContextEntry *ds
          unsigned char *one;
          ExprFixedScratch scratch;
          tmp_size = lv.size > 0 ? lv.size : dst->size;
-         bool save_address = lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address);
+         /* A runtime-indexed pointer field must evaluate its address once too:
+            otherwise the read and write can repeat an index's ++/-- effects. */
+         bool save_address = lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address) ||
+            (declarator_pointer_depth(lv.declarator) > 0 && lv.needs_runtime_address &&
+             !lv.is_absolute_ref && !lv.is_swapram);
          expr_fixed_scratch_prepare(ctx, tmp_size + (save_address ? get_size("*") : 0), &scratch);
          if (save_address && !emit_save_lvalue_address(ctx, &lv, scratch.symbol, tmp_size)) {
             expr_fixed_scratch_finish(&scratch);

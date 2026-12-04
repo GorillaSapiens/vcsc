@@ -1,0 +1,151 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+zeropage uint8_t *pointer;
+uint8_t *ordinary;
+uint16_t bits;
+uint16_t expected;
+uint8_t *result;
+uint8_t saved_a;
+uint8_t saved_x;
+uint8_t saved_y;
+uint8_t status;
+struct Holder {
+   uint8_t padding;
+   uint8_t *pointer;
+   uint8_t sentinel;
+};
+Holder holder;
+Holder holders[2];
+uint8_t index;
+struct Triple {
+   uint8_t bytes[3];
+};
+Triple *wide;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void ref_increment(ref uint8_t *target) {
+   target++;
+}
+void main(void) {
+   uint8_t *local;
+   static uint8_t *persistent;
+   const uint8_t *constant_data;
+   bits := 0;
+   do {
+      expected := bits + 1;
+      pointer := (uint8_t *)bits;
+      pointer++;
+      if ((uint16_t)pointer != expected) {
+         fail(1);
+      }
+      pointer := (uint8_t *)bits;
+      ++pointer;
+      if ((uint16_t)pointer != expected) {
+         fail(2);
+      }
+      ordinary := (uint8_t *)bits;
+      ordinary++;
+      if ((uint16_t)ordinary != expected) {
+         fail(3);
+      }
+      local := (uint8_t *)bits;
+      ++local;
+      if ((uint16_t)local != expected) {
+         fail(4);
+      }
+      persistent := (uint8_t *)bits;
+      persistent++;
+      if ((uint16_t)persistent != expected) {
+         fail(5);
+      }
+      bits++;
+   }
+   while (bits);
+   pointer := (uint8_t *)0x12ff;
+   result := pointer++;
+   if ((uint16_t)result != 0x12ff || (uint16_t)pointer != 0x1300) {
+      fail(6);
+   }
+   result := ++pointer;
+   if ((uint16_t)result != 0x1301 || (uint16_t)pointer != 0x1301) {
+      fail(7);
+   }
+   ref_increment(pointer);
+   if ((uint16_t)pointer != 0x1302) {
+      fail(8);
+   }
+   constant_data := (const uint8_t *)0x12ff;
+   constant_data++;
+   if ((uint16_t)constant_data != 0x1300) {
+      fail(9);
+   }
+   holder.padding := 0x5a;
+   holder.sentinel := 0xa5;
+   holder.pointer := (uint8_t *)0xffff;
+   holder.pointer++;
+   if ((uint16_t)holder.pointer != 0 || holder.padding != 0x5a || holder.sentinel != 0xa5) {
+      fail(10);
+   }
+   pointer := (uint8_t *)0x12ff;
+   $A := 0x5a;
+   $X := 0xa7;
+   $Y := 0xb8;
+   asm {
+      sec
+   }
+   pointer++;
+   saved_a := $A;
+   saved_x := $X;
+   saved_y := $Y;
+   asm {
+      php
+      pla
+   }
+   status := $A;
+   if (saved_a != 0x5a || saved_x != 0xa7 || saved_y != 0xb8 || !(status & 1)) {
+      fail(11);
+   }
+   holders[0].pointer := (uint8_t *)0x12ff;
+   holders[1].pointer := (uint8_t *)0x5678;
+   index := 0;
+   holders[index++].pointer++;
+   if (index != 1) {
+      fail(12);
+   }
+   if ((uint16_t)holders[0].pointer != 0x1300) {
+      fail(14);
+   }
+   if ((uint16_t)holders[1].pointer != 0x5678) {
+      fail(15);
+   }
+   index := 0;
+   result := holders[index++].pointer++;
+   if (index != 1 || (uint16_t)result != 0x1300 || (uint16_t)holders[0].pointer != 0x1301) {
+      fail(16);
+   }
+   index := 0;
+   result := ++holders[index++].pointer;
+   if (index != 1 || (uint16_t)result != 0x1302 || (uint16_t)holders[0].pointer != 0x1302) {
+      fail(17);
+   }
+   index := 0;
+   result := holders[index++].pointer--;
+   if (index != 1 || (uint16_t)result != 0x1302 || (uint16_t)holders[0].pointer != 0x1301) {
+      fail(18);
+   }
+   wide := (Triple *)0x12ff;
+   wide++;
+   if ((uint16_t)wide != 0x1302) {
+      fail(13);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

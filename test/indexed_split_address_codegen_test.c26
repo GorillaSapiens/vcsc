@@ -1,0 +1,45 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc build
+// expectasmordered: clc
+// expectasmordered: lda low,x
+// expectasmordered: adc offset
+// expectasmordered: sta  destination
+// expectasmordered: lda high,x
+// expectasmordered: adc #0
+// expectasmordered: sta  destination + 1
+// expectasmordered: lda rank
+// expectasmordered: and #$01
+// expectasmordered: bne @if_false_
+// expectasmordered: lda cell
+// expectasmordered: bne @if_false_
+// expectasmordered: inc destination
+// expectasmordered: bne @ptr_inc_done_
+// expectasmordered: inc destination + 1
+// forbidasm: build$selected
+// forbidasm: __vcsc_scratch_
+// forbidasm: jsr _shl16
+// forbidasm: sta ptr0
+// forbidasm: stx
+include "machine_6502.c26"
+const uint8_t low[4] := {0,255,128,1};
+const uint8_t high[4] := {255,255,18,0};
+uint16_t offset;
+zeropage uint8_t *destination;
+uint8_t rank;
+uint8_t cell;
+void build(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)high[selected] << 8) + (uint8_t)offset);
+   if (!(rank & 1) && !cell) {
+      destination++;
+   }
+   asm {
+      nop
+   }
+}
+void main(void) {
+   build();
+}

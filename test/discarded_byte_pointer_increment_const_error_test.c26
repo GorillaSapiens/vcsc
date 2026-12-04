@@ -1,0 +1,12 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: cannot write const object
+// CC0-1.0.
+include "machine_6502.c26"
+struct Box {
+   uint8_t *pointer;
+};
+const Box box := {(uint8_t *)0};
+void main(void) {
+   box.pointer++;
+}

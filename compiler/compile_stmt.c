@@ -5111,6 +5111,49 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
    return 2;
 }
 
+//! @brief Forward an otherwise unobservable automatic X snapshot into a split address.
+//! The declaration, capture and assignment are adjacent at function scope. No
+//! earlier/later C use, address escape or assembler spelling may observe the slot.
+static int compile_captured_x_split_address(ASTNode *list, int start, Context *ctx) {
+   ASTNode *decl, *items, *item, *capture, *source;
+   const ASTNode *declarator;
+   const char *name, *target;
+   ContextEntry *entry;
+   bool lowered;
+   if (!list || !ctx || ctx->statement_root != list || ctx->register_x_active ||
+       start + 2 >= list->count) return 0;
+   decl = list->children[start];
+   capture = list->children[start + 1];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
+       !(items = decl->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 ||
+       !is_empty(item->children[0]) || !is_empty(item->children[item->count - 1]) ||
+       !capture || strcmp(capture->name, "assign_expr") || capture->count != 3 ||
+       !capture->children[0]->strval || strcmp(capture->children[0]->strval, ":=")) return 0;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   target = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(capture->children[1]));
+   source = (ASTNode *)unwrap_expr_node(capture->children[2]);
+   if (!name || !target || strcmp(name, target) || !source || source->kind != AST_DRA ||
+       !source->strval || strcmp(source->strval, "$X") ||
+       type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       declarator_pointer_depth(declarator) || declarator_array_count(declarator)) return 0;
+   for (int i = 0; i < list->count; ++i) {
+      if (i >= start && i <= start + 2) continue;
+      if (dual_index_mentions(list->children[i], name)) return 0;
+   }
+   entry = ctx_lookup(ctx, name);
+   if (!entry || entry->size != 1 || entry->is_global || entry->is_ref ||
+       entry->is_absolute_ref || entry->is_swapram || entry->is_register_x) return 0;
+   entry->is_register_x = true;
+   ctx->register_x_active = true;
+   lowered = compile_direct_indexed_split_address(ctx, list->children[start + 2]);
+   entry->is_register_x = false;
+   ctx->register_x_active = false;
+   return lowered ? 3 : 0;
+}
+
 //! @brief Match a side-effect-free mask of an ordinary byte already held in A.
 static bool live_a_mask(Context *ctx, ASTNode *expr, const LValueRef *src,
                         long long *mask) {
@@ -5449,6 +5492,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+      direct_u8_chain_count = compile_captured_x_split_address(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
 
       if (i + 1 < node->count) {
          ASTNode *first_jump = direct_byte_guard_goto(stmt, ctx);

@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc postfix
+// expectasmordered: inc pointer
+// expectasmordered: bne @ptr_inc_done_
+// expectasmordered: inc pointer + 1
+// expectasmordered: .proc prefix
+// expectasmordered: inc pointer
+// expectasmordered: bne @ptr_inc_done_
+// expectasmordered: inc pointer + 1
+// forbidasm: __vcsc_scratch_
+// forbidasm: adc
+// forbidasm: sta pointer
+include "machine_6502.c26"
+zeropage uint8_t *pointer;
+void postfix(void) {
+   pointer++;
+}
+void prefix(void) {
+   ++pointer;
+}
+void main(void) {
+   postfix();
+   prefix();
+}

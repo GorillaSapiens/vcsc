@@ -50,6 +50,8 @@ inline void ir_row_index(void) {
 }
 // Omit row zero's NOP; rows six/seven use PHA padding; row eight ends in JMP.
 // The complete rank is 1024 bytes, with no instruction at the write-port edge.
+// Read-only view of the bank2 kernel JMP; extern allocates no additional bytes.
+extern const uint8_t ir_return[3];
 bank2 void ir_copy_read(void) {
    // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:5). sweep-065 cannot access assembler-only kernel byte array ir_row from C26.
    asm {
@@ -117,37 +119,22 @@ bank2 void ir_copy_read(void) {
       goto copy_done;
       copy_jump:;
       ui_pixels[0] := IR_OPCODE_JMP_ABSOLUTE;
-      // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:9). sweep-054 cannot access assembler-only kernel label ir_return from C26.
-      asm {
-         lda ir_return + 1
-         sta.z ui_pixels + 1
-         lda ir_return + 2
-         sta.z ui_pixels + 2
-      }
+      // C26-MIGRATION: renderer.c26:ir_copy_read:9; 133 -> 133 bytes, identical ROM (sweep-146).
+      ui_pixels[1] := ir_return[1];
+      ui_pixels[2] := ir_return[2];
       source := 3;
    }
    copy_done:;
 }
 bank7 void ir_copy(void) {
    ir_row_index();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_copy:10). sweep-058 address construction and pointer increment overflow bank7.
-   asm {
-      clc
-      lda ir_lo,x
-      adc.z offset
-      sta.z write_port
-      lda ir_hi,x
-      adc #0
-      sta.z write_port + 1
-      lda.z rank
-      and #1
-      bne @copy_address_ready
-      lda.z cell
-      bne @copy_address_ready
-      inc.z write_port
-      bne @copy_address_ready
-      inc.z write_port + 1
-      @copy_address_ready:
+   // C26-MIGRATION: renderer.c26:ir_copy:10; 95 -> 95 bytes, identical ROM (sweep-151).
+   uint8_t row_index;
+   row_index := $X;
+   write_port := (uint8_t *)((uint16_t)ir_lo[row_index] +
+      ((uint16_t)ir_hi[row_index] << 8) + (uint8_t)offset);
+   if (!(rank & 1) && !cell) {
+      write_port++;
    }
    select_rank();
    // ASM-MIGRATION: problematic (renderer.c26:ir_copy:11). sweep-064 zero-index pointer-write loop and offset update overflow bank7.

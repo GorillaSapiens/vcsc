@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasm: lda  $0400
+// expectasm: lda  $0400 + 1
+// expectasm: lda #<{$0500 + 0}
+// expectasm: lda #>{$0500 + 0}
+// expectasm: sta (ptr0),y
+// expectasm: adc #$03
+// forbidasm: inc $0400
+// forbidasm: inc $0500
+// forbidasm: inc hardware
+// forbidasm: inc wide
+include "machine_6502.c26"
+uint8_t *hardware @[0x0400/0x0500];
+struct Triple {
+   uint8_t bytes[3];
+};
+Triple *wide;
+void main(void) {
+   hardware++;
+   ++hardware;
+   wide++;
+   ++wide;
+}

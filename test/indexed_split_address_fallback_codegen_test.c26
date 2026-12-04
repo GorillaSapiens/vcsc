@@ -1,0 +1,84 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc live
+// expectasmordered: stx live$selected
+// expectasmordered: .proc barrier
+// expectasmordered: stx barrier$selected
+// expectasmordered: inx
+// expectasmordered: .proc mutable_table
+// expectasmordered: stx mutable_table$selected
+// expectasmordered: .proc asm_use
+// expectasmordered: stx asm_use$selected
+// expectasmordered: .proc hardware_offset
+// expectasmordered: stx hardware_offset$selected
+// expectasmordered: .proc effectful_offset
+// expectasmordered: stx effectful_offset$selected
+// expectasmordered: .proc hardware_table
+// expectasmordered: stx hardware_table$selected
+include "machine_6502.c26"
+const uint8_t low[4] := {0,255,128,1};
+const uint8_t high[4] := {255,255,18,0};
+uint8_t mutable_high[4];
+uint16_t offset;
+uint8_t *destination;
+uint8_t observed;
+uint16_t port @[0x0400/none];
+const uint8_t hardware_high[4] @[0x0500/none];
+void live(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)high[selected] << 8) + (uint8_t)offset);
+   observed := selected;
+}
+void barrier(void) {
+   uint8_t selected;
+   selected := $X;
+   asm {
+      inx
+   }
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)high[selected] << 8) + (uint8_t)offset);
+}
+void mutable_table(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)mutable_high[selected] << 8) + (uint8_t)offset);
+}
+void asm_use(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)high[selected] << 8) + (uint8_t)offset);
+   asm {
+      lda asm_use$selected
+   }
+}
+void hardware_offset(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)high[selected] << 8) + (uint8_t)port);
+}
+void effectful_offset(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)high[selected] << 8) + (uint8_t)offset++);
+}
+void hardware_table(void) {
+   uint8_t selected;
+   selected := $X;
+   destination := (uint8_t *)((uint16_t)low[selected] +
+      ((uint16_t)hardware_high[selected] << 8) + (uint8_t)offset);
+}
+void main(void) {
+   live();
+   barrier();
+   mutable_table();
+   asm_use();
+   hardware_offset();
+   effectful_offset();
+   hardware_table();
+}

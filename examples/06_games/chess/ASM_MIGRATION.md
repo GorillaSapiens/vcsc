@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**31 converted, 145 problematic, zero unvisited**. This completes the visitation
+**33 converted, 143 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 234 executable instructions and twenty-four labels, plus one zero-byte equate.
+remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
@@ -908,39 +908,6 @@ passed an initial focused check; supervised production-oracle and full iteration
 results are recorded below when complete. No fresh full-suite/native
 certification is claimed for this compiler change.
 
-## Follow-up 145: copy-tail exit handoff
-
-`renderer.c26:ir_copy_read:8` is now `goto copy_done;`, using the C26
-convergence label introduced by follow-up 144. Its one assembly JMP is
-removed along with the now-unreferenced `@jump_end` label. The final zero-byte
-`asm @done:;` is also removed: block 8 contained its last incoming reference,
-and all other exits already target the C26 label. No instruction in blocks 5
-or 9 is changed. Tally: **31 converted / 145 problematic / zero unvisited**.
-The original source remains in parent commit `06098b3e`.
-
-No compiler change was needed. Same-tool assembly and final C26 builds are
-byte-identical, with `ir_copy_read` **133 -> 133 bytes**, all **112 routine
-layouts** and all **nine stack metrics** unchanged. SHA-256 remains
-`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
-The emitted JMP retains its original absolute target, preserving
-mapper/register/flag behavior, timing/video, graphics clearing, search budgets
-and the 30-frame post-human-move pause.
-
-Evidence under `/home/opencode/chess-c26-conversion/`:
-`copy-tail-exit-145-assembly/`, `copy-tail-exit-145-candidate/`,
-`copy-tail-exit-145-final/`, their build logs and
-`copy-tail-exit-145-comparison.json`. The supervised focused run passed
-**3/3**, exit 0, signal 0, in **0.32 seconds**; its log summary and final
-status JSON were inspected (`copy-tail-exit-145-focused.{json,log}`). It
-includes the existing exhaustive copy-tail decision and far-goto fixtures,
-plus the independent migration inventory check. `git diff --check` passed.
-The fresh supervised short gate passed **668 compile + 155 C26 e2e +
-55 component/chess = 878 checks**, exit 0, signal 0, in **205.14 seconds**.
-All three log summaries and final status JSON were inspected; the JSON
-summary retains only the final 55-check phase. Evidence:
-`copy-tail-exit-145-iteration.{json,log}` and its `-times.tsv`.
-`git diff --check` passed. This is short-gate validation, not fresh full/native
-certification.
 The supervised six-case focused run passed **6/6**, exit 0, signal 0, in
 31.77 seconds; its final summary and status JSON were inspected. The executable
 fixture was then extended with automatic/static-local and constant-index array
@@ -1173,3 +1140,307 @@ inspected; the JSON summary retains only the final 55-check phase. Evidence:
 `copy-tail-144-iteration.{json,log}` and `copy-tail-144-iteration-times.tsv`.
 `git diff --check` passed. This is short-gate validation; no fresh full/native
 certification is claimed for this compiler change.
+
+## Follow-up 145: copy-tail exit handoff
+
+`renderer.c26:ir_copy_read:8` is now `goto copy_done;`, using the C26
+convergence label introduced by follow-up 144. Its one assembly JMP is
+removed along with the now-unreferenced `@jump_end` label. The final zero-byte
+`asm @done:;` is also removed: block 8 contained its last incoming reference,
+and all other exits already target the C26 label. No instruction in blocks 5
+or 9 is changed. Tally: **31 converted / 145 problematic / zero unvisited**.
+The original source remains in parent commit `06098b3e`.
+
+No compiler change was needed. Same-tool assembly and final C26 builds are
+byte-identical, with `ir_copy_read` **133 -> 133 bytes**, all **112 routine
+layouts** and all **nine stack metrics** unchanged. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+The emitted JMP retains its original absolute target, preserving
+mapper/register/flag behavior, timing/video, graphics clearing, search budgets
+and the 30-frame post-human-move pause.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`copy-tail-exit-145-assembly/`, `copy-tail-exit-145-candidate/`,
+`copy-tail-exit-145-final/`, their build logs and
+`copy-tail-exit-145-comparison.json`. The supervised focused run passed
+**3/3**, exit 0, signal 0, in **0.32 seconds**; its log summary and final
+status JSON were inspected (`copy-tail-exit-145-focused.{json,log}`). It
+includes the existing exhaustive copy-tail decision and far-goto fixtures,
+plus the independent migration inventory check. `git diff --check` passed.
+The fresh supervised short gate passed **668 compile + 155 C26 e2e +
+55 component/chess = 878 checks**, exit 0, signal 0, in **205.14 seconds**.
+All three log summaries and final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`copy-tail-exit-145-iteration.{json,log}` and its `-times.tsv`.
+`git diff --check` passed. This is short-gate validation, not fresh full/native
+certification.
+
+## Follow-up 146: read-only C26 view of kernel JMP operands
+
+`renderer.c26:ir_copy_read:9` is now two ordinary C26 assignments from
+`ir_return[1]` and `ir_return[2]` to the corresponding `ui_pixels` bytes.
+An `extern const uint8_t ir_return[3];` declaration exposes the existing
+assembler-defined three-byte JMP as a read-only byte array. This uses existing
+language/compiler support, allocates no object and adds no production assembly.
+Both the kernel template and its reader remain in bank2; no bank bridge or
+address relocation is changed. The original kernel label/JMP definition is
+untouched, including the dynamically linked operand values.
+
+This resolves the assembler-label access obstacle recorded by sweep-054
+without altering that historical trial. Four executable assembly instructions
+are removed, with no label removed. Tally: **32 converted / 144 problematic /
+zero unvisited**. The original block remains in parent commit `f66b356d`.
+
+No compiler changes were required. Same-tool assembly and final C26 ROMs
+are byte-identical, `ir_copy_read` **133 -> 133 bytes**, all **112 routine
+layouts** and all **nine stack metrics** unchanged. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+This retains the actual kernel JMP operand reads and all mapper/register/flag,
+timing/video, graphics clearing, search-budget and post-human-move pause
+behavior. The external declaration does not duplicate the kernel data.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/`:
+`copy-return-bytes-146-assembly/`, `copy-return-bytes-146-candidate/`,
+`copy-return-bytes-146-final/`, their build logs, and
+`copy-return-bytes-146-comparison.json`. The supervised focused run passed
+**2/2**, exit 0, signal 0, in **70.99 seconds**, covering the independent
+kernel-mnemonic ROM reference and the migration inventory check. Its summary
+and status JSON were inspected (`copy-return-bytes-146-focused.{json,log}`).
+`git diff --check` passed. The fresh supervised short gate passed **668 compile
++ 155 C26 e2e + 55 component/chess = 878 checks**, exit 0, signal 0, in
+**226.05 seconds**. All three log summaries and final status JSON were
+inspected; the JSON summary retains only the last 55-check phase. Evidence:
+`copy-return-bytes-146-iteration.{json,log}` and its `-times.tsv`.
+This is short-gate validation, not fresh full/native certification.
+
+## Follow-up 147: rejected isolated copy-address construction
+
+Retried `renderer.c26:ir_copy:10` with the same compiler as its assembly
+baseline. Trials were built from separate durable source snapshots, leaving
+the block-9 short gate's playable source unchanged while it ran. Each trial
+captured X into an automatic byte, constructed the write-port address from
+`ir_lo`/`ir_hi` and only the low byte of `offset`, then used the accepted
+compact C26 goto guards for the optional even-rank/cell-zero increment.
+The mapper selection and following block-11 write loop were untouched.
+
+Three legal candidates were rejected for bank7 final page/alignment capacity:
+one combined 16-bit sum, split word construction followed by byte pointer
+addition, and explicit low/high-byte views followed by pointer addition.
+The first two report pinned placement component 133; the byte-view trial
+reports component 141. None linked, so no candidate ROM, linked routine size
+or candidate stack comparison is claimed. An initial byte-view spelling was
+also rejected by the parser; its corrected explicit cast spelling compiled
+but then failed bank capacity. That failed syntax run is retained separately.
+
+Generated assembly pinpoints the remaining overhead: capturing/reloading X,
+generic indexed table reads through pointer temporaries during word promotion,
+a general `_shl16` helper for the shifted high byte, intermediate word copies,
+and pointer-update bookkeeping. The corrected byte-view spelling avoids the
+word-shift expression but still exceeds capacity. A future accepted conversion
+needs proven indexed split-word/add lowering, a safe live-index handoff and
+compact pointer updates; the earlier compact guard work alone is insufficient.
+No compiler, mapper, bank limits, assertions or acceptance policy was changed.
+
+The original assembly remains in the playable source with an updated rejection
+marker. The accepted block-9 conversion remains intact and uncommitted.
+Tally remains **32 converted / 144 problematic / zero unvisited**. Historical
+sweep-058 is unchanged. Durable evidence under
+`/home/opencode/chess-c26-conversion/` includes `copy-address-147-assembly/`,
+the `copy-address-147-{word,split,byte-views,byte-views-corrected}` failed build
+logs/directories; exact word/split/rejected-byte-view renderer snapshots;
+`copy-address-147-renderer.c26` (corrected byte-view candidate), the alternate
+build source, and the word/split/byte-view generated `.s26` files. These
+evidence-only sources are not included by the production example.
+The retained-source build succeeded (`copy-address-147-retained/` and its log),
+and its playable `vcs_chess.3e.bin` compares byte-for-byte equal to the
+same-tool assembly baseline. The fresh retained-source short gate passed
+**668 compile + 155 C26 e2e + 55 component/chess = 878 checks**, exit 0,
+signal 0, in **187.67 seconds**. All three log summaries and final status JSON
+were inspected; the JSON summary retains only the final 55-check phase.
+Evidence: `copy-address-147-iteration.{json,log}` and its `-times.tsv`.
+`git diff --check` passed. This validates the retained assembly checkpoint,
+not any rejected candidate or fresh full/native certification.
+
+## Follow-up 148: test the direct short-circuit pointer guard
+
+Tested the user's preferred spelling, `if (!(rank & 1) && !cell) {
+write_port++; }`, in a separate block-10 candidate with the same combined
+address expression as follow-up 147. **The condition already lowers exactly
+as desired**: LDA rank / AND #1 / BNE skip / LDA cell / BNE skip, with no
+extra comparison, truth-value scratch or JMP bridge. `cell` is emitted under
+its symbolic alias `startup_scratch + 3`. Explicit gotos are unnecessary for
+this guard, and no guard-lowering tool fix is needed for this spelling.
+
+The increment body still copies the two-byte pointer through scratch and
+performs a general add-one/copy-back sequence instead of INC-low/BNE/INC-high.
+The address construction still takes its generic widened-expression path.
+Thus the remaining tool fixes are compact discarded byte-pointer increments
+and indexed split-word/address-add lowering with safe captured-X reuse.
+The full isolated candidate again failed bank7 final page/alignment capacity
+(pinned component 133); no linked candidate size or ROM is claimed.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`copy-address-148-renderer.c26` (exact candidate),
+`copy-address-148-source.c26` and `copy-address-148-compile.c26`,
+`copy-address-148.s26` (condition and increment at lines 6828–6852), and
+`copy-address-148-candidate.log` with its failed build directory.
+Playable source and compiler are unchanged by this experiment. The tally
+remains **32 converted / 144 problematic / zero unvisited**. The retained-source
+878-check pass above remains the latest validation; no fresh candidate or
+native certification is implied.
+
+## Follow-up 149: prefix versus postfix pointer increment
+
+Compared `++write_port;` with follow-up 148's `write_port++;` in the same
+short-circuit guard. **No improvement:** each increment body has 19 emitted
+instructions. Postfix copies the old result to scratch before the update;
+prefix copies the new result afterward, even though the expression result
+is discarded. The complete `ir_copy` routines have identical instruction
+multisets, reordered only; neither uses compact INC/BNE/INC. This is a
+compiler-output comparison, not a linked candidate size or ROM claim.
+The compiler needs discarded-result pointer-increment lowering for both forms.
+
+Evidence under `/home/opencode/chess-c26-conversion/`:
+`copy-address-149-renderer.c26`, `copy-address-149-compile.c26`,
+`copy-address-149.s26`, the extracted `copy-address-149-routine.s26`, and
+`copy-address-149-comparison.txt`, compared against `copy-address-148.s26`.
+Playable source/compiler and migration tally remain unchanged.
+
+## Follow-up 150: discarded byte-pointer increment lowering
+
+Implemented the requested compiler fix in `compiler/compile_expr_flow.c`:
+discarded `pointer++;` and `++pointer;` now use INC-low / BNE-done / INC-high
+for an ordinary directly addressed two-byte pointer with unit element stride.
+The same lowering covers fixed pointer fields and automatic/static/global/
+zero-page storage. It validates read/write permissions and invalidates tracked
+pointer low-byte range facts. Hardware bindings, refs, swapram, bitfields,
+runtime-addressed storage, non-unit strides, pointer decrements and valued
+results retain their established lowering. Pointer-to-const data remains
+incrementable, but a const pointer field in a const object remains unwritable.
+
+The direct increment body shrinks from **19 instructions to 3** in the block-10
+candidate. The prefix/postfix `ir_copy` assembly outputs are now identical.
+The preferred `if (!(rank & 1) && !cell)` guard still produces its original
+two direct skip branches. The rest of block 10's address construction still
+requires the split-word/indexed-address tool work identified above; its full
+C26 candidate still fails bank7 capacity. No complete block-10 conversion,
+linked candidate size or candidate-ROM equivalence is claimed. The playable
+source retains the original block-10 assembly. Tally remains **32 converted /
+144 problematic / zero unvisited**.
+
+An extended regression exposed a pre-existing generic fallback bug for a
+runtime-indexed pointer field: its address (and index increment) was evaluated
+again for the write. An old/new compiler probe reproduced that same failure
+with both compilers. `compiler/compile_expr_ops.c` now snapshots such a computed
+pointer-lvalue address once, using the existing address-save mechanism, for
+both valued and discarded increments/decrements. Tests retain the index-count,
+updated-object and untouched-neighbor assertions, and exercise valued prefix,
+postfix and decrement results. No failing assertion was removed from the real
+regression. The diagnostic-only old/new probe omits the new fast path's
+register-preservation assertion solely so the old compiler can reach the
+independent index-effect check; it is not an acceptance test.
+
+Four new fixtures pin the scratch-free three-instruction prefix/postfix
+sequence, preserve split hardware read/write handling and larger strides,
+retain const-object diagnostics, and execute every **65,536 pointer bit
+patterns** for both forms and for several ordinary storage classes. Executable
+coverage also checks valued results, ref fallback, const pointees, fixed and
+runtime-indexed fields, neighboring bytes, stride-three pointers, and the
+direct sequence's preservation of A/X/Y/carry. Two existing pointer-expression
+and writeonly-dereference regressions remain included in focused runs.
+
+Failed/incomplete trial evidence is retained rather than overwritten:
+`pointer-discard-150-focused` passed 3/5 (incorrect hardware-store text oracle
+and unsupported readonly fixture syntax); `-focused-corrected` passed 5/5.
+The extended `-focused-final` and `-focused-final-corrected` each passed 5/6,
+with the index-effect check failing. The first effects fixture also used a
+pointer-to-array declaration where an array of pointer fields was intended;
+the corrected array-of-structs fixture exposed the same real fallback defect.
+The address fix then passed 6/6 (`-focused-address-fixed`). After adding
+valued runtime-field cases, the final supervised `-focused-complete` run
+passed **6/6**, exit 0, signal 0, in **2.16 seconds**; its summary and status
+JSON were inspected. All these log/status families live under
+`/home/opencode/chess-c26-conversion/`.
+
+Old/new compiler builds of the playable assembly baseline remain byte-identical,
+with all **112 routine layouts and nine stack metrics unchanged**; `ir_copy`
+remains **95 bytes**. ROM SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Evidence includes `pointer-discard-150-parent-assembly/`,
+`pointer-discard-150-final-assembly/`, their logs,
+`pointer-discard-150-final-comparison.json`, prefix/postfix generated `.s26`
+files and `pointer-discard-150-increment-comparison.txt`. The failed full
+candidate has its own `pointer-discard-150-address-candidate` evidence prefix.
+The old/new fallback defect probe is retained as `pointer-discard-150-probe-*`
+and its comparison log; the original register-check comparison is retained
+separately as `pointer-discard-150-effect-*`. `git diff --check` passed.
+The fresh supervised short gate passed **671 compile + 156 C26 e2e +
+55 component/chess = 882 checks**, exit 0, signal 0, in **194.78 seconds**.
+All three log summaries and final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`pointer-discard-150-iteration.{json,log}` and its `-times.tsv`.
+`git diff --check` passed. This is short-gate validation; no fresh full/native
+certification is claimed for these compiler changes.
+
+## Follow-up 151: indexed split-table copy address
+
+Converted `renderer.c26:ir_copy:10` to the readable C26 proposed in follow-up
+148: capture `$X` in `row_index`, construct `write_port` from unsigned widened
+`ir_lo[row_index]`, shifted `ir_hi[row_index]`, and **only `(uint8_t)offset`**,
+then use `if (!(rank & 1) && !cell) { write_port++; }`. The emitted sequence is
+the original CLC / LDA-low,X / ADC-offset / STA-low / LDA-high,X / ADC-0 /
+STA-high, followed by the original short-circuit branches and compact pointer
+increment. `ir_copy` remains **95 -> 95 bytes**, with a byte-identical full ROM.
+This removes **16 assembly instructions and one assembly-only label**.
+Tally: **33 converted / 143 problematic / zero unvisited**. Historical rejected
+trials remain unchanged; this is their accepted compiler-enabled follow-up.
+
+The general expression lowering in `compiler/compile_expr_flow.c` recognizes
+explicit unsigned binary word casts around ordinary read-only indexed byte
+tables, joined with addition or OR, plus a plain direct byte addend, assigned
+through an explicit compatible byte-pointer cast. It uses the existing indexed
+operand and semantic-use machinery. The destination must be ordinary fixed
+storage; hardware/ref/swapram/bitfield/runtime-addressed destinations and
+effectful or hardware addends fall back. Moving the addend read ahead of the
+high-table read is limited to read-only ordinary tables, and neither table may
+be the destination. The carry survives the intervening loads and stores.
+Write permissions and pointer low-range invalidation remain enforced.
+
+`compiler/compile_stmt.c` additionally forwards an adjacent function-scope
+automatic byte declaration / `$X` capture / recognized assignment without a
+scratch spill. It proves there are no earlier/later lexical or assembly uses
+of that local, temporarily binds it to X only for the recognized expression,
+and restores compiler state on success or fallback. Barriers, observable
+captures, unsupported expressions and mutable tables retain generic lowering.
+No mixed-assembly peephole policy, kernel assembly, or runtime helper changed.
+
+Five new focused fixtures pass **5/5**, exit 0, signal 0, in **3.36 seconds**
+(`indexed-address-151-focused-complete.{log,json}`; summary/status inspected).
+The assembly oracle pins the carry chain, scratch-free X capture and preferred
+guard/increment. Fallback oracles retain live captures, inline-assembly uses,
+an intervening X clobber, mutable/hardware tables, hardware addends and effectful
+offsets. Diagnostic fixtures preserve signed-mixing and const-object errors.
+The executable fixture tests **65,536 index/addend combinations** for each of
+addition, OR, automatic pointer storage and fixed pointer-field storage,
+including ignored nonzero offset high bytes, 16-bit wraparound, untouched
+neighbor bytes, X/Y preservation, final A/carry, and fallback side effects.
+Earlier passing focused runs are retained at their separate evidence prefixes.
+
+Three-way comparison of the pre-fix compiler assembly baseline, updated
+compiler assembly baseline and updated compiler C26 candidate confirms identical
+ROM bytes, all **112 routine layouts and nine stack metrics**. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes
+`indexed-address-151-{parent-assembly,final-assembly,final-candidate}/`, their
+build logs, `indexed-address-151-comparison.json`, the assembly-baseline renderer
+and source snapshots, and `indexed-address-151-first.s26`. Initial successful
+isolated-candidate evidence remains at `indexed-address-151-first-candidate/`.
+The reviewed renderer assembly allowlist is now **589 instructions**, hash
+`1d8e2b0020f9e0d7baed7e80504b0b00b4daed4b653d99e244703e90f26a5266`.
+The fresh supervised short gate passed **675 compile + 157 C26 e2e +
+55 component/chess = 887 checks**, exit 0, signal 0, in **196.55 seconds**.
+All three log summaries and the final status JSON were inspected; the JSON
+summary retains only the final 55-check phase. Evidence:
+`indexed-address-151-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not new full/native certification.
+Changes remain uncommitted and nothing has been pushed.
