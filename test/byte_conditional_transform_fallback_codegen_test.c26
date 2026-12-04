@@ -1,0 +1,93 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// forbidasm: ; begin byte conditional transform
+include "machine_6502.c26"
+uint8_t source;
+uint8_t selector;
+uint8_t result;
+uint8_t port @[0x0400/none];
+int8_t signed_source;
+bcd8_t decimal_selector;
+void hardware_source(void) {
+   uint8_t snapshot := port;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := (snapshot & 56) >> 2;
+}
+void hardware_gate(void) {
+   uint8_t snapshot := source;
+   if (port) {
+      snapshot ^= 63;
+   }
+   result := snapshot;
+}
+void source_effect(void) {
+   uint8_t snapshot := source++;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := snapshot;
+}
+void gate_effect(void) {
+   uint8_t snapshot := source;
+   if (selector++) {
+      snapshot ^= 63;
+   }
+   result := snapshot;
+}
+void wider_intermediate(void) {
+   uint8_t snapshot := source;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := (snapshot << 1) >> 1;
+}
+void later_use(void) {
+   uint8_t snapshot := source;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := snapshot;
+   selector := snapshot;
+}
+void reference(ref uint8_t value) {
+   uint8_t snapshot := value;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := snapshot;
+}
+void signed_value(void) {
+   int8_t snapshot := signed_source;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := (uint8_t)snapshot;
+}
+void decimal_gate(void) {
+   uint8_t snapshot := source;
+   if (decimal_selector) {
+      snapshot ^= 63;
+   }
+   result := snapshot;
+}
+void local_effect(void) {
+   uint8_t snapshot := source;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := snapshot++;
+}
+void main(void) {
+   hardware_source();
+   hardware_gate();
+   source_effect();
+   gate_effect();
+   wider_intermediate();
+   later_use();
+   reference(source);
+   signed_value();
+   decimal_gate();
+   local_effect();
+}

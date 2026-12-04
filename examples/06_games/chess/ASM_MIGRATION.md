@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**38 converted, 138 problematic, zero unvisited**. This completes the visitation
+**39 converted, 137 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
 remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
@@ -2107,6 +2107,108 @@ Evidence: `cursor-ink-185-iteration.{log,json}` and its `-times.tsv`.
 The separately failing mapper hygiene check is excluded from this gate.
 This is short-gate validation, not fresh full/native certification.
 Changes remain uncommitted and nothing has been pushed.
+
+## Follow-ups 186–188: square-to-rank conditional transform
+
+Follow-ups 173–185 and the mapper hygiene test were committed as `d6a12f0f`
+and fast-forward merged into local `chess`; nothing was pushed. The running
+tally was **38 converted / 138 pending** before this next isolated block,
+`renderer.c26:ui_color_prepare:26`.
+
+Proposed and accepted C26:
+
+```c
+   if (refreshing) {
+      goto square_rank_ready;
+   }
+   if (slot == 8) {
+      goto square_rank_ready;
+   }
+   uint8_t rank_square := ui_square;
+   if (flipped) {
+      rank_square ^= 63;
+   }
+   rank := (rank_square & 56) >> 2;
+   square_rank_ready:;
+```
+
+Sweep 186 legally links, but its actual output (`square-rank-186.s26:7355–7374`)
+stores the initialized byte, loads the flip flag into A, reloads the byte for
+XOR, stores it again, then reloads it for extraction. That grows the block
+**24 -> 32 bytes**, and `ui_color_prepare` **237 -> 245 bytes**, changing ROM.
+It was rejected despite fitting. Its source, assembly, build/map/ROM and logs
+remain preserved independently of the accepted result.
+
+Implemented a general compiler fix in `compiler/compile_stmt.c`: forward an
+unescaped ordinary unsigned-byte snapshot through an independent conditional
+constant `^=`, `&=` or `|=` update and a final byte-bounded ALU/right-shift
+suffix. The proof covers three adjacent statements at function scope and
+excludes every other lexical/assembly use, address escape or shadow of the
+local. Hardware/ref/swapram/explicit-address operands, signed/BCD bytes,
+valued updates, unsupported bodies, and a live compiler-bound X fall back.
+Source/gate reads and destination writes retain semantic metadata and access
+checks. The ordinary source stays in A, the ordinary truth gate uses X, and
+the update and suffix consume A directly without spilling the snapshot.
+
+The suffix proof permits only byte constants with AND/OR/XOR and right shifts
+0–7. It deliberately excludes left shifts and complements so a wider
+intermediate cannot accidentally be truncated before a later right shift.
+No DRA extension, assembly helper, chess-specific constant/name or mixed-asm
+peephole relaxation is involved. Inverted truth gates are supported too.
+
+Sweep 187's candidate already has identical ROM bytes. Sweep 188 installs the
+same C26 in the production source and compares old-compiler assembly,
+updated-compiler assembly and updated-compiler final C26. The final actual
+output (`square-rank-188.s26:7350–7365`) retains both entry guards followed by:
+
+```asm
+   lda ui_square
+   ldx flipped
+   beq native
+   eor #63
+   native:
+   and #56
+   lsr
+   lsr
+   sta rank
+```
+
+Result: block **24 -> 24 bytes**, `ui_color_prepare` **237 -> 237 bytes**,
+identical full ROM, all **112 routine layouts and nine stack metrics unchanged**.
+Three-way evidence: `square-rank-188-comparison.json`. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+
+Three new fixtures pin the XOR/rank sequence, inverted OR and conditional AND
+forms, plus hardware/ref, signed/BCD, wider-intermediate, later-use and valued
+expression fallbacks. Executable coverage checks all **65,536 source/gate byte
+pairs** for both additional transform forms, and **786,432 rank/guard cases**
+covering all source/flip bytes, refreshing 0/1/255 and slots 0/7/8/255. The rank
+reference uses repeated subtraction and a separately computed mirrored rank,
+not the candidate's XOR/mask/shift expression. Suppressed stores preserve an
+independent sentinel. Postfix source and gate wraparound are checked separately.
+The three new fixtures plus four selection-graph regressions pass **7/7**;
+the final focused run adds the independent migration inventory and assembly
+allowlist and passes **9/9**, exit 0, signal 0, in **6.21 seconds**. Both log
+summaries and final status JSON were inspected.
+
+Removal: 13 instructions and two labels, **15 scanned statements**. Renderer
+allowlist: **457 statements**, hash
+`165e120824bc176683dea10ec195283555e5f5c0f9c2e7d61ff222bdb1bc868b`.
+The independent 176-ID inventory and assertions are unchanged.
+**Running tally: 39 converted / 137 pending / zero unvisited (176 total).**
+
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes
+`square-rank-186-{renderer,source,compile}.c26`, rejected `.s26` output and build;
+187 tools/candidate/focused evidence; 188 final and assembly-baseline sources,
+assembly output, tools/build/compile logs, comparison JSON, both complete build
+directories and `square-rank-188-focused.{log,json}`. The fresh supervised short
+gate passed **694 compile + 166 C26 e2e + 55 component/chess = 915 checks**,
+exit 0, signal 0, in **208.34 seconds**. All three log summaries and final status
+JSON were inspected; the JSON summary retains only the final 55-check phase.
+Evidence: `square-rank-188-iteration.{log,json}` and its `-times.tsv`.
+The separately failing mapper hygiene check remains outside iteration selection.
+This is short-gate validation, not fresh full/native certification.
+New changes remain uncommitted; nothing was pushed.
 
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 

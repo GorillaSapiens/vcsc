@@ -532,24 +532,19 @@ bank2 void ui_empty_cursor_color(void) {
    kind := tint;
 }
 bank5 void ui_color_prepare(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ui_color_prepare:26). sweep-024 conditional square local overflows bank5.
-   asm {
-      lda.z refreshing
-      bne @square_rank_ready
-      lda.z slot
-      cmp #8
-      beq @square_rank_ready
-      lda.z ui_square
-      ldx.z flipped
-      beq @square_rank_native
-      eor #63
-      @square_rank_native:
-      and #56
-      lsr a
-      lsr a
-      sta.z rank
-      @square_rank_ready:
+   // C26-MIGRATION: renderer.c26:ui_color_prepare:26; 24 -> 24 bytes, identical ROM (sweep-188).
+   if (refreshing) {
+      goto square_rank_ready;
    }
+   if (slot == 8) {
+      goto square_rank_ready;
+   }
+   uint8_t rank_square := ui_square;
+   if (flipped) {
+      rank_square ^= 63;
+   }
+   rank := (rank_square & 56) >> 2;
+   square_rank_ready:;
    ir_square_color();
    // During live redraws only the actual king glyph receives status ink.
    // ASM-MIGRATION: problematic (renderer.c26:ui_color_prepare:27). Coupled C26 value-return king-status ABI in sweep-066 exceeds bank7 capacity.

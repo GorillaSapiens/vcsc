@@ -4875,6 +4875,116 @@ static bool byte_select_guard(Context *ctx, ASTNode *expr, ByteSelectState *stat
    return true;
 }
 
+//! @brief Prove/emit a byte-bounded ALU/right-shift suffix of a selected local.
+//! No left shifts or complements: a wider intermediate must not be truncated
+//! before a later right shift merely because the final destination is a byte.
+static bool byte_transform_suffix(Context *ctx, ASTNode *expr, const char *name,
+                                   bool generate) {
+   ASTNode *value = (ASTNode *)unwrap_expr_node(expr);
+   const char *source = expr_bare_identifier_name(value);
+   const char *instruction;
+   long long constant;
+   if (source) return !classify_incdec_lvalue_expr(value, NULL, NULL) && !strcmp(source, name);
+   if (!value || value->count != 2 ||
+       !expr_is_integer_constant_expr(value->children[1], &constant) ||
+       type_is_bcd_integer(expr_value_type(value->children[1], ctx))) return false;
+   instruction = !strcmp(value->name, "&") ? "and" : !strcmp(value->name, "|") ? "ora" :
+                 !strcmp(value->name, "^") ? "eor" : !strcmp(value->name, ">>") ? "lsr" : NULL;
+   if (!instruction || constant < 0 || constant > (!strcmp(instruction, "lsr") ? 7 : 255) ||
+       !byte_transform_suffix(ctx, value->children[0], name, generate)) return false;
+   if (generate) {
+      if (!strcmp(instruction, "lsr")) {
+         for (int i = 0; i < constant; ++i) emit(&es_code, "    lsr\n");
+      }
+      else emit(&es_code, "    %s #$%02x\n", instruction, (unsigned)constant);
+   }
+   return true;
+}
+
+//! @brief Keep an unescaped byte snapshot in A across an independent conditional ALU update.
+static int compile_byte_conditional_transform(ASTNode *list, int start, Context *ctx) {
+   ASTNode *decl, *items, *item, *initializer, *branch, *update, *store, *condition;
+   const ASTNode *declarator;
+   const char *name, *target, *op, *instruction, *join, *address;
+   ContextEntry *entry;
+   LValueRef src, gate, dst;
+   char src_symbol[256], gate_symbol[256], dst_symbol[256], buffer[256];
+   long long constant;
+   bool invert = false;
+   if (!ctx || !list || ctx->statement_root != list || ctx->register_x_active ||
+       start + 2 >= list->count) return 0;
+   decl = list->children[start];
+   branch = list->children[start + 1];
+   store = list->children[start + 2];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || !decl->count ||
+       !(items = decl->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 || !is_empty(item->children[0]) ||
+       !branch || strcmp(branch->name, "if_stmt") || branch->count < 2 ||
+       (branch->count > 2 && !is_empty(branch->children[2])) ||
+       !store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=")) return 0;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   initializer = item->children[item->count - 1];
+   if (!name || type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       declarator_pointer_depth(declarator) || declarator_array_count(declarator) ||
+       dual_index_mentions(initializer, name) ||
+       !byte_select_storage(ctx, initializer, &src, src_symbol, sizeof(src_symbol))) return 0;
+   entry = ctx_lookup(ctx, name);
+   if (!entry || entry->size != 1 || entry->is_global || entry->is_ref || entry->is_absolute_ref ||
+       entry->is_swapram || entry->is_register_x || entry->object_is_const) return 0;
+   condition = (ASTNode *)unwrap_expr_node(branch->children[0]);
+   if (condition && !strcmp(condition->name, "!") && condition->count == 1) {
+      invert = true;
+      condition = (ASTNode *)unwrap_expr_node(condition->children[0]);
+   }
+   if (dual_index_mentions(branch->children[0], name) ||
+       !byte_select_storage(ctx, condition, &gate, gate_symbol, sizeof(gate_symbol))) return 0;
+   update = single_branch_statement(branch->children[1]);
+   if (!update || strcmp(update->name, "assign_expr") || update->count != 3 ||
+       !(op = update->children[0]->strval) ||
+       !(target = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(update->children[1]))) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(update->children[1]), NULL, NULL) ||
+       strcmp(target, name) || !expr_is_integer_constant_expr(update->children[2], &constant) ||
+       constant < 0 || constant > 255 ||
+       type_is_bcd_integer(expr_value_type(update->children[2], ctx))) return 0;
+   instruction = !strcmp(op, "^=") ? "eor" : !strcmp(op, "&=") ? "and" :
+                 !strcmp(op, "|=") ? "ora" : NULL;
+   if (!instruction || !byte_transform_suffix(ctx, store->children[2], name, false) ||
+       dual_index_mentions(store->children[1], name) ||
+       !byte_select_storage(ctx, store->children[1], &dst, dst_symbol, sizeof(dst_symbol)) ||
+       dst.object_is_const) return 0;
+   for (int i = 0; i < list->count; ++i) {
+      if (i >= start && i <= start + 2) continue;
+      if (dual_index_mentions(list->children[i], name)) return 0;
+   }
+   require_lvalue_readable(&src);
+   require_lvalue_readable(&gate);
+   require_lvalue_writable(&dst);
+   join = next_label("byte_transform_end");
+   if (!join) return 0;
+   emit(&es_code, "    ; begin byte conditional transform\n");
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   if (!emit_load_direct_byte_lvalue_to_a(ctx, &src))
+      error_unreachable("validated byte transform load failed");
+   emit_statement_source_marker(branch);
+   emit_lvalue_semantic_use(ctx, &gate, "read");
+   address = assembler_address_expr(gate_symbol, buffer, sizeof(buffer));
+   if (gate.offset) emit(&es_code, "    ldx %s + %d\n", address, gate.offset);
+   else emit(&es_code, "    ldx %s\n", address);
+   emit(&es_code, "    %s %s\n", invert ? "bne" : "beq", join);
+   emit_statement_source_marker(update);
+   emit(&es_code, "    %s #$%02x\n%s:\n", instruction, (unsigned)constant, join);
+   emit_statement_source_marker(store);
+   if (!byte_transform_suffix(ctx, store->children[2], name, true))
+      error_unreachable("validated byte transform suffix failed");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit_store_a_to_expr_address(assembler_address_expr(dst_symbol, buffer, sizeof(buffer)), dst.offset);
+   free((void *)join);
+   return 3;
+}
+
 //! @brief Promote an unescaped constant-selected local through an acyclic goto graph.
 static int compile_byte_selection_graph(ASTNode *list, int start, Context *ctx) {
    enum { LIMIT = 64 };
@@ -5837,6 +5947,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
       emit_statement_source_marker(stmt);
+
+       direct_u8_chain_count = compile_byte_conditional_transform(node, i, ctx);
+       if (direct_u8_chain_count > 0) {
+          i += direct_u8_chain_count - 1;
+          continue;
+       }
 
        direct_u8_chain_count = compile_byte_selection_graph(node, i, ctx);
        if (direct_u8_chain_count > 0) {

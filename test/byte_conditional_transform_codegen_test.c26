@@ -1,0 +1,63 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc extract
+// expectasmordered: ; begin byte conditional transform
+// expectasmordered: lda source
+// expectasmordered: ldx selector
+// expectasmordered: beq @byte_transform_end_
+// expectasmordered: eor #$3f
+// expectasmordered: and #$38
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: sta  result
+// expectasmordered: .proc inverted_or
+// expectasmordered: lda source
+// expectasmordered: ldx selector
+// expectasmordered: bne @byte_transform_end_
+// expectasmordered: ora #$80
+// expectasmordered: eor #$a5
+// expectasmordered: and #$7f
+// expectasmordered: lsr
+// expectasmordered: sta  result
+// expectasmordered: .proc conditional_and
+// expectasmordered: lda source
+// expectasmordered: ldx selector
+// expectasmordered: beq @byte_transform_end_
+// expectasmordered: and #$1f
+// expectasmordered: ora #$80
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: sta  result
+// forbidasm: $snapshot
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t source;
+uint8_t selector;
+uint8_t result;
+void extract(void) {
+   uint8_t snapshot := source;
+   if (selector) {
+      snapshot ^= 63;
+   }
+   result := (snapshot & 56) >> 2;
+}
+void inverted_or(void) {
+   uint8_t snapshot := source;
+   if (!selector) {
+      snapshot |= 128;
+   }
+   result := ((snapshot ^ 165) & 127) >> 1;
+}
+void conditional_and(void) {
+   uint8_t snapshot := source;
+   if (selector) {
+      snapshot &= 31;
+   }
+   result := (snapshot | 128) >> 3;
+}
+void main(void) {
+   extract();
+   inverted_or();
+   conditional_and();
+}
