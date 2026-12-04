@@ -1,0 +1,42 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasm: _user_enter:
+// expectasm: _user_leave:
+// expectasm: _asm_user_private:
+// expectasm: _user_private:
+// forbidasm: _asm_user_enter
+// forbidasm: _asm_user_leave
+include "machine_6502.c26"
+uint8_t input;
+uint8_t result;
+inline void bridge(void) {
+   if (input) {
+      goto enter;
+   }
+   result := 1;
+   goto leave;
+   asm {
+      @user_enter:
+      lda #2
+      sta result
+      @user_leave:
+      nop
+   }
+}
+inline void private_collision(void) {
+   if (input) {
+      goto private;
+   }
+   asm {
+      jmp @user_private
+      @user_private:
+      lda #3
+      sta result
+   }
+   private:;
+}
+void main(void) {
+   bridge();
+   bridge();
+   private_collision();
+}

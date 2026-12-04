@@ -873,6 +873,25 @@ static bool ternary_condition_preserving_a(Context *ctx, ASTNode *expr,
 
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!ctx || ctx->register_x_active || !expr) return false;
+   /* BIT exposes bits 6/7 without disturbing a ternary's already loaded
+      constant arm. Ordinary fixed storage only, never hardware/ref reads. */
+   if (expr->count == 2 && !strcmp(expr->name, "&") &&
+       expr_is_integer_constant_expr(expr->children[1], &value) &&
+       (value == 64 || value == 128) &&
+       !type_is_bcd_integer(expr_value_type(expr->children[1], ctx))) {
+      op = classify_direct_byte_operand(ctx, expr->children[0], false);
+      if (!direct_byte_operand_is_plain_uint8(&op) || !op.direct_memory ||
+           !op.symbol_backed || op.lv.is_ref || op.lv.is_swapram || op.lv.is_absolute_ref ||
+          op.lv.is_address_view || op.lv.pointer_expr) return false;
+      if (!false_label) return true;
+      require_lvalue_readable(&op.lv);
+      emit_lvalue_semantic_use(ctx, &op.lv, "read");
+      address = assembler_address_expr(op.expr, buffer, sizeof(buffer));
+      if (op.offset) emit(&es_code, "    bit %s + %d\n", address, op.offset);
+      else emit(&es_code, "    bit %s\n", address);
+      emit(&es_code, "    %s %s\n", value == 64 ? "bvc" : "bpl", false_label);
+      return true;
+   }
    if (expr->count == 2 && !strcmp(expr->name, "&&")) {
       return ternary_condition_preserving_a(ctx, expr->children[0], false_label) &&
              ternary_condition_preserving_a(ctx, expr->children[1], false_label);

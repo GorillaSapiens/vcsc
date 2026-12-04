@@ -446,36 +446,28 @@ inline void ir_square_color(void) {
       ui_label_color();
       return;
    }
-   // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:24). Coupled sweep-067 with block 25 overflows bank5.
-   asm {
-      lda.z ui_last
-      cmp #255
-      beq.same @last_ink_ready
-      lda.z ui_square
-      cmp.z ui_last_to
-      bne.same @last_ink_ready
-      lda #128
-      bit.z ui_last
-      bvc.same @last_ink
-      lda #142
-      @last_ink:
-      sta.z kind
-      @last_ink_ready:
-      lda.z ui_game
-      and #2
-      beq @live_ink
-      lda.z ui_square
-      eor.z ui_last
-      and #191
-      bne @ink_done
+   // C26-MIGRATION: renderer.c26:ir_square_color:24; 36 -> 36 bytes, identical ROM (sweep-172).
+   if (ui_last == 255) {
+      goto last_ink_ready;
+   }
+   if (ui_square != ui_last_to) {
+      goto last_ink_ready;
+   }
+   kind := (ui_last & 64) ? 142 : 128;
+   last_ink_ready:;
+   if (!(ui_game & 2)) {
+      goto live_ink;
+   }
+   if ((ui_square ^ ui_last) & 191) {
+      goto ink_done;
    }
    ui_empty_cursor_color();
    // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:25). Coupled C26 source/destination/history ink rewrite in sweep-067 overflows bank5.
    asm {
-      jmp @ink_done
-      @live_ink:
+      jmp @user_ink_done
+      @user_live_ink:
       lda.z refreshing
-      bne @ink_done
+      bne @user_ink_done
       lda.z ui_square
       cmp.z ui_selected
       bne.same @destination_ink
@@ -494,12 +486,12 @@ inline void ir_square_color(void) {
       bne.same @store_cursor_ink
       @destination_ink:
       cmp.z ui_cursor
-      bne @ink_done
+      bne @user_ink_done
       lda.z ui_selected
       cmp #255
       bne.same @cursor_ink
       bit.z ui_flash
-      bmi @ink_done
+      bmi @user_ink_done
       @cursor_ink:
       lda #70
       ldx.z ui_valid
@@ -511,13 +503,13 @@ inline void ir_square_color(void) {
       sta.z kind
       lda.z ui_selected
       cmp #255
-      bne.same @ink_done
+      bne.same @user_ink_done
       lda.z ui_piece
       and #7
-      bne.same @ink_done
+      bne.same @user_ink_done
    }
    ui_empty_cursor_color();
-   asm @ink_done:;
+   asm @user_ink_done:;
 }
 bank2 void ui_empty_cursor_color(void) {
    uint8_t tint := 34;

@@ -1,0 +1,98 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t last;
+uint8_t square;
+uint8_t destination;
+uint8_t game;
+uint8_t kind;
+uint8_t action;
+uint8_t mode;
+uint8_t match;
+uint8_t expected_kind;
+uint8_t expected_action;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void prepare(void) {
+   if (last == 255) {
+      goto last_ink_ready;
+   }
+   if (square != destination) {
+      goto last_ink_ready;
+   }
+   kind := (last & 64) ? 142 : 128;
+   last_ink_ready:;
+   if (!(game & 2)) {
+      goto live_ink;
+   }
+   if ((square ^ last) & 191) {
+      goto ink_done;
+   }
+   action := 2;
+   goto ink_done;
+   live_ink:;
+   action := 1;
+   ink_done:;
+}
+void main(void) {
+   mode := 0;
+   do {
+      game := 0;
+      if (mode & 1) {
+         game := 2;
+      }
+      if (mode & 2) {
+         game |= 128;
+      }
+      last := 0;
+      do {
+         square := 0;
+         do {
+            match := 0;
+            do {
+               destination := square;
+               if (match) {
+                  destination ^= 1;
+               }
+               kind := 7;
+               action := 0;
+               prepare();
+               expected_kind := 7;
+               if (last != 255 && match == 0) {
+                  expected_kind := 128;
+                  if ((last >= 64 && last < 128) || last >= 192) {
+                     expected_kind := 142;
+                  }
+               }
+               expected_action := 1;
+               if (mode & 1) {
+                  expected_action := 0;
+                  if ((square & 191) == (last & 191)) {
+                     expected_action := 2;
+                  }
+               }
+               if (kind != expected_kind || action != expected_action) {
+                  fail(1);
+               }
+               match++;
+            }
+            while (match != 2);
+            square++;
+         }
+         while (square);
+         last++;
+      }
+      while (last);
+      mode++;
+   }
+   while (mode != 4);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

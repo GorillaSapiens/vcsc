@@ -4605,6 +4605,18 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
    return out;
 }
 
+//! @brief Find a C goto/label spelling without matching assembler text or identifiers.
+static bool inline_c_label_use(const ASTNode *node, const char *kind,
+                                const char *name, size_t length) {
+   if (!node) return false;
+   if (!strcmp(node->name, kind) && node->count >= 1 && node->children[0] &&
+       node->children[0]->strval && strlen(node->children[0]->strval) == length &&
+       !memcmp(node->children[0]->strval, name, length)) return true;
+   for (int i = 0; i < node->count; ++i)
+      if (inline_c_label_use(node->children[i], kind, name, length)) return true;
+   return false;
+}
+
 //! @brief Give assembler-local labels inside one inline expansion a call-site prefix.
 static char *rewrite_inline_asm_local_labels(const Context *ctx, const char *line) {
    const char *p = line;
@@ -4649,7 +4661,15 @@ static char *rewrite_inline_asm_local_labels(const Context *ctx, const char *lin
          while (inline_asm_identifier_continue((unsigned char)*name_end)) {
             name_end++;
          }
-         snprintf(prefix, sizeof(prefix), "@%s_asm_", ctx->inline_label_prefix);
+         /* An otherwise undefined C goto may intentionally target an assembly
+            @user_name label, just as in a non-inline body. Keep that bridge
+            in the C-label namespace at each inline site. If a real C label
+            exists, preserve the private assembly namespace instead. */
+         size_t length = (size_t)(name_end - name_start);
+         bool bridge = length > 5 && !strncmp(name_start, "user_", 5) &&
+            inline_c_label_use(ctx->statement_root, "goto_stmt", name_start + 5, length - 5) &&
+            !inline_c_label_use(ctx->statement_root, "label_stmt", name_start + 5, length - 5);
+         snprintf(prefix, sizeof(prefix), bridge ? "@%s_" : "@%s_asm_", ctx->inline_label_prefix);
          inline_asm_append(&out, &out_len, &out_cap, prefix, strlen(prefix));
          inline_asm_append(&out, &out_len, &out_cap, name_start,
                            (size_t)(name_end - name_start));

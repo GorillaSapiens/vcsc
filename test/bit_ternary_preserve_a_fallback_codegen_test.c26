@@ -1,0 +1,31 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// forbidasm: bit port
+// forbidasm: bit $0400
+// forbidasm: bit  $0400
+// expectasmordered: .proc runtime_arm
+// expectasmordered: bit flags
+// expectasmordered: .proc other_mask
+// expectasmordered: and #$20
+include "machine_6502.c26"
+uint8_t port @[0x0400/none];
+uint8_t flags;
+uint8_t result;
+void hardware(void) {
+   result := (port & 64) ? 142 : 128;
+}
+void reference(ref uint8_t value) {
+   result := (value & 64) ? 142 : 128;
+}
+void runtime_arm(void) {
+   result := (flags & 64) ? port : 128;
+}
+void other_mask(void) {
+   result := (flags & 32) ? 142 : 128;
+}
+void main(void) {
+   hardware();
+   reference(flags);
+   runtime_arm();
+   other_mask();
+}

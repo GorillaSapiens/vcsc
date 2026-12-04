@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**36 converted, 140 problematic, zero unvisited**. This completes the visitation
+**37 converted, 139 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
 remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
@@ -1778,6 +1778,102 @@ summary retains only the final 55-check phase. Evidence:
 `indexed-address-151-iteration.{log,json}` and its `-times.tsv`.
 This is short-gate validation, not new full/native certification.
 Changes remain uncommitted and nothing has been pushed.
+
+## Follow-ups 170–172: last-move ink and terminal/live guards
+
+Follow-ups 166–169 were committed as `68e65b68` and fast-forward merged into
+local `chess`; nothing was pushed. The next isolated conversion is
+`renderer.c26:ir_square_color:24`. Block 25's live cursor logic remains assembly.
+The proposed and accepted C26 is:
+
+```c
+   if (ui_last == 255) {
+      goto last_ink_ready;
+   }
+   if (ui_square != ui_last_to) {
+      goto last_ink_ready;
+   }
+   kind := (ui_last & 64) ? 142 : 128;
+   last_ink_ready:;
+   if (!(ui_game & 2)) {
+      goto live_ink;
+   }
+   if ((ui_square ^ ui_last) & 191) {
+      goto ink_done;
+   }
+```
+
+Sweep 170 failed with unresolved `@inline_32_user_live_ink`: inline expansion
+gave the assembly-defined target a private `_asm_` prefix while C goto lowering
+used the C-label namespace. This is a real tool mismatch, not a capacity result.
+The retained block-25 entry and existing final assembly label now use
+`@user_live_ink` and `@user_ink_done`, respectively; all their assembly references
+are renamed consistently, with no instruction or control-flow change.
+
+Two general compiler fixes reach the original sequence:
+
+* `compiler/compile_stmt.c` gives an assembly `@user_name` the C-label namespace
+  at each inline call site only when a C goto names `name` and no real C label
+  of that spelling exists. Other assembly labels remain private. It scans AST
+  goto/label nodes, not substrings in assembly text or ordinary identifiers.
+  This preserves the existing C-to-assembly bridge convention during inlining
+  without conflating a genuine C label with an assembly-private collision.
+* `compiler/compile_expr_flow.c` admits ordinary unsigned-byte bit-6/bit-7 tests
+  into constant-arm ternary lowering that preserves A. It uses `BIT` and
+  `BVC`/`BPL`, allowing the false constant to stay in A, rather than loading
+  and masking the condition into A and selecting arms with extra transfers.
+  Hardware/ref/swapram, explicit address views, signed/BCD and indirect/runtime
+  accesses are excluded from the new path; the existing generic paths remain.
+  Readability checks and semantic read metadata are retained. No mixed-assembly
+  peephole restriction, DRA syntax, runtime helper or production assembly was added.
+
+Sweep 171's candidate ROM was identical. Its focused run passed 4/5: the
+fallback fixture incorrectly forbade `BIT flags` for a runtime-arm ternary,
+which already uses a valid BIT guard independently of the new constant-arm
+path. The failed log/status and actual fallback assembly remain preserved.
+Sweep 172 corrects that expectation by asserting the existing BIT guard and
+the other-mask AND path while retaining the hardware-read prohibitions. No
+gameplay, ROM, inventory or executable assertion was relaxed.
+
+Final actual output is `history-ink-172.s26:7392–7411`: the original two direct
+byte comparisons, `LDA #128; BIT ui_last; BVC join; LDA #142; STA kind`, then
+the original masked game guard and XOR/mask guard. The block stays
+**36 -> 36 bytes**, and `ui_color_prepare` stays **237 -> 237 bytes**.
+The old-compiler assembly baseline, updated-compiler assembly baseline and
+updated-compiler C26 candidate have identical full ROMs, all **112 routine
+layouts**, and all **nine stack metrics**, recorded in
+`history-ink-172-comparison.json`. ROM SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+
+Five focused checks pass **5/5**, exit 0, signal 0, in **4.50 seconds**; log
+summary and status JSON were inspected. They pin bit-6/7 code generation,
+hardware/ref fallback, ordinary runtime-arm and other-mask guards, repeated
+inline bridge call sites and private-label collisions. Executable checks cover
+all 256 byte values, nonzero field offsets, neighboring field preservation,
+A/X/Y results, and both bridge/collision paths. A separate independent reference
+covers **524,288** history/square/destination-match/game-mode combinations,
+including sentinel 255, mover bit 6 and unrelated game bit 7.
+
+The conversion removes 18 instructions plus two labels: **20 scanned assembly
+statements**. The renderer allowlist is now **516 statements**, hash
+`515de20bc58e3ae0adec48a4c9391ef8ad5609ab978e178eb824a956cb0e4cbd`.
+The independent 176-ID inventory and its one-marker-per-block assertions are
+unchanged. Tally: **37 converted / 139 problematic / zero unvisited**.
+
+Durable evidence lives under `/home/opencode/chess-c26-conversion/`:
+`history-ink-170-{renderer,source}.c26`, its failed build log and original
+`history-ink-170-parent-assembly/`; intermediate `history-ink-171-candidate/`,
+failed `history-ink-171-focused.{log,json}` and `history-ink-171-fallback.s26`;
+`history-ink-172-{assembly-renderer,assembly-source,final-renderer,compile}.c26`,
+final output `.s26`, tools/build/compile logs, updated assembly and candidate
+build directories, comparison JSON, and `history-ink-172-focused.{log,json}`.
+The fresh supervised short gate passed **690 compile + 163 C26 e2e +
+55 component/chess = 908 checks**, exit 0, signal 0, in **202.08 seconds**.
+All three log summaries and final status JSON were inspected; the JSON summary
+retains only the final 55-check phase. Evidence:
+`history-ink-172-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not fresh full/native certification.
+These follow-ups remain uncommitted; nothing has been pushed.
 
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 

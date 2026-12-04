@@ -1,0 +1,30 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc bit6
+// expectasmordered: lda #$80
+// expectasmordered: bit flags
+// expectasmordered: bvc @u8_select_end_
+// expectasmordered: lda #$8e
+// expectasmordered: sta result
+// expectasmordered: .proc bit7
+// expectasmordered: lda #$03
+// expectasmordered: bit flags
+// expectasmordered: bpl @u8_select_end_
+// expectasmordered: lda #$c8
+// expectasmordered: sta result
+// forbidasm: lda flags
+// forbidasm: and #
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t flags;
+uint8_t result;
+void bit6(void) {
+   result := (flags & 64) ? 142 : 128;
+}
+void bit7(void) {
+   result := (flags & 128) ? 200 : 3;
+}
+void main(void) {
+   bit6();
+   bit7();
+}
