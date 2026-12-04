@@ -55,13 +55,27 @@ for my $y (0 .. 10) {
 my $text = <<'HEADER';
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 // Generated from splash.png by make_splash.pl; do not edit the raster by hand.
-// White 48x11 diagnostic logo at x=0, visible rows 3..13. No RAM or font pointers.
+// White 48x11 diagnostic logo at x=56, visible rows 3..13. One RAM row byte.
 // Call begin_visible DURING VBLANK, then finish_prefix before status_result_draw.
 // The visible-prefix timer absorbs ordinary mapper call/return latency; the
 // final WSYNC establishes the original cycle-3 component entry at row 81
 // (row 80 with DIAGNOSTIC_SPLASH_PREFIX_80). Neither result label moves.
 // The helper may live in another ROM bank. Fixed-bank callers using glyphs
 // in a selectable lower bank must reselect that bank before finish_prefix.
+
+uint8_t diagnostic_splash_row;
+
+#ifdef DIAGNOSTIC_SPLASH_BANK
+DIAGNOSTIC_SPLASH_BANK
+#endif
+page const uint8_t diagnostic_splash_pixels[66] := {
+HEADER
+for my $lane (0 .. 5) {
+   $text .= '   ' . join(', ', map { sprintf('0x%02x', $rows[$_][$lane]) } reverse 0 .. 10);
+   $text .= $lane == 5 ? "\n" : ",\n";
+}
+$text .= <<'KERNEL';
+};
 
 #ifdef DIAGNOSTIC_SPLASH_BANK
 DIAGNOSTIC_SPLASH_BANK
@@ -76,22 +90,21 @@ void diagnostic_splash_begin_visible(void) {
    WSYNC := 0;
    asm {
       bit.z $00
-      ; The existing left six-glyph geometry: P0 at x=0, P1 at x=8.
+      ; The existing centered six-glyph geometry: P0 at x=56, P1 at x=64.
       lda #$03
       sta NUSIZ0
       sta NUSIZ1
-      nop
-      nop
-      sta RESP0
-      sta RESP1
       lda #$0e
       sta COLUP0
       sta COLUP1
       sta HMCLR
-      lda #$30
+      lda #$80
       sta HMP0
-      lda #$b0
+      lda #$90
       sta HMP1
+      nop
+      sta RESP0
+      sta RESP1
       sta WSYNC
       sta HMOVE
       lda #0
@@ -104,30 +117,37 @@ void diagnostic_splash_begin_visible(void) {
       lda #1
       sta VDELP0
       sta VDELP1
-HEADER
-my %register = (a => 1, x => -1, y => -1);
-for my $y (0 .. 10) {
-   my @byte = @{$rows[$y]};
-   $text .= "      ; PNG row $y: preload the first three player bytes and A/X/Y.\n";
-   for my $lane (0 .. 2) {
-      my ($r) = grep { $register{$_} == $byte[$lane] } qw(a x y);
-      if (!defined $r) {
-         $text .= sprintf("      lda #\$%02x\n", $byte[$lane]);
-         $register{a} = $byte[$lane];
-         $r = 'a';
-      }
-      $text .= "      st$r GRP" . ($lane == 1 ? 1 : 0) . "\n";
-   }
-   for my $pair (['x',4], ['y',5], ['a',3]) {
-      my ($r,$lane) = @$pair;
-      if ($register{$r} != $byte[$lane]) {
-         $text .= sprintf("      ld$r #\$%02x\n", $byte[$lane]);
-         $register{$r} = $byte[$lane];
-      }
-   }
-   $text .= "      jsr \@plot_row\n";
-}
-$text .= <<'FOOTER';
+      ldy #10
+      sty.z diagnostic_splash_row
+      @preload_row:
+      lda.ay diagnostic_splash_pixels,y
+      sta GRP0
+      sta WSYNC
+      lda.ay diagnostic_splash_pixels+11,y
+      sta GRP1
+      lda.ay diagnostic_splash_pixels+22,y
+      sta GRP0
+      ; Hold byte four on the hardware stack while loading X/Y. This needs
+      ; one stack byte, rather than the former two-byte local JSR address.
+      lda.ay diagnostic_splash_pixels+33,y
+      pha
+      lda.ay diagnostic_splash_pixels+44,y
+      tax
+      lda.ay diagnostic_splash_pixels+55,y
+      tay
+      pla
+      bit.z $00
+      nop
+      ; Centered late updates complete at cycles 45/48/51/54.
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      dec.z diagnostic_splash_row
+      ldy.z diagnostic_splash_row
+      ; Taken iterations reach the next WSYNC at cycle 75. The page-contained
+      ; table and same-page branch are required, not optional optimizations.
+      bpl.same @preload_row
       lda #0
       sta GRP0
       sta GRP1
@@ -135,29 +155,6 @@ $text .= <<'FOOTER';
       sta VDELP0
       sta VDELP1
       sta WSYNC
-      jmp @splash_done
-      ; Local JSR/RTS saves ROM without RAM or bank crossings. Its two-byte
-      ; hardware return address is in addition to the ordinary function call.
-      @plot_row:
-      sta WSYNC
-      bit.z $00
-      nop
-      nop
-      nop
-      nop
-      nop
-      nop
-      nop
-      nop
-      nop
-      nop
-      ; Late updates complete at cycles 26/29/32/35, RTS at cycle 41.
-      sta GRP1
-      stx GRP0
-      sty GRP1
-      sta GRP0
-      rts
-      @splash_done:
    }
 }
 
@@ -170,7 +167,7 @@ inline void diagnostic_splash_finish_prefix(void) {
       bit.z $00
    }
 }
-FOOTER
+KERNEL
 open my $out, '>:raw', $output or die "write $output: $!\n";
 print {$out} $text or die $!;
 close $out or die $!;

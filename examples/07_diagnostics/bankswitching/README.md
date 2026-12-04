@@ -16,12 +16,12 @@ hardware-stack balance. Ordinary application JMPs remain bank-local; only the
 reset/vector bridge may perform a mapper-changing one-way transfer.
 
 Every diagnostic here except `standard_renderer/` displays the white 48×11
-[`splash.png`](splash.png) graphic at the upper-left, including the maximum-size
+[`splash.png`](splash.png) graphic at the top center, including the maximum-size
 diagnostics' blue WAIT frames. The shared [`splash.c26`](splash.c26) raster uses
-no RAM or glyph pointers. It consumes the existing upper blank area; the
-centered status and cartridge labels retain their positions and visible-line
-budget. A local row JSR uses two hardware-stack bytes, in addition to ordinary
-callers, and returns before the next row is prepared. Graphics and player VDEL
+one RAM row byte and no glyph pointers. It consumes the existing upper blank
+area; the centered status and cartridge labels retain their positions and
+visible-line budget. A temporary pixel byte uses one hardware-stack byte,
+in addition to ordinary callers, and is popped within each row. Graphics and player VDEL
 are cleared on exit. Mapper call matrices, RAM tests, and mapper layouts are
 unchanged.
 

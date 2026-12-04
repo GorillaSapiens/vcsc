@@ -21,6 +21,13 @@ slurp("$base/3f_max/cart_type_font.c26") =~ /bank255 page const uint8_t cart_typ
 system('perl',"$base/make_splash.pl","$base/splash.png","$tmp/splash.c26")==0
    or die "regenerate splash failed\n";
 slurp("$tmp/splash.c26") eq slurp("$base/splash.c26") or die "stale splash raster\n";
+my $raster_source=slurp("$base/splash.c26");
+$raster_source =~ /page const uint8_t diagnostic_splash_pixels\[66\]/ &&
+   $raster_source =~ /bpl\.same \@preload_row/ &&
+   $raster_source =~ /sty\.z diagnostic_splash_row/ &&
+   $raster_source =~ /dec\.z diagnostic_splash_row/ &&
+   $raster_source =~ /ldy\.z diagnostic_splash_row/
+   or die "splash lost its bounded row/cycle/page constraints\n";
 for my $dir (sort glob "$base/*") {
    next unless -f "$dir/Makefile";
    my $source=join '',map {slurp($_)} glob "$dir/*.c26";
@@ -55,19 +62,20 @@ sub font {
 }
 my $big=font('status_font.c26',16);
 my $small=font('cart_type_font.c26',8);
-for my $mutation (qw(valid missing shifted corrupted extra)) {
+for my $mutation (qw(valid missing shifted left_aligned corrupted extra)) {
    my @raster=map { [map { [31,110,30] } 1..160] } 1..228;
    if ($mutation ne 'missing') {
       for my $y (0..10) {
          for my $x (0..47) {
             my ($v)=$at->($x,$y);
             next unless $v;
-            $raster[16+$y][$x+($mutation eq 'shifted' ? 1 : 0)]=[230,230,230];
+            my $origin=$mutation eq 'left_aligned' ? 0 : 56;
+            $raster[16+$y][$origin+$x+($mutation eq 'shifted' ? 1 : 0)]=[230,230,230];
          }
       }
    }
-   $raster[16][12]=[31,110,30] if $mutation eq 'corrupted';
-   $raster[20][55]=[230,230,230] if $mutation eq 'extra';
+   $raster[16][68]=[31,110,30] if $mutation eq 'corrupted';
+   $raster[20][111]=[230,230,230] if $mutation eq 'extra';
    for my $line ([52,95,$big,[1,2,3,3],16], [72,114,$small,[1,4],8]) {
       my ($ox,$oy,$font,$ids,$pitch)=@$line;
       for my $g (0..$#$ids) {

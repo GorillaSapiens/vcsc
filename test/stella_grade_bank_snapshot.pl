@@ -161,14 +161,14 @@ my $top=$height;
 for my $pt (@logo) {
    $top=$pt->[1] if $pt->[1]<$top;
 }
-$top < $height/8 or die "splash is not in the upper-left corner\n";
+$top < $height/8 or die "splash is not at the top of the screen\n";
 my %logo_expected;
 for my $y (0..$sh-1) {
    for my $x (0..$sw-1) {
       my ($v)=$splash_at->($x,$y);
       next unless $v;
       for my $dx (0..$scale-1) {
-         $logo_expected{($x*$scale+$dx).",".($top+$y)}=1;
+         $logo_expected{((56+$x)*$scale+$dx).",".($top+$y)}=1;
       }
    }
 }
