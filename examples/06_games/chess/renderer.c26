@@ -462,54 +462,58 @@ inline void ir_square_color(void) {
       goto ink_done;
    }
    ui_empty_cursor_color();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_square_color:25). Coupled C26 source/destination/history ink rewrite in sweep-067 overflows bank5.
-   asm {
-      jmp @user_ink_done
-      @user_live_ink:
-      lda.z refreshing
-      bne @user_ink_done
-      lda.z ui_square
-      cmp.z ui_selected
-      bne.same @destination_ink
-      cmp.z ui_cursor
-      bne.same @source_ink
-      bit.z ui_flash
-      bpl.same @green_ink
-      @source_ink:
-      lda.z ui_piece
-      and #8
-      beq.same @source_dark
-      lda #142
-      bne.same @store_cursor_ink
-      @source_dark:
-      lda #128
-      bne.same @store_cursor_ink
-      @destination_ink:
-      cmp.z ui_cursor
-      bne @user_ink_done
-      lda.z ui_selected
-      cmp #255
-      bne.same @cursor_ink
-      bit.z ui_flash
-      bmi @user_ink_done
-      @cursor_ink:
-      lda #70
-      ldx.z ui_valid
-      cpx #198
-      bne.same @store_cursor_ink
-      @green_ink:
-      lda #198
-      @store_cursor_ink:
-      sta.z kind
-      lda.z ui_selected
-      cmp #255
-      bne.same @user_ink_done
-      lda.z ui_piece
-      and #7
-      bne.same @user_ink_done
+   // C26-MIGRATION: renderer.c26:ir_square_color:25; 73 -> 73 bytes, identical ROM (sweep-185).
+   goto ink_done;
+   live_ink:;
+   if (refreshing) {
+      goto ink_done;
+   }
+   uint8_t cursor_tint;
+   if (ui_square != ui_selected) {
+      goto destination_ink;
+   }
+   if (ui_square != ui_cursor) {
+      goto source_ink;
+   }
+   if (!(ui_flash & 128)) {
+      goto green_ink;
+   }
+   source_ink:;
+   if (!(ui_piece & 8)) {
+      goto source_dark;
+   }
+   cursor_tint := 142;
+   goto store_cursor_ink;
+   source_dark:;
+   cursor_tint := 128;
+   goto store_cursor_ink;
+   destination_ink:;
+   if (ui_square != ui_cursor) {
+      goto ink_done;
+   }
+   if (ui_selected != 255) {
+      goto cursor_ink;
+   }
+   if (ui_flash & 128) {
+      goto ink_done;
+   }
+   cursor_ink:;
+   cursor_tint := 70;
+   if (ui_valid != 198) {
+      goto store_cursor_ink;
+   }
+   green_ink:;
+   cursor_tint := 198;
+   store_cursor_ink:;
+   kind := cursor_tint;
+   if (ui_selected != 255) {
+      goto ink_done;
+   }
+   if (ui_piece & 7) {
+      goto ink_done;
    }
    ui_empty_cursor_color();
-   asm @user_ink_done:;
+   ink_done:;
 }
 bank2 void ui_empty_cursor_color(void) {
    uint8_t tint := 34;

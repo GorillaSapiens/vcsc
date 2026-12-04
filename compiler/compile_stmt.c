@@ -4754,6 +4754,256 @@ static int compile_shared_guard_returns(ASTNode *list, int start, Context *ctx) 
    return count;
 }
 
+/* A small, forward-only C26 selection graph. This is deliberately separate
+   from the assembly peepholer: calls, assembly, escapes and unknown entries
+   make the entire region ineligible before any instruction is emitted. */
+typedef struct ByteSelectState {
+   bool reached;
+   bool local_in_a;
+   int nz; /* -1 unknown, 0 zero, 1 nonzero */
+   ASTNode *identity;
+} ByteSelectState;
+
+static bool dual_index_mentions(ASTNode *node, const char *name);
+
+static void byte_select_merge(Context *ctx, ByteSelectState *dst, ByteSelectState src) {
+   if (!src.reached) return;
+   if (!dst->reached) {
+      *dst = src;
+      return;
+   }
+   dst->local_in_a = dst->local_in_a && src.local_in_a;
+   if (dst->nz != src.nz) dst->nz = -1;
+   if (!dst->identity || !src.identity ||
+       !stmt_same_direct_u8_lvalue(ctx, dst->identity, src.identity, NULL))
+      dst->identity = NULL;
+}
+
+//! @brief Admit only ordinary fixed unsigned scalar storage to the graph.
+static bool byte_select_storage(Context *ctx, ASTNode *expr, LValueRef *lv,
+                                 char *symbol, size_t size) {
+   ASTNode *value = (ASTNode *)unwrap_expr_node(expr);
+   return value && !classify_incdec_lvalue_expr(value, NULL, NULL) &&
+      stmt_direct_u8_scalar_symbol(ctx, value, lv, symbol, size) &&
+      !lv->is_ref && !lv->is_swapram && !lv->is_absolute_ref &&
+      !lv->is_address_view && !lv->pointer_expr;
+}
+
+//! @brief Prove/emit one graph guard, retaining either a local value or byte identity in A.
+static bool byte_select_guard(Context *ctx, ASTNode *expr, ByteSelectState *state,
+                               const char *target) {
+   ASTNode *test = (ASTNode *)unwrap_expr_node(expr);
+   ASTNode *left, *right = NULL;
+   LValueRef src, rhs;
+   char symbol[256], rhs_symbol[256], buffer[256];
+   const char *branch, *address;
+   long long value = 0;
+   bool invert = false, constant = false, mask = false, compare = false;
+   if (test && !strcmp(test->name, "!") && test->count == 1) {
+      invert = true;
+      test = (ASTNode *)unwrap_expr_node(test->children[0]);
+   }
+   if (!test) return false;
+   left = test;
+   if (test->count == 2 && (!strcmp(test->name, "==") || !strcmp(test->name, "!="))) {
+      compare = true;
+      left = test->children[0];
+      right = test->children[1];
+      constant = expr_is_integer_constant_expr(right, &value);
+      if (constant) {
+         if (value < 0 || value > 255 || type_is_bcd_integer(expr_value_type(right, ctx))) return false;
+      }
+      else if (!byte_select_storage(ctx, right, &rhs, rhs_symbol, sizeof(rhs_symbol))) return false;
+   }
+   else if (test->count == 2 && !strcmp(test->name, "&")) {
+      mask = true;
+      left = test->children[0];
+      if (!expr_is_integer_constant_expr(test->children[1], &value) || value < 0 || value > 255 ||
+          type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
+   }
+   if (!byte_select_storage(ctx, left, &src, symbol, sizeof(symbol))) return false;
+   if (state->local_in_a && !(compare && constant) && !(mask && (value == 64 || value == 128)))
+      return false;
+   if (target) {
+      require_lvalue_readable(&src);
+      emit_lvalue_semantic_use(ctx, &src, "read");
+   }
+   if (mask && (value == 64 || value == 128)) {
+      if (target) {
+         address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+         if (src.offset) emit(&es_code, "    bit %s + %d\n", address, src.offset);
+         else emit(&es_code, "    bit %s\n", address);
+         branch = value == 64 ? (invert ? "bvc" : "bvs") : (invert ? "bpl" : "bmi");
+         emit(&es_code, "    %s %s\n", branch, target);
+      }
+   }
+   else if (state->local_in_a) {
+      if (target) {
+         address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+         if (src.offset) emit(&es_code, "    ldx %s + %d\n", address, src.offset);
+         else emit(&es_code, "    ldx %s\n", address);
+         emit(&es_code, "    cpx #$%02x\n", (unsigned)value);
+      }
+   }
+   else {
+      bool reuse = compare && state->identity &&
+         stmt_same_direct_u8_lvalue(ctx, left, state->identity, NULL);
+      if (target && !reuse && !emit_load_direct_byte_lvalue_to_a(ctx, &src))
+         error_unreachable("validated byte selection load failed");
+      if (compare) {
+         if (target && constant) emit(&es_code, "    cmp #$%02x\n", (unsigned)value);
+         else if (target) {
+            require_lvalue_readable(&rhs);
+            emit_lvalue_semantic_use(ctx, &rhs, "read");
+            address = assembler_address_expr(rhs_symbol, buffer, sizeof(buffer));
+            if (rhs.offset) emit(&es_code, "    cmp %s + %d\n", address, rhs.offset);
+            else emit(&es_code, "    cmp %s\n", address);
+         }
+         state->identity = left;
+      }
+      else {
+         if (target && mask) emit(&es_code, "    and #$%02x\n", (unsigned)value);
+         state->identity = mask ? NULL : left;
+      }
+   }
+   if (!(mask && (value == 64 || value == 128)) && target) {
+      branch = compare ? (!strcmp(test->name, "==") != invert ? "beq" : "bne") :
+                         (invert ? "beq" : "bne");
+      emit(&es_code, "    %s %s\n", branch, target);
+   }
+   state->nz = -1;
+   return true;
+}
+
+//! @brief Promote an unescaped constant-selected local through an acyclic goto graph.
+static int compile_byte_selection_graph(ASTNode *list, int start, Context *ctx) {
+   enum { LIMIT = 64 };
+   ASTNode *decl, *items, *item, *consumer = NULL;
+   const ASTNode *declarator;
+   const char *name, *labels[LIMIT] = {0};
+   ASTNode *ops[LIMIT] = {0}, *guards[LIMIT] = {0};
+   int edges[LIMIT], count = 0, end = -1;
+   long long values[LIMIT] = {0};
+   ByteSelectState states[LIMIT + 1] = {{0}};
+   ContextEntry *entry;
+   LValueRef dst;
+   char dst_symbol[256], buffer[256];
+   if (!ctx || !list || ctx->statement_root != list || ctx->register_x_active ||
+       start >= list->count) return 0;
+   decl = list->children[start];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || !decl->count ||
+       !(items = decl->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 || !is_empty(item->children[0]) ||
+       !is_empty(item->children[item->count - 1])) return 0;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   if (!name || type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       declarator_pointer_depth(declarator) || declarator_array_count(declarator)) return 0;
+   entry = ctx_lookup(ctx, name);
+   if (!entry || entry->size != 1 || entry->is_global || entry->is_ref ||
+       entry->is_absolute_ref || entry->is_swapram || entry->is_register_x || entry->object_is_const) return 0;
+   for (int i = start + 1; i < list->count && count < LIMIT; ++i) {
+      ASTNode *op = list->children[i];
+      const char *source;
+      if (!strcmp(op->name, "label_stmt")) {
+         if (op->count != 2 || !is_empty(op->children[1])) return 0;
+         labels[count] = op->children[0]->strval;
+         if (!labels[count]) return 0;
+         for (int j = 0; j < count; ++j)
+            if (labels[j] && !strcmp(labels[j], labels[count])) return 0;
+      }
+      else if (!strcmp(op->name, "assign_expr") && op->count == 3 &&
+               op->children[0]->strval && !strcmp(op->children[0]->strval, ":=")) {
+         source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(op->children[2]));
+         if (source && !strcmp(source, name)) {
+            if (!byte_select_storage(ctx, op->children[1], &dst, dst_symbol, sizeof(dst_symbol)) ||
+                dst.object_is_const || dual_index_mentions(op->children[1], name)) return 0;
+            consumer = op;
+            end = i;
+            break;
+         }
+         source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(op->children[1]));
+         if (!source || strcmp(source, name) || !expr_is_integer_constant_expr(op->children[2], &values[count]) ||
+             values[count] < 0 || values[count] > 255 ||
+             type_is_bcd_integer(expr_value_type(op->children[2], ctx))) return 0;
+      }
+      else if (!strcmp(op->name, "if_stmt")) {
+         if (op->count < 2) return 0;
+         guards[count] = single_branch_statement(op->children[1]);
+         if ((op->count > 2 && !is_empty(op->children[2])) ||
+             !guards[count] || strcmp(guards[count]->name, "goto_stmt") ||
+             dual_index_mentions(op->children[0], name)) return 0;
+      }
+      else if (strcmp(op->name, "goto_stmt")) return 0;
+      ops[count++] = op;
+   }
+   if (!consumer || !count) return 0;
+   /* No shadow, address escape, assembly spelling or later use of the local. */
+   for (int i = 0; i < list->count; ++i) {
+      if (i >= start && i <= end) continue;
+      if (dual_index_mentions(list->children[i], name)) return 0;
+      /* No external predecessor may enter a graph label with unknown A. */
+      for (int j = 0; j < count; ++j)
+         if (labels[j] && dual_index_mentions(list->children[i], labels[j])) return 0;
+   }
+   for (int i = 0; i < count; ++i) {
+      ASTNode *jump = guards[i] ? guards[i] : (!strcmp(ops[i]->name, "goto_stmt") ? ops[i] : NULL);
+      edges[i] = -1;
+      if (!jump) continue;
+      if (jump->count != 1 || !jump->children[0]->strval) return 0;
+      for (int j = 0; j < count; ++j) {
+         if (labels[j] && !strcmp(labels[j], jump->children[0]->strval)) {
+            if (j <= i) return 0; /* bounded forward DAG only */
+            edges[i] = j;
+         }
+      }
+      /* External gotos are exits, but cannot bypass the final consumer and
+         reenter an internal label: the external-use check above forbids that. */
+   }
+   states[0] = (ByteSelectState){.reached = true, .nz = -1};
+   for (int i = 0; i < count; ++i) {
+      ByteSelectState out = states[i];
+      if (!out.reached) return 0;
+      if (guards[i]) {
+         if (!byte_select_guard(ctx, ops[i]->children[0], &out, NULL)) return 0;
+      }
+      else if (!strcmp(ops[i]->name, "assign_expr")) {
+         out.local_in_a = true;
+         out.identity = NULL;
+         out.nz = values[i] != 0;
+      }
+      if (edges[i] >= 0) byte_select_merge(ctx, &states[edges[i]], out);
+      if (strcmp(ops[i]->name, "goto_stmt")) byte_select_merge(ctx, &states[i + 1], out);
+   }
+   if (!states[count].reached || !states[count].local_in_a) return 0;
+   require_lvalue_writable(&dst);
+   emit(&es_code, "    ; begin byte selection graph\n");
+   for (int i = 0; i < count; ++i) {
+      ASTNode *op = ops[i];
+      ByteSelectState state = states[i];
+      char target[512];
+      emit_statement_source_marker(op);
+      if (labels[i]) compile_label_stmt(op, ctx);
+      else if (!strcmp(op->name, "assign_expr"))
+         emit(&es_code, "    lda #$%02x\n", (unsigned)values[i]);
+      else if (guards[i]) {
+         guard_goto_target(guards[i], ctx, target, sizeof(target));
+         if (!byte_select_guard(ctx, op->children[0], &state, target))
+            error_unreachable("validated byte selection guard failed");
+      }
+      else {
+         guard_goto_target(op, ctx, target, sizeof(target));
+         /* Ordinary branches retain assembler/linker range expansion. */
+         emit(&es_code, "    %s %s\n", state.nz < 0 ? "jmp" : state.nz ? "bne" : "beq", target);
+      }
+   }
+   emit_statement_source_marker(consumer);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit_store_a_to_expr_address(assembler_address_expr(dst_symbol, buffer, sizeof(buffer)), dst.offset);
+   return end - start + 1;
+}
+
 //! @brief Lower a suffix of one statement list.
 static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_index);
 
@@ -4924,7 +5174,8 @@ static void emit_conditional_x_tail(ASTNode *body, int start, Context *ctx, cons
       LValueRef lv;
       char symbol[256], buffer[256];
       long long value;
-      emit_statement_source_marker(stmt);
+       emit_statement_source_marker(stmt);
+
       if (!strcmp(stmt->name, "if_stmt")) {
          const char *otherwise = next_label("x_local_else");
          bool has_else = stmt->count > 2 && !is_empty(stmt->children[2]);
@@ -5587,7 +5838,13 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
       emit_statement_source_marker(stmt);
 
-      direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
+       direct_u8_chain_count = compile_byte_selection_graph(node, i, ctx);
+       if (direct_u8_chain_count > 0) {
+          i += direct_u8_chain_count - 1;
+          continue;
+       }
+
+       direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
       if (direct_u8_chain_count > 0) {
          i += direct_u8_chain_count - 1;
          continue;

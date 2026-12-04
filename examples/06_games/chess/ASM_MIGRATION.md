@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**37 converted, 139 problematic, zero unvisited**. This completes the visitation
+**38 converted, 138 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
 remove 238 executable instructions and twenty-four labels, plus one zero-byte equate.
@@ -1874,6 +1874,239 @@ retains only the final 55-check phase. Evidence:
 `history-ink-172-iteration.{log,json}` and its `-times.tsv`.
 This is short-gate validation, not fresh full/native certification.
 These follow-ups remain uncommitted; nothing has been pushed.
+
+## Follow-ups 173–179: isolated live cursor ink candidates
+
+Follow-ups 170–172 were committed as `ddb245a4` and fast-forward merged into
+local `chess`; nothing was pushed. Block `renderer.c26:ir_square_color:25` was
+then tested independently with that same compiler, leaving accepted block 24
+unchanged. Sweep 173 proposes an ordinary selected-byte local:
+
+```c
+   goto ink_done;
+   live_ink:;
+   if (refreshing) {
+      goto ink_done;
+   }
+   uint8_t cursor_tint;
+   if (ui_square == ui_selected) {
+      if (ui_square == ui_cursor && !(ui_flash & 128)) {
+         cursor_tint := 198;
+      }
+      else {
+         cursor_tint := (ui_piece & 8) ? 142 : 128;
+      }
+   }
+   else {
+      if (ui_square != ui_cursor) {
+         goto ink_done;
+      }
+      if (ui_selected == 255 && (ui_flash & 128)) {
+         goto ink_done;
+      }
+      cursor_tint := (ui_valid == 198) ? 198 : 70;
+   }
+   kind := cursor_tint;
+   if (ui_selected != 255) {
+      goto ink_done;
+   }
+   if (ui_piece & 7) {
+      goto ink_done;
+   }
+```
+
+The existing empty-cursor helper call and final label follow this candidate.
+The initial goto preserves the terminal path's skip over live cursor logic;
+block 24 reaches the C `live_ink` label directly. Source selection takes
+priority over the cursor/destination case, even for sentinel-like byte inputs.
+
+Sweep 174 uses the same ordinary local but lays out explicit C labels/gotos
+in the original assembly order: `source_ink`, `source_dark`, `destination_ink`,
+`cursor_ink`, `green_ink`, and a common `store_cursor_ink`. This avoids the
+structured candidate's branch scaffolding without changing the decisions.
+Both candidates compile legally but fail **bank5 final page/alignment capacity**.
+Neither has a linked routine size or a candidate-ROM equivalence result.
+Original assembly is retained; this is not an accepted conversion.
+
+Actual output and concrete general tool fixes:
+
+1. `cursor-ink-174.s26:7433–7459` stores all four constant definitions to
+   `cursor_tint`, then reloads the local at the common store. Introduce a
+   CFG-proven, unescaped/dead byte-local accumulator value across those joins.
+   Every incoming path to the final store must define it; refreshing/non-cursor
+   exits must not read it. Calls, hardware/ref effects, alias/escape writes,
+   alternate entries and expression clobbers must invalidate the proof.
+   At `cursor_ink`, keep **70 in A** and lower the `ui_valid != 198` test via
+   **LDX ui_valid; CPX #198**, with a proven free X. Sweep 173's ternary already
+   emits that exact LDX/CPX sequence (`:7458–7463`); it must not regress.
+   The goal is one final `STA kind`, with no local stores or reload.
+2. `cursor-ink-174.s26:7424` reloads `ui_square` after the previous CMP, although
+   CMP leaves A unchanged. `:7441` also reloads it at `destination_ink`, reached
+   directly from the first comparison. Track A's ordinary-byte identity across
+   branches/joins and omit these two reads only when **all** predecessors prove
+   the same current value and no alias write or observable read intervenes.
+   The goal is the original `LDA ui_square; CMP ui_selected; BNE destination;
+   CMP ui_cursor` and a destination-entry `CMP ui_cursor` without another LDA.
+3. After local promotion, the two constant-arm gotos at `:7435` and `:7439`
+   still need compact unconditional transfer lowering. Known nonzero A after
+   `LDA #142` or `LDA #128` proves **BNE store_cursor_ink**, replacing JMP only
+   when the branch range is proven and N/Z are still those of the load.
+   Preserve all entry/flag semantics; do not enable the prohibited mixed-asm
+   cycle-changing peephole. This belongs in ordinary C26 CFG/branch lowering.
+4. For the more structured spelling, `cursor-ink-173.s26:7421–7447` also shows
+   BEQ/JMP scaffolding around the nested equality tests and separate arm joins.
+   A general fallthrough-aware conditional layout/shared-successor pass should
+   produce sweep 174's explicit-label graph before the above local/register
+   analysis. Do not solve this by adding production assembly or a chess-only
+   special case.
+
+The flash BIT/BPL/BMI guards, masked final piece guard and sentinel exit already
+emit the desired instructions in sweep 174. They do not need new optimization.
+These fixes are specified, **not implemented**; no compiler or production test
+files changed in this follow-up.
+
+Independent semantic validation extracts both exact candidate bodies into a
+standalone inline test with an empty-cursor call counter. It compares kind and
+call count with a separately structured reference for **49,152 cases per
+candidate**: all 256 piece byte values, all flash byte values across both sign
+classes, four square values (0/63/127/255), source/destination/non-cursor
+relationships, selected sentinel, valid 197/198 and refreshing on/off. The
+reference derives piece classes by repeated subtraction, not the candidate
+masks. The final warning-free compiler/assembler/linker/simulator run passes
+**1/1**, exit 0, signal 0, in **0.73 seconds**, under the unchanged 45-second
+simulator limit. Log, summary and status JSON were inspected.
+
+Harness attempts are preserved, not silently replaced: sweep 175's ordinary
+test runner cannot place outputs for an outside-tree relative test name;
+sweep 176's manual pipeline exits 0 but is marked incomplete by the supervisor
+because it lacks summary/progress records (its remainder-based reference also
+warns). Sweep 177 replaces the reference remainder with subtraction but fails
+because cc1 does not accept the driver-style `-Werror` option. Sweep 178 removes
+that unsupported option and runs warning-free with exit 0, but its missing
+progress record still makes supervisor status incomplete. Sweep 179 adds the
+completion record only after all four pipeline commands succeed, with fresh
+binary/log/status paths. No compiler build `-Werror` setting or test assertion
+was relaxed.
+
+The retained-source rebuild has identical full ROM, all **112 layouts and nine
+stack metrics**, against the accepted sweep-172 candidate; comparison evidence
+is `cursor-ink-178-retained-comparison.json`, with build
+`cursor-ink-176-retained/`. SHA-256 remains
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Tally remains **37 converted / 139 problematic / zero unvisited**; renderer
+allowlist and independent 176-ID inventory assertions are unchanged.
+
+All evidence is under `/home/opencode/chess-c26-conversion/`: isolated
+`cursor-ink-{173,174}-{renderer,source,compile}.c26`, failed build logs and
+their actual `.s26` outputs; generated `cursor-ink-175-functions.c26`, the
+175/177/178 driver sources, 176–179 verifier scripts and pipeline artifacts,
+all focused logs/status JSON, retained build and comparison JSON.
+The fresh retained-source short gate passed **690 compile + 163 C26 e2e +
+55 component/chess = 908 checks**, exit 0, signal 0, in **190.89 seconds**.
+All three log summaries and final status JSON were inspected; the JSON summary
+retains only the final 55-check phase. Evidence:
+`cursor-ink-179-iteration.{log,json}` and its `-times.tsv`.
+This is short-gate validation, not fresh full/native certification.
+These notes and the retained block marker remain uncommitted;
+nothing has been pushed.
+
+## Follow-ups 180–185: implement cursor-selection graph lowering
+
+The requested compiler fixes are now implemented in `compiler/compile_stmt.c`.
+A bounded, forward-only ordinary-C26 selection graph promotes an unescaped
+unsigned automatic byte local into A through constant definitions, conditional
+gotos and empty C labels to one final direct-byte store. It proves the entire
+region before emitting any code, intersects A identities and local-value facts
+at every join, and requires a definition on every store-reaching path.
+
+While the selected local is live in A, immediate byte comparisons use free X
+(`LDX; CPX`) and bit-6/7 guards use BIT. Before selection, comparisons reuse A
+only when all predecessors agree on the same ordinary storage byte. A constant
+definition also proves N/Z for an immediately reachable goto, allowing BEQ/BNE
+instead of JMP; normal assembler/linker range expansion remains enabled.
+No instruction is transformed across a mixed-assembly boundary, and the
+`compiler/emit.c` cycle-changing peephole restriction is unchanged.
+
+The pass rejects calls, assembly, observable/ref/swapram or explicit-address
+reads, signed/BCD values, valued increments/decrements, unknown incoming label
+edges, backward edges, nonconstant definitions, escaping/later-used locals,
+uninitialized joins, and guards that cannot preserve a live selected value.
+The maximum graph is 64 nodes; larger or unsupported graphs retain ordinary
+lowering. Source markers, ordinary source read/write metadata, readability and
+writability checks are retained. It has no chess identifiers or fixed colors.
+
+This accepts the explicit-flow sweep-174 C26, now installed in `renderer.c26`.
+The source's labels establish the original fallthrough layout; a general
+structured-tree-to-that-layout transformation for sweep 173 is still not
+implemented. The accepted source is ordinary C26 with an ordinary local,
+not an explicit-A workaround or new assembly. The final assembly-only exit
+label is also an ordinary C label now.
+
+Development evidence is preserved:
+
+* Sweep 180's compiler build failed under unchanged `-Werror` because of a
+  missing forward declaration and misplaced call-site insertion; both were
+  corrected before executing candidates.
+* Sweep 181 safely fell back because it excluded compiler-statically-allocated
+  inline automatic slots. The lexical declaration/use proof already excludes
+  storage modifiers and escapes; sweep 182 uses that proof instead and reaches
+  the original ROM bytes. Its rejected predecessor and AST dump remain.
+* Sweep 183's first focused run passed its executable check but failed two
+  codegen assertions. One was final-STA whitespace. The other exposed a real
+  proof bug: ordinary lvalue resolution also admits valued postfix updates.
+  Explicit inc/dec exclusion now prevents dropping that side effect, with
+  codegen fallback and executable zero/wraparound regressions. The failed
+  evidence is not overwritten.
+* Sweep 184 passed the four new graph checks. Sweep 185 adds the independently
+  maintained chess inventory and reviewed assembly-allowlist checks and passes
+  **6/6**, exit 0, signal 0, in **1.18 seconds**. Summary/status were inspected.
+
+The fixtures cover exact one-load comparison sharing and X handoff, zero and
+nonzero constant branches, live-A bit-6 preservation, all 256 gate values,
+long-range branch expansion, all 49,152 cursor cases against the independent
+arithmetic reference, and side-effect fallbacks. Negative codegen coverage
+includes references, hardware reads, calls/escapes, external entries, backward
+edges, assembly clobbers, live-A memory comparisons, later local uses,
+undefined joins, signed guards and BCD guards.
+
+Final result: block **73 -> 73 bytes**, `ui_color_prepare` **237 -> 237 bytes**,
+identical full ROM, all **112 layouts and nine stack metrics unchanged**.
+`cursor-ink-185-comparison.json` compares the old-compiler retained assembly,
+updated-compiler assembly and updated-compiler final C26 candidate. SHA-256:
+`54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+Actual output is `cursor-ink-185.s26:7414–7461`; it retains the original
+instruction order, including shared source/destination A, BNE transfers after
+nonzero constants and the LDX/CPX validity test with 70 still in A.
+
+Removal is 36 instructions plus eight labels (including the final exit label):
+**44 scanned statements**. Renderer allowlist: **472 statements**, hash
+`29074076123d40f7f94d7ca56ddb953ddabbab39cf6a2711d7fb4e5b13caee13`.
+The independent 176-ID inventory is unchanged.
+Tally: **38 converted / 138 problematic / zero unvisited**.
+
+During this work, the requested `git pull` on clean local `chess` fast-forwarded
+to `5649ea71`, adding the bank-switching diagnostic splash image. The active
+branch was also fast-forwarded without discarding conversion work. No push
+was performed. The separately requested `test/mapper_hygiene.pl` is a full-e2e
+test, excluded from iteration selection. Its parser/mutation self-tests pass;
+its real-tree check correctly fails for missing 2K/4K signatures and incomplete
+catalogs in five Markdown files. These existing omissions are not exempted,
+and mapper ROM layouts have not been silently changed. Diagnostic logs are
+`mapper-hygiene-{initial,complete}.log`; see `test/README.md` for usage.
+
+Durable evidence under `/home/opencode/chess-c26-conversion/` includes all
+`cursor-ink-180` through `cursor-ink-185` build/compile/focused logs and status
+files, the failed and successful intermediate candidate builds, the AST dump,
+`cursor-ink-185-{assembly-renderer,assembly-source,final-renderer,compile}.c26`,
+final assembly output, `cursor-ink-185-{updated-assembly,candidate}/`, and the
+three-way comparison JSON. The fresh supervised short gate passed
+**692 compile + 165 C26 e2e + 55 component/chess = 912 checks**, exit 0,
+signal 0, in **206.44 seconds**. All three log summaries and final status JSON
+were inspected; the JSON summary retains only the final 55-check phase.
+Evidence: `cursor-ink-185-iteration.{log,json}` and its `-times.tsv`.
+The separately failing mapper hygiene check is excluded from this gate.
+This is short-gate validation, not fresh full/native certification.
+Changes remain uncommitted and nothing has been pushed.
 
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 

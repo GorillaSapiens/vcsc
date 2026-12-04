@@ -1,0 +1,109 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// expectasm: ; begin byte selection graph
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t gate;
+uint8_t result;
+void choose(void) {
+   uint8_t shade;
+   if (gate) {
+      goto high;
+   }
+   shade := 0;
+   goto store;
+   high:;
+   shade := 255;
+   if (gate == 0) {
+      goto store;
+   }
+   if (gate == 1) {
+      goto store;
+   }
+   if (gate == 2) {
+      goto store;
+   }
+   if (gate == 3) {
+      goto store;
+   }
+   if (gate == 4) {
+      goto store;
+   }
+   if (gate == 5) {
+      goto store;
+   }
+   if (gate == 6) {
+      goto store;
+   }
+   if (gate == 7) {
+      goto store;
+   }
+   if (gate == 8) {
+      goto store;
+   }
+   if (gate == 9) {
+      goto store;
+   }
+   if (gate == 10) {
+      goto store;
+   }
+   if (gate == 11) {
+      goto store;
+   }
+   if (gate == 12) {
+      goto store;
+   }
+   if (gate == 13) {
+      goto store;
+   }
+   if (gate == 14) {
+      goto store;
+   }
+   if (gate == 15) {
+      goto store;
+   }
+   if (gate == 16) {
+      goto store;
+   }
+   if (gate == 17) {
+      goto store;
+   }
+   if (gate == 18) {
+      goto store;
+   }
+   if (gate == 19) {
+      goto store;
+   }
+   if (gate == 20) {
+      goto store;
+   }
+   if (gate == 21) {
+      goto store;
+   }
+   if (gate == 22) {
+      goto store;
+   }
+   if (gate == 23) {
+      goto store;
+   }
+   store:;
+   result := shade;
+}
+void main(void) {
+   gate := 0;
+   do {
+      choose();
+      if ((gate == 0 && result != 0) || (gate != 0 && result != 255)) {
+         $X := 1;
+         $Y := 0;
+         $A := 255;
+         asm jsr $ffff;
+      }
+      gate++;
+   }
+   while (gate);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

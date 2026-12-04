@@ -1,0 +1,74 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasm: ; begin byte selection graph
+// expectasmordered: lda square
+// expectasmordered: cmp selected
+// expectasmordered: bne @user_destination
+// expectasmordered: cmp cursor
+// expectasmordered: bne @user_source
+// expectasmordered: bit flash
+// expectasmordered: bpl @user_green
+// expectasmordered: lda piece
+// expectasmordered: and #$08
+// expectasmordered: beq @user_dark
+// expectasmordered: lda #$8e
+// expectasmordered: bne @user_store
+// expectasmordered: lda #$80
+// expectasmordered: bne @user_store
+// expectasmordered: @user_destination:
+// expectasmordered: cmp cursor
+// expectasmordered: bne @user_done
+// expectasmordered: lda #$46
+// expectasmordered: ldx valid
+// expectasmordered: cpx #$c6
+// expectasmordered: bne @user_store
+// expectasmordered: lda #$c6
+// expectasmordered: sta  result
+// forbidcountasm: lda square|2
+// forbidasm: sta choose$shade
+// forbidasm: lda choose$shade
+include "machine_6502.c26"
+uint8_t square;
+uint8_t selected;
+uint8_t cursor;
+uint8_t flash;
+uint8_t piece;
+uint8_t valid;
+uint8_t result;
+void choose(void) {
+   uint8_t shade;
+   if (square != selected) {
+      goto destination;
+   }
+   if (square != cursor) {
+      goto source;
+   }
+   if (!(flash & 128)) {
+      goto green;
+   }
+   source:;
+   if (!(piece & 8)) {
+      goto dark;
+   }
+   shade := 142;
+   goto store;
+   dark:;
+   shade := 128;
+   goto store;
+   destination:;
+   if (square != cursor) {
+      goto done;
+   }
+   shade := 70;
+   if (valid != 198) {
+      goto store;
+   }
+   green:;
+   shade := 198;
+   store:;
+   result := shade;
+   done:;
+}
+void main(void) {
+   choose();
+}

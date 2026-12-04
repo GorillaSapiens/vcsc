@@ -1,0 +1,147 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// forbidasm: ; begin byte selection graph
+include "machine_6502.c26"
+uint8_t input;
+uint8_t other;
+uint8_t result;
+uint8_t port @[0x0400/none];
+int8_t signed_input;
+bcd8_t decimal_input;
+void escaped(ref uint8_t value) {
+   value := 3;
+}
+void escape(void) {
+   uint8_t shade;
+   shade := 1;
+   escaped(shade);
+   result := shade;
+}
+void hardware(void) {
+   uint8_t shade;
+   if (port) {
+      goto high;
+   }
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   result := shade;
+}
+void reference(ref uint8_t value) {
+   uint8_t shade;
+   if (value) {
+      goto high;
+   }
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   result := shade;
+}
+void alternate_entry(void) {
+   if (input) {
+      goto high;
+   }
+   uint8_t shade;
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   result := shade;
+}
+void backward_edge(void) {
+   uint8_t shade;
+   again:;
+   shade := 1;
+   if (input) {
+      goto again;
+   }
+   result := shade;
+}
+void assembly_effect(void) {
+   uint8_t shade;
+   shade := 1;
+   asm {
+      lda #2
+   }
+   result := shade;
+}
+void valued_update(void) {
+   uint8_t shade;
+   if (input++) {
+      goto high;
+   }
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   result := shade;
+}
+void live_a_clobber(void) {
+   uint8_t shade;
+   shade := 1;
+   if (input == other) {
+      goto store;
+   }
+   shade := 2;
+   store:;
+   result := shade;
+}
+void later_use(void) {
+   uint8_t shade;
+   shade := 1;
+   result := shade;
+   other := shade;
+}
+void undefined_join(void) {
+   uint8_t shade;
+   if (input) {
+      goto store;
+   }
+   shade := 1;
+   store:;
+   result := shade;
+}
+void signed_guard(void) {
+   uint8_t shade;
+   if (signed_input) {
+      goto high;
+   }
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   result := shade;
+}
+void decimal_guard(void) {
+   uint8_t shade;
+   if (decimal_input) {
+      goto high;
+   }
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   result := shade;
+}
+void main(void) {
+   escape();
+   hardware();
+   reference(input);
+   alternate_entry();
+   backward_edge();
+   assembly_effect();
+   valued_update();
+   live_a_clobber();
+   later_use();
+   undefined_join();
+   signed_guard();
+   decimal_guard();
+}

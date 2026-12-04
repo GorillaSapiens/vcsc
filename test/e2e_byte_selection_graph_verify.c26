@@ -1,0 +1,237 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+uint8_t refreshing;
+uint8_t square;
+uint8_t selected;
+uint8_t cursor;
+uint8_t flash;
+uint8_t piece;
+uint8_t valid;
+uint8_t result;
+uint8_t empty_calls;
+uint8_t expected;
+uint8_t expected_empty;
+uint8_t written;
+uint8_t mode;
+uint8_t square_case;
+uint8_t nibble;
+uint8_t gate;
+uint8_t zero_result;
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+inline void choose(void) {
+   if (refreshing) {
+      goto done;
+   }
+   uint8_t shade;
+   if (square != selected) {
+      goto destination;
+   }
+   if (square != cursor) {
+      goto source;
+   }
+   if (!(flash & 128)) {
+      goto green;
+   }
+   source:;
+   if (!(piece & 8)) {
+      goto dark;
+   }
+   shade := 142;
+   goto store;
+   dark:;
+   shade := 128;
+   goto store;
+   destination:;
+   if (square != cursor) {
+      goto done;
+   }
+   if (selected != 255) {
+      goto cursor_ink;
+   }
+   if (flash & 128) {
+      goto done;
+   }
+   cursor_ink:;
+   shade := 70;
+   if (valid != 198) {
+      goto store;
+   }
+   green:;
+   shade := 198;
+   store:;
+   result := shade;
+   if (selected != 255) {
+      goto done;
+   }
+   if (piece & 7) {
+      goto done;
+   }
+   empty_calls++;
+   done:;
+}
+void zero_arm(void) {
+   uint8_t shade;
+   if (gate) {
+      goto high;
+   }
+   shade := 0;
+   goto store;
+   high:;
+   shade := 255;
+   store:;
+   zero_result := shade;
+}
+void preserving_bit6(void) {
+   uint8_t shade;
+   shade := 123;
+   if (!(gate & 64)) {
+      goto store;
+   }
+   shade := 45;
+   store:;
+   zero_result := shade;
+}
+void effect(void) {
+   uint8_t shade;
+   if (gate++) {
+      goto high;
+   }
+   shade := 1;
+   goto store;
+   high:;
+   shade := 2;
+   store:;
+   zero_result := shade;
+}
+void reference(void) {
+   nibble := piece;
+   while (nibble >= 16) {
+      nibble -= 16;
+   }
+   expected := 7;
+   expected_empty := 0;
+   written := 0;
+   if (refreshing == 0) {
+      if (square == selected) {
+         expected := 128;
+         if (nibble >= 8) {
+            expected := 142;
+         }
+         if (square == cursor && flash < 128) {
+            expected := 198;
+         }
+         written := 1;
+      }
+      else {
+         if (square == cursor && (selected != 255 || flash < 128)) {
+            expected := 70;
+            if (valid == 198) {
+               expected := 198;
+            }
+            written := 1;
+         }
+      }
+      if (written && selected == 255 && (nibble == 0 || nibble == 8)) {
+         expected_empty := 1;
+      }
+   }
+}
+void main(void) {
+   gate := 0;
+   do {
+      zero_arm();
+      expected := 255;
+      if (gate == 0) {
+         expected := 0;
+      }
+      if (zero_result != expected) {
+         fail(1);
+      }
+      preserving_bit6();
+      expected := 123;
+      if ((gate >= 64 && gate < 128) || gate >= 192) {
+         expected := 45;
+      }
+      if (zero_result != expected) {
+         fail(2);
+      }
+      gate++;
+   }
+   while (gate);
+   gate := 0;
+   effect();
+   if (gate != 1 || zero_result != 1) {
+      fail(4);
+   }
+   gate := 255;
+   effect();
+   if (gate != 0 || zero_result != 2) {
+      fail(5);
+   }
+   square_case := 0;
+   do {
+      square := 0;
+      if (square_case == 1) {
+         square := 63;
+      }
+      if (square_case == 2) {
+         square := 127;
+      }
+      if (square_case == 3) {
+         square := 255;
+      }
+      mode := 0;
+      do {
+         selected := square;
+         if (mode >= 16 && mode < 32) {
+            selected := square ^ 1;
+         }
+         if (mode >= 32) {
+            selected := 255;
+         }
+         cursor := square ^ 1;
+         if (mode & 1) {
+            cursor := square;
+         }
+         valid := 197;
+         if (mode & 4) {
+            valid := 198;
+         }
+         refreshing := 0;
+         if (mode & 8) {
+            refreshing := 1;
+         }
+         piece := 0;
+         do {
+            flash := piece & 127;
+            if (mode & 2) {
+               flash |= 128;
+            }
+            reference();
+            result := 7;
+            empty_calls := 0;
+            choose();
+            if (result != expected || empty_calls != expected_empty) {
+               fail(3);
+            }
+            piece++;
+         }
+         while (piece);
+         mode++;
+      }
+      while (mode != 48);
+      square_case++;
+   }
+   while (square_case != 4);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

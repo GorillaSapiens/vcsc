@@ -9,6 +9,14 @@
 
 `test/test.pl` is the single test runner for this tree.
 
+`mapper_hygiene.pl` checks every `libraries/vcs/*/mapper.c26` for exactly one
+1–4-byte ASCII alphanumeric `$signature` inside its cartridge declaration,
+rejects duplicate signatures, and checks Markdown signature catalogs against
+the dynamically discovered profiles. Multiple recognized signatures listed
+together identify a catalog; single-profile descriptions are not catalogs.
+It runs in the full e2e suite, not the chess iteration gate. Run its parser and
+incomplete-catalog mutation checks with `perl test/mapper_hygiene.pl --self-test`.
+
 Selected-frame visual regressions now use upstream Stella `-rawstream` and the
 standalone C++ converter in [rawstream2png/](rawstream2png/README.md). That document
 describes dependencies, exact decimal frame selection, the shared capture helper,
