@@ -7,7 +7,8 @@ instantiate "3F/mapper.c26" as mapper (VCS_3F_BANKS:=256)
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
-include "fonts/default_decimal.c26"
+alias DIAGNOSTIC_SPLASH_BANK bank255
+include "../splash.c26"
 instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
 #endif
@@ -56,6 +57,18 @@ bank255 void load_mapper_type(void) {
    cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[40];
 }
 
+// Share the visible kernel between WAIT and the settled PASS/FAIL loop so the
+// fixed 2K bank retains room for the splash without changing mapper corridors.
+bank255 void draw_3f_max_visible(void) {
+   diagnostic_splash_begin_visible();
+   diagnostic_splash_finish_prefix();
+   status_result_draw();
+   vcs_ntsc_component_handoff();
+   cart_type_draw();
+   vcs_ntsc_wait_scanlines(81);
+   vcs_ntsc_begin_overscan();
+}
+
 bank255 void draw_wait(void) {
    status_result_init();
    cart_type_init();
@@ -88,15 +101,7 @@ bank255 void draw_wait(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
-      vcs_ntsc_end_vblank();
-
-      vcs_ntsc_wait_component_scanlines(81);
-      status_result_draw();
-      vcs_ntsc_component_handoff();
-      cart_type_draw();
-      vcs_ntsc_wait_scanlines(81);
-
-      vcs_ntsc_begin_overscan();
+      draw_3f_max_visible();
       torture_batch := 8;
       step_3f_max_torture();
 
@@ -140,13 +145,7 @@ bank255 void draw_result(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
-      vcs_ntsc_end_vblank();
-      vcs_ntsc_wait_component_scanlines(81);
-      status_result_draw();
-      vcs_ntsc_component_handoff();
-      cart_type_draw();
-      vcs_ntsc_wait_scanlines(81);
-      vcs_ntsc_begin_overscan();
+      draw_3f_max_visible();
       status_result_overscan();
       cart_type_overscan();
       vcs_ntsc_end_overscan();

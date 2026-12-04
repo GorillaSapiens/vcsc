@@ -13,6 +13,7 @@ TARGETS := ua_diagnostic.bin uasw_diagnostic.bin
 PLAY_SPECS := ua_diagnostic.bin:UA uasw_diagnostic.bin:UASW
 
 all: $(TARGETS)
+$(TARGETS): ../splash.c26
 
 ua_diagnostic.bin: ua_diagnostic.c26 ua_diagnostic_common.c26
 	$(VCSC) -I $(VCS_DIR) -Map ua_diagnostic.map ua_diagnostic.c26 -o $@

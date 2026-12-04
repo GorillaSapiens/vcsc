@@ -24,6 +24,7 @@ SWAPRAM_STORAGE := 3e_max_swapram_storage.s26
 TARGET := 3e_max_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE) $(TORTURE) $(SWAPRAM_SOURCE) $(SWAPRAM_STORAGE) $(COMMITTED_FONT_SUBSETS) $(VCSC_BUILD_DEPS)
 	$(VCSC) -I $(VCS_DIR) -Map 3e_max_diagnostic.map $(SOURCE) $(TORTURE) $(SWAPRAM_SOURCE) $(SWAPRAM_STORAGE) -o $@

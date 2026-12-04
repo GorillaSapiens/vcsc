@@ -15,6 +15,7 @@ FONT_SUBSET_FLAGS := --license examples/LICENSE.txt --bank bank3
 SOURCE := 3f_diagnostic.c26
 TARGET := 3f_diagnostic.bin
 all: $(TARGET)
+$(TARGET): ../splash.c26
 $(TARGET): $(SOURCE) $(VCSC_BUILD_DEPS)
 	$(VCSC) -I $(VCS_DIR) -Map 3f_diagnostic.map $(SOURCE) -o $@
 $(TARGET): $(COMMITTED_FONT_SUBSETS)

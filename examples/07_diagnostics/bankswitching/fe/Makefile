@@ -16,6 +16,7 @@ SOURCE := fe_diagnostic.c26
 TARGET := fe_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE) $(COMMITTED_FONT_SUBSETS) $(VCSC_BUILD_DEPS)
 	$(VCSC) -I $(VCS_DIR) -Map fe_diagnostic.map $(SOURCE) -o $@

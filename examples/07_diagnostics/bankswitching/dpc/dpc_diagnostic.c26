@@ -9,6 +9,7 @@ include "DPC/mapper.c26"
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
+include "../splash.c26"
 include "fonts/default_decimal.c26"
 instantiate "six_glyph_big_wide_component.c26" as status_result
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
@@ -157,10 +158,10 @@ bank0 void draw_result(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
-      vcs_ntsc_end_vblank();
+      diagnostic_splash_begin_visible();
       // Same 30-line centered result block as the F8/F6/F4 diagnostics:
-      // 81 blank + 19 big result + 11 cart type + 81 blank = 192.
-      vcs_ntsc_wait_component_scanlines(81);
+      // 81 splash prefix + 19 big result + 11 cart type + 81 blank = 192.
+      diagnostic_splash_finish_prefix();
       status_result_draw();
       vcs_ntsc_component_handoff();
       cart_type_draw();

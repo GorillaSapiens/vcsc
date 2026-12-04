@@ -41,6 +41,7 @@ MAPPER_BANKS_must_be_2_4_or_8
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
+include "../splash.c26"
 // Both display components require a score_font symbol for their normal
 // lifecycle pointer preparation. The diagnostic replaces those pointers with
 // its two exact ASCII subset tables during VBLANK before either becomes visible.
@@ -183,11 +184,11 @@ bank0 void draw_status_frame(void) {
       ENABL := 0;
       CTRLPF := 0;
 
-      vcs_ntsc_end_vblank();
+      diagnostic_splash_begin_visible();
 
       // Center the combined 30-line result block in the 192-line visible field:
-      // 81 blank + 19 big result + 11 cart type + 81 blank = 192.
-      vcs_ntsc_wait_component_scanlines(81);
+      // 81 splash prefix + 19 big result + 11 cart type + 81 blank = 192.
+      diagnostic_splash_finish_prefix();
       status_result_draw();
       vcs_ntsc_component_handoff();
       cart_type_draw();

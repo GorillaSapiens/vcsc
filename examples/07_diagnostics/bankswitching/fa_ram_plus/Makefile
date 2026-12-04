@@ -14,6 +14,7 @@ SOURCE := fa_ram_plus_diagnostic.c26
 TARGET := fa_ram_plus_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE)
 	$(VCSC) -I $(VCS_DIR) \

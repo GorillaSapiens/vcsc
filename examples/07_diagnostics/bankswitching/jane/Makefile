@@ -12,6 +12,7 @@ FONT_SUBSET_FLAGS := --license examples/LICENSE.txt --bank bank1
 SOURCE := jane_diagnostic.c26
 TARGET := jane_diagnostic.bin
 all: $(TARGET)
+$(TARGET): ../splash.c26
 $(TARGET): $(SOURCE)
 	$(VCSC) -I $(VCS_DIR) -Map jane_diagnostic.map $(SOURCE) -o $@
 $(TARGET): $(COMMITTED_FONT_SUBSETS)

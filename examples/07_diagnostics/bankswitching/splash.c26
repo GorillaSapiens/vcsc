@@ -1,0 +1,200 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Generated from splash.png by make_splash.pl; do not edit the raster by hand.
+// White 48x11 diagnostic logo at x=0, visible rows 3..13. No RAM or font pointers.
+// Call begin_visible DURING VBLANK, then finish_prefix before status_result_draw.
+// The visible-prefix timer absorbs ordinary mapper call/return latency; the
+// final WSYNC establishes the original cycle-3 component entry at row 81
+// (row 80 with DIAGNOSTIC_SPLASH_PREFIX_80). Neither result label moves.
+// The helper may live in another ROM bank. Fixed-bank callers using glyphs
+// in a selectable lower bank must reselect that bank before finish_prefix.
+
+#ifdef DIAGNOSTIC_SPLASH_BANK
+DIAGNOSTIC_SPLASH_BANK
+#endif
+void diagnostic_splash_begin_visible(void) {
+   vcs_ntsc_end_vblank();
+#ifdef DIAGNOSTIC_SPLASH_PREFIX_80
+   TIM64T := 94;
+#else
+   TIM64T := 95;
+#endif
+   WSYNC := 0;
+   asm {
+      bit.z $00
+      ; The existing left six-glyph geometry: P0 at x=0, P1 at x=8.
+      lda #$03
+      sta NUSIZ0
+      sta NUSIZ1
+      nop
+      nop
+      sta RESP0
+      sta RESP1
+      lda #$0e
+      sta COLUP0
+      sta COLUP1
+      sta HMCLR
+      lda #$30
+      sta HMP0
+      lda #$b0
+      sta HMP1
+      sta WSYNC
+      sta HMOVE
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta GRP0
+      sta REFP0
+      sta REFP1
+      nop
+      lda #1
+      sta VDELP0
+      sta VDELP1
+      ; PNG row 0: preload the first three player bytes and A/X/Y.
+      lda #$00
+      sta GRP0
+      lda #$08
+      sta GRP1
+      lda #$9c
+      sta GRP0
+      ldx #$c0
+      ldy #$00
+      lda #$79
+      jsr @plot_row
+      ; PNG row 1: preload the first three player bytes and A/X/Y.
+      sty GRP0
+      lda #$08
+      sta GRP1
+      lda #$a2
+      sta GRP0
+      ldx #$20
+      lda #$82
+      jsr @plot_row
+      ; PNG row 2: preload the first three player bytes and A/X/Y.
+      sty GRP0
+      lda #$05
+      sta GRP1
+      stx GRP0
+      ldx #$00
+      lda #$72
+      jsr @plot_row
+      ; PNG row 3: preload the first three player bytes and A/X/Y.
+      stx GRP0
+      lda #$05
+      sta GRP1
+      lda #$22
+      sta GRP0
+      ldx #$20
+      lda #$0a
+      jsr @plot_row
+      ; PNG row 4: preload the first three player bytes and A/X/Y.
+      sty GRP0
+      lda #$02
+      sta GRP1
+      lda #$1c
+      sta GRP0
+      ldx #$c0
+      lda #$f1
+      jsr @plot_row
+      ; PNG row 5: preload the first three player bytes and A/X/Y.
+      sty GRP0
+      sty GRP1
+      sty GRP0
+      ldx #$00
+      lda #$00
+      jsr @plot_row
+      ; PNG row 6: preload the first three player bytes and A/X/Y.
+      lda #$e4
+      sta GRP0
+      lda #$c7
+      sta GRP1
+      lda #$44
+      sta GRP0
+      ldx #$be
+      ldy #$9c
+      lda #$c7
+      jsr @plot_row
+      ; PNG row 7: preload the first three player bytes and A/X/Y.
+      lda #$95
+      sta GRP0
+      lda #$28
+      sta GRP1
+      lda #$65
+      sta GRP0
+      ldx #$08
+      ldy #$a2
+      lda #$28
+      jsr @plot_row
+      ; PNG row 8: preload the first three player bytes and A/X/Y.
+      lda #$95
+      sta GRP0
+      lda #$eb
+      sta GRP1
+      lda #$55
+      sta GRP0
+      ldy #$a0
+      lda #$27
+      jsr @plot_row
+      ; PNG row 9: preload the first three player bytes and A/X/Y.
+      lda #$95
+      sta GRP0
+      lda #$29
+      sta GRP1
+      lda #$4d
+      sta GRP0
+      ldx #$88
+      ldy #$a2
+      lda #$20
+      jsr @plot_row
+      ; PNG row 10: preload the first three player bytes and A/X/Y.
+      lda #$e5
+      sta GRP0
+      lda #$27
+      sta GRP1
+      lda #$44
+      sta GRP0
+      ldx #$08
+      ldy #$9c
+      lda #$cf
+      jsr @plot_row
+      lda #0
+      sta GRP0
+      sta GRP1
+      sta GRP0
+      sta VDELP0
+      sta VDELP1
+      sta WSYNC
+      jmp @splash_done
+      ; Local JSR/RTS saves ROM without RAM or bank crossings. Its two-byte
+      ; hardware return address is in addition to the ordinary function call.
+      @plot_row:
+      sta WSYNC
+      bit.z $00
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      ; Late updates complete at cycles 26/29/32/35, RTS at cycle 41.
+      sta GRP1
+      stx GRP0
+      sty GRP1
+      sta GRP0
+      rts
+      @splash_done:
+   }
+}
+
+inline void diagnostic_splash_finish_prefix(void) {
+   asm {
+      @prefix_wait:
+      lda INTIM
+      bne @prefix_wait
+      sta WSYNC
+      bit.z $00
+   }
+}

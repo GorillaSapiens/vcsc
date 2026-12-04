@@ -14,6 +14,7 @@ TARGET = 4ksc_diagnostic.bin
 SOURCE = 4ksc_diagnostic.c26
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE)
 	$(VCSC) -I $(VCSLIB) -Map $(@:.bin=.map) $< -o $@

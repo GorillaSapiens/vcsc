@@ -75,7 +75,7 @@ $src =~ /spinner_frame\+\+.*?spinner_frame\s*==\s*15.*?spinner_index\+\+/s
    or die "3F max spinner no longer advances every 15 NTSC frames\n";
 $src =~ /torture_batch\s*:=\s*10;.*?step_3f_max_torture\(\).*?torture_batch\s*:=\s*8;.*?step_3f_max_torture\(\)/s
    or die "3F max torture no longer uses bounded VBLANK/overscan batches\n";
-$src =~ /vcs_ntsc_wait_component_scanlines\(81\).*?status_result_draw\(\).*?cart_type_draw\(\).*?vcs_ntsc_wait_scanlines\(81\)/s
+$src =~ /diagnostic_splash_begin_visible\(\).*?diagnostic_splash_finish_prefix\(\).*?status_result_draw\(\).*?cart_type_draw\(\).*?vcs_ntsc_wait_scanlines\(81\)/s
    or die "3F max PASS/FAIL display no longer uses standard bankswitching spacing\n";
 read_file($cart_font) =~ /Characters:\s*"3F max"/ or die "3F max font no longer encodes exact second line\n";
 my $status_text=read_file($status_font);

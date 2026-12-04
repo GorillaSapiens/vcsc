@@ -7,6 +7,8 @@ include "E0/mapper.c26"
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
+alias DIAGNOSTIC_SPLASH_BANK bank5
+include "../splash.c26"
 include "fonts/default_decimal.c26"
 instantiate "six_glyph_big_wide_component.c26" as status_result
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
@@ -225,8 +227,8 @@ bank4 void draw_result(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
-      vcs_ntsc_end_vblank();
-      vcs_ntsc_wait_component_scanlines(81);
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
       status_result_draw();
       vcs_ntsc_component_handoff();
       cart_type_draw();

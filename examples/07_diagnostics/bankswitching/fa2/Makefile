@@ -14,6 +14,7 @@ SOURCE := fa2_diagnostic.c26
 TARGET := fa2_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE) $(COMMITTED_FONT_SUBSETS)
 	$(VCSC) -I $(VCS_DIR) -Map fa2_diagnostic.map $(SOURCE) -o $@

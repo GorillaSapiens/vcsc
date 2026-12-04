@@ -15,6 +15,7 @@ FONT_SUBSET_FLAGS := --license examples/LICENSE.txt --bank bank5 --no-page
 SOURCE := e0_diagnostic.c26
 TARGET := e0_diagnostic.bin
 all: $(TARGET)
+$(TARGET): ../splash.c26
 $(TARGET): $(SOURCE) $(VCSC_BUILD_DEPS)
 	$(VCSC) -I $(VCS_DIR) -Map e0_diagnostic.map $(SOURCE) -o $@
 $(TARGET): $(COMMITTED_FONT_SUBSETS)

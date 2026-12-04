@@ -15,6 +15,7 @@ SOURCE := cv_diagnostic.c26
 TARGET := cv_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE)
 	$(VCSC) -I $(VCS_DIR) \

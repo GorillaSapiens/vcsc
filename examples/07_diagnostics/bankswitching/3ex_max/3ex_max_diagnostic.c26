@@ -9,6 +9,9 @@ instantiate "3EX/mapper.c26" as mapper (VCS_3EX_BANKS:=256)
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
+alias DIAGNOSTIC_SPLASH_BANK bank255
+alias DIAGNOSTIC_SPLASH_PREFIX_80 1
+include "../splash.c26"
 instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
 #endif
@@ -53,8 +56,8 @@ bank251 extern void load_mapper_type(void); // "3EX max"
 
 
 bank255 void draw_3ex_max_visible(void) {
-   vcs_ntsc_end_vblank();
-   vcs_ntsc_wait_component_scanlines(80);
+   diagnostic_splash_begin_visible();
+   diagnostic_splash_finish_prefix();
    status_result_draw();
    // Big status glyphs live in bank253/254; the small label lives in bank251.
    // Select it, spend one blank line to regain cycle zero, then use the

@@ -20,7 +20,7 @@ superchip: f8sc.bin f6sc.bin f4sc.bin
 
 poisoned: poisoned.bin
 
-f8.bin f6.bin f4.bin f8sc.bin f6sc.bin f4sc.bin poisoned.bin: $(SOURCE) $(COMMITTED_FONT_SUBSETS)
+f8.bin f6.bin f4.bin f8sc.bin f6sc.bin f4sc.bin poisoned.bin: $(SOURCE) $(COMMITTED_FONT_SUBSETS) ../splash.c26
 
 fonts:
 	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) $(BIG_FONT) $(FONT_SUBSET_DIR)/status_font.c26 status_big_glyphs ' pasFAIL'

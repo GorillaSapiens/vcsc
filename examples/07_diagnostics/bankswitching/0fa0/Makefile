@@ -12,6 +12,7 @@ FONT_SUBSET_FLAGS := --license examples/LICENSE.txt --bank bank0
 SOURCE := fotomania_diagnostic.c26
 TARGET := fotomania_diagnostic.bin
 all: $(TARGET)
+$(TARGET): ../splash.c26
 $(TARGET): $(SOURCE)
 	$(VCSC) -I $(VCS_DIR) -Map fotomania_diagnostic.map $(SOURCE) -o $@
 $(TARGET): $(COMMITTED_FONT_SUBSETS)

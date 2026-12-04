@@ -16,12 +16,13 @@ COMMITTED_FONT_SUBSETS := status_font.c26 wait_font.c26 cart_type_font.c26
 COMMON_FONT_FLAGS := --license examples/LICENSE.txt --no-page
 STATUS_FONT_FLAGS := $(COMMON_FONT_FLAGS) --bank bank254
 WAIT_FONT_FLAGS := $(COMMON_FONT_FLAGS) --bank bank253
-CART_FONT_FLAGS := $(COMMON_FONT_FLAGS) --bank bank255
+CART_FONT_FLAGS := --license examples/LICENSE.txt --bank bank255
 SOURCE := 3f_max_diagnostic.c26
 TORTURE := $(sort $(wildcard 3f_max_torture_*.s26))
 TARGET := 3f_max_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE) $(TORTURE) $(COMMITTED_FONT_SUBSETS) $(VCSC_BUILD_DEPS)
 	$(VCSC) -I $(VCS_DIR) -Map 3f_max_diagnostic.map $(SOURCE) $(TORTURE) -o $@

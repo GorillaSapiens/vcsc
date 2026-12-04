@@ -15,6 +15,29 @@ reset from arbitrary initially selected banks, RIOT-RAM signatures, and
 hardware-stack balance. Ordinary application JMPs remain bank-local; only the
 reset/vector bridge may perform a mapper-changing one-way transfer.
 
+Every diagnostic here except `standard_renderer/` displays the white 48×11
+[`splash.png`](splash.png) graphic at the upper-left, including the maximum-size
+diagnostics' blue WAIT frames. The shared [`splash.c26`](splash.c26) raster uses
+no RAM or glyph pointers. It consumes the existing upper blank area; the
+centered status and cartridge labels retain their positions and visible-line
+budget. A local row JSR uses two hardware-stack bytes, in addition to ordinary
+callers, and returns before the next row is prepared. Graphics and player VDEL
+are cleared on exit. Mapper call matrices, RAM tests, and mapper layouts are
+unchanged.
+
+After editing the one-bit grayscale image, regenerate the checked-in raster:
+
+```sh
+cd examples/07_diagnostics/bankswitching
+perl make_splash.pl splash.png splash.c26
+```
+
+Builds consume the checked-in C26 and track it as a dependency; no image tools
+are needed to build the cartridges. CV and 3F use externally supplied status
+pointers instead of generating unused decimal pointers. Maximum-size 3F shares
+its visible kernel between WAIT and PASS/FAIL and keeps its small font
+page-contained to preserve the kernel's indexed-load cycle counts.
+
 The public ABI for selector-controlled cross-bank C calls is
 [`../../../BANKSWITCHING.md`](../../../BANKSWITCHING.md). F8/F8SC/F6/F6SC/F4/F4SC,
 FA, and DPC exercise the six-byte destination-descriptor ABI now. Other inline

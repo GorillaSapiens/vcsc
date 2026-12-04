@@ -31,6 +31,8 @@ MAP ?= 3ex_max_diagnostic.map
 
 all: $(TARGET)
 
+$(BUILD_DIR)/3ex_max_diagnostic.o26: ../splash.c26
+
 $(TARGET): $(OBJECTS) $(COMMITTED_FONT_SUBSETS) $(VCSC_LINK_DEPS)
 	$(VCSC) -Map $(MAP) $(OBJECTS) -o $@
 

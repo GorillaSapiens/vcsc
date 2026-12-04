@@ -13,6 +13,7 @@ SOURCE := dpc_diagnostic.c26
 TARGET := dpc_diagnostic.bin
 
 all: $(TARGET)
+$(TARGET): ../splash.c26
 
 $(TARGET): $(SOURCE) dpc_data.c26 $(COMMITTED_FONT_SUBSETS)
 	$(VCSC) -I $(VCS_DIR) -Map dpc_diagnostic.map $(SOURCE) -o $@

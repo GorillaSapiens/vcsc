@@ -4,6 +4,7 @@
 use strict;
 use warnings;
 use Compress::Zlib qw(uncompress);
+use FindBin qw($Bin);
 
 sub read_file {
    my($path)=@_;
@@ -55,7 +56,8 @@ sub decode_png_rgb {
    }
 
    defined($width) && defined($height) or die "$path lacks IHDR\n";
-   $depth==8 or die "$path uses unsupported PNG bit depth $depth\n";
+   ($depth==8 || ($depth==1 && $color_type==0))
+      or die "$path uses unsupported PNG bit depth $depth\n";
    $interlace==0 or die "$path uses unsupported interlaced PNG data\n";
    my %channels=(0=>1,2=>3,3=>1,4=>2,6=>4);
    exists($channels{$color_type})
@@ -64,7 +66,7 @@ sub decode_png_rgb {
       or die "$path uses indexed color without a palette\n";
 
    my $channels=$channels{$color_type};
-   my $row_bytes=$width*$channels;
+   my $row_bytes=int(($width*$channels*$depth+7)/8);
    my $raw=uncompress($idat);
    defined($raw) or die "$path has invalid compressed PNG data\n";
    length($raw)==($row_bytes+1)*$height
@@ -95,6 +97,10 @@ sub decode_png_rgb {
    my $rgb_at=sub {
       my($x,$y)=@_;
       my $row=$rows[$y];
+      if ($depth==1) {
+         my $v=($row->[int($x/8)] & (128 >> ($x%8))) ? 255 : 0;
+         return ($v,$v,$v);
+      }
       my $i=$x*$channels;
       return ($row->[$i],$row->[$i],$row->[$i]) if $color_type==0 || $color_type==4;
       if ($color_type==3) {
@@ -142,6 +148,36 @@ for my $y (0..$height-1) {
    }
 }
 @white or die "white diagnostic text missing\n";
+
+# Grade the new logo independently against the PNG, then remove ONLY its
+# verified pixels from the unchanged exact result/cart glyph grading below.
+my ($sw,$sh,$splash_at)=decode_png_rgb("$Bin/../examples/07_diagnostics/bankswitching/splash.png");
+$sw==48 && $sh==11 or die "unexpected splash dimensions\n";
+my @logo=grep { $_->[1] < $height/4 } @white;
+@logo or die "white diagnostic splash missing\n";
+my $scale=$width/160;
+$scale==int($scale) && $scale>=1 && $scale<=4 or die "unsupported splash scale\n";
+my $top=$height;
+for my $pt (@logo) {
+   $top=$pt->[1] if $pt->[1]<$top;
+}
+$top < $height/8 or die "splash is not in the upper-left corner\n";
+my %logo_expected;
+for my $y (0..$sh-1) {
+   for my $x (0..$sw-1) {
+      my ($v)=$splash_at->($x,$y);
+      next unless $v;
+      for my $dx (0..$scale-1) {
+         $logo_expected{($x*$scale+$dx).",".($top+$y)}=1;
+      }
+   }
+}
+@logo==keys(%logo_expected) or die "splash white pixel count mismatch\n";
+for my $pt (@logo) {
+   $logo_expected{join(',',@$pt)} or die "splash pixel mismatch at @$pt\n";
+   delete $white_at{join(',',@$pt)};
+}
+@white=grep { !$logo_expected{join(',',@$_)} } @white;
 
 # Split the white pixels into the big result line and the smaller cart-type
 # line. Both font rows are contiguous except for at most a one-row internal
