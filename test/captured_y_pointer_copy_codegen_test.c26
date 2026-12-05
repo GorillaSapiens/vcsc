@@ -1,0 +1,57 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc forward
+// expectasmordered: ldx #$00
+// expectasmordered: lda (address),y
+// expectasmordered: sta output,x
+// expectasmordered: iny
+// expectasmordered: inx
+// expectasmordered: cpx bound
+// expectasmordered: bcc @captured_y_copy_
+// expectasmordered: .proc backward
+// expectasmordered: ldx #$ff
+// expectasmordered: lda (address),y
+// expectasmordered: sta output,x
+// expectasmordered: dey
+// expectasmordered: inx
+// expectasmordered: cpx #$03
+// expectasmordered: bcc @captured_y_copy_
+// forbidasm: forward$index
+// forbidasm: forward$data
+// forbidasm: forward$row
+// forbidasm: backward$index
+// forbidasm: backward$data
+// forbidasm: backward$row
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+zeropage uint16_t address;
+uint8_t bound;
+uint8_t output[256];
+void forward(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t row := 0;
+   do {
+      output[row] := data[index];
+      index++;
+      row++;
+   }
+   while (row < bound);
+}
+void backward(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t row := 255;
+   do {
+      output[row] := data[index];
+      index--;
+      row++;
+   }
+   while (row < 3);
+}
+void main(void) {
+   forward();
+   backward();
+}

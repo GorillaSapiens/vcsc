@@ -1,0 +1,20 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectfail
+// expecterr: cannot write const object
+include "machine_6502.c26"
+zeropage uint16_t address;
+uint8_t bound;
+const uint8_t output[256] := {0};
+void main(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t row := 0;
+   do {
+      output[row] := data[index];
+      index++;
+      row++;
+   }
+   while (row < bound);
+}

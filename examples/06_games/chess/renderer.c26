@@ -667,30 +667,29 @@ bank0 void ui_flip_build(void) {
       uint8_t text_offset := (uint8_t)(value << 3);
       $Y := text_offset;
    }
-   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:36). sweep-062 and follow-up 214 indexed artwork copies overflow bank0; captured-Y/X-loop and pointer-alias forwarding still needed.
-   asm {
-      lda #9
-      sta.z source
-      lda.z rank
-      cmp #16
-      bcs.same @ir_text
-      lda.z slot
-      cmp #8
-      bne.same @ir_read_art
-      @ir_text:
-      dec.z source
-      lda #0
-      sta.z ui_pixels + 8
-      @ir_read_art:
-      ldx #0
-      @ir_art_row:
-      lda (operand),y
-      sta ui_pixels,x
-      iny
-      inx
-      cpx.z source
-      bcc.same @ir_art_row
+   // C26-MIGRATION: renderer.c26:ui_flip_build:36; 34 -> 34 bytes, unchanged 262-byte routine and symbolic instruction sequence (sweep-215).
+   source := 9;
+   if (rank >= 16) {
+      goto flip_text_art;
    }
+   if (slot != 8) {
+      goto flip_read_art;
+   }
+   flip_text_art:
+   source--;
+   ui_pixels[8] := 0;
+   flip_read_art:
+   ;
+   uint8_t art_index;
+   art_index := $Y;
+   const uint8_t *art_data := (const uint8_t *)operand;
+   uint8_t art_row := 0;
+   do {
+      ui_pixels[art_row] := art_data[art_index];
+      art_index++;
+      art_row++;
+   }
+   while (art_row < source);
    if (rank == 16 && slot == 8) {
       ui_level_corner();
    }

@@ -1,0 +1,77 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc unproven
+// expectasmordered: sty unproven$index
+// expectasmordered: .proc live
+// expectasmordered: sty live$index
+// expectasmordered: .proc escaped
+// expectasmordered: sty escaped$index
+// expectasmordered: .proc effects
+// expectasmordered: sty effects$index
+// forbidasm: @captured_y_copy_
+include "machine_6502.c26"
+uint16_t unbound_address;
+zeropage uint16_t address;
+uint8_t bound;
+uint8_t output[256];
+uint8_t observed;
+void unproven(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)unbound_address;
+   uint8_t row := 0;
+   do {
+      output[row] := data[index];
+      index++;
+      row++;
+   }
+   while (row < bound);
+}
+void live(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t row := 0;
+   do {
+      output[row] := data[index];
+      index++;
+      row++;
+   }
+   while (row < bound);
+   observed := index;
+}
+void escaped(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t row := 0;
+   do {
+      output[row] := data[index];
+      index++;
+      row++;
+   }
+   while (row < bound);
+   asm {
+      lda escaped$data
+      sta observed
+   }
+}
+void effects(void) {
+   uint8_t index;
+   index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t row := 0;
+   do {
+      output[row] := data[index];
+      observed++;
+      index++;
+      row++;
+   }
+   while (row < bound);
+}
+void main(void) {
+   unproven();
+   live();
+   escaped();
+   effects();
+}

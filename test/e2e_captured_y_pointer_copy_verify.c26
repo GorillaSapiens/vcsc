@@ -1,0 +1,214 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+zeropage uint16_t address;
+uint8_t input[269];
+uint8_t output[256];
+uint8_t bound;
+uint8_t offset;
+uint8_t mode;
+uint8_t actual_x;
+uint8_t actual_y;
+uint8_t actual_a;
+uint8_t row;
+uint8_t index;
+uint8_t value;
+uint8_t status;
+uint8_t observed;
+uint16_t wide;
+const uint8_t bounds[8] := {0,1,2,8,9,127,254,255};
+void forward(void) {
+   uint8_t read_index;
+   read_index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t write_index := 0;
+   do {
+      output[write_index] := data[read_index];
+      read_index++;
+      write_index++;
+   }
+   while (write_index < bound);
+}
+void backward(void) {
+   uint8_t read_index;
+   read_index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t write_index := 255;
+   do {
+      output[write_index] := data[read_index];
+      read_index--;
+      write_index++;
+   }
+   while (write_index < bound);
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void overlap(void) {
+   uint8_t read_index;
+   read_index := $Y;
+   const uint8_t *data := (const uint8_t *)address;
+   uint8_t write_index := 1;
+   do {
+      output[write_index] := data[read_index];
+      read_index++;
+      write_index++;
+   }
+   while (write_index < bound);
+}
+void live(void) {
+   uint8_t read_index;
+   read_index := $Y;
+   zeropage const uint8_t *data := (const uint8_t *)address;
+   uint8_t write_index := 0;
+   do {
+      output[write_index] := data[read_index];
+      read_index++;
+      write_index++;
+   }
+   while (write_index < bound);
+   observed := read_index;
+}
+void main(void) {
+   wide := 0;
+   do {
+      input[wide] := (uint8_t)(wide * 7 + 19);
+      wide++;
+   }
+   while (wide < 269);
+   address := (uint16_t)&input[13];
+   mode := 0;
+   do {
+      bound := bounds[mode];
+      offset := 0;
+      do {
+         row := 0;
+         do {
+            output[row] := 0xd3;
+            row++;
+         }
+         while (row);
+         $Y := offset;
+         forward();
+         actual_x := $X;
+         actual_y := $Y;
+         actual_a := $A;
+         asm {
+            php
+            pla
+         }
+         status := $A;
+         if (!(status & 1) || ((status & 2) != 0) != (actual_x == bound) || (status & 128) != ((uint8_t)(actual_x - bound) & 128)) {
+            fail(8);
+         }
+         if (actual_x != (bound ? bound : 1) || actual_y != (uint8_t)(offset + actual_x)) {
+            fail(1);
+         }
+         index := offset;
+         row := 0;
+         do {
+            value := input[(uint16_t)index + 13];
+            if (output[row] != value) {
+               fail(2);
+            }
+            index++;
+            row++;
+         }
+         while (row < bound);
+         if (actual_a != value) {
+            fail(3);
+         }
+         while (row) {
+            if (output[row] != 0xd3) {
+               fail(4);
+            }
+            row++;
+         }
+         row := 0;
+         do {
+            output[row] := 0xd3;
+            row++;
+         }
+         while (row);
+         $Y := offset;
+         backward();
+         actual_x := $X;
+         actual_y := $Y;
+         actual_a := $A;
+         asm {
+            php
+            pla
+         }
+         status := $A;
+         if (!(status & 1) || ((status & 2) != 0) != (actual_x == bound) || (status & 128) != ((uint8_t)(actual_x - bound) & 128)) {
+            fail(9);
+         }
+         index := offset;
+         row := 255;
+         do {
+            value := input[(uint16_t)index + 13];
+            if (output[row] != value) {
+               fail(5);
+            }
+            index--;
+            row++;
+         }
+         while (row < bound);
+         if (actual_x != row || actual_y != index || actual_a != value) {
+            fail(6);
+         }
+         while (row < 255) {
+            if (output[row] != 0xd3) {
+               fail(7);
+            }
+            row++;
+         }
+         offset++;
+      }
+      while (offset);
+      mode++;
+   }
+   while (mode < 8);
+   row := 0;
+   do {
+      output[row] := 0xd3;
+      row++;
+   }
+   while (row);
+   output[0] := 71;
+   address := (uint16_t)&output[0];
+   bound := 9;
+   $Y := 0;
+   overlap();
+   row := 0;
+   do {
+      if (output[row] != 71) {
+         fail(10);
+      }
+      row++;
+   }
+   while (row < 9);
+   if (output[9] != 0xd3) {
+      fail(11);
+   }
+   address := (uint16_t)&input[13];
+   $Y := 250;
+   live();
+   if (observed != 3) {
+      fail(12);
+   }
+   if (output[0] != input[263]) {
+      fail(13);
+   }
+   if (output[8] != input[15]) {
+      fail(14);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

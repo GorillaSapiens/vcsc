@@ -334,7 +334,7 @@ uint8_t refreshing;
 uint8_t requested_view;
 uint8_t rank;
 uint16_t offset;
-uint16_t operand;
+ram uint16_t operand;
 // The mapper's ram region proves zero-page pointer storage without fixing an address.
 ram uint8_t *write_port;
 

@@ -33,6 +33,15 @@ conversions preserve the whole ROM, all routine layouts and stack
 metrics. Their combined short gate passes **927/927**, bringing the tally to
 **46 converted / 130 pending**.
 
+Blocks 34/35 were committed and merged into local `chess` as `ad828b9f`.
+Follow-up 215 stages block **36** as candidate conversion 47, with general
+captured-Y/pointer-alias/post-tested-copy lowering. All 111 emitted procedures
+match symbolically, all 112 linked routine layouts and nine stack metrics
+match, and the focused selection passes **9/9**. RAM relocation from explicit
+`ram uint16_t operand;` is permitted; the short gate passes **932/932** and
+broader chess validation is running externally. The accepted tally stays
+**46 converted / 130 pending** until that validation completes.
+
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
 `.same`/`.cross` constraints in off-beam code. Existing frame deadlines, mapper
@@ -2679,6 +2688,70 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
 
+## Follow-up 215: captured-Y typed-pointer artwork copy
+
+Block `renderer.c26:ui_flip_build:36` is now staged as C26. Existing direct
+guards preserve the original 8/9-row choice and explicit ninth-row clearing.
+The byte-index loop captures Y, introduces a typed const-byte view of `operand`,
+and uses a post-tested ascending destination counter. The C labels preserve
+the original fallthrough/branch layout; the empty statement at the read label
+keeps the following declaration a separate statement rather than the label's
+AST child. The historical sweep-062 and follow-up-214 rejections remain intact.
+
+The new compiler recognizer is general, not chess-specific: an adjacent private
+Y capture, dead typed byte-pointer alias of a proven-zero-page unsigned word,
+constant byte counter and three-statement do/while copy. It validates the
+complete shape before emitting `LDX / LDA (pointer),Y / STA array,X / INY` (or
+`DEY`) `/ INX / CPX / BCC`. Bounds may be ordinary direct bytes or constants;
+post-test semantics, zero bounds, byte wrap and read/write order are preserved.
+Calls, body effects, live/assembly-visible locals, address-bound objects,
+unproven pointer storage and unsupported forms fall back. Pointer access must
+match the cast, and const-write/access-conversion diagnostics remain enforced.
+There are no DRA, mixed-assembly peephole or language-syntax changes.
+
+`operand` now has explicit `ram` qualification, proving zero-page storage
+without numeric addressing or extra RAM. It moves `$D9 -> $80`, `write_port`
+moves `$80 -> $82`, and `board` moves `$82 -> $84`; all references remain
+symbolic. The baseline and new-compiler/original-source ROMs match exactly.
+Candidate and production match **111 emitted procedures** after normalizing
+aliases, labels and permitted off-beam page policies. All **112 linked routine
+layouts**, **nine stack metrics**, bank usage and the **262-byte**
+`ui_flip_build` are unchanged; block 36 stays **34 bytes**. No full-ROM equality
+claim is made across the permitted RAM relocation.
+
+Evidence is retained under
+`/home/opencode/chess-c26-conversion/flip-art-copy-215/`: isolated original and
+candidate sources, baseline/new-compiler/candidate/production builds, actual
+emitted assembly and linked listings, symbolic/layout comparisons and rejected
+early trials. Initial trials missed the pattern because a label wrapped the
+capture declaration, and because a short alias name conservatively matched an
+unrelated assembly label. The final source uses a separate label statement and
+an unambiguous local name; the observer proof was not weakened.
+
+New tests check exact output, live/escaped/side-effect/unproven-address fallbacks,
+const writes and access-conversion rejection. Executable coverage exercises all
+256 Y offsets, eight bounds including zero/255, both index directions, wrapped
+destination starts, result registers and carry/zero/negative flags, overlapping
+source/destination ordering, and observable fallback state. The expanded fallback
+fixture explicitly places its retained pointer in zero-page, as required by its
+generic indirect read; the failed unqualified 6502 fixture is preserved in the
+evidence rather than silently discarded. The focused selection passes **9/9**
+in `focused-qualified.log`.
+
+`iteration.log` passes **932/932**: 706 compiler, 171 C26 executable and 55
+component/chess checks. All three summaries were inspected. Broader chess
+validation is running externally in tmux session `chess-art-copy-215`, with
+`chess.log`, `chess-times.tsv` and eventual `chess.exit` in the evidence directory.
+Block 36 remains a candidate at **46 converted /
+130 pending / zero unvisited** until validation completes. No fresh full-suite
+or physical-console certification is claimed. The user requested committing
+and merging follow-up 215 into local `chess` as a shutdown checkpoint while
+broader validation is still pending. At that checkpoint, **3/16** selected
+chess checks have reported passes and `chess.exit` does not yet exist. This
+checkpoint does not accept block 36 or advance the tally. If shutdown interrupts
+the external run, rerun it before final acceptance; retained logs are not a
+completed validation result.
+
 ## Follow-ups 212–214: existing-tool conversions and next compiler blocker
 
 At the user's request, this pass makes **no compiler or other tool changes**
@@ -2721,7 +2794,8 @@ The combined short gate passes **927/927** in `flip-art-copy-214/iteration.log`:
 summaries were inspected. Blocks 34/35 are accepted as conversions 45/46;
 the tally is **46 converted / 130 pending / zero unvisited**.
 No fresh native/full-suite or physical-console certification is claimed.
-These source/documentation/assembly-inventory changes are uncommitted.
+These source/documentation/assembly-inventory changes were committed and merged
+into local `chess` as `ad828b9f`; nothing pushed.
 
 ## Follow-up 211: flipped-board file-art address setup
 
