@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**44 converted, 132 problematic, zero unvisited**. This completes the visitation
+**46 converted, 130 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 280 executable instructions and thirty labels, plus one zero-byte equate.
+remove 289 executable instructions and thirty labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Block 32 is the **accepted 43rd conversion** (follow-up 210).
@@ -26,6 +26,12 @@ After block 32, the accepted tally was **43 converted / 133 pending**.
 Block 32 was committed and merged into local `chess` as `51737219`.
 Block 33 is the **accepted 44th conversion** (follow-up 211), with an identical
 ROM, routine layouts and stack metrics and **927/927** short-gate checks passed.
+
+Follow-ups 212–214 accept blocks **34 and 35** without tool changes, then stop at
+block **36**, whose legal typed-pointer copy still overflows bank0. The two
+conversions preserve the whole ROM, all routine layouts and stack
+metrics. Their combined short gate passes **927/927**, bringing the tally to
+**46 converted / 130 pending**.
 
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
@@ -2672,6 +2678,50 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-ups 212–214: existing-tool conversions and next compiler blocker
+
+At the user's request, this pass makes **no compiler or other tool changes**
+and stops at the first block that needs them.
+
+- **Block 34** (`ui_flip_build` rank-art address, follow-up 212):
+  `operand := (uint16_t)&ui_flip_labels[0];` emits the original four
+  instructions, **8 -> 8 bytes**. The earlier sweep-053 rejection is retained.
+- **Block 35** (text-offset/Y handoff, follow-up 213):
+  `uint8_t text_offset := (uint8_t)(value << 3);` followed by
+  `$Y := text_offset;` emits the original load, three shifts and Y transfer,
+  **6 -> 6 bytes**. This reuses the nested-local forwarding from `51737219`;
+  the earlier sweep-026 rejection is retained.
+- **Block 36** (indexed artwork copy, follow-up 214): **still assembly**.
+  The first cast-expression-index spelling was a syntax rejection, not an
+  optimization result. A legal C26 version instead captures Y into a byte,
+  aliases `operand` with a typed const-byte pointer, retains the 8/9-row count
+  and explicit ninth-row clearing, and copies into `ui_pixels` with a byte
+  loop. This compiles but fails the pinned bank0 capacity check. Its actual
+  emitted assembly spills the Y snapshot, copies both pointer bytes, stores
+  the row counter and reloads indices around each indirect read/direct store.
+  Future general lowering needs captured-Y lifetime forwarding, dead pointer
+  alias forwarding and a dynamic-bound X/Y copy loop. No tool changes were
+  attempted and no bank/assertion/RAM limits were relaxed.
+
+Evidence is isolated under `flip-labels-212/`, `flip-text-offset-213/` and
+`flip-art-copy-214/` in `/home/opencode/chess-c26-conversion/`: original and
+candidate sources, actual builds/maps/listings, rejection logs, preserved
+generated source and `typed-pointer/emitted.s26`. The evidence-only driver
+wrapper preserves failed-build compiler output; it does not modify any tool or
+production source. The combined `accepted-comparison.json` verifies all six
+accepted baseline/candidate/production images byte-for-byte at SHA-256
+`0de762386407ff375f4f95cfbad4291d4923428d4c7363af082b2c0da4bc9dff`,
+with **112 routine layouts**, **nine stack metrics** and the **262-byte**
+`ui_flip_build` unchanged. The independent original 176-block inventory and
+historical trial ledgers remain intact.
+
+The combined short gate passes **927/927** in `flip-art-copy-214/iteration.log`:
+702 compiler, 170 C26 executable and 55 component/chess checks. All three
+summaries were inspected. Blocks 34/35 are accepted as conversions 45/46;
+the tally is **46 converted / 130 pending / zero unvisited**.
+No fresh native/full-suite or physical-console certification is claimed.
+These source/documentation/assembly-inventory changes are uncommitted.
 
 ## Follow-up 211: flipped-board file-art address setup
 

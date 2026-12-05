@@ -660,24 +660,14 @@ bank0 void ui_flip_build(void) {
          if (flipped) {
             value := 7 - value;
          }
-         // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:34). sweep-053 symbolic rank-art address cast overflows bank0.
-         asm {
-            lda #<ui_flip_labels
-            sta.z operand
-            lda #>ui_flip_labels
-            sta.z operand + 1
-         }
+         // C26-MIGRATION: renderer.c26:ui_flip_build:34; 8 -> 8 bytes, identical ROM and unchanged 262-byte routine (sweep-212).
+         operand := (uint16_t)&ui_flip_labels[0];
       }
-      // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:35). sweep-026 grows ui_flip_build 262 -> 265 bytes.
-      asm {
-         lda.z value
-         asl a
-         asl a
-         asl a
-         tay
-      }
+      // C26-MIGRATION: renderer.c26:ui_flip_build:35; 6 -> 6 bytes, identical ROM and unchanged 262-byte routine (sweep-213).
+      uint8_t text_offset := (uint8_t)(value << 3);
+      $Y := text_offset;
    }
-   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:36). sweep-062 indexed artwork copy overflows bank0.
+   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:36). sweep-062 and follow-up 214 indexed artwork copies overflow bank0; captured-Y/X-loop and pointer-alias forwarding still needed.
    asm {
       lda #9
       sta.z source
