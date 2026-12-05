@@ -758,7 +758,7 @@
       "object_bytes" : 47,
       "ram_bytes" : 51,
       "rom_bytes" : 3086,
-      "rom_free_bytes" : 1004,
+      "rom_free_bytes" : 1002,
       "subcategory_bytes" : {
          "gallery_control" : 4,
          "mutable_row_colors" : 16,

@@ -108,7 +108,7 @@ for my $p (@profiles) {
    -s $generic_bin==$output_size
       or die "$name C26 profile emitted ".(-s $generic_bin)." bytes, expected $output_size\n";
 
-   if ($name =~ /^(?:CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|OMNI)$/) {
+   if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|OMNI)$/) {
       my $rom=read_file($generic_bin);
       my $want=$name . ("\0" x (4-length($name)));
       substr($rom,-8,4) eq $want
@@ -126,7 +126,7 @@ for my $p (@profiles) {
 
    if ($name eq '2K') {
       my $rom=read_file($generic_bin);
-      my @vectors=unpack('v3',substr($rom,-6));
+      my @vectors=unpack('v2',substr($rom,-4));
       !grep { $_ < 0xf800 } @vectors
          or die "2K vectors are not linked into the canonical \$F800-\$FFFF mapping\n";
    }

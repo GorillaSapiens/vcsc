@@ -339,7 +339,7 @@ for my $entry (@examples) {
    length($rom)==$expected_size
       or die "$dir produced ".length($rom)." bytes, expected $expected_size\n";
    my %known_signature=map { $_=>1 } (
-      "4KSC", "F8\0\0", "F8SC", "F6\0\0", "F6SC",
+      "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "F6\0\0", "F6SC",
       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "FC\0\0", "F0\0\0", "DPC\0",
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC
@@ -348,6 +348,10 @@ for my $entry (@examples) {
    my $signature_offset = $profile eq 'dpc' ? 0x1ff8 : $expected_size - 8;
    my $vector_offset = $profile eq 'dpc' ? 0x1ffa : $expected_size - 6;
    my $tail_signature=substr($rom,$signature_offset,4);
+   if ($profile eq '2k' || $profile eq '4k') {
+      $tail_signature eq uc($profile) . "\0\0"
+         or die "$dir missing $profile cartridge signature\n";
+   }
    my($nmi,$reset,$irq)=unpack('v3',substr($rom,$vector_offset,6));
    if ($known_signature{$tail_signature}) {
       for my $v ($reset,$irq) {

@@ -102,12 +102,12 @@ die "fingerprint compile exited $exit signal $sig\nstdout:\n$out\nstderr:\n$err"
 my $rom=read_file($bin);
 length($rom)==4096 or die "fingerprint cartridge size is ".length($rom).", expected 4096\n";
 my ($nmi,$reset,$irq)=unpack('v3',substr($rom,0x0ffa,6));
-for my $entry ([NMI=>$nmi],[RESET=>$reset],[IRQ=>$irq]) {
+substr($rom,0x0ff8,4) eq "4K\0\0" or die "4K signature missing\n";
+for my $entry ([RESET=>$reset],[IRQ=>$irq]) {
    my ($name,$address)=@$entry;
    $address>=0xf000 && $address<=0xffff
       or die sprintf("fingerprint %s vector %04x is outside cartridge ROM\n",$name,$address);
 }
-for my $v ($nmi,$irq) { $v>=0xf000 && $v<=0xffff or die "fingerprint vector outside ROM\n"; }
 
 my $map_text=read_file($map);
 $map_text =~ /^\s+\$([0-9A-Fa-f]{4})\s+__reset\s+/m or die "fingerprint map is missing __reset\n";

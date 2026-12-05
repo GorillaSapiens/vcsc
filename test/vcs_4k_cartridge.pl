@@ -81,7 +81,8 @@ length($rom) == 4096
    or die "raw cartridge size is " . length($rom) . ", expected 4096\n";
 
 my ($nmi, $reset, $irq) = unpack('v3', substr($rom, 0x0ffa, 6));
-for my $entry ([NMI => $nmi], [RESET => $reset], [IRQ => $irq]) {
+substr($rom, 0x0ff8, 4) eq "4K\0\0" or die "4K signature missing\n";
+for my $entry ([RESET => $reset], [IRQ => $irq]) {
    my ($name, $address) = @$entry;
    $address >= 0xf000 && $address <= 0xffff
       or die sprintf("%s vector %04x is outside cartridge ROM\n", $name, $address);

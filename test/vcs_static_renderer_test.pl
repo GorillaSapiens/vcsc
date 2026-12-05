@@ -81,7 +81,8 @@ length($rom)==4096 or die "static-renderer cartridge is not 4096 bytes\n";
 my ($nmi,$reset,$irq)=unpack('v3',substr($rom,0x0ffa,6));
 $reset>=0xf000 && $reset<=0xffff
    or die sprintf("RESET vector %04X lies outside cartridge ROM\n",$reset);
-for my $v ($nmi,$irq) {
+substr($rom,0x0ff8,4) eq "4K\0\0" or die "4K signature missing\n";
+for my $v ($irq) {
    $v>=0xf000 && $v<=0xffff or die sprintf("vector %04X lies outside cartridge ROM\n",$v);
 }
 

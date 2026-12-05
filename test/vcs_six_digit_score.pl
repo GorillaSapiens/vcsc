@@ -95,7 +95,8 @@ for my $spec ([$bin,0xf000],[$oldbin,0xf000]) {
    length($rom)==4096 or die "$rompath is not 4096 bytes\n";
    my ($nmi,$reset,$irq)=unpack('v3',substr($rom,0x0ffa,6));
    $reset==$expected_reset or die sprintf("%s RESET vector is %04x, expected %04x\n",$rompath,$reset,$expected_reset);
-   for my $v ($nmi,$irq) { $v>=0xf000 && $v<=0xffff or die "$rompath vector outside ROM\n"; }
+    substr($rom,0x0ff8,4) eq "4K\0\0" or die "$rompath 4K signature missing\n";
+    for my $v ($irq) { $v>=0xf000 && $v<=0xffff or die "$rompath vector outside ROM\n"; }
 }
 
 my $map_text=read_file($map);
