@@ -208,7 +208,7 @@ bank6 void ui_rules_hover(void) {
       ;
       ui_hover := 0;
    }
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:8). Coupled sweep-120 with block 9 grows ui_rules_hover 117 -> 132 bytes.
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:8). sweep-230/231 single-sample C26 activates two RAM bytes and violates the preserved 126-byte RIOT budget; local-free guard trials overflow bank6.
    asm {
       @hover_next:
       lda INTIM
@@ -221,7 +221,7 @@ bank6 void ui_rules_hover(void) {
       sta.z ui_cursor
    }
    ui_rules_step();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:9). Coupled hover loop in sweep-120 grows ui_rules_hover 117 -> 132 bytes.
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:9). Coupled sweep-231 C26 tail links at 120 bytes, but block 8 violates the preserved RIOT budget; retain the original loop pending compact timer lowering.
    asm {
       lda.z ui_selected
       sta.z ui_cursor
@@ -260,7 +260,7 @@ bank2 void ui_rules_cached_hover(void) {
 }
 
 bank6 void ui_rules_fetch(void) {
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:10). Coupled sweep-122 with block 12 grows ui_rules_fetch 223 -> 252 bytes.
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:10). sweep-232 C26 call replaces bank-tail JMP with JSR/RTS and changes stack depth 4 -> 5; retain the opaque handoff pending proven tail-call lowering.
    asm {
       lda.z ui_colors + 4
       beq @raw

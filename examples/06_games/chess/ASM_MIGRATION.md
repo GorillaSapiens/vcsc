@@ -12,9 +12,11 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**52 accepted conversions, 124 pending, zero unvisited**. The pending total
-includes staged conversions 53–56 (rules special blocks 3/4, commit block 5 and
-hover block 7).
+**56 accepted conversions, 120 pending, zero unvisited**. No provisional
+conversion remains: rules special blocks 3/4, commit block 5 and hover block 7
+are accepted after completion of the outstanding same-ROM UI check.
+The source inventory has **56 C26 markers** (all accepted) and
+**120 retained assembly markers**, preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -225,6 +227,102 @@ unvisited**, with candidates **53–56**. No fresh full/native or physical-conso
 certification is claimed. At the user's request, compiler/block-7 work is being
 committed and fast-forward merged into local `chess` as a validation-pending
 checkpoint. Nothing is pushed.
+
+### Follow-ups 230–232: rejected hover scan loop and bank-tail trial
+
+**Final outcome: blocks 8/9 are restored to their original assembly.** The trial
+short gate passes **954/955**, but `vcs_chess_ram_symbols.pl` correctly rejects
+the **128-byte** trial against the preserved **126-byte RIOT budget**. Linker
+capacity alone was insufficient; this test is an additional budget guarantee.
+It is not a stale footprint pin and is **not changed or relaxed**. The original
+117-byte UI size pin is restored as well. The trial details below are rejection
+evidence, not descriptions of current production. No new conversion is accepted.
+The current compiler boundary is therefore **block 8**, requiring compact
+single-sample timer lowering/dead-local allocation without activating extra RAM.
+
+The user-requested compiler/block-7 checkpoint was committed as **`b0f5a86e`**
+and fast-forward merged into local `chess`; nothing pushed. Its short gate
+passed **955/955**. The outstanding follow-up-229 UI run has not supplied a
+completion result and is not treated as acceptance evidence for this new image.
+
+Without tool changes, blocks `rules.c26:ui_rules_hover:8` and `:9` were tried
+as C26. The trial complete hover routine is C26. A private timer sample is tested
+against the original **28..127** interval; the cursor/selection handoff, result
+classification, scan increment/wrap and completion paths retain the original
+semantics. No second hardware-timer read, threshold change, explicit DRA or
+production assembly workaround is introduced.
+
+The isolated candidate and trial production ROMs match at SHA-256
+`0753a91a7fbdc25dd7cb166540de70cb764c288862f9073140b23d22923c201d`,
+different from preceding checkpoint
+`0ff67e68dc90ec574866360f6898fc7a84f5d700fede2164a64cac5b8c5bdda1`.
+`ui_rules_hover` changes **117 -> 120 bytes** (the block-8-only intermediate
+is 123); the other **111 routine sizes** match. Bank6 has **8 bytes free**.
+Other emitted differences are scratch-symbol renumbering, retained explicitly
+in `other-symbolic-differences.txt`; **110/111** emitted procedures match after
+bijective scratch renumbering, with only hover differing. All 112 layouts are reported.
+
+**RAM headroom is now zero:** activating the timer local also activates the
+existing hover-local allocation, taking objects **104 -> 106 bytes**, total
+RAM **126 -> 128**. The **22-byte hardware-stack reservation**, call depth **4**,
+weighted depth **8**, bank extra slots, hidden extra allowance and hardware
+stack endpoints remain unchanged. Of nine reported stack symbols, only the
+software-stack start advances by two bytes with the RAM allocation; all eight
+others match. Linker capacity/stack assertions pass, but the independent RIOT
+budget check fails and the candidate is rejected. This is
+not a claim of unchanged RAM or spare stack capacity. No further local RAM can
+be added without recovery elsewhere. One-sample signed-guard and unsigned
+interval-expression variants were tried to avoid the local; both overflow
+bank6 and are retained, not substituted with repeated timer reads.
+
+The trial temporarily used an **exact 120-byte** hover footprint pin; production
+now retains the original **117-byte** pin. No deadline, timeout, raster/pixel,
+RAM-budget or stack check is relaxed. Focused migration/inventory checks pass
+**3/3**. A selected emitted-code
+interpreter executes **65,792 entry/tail cases**, covering all timer values and
+all scan/result byte combinations, wrap, cursor restoration, validator arguments
+and exactly one timer sample per attempt. The validator call is stubbed, so this
+does not replace independent game/native/frame validation. The iteration gate
+rejects the RAM growth (720 compiler, 180 executable and 54/55 component checks
+passed). The prepared broader runner was **not launched** for the failed trial.
+Production restoration returns to the preceding ROM and its pending validation.
+`restored/` rebuild matches the preceding checkpoint byte-for-byte, with all
+112 routine layouts, nine stack metrics and 126-byte RAM use restored exactly.
+The restored short-gate rerun passes **955/955** in `iteration-restored.log`
+(720 compiler, 180 executable, 55 component checks); no fresh broader selection
+is triggered by the restored identical image.
+
+A later already-prepared trial of `rules.c26:ui_rules_fetch:10` also links,
+but replaces the bank-tail JMP with JSR/RTS and changes call depth **4 -> 5**.
+The opaque mapping/return/stack handoff is not rewritten without a proven tail
+lowering. Original production assembly is retained with the new rejection reason;
+no subsequent block or compiler/tool source is changed in this pass. Its
+rejection remains recorded, but block 8 is the earlier current stop boundary.
+
+Evidence under `/home/opencode/chess-c26-conversion/` is retained in
+`rules-hover-entry-230/`, `rules-hover-tail-231/` and `rules-fetch-entry-232/`.
+The final directory contains the rejected tail-call trial/map/listing; follow-up
+231 contains comparisons, timer variants, emitted model, short gate and prepared
+`run-chess.sh` (`chess.log`, `chess-times.tsv`, `chess.exit` for results).
+Accepted tally remains **52 converted / 124 pending / zero unvisited**, including
+four provisional candidates **53–56**. Blocks 8/9 are withdrawn, not counted.
+Only rejection documentation/comments remain uncommitted/unmerged. No fresh
+full-suite/native or physical-console certification is claimed; nothing pushed.
+
+### Completion of outstanding validation
+
+The follow-up-229 UI selection has now completed **1/1 passed**, `ui.exit` **0**.
+Together with follow-up 227's **15 other passing chess selections**, it completes
+the outstanding broader requirement for ROM
+`0ff67e68dc90ec574866360f6898fc7a84f5d700fede2164a64cac5b8c5bdda1`.
+The current restored production image matches that ROM byte-for-byte, with
+**955/955** short checks passed. Accept candidates 53–56: tally **56 converted /
+120 pending / zero unvisited**, no provisional conversions. Blocks 8/9 remain
+rejected assembly, and block 8 remains the next compiler boundary. The earlier
+221/223 external runs also report exit zero; no test processes or tmux sessions
+remain active at this inspection. This is selected validation, not a fresh
+full-suite or physical-console certification. Records are uncommitted; nothing
+pushed and no new compiler work authorized by this status check.
 
 ### Current validation policy
 
