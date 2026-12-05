@@ -1,6 +1,6 @@
 LEX = flex
 YACC = bison -Werror=conflicts-sr,conflicts-rr
-CC = gcc
+CC ?= cc
 CFLAGS = -Wall -Wextra -Werror -pedantic
 DEPFLAGS = -MMD -MP
 

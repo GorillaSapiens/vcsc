@@ -1,4 +1,4 @@
-CC ?= gcc
+CC ?= cc
 CXX ?= g++
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -pedantic -O2
 CXXFLAGS ?= -std=c++11 -Wall -Wextra -Werror -pedantic -O2 -DILLEGAL_OPCODES

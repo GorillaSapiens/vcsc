@@ -1,4 +1,4 @@
-CC = gcc
+CC ?= cc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -pedantic -O2
 
 BINDIR ?= /opt/vcsc/bin
