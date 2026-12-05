@@ -335,7 +335,8 @@ uint8_t requested_view;
 uint8_t rank;
 uint16_t offset;
 uint16_t operand;
-uint8_t *write_port;
+// The mapper's ram region proves zero-page pointer storage without fixing an address.
+ram uint8_t *write_port;
 
 bank2 void initialize_board(void) {
    cell := 0;

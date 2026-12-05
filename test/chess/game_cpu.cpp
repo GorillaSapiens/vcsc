@@ -16,6 +16,7 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     const bool view=std::atoi(argv[3])!=0;m.console_switches=view?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;unsigned periods=0,thinking_writes=0,mate_music=0,draw_music=0,audio_control=0,audio_volume=0;
       bool solid_frame=false,gameplay_started=false;unsigned mobility_exchanges=0,status_scans=0;
@@ -57,7 +58,7 @@ int main(int argc,char**argv){
                   if(w.first==0){bool next=w.second&2;if(next&&!m.sync){
                      Machine::check(!(state("ui_reset")&128),"search-board rules mode never leaks into frame/input handling");
                     if((state("ui_game")&92)==4&&(state("ui_game")&1)!=state("flipped")){
-                         for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==m.ram[9][at],"every thinking frame leaves the gameplay board at the exact root position");
+                          for(unsigned at=0;at<32;++at)Machine::check(m.board_data()[at]==m.ram[9][at],"every thinking frame leaves the gameplay board at the exact root position");
                          Machine::check(state("ui_ep")==m.ram[9][33]&&state("ui_joy")==m.ram[9][32],"speculative history never leaks across a frame");
                         for(unsigned depth=1;depth<=state("ai_ply");++depth){
                             Machine::check(depth<=6,"bounded six-ply cartridge stack");
@@ -91,7 +92,7 @@ int main(int argc,char**argv){
             }
         }
     };
-    auto board=[&](){RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.riot[at/2]>>(4*(at&1)))&15);return b;};
+    auto board=[&](){RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.board_data()[at/2]>>(4*(at&1)))&15);return b;};
     auto cache=[&](bool black){
         Machine::check((state("ui_game")&36)==32,"human turn has a complete availability cache");
         const auto b=board();
@@ -107,7 +108,7 @@ int main(int argc,char**argv){
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);wait();};
     NavigationOracle navigation;
     auto go=[&](unsigned to){
-        if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.riot[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};for(auto d:navigation.path(from,state("ui_cursor"),to,piece,state("flipped")!=0))tap(bits[d]);return;}
+        if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.board_data()[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};for(auto d:navigation.path(from,state("ui_cursor"),to,piece,state("flipped")!=0))tap(bits[d]);return;}
         while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?(view?32:16):(view?16:32));
         while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?(view?128:64):(view?64:128));};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);wait();};
@@ -213,7 +214,7 @@ int main(int argc,char**argv){
         unsigned from,to,ep=255,rook=0,landing=0,victim=0,rights=15;
         if(mode<2){from=view?4:60;to=mode==0?from+2:from-2;rook=mode==0?from+3:from-4;landing=(from+to)/2;b[rook]=uint8_t(color|2);rights&=~(view?3u:12u);}
         else{from=view?35:27;victim=mode==2?from-1:from+1;ep=victim;to=view?victim+8:victim-8;b[from]=uint8_t(color|1);b[victim]=uint8_t((color^8)|1);}
-        wait();for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
+        wait();for(unsigned at=0;at<32;++at)m.board_data()[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
         state("ui_cursor")=uint8_t(from);state("ui_selected")=state("ui_last")=state("ui_last_to")=255;
         state("ui_ep")=uint8_t(ep);state("ui_joy")=255;state("ui_pending")=state("ui_promotion")=state("ui_reset")=0;
         state("ui_game")=uint8_t(view);state("ui_check")=192;state("ui_hover")=255;state("ui_valid")=0;
@@ -236,7 +237,7 @@ int main(int argc,char**argv){
     for(unsigned stale=0;stale<2;++stale){
         RulesBoard b{};const unsigned from=stale?(view?39:24):(view?41:22),to=stale?(view?46:17):(view?49:14),king=stale?(view?63:0):(view?56:7);
         b[stale?(view?53:10):(view?42:21)]=uint8_t(view?6:14);b[from]=uint8_t((view?0:8)|(stale?4:5));b[king]=uint8_t(view?14:6);
-        wait();for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
+        wait();for(unsigned at=0;at<32;++at)m.board_data()[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
         state("ui_cursor")=uint8_t(from);state("ui_selected")=state("ui_last")=state("ui_last_to")=state("ui_ep")=255;
         state("ui_joy")=255;state("ui_pending")=state("ui_promotion")=state("ui_reset")=0;
         state("ui_game")=uint8_t(view);state("ui_check")=192;state("ui_hover")=255;state("ui_valid")=0;state("flipped")=uint8_t(view);m.console_switches=view?247:255;
@@ -250,7 +251,7 @@ int main(int argc,char**argv){
     // Force isolated production positions, then let the actual computer search.
     auto fixture=[&](RulesBoard b,bool black,unsigned ep=255,unsigned interrupt=0,bool human=false,unsigned level=1,SearchMove previous=SearchMove{64,64}){
         const unsigned music_begin=mate_music+draw_music;
-        wait();for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
+        wait();for(unsigned at=0;at<32;++at)m.board_data()[at]=uint8_t(b[at*2]|(b[at*2+1]<<4));
         state("ui_cursor")=27;state("ui_selected")=state("ui_last")=state("ui_last_to")=255;
         state("ui_ep")=uint8_t(ep);state("ui_joy")=255;state("ui_pending")=state("ui_promotion")=state("ui_reset")=0;
         state("ui_game")=uint8_t(black);state("ui_check")=192;state("ui_hover")=255;state("ui_valid")=0;

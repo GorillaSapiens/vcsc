@@ -15,6 +15,7 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     const bool view=std::atoi(argv[3])!=0;m.console_switches=view?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;bool checking=false,solid_frame=false;
     auto frames=[&](unsigned n){const unsigned target=m.frames+n;unsigned instructions=0;
@@ -45,7 +46,7 @@ int main(int argc,char**argv){
     b[attacker]=uint8_t((color^8)|2);b[enemy]=uint8_t((color^8)|6);
     Machine::check(rules_attacked(b,king,color),"fixture actually checks human king");
     Machine::check(rules_legal(b,king,view?2:61,view),"fixture has a legal king escape");
-    for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
+    for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
     const unsigned start=view?4:59;state("ui_cursor")=uint8_t(start);
     state("ui_selected")=state("ui_last")=state("ui_last_to")=state("ui_ep")=255;
     state("ui_joy")=255;state("ui_pending")=state("ui_promotion")=state("ui_reset")=0;
@@ -90,11 +91,11 @@ int main(int argc,char**argv){
     for(unsigned n=0;n<5000&&!(state("ui_game")&34);++n)frames(1);
     if((state("ui_game")&34)!=32)std::fprintf(stderr,"mobility stalled flags%u reset%u dirty%u pending%u candidate%u/%u valid%u\n",state("ui_game"),state("ui_reset"),state("ui_dirty"),state("ui_pending"),m.ram[9][465],m.ram[9][464],m.ram[9][466]);
     Machine::check((state("ui_game")&34)==32,"background scan eventually proves a legal escape without reporting mate");
-    for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==unsigned(b[2*i]|(b[2*i+1]<<4)),"input and status scan never mutate gameplay position");
+    for(unsigned i=0;i<32;++i)Machine::check(m.board_data()[i]==unsigned(b[2*i]|(b[2*i+1]<<4)),"input and status scan never mutate gameplay position");
     // A non-king block/capture can end check while the king stays put. Replay
     // that turn-boundary invalidation and require the old marker to be erased.
     b[attacker]=0;
-    for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
+    for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
     state("ui_selected")=255;state("ui_game")=uint8_t(view);state("ui_check")|=128;
     state("ui_reset")&=223;state("ui_pending")=0;
     for(unsigned n=0;n<1000&&(state("ui_check")>=128||state("ui_dirty")!=255||!(state("ui_game")&32));++n)frames(1);

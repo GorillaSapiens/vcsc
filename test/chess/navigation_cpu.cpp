@@ -7,6 +7,7 @@ int main(int argc,char**argv){
     std::map<std::string,unsigned> sy;std::ifstream map(argv[2]);std::string line;std::smatch match;const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char* name)->uint8_t&{return m.riot.at(sy.at(name)-128);};NavigationOracle oracle;
+    m.set_board_address(sy.at("board"));
     Machine::check(oracle.step(59,38,5,false,1)==45&&oracle.step(59,38,5,false,2)==45,"queen d1/g4 retraces to f3 on Down or Left");
     for(unsigned view=0;view<2;++view)for(unsigned type=1;type<=6;++type)for(unsigned source=0;source<64;++source)
         for(auto target:oracle.destinations(source,type,view!=0)){
@@ -25,10 +26,10 @@ int main(int argc,char**argv){
         if(logical==2)expected=current/8*8+(current%8+7)%8;
         if(logical==3)expected=current/8*8+(current%8+1)%8;
         Machine::check(state("ui_cursor")==expected,"idle cursor wraps each axis square-by-square in either viewpoint");
-        Machine::check(state("ui_selected")==255&&state("ui_square")==99&&std::equal(board.begin(),board.begin()+32,m.riot.begin()),"idle wrap preserves selection, old square and board");
+        Machine::check(state("ui_selected")==255&&state("ui_square")==99&&std::equal(board.begin()+m.board_offset,board.begin()+m.board_offset+32,m.board_data()),"idle wrap preserves selection, old square and board");
     }
     for(unsigned view=0;view<2;++view)for(unsigned type=1;type<=6;++type)for(unsigned source=0;source<64;++source)for(unsigned current=0;current<64;++current)for(unsigned dir=0;dir<8;++dir){
-        std::fill_n(m.riot.begin(),32,0);m.riot[source/2]=uint8_t((type|(view?0:8))<<(4*(source&1)));
+        std::fill_n(m.board_data(),32,0);m.board_data()[source/2]=uint8_t((type|(view?0:8))<<(4*(source&1)));
         const auto board=m.riot;state("flipped")=uint8_t(view);state("ui_selected")=uint8_t(source);state("ui_cursor")=uint8_t(current);state("ui_square")=99;
         const unsigned bits[]={16,32,64,128,80,144,96,160};state("value")=uint8_t(255^bits[dir]);
         m.ram_on=false;m.bank=3;m.drawing=false;m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at("ui_navigate")));const auto start=cycles;
@@ -53,7 +54,7 @@ int main(int argc,char**argv){
                 Machine::check(state("ui_cursor")==ray_step,"queen cardinal inputs stay on the current diagonal and step one square inward/outward");
             }
         }
-        Machine::check(state("ui_square")==99&&state("ui_selected")==source&&std::equal(board.begin(),board.begin()+32,m.riot.begin()),"navigation preserves old square, selection and logical board");
+        Machine::check(state("ui_square")==99&&state("ui_selected")==source&&std::equal(board.begin()+m.board_offset,board.begin()+m.board_offset+32,m.board_data()),"navigation preserves old square, selection and logical board");
         max_cycles=std::max(max_cycles,cycles-start);++checks;
     }
     Machine::check(max_cycles<=1100,"navigation leaves overscan time for input/audio/redraw scheduling");

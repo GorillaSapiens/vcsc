@@ -1,0 +1,37 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: bcs @if_false_
+// expectasmordered: lda color
+// expectasmordered: sta (port),y
+// expectasmordered: inx
+// expectasmordered: cpx #$09
+// expectasmordered: bcc @user_again
+// forbidasm: sample$ink
+// forbidasm: sample$index
+// forbidasm: sample$next
+// forbidasm: sta ptr0
+// forbidasm: ldy #0
+include "machine_6502.c26"
+zeropage uint8_t *port;
+uint8_t color;
+void sample(void) {
+   if (!$C) {
+      $A := color;
+   }
+   uint8_t ink;
+   ink := $A;
+   uint8_t index;
+   index := $Y;
+   port[index] := ink;
+   uint8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if (next < 9) {
+      goto again;
+   }
+   asm @user_again:;
+}
+void main(void) {
+   sample();
+}

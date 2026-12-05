@@ -18,6 +18,21 @@ their original production assembly is retained with a reason. The conversions
 remove 259 executable instructions and twenty-seven labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
+Block 30 is now a **candidate 41st conversion under validation** (follow-up 206).
+The clarified policy permits symbolic RAM relocation and does not require
+`.same`/`.cross` constraints in off-beam code. Existing frame deadlines, mapper
+safety, gameplay checks and stack limits still apply. No new page-constraint
+feature or pointer-storage contract is needed for this candidate.
+
+The user requested committing all current work and merging it into local
+`chess` after the five reported suite failures were reproduced and fixed.
+The final short gate passes **924/924** and the targeted failure/regression
+selection passes **8/8**. Broader chess validation has **15/16 passed**, including
+production gameplay, exact louvre pixels and TIA profiles; the UI selection is
+still running externally. Block 30 remains pending final validation in the
+acceptance tally even though its C26 candidate is included in the requested
+commit/merge. No full-suite or physical-console certification is claimed.
+
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
 an `ASM-MIGRATION: unvisited` or `ASM-MIGRATION: problematic` comment immediately
 before it. IDs are not renumbered after conversions. Successful conversions
@@ -2417,6 +2432,234 @@ summaries were inspected in `store-address-198/iteration.log`; durations are
 in `iteration-times.tsv`. This is not fresh full/native certification.
 No existing assertions, raster oracles, timeouts,
 bank capacities or deferred mapper/notice hygiene failures are weakened.
+
+## Follow-ups 199–204: isolated ink store and row-loop tail
+
+The block-29 namespace fix and retained-trial documentation were committed as
+`54e890ad` and fast-forward merged into local `chess`. Nothing was pushed.
+The next sequential original block is `renderer.c26:ir_store:30`; the starting
+and ending tally for this follow-up is **40 converted / 136 pending**.
+
+This trial changes only block 30 and the spelling of block 29's assembly loop
+label to `@user_ir_store_row`. It keeps block 29's instructions, `ui_king_ink`,
+the carry ABI, X as physical row and the incoming Y index intact. Proposed C26:
+
+```c
+   if (!$C) {
+      $A := kind;
+   }
+   uint8_t row_ink;
+   row_ink := $A;
+   uint8_t port_index;
+   port_index := $Y;
+   write_port[port_index] := row_ink;
+   uint8_t next_row;
+   next_row := $X;
+   next_row++;
+   $X := next_row;
+   if (next_row < 9) {
+      goto ir_store_row;
+   }
+```
+
+`port_index` captures the actual Y provided by retained block 29 (zero), rather
+than extending DRA to general expressions or silently using a nonzero cartridge
+write displacement. Every loop iteration executes the captures again.
+
+Evidence lives under
+`/home/opencode/chess-c26-conversion/store-tail-{199,200,201,202,203,204}/`:
+
+- **199:** the legal isolated C26 trial exceeds bank7 page/alignment capacity.
+  Actual output spills A, Y and X snapshots, builds `write_port + port_index`
+  through ptr0/arg0/arg1 and scratch, and reloads the incremented row for both
+  LDX and the comparison. Original assembly and the old compiler are retained
+  in the same directory; the unchanged baseline builds successfully.
+- **200–202:** general lowering work progressively removes the X snapshot
+  spill and emits the original `INX / CPX #9 / BCC` tail. The initial matcher
+  incorrectly rejected compiler-allocated activation entries as source-static
+  locals; it now checks source declaration modifiers instead. Pointer matching
+  also now resolves the bare identifier inside its `lvalue_base`. Debug logs
+  and successive `.s26` output remain preserved; debug printing is removed.
+  The unqualified chess pointer intentionally does not pass the zero-page proof,
+  so these candidates still exceed bank7 capacity. No constraint is relaxed.
+- **203:** a separate isolated trial adds an explicit `ram` qualifier to
+  `write_port`. This gives the compiler a genuine zero-page storage proof and
+  lowers the whole block to the original six instructions / **11 bytes**:
+  `BCS; LDA kind; STA (write_port),Y; INX; CPX #9; BCC loop`.
+  `ui_store` remains **107 bytes**. However, the qualifier routes the pointer
+  into a different allocation section, moving it from **$D9 to $80** and
+  changing full ROM bytes and routine layouts. The trial is **rejected**, not
+  accepted on its local instruction match. The production pointer declaration
+  is unchanged. `store-tail-204/rejected-203-comparison.json` retains both full
+  maps' routine/stack data, ROM hashes and the differing-layout list.
+- **204:** original-compiler versus final-compiler assembly-baseline comparison
+  preserves every ROM byte, all **112 routine load/size pairs** and all **nine
+  stack metrics**, recorded in `store-tail-204/comparison.json`. SHA-256 remains
+  `54d29044fa3cbb35b732028e442c0eef828fc733561c08925b25aab2fb0b8a0d`.
+  `ui_store` remains 107 bytes at $19EB. Playable retained-source ROM:
+  `store-tail-204/updated-assembly/vcs_chess.3e.bin`.
+
+General compiler fixes implemented in `compile_stmt.c`:
+
+1. Adjacent private unsigned-byte A/Y snapshots used only by one ordinary byte
+   pointer subscript store can forward directly to `STA (pointer),Y` **only
+   when the pointer storage is explicitly proven zero-page**. The pointer must
+   be a plain named, directly stored byte pointer, not a ref, hardware binding,
+   swapram object, runtime address expression, aggregate member or wider/BCD
+   element. Preserve pointer-read and pointee-write permissions and semantic
+   metadata. Captured Y is not assumed zero: ordinary-memory tests cover all
+   Y values, while the chess port caller must continue to provide zero.
+2. Adjacent private X snapshot / discarded byte increment / explicit X handoff /
+   unsigned constant-bound goto guard can forward to `INX / CPX / BCC`. The
+   constant bound may be any byte, including 0 and 255; increment wraps first.
+   No label, call, clobber, address escape or observable later local use may
+   intervene. Signed/BCD/wider comparisons keep the existing lowering. This
+   does not extend the DRA expression or flag-condition surface.
+
+Three new fixtures pin compact codegen and conservative unbound/high-pointer,
+later-use, address-escape, interrupted-sequence, signed and wider-bound fallbacks.
+Executable coverage includes all **65,536 A/Y byte combinations**, checking
+the effective pointed-to byte across a page boundary, canaries, and preserved
+A/X/Y registers. The observable-later-use fallback repeats all 65,536 pairs.
+Additional cases check both carry-selected ink arms (512 cases), unbound-pointer
+fallback (256 cases), and every incoming X byte against bounds 0/9/255 (768
+cases), including 255-to-zero wrap. The final focused selection, including
+existing label-bridge, DRA flag and X-local tests, passes **8/8** in
+`store-tail-204/focused.log`. A fixture-only first run used an uncast 256 byte
+bound; its expected compiler rejection is retained in the earlier build log.
+The corrected test explicitly widens the operand; no timeout was raised.
+The additional diagnostic-only `store-tail-204/permission-const.c26` is rejected
+with `cannot write through const pointer 'port'`, preserving the permission
+diagnostic even for the candidate capture/store shape.
+
+Remaining requirement for accepting block 30: a **placement-preserving proof
+or assertion-only zero-page storage contract** for the existing unbound
+`write_port`, without changing its allocator section or other RAM layout.
+Do not merely assume default BSS is zero-page: other machine descriptions,
+explicit high-memory regions and multi-object link routing can invalidate that
+assumption. Do not replace the pointer with an account-specific numeric RAM
+address, relax ROM equality, or add executable assembly to the C26 candidate.
+Any further compiler/contract work must repeat the old/new assembly and full
+ROM/layout/stack comparisons and keep the independent RAM assertions intact.
+
+**Block 30 is not converted.** Production blocks 29 and 30 and their assembly
+fingerprint are unchanged; only block 30's rejection comment is updated. Tally:
+**40 converted / 136 pending / zero unvisited (176 total).** Compiler fixes,
+fixtures and this follow-up remain uncommitted. The final short gate passes
+**700 compile + 169 C26 e2e + 55 component/chess = 924/924 checks**. All three
+summaries were inspected in `store-tail-204/iteration.log`; durations are in
+`iteration-times.tsv`. This is not fresh
+full/native certification, and deferred mapper/notice hygiene failures remain
+explicitly deferred rather than exempted.
+
+## Follow-up 205: symbolic relocation is allowed; preserve branch-page timing
+
+The user clarified the acceptance rule: **variable relocation alone is allowed**
+when instructions otherwise match and every assembly/data reference follows the
+symbol. Full ROM byte identity is not required for those relocation operands.
+Numeric RAM addresses must not be hardcoded. This supersedes the relocation-only
+rejection and assertion-only-storage-contract requirement in follow-up 204;
+historical trial evidence remains unchanged.
+
+An independent qualification-only assembly baseline was built at
+`/home/opencode/chess-c26-conversion/store-tail-205/qualified-assembly/`. It
+changes only `write_port` to `ram uint8_t *write_port` and retains both original
+assembly blocks. Its full **112 routine layouts**, **nine stack metrics** and
+row-loop branch timing match the original baseline despite the permitted
+pointer relocation **$D9 -> $80**. Thus qualifying the pointer does not itself
+require moving ROM routines. Existing references, including the search-context
+address table and `ai_beta` alias, use `write_port` symbolically; no old-address
+literal was found in chess C26/Perl sources.
+
+The C26 tail has a different, real remaining issue: its generated `BCC` drops
+the original `BCC.same` page constraint. This changes linker placement even
+though every routine size is unchanged. Inspection of the actual linked bytes
+finds:
+
+| Variant | Row backedge | Taken cycles |
+| --- | --- | --- |
+| Original assembly | $1A4D -> $1A00 | 3 |
+| Qualified-pointer original assembly | $1A4D -> $1A00 | 3 |
+| Qualified-pointer C26 tail | $1A07 -> $19BA | 4 |
+
+The C26 loop takes the backedge eight times, adding **eight cycles** to the
+nine-row store. This is not solely a variable-address change and is not yet
+accepted under the clarified rule. The remaining fix is to preserve the
+assembly backedge's page/timing contract in general C26 lowering/layout, not
+to invent a new zero-page declaration contract or freeze the pointer address.
+No timing assertion or `.same` restriction has been relaxed.
+
+`store-tail-205/comparison.json` records all layouts, stack metrics, hashes,
+pointer addresses and decoded row-branch cycles across these three builds;
+`compare.pl` reproduces the analysis. Production assembly remains intact;
+**running tally: 40 converted / 136 pending / zero unvisited**. No new commit or
+merge was made. The preceding 924-check gate predates this diagnostic follow-up;
+no new full/native certification is claimed.
+
+## Follow-up 206: qualified pointer and ordinary off-beam row tail
+
+The user confirmed that off-beam code need not retain `.same`/`.cross` branch
+constraints. This supersedes follow-up 205's page-cross-cycle rejection; visible
+raster contracts and independent frame deadlines are unchanged.
+
+The production candidate qualifies `write_port` as `ram uint8_t *` and converts
+`renderer.c26:ir_store:30` to carry-selected ink, adjacent private A/Y captures,
+a typed pointer store, and a private X snapshot/increment/handoff/guard. The
+retained block-29 entry is exposed through `@user_ir_store_row`; its required
+Y=0 cartridge-write ABI is unchanged. No executable assembly was added to
+production. The tail remains **11 bytes** and `ui_store` remains **107 bytes**.
+
+Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
+
+- The candidate ROM matches trial 203 exactly, SHA-256
+  `0de762386407ff375f4f95cfbad4291d4923428d4c7363af082b2c0da4bc9dff`.
+- `layout-assessment.json` checks all **112 linked routine sizes** and **nine
+  stack metrics** unchanged. The old/new compiler assembly baselines remain
+  byte-identical at the original hash. Pointer qualification relocates RAM;
+  ordinary off-beam branch placement relocates 26 routines without size growth.
+- `symbolic-comparison.json` checks all **111 compiler-emitted procedures**
+  (the linker supplies the additional startup routine), normalizing private
+  label names, proven `kind`/`startup_scratch` alias spelling, address-width
+  spelling and off-beam page policies. All instruction/operand sequences match.
+- The first short gate passed 700 compiler and 169 C26 executable checks, but
+  failed two chess checkers that still accessed board bytes at fixed `$80`.
+  The initial broader run found the same assumption in the gameplay checker
+  and an obsolete assembly-text substitution in the louvre fixture. Those
+  failed runs remain in `iteration.log` and `native.log`, not hidden or counted
+  as passing validation.
+- Chess instruction-level oracles now locate all 32 board bytes through the
+  linker symbol. Their write-protection guard checks that same complete range;
+  expected legal moves, pixels, deadlines, budgets and pause checks are intact.
+  The louvre fixture supplies diagnostic ink in A while retaining the actual
+  production C26 pointer store and X tail. No production-assembly workaround.
+- The relocated write-protection helper passes **294 positive/negative cases**
+  across all 97 valid RIOT board placements, including both protected edges,
+  non-board writes, invalid symbols and missing-symbol configuration. The
+  updated random/timed checkers also pass against the original unrelocated ROM.
+- The corrected board checkers pass the complete short gate: **700 compiler +
+  169 C26 executable + 55 component/chess = 924/924**, in
+  `iteration-symbolic.log`. The broader run also passes the production gameplay,
+  level, mobility and flip CPU checkers for view 0 before native capture.
+- Native capture exposed an unrelated TMPDIR assumption in the shared Xvfb
+  harness: it looked for X11 sockets under the build TMPDIR, although Xvfb uses
+  `/tmp/.X11-unix`. Socket lookup and shared display reservations now use X11's
+  actual namespace, independently of executable/build temporary directories.
+  A regression checks both paths with a private TMPDIR; no Stella code, native
+  timeout, raster reference or assertion has been changed.
+- `harness-focused.log` passes **3/3**: X display allocation, caller temporary
+  paths and exhaustive chess navigation, including the relocated board oracle.
+- The fresh short gate including that harness regression passes **924/924** in
+  `iteration-final.log` (700 compiler, 169 C26 executable, 55 component/chess;
+  all summaries inspected). The restarted broader chess run executes externally
+  in tmux session `chess-store-tail-206-final`, with `chess-final.log`,
+  `chess-final-times.tsv` and eventual `chess-final.exit` in the evidence
+  directory. The initial externally launched run and its failures remain in
+  `chess.log`. Test executables and playable ROMs use an evidence-local TMPDIR,
+  not `/tmp`; only standard shared X11 sockets/reservations use system `/tmp`.
+
+**Acceptance tally pending validation: 40 converted / 136 pending / zero
+unvisited**, with block 30 staged as the candidate next conversion. No commit,
+merge or push has been made. No fresh full/native certification is claimed.
 
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 

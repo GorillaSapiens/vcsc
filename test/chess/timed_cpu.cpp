@@ -15,6 +15,7 @@ int main(int argc,char**argv){
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     sy["ai_stop"]=sy.at("ui_dirty_next");
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);uint64_t cycles=0;
     auto call=[&](const char*n,unsigned bank){
         m.ram_on=false;m.bank=bank;m.drawing=false;m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at(n)));
@@ -112,7 +113,7 @@ int main(int argc,char**argv){
             const unsigned middle=((king/8+enemy/8)/2)*8+(king%8+enemy%8)/2;
             if(middle!=king&&middle!=enemy)position[middle]=uint8_t(1|((bool(blocked==1)^bool(black))?8:0));
         }
-        for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(position[2*i]|(position[2*i+1]<<4));
+        for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(position[2*i]|(position[2*i+1]<<4));
         state("ui_reset")=0;state("ui_valid")=2;
         pixel(0)=uint8_t(black?6:14);pixel(4)=uint8_t(black?0:63);color(4)=2;color(5)=0;
         for(unsigned slices=0;state("ui_valid")<64;++slices){
@@ -163,14 +164,14 @@ int main(int argc,char**argv){
     Machine::check(witnesses>1000&&promotions&&en_passant>=8,"prefilter coverage includes promotions and both en-passant colors/parities");
     RulesBoard b{};b[4]=6;b[60]=14;b[8]=1;b[48]=9;b[57]=11;
     auto begin=[&](){
-        for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
+        for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
         state("ui_level")=1;state("ui_game")=4;state("flipped")=1;state("ui_joy")=240;state("ui_ep")=255;state("ui_reset")=0;state("ui_repeat")=27;
         call("ui_search_begin",4);
     };
     auto retained=[&](){return SearchMove{m.ram[9][469],m.ram[9][470]};};
     auto step=[&](){
         call("ui_search_step",4);
-        for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==uint8_t(b[2*i]|(b[2*i+1]<<4)),"search never changes the physical board");
+        for(unsigned i=0;i<32;++i)Machine::check(m.board_data()[i]==uint8_t(b[2*i]|(b[2*i+1]<<4)),"search never changes the physical board");
         Machine::check(state("ui_joy")==240&&state("ui_ep")==255,"speculative history is restored");
     };
     auto evaluate=[&](RulesBoard position){

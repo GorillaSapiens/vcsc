@@ -5666,6 +5666,136 @@ static int compile_captured_x_consumer(ASTNode *list, int start, Context *ctx) {
    return lowered ? 3 : 0;
 }
 
+//! @brief Recognize an adjacent uninitialized automatic byte and register capture.
+//! The caller validates every use within its consumed range; all other mentions
+//! (including addresses, assembly and shadows) must be absent at function scope.
+static const char *private_byte_capture(ASTNode *list, int start, int end,
+                                       Context *ctx, const char *reg) {
+   ASTNode *decl, *items, *item, *capture, *source;
+   const ASTNode *declarator;
+   const char *name, *target;
+   ContextEntry *entry;
+   if (!list || !ctx || ctx->statement_root != list || start < 0 ||
+       end >= list->count || start + 1 > end) return NULL;
+   decl = list->children[start];
+   capture = list->children[start + 1];
+   if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
+       !(items = decl->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 ||
+       !is_empty(item->children[0]) || !is_empty(item->children[item->count - 1]) ||
+       !capture || strcmp(capture->name, "assign_expr") || capture->count != 3 ||
+       !capture->children[0]->strval || strcmp(capture->children[0]->strval, ":=")) return NULL;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   target = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(capture->children[1]));
+   source = (ASTNode *)unwrap_expr_node(capture->children[2]);
+   if (!name || !target || strcmp(name, target) || !source || source->kind != AST_DRA ||
+       !source->strval || strcmp(source->strval, reg) ||
+       type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       !declarator_is_plain_value(declarator)) return NULL;
+   for (int i = 0; i < list->count; ++i) {
+      if (i >= start && i <= end) continue;
+      if (dual_index_mentions(list->children[i], name)) return NULL;
+   }
+   entry = ctx_lookup(ctx, name);
+   if (!entry || entry->size != 1 || entry->is_global ||
+       entry->is_ref || entry->is_absolute_ref || entry->is_swapram ||
+       entry->is_register_x || entry->object_is_const) return NULL;
+   return name;
+}
+
+//! @brief Consume adjacent private A/Y captures in one byte-pointer store.
+//! Both registers are already live. Only a plain named zero-page byte pointer
+//! can address the store without clobbering either register; no value/address
+//! evaluation or Y reload is needed. In particular, do not assume Y is zero.
+static int compile_captured_ay_pointer_store(ASTNode *list, int start, Context *ctx) {
+   const char *value, *index, *name;
+   ASTNode *store, *lhs, *suffix, *base;
+   LValueRef ptr, dst;
+   ContextEntry entry;
+   char symbol[256], buffer[256];
+   const char *formatted;
+   if (!ctx || ctx->register_x_active || !list || start + 4 >= list->count) return 0;
+   value = private_byte_capture(list, start, start + 4, ctx, "$A");
+   index = private_byte_capture(list, start + 2, start + 4, ctx, "$Y");
+   if (!value || !index || !strcmp(value, index)) return 0;
+   store = list->children[start + 4];
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !(name = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(store->children[2]))) ||
+       strcmp(name, value)) return 0;
+   lhs = (ASTNode *)unwrap_expr_node(store->children[1]);
+   if (!lhs || strcmp(lhs->name, "lvalue") || lhs->count < 2 ||
+       (lhs->count > 2 && !is_empty(lhs->children[2])) ||
+       !(suffix = lhs->children[1]) || strcmp(suffix->name, "[") || suffix->count != 2 ||
+       !is_empty(suffix->children[0]) ||
+       !(name = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(suffix->children[1]))) ||
+       strcmp(name, index)) return 0;
+   base = lhs->children[0];
+   if (!base || strcmp(base->name, "lvalue_base") || base->count != 1 ||
+       !base->children[0] || base->children[0]->kind != AST_IDENTIFIER ||
+       !resolve_ref_argument_lvalue(ctx, base->children[0], &ptr)) return 0;
+   if (ptr.size != 2 || !ptr.is_zeropage || ptr.is_ref || ptr.is_absolute_ref ||
+       ptr.is_swapram || ptr.is_address_view || ptr.indirect || ptr.needs_runtime_address ||
+       ptr.offset != 0 || declarator_pointer_depth(ptr.declarator) != 1 ||
+       declarator_array_count(ptr.declarator) ||
+       declarator_first_element_size(ptr.type, ptr.declarator) != 1 ||
+       !type_is_unsigned_integer(ptr.type) || type_is_bcd_integer(ptr.type) ||
+       !resolve_ref_argument_lvalue(ctx, lhs, &dst) || dst.size != 1 ||
+       dst.is_bitfield || dst.is_ref || dst.is_absolute_ref || dst.is_swapram ||
+       dst.object_is_const || type_is_signed_integer(dst.type) || type_is_bcd_integer(dst.type)) return 0;
+   entry = (ContextEntry){ .name = ptr.name, .type = ptr.type,
+      .declarator = ptr.declarator, .is_static = ptr.is_static,
+      .is_zeropage = ptr.is_zeropage, .is_global = ptr.is_global };
+   if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) return 0;
+   require_lvalue_readable(&ptr);
+   require_lvalue_writable(&dst);
+   emit_lvalue_semantic_use(ctx, &ptr, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit_statement_source_marker(store);
+   formatted = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   emit(&es_code, "    sta (%s),y\n", formatted);
+   return 5;
+}
+
+//! @brief Forward a private X snapshot through increment, X handoff and guard.
+//! This five-statement sequence has no intervening clobber or observable local.
+//! INX performs byte wrap before CPX for every bound, including zero and 255.
+static int compile_captured_x_increment_guard(ASTNode *list, int start, Context *ctx) {
+   const char *name, *used;
+   ASTNode *update, *load, *source, *guard, *jump, *test;
+   bool increment, prefix;
+   long long bound;
+   char target[512];
+   if (!ctx || ctx->register_x_active || !list || start + 4 >= list->count) return 0;
+   name = private_byte_capture(list, start, start + 4, ctx, "$X");
+   if (!name) return 0;
+   update = (ASTNode *)unwrap_expr_node(list->children[start + 2]);
+   load = list->children[start + 3];
+   guard = list->children[start + 4];
+   if (!update || !classify_incdec_lvalue_expr(update, &increment, &prefix) || !increment ||
+       update->count < 2 || !is_empty(update->children[1]) ||
+       !(used = counted_loop_incdec_name(update)) || strcmp(used, name) ||
+       !load || strcmp(load->name, "dra_assign") || load->count != 2 ||
+       !load->children[0] || load->children[0]->kind != AST_DRA ||
+       !load->children[0]->strval || strcmp(load->children[0]->strval, "$X") ||
+       !(source = (ASTNode *)unwrap_expr_node(load->children[1])) ||
+       !(used = expr_bare_identifier_name(source)) || strcmp(used, name) ||
+       !(jump = direct_byte_guard_goto(guard, ctx))) return 0;
+   test = (ASTNode *)unwrap_expr_node(guard->children[0]);
+   if (!test || strcmp(test->name, "<") || test->count != 2 ||
+       !(used = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(test->children[0]))) ||
+       strcmp(used, name) || !expr_is_integer_constant_expr(test->children[1], &bound) ||
+       bound < 0 || bound > 255 || type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return 0;
+   guard_goto_target(jump, ctx, target, sizeof(target));
+   emit_statement_source_marker(load);
+   emit(&es_code, "%s\n    inx\n%s\n", EMIT_DRA_BEGIN_MARKER, EMIT_DRA_END_MARKER);
+   emit_statement_source_marker(guard);
+   emit(&es_code, "    cpx #$%02llx\n    bcc %s\n", (unsigned long long)bound, target);
+   return 5;
+}
+
 //! @brief Match a side-effect-free mask of an ordinary byte already held in A.
 static bool live_a_mask(Context *ctx, ASTNode *expr, const LValueRef *src,
                         long long *mask) {
@@ -6018,6 +6148,14 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
        }
 
        direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
+      if (direct_u8_chain_count > 0) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
+
+      direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
+      if (!direct_u8_chain_count)
+         direct_u8_chain_count = compile_captured_x_increment_guard(node, i, ctx);
       if (direct_u8_chain_count > 0) {
          i += direct_u8_chain_count - 1;
          continue;

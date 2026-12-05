@@ -66,12 +66,14 @@ my $ert=read_file($example_readme);
 $ert =~ /Stella 7\.0 or newer/ && $ert =~ /stella -bs JANE jane_diagnostic\.bin/
    or die "JANE README must document Stella 7.0+ and forced mapper launch\n";
 my $src=read_file($source);
+$src =~ /include "\.\.\/splash\.c26"/ or die "JANE diagnostic must include the shared splash\n";
 $src =~ /instantiate \"six_glyph_big_wide_component\.c26\" as status_result/ &&
 $src =~ /instantiate \"six_glyph_component\.c26\" as cart_type \(compact_font:=0\)/ &&
 $src =~ /status_result_color\s*:=\s*0x0e/ &&
 $src =~ /^void\s+main\s*\(void\)\s*\{/m &&
 $src !~ /^bank\d+\s+void\s+main\s*\(/m &&
-$src =~ /81 blank \+ 19 result \+ 11 mapper \+ 81 blank = 192 visible lines/
+$src =~ /81 splash prefix \+ 19 result \+ 11 mapper \+ 81 blank = 192 lines/ &&
+$src =~ /diagnostic_splash_begin_visible\(\);.*?diagnostic_splash_finish_prefix\(\);\s*status_result_draw\(\);\s*vcs_ntsc_component_handoff\(\);\s*cart_type_draw\(\);\s*vcs_ntsc_wait_scanlines\(81\);/s
    or die "JANE diagnostic must use the standard big PASS\/FAIL line and small mapper line\n";
 for my $source_bank (0..3) {
    my $start = index($src, "bank$source_bank void source_entry$source_bank(void)");

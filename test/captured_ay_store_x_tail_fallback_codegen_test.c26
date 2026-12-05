@@ -1,0 +1,99 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasm: later$ink
+// expectasm: later$index
+// expectasm: escape$ink
+// expectasm: observed$next
+// expectasm: interrupted$next
+// expectasm: signed_guard$next
+// expectasm: wide_bound$next
+// forbidasm: sta (unbound),y
+// forbidasm: sta (high),y
+include "machine_6502.c26"
+zeropage uint8_t *port;
+uint8_t *unbound;
+ram uint8_t *high;
+uint8_t *escaped;
+uint8_t result;
+void later(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t index;
+   index := $Y;
+   port[index] := ink;
+   result := ink ^ index;
+}
+void escape(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t index;
+   index := $Y;
+   port[index] := ink;
+   escaped := &ink;
+}
+void unqualified(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t index;
+   index := $Y;
+   unbound[index] := ink;
+}
+void nonzero_page(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t index;
+   index := $Y;
+   high[index] := ink;
+}
+void observed(void) {
+   uint8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if (next < 9) {
+      goto done;
+   }
+   result := next;
+   done:;
+}
+void interrupted(void) {
+   uint8_t next;
+   next := $X;
+   next++;
+   result := 5;
+   $X := next;
+   if (next < 9) {
+      goto done;
+   }
+   done:;
+}
+void signed_guard(void) {
+   int8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if (next < 9) {
+      goto done;
+   }
+   done:;
+}
+void wide_bound(void) {
+   uint8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if ((uint16_t)next < 256) {
+      goto done;
+   }
+   done:;
+}
+void main(void) {
+   later();
+   escape();
+   unqualified();
+   nonzero_page();
+   observed();
+   interrupted();
+   signed_guard();
+   wide_bound();
+}

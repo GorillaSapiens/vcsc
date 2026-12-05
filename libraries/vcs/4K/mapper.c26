@@ -3,9 +3,11 @@
 include "vcs.c26"
 
 // Conventional unbanked 4K VCS cartridge.
-mem rom { $start:0xf000 $size:0x0ffa $ro $priority:1 };
+// The NUL-padded signature occupies $FFF8-$FFFB, including the unused NMI
+// vector; RESET and IRQ/BRK retain their normal final four bytes.
+mem rom { $start:0xf000 $size:0x0ff8 $ro $priority:1 };
 cartridge {
-   $fill:0xff $vectors_offset:0x0ffa $vectors_size:0x0006
+   $fill:0xff $signature:4K $vectors_offset:0x0ffa $vectors_size:0x0006
 };
 bank bank0 {
    $image_size:0x1000 $file_index:0 $image_offset:0

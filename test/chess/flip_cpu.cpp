@@ -14,6 +14,7 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0;
     auto frames=[&](unsigned count){const unsigned target=m.frames+count;unsigned instructions=0;
         while(m.frames<target){
@@ -28,18 +29,18 @@ int main(int argc,char**argv){
     auto settle=[&](){for(unsigned n=0;n<1000;++n){frames(1);if(!state("refreshing")&&state("ui_dirty")==255&&!(state("ui_game")&28))return;}Machine::check(false,"bounded input settle");};
     auto tap=[&](unsigned bit){m.joystick=uint8_t(255^bit);frames(1);m.joystick=255;frames(16);settle();};
     NavigationOracle navigation;
-    auto go=[&](unsigned to){if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.riot[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};for(auto d:navigation.path(from,state("ui_cursor"),to,piece,state("flipped")!=0))tap(bits[d]);return;}while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?16:32);while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?64:128);};
+    auto go=[&](unsigned to){if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.board_data()[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};for(auto d:navigation.path(from,state("ui_cursor"),to,piece,state("flipped")!=0))tap(bits[d]);return;}while(state("ui_cursor")/8!=to/8)tap(state("ui_cursor")/8>to/8?16:32);while(state("ui_cursor")%8!=to%8)tap(state("ui_cursor")%8>to%8?64:128);};
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
     frames(1000);settle();
     m.console_switches&=254;frames(4);m.console_switches|=1;frames(40);settle();
-    std::array<uint8_t,32> original{};std::copy_n(m.riot.begin(),32,original.begin());
+    std::array<uint8_t,32> original{};std::copy_n(m.board_data(),32,original.begin());
     go(52);fire();Machine::check(state("ui_selected")==52,"select e2 pawn");go(44);
     Machine::check(state("ui_selected")==52&&state("ui_cursor")==44,"carry pawn without placing");
-    Machine::check(std::equal(original.begin(),original.end(),m.riot.begin()),"carrying does not alter logical board");
+    Machine::check(std::equal(original.begin(),original.end(),m.board_data()),"carrying does not alter logical board");
     m.console_switches^=8;
     for(unsigned n=0;n<40;++n){frames(1);if(state("flipped")==1&&!state("refreshing")&&state("rank")==18)break;}
     Machine::check(state("flipped")==1&&!state("refreshing"),"view flip completes");
-    Machine::check(std::equal(original.begin(),original.end(),m.riot.begin()),"flip preserves all pieces in logical board");
+    Machine::check(std::equal(original.begin(),original.end(),m.board_data()),"flip preserves all pieces in logical board");
     const unsigned glyph[]={8,69,16,4,24,83,37,91};
     const unsigned pawn[]={0,0,0,24,60,60,24,60,126};
     const unsigned screen=63-52,col=screen%8,rank=screen/8*2;

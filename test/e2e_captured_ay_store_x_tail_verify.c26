@@ -1,0 +1,203 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+zeropage uint8_t *port;
+uint8_t *unbound;
+uint8_t bytes[768];
+uint8_t value;
+uint8_t index;
+uint8_t saved_a;
+uint8_t saved_x;
+uint8_t saved_y;
+uint8_t input_x;
+uint8_t expected_x;
+uint8_t flag;
+uint8_t result;
+uint8_t color;
+uint16_t address;
+void stop(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void store(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t offset;
+   offset := $Y;
+   port[offset] := ink;
+}
+void store_later(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t offset;
+   offset := $Y;
+   port[offset] := ink;
+   result := ink ^ offset;
+}
+void store_selected(void) {
+   if (!$C) {
+      $A := color;
+   }
+   uint8_t ink;
+   ink := $A;
+   uint8_t offset;
+   offset := $Y;
+   port[offset] := ink;
+}
+void store_unbound(void) {
+   uint8_t ink;
+   ink := $A;
+   uint8_t offset;
+   offset := $Y;
+   unbound[offset] := ink;
+}
+void advance9(void) {
+   uint8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if (next < 9) {
+      goto taken;
+   }
+   return;
+   taken:;
+   flag := 1;
+}
+void advance0(void) {
+   uint8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if (next < 0) {
+      goto taken;
+   }
+   return;
+   taken:;
+   flag := 1;
+}
+void advance255(void) {
+   uint8_t next;
+   next := $X;
+   next++;
+   $X := next;
+   if (next < 255) {
+      goto taken;
+   }
+   return;
+   taken:;
+   flag := 1;
+}
+void main(void) {
+   port := &bytes[255];
+   unbound := port;
+   bytes[254] := 165;
+   bytes[511] := 90;
+   value := 0;
+   do {
+      index := 0;
+      do {
+         address := 255 + (uint16_t)index;
+         bytes[address] := value ^ 255;
+         $X := 173;
+         $Y := index;
+         $A := value;
+         store();
+         saved_a := $A;
+         saved_x := $X;
+         saved_y := $Y;
+         if (saved_a != value || saved_x != 173 || saved_y != index || bytes[address] != value) {
+            stop(1);
+         }
+         if (bytes[254] != 165 || bytes[511] != 90) {
+            stop(2);
+         }
+         bytes[address] := value ^ 255;
+         $Y := index;
+         $A := value;
+         store_later();
+         if (bytes[address] != value || result != (value ^ index)) {
+            stop(3);
+         }
+         index++;
+      } while (index);
+      value++;
+   } while (value);
+   value := 0;
+   do {
+      index := value ^ 123;
+      address := 255 + (uint16_t)index;
+      color := value ^ 90;
+      $Y := index;
+      $A := value;
+      $C := 0;
+      store_selected();
+      if (bytes[address] != color) {
+         stop(11);
+      }
+      $Y := index;
+      $A := value;
+      $C := 1;
+      store_selected();
+      if (bytes[address] != value) {
+         stop(12);
+      }
+      bytes[address] := value ^ 255;
+      $Y := index;
+      $A := value;
+      store_unbound();
+      if (bytes[address] != value) {
+         stop(13);
+      }
+      value++;
+   } while (value);
+   input_x := 0;
+   do {
+      expected_x := input_x + 1;
+      flag := 0;
+      $X := input_x;
+      advance9();
+      saved_x := $X;
+      if (saved_x != expected_x) {
+         stop(4);
+      }
+      if (expected_x < 9) {
+         if (flag != 1) {
+            stop(5);
+         }
+      }
+      else {
+         if (flag) {
+            stop(6);
+         }
+      }
+      flag := 0;
+      $X := input_x;
+      advance0();
+      saved_x := $X;
+      if (saved_x != expected_x || flag) {
+         stop(7);
+      }
+      flag := 0;
+      $X := input_x;
+      advance255();
+      saved_x := $X;
+      if (saved_x != expected_x) {
+         stop(8);
+      }
+      if (expected_x == 255) {
+         if (flag) {
+            stop(9);
+         }
+      }
+      else {
+         if (flag != 1) {
+            stop(10);
+         }
+      }
+      input_x++;
+   } while (input_x);
+   stop(0);
+}

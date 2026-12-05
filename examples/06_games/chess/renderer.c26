@@ -582,7 +582,7 @@ inline void ir_store(void) {
    // ASM-MIGRATION: problematic (renderer.c26:ir_store:29). Isolated sweeps-195/198 need Y-indexed split addresses, X-row forwarding and direct zero-index port stores; original assembly retained.
    asm {
       ldx #0
-      @ir_store_row:
+      @user_ir_store_row:
       ; Keep Y zero: a page-crossing store's dummy read is itself a write on 3E.
       txa
       clc
@@ -613,17 +613,21 @@ inline void ir_store(void) {
    }
    // Whole-glyph blink phases supply one ink; only king status splits rows.
    ui_king_ink();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_store:30). Coupled C26 row/ink value ABI in sweep-066 exceeds bank7 capacity.
-   asm {
-      bcs @ir_row_color_ready
-      @ir_row_color_default:
-      lda.z kind
-      @ir_row_color_ready:
-      sta (write_port),y
-      @ir_store_next:
-      inx
-      cpx #9
-      bcc.same @ir_store_row
+   // C26-MIGRATION: renderer.c26:ir_store:30; 11 -> 11 bytes, symbolic relocation and off-beam branch timing allowed (sweep-206).
+   if (!$C) {
+      $A := kind;
+   }
+   uint8_t row_ink;
+   row_ink := $A;
+   uint8_t port_index;
+   port_index := $Y;
+   write_port[port_index] := row_ink;
+   uint8_t next_row;
+   next_row := $X;
+   next_row++;
+   $X := next_row;
+   if (next_row < 9) {
+      goto ir_store_row;
    }
 }
 bank0 void ui_flip_build(void) {

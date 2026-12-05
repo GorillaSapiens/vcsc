@@ -87,7 +87,8 @@ void diagnostic_splash_begin_visible(void) {
 #else
    TIM64T := 95;
 #endif
-   WSYNC := 0;
+   $A := 0;
+   WSYNC := $A;
    asm {
       bit.z $00
       ; The existing centered six-glyph geometry: P0 at x=56, P1 at x=64.
@@ -166,6 +167,22 @@ inline void diagnostic_splash_finish_prefix(void) {
       sta WSYNC
       bit.z $00
    }
+}
+
+// After the phase-controlled 81-line visible tail, finish its last full pixel
+// row with a 43-cycle delay before blanking. The later entry needs one fewer TIM64T quantum
+// than the ordinary early-line entry to retain the same 262-line frame period.
+// Used by the E0 and F8-family diagnostics; no mapper handoff belongs here.
+inline void diagnostic_splash_begin_overscan(void) {
+   asm {
+      ldy #8
+      @visible_tail_delay:
+      dey
+      bne.same @visible_tail_delay
+      nop
+   }
+   VBLANK := 2;
+   TIM64T := 33;
 }
 KERNEL
 open my $out, '>:raw', $output or die "write $output: $!\n";

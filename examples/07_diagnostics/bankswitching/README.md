@@ -25,6 +25,13 @@ in addition to ordinary callers, and is popped within each row. Graphics and pla
 are cleared on exit. Mapper call matrices, RAM tests, and mapper layouts are
 unchanged.
 
+E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
+tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay
+finishes the last complete pixel row; a calibrated TIM64T preload of 33 accounts
+for the later overscan entry without lengthening the frame. Native tests still
+require all 192 visible rows, full-width boundary rows and unchanged centered
+logo/status pixels; the frame-timing oracle retains its 262-line requirement.
+
 After editing the one-bit grayscale image, regenerate the checked-in raster:
 
 ```sh
@@ -63,9 +70,12 @@ selector-value descriptors for lower banks and `$FF` for their fixed final bank.
 
 The public VCSC cartridge profiles also stamp the final physical bank with a
 four-byte mapper signature at logical addresses `$xFF8-$xFFB` (eight bytes before that bank ends). Short mapper names are
-ASCII-NUL padded: `F8\0\0`, `F6\0\0`, `F4\0\0`, `FA\0\0`, and
-`CV\0\0`; the complete four-byte names are `4KSC`, `F8SC`, `F6SC`, `F4SC`,
-`OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, and `3E\0\0`. Only the final CPU-mapped bank in file order contains the signature; later DPC data-only chunks are excluded. Selector-hotspot addresses are valid storage
+ASCII-NUL padded. The complete public catalog, including unbanked profiles, is
+`2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
+`F4\0\0`, `F4SC`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
+`UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
+`3E\0\0`, `3EX\0`, `F0\0\0`, and `FC\0\0`.
+Only the final CPU-mapped bank in file order contains the signature; later DPC data-only chunks are excluded. Selector-hotspot addresses are valid storage
 for these bytes because hardware switching is caused by accessing the address,
 not by the byte stored there. Where the final file bank also owns the vector
 page, the final two signature bytes replace only the unused 6507 NMI vector and

@@ -114,7 +114,7 @@ static bool rules_legal(RulesBoard b,unsigned from,unsigned to,bool black,unsign
         const auto& board=fixture.board;
         if(!board[from]||bool(board[from]&8)==bool(side))continue;
         for(unsigned to=0;to<64;++to){
-            for(unsigned at=0;at<32;++at)m.riot[at]=uint8_t(board[at*2]|(board[at*2+1]<<4));
+            for(unsigned at=0;at<32;++at)m.board_data()[at]=uint8_t(board[at*2]|(board[at*2+1]<<4));
             state("ui_selected")=uint8_t(from);state("ui_cursor")=uint8_t(to);state("flipped")=uint8_t(side);state("ui_valid")=0;
             state("ui_joy")=uint8_t(240|fixture.rights);state("ui_ep")=uint8_t(fixture.ep);
             state("ui_reset")=fixture.sandbox?2:0;
@@ -134,7 +134,7 @@ static bool rules_legal(RulesBoard b,unsigned from,unsigned to,bool black,unsign
             const bool expected=rules_legal(board,from,to,side!=0,fixture.rights,fixture.ep,fixture.sandbox);
             if(state("ui_valid")!=(expected?0xc6:0x46))std::fprintf(stderr,"rules fixture%u side%u from%u to%u actual%02x expected%02x\n",unsigned(&fixture-fixtures.data()),side,from,to,state("ui_valid"),expected?0xc6:0x46);
             Machine::check(state("ui_valid")==unsigned(expected?0xc6:0x46),"ROM legality versus independent model");
-            for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==unsigned(board[at*2]|(board[at*2+1]<<4)),"rules evaluation leaves board unchanged");
+            for(unsigned at=0;at<32;++at)Machine::check(m.board_data()[at]==unsigned(board[at*2]|(board[at*2+1]<<4)),"rules evaluation leaves board unchanged");
             Machine::check((state("ui_joy")&15)==fixture.rights&&state("ui_ep")==fixture.ep,"validation preserves special-move history");
             ++checks;
         }

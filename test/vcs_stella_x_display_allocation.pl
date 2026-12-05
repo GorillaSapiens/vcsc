@@ -42,6 +42,15 @@ $repo = abs_path($repo) or die "could not resolve repo\n";
 $tmp = abs_path($tmp);
 require File::Spec->catfile($repo, qw(test stella_test_lib.pl));
 
+# Caller-owned build directories must not move X11's actual shared namespace.
+{
+   local $ENV{TMPDIR} = $tmp;
+   vcsc_x_socket_path(940) eq File::Spec->catfile('/tmp', '.X11-unix', 'X940')
+      or die "X socket lookup followed build TMPDIR\n";
+   vcsc_x_reserve_path(940) eq File::Spec->catfile('/tmp', '.vcsc-xvfb-reserve.940')
+      or die "display reservation followed build TMPDIR\n";
+}
+
 # Synthetic claims/sockets belong to this test, not the shared system namespace.
 # Fixed /tmp paths can already belong to another account (or another checkout's
 # concurrent test). Do not overwrite/unlink them, even if a display seems unused.

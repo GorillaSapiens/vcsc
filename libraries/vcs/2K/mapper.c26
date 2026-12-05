@@ -6,9 +6,11 @@ include "vcs.c26"
 // The cartridge hardware mirrors the image in the lower half of the 4K
 // cartridge window; VCSC links against the canonical upper mapping so the
 // reset vectors remain at $FFFA-$FFFF.
-mem rom { $start:0xf800 $size:0x07fa $ro $priority:1 };
+// Reserve $FFF8-$FFFB for the NUL-padded signature, including the unused NMI
+// vector; RESET and IRQ/BRK retain their normal final four bytes.
+mem rom { $start:0xf800 $size:0x07f8 $ro $priority:1 };
 cartridge {
-   $fill:0xff $vectors_offset:0x07fa $vectors_size:0x0006
+   $fill:0xff $signature:2K $vectors_offset:0x07fa $vectors_size:0x0006
 };
 bank bank0 {
    $image_size:0x0800 $file_index:0 $image_offset:0

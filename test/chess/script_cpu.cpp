@@ -16,6 +16,7 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     const std::string mode=argv[3];const bool special=mode=="special",game=mode=="game";
     const bool promotion=mode.size()==11&&mode.substr(0,10)=="promotion-"&&mode[10]>='1'&&mode[10]<='4';
     const unsigned choice=promotion?unsigned(mode[10]-'0'):0;
@@ -23,7 +24,7 @@ int main(int argc,char**argv){
     const unsigned clock_index=sy.at(promotion?"offset":"ui_script_clock")-128;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);uint64_t cycles=0;unsigned checked=0;
     for(unsigned flags=0;flags<256;++flags)for(unsigned clock=0;clock<256;++clock){
-        for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(i*7+3);
+        for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(i*7+3);
         state("ui_game")=uint8_t(flags);m.riot[clock_index]=uint8_t(clock);state("requested_view")=0xa5;
         if(promotion)m.riot[clock_index+1]=uint8_t(flags);
         const auto before=m.riot;

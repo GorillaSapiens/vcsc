@@ -13,6 +13,7 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     m.console_switches=std::atoi(argv[3])?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,last=0;
     unsigned stores=0;bool checking=false,solid_frame=false;
@@ -57,7 +58,7 @@ int main(int argc,char**argv){
         const auto first=m.ram[4],second=m.ram[13];
         m.console_switches|=2;frames(1);m.console_switches&=253;frames(100);
         Machine::check(state("ui_level")==((1+press)%7)&&!state("ui_notice")&&!state("refreshing"),"corner updates once while SELECT held");
-        for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==board[i],"level preserves board");
+        for(unsigned i=0;i<32;++i)Machine::check(m.board_data()[i]==board[m.board_offset+i],"level preserves board");
         Machine::check(stores==press,"one corner write per level change");artwork();
         for(unsigned bank:{4u,13u})for(unsigned at=0;at<1024;++at){
             bool corner=false;for(unsigned row=0;row<9;++row)if(bank==8&&(at==render_offset(16,row)+53||at==render_offset(16,row)+65))corner=true;

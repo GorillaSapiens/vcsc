@@ -23,6 +23,7 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0,store_start=0,max_store=0,last_frame=0;unsigned boards=0,periods=0;
     bool previous_board=false,solid_frame=false;std::vector<unsigned> tones,volumes,controls;unsigned volume=0,control=0;
     unsigned bar_level=0,last_bar_level=0,bar_writes=16,bar_frames=0,bar_steps=0,pf_ink=0,rules_calls=0;
@@ -79,7 +80,7 @@ int main(int argc,char**argv){
     auto fire=[&](){m.fire_button=0;frames(1);m.fire_button=255;frames(16);settle();};
     NavigationOracle navigation;
     auto go=[&](unsigned square){
-        if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.riot[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};
+        if(state("ui_selected")!=255){const unsigned from=state("ui_selected"),piece=(m.board_data()[from/2]>>(4*(from&1)))&7;const unsigned bits[]={16,32,64,128,80,144,96,160};
             for(auto d:navigation.path(from,state("ui_cursor"),square,piece,state("flipped")!=0))direction(bits[d]);
             return;}
         while(state("ui_cursor")/8!=square/8)direction(state("ui_cursor")/8>square/8?(state("flipped")?32:16):(state("flipped")?16:32));
@@ -97,17 +98,17 @@ int main(int argc,char**argv){
     auto verify=[&](){settle();const bool hidden=state("ui_flash")&128;
         bool movable=false;
         if(state("ui_selected")==255){
-            RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.riot[at/2]>>(4*(at&1)))&15);
+            RulesBoard b{};for(unsigned at=0;at<64;++at)b[at]=uint8_t((m.board_data()[at/2]>>(4*(at&1)))&15);
             for(unsigned to=0;to<64&&!movable;++to)movable=rules_legal(b,state("ui_cursor"),to,state("flipped")!=0,state("ui_joy")&15,state("ui_ep"),state("ui_reset")&2);
             Machine::check(state("ui_valid")==unsigned(movable?0xc6:0x46),"hover availability matches independent full legal-move search");
         }
         for(unsigned square=0;square<64;++square){
             const unsigned screen=state("flipped")?63-square:square,col=screen%8,rank=screen/8*2;
-            const unsigned piece=(m.riot[square/2]>>(4*(square&1)))&15;
+            const unsigned piece=(m.board_data()[square/2]>>(4*(square&1)))&15;
             unsigned tint=piece?piece&8?14:0:0x88;
             if(state("ui_last")!=255&&square==state("ui_last_to"))tint=state("ui_last")&64?0x8e:0x80;
             const unsigned selected=state("ui_selected"),cursor=state("ui_cursor");
-            const unsigned carried=selected==255?0:(m.riot[selected/2]>>(4*(selected&1)))&7;
+            const unsigned carried=selected==255?0:(m.board_data()[selected/2]>>(4*(selected&1)))&7;
             const bool overlay=square==cursor&&selected!=255;
             if(square==selected)tint=(square!=cursor||hidden)?(piece&8?0x8e:0x80):0xc6;
             if(square==cursor&&square!=selected){
@@ -176,7 +177,7 @@ int main(int argc,char**argv){
             state("ui_game")=128;m.console_switches=view?247:255;frames(40);settle();
             RulesBoard b{};b[4]=6;b[60]=14;
             const unsigned queen=view?0:56;b[queen]=uint8_t(view?5:13);b[view?12:52]=uint8_t(view?10:2);
-            for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
+            for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));
             state("ui_game")=uint8_t(view);state("ui_reset")=0;state("ui_check")=192;
             state("ui_valid")=0;state("ui_hover")=255;state("ui_selected")=255;state("ui_cursor")=uint8_t(queen+1);
             state("ui_pending")=0;state("ui_last")=state("ui_last_to")=state("ui_ep")=255;
@@ -217,8 +218,8 @@ int main(int argc,char**argv){
         }
         for(unsigned view=0;view<2;++view){
             state("ui_game")=128;m.console_switches=view?247:255;frames(40);settle();
-            for(unsigned i=0;i<32;++i)m.riot[i]=0;
-            auto piece=[&](unsigned square,unsigned kind){m.riot[square/2]|=uint8_t(kind<<(4*(square&1)));};
+            for(unsigned i=0;i<32;++i)m.board_data()[i]=0;
+            auto piece=[&](unsigned square,unsigned kind){m.board_data()[square/2]|=uint8_t(kind<<(4*(square&1)));};
             piece(4,6);piece(60,14);piece(view?12:52,view?10:2);
             state("ui_game")=uint8_t(view);state("ui_reset")=0;state("ui_check")=192;
             state("ui_valid")=0;state("ui_hover")=255;state("ui_selected")=255;
@@ -291,18 +292,18 @@ int main(int argc,char**argv){
         Machine::check(state("flipped")==view&&state("ui_selected")==255&&state("ui_last")==255&&state("ui_last_to")==255&&state("ui_ep")==255&&state("ui_pending")==0&&state("ui_sound")==0,"RESET clears controller and move history while preserving view");
         Machine::check((state("ui_joy")&15)==15&&state("ui_cursor")==27,"RESET restores castling rights and startup cursor");
         const unsigned opening[]={0x32,0x54,0x46,0x23,0x11,0x11,0x11,0x11,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x99,0x99,0x99,0x99,0xba,0xdc,0xce,0xab};
-        for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==opening[at],"RESET always restores complete opening board");
+        for(unsigned at=0;at<32;++at)Machine::check(m.board_data()[at]==opening[at],"RESET always restores complete opening board");
         verify();m.fire_button=255;m.console_switches|=1;frames(2);
         flip(!view);flip(view!=0);Machine::check(state("ui_reset")==0,"view changes do not enable a promotion sandbox");
         m.console_switches&=254;frames(50);settle();verify();
         Machine::check(state("ui_reset")==1&&(state("ui_joy")&15)==15,"next RESET restores standard setup and castling rights");
-        for(unsigned at=0;at<32;++at)Machine::check(m.riot[at]==opening[at],"second RESET restores complete opening board");
+        for(unsigned at=0;at<32;++at)Machine::check(m.board_data()[at]==opening[at],"second RESET restores complete opening board");
         m.console_switches|=1;frames(2);
     }
     std::puts("RESET: both views, held-switch debounce, opening-only boards, held Fire, cleared selection/history and flip preservation: ok");
     }
     auto fixture=[&](const RulesBoard& b,bool black,unsigned rights=15,unsigned ep=255){
-        settle();for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
+        settle();for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
         state("ui_last")=state("ui_last_to")=state("ui_selected")=255;state("ui_cursor")=27;
         state("ui_ep")=uint8_t(ep);state("ui_joy")=uint8_t(240|rights);state("ui_pending")=0;state("ui_valid")=0;state("ui_flash")=32;
         state("ui_promotion")=state("ui_reset")=0;state("ui_hover")=255;
@@ -312,7 +313,7 @@ int main(int argc,char**argv){
         for(unsigned i=0;i<25&&state("refreshing");++i)frames(1);
         Machine::check(!state("refreshing"),"bounded special fixture rebuild");verify();
     };
-    auto piece_at=[&](unsigned at)->unsigned{return (m.riot[at/2]>>(4*(at&1)))&15;};
+    auto piece_at=[&](unsigned at)->unsigned{return (m.board_data()[at/2]>>(4*(at&1)))&15;};
     for(unsigned black=0;black<2;++black){
         RulesBoard opening{};const unsigned back[]={2,3,4,5,6,4,3,2};
         for(unsigned file=0;file<8;++file){opening[file]=uint8_t(back[file]);opening[8+file]=1;opening[48+file]=9;opening[56+file]=uint8_t(back[file]|8);}
@@ -448,9 +449,9 @@ int main(int argc,char**argv){
     // Rebuild through the real flip worker, not by patching renderer RAM.
     for(unsigned view=0;view<2;++view)for(unsigned side=0;side<2;++side)for(unsigned from=0;from<8;++from)for(unsigned to=0;to<8;++to){
         if(from==to)continue;
-        for(unsigned i=0;i<32;++i)m.riot[i]=0;
+        for(unsigned i=0;i<32;++i)m.board_data()[i]=0;
         const unsigned sq=24+to;const unsigned piece=side?10:2;
-        m.riot[sq/2]|=uint8_t(piece<<(4*(sq&1)));
+        m.board_data()[sq/2]|=uint8_t(piece<<(4*(sq&1)));
         state("ui_last")=uint8_t(24+from+(side?64:0));state("ui_last_to")=uint8_t(sq);
         state("ui_cursor")=uint8_t(24+(to+1)%8);state("ui_selected")=255;state("ui_flash")=32;state("ui_valid")=0;
         state("flipped")=uint8_t(view);m.console_switches=view?247:255;state("refreshing")=1;state("rank")=0;state("offset")=0;

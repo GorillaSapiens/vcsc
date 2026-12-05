@@ -697,6 +697,13 @@ remain ordinary vectors. FE is the exception: its final file bank is the
 `$D000` view and carries `FE\0\0` at `$DFF8-$DFFB`, while RESET and IRQ/BRK
 remain in startup physical bank 0 at `$FFFC-$FFFF`.
 
+The complete public mapper-signature catalog (including unbanked profiles) is
+`2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
+`F4\0\0`, `F4SC`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
+`UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
+`3E\0\0`, `3EX\0`, `F0\0\0`, and `FC\0\0`. Unbanked 2K/4K profiles reserve
+the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
+
 Unmarked functions and const objects are placed automatically.  Hard source
 pins use named memory modifiers matching the profile:
 

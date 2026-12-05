@@ -12,6 +12,7 @@ int main(int argc,char**argv){
     std::map<std::string,unsigned> sy;std::ifstream map(argv[2]);std::string line;std::smatch match;const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     auto word=[&](const char*n)->unsigned{return state(n)|(unsigned(m.riot.at(sy.at(n)-127))<<8);};
     auto put_word=[&](const char*n,unsigned v){state(n)=uint8_t(v);m.riot.at(sy.at(n)-127)=uint8_t(v>>8);};
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);uint64_t cycles=0;
@@ -33,7 +34,7 @@ int main(int argc,char**argv){
     for(auto count:counts)Machine::check(count==15,"each source/destination pair has equal multiplicity");
     unsigned searches=0,fast=0,fallbacks=0,max_slices=0;std::set<unsigned> choices;
     auto search=[&](const RulesBoard& b,bool black,unsigned seed,bool force_fallback,bool no_moves,unsigned rights=0,unsigned ep=255,unsigned forced_pair=4096){
-        for(unsigned i=0;i<32;++i)m.riot[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
+        for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[i*2]|(b[i*2+1]<<4));
         state("ui_rng")=uint8_t(seed);state("ui_level")=0;state("ui_game")=uint8_t(4|unsigned(black));state("flipped")=uint8_t(!black);
         state("ui_joy")=uint8_t(240|rights);state("ui_ep")=uint8_t(ep);state("ui_reset")=0;state("ui_repeat")=27;
         call("ui_search_begin",4);Machine::check(state("startup_phase")==9&&word("write_port")==1024&&word("operand"),"level zero starts bounded random probing");
@@ -46,7 +47,7 @@ int main(int argc,char**argv){
         while(state("startup_phase")!=5){Machine::check(++slices<10000,"bounded level-zero termination including no-move positions");
             if(state("startup_phase")!=9)fallback=true;
             call("ui_search_step",4);
-            for(unsigned i=0;i<32;++i)Machine::check(m.riot[i]==uint8_t(b[i*2]|(b[i*2+1]<<4)),"random/fallback slices preserve physical board");
+            for(unsigned i=0;i<32;++i)Machine::check(m.board_data()[i]==uint8_t(b[i*2]|(b[i*2+1]<<4)),"random/fallback slices preserve physical board");
             Machine::check(state("ui_ep")==ep&&state("ui_joy")==unsigned(240|rights),"random/fallback slices preserve history");
         }
         if(no_moves){Machine::check(state("ui_pending")==255&&fallback,"no-move conclusion requires exhaustive fallback");

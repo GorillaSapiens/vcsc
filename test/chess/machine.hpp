@@ -14,7 +14,16 @@ struct Machine {
    static Machine* active;
    std::array<uint8_t,VCSC_CHESS_ROM_BYTES> rom{};
    std::array<std::array<uint8_t,1024>,32> ram{};
-   std::array<uint8_t,128> riot{};
+    std::array<uint8_t,128> riot{};
+    unsigned board_offset=128;
+    void set_board_address(unsigned address) {
+       check(address>=128&&address+32<=256,"board fits RIOT RAM");
+       board_offset=address-128;
+    }
+    uint8_t* board_data() {
+       check(board_offset+32<=riot.size(),"board symbol configured");
+       return riot.data()+board_offset;
+    }
    std::vector<std::pair<unsigned,uint8_t>> writes;
     unsigned bank=0,ram_bank=0,frames=0;
     uint8_t console_switches=255;
@@ -78,7 +87,7 @@ struct Machine {
        }
       if((a&0x3f)==0x3f&&!(a&0x80)) {bank=v%(rom.size()/2048-1);ram_on=false;return;}
       if((a&0x280)==0x280) {writes.emplace_back(a,v);return;}
-      if(a&0x80) {check(!protect_gameplay_board||(a&127)>=32,"search wrote the gameplay board");riot[a&127]=v;return;}
+       if(a&0x80) {check(!protect_gameplay_board||(board_offset+32<=riot.size()&&((a&127)<board_offset||(a&127)>=board_offset+32)),"search wrote the gameplay board");riot[a&127]=v;return;}
       writes.emplace_back(a&63,v);
    }
     void run(const char* path) {

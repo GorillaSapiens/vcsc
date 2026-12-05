@@ -17,6 +17,17 @@ together identify a catalog; single-profile descriptions are not catalogs.
 It runs in the full e2e suite, not the chess iteration gate. Run its parser and
 incomplete-catalog mutation checks with `perl test/mapper_hygiene.pl --self-test`.
 
+The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
+`F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `FA\0\0`,
+`CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`,
+`FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`, `F0\0\0`,
+and `FC\0\0`; short names are ASCII-NUL padded to four bytes.
+
+`vcs_unbanked_signatures.pl` builds the public 2K/4K profiles and checks their
+actual tail bytes, reserved ROM bounds, RESET vector and IRQ/BRK vector. The
+unbanked-image check in `linker_banked_image_model.pl` also retains its historical
+whole-image oracle outside the deliberately added four-byte signature.
+
 Selected-frame visual regressions now use upstream Stella `-rawstream` and the
 standalone C++ converter in [rawstream2png/](rawstream2png/README.md). That document
 describes dependencies, exact decimal frame selection, the shared capture helper,

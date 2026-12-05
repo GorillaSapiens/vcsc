@@ -580,12 +580,15 @@ my $vcs_machine=slurp(File::Spec->catfile($repo,'libraries','vcs','vcs.c26'));
 index($vcs_machine,'mem rom')<0
    or die "vcs.c26 must describe the machine only; cartridge ROM belongs to a profile\n";
 my $vcs_2k_profile=slurp(File::Spec->catfile($repo,'libraries','vcs','2K/mapper.c26'));
-index($vcs_2k_profile,'mem rom { $start:0xf800 $size:0x07fa $ro $priority:1 };')>=0 &&
+index($vcs_2k_profile,'mem rom { $start:0xf800 $size:0x07f8 $ro $priority:1 };')>=0 &&
+index($vcs_2k_profile,'$signature:2K')>=0 &&
 index($vcs_2k_profile,'$image_size:0x0800')>=0 &&
 index($vcs_2k_profile,'$vectors_offset:0x07fa')>=0
    or die "2K/mapper.c26 lost its canonical 2K mapping or vector reservation\n";
 my $vcs_4k_profile=slurp(File::Spec->catfile($repo,'libraries','vcs','4K/mapper.c26'));
-index($vcs_4k_profile,'mem rom { $start:0xf000 $size:0x0ffa $ro $priority:1 };')>=0
+index($vcs_4k_profile,'mem rom { $start:0xf000 $size:0x0ff8 $ro $priority:1 };')>=0 &&
+index($vcs_4k_profile,'$signature:4K')>=0 &&
+index($vcs_4k_profile,'$vectors_offset:0x0ffa')>=0
    or die "4K/mapper.c26 lost its allocatable-bytes-only ROM declaration\n";
 my $score_source=slurp(File::Spec->catfile($repo,'examples','02_components','six_digit_score','score.c26'));
 my $score_make=slurp(File::Spec->catfile($repo,'examples','02_components','six_digit_score','Makefile'));

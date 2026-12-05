@@ -121,11 +121,14 @@ my @vcsc_x_reservations;      # [ display number, reservation path ]
 my @vcsc_x_servers;          # Xvfb pids registered by vcsc_xvfb_assert_ready
 
 sub vcsc_x_socket_path {
-   return File::Spec->catfile(File::Spec->tmpdir(), '.X11-unix', "X$_[0]");
+   # X11's shared Unix socket namespace is independent of caller TMPDIR.
+   return File::Spec->catfile('/tmp', '.X11-unix', "X$_[0]");
 }
 
 sub vcsc_x_reserve_path {
-   return File::Spec->catfile(File::Spec->tmpdir(), ".vcsc-xvfb-reserve.$_[0]");
+   # Coordinate all callers of the same X server namespace, even when their
+   # compiler/build temporary files live in different private directories.
+   return File::Spec->catfile('/tmp', ".vcsc-xvfb-reserve.$_[0]");
 }
 
 # Is the process that took a reservation still running?

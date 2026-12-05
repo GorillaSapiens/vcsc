@@ -26,6 +26,7 @@ int main(int argc, char **argv) {
          work_bank = std::stoul(match[1]);
    }
    Machine::check(work_bank < 32, "linker-owned work bank");
+   m.set_board_address(symbols.at("board"));
    auto state = [&](const char *name) -> uint8_t & {
       return m.riot.at(symbols.at(name) - 128);
    };
@@ -35,7 +36,7 @@ int main(int argc, char **argv) {
    for (unsigned game = 0; game < 256; game++) {
       for (unsigned view = 0; view < 2; view++) {
          for (unsigned square = 0; square < 64; square++) {
-            for (unsigned i = 0; i < 32; i++) m.riot[i] = uint8_t(i * 7 + game);
+            for (unsigned i = 0; i < 32; i++) m.board_data()[i] = uint8_t(i * 7 + game);
             state("ui_game") = uint8_t(game);
             state("flipped") = uint8_t(view);
             state("ui_cursor") = uint8_t(square);
@@ -68,7 +69,7 @@ int main(int argc, char **argv) {
             Machine::check(state("ui_game") == game && state("flipped") == view &&
                            state("ui_cursor") == square, "preserved gameplay inputs");
             for (unsigned i = 0; i < 32; i++)
-               Machine::check(m.riot[i] == uint8_t(i * 7 + game), "unchanged gameplay board");
+               Machine::check(m.board_data()[i] == uint8_t(i * 7 + game), "unchanged gameplay board");
             Machine::check(m.bank == 2 && !m.ram_on, "safe caller ROM mapping on return");
             checks++;
          }

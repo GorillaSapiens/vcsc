@@ -27,7 +27,15 @@ $raster_source =~ /page const uint8_t diagnostic_splash_pixels\[66\]/ &&
    $raster_source =~ /sty\.z diagnostic_splash_row/ &&
    $raster_source =~ /dec\.z diagnostic_splash_row/ &&
    $raster_source =~ /ldy\.z diagnostic_splash_row/
-   or die "splash lost its bounded row/cycle/page constraints\n";
+    or die "splash lost its bounded row/cycle/page constraints\n";
+$raster_source =~ /\$A := 0;\s*WSYNC := \$A;\s*asm \{\s*bit\.z \$00/s
+   or die "splash strobe lost its explicit zero-register phase\n";
+$raster_source =~ /inline void diagnostic_splash_begin_overscan\(void\) \{\s*asm \{\s*ldy #8\s*\@visible_tail_delay:\s*dey\s*bne\.same \@visible_tail_delay\s*nop\s*\}\s*VBLANK := 2;\s*TIM64T := 33;/s
+   or die "splash overscan lost its calibrated complete-row phase\n";
+for my $source ("$base/e0/e0_diagnostic.c26", "$base/f864/bankswitching_diagnostic.c26") {
+   slurp($source) =~ /vcs_ntsc_wait_visible_tail_scanlines\(81\);\s*diagnostic_splash_begin_overscan\(\);/
+      or die "diagnostic must pair the phase-controlled tail and overscan: $source\n";
+}
 for my $dir (sort glob "$base/*") {
    next unless -f "$dir/Makefile";
    my $source=join '',map {slurp($_)} glob "$dir/*.c26";

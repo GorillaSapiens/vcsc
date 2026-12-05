@@ -249,7 +249,12 @@ require_ok('unbanked C26-profile link', $vcsc, '-I', $vcs,
            '-o', $unbanked_bin, $unbanked_src);
 my $unbanked = slurp($unbanked_bin);
 length($unbanked) == 4096 or die "stock 4K output size changed\n";
-sha256_hex($unbanked) eq 'e958e38f1d354e1a24bc34198c072f2208f1bb250543379af7cf6fe1728b2629'
-   or die "stock 4K C26-profile output changed byte-for-byte\n";
+substr($unbanked,-8,4) eq "4K\0\0" or die "stock 4K signature missing\n";
+# Keep the historical whole-image oracle for every byte outside the newly
+# reserved signature. This fixture's old NMI vector shared the IRQ/BRK stub.
+my $legacy_unbanked=$unbanked;
+substr($legacy_unbanked,-8,4)="\xff\xff".substr($unbanked,-2,2);
+sha256_hex($legacy_unbanked) eq 'e958e38f1d354e1a24bc34198c072f2208f1bb250543379af7cf6fe1728b2629'
+   or die "stock 4K output changed outside its signature bytes\n";
 
 print "banked image model enforced\n";

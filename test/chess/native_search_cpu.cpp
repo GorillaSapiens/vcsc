@@ -15,13 +15,14 @@ int main(int argc,char**argv){
     const std::regex symbol(R"(^\s+\$([0-9A-Fa-f]{4})\s+(\w+)\s+\/)");
     while(std::getline(map,line))if(std::regex_search(line,match,symbol))sy[match[2]]=std::stoul(match[1],nullptr,16);
     auto state=[&](const char*n){return m.riot.at(sy.at(n)-128);};
+    m.set_board_address(sy.at("board"));
     m.console_switches=std::atoi(argv[3])?247:255;
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);cpu.Reset();uint64_t cycles=0;
     RulesBoard root{};bool started=false,black=false;unsigned rights=0,ep=255;SearchMove previous{64,64};
     for(unsigned long instructions=0;m.frames<25000;++instructions){
         Machine::check(instructions<150000000,"bounded native search reference");
         if(!started&&m.bank==4&&!m.ram_on&&cpu.GetPC()==sy.at("ui_search_begin")){
-            for(unsigned at=0;at<64;++at)root[at]=uint8_t((m.riot[at/2]>>(4*(at&1)))&15);
+            for(unsigned at=0;at<64;++at)root[at]=uint8_t((m.board_data()[at/2]>>(4*(at&1)))&15);
             black=state("ui_game")&1;rights=state("ui_joy")&15;ep=state("ui_ep");started=true;
             previous={m.ram[9][46+unsigned(black)*2],m.ram[9][47+unsigned(black)*2]};
         }
