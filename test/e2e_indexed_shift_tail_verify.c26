@@ -1,0 +1,193 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t pixels[9];
+uint8_t large[128];
+uint8_t mode;
+uint8_t seed;
+uint8_t row;
+uint8_t alignment;
+uint8_t actual_a;
+uint8_t actual_x;
+uint8_t actual_y;
+uint8_t status;
+uint8_t carry;
+uint8_t reference_index;
+uint8_t expected_pixel;
+uint8_t right_reference[256];
+uint8_t left_reference[256];
+uint8_t margin_reference[256];
+uint16_t expected;
+void transform(void) {
+   uint8_t pixel := 8;
+   if (mode == 8) {
+      goto margin;
+   }
+   uint8_t selected := mode & 3;
+   if (selected == 1) {
+      goto left;
+   }
+   if (selected == 2) {
+      goto done;
+   }
+   do {
+      pixels[pixel] := pixels[pixel] >> 1;
+      pixel--;
+   }
+   while (pixel < 128);
+   return;
+   left:
+   do {
+      pixels[pixel] := (uint8_t)(pixels[pixel] << 1);
+      pixel--;
+   }
+   while (pixel < 128);
+   return;
+   margin:
+   do {
+      pixels[pixel] := pixels[pixel] << 2;
+      pixel--;
+   }
+   while (pixel < 128);
+   done:
+   ;
+}
+void first(void) {
+   uint8_t pixel := 0;
+   do {
+      large[pixel] := large[pixel] >> 7;
+      pixel--;
+   }
+   while (pixel < 128);
+}
+void all(void) {
+   uint8_t pixel := 127;
+   do {
+      large[pixel] := large[pixel] << 7;
+      pixel--;
+   }
+   while (pixel < 128);
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   // Compute independent wide-arithmetic oracles once, not per tested pixel.
+   // The complete selector/input matrix and every assertion remain unchanged.
+   row := 0;
+   do {
+      right_reference[row] := row / 2;
+      expected := (uint16_t)row * 2;
+      left_reference[row] := (uint8_t)expected;
+      expected := (uint16_t)row * 4;
+      margin_reference[row] := (uint8_t)expected;
+      row++;
+   }
+   while (row);
+   mode := 0;
+   do {
+      alignment := mode & 3;
+      seed := 0;
+      do {
+         row := 0;
+         do {
+            pixels[row] := seed + row;
+            row++;
+         }
+         while (row < 9);
+         $Y := 0x57;
+         transform();
+         actual_a := $A;
+         actual_x := $X;
+         actual_y := $Y;
+         asm {
+            php
+            pla
+         }
+         status := $A;
+         if (actual_y != 0x57) {
+            fail(1);
+         }
+         if (mode != 8 && alignment == 2) {
+            if (actual_x != 8 || actual_a != 2 || (status & 131) != 3) {
+               fail(2);
+            }
+         }
+         else {
+            carry := seed & 1;
+            if (mode == 8) {
+               carry := (seed >> 6) & 1;
+            }
+            else {
+               if (alignment == 1) {
+                  carry := seed >> 7;
+               }
+            }
+            if (actual_x != 255 || (status & 131) != (128 | carry)) {
+               fail(3);
+            }
+            if (actual_a != pixels[0]) {
+               fail(4);
+            }
+         }
+         row := 0;
+         do {
+            reference_index := seed + row;
+            expected_pixel := reference_index;
+            if (mode == 8) {
+               expected_pixel := margin_reference[reference_index];
+            }
+            else {
+               if (alignment == 1) {
+                  expected_pixel := left_reference[reference_index];
+               }
+               else {
+                  if (alignment != 2) {
+                     expected_pixel := right_reference[reference_index];
+                  }
+               }
+            }
+            if (pixels[row] != expected_pixel) {
+               fail(5);
+            }
+            row++;
+         }
+         while (row < 9);
+         seed++;
+      }
+      while (seed);
+      mode++;
+   }
+   while (mode);
+   row := 0;
+   do {
+      large[row] := row + 77;
+      row++;
+   }
+   while (row < 128);
+   first();
+   if (large[0] != 0 || large[1] != 78) {
+      fail(6);
+   }
+   all();
+   if (large[0] != 0) {
+      fail(7);
+   }
+   row := 1;
+   do {
+      expected := (uint16_t)(row + 77) * 128;
+      if (large[row] != (uint8_t)expected) {
+         fail(8);
+      }
+      row++;
+   }
+   while (row < 128);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

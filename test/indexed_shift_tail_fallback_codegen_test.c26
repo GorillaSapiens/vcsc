@@ -1,0 +1,118 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc live
+// expectasmordered: sta live$row
+// expectasmordered: .proc effect
+// expectasmordered: sta effect$row
+// expectasmordered: .proc escaped
+// expectasmordered: sta escaped$row
+// expectasmordered: .proc entry
+// expectasmordered: sta entry$row
+// expectasmordered: .proc masked_live
+// expectasmordered: sta masked_live$alignment
+// expectasmordered: .proc hardware
+// expectasmordered: sta hardware$row
+// expectasmordered: .proc clobbered
+// expectasmordered: sta clobbered$alignment
+// forbidasm: @indexed_shift_
+include "machine_6502.c26"
+uint8_t pixels[9];
+uint8_t mode;
+uint8_t observed;
+uint8_t control@[0x1fff/0x1fff];
+void live(void) {
+   uint8_t row := 8;
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+   observed := row;
+}
+void effect(void) {
+   uint8_t row := 8;
+   do {
+      pixels[row] := pixels[row] >> 1;
+      observed++;
+      row--;
+   }
+   while (row < 128);
+}
+void escaped(void) {
+   asm {
+      lda #<escaped$row
+      sta observed
+   }
+   uint8_t row := 8;
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+}
+void entry(void) {
+   if (mode == 7) {
+      goto inside;
+   }
+   uint8_t row := 8;
+   inside:
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+}
+void masked_live(void) {
+   uint8_t row := 8;
+   uint8_t alignment := mode & 3;
+   if (alignment == 2) {
+      goto done;
+   }
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+   done:
+   ;
+   observed := alignment;
+}
+void main(void) {
+   live();
+   effect();
+   escaped();
+   entry();
+   masked_live();
+   hardware();
+   clobbered();
+}
+void hardware(void) {
+   uint8_t row := 8;
+   if (control == 8) {
+      goto done;
+   }
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+   done:
+   ;
+}
+void clobbered(void) {
+   uint8_t row := 8;
+   uint8_t alignment := mode & 3;
+   if (observed == 9) {
+      goto done;
+   }
+   if (alignment == 2) {
+      goto done;
+   }
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+   done:
+   ;
+}

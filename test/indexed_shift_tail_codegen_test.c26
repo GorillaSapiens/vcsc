@@ -1,0 +1,68 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc transform
+// expectasmordered: ldx #$08
+// expectasmordered: lda mode
+// expectasmordered: cmp #$08
+// expectasmordered: beq @user_margin
+// expectasmordered: and #$03
+// expectasmordered: cmp #$01
+// expectasmordered: beq @user_left
+// expectasmordered: cmp #$02
+// expectasmordered: beq @user_done
+// expectasmordered: lda pixels,x
+// expectasmordered: lsr
+// expectasmordered: sta pixels,x
+// expectasmordered: dex
+// expectasmordered: bpl @indexed_shift_
+// expectasmordered: rts
+// expectasmordered: @user_left:
+// expectasmordered: asl
+// expectasmordered: @user_margin:
+// expectasmordered: asl
+// expectasmordered: asl
+// forbidasm: transform$row
+// forbidasm: transform$alignment
+// forbidasm: jsr _shl8
+// forbidasm: jsr _shr8
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t pixels[9];
+uint8_t mode;
+void transform(void) {
+   uint8_t row := 8;
+   if (mode == 8) {
+      goto margin;
+   }
+   uint8_t alignment := mode & 3;
+   if (alignment == 1) {
+      goto left;
+   }
+   if (alignment == 2) {
+      goto done;
+   }
+   do {
+      pixels[row] := pixels[row] >> 1;
+      row--;
+   }
+   while (row < 128);
+   return;
+   left:
+   do {
+      pixels[row] := (uint8_t)(pixels[row] << 1);
+      row--;
+   }
+   while (row < 128);
+   return;
+   margin:
+   do {
+      pixels[row] := pixels[row] << 2;
+      row--;
+   }
+   while (row < 128);
+   done:
+   ;
+}
+void main(void) {
+   transform();
+}

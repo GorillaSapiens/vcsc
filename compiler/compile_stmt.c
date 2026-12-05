@@ -5923,6 +5923,242 @@ static int compile_captured_y_pointer_copy_loop(ASTNode *list, int start, Contex
    return 5;
 }
 
+//! @brief Prove/emit an indexed byte shift followed by a descending byte test.
+//! A private unsigned counter's `< 128` post-test consumes DEX's N flag exactly,
+//! including wrap to 255. The shifted value is stored once; no memory RMW opcode
+//! is substituted, so reads/writes and hardware-visible bus effects stay ordered.
+static bool indexed_shift_loop(ASTNode *loop, Context *ctx, const char *counter,
+                               bool generate) {
+   ASTNode *body, *store, *value, *shift, *update, *test;
+   const char *name, *instruction;
+   const ASTNode *cast_type, *cast_decl;
+   LValueRef dst, src;
+   char dst_symbol[256], src_symbol[256], buffer[256];
+   long long amount, limit;
+   bool increment, prefix;
+   if (!loop || strcmp(loop->name, "do_stmt") || loop->count != 2 ||
+       !(body = loop->children[0]) || strcmp(body->name, "statement_list") || body->count != 2)
+      return false;
+   store = (ASTNode *)unwrap_expr_node(body->children[0]);
+   update = (ASTNode *)unwrap_expr_node(body->children[1]);
+   test = (ASTNode *)unwrap_expr_node(loop->children[1]);
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !classify_incdec_lvalue_expr(update, &increment, &prefix) || increment ||
+       !(name = counted_loop_incdec_name(update)) || strcmp(name, counter) ||
+       !test || strcmp(test->name, "<") || test->count != 2 ||
+       !(name = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(test->children[0]))) ||
+       strcmp(name, counter) || !expr_is_integer_constant_expr(test->children[1], &limit) ||
+       limit != 128 || type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
+   value = (ASTNode *)unwrap_expr_node(store->children[2]);
+   if (value && !strcmp(value->name, "cast")) {
+      (void)expr_value_type(value, ctx); /* Preserve cast qualifier diagnostics. */
+      cast_type = cast_expr_target_type(value);
+      cast_decl = cast_expr_target_declarator(value);
+      if (value->count != 2 || !cast_type || type_size_from_node(cast_type) != 1 ||
+          !type_is_unsigned_integer(cast_type) || type_is_bcd_integer(cast_type) ||
+          declarator_pointer_depth(cast_decl) || declarator_array_count(cast_decl)) return false;
+      value = (ASTNode *)unwrap_expr_node(value->children[1]);
+   }
+   shift = value;
+   if (!shift || shift->count != 2 ||
+       (strcmp(shift->name, "<<") && strcmp(shift->name, ">>")) ||
+       !expr_is_integer_constant_expr(shift->children[1], &amount) || amount < 1 || amount > 7 ||
+       type_is_bcd_integer(expr_value_type(shift->children[1], ctx)) ||
+       !dual_index_array(ctx, store->children[1], counter, &dst, dst_symbol, sizeof(dst_symbol)) ||
+       !dual_index_array(ctx, shift->children[0], counter, &src, src_symbol, sizeof(src_symbol)) ||
+       strcmp(dst_symbol, src_symbol) || dst.base_offset != src.base_offset ||
+       dst.is_ref || dst.is_absolute_ref || dst.is_swapram ||
+       src.is_ref || src.is_absolute_ref || src.is_swapram) return false;
+   if (!generate) return true;
+   require_lvalue_readable(&src);
+   require_lvalue_writable(&dst);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   const char *label = next_label("indexed_shift");
+   const char *address = assembler_address_expr(dst_symbol, buffer, sizeof(buffer));
+   emit_statement_source_marker(loop);
+   emit(&es_code, "%s:\n", label);
+   if (dst.base_offset) emit(&es_code, "    lda %s + %d,x\n", address, dst.base_offset);
+   else emit(&es_code, "    lda %s,x\n", address);
+   instruction = !strcmp(shift->name, "<<") ? "asl" : "lsr";
+   for (long long i = 0; i < amount; ++i) emit(&es_code, "    %s\n", instruction);
+   if (dst.base_offset) emit(&es_code, "    sta %s + %d,x\n", address, dst.base_offset);
+   else emit(&es_code, "    sta %s,x\n", address);
+   emit(&es_code, "    dex\n    bpl %s\n", label);
+   free((void *)label);
+   return true;
+}
+
+//! @brief Prove/emit one equality guard without clobbering a live X index.
+static bool indexed_shift_guard(ASTNode *expr, Context *ctx, const char *masked,
+                                 const char **a_local, ASTNode **identity, const char *target) {
+   ASTNode *test = (ASTNode *)unwrap_expr_node(expr);
+   const char *name;
+   long long value;
+   LValueRef src;
+   char symbol[256];
+   if (!test || test->count != 2 || (strcmp(test->name, "==") && strcmp(test->name, "!=")) ||
+       !expr_is_integer_constant_expr(test->children[1], &value) || value < 0 || value > 255 ||
+       type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
+   name = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(test->children[0]));
+   if (name && masked && !strcmp(name, masked)) {
+      if (!*a_local || strcmp(*a_local, masked)) return false;
+   } else {
+      if (!byte_select_storage(ctx, test->children[0], &src, symbol, sizeof(symbol))) return false;
+      bool reuse = !*a_local && *identity &&
+         stmt_same_direct_u8_lvalue(ctx, test->children[0], *identity, NULL);
+      if (target) {
+         require_lvalue_readable(&src);
+         emit_lvalue_semantic_use(ctx, &src, "read");
+         if (!reuse && !emit_load_direct_byte_lvalue_to_a(ctx, &src))
+            error_unreachable("validated indexed-shift guard load failed");
+      }
+      *a_local = NULL;
+      *identity = test->children[0];
+   }
+   if (target) emit(&es_code, "    cmp #$%02llx\n    %s %s\n", value,
+                    !strcmp(test->name, "==") ? "beq" : "bne", target);
+   return true;
+}
+
+//! @brief Keep a private byte counter in X across a forward transform dispatch.
+//! The complete function suffix is validated before emission. Guards read only
+//! ordinary bytes; one optional private masked selector may stay in A until a
+//! label/loop invalidates it. All jumps are forward internal guard edges, every
+//! loop is independently proven, and no outside predecessor may enter a label.
+static int compile_indexed_shift_tail(ASTNode *list, int start, Context *ctx) {
+   enum { LIMIT = 64 };
+   ASTNode *item, *ops[LIMIT], *jumps[LIMIT], *identity = NULL, *mask_item = NULL;
+   const ASTNode *decl;
+   const char *counter, *masked = NULL, *a_local = NULL, *labels[LIMIT];
+   ContextEntry *entry;
+   long long initial, mask = 0;
+   int count, loops = 0, mask_op = -1;
+   if (!ctx || !list || ctx->statement_root != list || ctx->register_x_active ||
+       pending_loop_label_name || start < 0 || start >= list->count ||
+       (count = list->count - start - 1) < 1 || count > LIMIT ||
+       !(item = captured_copy_decl_item(list->children[start], false))) return 0;
+   decl = stmt_decl_node_declarator(item);
+   counter = declarator_name(decl);
+   if (!counter || !declarator_is_plain_value(decl) || type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       !expr_is_integer_constant_expr(item->children[item->count - 1], &initial) ||
+       initial < 0 || initial > 127 || !(entry = ctx_lookup(ctx, counter)) ||
+       entry->size != 1 || entry->is_global || entry->is_ref || entry->is_absolute_ref ||
+       entry->is_swapram || entry->is_register_x || entry->object_is_const) return 0;
+   for (int i = 0; i < start; ++i)
+      if (dual_index_mentions(list->children[i], counter)) return 0;
+   for (int i = 0; i < count; ++i) {
+      ASTNode *op = list->children[start + 1 + i];
+      labels[i] = NULL;
+      jumps[i] = NULL;
+      if (!strcmp(op->name, "label_stmt")) {
+         if (op->count != 2 || !(labels[i] = op->children[0]->strval)) return 0;
+         for (int j = 0; j < i; ++j)
+            if (labels[j] && !strcmp(labels[j], labels[i])) return 0;
+         for (int j = 0; j <= start; ++j)
+            if (dual_index_mentions(list->children[j], labels[i])) return 0;
+         op = op->children[1];
+      }
+      ops[i] = op;
+      if (!strcmp(op->name, "if_stmt")) {
+         if (op->count < 2) return 0;
+         jumps[i] = single_branch_statement(op->children[1]);
+         if ((op->count > 2 && !is_empty(op->children[2])) ||
+             !jumps[i] || strcmp(jumps[i]->name, "goto_stmt") ||
+             dual_index_mentions(op->children[0], counter)) return 0;
+      } else if (!strcmp(op->name, "do_stmt")) {
+         if (!indexed_shift_loop(op, ctx, counter, false)) return 0;
+         loops++;
+      } else if (!strcmp(op->name, "return_stmt")) {
+         for (int j = 0; j < op->count; ++j) if (!is_empty(op->children[j])) return 0;
+      } else if (!is_empty(op)) {
+         if (mask_item || !(mask_item = captured_copy_decl_item(op, false))) return 0;
+         const ASTNode *md = stmt_decl_node_declarator(mask_item);
+         ASTNode *init = (ASTNode *)unwrap_expr_node(mask_item->children[mask_item->count - 1]);
+         masked = declarator_name(md);
+         ContextEntry *me = masked ? ctx_lookup(ctx, masked) : NULL;
+         if (!masked || !strcmp(masked, counter) || !declarator_is_plain_value(md) ||
+             type_size_from_node(mask_item->children[1]) != 1 ||
+             !type_is_unsigned_integer(mask_item->children[1]) || type_is_bcd_integer(mask_item->children[1]) ||
+             !me || me->is_global || me->is_ref || me->is_absolute_ref || me->is_swapram ||
+             me->is_register_x || me->object_is_const || me->size != 1 ||
+             !init || strcmp(init->name, "&") || init->count != 2 ||
+             dual_index_mentions(init, counter) || dual_index_mentions(init, masked) ||
+             !expr_is_integer_constant_expr(init->children[1], &mask) || mask < 0 || mask > 255 ||
+             type_is_bcd_integer(expr_value_type(init->children[1], ctx))) return 0;
+         LValueRef lv;
+         char symbol[256];
+         if (!byte_select_storage(ctx, init->children[0], &lv, symbol, sizeof(symbol))) return 0;
+         mask_op = i;
+      }
+   }
+   if (!loops) return 0;
+   if (masked) {
+      for (int i = 0; i <= start; ++i)
+         if (dual_index_mentions(list->children[i], masked)) return 0;
+      for (int i = 0; i < count; ++i)
+         if (i != mask_op && !jumps[i] && dual_index_mentions(ops[i], masked)) return 0;
+   }
+   /* Simulate only fallthrough accumulator state. Labels conservatively forget
+      it, so a branch cannot enter a guard expecting an unmaterialized selector. */
+   for (int i = 0; i < count; ++i) {
+      if (labels[i] || !strcmp(ops[i]->name, "do_stmt")) {a_local = NULL; identity = NULL;}
+      if (i == mask_op) {a_local = masked; identity = NULL;}
+      if (jumps[i]) {
+         int target = -1;
+         if (jumps[i]->count != 1 || !jumps[i]->children[0]->strval) return 0;
+         for (int j = i + 1; j < count; ++j)
+            if (labels[j] && !strcmp(labels[j], jumps[i]->children[0]->strval)) target = j;
+         if (target < 0 || !indexed_shift_guard(ops[i]->children[0], ctx, masked,
+                                               &a_local, &identity, NULL)) return 0;
+      }
+   }
+   a_local = NULL;
+   identity = NULL;
+   emit_statement_source_marker(list->children[start]);
+   emit(&es_code, "    ldx #$%02llx\n", initial);
+   for (int i = 0; i < count; ++i) {
+      char target[512];
+      ASTNode *op = ops[i];
+      if (labels[i]) {
+         char base[384];
+         snprintf(base, sizeof(base), "user_%s", labels[i]);
+         format_context_local_label(ctx, base, target, sizeof(target));
+         emit(&es_code, "%s:\n", target);
+         a_local = NULL;
+         identity = NULL;
+      }
+      emit_statement_source_marker(op);
+      if (jumps[i]) {
+         guard_goto_target(jumps[i], ctx, target, sizeof(target));
+         if (!indexed_shift_guard(op->children[0], ctx, masked, &a_local, &identity, target))
+            error_unreachable("validated indexed-shift guard failed");
+      } else if (i == mask_op) {
+         ASTNode *init = (ASTNode *)unwrap_expr_node(mask_item->children[mask_item->count - 1]);
+         LValueRef lv;
+         char symbol[256];
+         if (!byte_select_storage(ctx, init->children[0], &lv, symbol, sizeof(symbol)))
+            error_unreachable("validated indexed-shift mask source failed");
+         require_lvalue_readable(&lv);
+         emit_lvalue_semantic_use(ctx, &lv, "read");
+         if (a_local || !identity || !stmt_same_direct_u8_lvalue(ctx, identity, init->children[0], NULL))
+            if (!emit_load_direct_byte_lvalue_to_a(ctx, &lv))
+               error_unreachable("validated indexed-shift mask load failed");
+         emit(&es_code, "    and #$%02llx\n", mask);
+         a_local = masked;
+         identity = NULL;
+      } else if (!strcmp(op->name, "do_stmt")) {
+         if (!indexed_shift_loop(op, ctx, counter, true))
+            error_unreachable("validated indexed-shift loop failed");
+         a_local = NULL;
+         identity = NULL;
+      } else if (!strcmp(op->name, "return_stmt")) compile_return_stmt(op, ctx);
+   }
+   return count + 1;
+}
+
 //! @brief Forward a private X snapshot through increment, X handoff and guard.
 //! This five-statement sequence has no intervening clobber or observable local.
 //! INX performs byte wrap before CPX for every bound, including zero and 255.
@@ -6317,6 +6553,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          continue;
       }
 
+      direct_u8_chain_count = compile_indexed_shift_tail(node, i, ctx);
+      if (direct_u8_chain_count) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
       direct_u8_chain_count = compile_captured_y_pointer_copy_loop(node, i, ctx);
       if (direct_u8_chain_count) {
          i += direct_u8_chain_count - 1;

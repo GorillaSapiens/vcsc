@@ -12,10 +12,10 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**46 converted, 130 problematic, zero unvisited**. This completes the visitation
+**48 converted, 128 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
-their original production assembly is retained with a reason. The conversions
-remove 289 executable instructions and thirty labels, plus one zero-byte equate.
+their original production assembly is retained with a reason. Through block 35,
+the conversions removed 289 executable instructions and thirty labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Block 32 is the **accepted 43rd conversion** (follow-up 210).
@@ -38,9 +38,15 @@ Follow-up 215 stages block **36** as candidate conversion 47, with general
 captured-Y/pointer-alias/post-tested-copy lowering. All 111 emitted procedures
 match symbolically, all 112 linked routine layouts and nine stack metrics
 match, and the focused selection passes **9/9**. RAM relocation from explicit
-`ram uint16_t operand;` is permitted; the short gate passes **932/932** and
-broader chess validation is running externally. The accepted tally stays
-**46 converted / 130 pending** until that validation completes.
+`ram uint16_t operand;` is permitted; the short gate passes **932/932**. The
+shutdown checkpoint was committed/merged as `c9cc600c`, but its broader run did
+not produce a completion result and its tmux server is gone.
+
+Follow-up 217 accepts blocks **36 and 37** as conversions 47 and 48. The entire ROM,
+112 routine layouts and nine stack metrics match the block-36 candidate exactly;
+focused checks pass **12/12**. The new short gate passes **936/936**, and the fresh
+external chess selection passes **16/16**, with exit status 0, covering both
+conversions. The accepted tally is **48 converted / 128 pending**.
 
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
@@ -2687,6 +2693,109 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-up 217: indexed-byte shift dispatch and descending loops
+
+Block `renderer.c26:ui_flip_build:37` is staged as C26. A private unsigned byte
+starts at row 8, with forward C guards selecting right, left, double-left or
+unchanged pixels. Each transform is an explicit indexed assignment followed by
+byte decrement and a `< 128` post-test. This spelling preserves the original
+descending row order and byte-wrap termination without adding DRA syntax.
+
+The compiler now recognizes a validated private-index transform suffix:
+ordinary byte equality guards with internal forward targets, one optional dead
+masked byte selector, fixed 1–7-bit indexed unsigned-byte transforms, and
+post-tested descending loops. The index is initialized once in X. The selector
+may remain in A through immediate equality guards, with ordinary-source load
+reuse; labels and loops invalidate A state. Each shift uses one indexed read,
+accumulator shifts, one indexed write, then `DEX / BPL`. No memory RMW opcode
+or extra hardware-visible write is substituted. Returns use normal contextual
+return lowering rather than assuming a standalone RTS in inline/main contexts.
+
+The entire suffix is proved before emission. Extra body effects, observable
+counter/selector slots, assembly escapes, hardware/address-bound guard reads,
+external predecessors into suffix labels, unsupported types/operations and
+clobbered masked-selector state fall back. Const-write and cast-qualifier
+diagnostics remain enforced. Earlier function mentions/shadows are rejected;
+no selection branch can enter a guard assuming an unmaterialized local in A.
+The change does not relax `compiler/emit.c`'s mixed-assembly peephole policy.
+
+The isolated candidate and production build reproduce **every ROM byte** of
+the baseline at SHA-256
+`03fe23da28887d521f6c862365188f347466a4cba28a10527270239d2b85e7e5`.
+The unchanged source also builds identically with the new compiler. All **112
+linked routine layouts**, **nine stack metrics** and bank usage match;
+`ui_flip_build` stays **262 bytes**, with block 37 **45 -> 45 bytes**. This ROM
+is also identical to follow-up 215's block-36 production candidate. No additional
+RAM qualification, storage, numeric address or production assembly is added.
+
+`/home/opencode/chess-c26-conversion/flip-row-shifts-217/` retains original and
+candidate snapshots, original/new-compiler/candidate/production builds, emitted
+assembly/listings, and reproducible `compare.pl`/`comparison.json`. Follow-up
+216 and sweep-060 rejections are preserved. Four new tests cover exact output,
+live/escaped/side-effect/hardware/clobbered-selector/external-entry fallbacks,
+const writes, and executable results for all **65,536 selector/input pairs**.
+Executable coverage checks nine pixels, X/Y/A and carry/zero/negative flags,
+plus zero/maximal nonnegative counters and seven-bit shifts. The expanded
+focused selection passes **12/12** in `focused-final.log`.
+
+The first short gate (`iteration.log`, retained as `iteration-rejected.log`)
+passed 709 compiler checks but the new exhaustive test exceeded the unchanged
+45-second simulator limit under suite load. Its reference computation now
+precomputes independent wide-arithmetic lookup tables once; all 65,536 cases,
+nine-pixel/register/flag assertions and the timeout remain unchanged. The
+repeated-arithmetic fixture is retained as `repeated-reference-timeout.c26`.
+The new short gate passes **936/936** in `iteration-final.log`: 709 compiler,
+172 executable and 55 component checks, with no failures. The older follow-up-215 tmux run
+has no completion status and its tmux server is absent; it is not accepted
+evidence. The fresh external selected chess run, launched in tmux
+`chess-row-shifts-217` from the repository `test` directory using
+`run-chess.sh`, passes **16/16**, with exit status **0**, covering both block-36
+and block-37 conversions. Results are retained in `chess.log`, `chess-times.tsv`
+and `chess.exit`. Blocks 36/37 are accepted as conversions 47/48; the tally is
+**48 converted / 128 pending / zero unvisited**. No fresh full repository-suite
+or physical-console certification is claimed. At the user's request, this
+follow-up is being committed and merged into local `chess`; nothing is pushed.
+
+## Follow-up 216: stop at row-shift tool boundary
+
+The user requested continuing with existing tools until the next block needing
+tool changes. That is immediately `renderer.c26:ui_flip_build:37`; no additional
+block was converted in this pass, and **no compiler/tool changes were made**.
+
+The original block shifts each of the nine bitmap rows left twice for rank
+margins, left once for alignment 1, not at all for alignment 2, and right once
+otherwise. Its descending X loops and common selection remain production
+assembly. Four isolated legal C26 trials were compiled:
+
+1. Signed descending loops with indexed compound shifts.
+2. Unsigned ascending loops with indexed compound shifts, allowing the current
+   counted-loop X allocator rather than depending on signed-loop lowering.
+3. Ascending loops with expanded assignments and explicit byte casts.
+4. Ascending loops with expanded assignments without redundant casts.
+
+All four fail pinned bank0 capacity, without relaxing its size, layout or any
+other constraint. The unsigned compound form keeps loop counters in X, but
+still constructs addresses through scratch pointers and invokes `_shl8`/`_shr8`
+for the shifts. Expanded forms do not eliminate all helper/address overhead.
+Future general work needs compact indexed fixed-byte shift read/modify/write
+lowering, descending signed/sentinel loops, and shared masked-selection/index
+initialization. No such tool changes were attempted in this pass.
+
+Evidence under `/home/opencode/chess-c26-conversion/flip-row-shifts-216/`
+retains the original source/build; all four source variants and rejection logs;
+actual generated source/emitted assembly for each; and reproducible
+`count-emitted.pl`/`emitted-counts.json`. Instruction counts describe compiler
+output only, not successful linked sizes. The previous sweep-060 evidence is
+retained. Only this ledger and block 37's explanatory comment change in the
+production worktree; the assembly inventory and all executable code remain
+unchanged. No new full/native or physical-console certification is claimed.
+
+Block 36 remains pending broader validation from follow-up 215; the latest
+inspected evidence has no `chess.exit` and only three reported passes. This pass
+does not infer acceptance from that incomplete log or advance the tally:
+**46 converted / 130 pending / zero unvisited**. New documentation/comment
+changes are uncommitted.
 
 ## Follow-up 215: captured-Y typed-pointer artwork copy
 

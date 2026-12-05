@@ -693,42 +693,40 @@ bank0 void ui_flip_build(void) {
    if (rank == 16 && slot == 8) {
       ui_level_corner();
    }
-   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:37). sweep-060 row-shift loops overflow bank0.
-   asm {
-      ldx #8
-      lda.z slot
-      cmp #8
-      beq.same @ir_margin
-      and #3
-      cmp #1
-      beq.same @ir_shift_left
-      cmp #2
-      beq.same @ir_art_done
-      @ir_shift_right:
-      lda ui_pixels,x
-      lsr a
-      sta ui_pixels,x
-      dex
-      bpl.same @ir_shift_right
-      rts
-      @ir_shift_left:
-      lda ui_pixels,x
-      asl a
-      sta ui_pixels,x
-      dex
-      bpl.same @ir_shift_left
-      rts
-      ; Rank digits finish four pixels earlier, before its color is reused.
-      ; PF0 is now cleared from a constant, not the margin bitmap in A.
-      @ir_margin:
-      lda ui_pixels,x
-      asl a
-      asl a
-      sta ui_pixels,x
-      dex
-      bpl.same @ir_margin
-      @ir_art_done:
+   // C26-MIGRATION: renderer.c26:ui_flip_build:37; 45 -> 45 bytes, identical ROM and unchanged 262-byte routine (sweep-217).
+   uint8_t pixel_row := 8;
+   if (slot == 8) {
+      goto shift_margin;
    }
+   uint8_t alignment := slot & 3;
+   if (alignment == 1) {
+      goto shift_left;
+   }
+   if (alignment == 2) {
+      goto shift_done;
+   }
+   do {
+      ui_pixels[pixel_row] := ui_pixels[pixel_row] >> 1;
+      pixel_row--;
+   }
+   while (pixel_row < 128);
+   return;
+   shift_left:
+   do {
+      ui_pixels[pixel_row] := ui_pixels[pixel_row] << 1;
+      pixel_row--;
+   }
+   while (pixel_row < 128);
+   return;
+   // Rank digits finish four pixels earlier, before their color is reused.
+   shift_margin:
+   do {
+      ui_pixels[pixel_row] := ui_pixels[pixel_row] << 2;
+      pixel_row--;
+   }
+   while (pixel_row < 128);
+   shift_done:
+   ;
 }
 bank5 void ui_flip_work(void) {
    // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:38). Coupled sweep-061 with block 39 overflows bank5.
