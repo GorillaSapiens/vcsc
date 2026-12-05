@@ -12,8 +12,8 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**50 accepted conversions, 126 pending, zero unvisited**. The pending total
-includes staged conversions 51–52 (rules blocks 1/2).
+**52 accepted conversions, 124 pending, zero unvisited**. The pending total
+includes staged conversions 53–55 (rules special blocks 3/4 and commit block 5).
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -94,6 +94,54 @@ Before follow-up 223, follow-ups 221–222 continued without tool changes. Speci
 reused private probe and unchanged total RAM/stack. Its ROM differs, so broader
 validation is required. Three legal block-2 trials exceed bank6 capacity; block
 2 was retained as assembly at that compiler boundary. Those trials made no tool changes.
+
+### Follow-ups 225–228: castle path/rights, then hover ownership boundary
+
+Follow-up 224's final combined rules/compiler/color selection completed
+**16/16 passed**, `chess.exit` **0**, accepting rules blocks 1/2 as conversions
+51/52. The accepted tally is **52 converted / 124 pending / zero unvisited**.
+
+With no tool changes, follow-ups 225/226 convert special blocks 3/4: validate
+the matching rook, advance toward the king, fetch each intervening square and
+reject occupied paths. `ui_rules_special` is now entirely C26. Follow-up 227
+converts commit block 5: apply the home-rank rights masks to source/destination.
+Its two-iteration loop reuses `ui_colors[0]`, which is overwritten immediately
+afterward; no call or observer intervenes. The first three-local variant linked
+but used an extra RAM byte; it is retained as `three-local-rules.c26`, not used
+in production. The final form preserves **126-byte RAM usage**, two free, and
+all **nine stack metrics** exactly. No numeric variable address or new assembly
+bridge is introduced. Original block IDs remain in the independent inventory.
+
+Production and isolated final candidate match at SHA-256
+`0ff67e68dc90ec574866360f6898fc7a84f5d700fede2164a64cac5b8c5bdda1`,
+different from the preceding accepted image
+`b3c2a290bcb4a23e477d4bb9e88c56648dac567612f62c228a269b175a848cd5`.
+All 112 layouts are reported. `ui_rules_step` grows **803 -> 805 bytes** and
+`ui_apply_move` **508 -> 533**; pure-C `ui_animate` returns to its equivalent
+**79 -> 78** byte guard form. Symbolic comparison matches the other **108/111**
+emitted procedures; all other **109/112** linked routine sizes match. Bank6 has **11 bytes free**, bank3 **159**, bank7
+**193**. No budget, frame, raster, legality, assertion or timeout is weakened.
+The inventory/allowlist selection passes **3/3**; an independent source-level
+rights model passes **1,048,576** source/destination/rights cases (not emitted
+execution certification). The iteration gate passes **948/948** (717 compiler,
+176 executable, 55 component checks). Because the image changed, a fresh broader
+selection is running externally in tmux `chess-rules-rights-227`, launched from
+the repository `test` directory using `227/run-chess.sh`.
+Until then these are provisional conversions **53–55**, not accepted ones.
+
+Stop boundary: `rules.c26:ui_rules_hover:7`. Both scalar packed-nibble extraction
+with expanded ownership guards and conditional extraction/combined ownership
+guards fail pinned bank6 capacity. Retain the assembly; compact indexed nibble
+selection and live-byte guard forwarding remain compiler work, not authorized
+in this pass. No later block or compiler/tool file is changed.
+
+Evidence is isolated in `/home/opencode/chess-c26-conversion/` under
+`rules-castle-path-225/`, `rules-castle-loop-226/`, `rules-rights-loop-227/` and
+`rules-hover-owner-228/`. It includes snapshots, listings, failed variants,
+map/ROM comparisons and the model. Short-gate output is `227/iteration.log`;
+the external runner is `227/run-chess.sh`, with `chess.log`, `chess-times.tsv`
+and `chess.exit` reserved for its results. No fresh full/native or physical-console
+certification is claimed. This pass is uncommitted/unmerged; nothing pushed.
 
 ### Current validation policy
 

@@ -86,32 +86,27 @@ inline void ui_rules_special(void) {
       goto special_done;
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:3). Coupled en-passant/castle validation in sweep-116 overflows bank6.
-   asm {
-      lda.z ui_pixels + 0
-      and #8
-      ora #2
-      cmp.z ui_pixels + 3
-      bne @user_special_done
-      @castle_path:
-      clc
-      lda.z ui_pixels + 2
-      adc.z ui_pixels + 6
-      sta.z ui_pixels + 2
-      cmp.z ui_selected
-      beq.same @castle_ok
+   // C26-MIGRATION: rules.c26:ui_rules_special:3; isolated sweep-225.
+   special_probe := (ui_pixels[0] & 8) | 2;
+   if (special_probe != ui_pixels[3]) {
+      goto special_done;
+   }
+   castle_path:
+   ;
+   ui_pixels[2] := (uint8_t)(ui_pixels[2] + ui_pixels[6]);
+   if (ui_pixels[2] == ui_selected) {
+      goto castle_ok;
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:4). Coupled en-passant/castle validation in sweep-116 overflows bank6.
-   asm {
-      lda.z ui_pixels + 3
-      bne @user_special_done
-      jmp @castle_path
-      @castle_ok:
-      lda #2
-      sta.z ui_colors + 5
-      @user_special_done:
+   // C26-MIGRATION: rules.c26:ui_rules_special:4; isolated sweep-226.
+   if (ui_pixels[3] != 0) {
+      goto special_done;
    }
+   goto castle_path;
+   castle_ok:
+   ui_colors[5] := 2;
+   special_done:
+   ;
 }
 
 // Commit history and the additional physical square changes only after legal
@@ -122,33 +117,30 @@ inline void ui_rules_commit(void) {
    ui_read();
    ui_pixels[0] := ui_piece;
    // The same home-rank rights mask applies to source and destination.
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_commit:5). sweep-117 C26 castling-rights loop exceeds bank7 placement capacity.
-   asm {
-      ldx.z ui_selected
-      ldy #1
-      @rights_square:
-      txa
-      cmp #8
-      bcc.same @black_rights
-      cmp #56
-      bcc.same @rights_next
-      and #7
-      tax
-      lda ui_rule_rights_mask,x
-      asl a
-      asl a
-      ora #3
-      bne.same @rights_mask
-      @black_rights:
-      lda ui_rule_rights_mask,x
-      @rights_mask:
-      and.z ui_joy
-      sta.z ui_joy
-      @rights_next:
-      ldx.z ui_cursor
-      dey
-      bpl.same @rights_square
+   // C26-MIGRATION: rules.c26:ui_rules_commit:5; isolated sweep-227.
+   // This scratch byte is overwritten before its next use below.
+   ui_colors[0] := ui_selected;
+   uint8_t rights_count := 2;
+   do {
+      if (ui_colors[0] < 8) {
+         goto black_rights;
+      }
+      if (ui_colors[0] < 56) {
+         goto rights_next;
+      }
+      ui_colors[0] := ui_colors[0] & 7;
+      uint8_t rights_mask := ui_rule_rights_mask[ui_colors[0]];
+      rights_mask := (uint8_t)((rights_mask << 2) | 3);
+      goto rights_apply;
+      black_rights:
+      rights_mask := ui_rule_rights_mask[ui_colors[0]];
+      rights_apply:
+      ui_joy := ui_joy & rights_mask;
+      rights_next:
+      ui_colors[0] := ui_cursor;
+      rights_count--;
    }
+   while (rights_count);
    ui_colors[0] := ui_cursor;
    ui_colors[0] -= ui_selected;
    if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
@@ -195,7 +187,7 @@ bank6 void ui_rules_hover(void) {
       return;
    }
    if (ui_hover == 255) {
-      // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:7). sweep-119 grows ui_rules_hover 117 -> 138 bytes.
+      // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:7). sweep-228 packed-nibble/ownership C26 still overflows bank6; compact indexed extraction and live-byte guard forwarding needed.
       asm {
          lda.z ui_cursor
          lsr a
