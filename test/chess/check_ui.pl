@@ -140,7 +140,7 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
         if(defined$end_from&&$sq==$end_from){$bits=$xart[$gy];$ink=$end_ink;$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;}
        if(!$ENV{TEST_END}&&$sq==$cursor_square&&!$hidden){
         $bits=$xart[$gy];$bits&=127 if($c&3)==1;$bits&=254 if($c&3)==0||($c&3)==3;
-         $ink=$ENV{TEST_ACCENTS}?0xc6:($selected_square==255&&!($p&7)?0x22:0x46);
+          $ink=$ENV{TEST_ACCENTS}?0xc6:0x46;
          if($selected_square==255&&!($p&7)){
           if(defined$computer_from&&$sq==$computer_from){$ink=$board[$computer_to]&8?0x8e:0x80;}
           elsif($ENV{TEST_UI}&&!$ENV{TEST_GAME}&&$sq==51){$ink=0x8e;}

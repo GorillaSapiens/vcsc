@@ -55,7 +55,7 @@ directory, and are cleaned up on success or failure. No user-specific path is re
   is a solid highlight-colored X; returning restores the alternation.
   There are no alternating green/blue louvre stripes. The destination cursor
   carries the selected glyph: green for legal destinations, red for illegal ones,
-  without flashing. An empty idle cursor normally uses an amber X; at the last
+  without flashing. An empty idle cursor normally uses a red X; at the last
   move's source it uses that mover's highlight blue (dark for Black, light for
    White), independent of the viewpoint. Leaving that source also restores the
     destination piece's normal color. Returning to that empty origin uses the
@@ -183,7 +183,7 @@ or animated color bands without changing visible scanline timing. The current
  top three marker rows are red. Selection blinks whole glyphs, not row colors.
 White/Black pieces normally use `$0E` /
 `$00`; last-move accents use `$8E` / `$80`. Rank/file labels use PF `$D4`.
-An idle empty-square X uses `$22`; illegal/legal carried-piece colors are
+An idle empty-square X uses `$46`; illegal/legal carried-piece colors are
 Tanks red `$46` / green `$C6`. Cursor color overrides only its own square.
 Empty glyphs use the opening progress bar's blue (`$88`) as their invisible
 ink color; this does not change either checkerboard background color.

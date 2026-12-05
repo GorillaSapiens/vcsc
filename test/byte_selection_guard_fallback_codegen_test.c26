@@ -1,0 +1,49 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// forbidasm: @paired_byte_ready_
+// forbidasm: asl hardware
+// forbidasm: lsr hardware
+include "machine_6502.c26"
+uint8_t first;
+uint8_t second;
+uint8_t selector;
+uint8_t hardware@[0x2000/0x2000];
+void alias(void) {
+   first := 4;
+   second := 1;
+   if (first >= 8) {
+      first := 60;
+      second := 4;
+   }
+}
+void effect(void) {
+   first := 4;
+   second := 1;
+   if (selector++ >= 8) {
+      first := 60;
+      second := 4;
+   }
+}
+void bound(void) {
+   first := 4;
+   second := 1;
+   if (hardware >= 8) {
+      first := 60;
+      second := 4;
+   }
+   hardware := (uint8_t)(hardware << 1);
+}
+void shared(void) {
+   first := 4;
+   first := 1;
+   if (selector >= 8) {
+      first := 60;
+      first := 4;
+   }
+}
+void main(void) {
+   alias();
+   effect();
+   bound();
+   shared();
+}

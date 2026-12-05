@@ -1,0 +1,81 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t left;
+uint8_t right;
+uint8_t value;
+uint8_t result;
+uint8_t expected;
+uint16_t oracle;
+void work(void) {
+   value := (uint8_t)(left + right);
+   if (value == 1) {
+      goto one;
+   }
+   if (value == 0) {
+      goto zero;
+   }
+   if (value < right) {
+      goto below;
+   }
+   result := 4;
+   return;
+   one:
+   result := 1;
+   return;
+   zero:
+   result := 2;
+   return;
+   below:
+   result := 3;
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   left := 0;
+   do {
+      right := 0;
+      do {
+         oracle := ((uint16_t)left + (uint16_t)right) & 255;
+         expected := 4;
+         if (oracle == 1) {
+            expected := 1;
+         }
+         else {
+            if (oracle == 0) {
+               expected := 2;
+            }
+            else {
+               if (oracle < (uint16_t)right) {
+                  expected := 3;
+               }
+            }
+         }
+         work();
+         if (result != expected || (uint16_t)value != oracle) {
+            fail(1);
+         }
+         right++;
+      }
+      while (right);
+      left++;
+   }
+   while (left);
+   right := 8;
+   value := 8;
+   if (value != right++) {
+      fail(2);
+   }
+   if (right != 9) {
+      fail(3);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

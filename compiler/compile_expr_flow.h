@@ -16,6 +16,7 @@ bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
                                             ASTNode *copy, const char *false_label);
 bool direct_u8_expr_range(Context *ctx, ASTNode *expr, int *min_out, int *max_out);
 bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr);
+bool can_compile_ordinary_direct_u8_expr(Context *ctx, ASTNode *expr);
 bool compile_direct_u8_expr_to_index_register(Context *ctx, ASTNode *expr, char reg);
 bool compile_direct_u8_array_incdec_conditional(Context *ctx, ASTNode *cond,
                                                    ASTNode *then_stmt, ASTNode *else_stmt);

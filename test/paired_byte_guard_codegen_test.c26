@@ -1,0 +1,40 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc choose
+// expectasmordered: ldx #$04
+// expectasmordered: lda #$01
+// expectasmordered: ldy selector
+// expectasmordered: cpy #$08
+// expectasmordered: bcc @paired_byte_ready_
+// expectasmordered: ldx #$3c
+// expectasmordered: lda #$04
+// expectasmordered: stx values
+// expectasmordered: sta  rights
+// expectasmordered: cpx target
+// expectasmordered: bne @user_done
+// expectasmordered: txa
+// expectasmordered: and #$38
+// expectasmordered: sta  values + 1
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t selector;
+uint8_t target;
+uint8_t values[2];
+uint8_t rights;
+void choose(void) {
+   values[0] := 4;
+   rights := 1;
+   if (selector >= 8) {
+      values[0] := 60;
+      rights := 4;
+   }
+   if (values[0] != target) {
+      goto done;
+   }
+   values[1] := values[0] & 56;
+   done:
+   ;
+}
+void main(void) {
+   choose();
+}

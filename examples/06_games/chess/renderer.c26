@@ -516,7 +516,7 @@ inline void ir_square_color(void) {
    ink_done:;
 }
 bank2 void ui_empty_cursor_color(void) {
-   uint8_t tint := 34;
+   uint8_t tint := 70;
    // Ignore the mover color but retain bit 7, so sentinel 255 cannot match.
    if (!((ui_last ^ ui_square) & 191)) {
       tint := 128;
@@ -526,7 +526,7 @@ bank2 void ui_empty_cursor_color(void) {
    }
    // Departure retires ui_last_to. Revisiting the empty origin then uses red
    // (nothing selectable), not the one-time post-move blue accent.
-   if (ui_last_to == 255 && tint != 34) {
+   if (ui_last_to == 255 && tint != 70) {
       tint := 70;
    }
    kind := tint;

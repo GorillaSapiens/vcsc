@@ -1,0 +1,120 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t selector;
+uint8_t target;
+uint8_t values[2];
+uint8_t rights;
+uint8_t expected_first;
+uint8_t expected_rights;
+void choose(void) {
+   values[0] := 4;
+   rights := 1;
+   if (selector >= 8) {
+      values[0] := 60;
+      rights := 4;
+   }
+   if (values[0] != target) {
+      goto done;
+   }
+   values[1] := values[0] & 56;
+   done:
+   ;
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void choose_low(void) {
+   values[0] := 9;
+   rights := 2;
+   if (selector < 1) {
+      values[0] := 17;
+      rights := 3;
+   }
+}
+void choose_equal(void) {
+   values[0] := 9;
+   rights := 2;
+   if (selector == 255) {
+      values[0] := 17;
+      rights := 3;
+   }
+}
+void choose_not(void) {
+   values[0] := 9;
+   rights := 2;
+   if (selector != 128) {
+      values[0] := 17;
+      rights := 3;
+   }
+}
+void main(void) {
+   selector := 0;
+   do {
+      expected_first := selector < 8 ? 4 : 60;
+      expected_rights := selector < 8 ? 1 : 4;
+      target := 0;
+      do {
+         values[1] := 0xa5;
+         choose();
+         if (values[0] != expected_first || rights != expected_rights) {
+            fail(1);
+         }
+         if (target == expected_first) {
+            if (values[1] != (expected_first & 56)) {
+               fail(2);
+            }
+         }
+         else {
+            if (values[1] != 0xa5) {
+               fail(3);
+            }
+         }
+         target++;
+      }
+      while (target);
+      choose_low();
+      if (values[0] != (uint8_t)(selector == 0 ? 17 : 9) || rights != (uint8_t)(selector == 0 ? 3 : 2)) {
+         fail(6);
+      }
+      choose_equal();
+      if (values[0] != (uint8_t)(selector == 255 ? 17 : 9) || rights != (uint8_t)(selector == 255 ? 3 : 2)) {
+         fail(7);
+      }
+      choose_not();
+      if (values[0] != (uint8_t)(selector == 128 ? 9 : 17) || rights != (uint8_t)(selector == 128 ? 2 : 3)) {
+         fail(8);
+      }
+      selector++;
+   }
+   while (selector);
+   // An aliasing predicate must observe the initial store, not its old value.
+   values[0] := 255;
+   values[0] := 4;
+   rights := 1;
+   if (values[0] >= 8) {
+      values[0] := 60;
+      rights := 4;
+   }
+   if (values[0] != 4 || rights != 1) {
+      fail(4);
+   }
+   selector := 7;
+   values[0] := 4;
+   rights := 1;
+   if (selector++ >= 8) {
+      values[0] := 60;
+      rights := 4;
+   }
+   if (selector != 8 || values[0] != 4 || rights != 1) {
+      fail(5);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

@@ -92,7 +92,7 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   Emulator profiles do not replace physical-console verification.
 
 - Source cursors use the last mover's blue highlight in both viewpoints, while
-  ordinary empty cursors stay amber. The CPU pixel/color oracle covers returning
+   ordinary empty cursors use the same red as invalid destinations. The CPU pixel/color oracle covers returning
   to the source, leaving it again, and the no-history sentinel at square 63;
   native move/special-move captures check both blue shades too.
 

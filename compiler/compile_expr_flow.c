@@ -1305,6 +1305,11 @@ bool compile_direct_u8_expr_to_index_register(Context *ctx, ASTNode *expr,
 static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta);
 
 //! @brief Evaluate one supported unsigned-byte expression directly into A.
+//! @brief Prove a byte expression can be lowered in A without hardware/ref accesses.
+bool can_compile_ordinary_direct_u8_expr(Context *ctx, ASTNode *expr) {
+   return direct_u8_expr_is_ordinary(ctx, expr) && direct_u8_expr_supported(ctx, expr);
+}
+
 bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    DirectByteOperand op;
    LValueRef lv;

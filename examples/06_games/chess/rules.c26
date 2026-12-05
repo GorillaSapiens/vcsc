@@ -5,103 +5,85 @@
 
 // Geometry of special moves, before the ordinary path/king-safety scan.
 inline void ui_rules_special(void) {
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:1). Coupled sweep-116 with blocks 2-4 overflows bank6.
-   asm {
-      lda #0
-      sta.z ui_colors + 5
-      lda.z ui_pixels + 0
-      and #7
-      cmp #1
-      bne @castle
-      lda.z ui_pixels + 1
-      bne @special_done
-      lda.z ui_selected
-      eor.z ui_cursor
-      and #7
-      beq @special_done
-      lda #255
-      sta.z ui_colors + 5
-      lda.z ui_ep
-      cmp #64
-      bcs @special_done
-      eor.z ui_selected
-      and #56
-      bne @special_done
-      sec
-      lda.z ui_ep
-      sbc.z ui_selected
-      cmp #1
-      beq.same @ep_adjacent
-      cmp #255
-      bne @special_done
-      @ep_adjacent:
-      ldx #8
-      lda.z ui_pixels + 0
-      and #8
-      beq.same @ep_dir
-      ldx #248
-      @ep_dir:
-      txa
-      clc
-      adc.z ui_ep
-      cmp.z ui_cursor
-      bne @special_done
-      lda.z ui_ep
-      sta.z ui_pixels + 2
+   // C26-MIGRATION: rules.c26:ui_rules_special:1; ui_rules_step 776 -> 804 bytes (sweep-221); broader validation pending.
+   ui_colors[5] := 0;
+   // Reuse one private probe for piece kind, pawn separation and landing square.
+   uint8_t special_probe := ui_pixels[0] & 7;
+   if (special_probe != 1) {
+      goto castle;
    }
+   if (ui_pixels[1] != 0) {
+      goto special_done;
+   }
+   if (!((ui_selected ^ ui_cursor) & 7)) {
+      goto special_done;
+   }
+   ui_colors[5] := 255;
+   if (ui_ep >= 64) {
+      goto special_done;
+   }
+   if ((ui_ep ^ ui_selected) & 56) {
+      goto special_done;
+   }
+   special_probe := (uint8_t)(ui_ep - ui_selected);
+   if (special_probe == 1) {
+      goto adjacent;
+   }
+   if (special_probe != 255) {
+      goto special_done;
+   }
+   adjacent:
+   ;
+   special_probe := (ui_pixels[0] & 8) ? 248 : 8;
+   special_probe := (uint8_t)(special_probe + ui_ep);
+   if (special_probe != ui_cursor) {
+      goto special_done;
+   }
+   ui_pixels[2] := ui_ep;
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:2). Coupled en-passant/castle validation in sweep-116 overflows bank6.
-   asm {
-      lda.z ui_pixels + 0
-      eor #8
-      cmp.z ui_pixels + 3
-      bne @special_done
-      lda #1
-      sta.z ui_colors + 5
-      jmp @special_done
-      @castle:
-      cmp #6
-      bne @special_done
-      sec
-      lda.z ui_cursor
-      sbc.z ui_selected
-      cmp #2
-      beq.same @castle_begin
-      cmp #254
-      bne @special_done
-      @castle_begin:
-      lda #255
-      sta.z ui_colors + 5
-      ldx #4
-      lda #1
-      ldy.z ui_pixels + 0
-      cpy #8
-      bcc.same @castle_home
-      ldx #60
-      lda #4
-      @castle_home:
-      stx.z ui_pixels + 7
-      sta.z ui_colors + 0
-      cpx.z ui_selected
-      bne @special_done
-      txa
-      and #56
-      sta.z ui_pixels + 2
-      lda #1
-      sta.z ui_pixels + 6
-      lda.z ui_cursor
-      cmp.z ui_selected
-      bcc.same @castle_rook
-      asl.z ui_colors + 0
-      lda.z ui_pixels + 2
-      ora #7
-      sta.z ui_pixels + 2
-      lda #255
-      sta.z ui_pixels + 6
-      @castle_rook:
-      lda.z ui_joy
-      and.z ui_colors + 0
-      beq @special_done
+   // C26-MIGRATION: rules.c26:ui_rules_special:2; ui_rules_step 804 -> 803 bytes with general byte lowering (sweep-223); broader validation pending.
+   special_probe := ui_pixels[0] ^ 8;
+   if (special_probe != ui_pixels[3]) {
+      goto special_done;
+   }
+   ui_colors[5] := 1;
+   goto special_done;
+   castle:
+   if (special_probe != 6) {
+      goto special_done;
+   }
+   special_probe := (uint8_t)(ui_cursor - ui_selected);
+   if (special_probe == 2) {
+      goto castle_begin;
+   }
+   if (special_probe != 254) {
+      goto special_done;
+   }
+   castle_begin:
+   ;
+   ui_colors[5] := 255;
+   ui_pixels[7] := 4;
+   ui_colors[0] := 1;
+   if (ui_pixels[0] >= 8) {
+      ui_pixels[7] := 60;
+      ui_colors[0] := 4;
+   }
+   if (ui_pixels[7] != ui_selected) {
+      goto special_done;
+   }
+   ui_pixels[2] := ui_pixels[7] & 56;
+   ui_pixels[6] := 1;
+   if (ui_cursor < ui_selected) {
+      goto castle_rook_ready;
+   }
+   ui_colors[0] := (uint8_t)(ui_colors[0] << 1);
+   ui_pixels[2] := ui_pixels[2] | 7;
+   ui_pixels[6] := 255;
+   castle_rook_ready:
+   ;
+   special_probe := ui_joy & ui_colors[0];
+   if (special_probe == 0) {
+      goto special_done;
    }
    ui_rules_fetch();
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:3). Coupled en-passant/castle validation in sweep-116 overflows bank6.
@@ -110,7 +92,7 @@ inline void ui_rules_special(void) {
       and #8
       ora #2
       cmp.z ui_pixels + 3
-      bne @special_done
+      bne @user_special_done
       @castle_path:
       clc
       lda.z ui_pixels + 2
@@ -123,12 +105,12 @@ inline void ui_rules_special(void) {
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_special:4). Coupled en-passant/castle validation in sweep-116 overflows bank6.
    asm {
       lda.z ui_pixels + 3
-      bne @special_done
+      bne @user_special_done
       jmp @castle_path
       @castle_ok:
       lda #2
       sta.z ui_colors + 5
-      @special_done:
+      @user_special_done:
    }
 }
 

@@ -12,7 +12,9 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**48 converted, 128 problematic, zero unvisited**. This completes the visitation
+**50 accepted conversions, 126 pending, zero unvisited**. The pending total
+includes staged conversions 51–52 (rules blocks 1/2).
+This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
 the conversions removed 289 executable instructions and thirty labels, plus one zero-byte equate.
@@ -61,6 +63,48 @@ stages block **39** as candidate conversion 50 using general compact unsigned
 word increments and byte-slice conditional-goto lowering. Its entire ROM,
 112 routine layouts and nine stack metrics match the block-38 baseline exactly.
 The accepted tally remains **48 converted / 128 pending** pending validation.
+
+The follow-up-220 broader chess selection subsequently completed **16/16**,
+with `chess.exit` **0**, accepting renderer blocks 38/39 as conversions 49/50.
+The accepted tally is now **50 converted / 126 pending**. Follow-up 223 stages
+rules block **2** as candidate conversion 52 with general compiler lowering;
+rules blocks 1/2 remain pending broader validation because their images differ
+from the preceding checkpoint. The final block-2 short gate passes **948/948**.
+No additional conversion beyond block 2 is attempted in this pass.
+
+The subsequent user-requested palette change (follow-up 224) unifies ordinary
+empty and invalid cursor ink at `$46`, preserving green/blue exceptions. Exactly
+two ROM bytes change from `$22` to `$46`; all 112 linked layouts, total RAM and
+nine stack metrics match follow-up 223. The short gate passes **948/948** under
+`/home/opencode/chess-c26-conversion/cursor-red-224/` (717 compiler, 176 executable,
+55 component checks). Because the ROM changed, a new broader selection is running
+externally in tmux `chess-cursor-red-224`, launched from the repository `test`
+directory using `run-chess.sh`, covering the final combined image. Its results
+are retained in `chess.log`, `chess-times.tsv` and `chess.exit`. Earlier broader runs began
+before this source/oracle edit and do not certify the final combined image.
+
+At the user's request, all compiler, rules, palette, test and documentation
+changes are being committed and merged into local `chess` as a
+validation-pending checkpoint. The accepted tally stays **50 converted / 126
+pending / zero unvisited** until the final changed-ROM selection completes.
+Nothing is pushed.
+
+Before follow-up 223, follow-ups 221–222 continued without tool changes. Special-move entry block
+`rules.c26:ui_rules_special:1` is staged as candidate conversion 51, with one
+reused private probe and unchanged total RAM/stack. Its ROM differs, so broader
+validation is required. Three legal block-2 trials exceed bank6 capacity; block
+2 was retained as assembly at that compiler boundary. Those trials made no tool changes.
+
+### Current validation policy
+
+Per the user's updated policy, retain focused checks and
+`make iteration TEST_JOBS=4` for each conversion, plus bank/stack/layout checks
+and an exact comparison of the resulting `vcs_chess.3e.bin` against the previous
+checkpoint. Run broader chess validation only when those ROM bytes differ.
+A byte-identical conversion may be accepted after the short gate if its baseline
+is already accepted; it inherits any outstanding broader-validation requirement
+of a changed-ROM baseline. Previously launched broader runs continue. No checks,
+timeouts, raster references or budgets are weakened by this policy.
 
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
@@ -2707,6 +2751,161 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-up 223: paired byte selection, stored-A guards and ordinary-RAM shifts
+
+Block `rules.c26:ui_rules_special:2` is staged as readable C26. After validating
+the en-passant occupant, it selects the castle home square/rights, validates the
+two-square displacement and original king square, prepares the rook square and
+direction, then checks castling rights. One private `special_probe` remains
+shared with block 1; no additional local RAM is needed. The obsolete block-1
+`$A` handoff is removed: its castle entry/condition is now C26 rather than an
+opaque assembly consumer. Blocks 3/4 and their inline-safe completion label are
+retained as assembly, with no additional assembly instructions or numeric RAM
+addresses.
+
+Three general compiler lowerings enable the conversion:
+
+- Adjacent ordinary-byte assignment and conditional-goto comparisons retain the
+  stored value in A. The store itself is preserved, including all alias/observer
+  semantics. CMP preserves A across a prevalidated guard chain; load/ALU-produced
+  N/Z can serve an initial zero test, but a preceding nonzero comparison forces
+  a fresh CMP zero. No state crosses labels, calls, writes, hardware/ref reads or
+  opaque assembly. RHS side effects retain generic lowering.
+- Two constant ordinary-byte stores followed by a pure two-store conditional
+  override are selected in X/A using a Y comparison before either final store.
+  The condition must not alias either delayed destination, destinations must be
+  distinct, and X-bound loops are excluded. An adjacent guard on the first
+  stored byte can use CPX, with an optional masked copy via TXA. Read/write
+  permissions and semantic-use metadata remain enforced for elided loads.
+- Discarded assignments shifting an ordinary RAM byte into itself by a fixed
+  1–7 bits use ASL/LSR memory instructions. This deliberately permits RMW bus
+  writes only for ordinary RAM, not hardware, refs, indirect or runtime-address
+  targets. Signed/BCD/mismatched/valued cases retain ordinary lowering. Const
+  writes and pointer/cast access restrictions remain diagnosed. No mixed-asm
+  peephole, branch-range or page-policy restriction is changed.
+
+The new `can_compile_ordinary_direct_u8_expr` proof entry point exposes existing
+expression eligibility checks without emitting code. All pattern preflights
+complete before emission. An overly broad speculative exclusion of valued
+increments in the existing scalar resolver initially disabled the shared-zero
+exit recognizer; that exclusion was removed and confined to the new patterns.
+The existing shared-zero fixture now passes unchanged. Initial compiler logs
+retain missing-private-prototype errors under `-Werror` and intermediate bank6
+capacity failures; no warning, budget or assertion was weakened.
+
+The production and isolated candidate ROMs match at SHA-256
+`66b4b1a464a1897556acd7a64a878dcb72d394b4c4e5c2b90242980f1beb8c06`.
+They differ from the previous block-1 checkpoint
+`03f15d85c1982b10b08b87b561dae00c1b4a0f1342d485e3b178aee0b12d3690`,
+so broader chess validation is required. `ui_rules_step` is **804 -> 803 bytes**;
+bank6 uses **1907 bytes**, leaving **13 free**. Total RAM remains **126 bytes**,
+two free, and all **nine stack metrics** match exactly. All 112 linked layouts
+are reported, not assumed equal. Of 111 emitted procedures, 109 match
+symbolically; only `ui_rules_step` and pure-C `ui_animate` differ. The latter
+returns to the equivalent duplicated-RTS guard form (**78 -> 79 bytes**).
+All other 110 linked routine sizes match. The unchanged block-1 source is also
+built with the new compiler to distinguish tool effects from block-2 source
+effects; all builds/listings are retained.
+
+Eight new fixtures cover paired selection/CPX/masked copying, A guard chains,
+ordinary-RAM shifts, const errors and alias/effect/hardware fallbacks. Executable
+checks cover **65,536 selector/target pairs**, all four selection comparison
+forms, **65,536 arithmetic input pairs** including nonzero-compare then zero
+tests, valued RHS effects, and all **256 byte inputs x seven shift counts x two
+directions** against independent multiplication/division oracles. The expanded
+focused selection passes **12/12**. Additional comparison-boundary/shared-target
+fallback assertions are included in the final short gate. One initial codegen
+fixture placed a branch target immediately after its guard, allowing legitimate
+branch deletion; its original source/log are retained, and the corrected fixture
+has an observable fallthrough store. No coverage or timeout was reduced.
+
+`/home/opencode/chess-c26-conversion/rules-special-castle-223/` retains baseline
+and candidate snapshots, all compiler/build logs, emitted assembly, symbolic and
+layout/stack/image reports, tests and a prepared external `run-chess.sh`.
+The first short gate (`iteration.log`) passes **717/717** compiler checks and
+**175/176** executable checks; the added boundary assertions lacked explicit
+byte casts on ternary results and were rejected by the normal signedness check.
+The failed fixture is retained as `rejected-boundary-ternaries.c26`. Explicit
+casts correct only the oracle assertions, without changing production code,
+coverage, compiler diagnostics or timeouts. The rerun passes **948/948** in
+`iteration-final.log` (717 compiler, 176 executable, 55 component checks).
+Final conservative guards also exclude valued ++/-- assignment targets from
+the new patterns; their compiler rebuild/final gate also passes **948/948** in
+`iteration-verified.log`. The final production rebuild (`production-final/`)
+matches the candidate ROM and preserves total RAM and all nine stack metrics.
+Because the ROM changed from the preceding checkpoint, a fresh broader chess
+selection is running externally in tmux `chess-rules-castle-223`, launched from
+the repository `test` directory using `run-chess.sh`. Results are retained in
+`chess.log`, `chess-times.tsv` and `chess.exit`.
+Accepted tally **50 converted
+/ 126 pending / zero unvisited**, with rules blocks 1/2 candidates 51/52.
+No fresh full-suite/native or physical-console certification is claimed. These
+changes are being committed/merged into local `chess` at the user's request as
+a validation-pending checkpoint; nothing is pushed.
+
+## Follow-ups 221–222: special-move entry and next tool boundary
+
+After the renderer's final counted block, traversal continues at
+`rules.c26:ui_rules_special:1`. It is staged as C26 using the existing compiler:
+initialize special-move status, classify the piece, reject non-diagonal/nonempty
+pawn destinations, validate the en-passant square/rank/adjacency/direction, and
+set the fetch square. The original explicit byte-wrap arithmetic is retained.
+One local `special_probe` is reused for piece kind, separation and landing
+square, rather than introducing additional simultaneously reserved locals.
+The non-pawn path explicitly restores `$A := special_probe` before its C goto:
+the retained castle assembly consumes the masked kind in A. Its internal entry
+and completion labels use ordinary inline-safe `@user_castle` and
+`@user_special_done` namespaces. No assembly instruction is added, and the
+remaining three original assembly blocks keep their original inventory IDs.
+
+Initial source forms are retained: the direct scalar/guarded-arithmetic form
+overflows bank6; the split landing/direction form overflows RAM; a three-local
+reused-direction form links but grows total RAM by two bytes. The final
+single-probe spelling links with **unchanged 126-byte RAM usage**, two bytes
+free, and all **nine stack metrics unchanged**. Bank6 grows **1880 -> 1908
+bytes**, leaving **12 bytes**; `ui_rules_step` grows **776 -> 804 bytes**.
+
+The production image matches the final isolated candidate at SHA-256
+`03f15d85c1982b10b08b87b561dae00c1b4a0f1342d485e3b178aee0b12d3690`.
+It differs from the preceding checkpoint
+`60d94b413091bca6ece8bca879d0d6e867c5a1338523c0822a178b52e113e348`,
+so it requires broader chess validation under the updated policy. The comparison
+reports all 112 linked layouts rather than asserting equality. Besides
+`ui_rules_step`, the pure-C `ui_animate` routine shrinks **79 -> 78 bytes**:
+its emitted tail uses an equivalent inverted branch instead of a duplicated
+RTS after the guard. The emitted comparison was inspected; the other differences
+outside `ui_rules_step` are generated scratch-identifier renumbering in
+`ai_make`, `draw_refresh`, `draw_splash` and `startup_work`. The comparator's
+initial unchanged-unrelated-size assertion exposed `ui_animate`; its final
+report accepts only these two exact before/after size pairs and still enforces
+all nine stack metrics. No compiler or mixed-assembly peephole policy changes
+were made. Existing deadlines, search budgets, assertions and raster references
+remain mandatory.
+
+Three isolated C26 candidates for `rules.c26:ui_rules_special:2` all overflow
+pinned bank6: direct scalar castle state; a shared-probe spelling with byte
+addition in place of the fixed shift; and expanded forward guards with a
+separately stored rights-mask test. General compact guarded home/rights
+selection, byte-expression guard lowering, and dead-byte accumulator/register
+forwarding are needed before continuing. No rejected block-2 code is promoted.
+This is the requested stop boundary; no compiler, assembler or linker work was
+performed.
+
+Sources, emitted assembly, linked builds, rejection logs and comparison reports
+are retained under
+`/home/opencode/chess-c26-conversion/rules-special-entry-221/` and
+`/home/opencode/chess-c26-conversion/rules-special-castle-222/`.
+The three migration/assembly-inventory checks pass in `checks.log`, and
+`git diff --check` passes. The short gate passes **940/940** in follow-up 221's
+`iteration.log` (712 compiler, 173 executable and 55 component checks).
+Because the ROM changed, a fresh broader chess selection is running externally
+in tmux `chess-rules-entry-221`, launched from the repository `test` directory
+using `run-chess.sh`. Results are retained in `chess.log`, `chess-times.tsv`
+and `chess.exit`. Accepted tally
+**48 converted / 128 pending / zero unvisited**, with candidates 49–51 pending.
+No fresh full-suite/native or physical-console certification is claimed.
+Changes are uncommitted/unmerged; nothing was pushed.
 
 ## Follow-up 220: compact word increment and byte-slice goto guards
 

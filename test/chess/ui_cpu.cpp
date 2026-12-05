@@ -114,7 +114,7 @@ int main(int argc,char**argv){
             if(square==cursor&&square!=selected){
                 if(overlay)tint=state("ui_valid");
                 else if(!hidden){
-                    tint=!(piece&7)?0x22:state("ui_valid");
+                     tint=!(piece&7)?0x46:state("ui_valid");
                     if(!(piece&7)&&state("ui_last")!=255&&square==(state("ui_last")&63))tint=state("ui_last_to")==255?0x46:(state("ui_last")&64?0x8e:0x80);
                 }
             }

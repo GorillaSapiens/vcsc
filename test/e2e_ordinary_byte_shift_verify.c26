@@ -1,0 +1,63 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t left[7];
+uint8_t right[7];
+uint8_t seed;
+uint8_t index;
+uint16_t doubled;
+uint16_t divided;
+void shift(void) {
+   left[0] := (uint8_t)(left[0] << 1);
+   left[1] := (uint8_t)(left[1] << 2);
+   left[2] := (uint8_t)(left[2] << 3);
+   left[3] := (uint8_t)(left[3] << 4);
+   left[4] := (uint8_t)(left[4] << 5);
+   left[5] := (uint8_t)(left[5] << 6);
+   left[6] := (uint8_t)(left[6] << 7);
+   right[0] := right[0] >> 1;
+   right[1] := right[1] >> 2;
+   right[2] := right[2] >> 3;
+   right[3] := right[3] >> 4;
+   right[4] := right[4] >> 5;
+   right[5] := right[5] >> 6;
+   right[6] := right[6] >> 7;
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   seed := 0;
+   do {
+      index := 0;
+      do {
+         left[index] := seed;
+         right[index] := seed;
+         index++;
+      }
+      while (index < 7);
+      shift();
+      doubled := seed;
+      divided := seed;
+      index := 0;
+      do {
+         doubled *= 2;
+         divided /= 2;
+         if (left[index] != (uint8_t)doubled || right[index] != (uint8_t)divided) {
+            fail(1);
+         }
+         index++;
+      }
+      while (index < 7);
+      seed++;
+   }
+   while (seed);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

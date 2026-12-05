@@ -5172,6 +5172,244 @@ static int compile_byte_selection_graph(ASTNode *list, int start, Context *ctx) 
    return end - start + 1;
 }
 
+//! @brief Prove a constant assignment to ordinary unsigned-byte storage.
+static bool constant_byte_store(ASTNode *node, Context *ctx, LValueRef *dst,
+                                 char *symbol, size_t size, long long *value) {
+   node = (ASTNode *)unwrap_expr_node(node);
+   return node && !strcmp(node->name, "assign_expr") && node->count == 3 &&
+      node->children[0]->strval && !strcmp(node->children[0]->strval, ":=") &&
+      !classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(node->children[1]), NULL, NULL) &&
+      expr_is_integer_constant_expr(node->children[2], value) && *value >= 0 && *value <= 255 &&
+      !type_is_bcd_integer(expr_value_type(node->children[2], ctx)) &&
+      stmt_direct_u8_scalar_symbol(ctx, node->children[1], dst, symbol, size) && !dst->object_is_const;
+}
+
+//! @brief Consume a paired selection's X value in one guard and optional masked copy.
+static int paired_byte_x_tail(ASTNode *list, int start, Context *ctx, const LValueRef *first,
+                               bool generate) {
+   ASTNode *guard, *jump, *test, *store = NULL, *mask;
+   LValueRef rhs, dst;
+   char rhs_symbol[256], dst_symbol[256], buffer[256], target[512];
+   long long value, bits = 0;
+   bool immediate, copy = false;
+   const char *branch, *address;
+   if (start >= list->count || !(guard = list->children[start]) ||
+       !(jump = direct_byte_guard_goto(guard, ctx)) ||
+       !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, test->children[0], first, NULL)) return 0;
+   branch = !strcmp(test->name, "==") ? "beq" : !strcmp(test->name, "!=") ? "bne" :
+      !strcmp(test->name, "<") ? "bcc" : !strcmp(test->name, ">=") ? "bcs" : NULL;
+   if (!branch) return 0;
+   immediate = expr_is_integer_constant_expr(test->children[1], &value) && value >= 0 && value <= 255 &&
+      !type_is_bcd_integer(expr_value_type(test->children[1], ctx));
+   if (!immediate && (classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(test->children[1]), NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, test->children[1], &rhs, rhs_symbol, sizeof(rhs_symbol)))) return 0;
+   if (start + 1 < list->count && (store = list->children[start + 1]) &&
+       !strcmp(store->name, "assign_expr") && store->count == 3 && store->children[0]->strval &&
+       !strcmp(store->children[0]->strval, ":=") &&
+       !classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(store->children[1]), NULL, NULL) &&
+       (mask = (ASTNode *)unwrap_expr_node(store->children[2])) && mask->count == 2 && !strcmp(mask->name, "&") &&
+       stmt_direct_u8_lvalue_matches_ref(ctx, mask->children[0], first, NULL) &&
+       expr_is_integer_constant_expr(mask->children[1], &bits) && bits >= 0 && bits <= 255 &&
+       !type_is_bcd_integer(expr_value_type(mask->children[1], ctx)) &&
+       stmt_direct_u8_scalar_symbol(ctx, store->children[1], &dst, dst_symbol, sizeof(dst_symbol))) copy = true;
+   if (!generate) return copy ? 2 : 1;
+   require_lvalue_readable(first);
+   emit_statement_source_marker(guard);
+   emit_lvalue_semantic_use(ctx, first, "read");
+   if (immediate) emit(&es_code, "    cpx #$%02llx\n", value);
+   else {
+      require_lvalue_readable(&rhs);
+      emit_lvalue_semantic_use(ctx, &rhs, "read");
+      address = assembler_address_expr(rhs_symbol, buffer, sizeof(buffer));
+      if (rhs.offset) emit(&es_code, "    cpx %s + %d\n", address, rhs.offset);
+      else emit(&es_code, "    cpx %s\n", address);
+   }
+   guard_goto_target(jump, ctx, target, sizeof(target));
+   emit(&es_code, "    %s %s\n", branch, target);
+   if (copy) {
+      require_lvalue_readable(first);
+      require_lvalue_writable(&dst);
+      emit_statement_source_marker(store);
+      emit_lvalue_semantic_use(ctx, first, "read");
+      emit_lvalue_semantic_use(ctx, &dst, "write");
+      emit(&es_code, "    txa\n    and #$%02llx\n", bits);
+      address = assembler_address_expr(dst_symbol, buffer, sizeof(buffer));
+      emit_store_a_to_expr_address(address, dst.offset);
+   }
+   return copy ? 2 : 1;
+}
+
+//! @brief Select two constant bytes in X/A before storing either destination.
+//! A pure Y comparison must not alias either delayed ordinary-RAM destination.
+//! Both original stores/overrides have no observer, call, assembly or escape
+//! between them. No X/A fact escapes the adjacent three-statement region.
+static int compile_paired_byte_selection(ASTNode *list, int start, Context *ctx) {
+   ASTNode *guard, *body, *test;
+   LValueRef first, second, changed, source;
+   char first_symbol[256], second_symbol[256], changed_symbol[256], source_symbol[256];
+   char buffer[256];
+   long long initial_first, initial_second, final_first, final_second, bound;
+   const char *ready, *address, *branch;
+   int tail;
+   if (!ctx || ctx->register_x_active || ctx->pointer_low_range_known || start + 2 >= list->count ||
+       !constant_byte_store(list->children[start], ctx, &first, first_symbol, sizeof(first_symbol), &initial_first) ||
+       !constant_byte_store(list->children[start + 1], ctx, &second, second_symbol, sizeof(second_symbol), &initial_second) ||
+       (!strcmp(first_symbol, second_symbol) && first.offset == second.offset) ||
+       !(guard = list->children[start + 2]) || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+       (guard->count > 2 && !is_empty(guard->children[2])) ||
+       !(body = guard->children[1]) || strcmp(body->name, "statement_list") || body->count != 2 ||
+       !constant_byte_store(body->children[0], ctx, &changed, changed_symbol, sizeof(changed_symbol), &final_first) ||
+       strcmp(first_symbol, changed_symbol) || first.offset != changed.offset ||
+       !constant_byte_store(body->children[1], ctx, &changed, changed_symbol, sizeof(changed_symbol), &final_second) ||
+       strcmp(second_symbol, changed_symbol) || second.offset != changed.offset ||
+       !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(test->children[0]), NULL, NULL) ||
+       !expr_is_integer_constant_expr(test->children[1], &bound) || bound < 0 || bound > 255 ||
+       type_is_bcd_integer(expr_value_type(test->children[1], ctx)) ||
+       !stmt_direct_u8_scalar_symbol(ctx, test->children[0], &source, source_symbol, sizeof(source_symbol)) ||
+       (!strcmp(first_symbol, source_symbol) && first.offset == source.offset) ||
+       (!strcmp(second_symbol, source_symbol) && second.offset == source.offset)) return 0;
+   branch = !strcmp(test->name, "<") ? "bcs" : !strcmp(test->name, ">=") ? "bcc" :
+      !strcmp(test->name, "==") ? "bne" : !strcmp(test->name, "!=") ? "beq" : NULL;
+   if (!branch) return 0;
+   tail = paired_byte_x_tail(list, start + 3, ctx, &first, false);
+   require_lvalue_writable(&first);
+   require_lvalue_writable(&second);
+   require_lvalue_readable(&source);
+   emit_lvalue_semantic_use(ctx, &first, "write");
+   emit_lvalue_semantic_use(ctx, &second, "write");
+   emit_lvalue_semantic_use(ctx, &source, "read");
+   ready = next_label("paired_byte_ready");
+   emit(&es_code, "    ldx #$%02llx\n    lda #$%02llx\n", initial_first, initial_second);
+   address = assembler_address_expr(source_symbol, buffer, sizeof(buffer));
+   if (source.offset) emit(&es_code, "    ldy %s + %d\n", address, source.offset);
+   else emit(&es_code, "    ldy %s\n", address);
+   emit(&es_code, "    cpy #$%02llx\n    %s %s\n    ldx #$%02llx\n    lda #$%02llx\n%s:\n",
+        bound, branch, ready, final_first, final_second, ready);
+   address = assembler_address_expr(first_symbol, buffer, sizeof(buffer));
+   if (first.offset) emit(&es_code, "    stx %s + %d\n", address, first.offset);
+   else emit(&es_code, "    stx %s\n", address);
+   address = assembler_address_expr(second_symbol, buffer, sizeof(buffer));
+   emit_store_a_to_expr_address(address, second.offset);
+   free((void *)ready);
+   if (tail && paired_byte_x_tail(list, start + 3, ctx, &first, true) != tail)
+      error_unreachable("prevalidated paired-byte consumer failed");
+   return 3 + tail;
+}
+
+//! @brief Prove/emit a comparison of the byte still in A after an adjacent store.
+static bool stored_byte_goto_compare(ASTNode *guard, Context *ctx, const LValueRef *stored,
+                                     bool generate, bool *value_nz) {
+   ASTNode *jump = direct_byte_guard_goto(guard, ctx);
+   ASTNode *test;
+   LValueRef rhs;
+   char symbol[256], buffer[256], target[512];
+   long long value;
+   bool immediate;
+   const char *branch, *address;
+   if (!jump || !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, test->children[0], stored, NULL)) return false;
+   branch = !strcmp(test->name, "==") ? "beq" : !strcmp(test->name, "!=") ? "bne" :
+      !strcmp(test->name, "<") ? "bcc" : !strcmp(test->name, ">=") ? "bcs" : NULL;
+   if (!branch) return false;
+   immediate = expr_is_integer_constant_expr(test->children[1], &value) && value >= 0 && value <= 255 &&
+      !type_is_bcd_integer(expr_value_type(test->children[1], ctx));
+   if (!immediate && (classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(test->children[1]), NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, test->children[1], &rhs, symbol, sizeof(symbol))))
+      return false;
+   if (!generate) return true;
+   require_lvalue_readable(stored);
+   emit_statement_source_marker(guard);
+   emit_lvalue_semantic_use(ctx, stored, "read");
+   /* CMP preserves A, so later guards in the same prevalidated chain reuse it. */
+   if (immediate) {
+      bool zero_test = value == 0 && (!strcmp(test->name, "==") || !strcmp(test->name, "!="));
+      if (!zero_test || !value_nz || !*value_nz) emit(&es_code, "    cmp #$%02llx\n", value);
+      if (value_nz) *value_nz = value == 0;
+   }
+   else {
+      require_lvalue_readable(&rhs);
+      emit_lvalue_semantic_use(ctx, &rhs, "read");
+      address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+      if (rhs.offset) emit(&es_code, "    cmp %s + %d\n", address, rhs.offset);
+      else emit(&es_code, "    cmp %s\n", address);
+      if (value_nz) *value_nz = false;
+   }
+   guard_goto_target(jump, ctx, target, sizeof(target));
+   emit(&es_code, "    %s %s\n", branch, target);
+   return true;
+}
+
+//! @brief Keep a stored byte in A through adjacent pure conditional-goto comparisons.
+//! No facts cross a label, write, call, hardware/ref read or opaque assembly.
+//! The store is retained even for locals, preserving all aliases/observers.
+static int compile_stored_byte_goto_chain(ASTNode *list, int start, Context *ctx) {
+   ASTNode *store;
+   LValueRef dst;
+   char symbol[256], buffer[256];
+   const char *address;
+   int end;
+   bool value_nz = true;
+   if (!ctx || !list || start + 1 >= list->count || ctx->pointer_low_range_known ||
+       !(store = list->children[start]) || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(store->children[1]), NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, store->children[1], &dst, symbol, sizeof(symbol)) ||
+       !can_compile_ordinary_direct_u8_expr(ctx, store->children[2])) return 0;
+   end = start + 1;
+   while (end < list->count && stored_byte_goto_compare(list->children[end], ctx, &dst, false, NULL)) end++;
+   if (end == start + 1) return 0;
+   require_lvalue_writable(&dst);
+   if (!compile_direct_u8_expr_to_a(ctx, store->children[2]))
+      error_unreachable("prevalidated stored-byte guard expression failed");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   emit_store_a_to_expr_address(address, dst.offset);
+   for (int i = start + 1; i < end; ++i)
+      if (!stored_byte_goto_compare(list->children[i], ctx, &dst, true, &value_nz))
+         error_unreachable("prevalidated stored-byte goto guard failed");
+   return end - start;
+}
+
+//! @brief Shift an ordinary RAM byte in place when the assignment value is discarded.
+//! Hardware/ref/indirect targets retain ordered accumulator read/one-write lowering.
+static bool compile_discarded_u8_memory_shift(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *)unwrap_expr_node(stmt), *shift;
+   LValueRef dst;
+   char symbol[256], buffer[256];
+   const char *address, *opcode;
+   long long count;
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(store->children[1]), NULL, NULL) ||
+       !(shift = (ASTNode *)unwrap_expr_node(store->children[2]))) return false;
+   if (!strcmp(shift->name, "cast") && shift->count == 2) {
+      const ASTNode *type = expr_value_type(shift, ctx);
+      const ASTNode *decl = cast_expr_target_declarator(shift);
+      if (!type || type_size_from_node(type) != 1 || !type_is_unsigned_integer(type) ||
+          type_is_bcd_integer(type) || declarator_pointer_depth(decl) || declarator_array_count(decl))
+         return false;
+      shift = (ASTNode *)unwrap_expr_node(shift->children[1]);
+   }
+   if (!shift || shift->count != 2 || (strcmp(shift->name, "<<") && strcmp(shift->name, ">>")) ||
+       !expr_is_integer_constant_expr(shift->children[1], &count) || count < 1 || count > 7 ||
+       type_is_bcd_integer(expr_value_type(shift->children[1], ctx)) ||
+       !stmt_direct_u8_scalar_symbol(ctx, store->children[1], &dst, symbol, sizeof(symbol)) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, shift->children[0], &dst, NULL)) return false;
+   require_lvalue_readable(&dst);
+   require_lvalue_writable(&dst);
+   emit_lvalue_semantic_use(ctx, &dst, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   opcode = !strcmp(shift->name, "<<") ? "asl" : "lsr";
+   for (long long i = 0; i < count; ++i) {
+      if (dst.offset) emit(&es_code, "    %s %s + %d\n", opcode, address, dst.offset);
+      else emit(&es_code, "    %s %s\n", opcode, address);
+   }
+   return true;
+}
+
 //! @brief Increment an ordinary unsigned word when its expression value is discarded.
 //! Only a bare scalar is eligible: pointer/ref/hardware/BCD updates retain the
 //! generic ordered read/add/write lowering. INC's extra bus write is safe only
@@ -6573,6 +6811,17 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
       emit_statement_source_marker(stmt);
 
+      direct_u8_chain_count = compile_paired_byte_selection(node, i, ctx);
+      if (direct_u8_chain_count) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
+      direct_u8_chain_count = compile_stored_byte_goto_chain(node, i, ctx);
+      if (direct_u8_chain_count) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
+
        direct_u8_chain_count = compile_byte_conditional_transform(node, i, ctx);
        if (direct_u8_chain_count > 0) {
           i += direct_u8_chain_count - 1;
@@ -6749,7 +6998,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             compile_return_stmt(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
-            if (!compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
+            if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
+                !compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
             ASTNode *list = stmt->children[0];
@@ -6791,7 +7041,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             compile_statement_list(stmt, ctx);
          }
          else {
-            if (!compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
+            if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
+                !compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
 
