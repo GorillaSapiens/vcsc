@@ -13,7 +13,8 @@
 
 All **176 counted original off-beam blocks have been tried**:
 **52 accepted conversions, 124 pending, zero unvisited**. The pending total
-includes staged conversions 53–55 (rules special blocks 3/4 and commit block 5).
+includes staged conversions 53–56 (rules special blocks 3/4, commit block 5 and
+hover block 7).
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -142,6 +143,88 @@ map/ROM comparisons and the model. Short-gate output is `227/iteration.log`;
 the external runner is `227/run-chess.sh`, with `chess.log`, `chess-times.tsv`
 and `chess.exit` reserved for its results. No fresh full/native or physical-console
 certification is claimed. This pass is uncommitted/unmerged; nothing pushed.
+
+### Follow-up 229: private packed-byte guards enable hover ownership
+
+At the user's request the preceding blocks 3–5 checkpoint was committed as
+`25c8a6f9` and fast-forward merged into local `chess`; nothing pushed. Its
+external broader selection finished **15/16**: only `vcs_chess_ui.pl` failed,
+on its stale **508-byte** exact `ui_apply_move` size pin. The C26 rights loop
+intentionally changes that routine to **533 bytes**, already recorded in
+follow-up 227. The pin is updated to exactly **533**, not replaced with a
+ceiling or exemption; all gameplay, pixel, frame, stack, raster and timing
+checks remain intact. Failed logs and diagnostics remain under follow-up 227.
+Do not accept its three conversions from that incomplete selection alone.
+
+Block `rules.c26:ui_rules_hover:7` is now readable C26. It reads the packed board
+byte, selects its nibble, rejects empty pieces and checks ownership, preserving
+the old rejected-hover color and return behavior. No later block is converted.
+
+The compiler recognizes a general five-statement private automatic-byte
+lifetime: indexed byte-array initializer using `index >> 1`, conditional shift
+under `index & 1`, masked goto, conditional XOR under an independent byte gate,
+and a final masked goto. Array/index/gate names, masks, shift count (1–7), XOR
+constant and goto destinations are not chess-specific. The proof is deliberately
+regional rather than a general register allocator:
+
+- Carry from the initial LSR survives TAX and LDA array,X, replacing a repeated
+  index/parity evaluation. The conditional shifts operate directly on A.
+- TAX preserves the selected byte across the first destructive AND. On the
+  fallthrough path TXA restores it; X is then free to load the independent gate.
+  Its zero test preserves A through the optional EOR and final masked branch.
+- Only the proven-dead private local's stores are omitted. A whole-function
+  lexical/assembly observer scan excludes every use outside the five statements,
+  including nested escapes, addresses and shadows. Plain declaration modifiers
+  exclude explicit static/const locals. No labels, calls, writes to other storage,
+  opaque assembly or observer can intervene within the recognized region.
+- Inputs are ordinary unsigned binary bytes and a direct one-dimensional byte
+  array. Hardware/ref/indirect/runtime-address operands, side effects, signed/BCD
+  values and X-bound loops retain generic lowering. Normal read/write permission
+  checks remain enforced. The entire shape is proven before emission; no register
+  or flag fact escapes, and mixed-assembly peepholes are unchanged.
+
+The final isolated and production ROMs match the preceding checkpoint exactly,
+SHA-256 `0ff67e68dc90ec574866360f6898fc7a84f5d700fede2164a64cac5b8c5bdda1`.
+All **112 routine layouts**, **nine stack metrics** and **126-byte RAM usage**
+match; `ui_rules_hover` remains **117 bytes**, bank6 has **11 bytes free**, and
+two RAM bytes remain free. A retained intermediate used Y for the independent
+gate and differed by one opcode (`LDX` -> `LDY`). Reusing the now-free X makes
+the final image byte-identical without explicit DRA or production assembly.
+The existing source with the new compiler is also built separately.
+
+Seven new entry fixtures and one shared oracle cover exact packed-byte/register output, both polarities of
+both masked guards, different masks/XORs/shift counts, const errors, and observed,
+side-effectful, hardware, ref-array, assembly-escaped and static fallbacks.
+Executable coverage checks every **256 packed bytes x two parities x 256 gate
+values**, plus all **256 index values** with distinct table data and both gate
+truth values, against independent division/remainder word oracles. Two different
+guard/transform variants are executed for each case. The packed-byte inputs are
+split into four disjoint 64-value ranges so all **131,072** combinations remain
+covered within existing per-test timeouts. Each range additionally checks all
+indices, for **266,240** total guard-result checks. The final focused selection
+passes **10/10**, including assembly/static and multidimensional fallbacks.
+An initial fixture used unsupported `readonly` spelling; its
+source/log are retained and corrected to normal `ref const`, not a tool change.
+
+Evidence is under
+`/home/opencode/chess-c26-conversion/rules-hover-owner-229/`: source snapshots,
+all build/debug/failure logs, intermediate/final listings, comparisons and tests.
+The first iteration gate passes **720/720** compiler and **176/177** executable
+checks; the unsplit exhaustive oracle exceeded its existing timeout under
+parallel load despite passing focused checks. Its original source is retained
+as `failed-large-oracle.c26`; coverage is partitioned, not reduced, and no timeout
+is increased. The rebuilt final compiler includes a conservative one-dimensional
+array restriction; `production-verified/` remains byte-identical. The final
+iteration gate passes **955/955** in `iteration-final.log` (720 compiler,
+180 executable, 55 component checks). No new broader selection is triggered by this
+byte-identical final image. The outstanding same-ROM UI check is being completed
+externally in tmux `chess-hover-ui-229`, using `run-ui.sh` from the repository
+`test` directory; results go to `ui.log`, `ui-times.tsv` and `ui.exit`. Until the
+applicable validation passes, tally stays **52 converted / 124 pending / zero
+unvisited**, with candidates **53–56**. No fresh full/native or physical-console
+certification is claimed. At the user's request, compiler/block-7 work is being
+committed and fast-forward merged into local `chess` as a validation-pending
+checkpoint. Nothing is pushed.
 
 ### Current validation policy
 

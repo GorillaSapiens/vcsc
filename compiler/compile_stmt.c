@@ -5447,6 +5447,174 @@ static bool compile_discarded_u16_increment(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
+//! @brief Resolve a plain local declaration (shared with captured-copy lowering).
+static ASTNode *captured_copy_decl_item(ASTNode *decl, bool allow_const);
+
+//! @brief Check for any observer of a private byte outside an adjacent AST region.
+//! Include assembly text and shadow declarations, not just expression reads.
+static bool byte_region_mentions_outside(const ASTNode *node, const char *name,
+                                          ASTNode *list, int start, int count) {
+   if (!node) return false;
+   for (int i = start; i < start + count; ++i)
+      if (node == list->children[i]) return false;
+   if (node->kind == AST_IDENTIFIER && node->strval && !strcmp(node->strval, name)) return true;
+   if (node->kind == AST_ASM && node->strval && strstr(node->strval, name)) return true;
+   for (int i = 0; i < node->count; ++i)
+      if (byte_region_mentions_outside(node->children[i], name, list, start, count)) return true;
+   return false;
+}
+
+//! @brief Match a pure unsigned-byte bitwise expression using a private byte.
+static bool private_byte_binary(ASTNode *expr, Context *ctx, const LValueRef *local,
+                                 const char *op, long long *constant) {
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   return expr && expr->count == 2 && !strcmp(expr->name, op) &&
+      !classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(expr->children[0]), NULL, NULL) &&
+      stmt_direct_u8_lvalue_matches_ref(ctx, expr->children[0], local, NULL) &&
+      expr_is_integer_constant_expr(expr->children[1], constant) &&
+      *constant >= 0 && *constant <= 255 &&
+      !type_is_bcd_integer(expr_value_type(expr->children[1], ctx));
+}
+
+//! @brief Match a single ordinary private-byte transform, not a valued assignment.
+static bool private_byte_transform(ASTNode *branch, Context *ctx, const LValueRef *local,
+                                    const char *op, long long *constant) {
+   ASTNode *store;
+   if (!branch || strcmp(branch->name, "if_stmt") || branch->count < 2 ||
+       (branch->count > 2 && !is_empty(branch->children[2])) ||
+       !(store = single_branch_statement(branch->children[1])) ||
+       strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(store->children[1]), NULL, NULL) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, store->children[1], local, NULL)) return false;
+   return private_byte_binary(store->children[2], ctx, local, op, constant);
+}
+
+//! @brief Match a private byte's masked truth/zero goto without evaluating it.
+static ASTNode *private_byte_mask_goto(ASTNode *guard, Context *ctx, const LValueRef *local,
+                                       long long *mask, bool *zero) {
+   ASTNode *jump = direct_byte_guard_goto(guard, ctx);
+   ASTNode *test;
+   if (!jump) return NULL;
+   test = (ASTNode *)unwrap_expr_node(guard->children[0]);
+   *zero = test && !strcmp(test->name, "!") && test->count == 1;
+   if (*zero) test = (ASTNode *)unwrap_expr_node(test->children[0]);
+   return private_byte_binary(test, ctx, local, "&", mask) ? jump : NULL;
+}
+
+//! @brief Fuse a packed-byte selection and two masked guards around a pure XOR.
+//! This is a private automatic byte's entire lifetime: indexed read, optional
+//! shift, masked goto, conditional XOR, masked goto. No label/call/alias/asm or
+//! external observer can intervene. Keep the indexed load's parity in C, the
+//! selected byte in A/X. After TXA, X is free to test the independent XOR gate.
+//! No fact escapes.
+//! Hardware/ref/indirect/BCD/signed inputs and X-bound loops retain generic code.
+static int compile_private_packed_byte_guards(ASTNode *list, int start, Context *ctx) {
+   ASTNode *decl, *item, *init, *base, *suffix, *index, *parity, *shift, *toggle;
+   ASTNode *first_jump, *last_jump;
+   const ASTNode *declarator;
+   ContextEntry *entry;
+   LValueRef local, table, source, gate;
+   char local_symbol[256], table_symbol[256], source_symbol[256], gate_symbol[256];
+   char buffer[256], target[512];
+   const char *name, *table_name, *address, *selected, *toggled;
+   long long one, bits, first_mask, last_mask, xor_mask;
+   bool first_zero, last_zero;
+   if (!ctx || !ctx->statement_root || ctx->register_x_active || ctx->pointer_low_range_known ||
+       !list || start + 4 >= list->count ||
+       !(decl = list->children[start]) || !(item = captured_copy_decl_item(decl, false))) return 0;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   init = (ASTNode *)unwrap_expr_node(item->children[item->count - 1]);
+   if (!name || !declarator_is_plain_value(declarator) ||
+       type_size_from_node(item->children[1]) != 1 || !type_is_unsigned_integer(item->children[1]) ||
+       type_is_bcd_integer(item->children[1]) ||
+       !(entry = ctx_lookup(ctx, name)) || entry->is_global ||
+       entry->is_ref || entry->is_absolute_ref || entry->is_swapram || entry->is_register_x ||
+       entry->object_is_const || entry->size != 1 || !init || strcmp(init->name, "lvalue") ||
+       init->count < 2 || (init->count > 2 && !is_empty(init->children[2])) ||
+       !(base = init->children[0]) || strcmp(base->name, "lvalue_base") || base->count != 1 ||
+       !(table_name = expr_bare_identifier_name(base->children[0])) ||
+       !(suffix = init->children[1]) || strcmp(suffix->name, "[") || suffix->count != 2 ||
+       !is_empty(suffix->children[0]) ||
+       !(index = (ASTNode *)unwrap_expr_node(suffix->children[1])) ||
+       index->count != 2 || strcmp(index->name, ">>") ||
+       !expr_is_integer_constant_expr(index->children[1], &one) || one != 1 ||
+       type_is_bcd_integer(expr_value_type(index->children[1], ctx)) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(index->children[0]), NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, index->children[0], &source, source_symbol, sizeof(source_symbol)) ||
+       !resolve_ref_argument_lvalue(ctx, base->children[0], &table) || table.is_ref || table.is_absolute_ref ||
+       table.is_swapram || table.is_address_view || table.indirect || table.needs_runtime_address ||
+       declarator_pointer_depth(table.declarator) || declarator_array_count(table.declarator) != 1 ||
+       declarator_first_element_size(table.type, table.declarator) != 1 ||
+       !type_is_unsigned_integer(table.type) || type_is_bcd_integer(table.type) ||
+       dual_index_mentions(init, name) ||
+       byte_region_mentions_outside(ctx->statement_root, name, list, start, 5)) return 0;
+   /* Resolve the local through its first transform rather than constructing AST. */
+   shift = list->children[start + 1];
+   toggle = list->children[start + 3];
+   if (!shift || strcmp(shift->name, "if_stmt") || shift->count < 2 ||
+       !(parity = (ASTNode *)unwrap_expr_node(shift->children[0])) ||
+       parity->count != 2 || strcmp(parity->name, "&") ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, parity->children[0], &source, NULL) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(parity->children[0]), NULL, NULL) ||
+       !expr_is_integer_constant_expr(parity->children[1], &one) || one != 1 ||
+       type_is_bcd_integer(expr_value_type(parity->children[1], ctx))) return 0;
+   {
+      ASTNode *store = single_branch_statement(shift->children[1]);
+      if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+          !stmt_direct_u8_scalar_symbol(ctx, store->children[1], &local, local_symbol, sizeof(local_symbol)) ||
+          strcmp(local.name, name) || local.offset || local.is_address_view) return 0;
+   }
+   if (!private_byte_transform(shift, ctx, &local, ">>", &bits) || bits < 1 || bits > 7 ||
+       !(first_jump = private_byte_mask_goto(list->children[start + 2], ctx, &local, &first_mask, &first_zero)) ||
+       !private_byte_transform(toggle, ctx, &local, "^", &xor_mask) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(toggle->children[0]), NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, toggle->children[0], &gate, gate_symbol, sizeof(gate_symbol)) ||
+       !strcmp(gate.name, name) ||
+       !(last_jump = private_byte_mask_goto(list->children[start + 4], ctx, &local, &last_mask, &last_zero))) return 0;
+   {
+      ContextEntry table_entry = { .name = table_name, .type = table.type, .declarator = table.declarator,
+         .is_static = table.is_static, .is_global = table.is_global, .is_zeropage = table.is_zeropage };
+      if (!entry_symbol_name(ctx, &table_entry, table_symbol, sizeof(table_symbol))) return 0;
+   }
+   require_lvalue_readable(&source);
+   require_lvalue_readable(&table);
+   require_lvalue_readable(&gate);
+   require_lvalue_readable(&local);
+   require_lvalue_writable(&local);
+   selected = next_label("packed_byte_selected");
+   toggled = next_label("packed_byte_toggled");
+   emit_lvalue_semantic_use(ctx, &source, "read");
+   address = assembler_address_expr(source_symbol, buffer, sizeof(buffer));
+   if (source.offset) emit(&es_code, "    lda %s + %d\n", address, source.offset);
+   else emit(&es_code, "    lda %s\n", address);
+   emit(&es_code, "    lsr\n    tax\n");
+   emit_lvalue_semantic_use(ctx, &table, "read");
+   address = assembler_address_expr(table_symbol, buffer, sizeof(buffer));
+   emit(&es_code, "    lda %s,x\n", address);
+   emit_statement_source_marker(shift);
+   emit(&es_code, "    bcc %s\n", selected);
+   for (int i = 0; i < bits; ++i) emit(&es_code, "    lsr\n");
+   emit(&es_code, "%s:\n    tax\n    and #$%02llx\n", selected, first_mask);
+   emit_statement_source_marker(list->children[start + 2]);
+   guard_goto_target(first_jump, ctx, target, sizeof(target));
+   emit(&es_code, "    %s %s\n    txa\n", first_zero ? "beq" : "bne", target);
+   emit_statement_source_marker(toggle);
+   emit_lvalue_semantic_use(ctx, &gate, "read");
+   address = assembler_address_expr(gate_symbol, buffer, sizeof(buffer));
+   if (gate.offset) emit(&es_code, "    ldx %s + %d\n", address, gate.offset);
+   else emit(&es_code, "    ldx %s\n", address);
+   emit(&es_code, "    beq %s\n    eor #$%02llx\n%s:\n    and #$%02llx\n",
+        toggled, xor_mask, toggled, last_mask);
+   emit_statement_source_marker(list->children[start + 4]);
+   guard_goto_target(last_jump, ctx, target, sizeof(target));
+   emit(&es_code, "    %s %s\n", last_zero ? "beq" : "bne", target);
+   free((void *)selected);
+   free((void *)toggled);
+   return 5;
+}
+
 //! @brief Lower a suffix of one statement list.
 static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_index);
 
@@ -6811,6 +6979,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
       emit_statement_source_marker(stmt);
 
+      direct_u8_chain_count = compile_private_packed_byte_guards(node, i, ctx);
+      if (direct_u8_chain_count) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
       direct_u8_chain_count = compile_paired_byte_selection(node, i, ctx);
       if (direct_u8_chain_count) {
          i += direct_u8_chain_count - 1;

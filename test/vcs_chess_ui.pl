@@ -51,8 +51,10 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_computer\s+load=\$[0-9A-Fa-f]+\s+size=\$
 # Repeated cursor copies now share one load (543 -> 541 bytes).
 $map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[Dd]\b/
    or die'C26 UI tick must retain its verified 541-byte size (594-byte assembly baseline)';
-$map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$01[Ff][Cc]\b/
-   or die'C26 move handoff must match the same-toolchain 508-byte assembly baseline';
+# The C26 two-square rights loop adds 25 bytes to the former 508-byte handoff.
+# Keep an exact footprint assertion; frame/stack/native oracles remain independent.
+$map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$0215\b/
+    or die'C26 move handoff with rights loop must retain its verified 533-byte footprint';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$0149\b/
    or die'mobility entry with explicit status handoff must retain its verified 329-byte footprint (331 before BIT lowering)';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/

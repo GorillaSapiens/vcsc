@@ -1,0 +1,167 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// forbidasm: @packed_byte_selected_
+// forbidasm: @packed_byte_toggled_
+include "machine_6502.c26"
+uint8_t packed[128];
+uint8_t matrix[128][1];
+uint8_t cursor;
+uint8_t flip;
+uint8_t hardware@[0x2000/0x2000];
+uint8_t result;
+void observed(void) {
+   uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   done:
+   result := piece;
+}
+void effect(void) {
+   uint8_t piece := packed[cursor++ >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void bound(void) {
+   uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (hardware) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void changed(void) {
+   uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (piece) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void main(void) {
+   observed();
+   effect();
+   bound();
+   changed();
+   indirect(packed);
+   asm_escape();
+   persistent();
+   multidimensional();
+}
+void indirect(ref const uint8_t data[128]) {
+   uint8_t piece := data[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void asm_escape(void) {
+   uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   asm {
+      lda asm_escape$piece
+      sta result
+   }
+}
+void persistent(void) {
+   static uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void multidimensional(void) {
+   uint8_t piece := matrix[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}

@@ -187,34 +187,25 @@ bank6 void ui_rules_hover(void) {
       return;
    }
    if (ui_hover == 255) {
-      // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:7). sweep-228 packed-nibble/ownership C26 still overflows bank6; compact indexed extraction and live-byte guard forwarding needed.
-      asm {
-         lda.z ui_cursor
-         lsr a
-         tax
-         lda board,x
-         bcc @hover_low
-         lsr a
-         lsr a
-         lsr a
-         lsr a
-         @hover_low:
-         tax
-         and #7
-         beq @hover_reject
-         txa
-         ldx.z flipped
-         beq @hover_owner
-         eor #8
-         @hover_owner:
-         and #8
-         bne @hover_owned
-         @hover_reject:
-         lda #70
-         sta.z ui_valid
-         rts
-         @hover_owned:
+      // C26-MIGRATION: rules.c26:ui_rules_hover:7; private packed-byte guards (sweep-229).
+      uint8_t hover_piece := board[ui_cursor >> 1];
+      if (ui_cursor & 1) {
+         hover_piece := hover_piece >> 4;
       }
+      if (!(hover_piece & 7)) {
+         goto hover_reject;
+      }
+      if (flipped) {
+         hover_piece := hover_piece ^ 8;
+      }
+      if (hover_piece & 8) {
+         goto hover_owned;
+      }
+      hover_reject:
+      ui_valid := 70;
+      return;
+      hover_owned:
+      ;
       ui_hover := 0;
    }
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:8). Coupled sweep-120 with block 9 grows ui_rules_hover 117 -> 132 bytes.

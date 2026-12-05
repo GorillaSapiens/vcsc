@@ -1,0 +1,26 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectfail
+// expecterr: cannot write const object
+include "machine_6502.c26"
+uint8_t packed[128];
+uint8_t cursor;
+uint8_t flip;
+void main(void) {
+   const uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto done;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto done;
+   }
+   cursor := 1;
+   done:
+   ;
+}

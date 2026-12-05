@@ -1,0 +1,85 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc choose
+// expectasmordered: lda cursor
+// expectasmordered: lsr
+// expectasmordered: tax
+// expectasmordered: lda packed,x
+// expectasmordered: bcc @packed_byte_selected_
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: tax
+// expectasmordered: and #$07
+// expectasmordered: beq @user_reject
+// expectasmordered: txa
+// expectasmordered: ldx flip
+// expectasmordered: beq @packed_byte_toggled_
+// expectasmordered: eor #$08
+// expectasmordered: and #$08
+// expectasmordered: bne @user_owned
+// expectasmordered: .proc alternate
+// expectasmordered: lda cursor
+// expectasmordered: lda packed,x
+// expectasmordered: bcc @packed_byte_selected_
+// expectasmordered: and #$80
+// expectasmordered: bne @user_first
+// expectasmordered: ldx flip
+// expectasmordered: eor #$03
+// expectasmordered: and #$01
+// expectasmordered: beq @user_last
+// forbidasm: sta choose$piece
+// forbidasm: lda choose$piece
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t packed[128];
+uint8_t cursor;
+uint8_t flip;
+uint8_t result;
+void choose(void) {
+   uint8_t piece := packed[cursor >> 1];
+   if (cursor & 1) {
+      piece := piece >> 4;
+   }
+   if (!(piece & 7)) {
+      goto reject;
+   }
+   if (flip) {
+      piece := piece ^ 8;
+   }
+   if (piece & 8) {
+      goto owned;
+   }
+   reject:
+   result := 0;
+   return;
+   owned:
+   result := 1;
+}
+void alternate(void) {
+   uint8_t byte := packed[cursor >> 1];
+   if (cursor & 1) {
+      byte := byte >> 1;
+   }
+   if (byte & 128) {
+      goto first;
+   }
+   if (flip) {
+      byte := byte ^ 3;
+   }
+   if (!(byte & 1)) {
+      goto last;
+   }
+   result := 3;
+   return;
+   first:
+   result := 1;
+   return;
+   last:
+   result := 2;
+}
+void main(void) {
+   choose();
+   alternate();
+}

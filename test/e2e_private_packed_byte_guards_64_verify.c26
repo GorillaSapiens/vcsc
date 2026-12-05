@@ -1,0 +1,7 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+const uint16_t packed_first := 64;
+const uint16_t packed_limit := 128;
+include "fixtures/private_packed_byte_guards_verify.c26"
