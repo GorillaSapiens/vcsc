@@ -729,23 +729,24 @@ bank0 void ui_flip_build(void) {
    ;
 }
 bank5 void ui_flip_work(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:38). Coupled sweep-061 with block 39 overflows bank5.
-   asm {
-      @flip_next:
-      lda.z rank
-      cmp #18
-      bcs @flip_done
-      lda INTIM
-      bmi @flip_done
-      cmp #41
-      bcc @flip_done
-      lda.z offset
-      sta.z slot
+   // C26-MIGRATION: renderer.c26:ui_flip_work:38; 84 -> 90 byte routine (sweep-218); broader validation pending.
+   flip_next:
+   if (rank >= 18) {
+      goto flip_done;
    }
+   // Sample the timer once: both bounds must refer to the same RIOT tick.
+   uint8_t remaining := INTIM;
+   if (remaining >= 128) {
+      goto flip_done;
+   }
+   if (remaining < 41) {
+      goto flip_done;
+   }
+   slot := (uint8_t)offset;
    ui_flip_build();
    ui_color_prepare();
    ui_store();
-   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:39). Coupled viewpoint-rebuild loop in sweep-061 overflows bank5.
+   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:39). Follow-up 219 word/byte-view increment trials overflow bank5; compact high-byte increments and backward byte-guard lowering needed.
    asm {
       dec.z rank
       inc.z offset
@@ -753,17 +754,17 @@ bank5 void ui_flip_work(void) {
       inc.z offset + 1
       @offset_ready:
       lda.z offset + 1
-      bne @flip_next
+      bne @user_flip_next
       lda.z offset
       cmp #9
-      bne @flip_next
+      bne @user_flip_next
       inc.z rank
       inc.z rank
       lda #0
       sta.z offset
       sta.z offset + 1
-      jmp @flip_next
-      @flip_done:
+      jmp @user_flip_next
+      @user_flip_done:
       lda.z rank
       cmp #18
       bne @flip_return

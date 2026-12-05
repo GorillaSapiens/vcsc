@@ -48,6 +48,13 @@ focused checks pass **12/12**. The new short gate passes **936/936**, and the fr
 external chess selection passes **16/16**, with exit status 0, covering both
 conversions. The accepted tally is **48 converted / 128 pending**.
 
+Follow-up 218 stages block **38** as candidate conversion 49 without tool
+changes. Its one-sample timer guards link in an **84 -> 90 byte** routine;
+the short gate passes **936/936**. Broader selected chess validation is running
+externally in tmux `chess-work-guards-218`. Follow-up 219 stops at block **39**, whose
+whole-word and legal byte-address increment trials exceed bank5 capacity.
+The accepted tally stays **48 converted / 128 pending / zero unvisited**.
+
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
 `.same`/`.cross` constraints in off-beam code. Existing frame deadlines, mapper
@@ -2693,6 +2700,75 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-ups 218–219: viewpoint-work entry and next tool boundary
+
+Block `renderer.c26:ui_flip_work:38` is staged as C26 using the existing
+compiler. The rank bound remains 18; one private byte samples `INTIM` exactly
+once, and two unsigned guards reject values at least 128 or below 41. This
+retains the original sign/range test for every timer byte and avoids two
+hardware reads across a RIOT tick or rollover. An explicit byte cast selects
+the low byte of `offset` for `slot`. The existing assembly tail's branch
+targets use the ordinary `@user_flip_next` / `@user_flip_done` C-label bridge
+namespace; no assembly instruction or workaround is added.
+
+The isolated unsigned candidate and production images match at SHA-256
+`60d94b413091bca6ece8bca879d0d6e867c5a1338523c0822a178b52e113e348`.
+This is intentionally not the baseline image: `ui_flip_work` grows from
+**84 to 90 bytes**, and bank5 usage grows **1879 -> 1885 bytes**, leaving
+**35 bytes** free. All other 111 linked routine sizes and all nine stack metrics
+remain unchanged. All 111 emitted procedures were compared: 109 match
+symbolically, `ai_make` differs only in the generated scratch identifier
+`__vcsc_scratch_10` becoming `__vcsc_scratch_11`, and `ui_flip_work` has the
+intended guard/label changes. The timer path adds a private store/reload and an
+unsigned comparison (eight nominal cycles on the non-page-crossing path);
+off-beam cycle equality is not required, but existing frame deadlines still are.
+No budget, timer threshold, timeout, stack bound or raster reference changes.
+
+`/home/opencode/chess-c26-conversion/flip-work-guards-218/` retains baseline,
+signed/unsigned/masked source variants, compiler output, linked builds,
+production build, `compare.pl`/`comparison.json` and `symbolic-comparison.json`.
+The signed-cast form overflows bank5; the masked form also links but the clearer
+unsigned guard form is retained. The initial baseline command omitted `VCS_DIR`
+and failed before compilation; its log is preserved separately from the
+successful baseline build. The first exact-image comparison correctly rejected
+the changed ROM; the retained report explicitly records intentional changes
+and still enforces stack equality and unchanged unrelated routine sizes.
+The retained `check-entry.pl` executes the actual emitted entry instructions
+with a small instruction model: all **65,536 rank/timer pairs** and a further
+**256 low-offset values** match baseline work decisions, slot transfers and
+timer-read counts (**65,792 cases**). This is a guard-specific host check, not
+native or frame-deadline certification. The three migration/assembly-inventory
+checks pass in `checks.log` after correcting the evidence-tag comment.
+
+Block `renderer.c26:ui_flip_work:39` remains assembly. Follow-up 219 tried
+whole-word `offset++`, explicit `offset := offset + 1`, then explicit low-byte
+increment plus a legal symbolic high-byte address-view increment. All three
+compiled forms overflow pinned bank5.
+The former expands the word update through scratch copies and add-with-carry;
+the latter materializes the symbolic high-byte address through scratch/pointer
+setup and indirect read/add/store. Backward high/low byte guards also emit
+inverted branches plus jumps rather than the compact assembly branches.
+An initial cast-expression indexing spelling was rejected by the parser and
+is retained separately, not counted as a capacity trial. Sources, emitted
+assembly and rejection logs are retained under
+`/home/opencode/chess-c26-conversion/flip-work-tail-219/`.
+
+This is the requested stop boundary: compact high-byte address-view increments,
+word increments and backward byte-guard lowering need general compiler work.
+No tool changes were made. Block 38 remains candidate 49 pending the short gate
+and broader selected chess validation; accepted tally **48 converted / 128
+pending / zero unvisited**. The first short gate passed 935/936 checks but
+rejected the new migration marker's `follow-up 218` wording: the checker requires
+`sweep-218`. The comment is corrected without changing executable code or the
+checker. That run is preserved in `iteration.log`; the rerun passes **936/936**
+in `iteration-final.log` (709 compiler, 172 executable, 55 component checks).
+The broader selected chess run is now running externally in tmux
+`chess-work-guards-218`, launched from the repository `test` directory using
+`run-chess.sh`; results are recorded in `chess.log`, `chess-times.tsv` and
+`chess.exit`. Acceptance remains pending that run.
+No fresh full-suite/native or physical-console certification is claimed.
+Changes are uncommitted/unmerged; nothing was pushed.
 
 ## Follow-up 217: indexed-byte shift dispatch and descending loops
 
