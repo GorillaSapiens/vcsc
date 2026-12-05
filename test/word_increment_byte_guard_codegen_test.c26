@@ -1,0 +1,36 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc work
+// expectasmordered: @user_again:
+// expectasmordered: inc counter
+// expectasmordered: bne @word_increment_done_
+// expectasmordered: inc counter + 1
+// expectasmordered: lda counter + 1
+// expectasmordered: bne @user_again
+// expectasmordered: lda counter
+// expectasmordered: cmp #$09
+// expectasmordered: bne @user_again
+// expectasmordered: .proc prefix
+// expectasmordered: inc counter
+// expectasmordered: inc counter + 1
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint16_t counter;
+void work(void) {
+   again:
+   ;
+   counter++;
+   if ((uint8_t)(counter >> 8) != 0) {
+      goto again;
+   }
+   if ((uint8_t)counter != 9) {
+      goto again;
+   }
+}
+void prefix(void) {
+   ++counter;
+}
+void main(void) {
+   work();
+   prefix();
+}

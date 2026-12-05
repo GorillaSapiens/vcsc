@@ -746,35 +746,24 @@ bank5 void ui_flip_work(void) {
    ui_flip_build();
    ui_color_prepare();
    ui_store();
-   // ASM-MIGRATION: problematic (renderer.c26:ui_flip_work:39). Follow-up 219 word/byte-view increment trials overflow bank5; compact high-byte increments and backward byte-guard lowering needed.
-   asm {
-      dec.z rank
-      inc.z offset
-      bne @offset_ready
-      inc.z offset + 1
-      @offset_ready:
-      lda.z offset + 1
-      bne @user_flip_next
-      lda.z offset
-      cmp #9
-      bne @user_flip_next
-      inc.z rank
-      inc.z rank
-      lda #0
-      sta.z offset
-      sta.z offset + 1
-      jmp @user_flip_next
-      @user_flip_done:
-      lda.z rank
-      cmp #18
-      bne @flip_return
-      lda #0
-      sta.z startup_phase
-      lda.z ui_cursor
-      sta.z ui_dirty
-      lda.z ui_selected
-      sta.z ui_dirty_next
-      @flip_return:
+   // C26-MIGRATION: renderer.c26:ui_flip_work:39; identical ROM and unchanged 90-byte routine (sweep-220).
+   rank--;
+   offset++;
+   if ((uint8_t)(offset >> 8) != 0) {
+      goto flip_next;
+   }
+   if ((uint8_t)offset != 9) {
+      goto flip_next;
+   }
+   rank++;
+   rank++;
+   offset := 0;
+   goto flip_next;
+   flip_done:
+   if (rank == 18) {
+      startup_phase := 0;
+      ui_dirty := ui_cursor;
+      ui_dirty_next := ui_selected;
    }
 }
 

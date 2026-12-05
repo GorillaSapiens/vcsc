@@ -1,0 +1,128 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint16_t counter;
+uint16_t input;
+uint16_t actual;
+uint16_t result;
+uint8_t high;
+uint8_t low;
+uint32_t wide;
+void increment(void) {
+   counter++;
+}
+void prefix(void) {
+   ++counter;
+}
+void guards(void) {
+   result := 0;
+   if ((uint8_t)(counter >> 8) != 0) {
+      goto nonzero;
+   }
+   if ((uint8_t)counter >= 41) {
+      goto large;
+   }
+   return;
+   nonzero:
+   result := 1;
+   return;
+   large:
+   result := 2;
+}
+void equal_zero(void) {
+   result := 0;
+   if ((uint8_t)(counter >> 8) == 0) {
+      goto zero;
+   }
+   return;
+   zero:
+   result := 3;
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   input := 0;
+   do {
+      counter := input;
+      increment();
+      actual := counter;
+      // Use subtraction to avoid the optimized increment path in the oracle.
+      if ((uint16_t)(actual - 1) != input) {
+         fail(1);
+      }
+      counter := input;
+      prefix();
+      if (counter != actual) {
+         fail(2);
+      }
+      counter := input;
+      high := (uint8_t)(input >> 8);
+      low := (uint8_t)input;
+      guards();
+      if (high) {
+         if (result != 1) {
+            fail(3);
+         }
+      }
+      else {
+         if (low >= 41) {
+            if (result != 2) {
+               fail(4);
+            }
+         }
+         else {
+            if (result != 0) {
+               fail(5);
+            }
+         }
+      }
+      equal_zero();
+      if (high) {
+         if (result != 0) {
+            fail(6);
+         }
+      }
+      else {
+         if (result != 3) {
+            fail(7);
+         }
+      }
+      // Advance independently: do not validate an increment with itself.
+      input := input - 0xffff;
+   }
+   while (input);
+   counter := 0xffff;
+   result := counter++;
+   if (result != 0xffff || counter != 0) {
+      fail(8);
+   }
+   result := ++counter;
+   if (result != 1 || counter != 1) {
+      fail(9);
+   }
+   wide := 0x12345678;
+   if ((uint8_t)(wide >> 16) == 0x34) {
+      goto wide_ready;
+   }
+   fail(10);
+   wide_ready:
+   ;
+   counter := 0x00ff;
+   if ((uint8_t)(counter++ >> 8) == 0) {
+      goto effect_ready;
+   }
+   fail(11);
+   effect_ready:
+   if (counter != 0x0100) {
+      fail(12);
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

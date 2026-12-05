@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <ctype.h>
+#include <limits.h>
 
 #include "ast.h"
 #include "abi_meta.h"
@@ -5171,6 +5172,43 @@ static int compile_byte_selection_graph(ASTNode *list, int start, Context *ctx) 
    return end - start + 1;
 }
 
+//! @brief Increment an ordinary unsigned word when its expression value is discarded.
+//! Only a bare scalar is eligible: pointer/ref/hardware/BCD updates retain the
+//! generic ordered read/add/write lowering. INC's extra bus write is safe only
+//! for ordinary RAM. Valued prefix/postfix expressions never enter this path.
+static bool compile_discarded_u16_increment(ASTNode *stmt, Context *ctx) {
+   ASTNode *expr = (ASTNode *)unwrap_expr_node(stmt);
+   LValueRef lv;
+   ContextEntry entry;
+   char symbol[256], buffer[256];
+   const char *name, *address, *done;
+   bool increment, prefix;
+   if (!classify_incdec_lvalue_expr(expr, &increment, &prefix) || !increment ||
+       !is_empty(expr->children[1]) ||
+       !(name = counted_loop_incdec_name(expr)) ||
+       !resolve_lvalue(ctx, expr, &lv) || !lv.name || strcmp(name, lv.name) ||
+       lv.size != 2 || !type_is_unsigned_integer(lv.type) || type_is_bcd_integer(lv.type) ||
+       declarator_pointer_depth(lv.declarator) || declarator_array_count(lv.declarator) ||
+       lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield ||
+       lv.indirect || lv.needs_runtime_address || lv.offset < 0 || lv.offset == INT_MAX ||
+       !(lv.is_static || lv.is_zeropage || lv.is_global)) return false;
+   entry = (ContextEntry){ .name = lv.name, .type = lv.type, .declarator = lv.declarator,
+      .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global,
+      .offset = lv.offset, .size = lv.size };
+   if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) return false;
+   require_lvalue_readable(&lv);
+   require_lvalue_writable(&lv);
+   emit_lvalue_semantic_use(ctx, &lv, "read");
+   emit_lvalue_semantic_use(ctx, &lv, "write");
+   address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   done = next_label("word_increment_done");
+   if (lv.offset) emit(&es_code, "    inc %s + %d\n", address, lv.offset);
+   else emit(&es_code, "    inc %s\n", address);
+   emit(&es_code, "    bne %s\n    inc %s + %d\n%s:\n", done, address, lv.offset + 1, done);
+   free((void *)done);
+   return true;
+}
+
 //! @brief Lower a suffix of one statement list.
 static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_index);
 
@@ -6711,7 +6749,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             compile_return_stmt(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
-            compile_expr(stmt, ctx);
+            if (!compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
             ASTNode *list = stmt->children[0];
@@ -6753,7 +6791,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             compile_statement_list(stmt, ctx);
          }
          else {
-            compile_expr(stmt, ctx);
+            if (!compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
 

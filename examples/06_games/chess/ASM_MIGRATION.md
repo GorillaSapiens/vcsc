@@ -55,6 +55,13 @@ externally in tmux `chess-work-guards-218`. Follow-up 219 stops at block **39**,
 whole-word and legal byte-address increment trials exceed bank5 capacity.
 The accepted tally stays **48 converted / 128 pending / zero unvisited**.
 
+The block-38 checkpoint was committed and fast-forward merged into local
+`chess` as `7ae20533`, with broader validation still pending. Follow-up 220 now
+stages block **39** as candidate conversion 50 using general compact unsigned
+word increments and byte-slice conditional-goto lowering. Its entire ROM,
+112 routine layouts and nine stack metrics match the block-38 baseline exactly.
+The accepted tally remains **48 converted / 128 pending** pending validation.
+
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
 `.same`/`.cross` constraints in off-beam code. Existing frame deadlines, mapper
@@ -2700,6 +2707,72 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-up 220: compact word increment and byte-slice goto guards
+
+After committing/merging the prior checkpoint as `7ae20533`, block
+`renderer.c26:ui_flip_work:39` is staged as readable C26: decrement rank,
+increment the unsigned word offset, test high/low byte completion with backward
+gotos, reset the row state, and update dirty/completion state. `ui_flip_work`
+now contains no assembly. The earlier failed word, expanded-add and byte-address
+trials remain in follow-up 219; no numeric address or assembly workaround is
+introduced.
+
+The compiler lowers a discarded bare unsigned binary-word prefix/postfix
+increment of ordinary direct storage to `INC low / BNE ready / INC high`.
+The complete storage/type/shape check precedes emission, with normal read/write
+permission checks and semantic-use metadata. Valued increments, pointer/ref/
+hardware accesses, indexed/member targets, signed/BCD types and runtime
+addresses retain generic lowering. Only statement-position increments use the
+new path; an increment wrapped directly by a label retains the existing label
+lowerer. The fixture puts an explicit empty statement after its backward label
+to exercise the intended statement-position path.
+
+Conditional-goto guards can now use the existing proven unsigned binary-integer
+byte-slice classifier. This yields direct byte loads/comparisons/branches for
+casts such as `(uint8_t)(offset >> 8)` and `(uint8_t)offset`; zero comparisons
+consume load-produced Z directly. The proof rejects non-byte-aligned shifts,
+out-of-range slices, signed/BCD sources, pointers, refs and hardware sources.
+The assembler retains ordinary branch-range handling; no branch-range/page
+policy or mixed-assembly peephole restriction was relaxed. General high-byte
+pointer-view increment lowering is unnecessary for this conversion and remains
+unimplemented.
+
+The baseline, unchanged source with new compiler, isolated compact candidate
+and production images match every byte at SHA-256
+`60d94b413091bca6ece8bca879d0d6e867c5a1338523c0822a178b52e113e348`.
+All **112 linked routine layouts**, bank usage and **nine stack metrics** match;
+`ui_flip_work` remains **90 bytes** with **35 bytes** free in bank5.
+Follow-up 220 retains sources, logs, emitted assembly and linked builds under
+`/home/opencode/chess-c26-conversion/flip-work-tail-220/`; `comparison.json`
+records the exact comparison using follow-up 217's strict comparator.
+
+Four new fixtures cover exact compact output and backward guards, const-write
+errors, valued/hardware/indexed/side-effectful-guard fallbacks, and executable results for all
+**65,536 word values**, including prefix/postfix wrap and byte guard decisions.
+The executable oracle uses subtraction rather than the optimized increment.
+The expanded focused selection passes **7/7** before final conservative
+bare-target restriction/indexed fallback coverage; the final short gate will
+cover that restriction. The initial exact-code fixture attached the increment
+directly to a label, so ordinary label lowering retained the generic update;
+that failed output is retained in `guard-test.s26`/`focused.log`. Initial build
+logs also retain a missing `<limits.h>` failure under `-Werror`, then a capacity
+trial before the statement-expression dispatch was connected to the new path.
+These were fixed without relaxing compiler warnings or validation requirements.
+
+The initial short gate passes **940/940** in `iteration.log` (712 compiler,
+173 executable and 55 component checks). The final rebuild/rerun covering the
+last conservative target restriction and additional fallback assertions also
+passes **940/940** in `iteration-final.log`. The final production rebuild
+(`production-final/`) matches the same ROM, 112 layouts and nine stack metrics.
+A fresh external selected chess run is running in tmux `chess-work-tail-220`,
+launched from the repository `test` directory using `run-chess.sh`, covering
+blocks 38/39 together. Results are retained in `chess.log`, `chess-times.tsv`
+and `chess.exit`. Accepted tally **48 converted / 128 pending / zero
+unvisited**, with blocks 38/39 staged as candidates 49/50. No fresh full-suite,
+native or physical-console certification is claimed. At the user's request,
+the compiler/block-39 work is being committed and merged into local `chess`
+as a validation-pending checkpoint; nothing is pushed.
 
 ## Follow-ups 218–219: viewpoint-work entry and next tool boundary
 

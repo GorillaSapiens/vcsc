@@ -1,0 +1,40 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc valued
+// expectasmordered: adc #$01
+// expectasmordered: .proc hardware
+// expectasmordered: adc #$01
+// expectasmordered: .proc indexed
+// expectasmordered: adc #$01
+// expectasmordered: .proc effect_guard
+// expectasmordered: adc #$01
+// forbidasm: @word_increment_done_
+include "machine_6502.c26"
+uint16_t counter;
+uint16_t result;
+uint16_t control@[0x2000/0x2000];
+uint16_t counters[2];
+void valued(void) {
+   result := counter++;
+   result := ++counter;
+}
+void hardware(void) {
+   control++;
+}
+void main(void) {
+   valued();
+   hardware();
+   indexed();
+   effect_guard();
+}
+void indexed(void) {
+   counters[1]++;
+}
+void effect_guard(void) {
+   if ((uint8_t)(counter++ >> 8) != 0) {
+      goto done;
+   }
+   result := 3;
+   done:
+   ;
+}

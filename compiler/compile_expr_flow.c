@@ -2826,7 +2826,10 @@ bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
              mask_operand.lv.is_ref) return false;
       }
    }
-   else lhs = classify_direct_byte_operand(ctx, source, false);
+   else {
+      lhs = classify_direct_byte_operand(ctx, source, false);
+      if (!lhs.valid && comparison) classify_direct_u8_byte_slice(ctx, source, &lhs);
+   }
    if (!direct_byte_operand_is_plain_uint8(&lhs) || lhs.immediate ||
        (!lhs.direct_memory && !lhs.local_scratch && !lhs.register_x)) return false;
    if (!comparison) {
@@ -2903,6 +2906,11 @@ bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label)
    if (expr->count == 2 && (!strcmp(expr->name, "==") || !strcmp(expr->name, "!=")) &&
        expr_is_integer_constant_expr(expr->children[1], &constant) && constant == 0) {
       source = classify_direct_byte_operand(ctx, expr->children[0], false);
+      if (!source.valid && classify_direct_u8_byte_slice(ctx, expr->children[0], &source)) {
+         emit_load_direct_byte_operand(ctx, &source);
+         emit(&es_code, "    %s %s\n", !strcmp(expr->name, "!=") ? "bne" : "beq", label);
+         return true;
+      }
       if (direct_byte_operand_is_plain_uint8(&source))
          return compile_direct_u8_test_branch_false(expr->children[0], ctx, label,
                                                    !strcmp(expr->name, "!="));
