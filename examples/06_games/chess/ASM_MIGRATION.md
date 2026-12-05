@@ -12,26 +12,29 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**40 converted, 136 problematic, zero unvisited**. This completes the visitation
+**42 converted, 134 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 259 executable instructions and twenty-seven labels, plus one zero-byte equate.
+remove 269 executable instructions and thirty labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
-Block 30 is now a **candidate 41st conversion under validation** (follow-up 206).
+Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
 `.same`/`.cross` constraints in off-beam code. Existing frame deadlines, mapper
 safety, gameplay checks and stack limits still apply. No new page-constraint
-feature or pointer-storage contract is needed for this candidate.
+feature or pointer-storage contract is needed for this conversion.
 
 The user requested committing all current work and merging it into local
 `chess` after the five reported suite failures were reproduced and fixed.
 The final short gate passes **924/924** and the targeted failure/regression
-selection passes **8/8**. Broader chess validation has **15/16 passed**, including
-production gameplay, exact louvre pixels and TIA profiles; the UI selection is
-still running externally. Block 30 remains pending final validation in the
-acceptance tally even though its C26 candidate is included in the requested
-commit/merge. No full-suite or physical-console certification is claimed.
+selection passes **8/8**. Broader chess validation has completed **16/16 passed**,
+including production gameplay, exact louvre pixels, TIA profiles and every UI
+scenario. Its exit status is zero in `store-tail-206/chess-final.exit`; all
+summaries were inspected. Block 30 is included in commit `8b4ea186`, merged
+into local `chess`. The portable compiler-default change is committed and
+merged as `09b83ae3`. No full repository-suite or physical-console
+certification is claimed. Follow-up 208 accepts block 31 after its byte-identical
+ROM/layout/stack comparisons and **924/924** short-gate checks passed.
 
 Each counted braced off-beam block has a stable `file:function:ordinal` ID and
 an `ASM-MIGRATION: unvisited` or `ASM-MIGRATION: problematic` comment immediately
@@ -2660,6 +2663,39 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-up 208: flipped-board piece-art address setup
+
+The next stable ID is `renderer.c26:ui_flip_build:31`. Its isolated C26 is:
+
+```c
+      operand := (uint16_t)&ui_art[0];
+```
+
+The current general address lowering now emits exactly the original four
+instructions: immediate low-byte load, zero-page `operand` store, immediate
+high-byte load, and zero-page `operand + 1` store. The block remains **8 bytes**
+and its containing `ui_flip_build` remains **262 bytes**. The multi-bank
+`ui_art` binding still resolves to the correct bank-0 copy; no numeric RAM or
+artwork address was added. No compiler change was needed in this follow-up.
+
+`/home/opencode/chess-c26-conversion/flip-art-208/` retains the original source,
+isolated candidate source, both builds, actual linked listings, a production
+build and reproducible `compare.pl`/`comparison.json`. All four compared ROMs
+(baseline, isolated candidate, production candidate and previously validated
+block-30 ROM) are byte-identical at SHA-256
+`0de762386407ff375f4f95cfbad4291d4923428d4c7363af082b2c0da4bc9dff`;
+all **112 routine layouts** and **nine stack metrics** also match exactly.
+This preserves the historical rejected sweep-027 rather than editing its
+earlier measurements.
+
+The new short gate passes **924/924** in `flip-art-208/iteration.log`: 700
+compiler, 169 C26 executable and 55 component/chess checks; all three summaries
+were inspected. Block 31 is accepted as the 42nd conversion. The tally is
+**42 converted / 134 pending / zero unvisited**. The previous broader
+chess selection finished **16/16 passed**, including its complete UI cases;
+its ROM is identical, but that is not a fresh native run of this source edit.
+The block-31 changes have not been committed or merged.
 
 ## Follow-ups 152–154: copy-write loop and byte-offset tail
 

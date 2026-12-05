@@ -637,13 +637,8 @@ bank0 void ui_flip_build(void) {
    }
    if (rank < 16 && slot < 8) {
       ui_read();
-      // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:31). sweep-027 symbolic artwork-address cast overflows bank0.
-      asm {
-         lda #<ui_art
-         sta.z operand
-         lda #>ui_art
-         sta.z operand + 1
-      }
+      // C26-MIGRATION: renderer.c26:ui_flip_build:31; 8 -> 8 bytes, identical ROM and unchanged 262-byte routine (sweep-208).
+      operand := (uint16_t)&ui_art[0];
       value := ui_piece & 7;
       // ASM-MIGRATION: problematic (renderer.c26:ui_flip_build:32). sweep-025 grows ui_flip_build 262 -> 265 bytes.
       asm {
