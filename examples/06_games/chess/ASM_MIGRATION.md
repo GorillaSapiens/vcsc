@@ -12,16 +12,20 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**43 converted, 133 problematic, zero unvisited**. This completes the visitation
+**44 converted, 132 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 276 executable instructions and thirty labels, plus one zero-byte equate.
+remove 280 executable instructions and thirty labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 
 Block 32 is the **accepted 43rd conversion** (follow-up 210).
 Its nested-local Y handoff reproduces the original nine bytes and full ROM;
 the focused checks pass **8/8**, and the new short gate passes **927/927**.
-The accepted tally is **43 converted / 133 pending**.
+After block 32, the accepted tally was **43 converted / 133 pending**.
+
+Block 32 was committed and merged into local `chess` as `51737219`.
+Block 33 is the **accepted 44th conversion** (follow-up 211), with an identical
+ROM, routine layouts and stack metrics and **927/927** short-gate checks passed.
 
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
@@ -2669,6 +2673,34 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
 
+## Follow-up 211: flipped-board file-art address setup
+
+Stable ID `renderer.c26:ui_flip_build:33` now uses a symbolic address:
+
+```c
+         operand := (uint16_t)&ui_flip_files[0];
+```
+
+The current general address lowering emits exactly the original four
+instructions, **8 -> 8 bytes**. `ui_flip_build` remains **262 bytes**, with no
+compiler change required. The historical sweep-052 rejection is preserved;
+it measured an earlier compiler, not this successful follow-up.
+
+`/home/opencode/chess-c26-conversion/flip-files-211/` retains isolated baseline
+and candidate sources, their builds, the actual production-source build,
+maps/listings and reproducible `compare.pl`/`comparison.json`. All three ROMs
+match every byte at SHA-256
+`0de762386407ff375f4f95cfbad4291d4923428d4c7363af082b2c0da4bc9dff`;
+all **112 routine layouts** and **nine stack metrics** match exactly. No
+numeric address, additional assembly, RAM growth or relaxed constraint was
+introduced. The assembly inventory records the four removed instructions.
+
+The short gate passes **927/927** in `flip-files-211/iteration.log`: 702 compiler,
+170 C26 executable and 55 component/chess checks. All three summaries were
+inspected. The tally is **44 converted / 132 pending / zero unvisited**. The identical
+ROM preserves earlier native evidence, but no fresh native/full-suite or
+physical-console certification is claimed. Block-33 changes are uncommitted.
+
 ## Follow-up 210: flipped-board piece-art offset and Y handoff
 
 Stable ID `renderer.c26:ui_flip_build:32` now uses a named byte temporary:
@@ -2711,7 +2743,8 @@ The required short gate passes **927/927** in `iteration.log`: 702 compiler,
 170 C26 executable and 55 component/chess checks. All three summaries were
 inspected. Block 32 is accepted at **43 converted / 133 pending / zero unvisited**. The ROM
 is identical to the earlier broader validated chess image, but no fresh native
-or full repository-suite certification is claimed. Changes are uncommitted.
+or full repository-suite certification is claimed. Committed and merged into
+local `chess` as `51737219`; nothing pushed.
 
 ## Follow-up 208: flipped-board piece-art address setup
 
