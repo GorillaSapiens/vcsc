@@ -1,0 +1,42 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc live
+// expectasmordered: sta live$offset
+// expectasmordered: ldy live$offset
+// expectasmordered: .proc asm_escape
+// expectasmordered: sta asm_escape$offset
+// expectasmordered: ldx asm_escape$offset
+// expectasmordered: .proc persistent
+// expectasmordered: ldy persistent$offset
+include "machine_6502.c26"
+uint8_t enabled;
+uint8_t source;
+uint8_t result;
+void live(void) {
+   if (enabled) {
+      uint8_t offset := source + 1;
+      $Y := offset;
+      result := offset;
+   }
+}
+void asm_escape(void) {
+   if (enabled) {
+      uint8_t offset := source + 1;
+      $X := offset;
+   }
+   asm {
+      lda asm_escape$offset
+      sta result
+   }
+}
+void persistent(void) {
+   if (enabled) {
+      static uint8_t offset := source + 1;
+      $Y := offset;
+   }
+}
+void main(void) {
+   live();
+   asm_escape();
+   persistent();
+}

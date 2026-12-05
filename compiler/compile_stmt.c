@@ -5570,15 +5570,31 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    return node->count - start;
 }
 
+//! @brief Check the whole function except an adjacent declaration/consumer pair.
+static bool dead_byte_register_mentions_outside(const ASTNode *node, const char *name,
+                                               const ASTNode *decl, const ASTNode *load) {
+   if (!node || node == decl || node == load) return false;
+   if (node->kind == AST_IDENTIFIER && node->strval && !strcmp(node->strval, name))
+      return true;
+   if (node->kind == AST_ASM && node->strval && strstr(node->strval, name))
+      return true;
+   for (int i = 0; i < node->count; ++i) {
+      if (dead_byte_register_mentions_outside(node->children[i], name, decl, load))
+         return true;
+   }
+   return false;
+}
+
 //! @brief Forward a dead automatic byte into an adjacent explicit X/Y load.
-//! At function scope no other lexical/assembly use or shadow can observe the
-//! slot. Even a backedge repeats the initializer and consumer atomically.
+//! Across the entire function no other lexical/assembly use or shadow may
+//! observe the slot, including outside a nested block containing the pair.
+//! Even a backedge repeats the initializer and consumer atomically.
 static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ctx) {
    ASTNode *decl, *items, *item, *initializer, *load;
    const ASTNode *declarator;
    const char *name, *source, *reg;
    ContextEntry *entry;
-   if (!node || !ctx || ctx->statement_root != node ||
+   if (!node || !ctx || !ctx->statement_root ||
        start + 1 >= node->count || ctx->register_x_active) return 0;
    decl = node->children[start];
    load = node->children[start + 1];
@@ -5599,10 +5615,8 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
        declarator_pointer_depth(declarator) || declarator_array_count(declarator) ||
        is_empty(initializer) || dual_index_mentions(initializer, name) ||
        !direct_u8_expr_range(ctx, initializer, NULL, NULL)) return 0;
-   for (int i = 0; i < node->count; ++i) {
-      if (i == start || i == start + 1) continue;
-      if (dual_index_mentions(node->children[i], name)) return 0;
-   }
+   if (dead_byte_register_mentions_outside(ctx->statement_root, name, decl, load))
+      return 0;
    entry = ctx_lookup(ctx, name);
    if (!entry || entry->size != 1 || entry->is_global ||
        entry->is_absolute_ref || entry->is_ref ||

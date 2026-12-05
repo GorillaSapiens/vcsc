@@ -12,11 +12,16 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**42 converted, 134 problematic, zero unvisited**. This completes the visitation
+**43 converted, 133 problematic, zero unvisited**. This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. The conversions
-remove 269 executable instructions and thirty labels, plus one zero-byte equate.
+remove 276 executable instructions and thirty labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
+
+Block 32 is the **accepted 43rd conversion** (follow-up 210).
+Its nested-local Y handoff reproduces the original nine bytes and full ROM;
+the focused checks pass **8/8**, and the new short gate passes **927/927**.
+The accepted tally is **43 converted / 133 pending**.
 
 Block 30 is the **accepted 41st conversion** (follow-up 206).
 The clarified policy permits symbolic RAM relocation and does not require
@@ -2663,6 +2668,50 @@ Evidence: `/home/opencode/chess-c26-conversion/store-tail-206/`.
 **Acceptance tally pending validation: 40 converted / 136 pending / zero
 unvisited**, with block 30 staged as the candidate next conversion. No commit,
 merge or push has been made. No fresh full/native certification is claimed.
+
+## Follow-up 210: flipped-board piece-art offset and Y handoff
+
+Stable ID `renderer.c26:ui_flip_build:32` now uses a named byte temporary:
+
+```c
+      uint8_t art_offset := (uint8_t)((value << 3) + value);
+      $Y := art_offset;
+```
+
+The initial local-variable trial reproduced sweep-025's **262 -> 265-byte**
+routine growth: nested blocks did not qualify for existing dead-byte-to-X/Y
+forwarding. A direct expression in `$Y := ...` was also tried and correctly
+rejected by the existing DRA restriction. That restriction was not expanded.
+Both rejected trials and the original production source are retained under
+`/home/opencode/chess-c26-conversion/flip-offset-210/`.
+
+The general compiler change extends the existing adjacent automatic-byte and
+X/Y-consumer proof to nested statement lists. It scans the **whole function**,
+excluding only the declaration and its adjacent consumer, for all other C
+mentions, shadow declarations and assembly spellings. Live, persistent,
+address-bound, ref, non-byte and otherwise unsupported cases retain ordinary
+storage. Initializers still require the existing safe direct-byte expression
+classifier; no mixed-assembly peephole policy changes were made.
+
+The final code is the original `LDA / ASL / ASL / ASL / CLC / ADC / TAY`:
+**9 -> 9 bytes**, with `ui_flip_build` still **262 bytes**. Baseline,
+isolated candidate and production candidate match every ROM byte at SHA-256
+`0de762386407ff375f4f95cfbad4291d4923428d4c7363af082b2c0da4bc9dff`;
+all **112 routine layouts** and **nine stack metrics** match. Evidence includes
+the builds, maps/listings, reusable `compare.pl` and `comparison.json`.
+
+New tests cover nested if/loop X/Y code generation, live/assembly-visible/static
+fallbacks, and executable results for all 256 input bytes, including overflow,
+carry/zero/negative flags, untouched registers and a skipped conditional arm.
+The focused selection passes **8/8** in `focused-final.log`. The initial exact
+assembly test expected `asl a` rather than this emitter's canonical `asl`;
+that spelling was corrected, with the failure retained in `focused.log`.
+
+The required short gate passes **927/927** in `iteration.log`: 702 compiler,
+170 C26 executable and 55 component/chess checks. All three summaries were
+inspected. Block 32 is accepted at **43 converted / 133 pending / zero unvisited**. The ROM
+is identical to the earlier broader validated chess image, but no fresh native
+or full repository-suite certification is claimed. Changes are uncommitted.
 
 ## Follow-up 208: flipped-board piece-art address setup
 

@@ -1,0 +1,36 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc nested_y
+// expectasmordered: lda source
+// expectasmordered: asl
+// expectasmordered: asl
+// expectasmordered: asl
+// expectasmordered: clc
+// expectasmordered: adc source
+// expectasmordered: tay
+// expectasmordered: .proc nested_x
+// expectasmordered: adc source
+// expectasmordered: tax
+// forbidasm: nested_y$offset
+// forbidasm: nested_x$offset
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t enabled;
+uint8_t source;
+void nested_y(void) {
+   if (enabled) {
+      uint8_t offset := (uint8_t)((source << 3) + source);
+      $Y := offset;
+   }
+}
+void nested_x(void) {
+   while (enabled) {
+      uint8_t offset := (uint8_t)((source << 3) + source);
+      $X := offset;
+      enabled := 0;
+   }
+}
+void main(void) {
+   nested_y();
+   nested_x();
+}
