@@ -518,7 +518,7 @@ bank6 void ui_rules_step(void) {
       cmp #1
       beq @user_move_ray
       cmp #2
-      beq @find_king
+      beq @user_find_king
       cmp #3
       beq @attack_scan
       jmp @attack_ray
@@ -612,40 +612,24 @@ bank6 void ui_rules_step(void) {
    }
    ui_pixels[2] := ui_pixels[7];
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:19). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      lda.z ui_pixels + 3
-      and #7
-      bne @reject
-      clc
-      lda.z ui_pixels + 7
-      adc.z ui_pixels + 6
-      sta.z ui_pixels + 7
-      jmp @work
-      @user_king_begin:
-      lda #1
-      ldx.z ui_colors + 5
-      cpx #2
-      bne.same @virtual_ready
-      lda #2
-      @virtual_ready:
-      sta.z ui_colors + 4
-      lda #2
-      sta.z ui_valid
-      lda #0
-      sta.z ui_pixels + 4
-      lda.z ui_pixels + 0
-      and #8
-      beq.same @find_king
-      lda #63
-      sta.z ui_pixels + 4
-      @find_king:
-      lda.z ui_pixels + 4
-      bmi @missing_king
-      cmp #64
-      bcs @missing_king
-      sta.z ui_pixels + 2
+   // C26-MIGRATION: rules.c26:ui_rules_step:19; ray advance and king-scan entry (sweep-245).
+   if (ui_pixels[3] & 7) {
+      goto reject;
    }
+   ui_pixels[7] += ui_pixels[6];
+   goto work;
+   king_begin:
+   ui_colors[4] := (ui_colors[5] == 2) ? 2 : 1;
+   ui_valid := 2;
+   ui_pixels[4] := 0;
+   if (ui_pixels[0] & 8) {
+      ui_pixels[4] := 63;
+   }
+   find_king:
+   if (ui_pixels[4] >= 64) {
+      goto missing_king;
+   }
+   ui_pixels[2] := ui_pixels[4];
    ui_rules_fetch();
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:20). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
@@ -775,7 +759,7 @@ bank6 void ui_rules_step(void) {
       rts
       ; Isolated test-only promotion fixtures may have no kings. Ordinary games
       ; still reject a position without the moving side's king.
-      @missing_king:
+      @user_missing_king:
       lda.z ui_reset
       and #2
       bne @legal

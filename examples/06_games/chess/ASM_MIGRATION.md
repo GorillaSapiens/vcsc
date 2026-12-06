@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**65 accepted conversions, 111 pending, zero unvisited**. Hover blocks 8/9
+**66 accepted conversions, 110 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,7 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory has **65 C26 markers** (all accepted) and **111 retained assembly markers**,
+inventory now has **66 C26 markers** (all accepted, including block 19) and
+**110 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -745,6 +746,25 @@ and observed-local and hardware-read fallbacks. `make iteration TEST_JOBS=4`
 passed **975/975** (731 compiler, 189 executable, 55 component), exit **0**.
 The byte-identical ROM inherits the earlier **16/16** broader result. Evidence:
 `/home/opencode/chess-c26-conversion/rules-ray-entry-244/`.
+
+### Follow-ups 245–246: ray advance, king scan and the next tool boundary
+
+Block 19 advances an unobstructed move ray or initializes the virtual-board
+mode and king scan. Unsigned `square >= 64` covers both the forward overflow
+and backward underflow of the scan index. The isolated build links at **802
+bytes** for `ui_rules_step` (was 805), with **8 bytes free** in bank6. The
+production ROM differs from block 18. Focused checks passed **3/3**, iteration
+passed **975/975**, and `make chess_test` passed **18/18**, exit **0**. Block 19
+is accepted as conversion **66**. Evidence:
+`/home/opencode/chess-c26-conversion/rules-king-entry-245/`.
+
+Block 20 remains assembly. Three isolated source-only variants fail final bank6
+placement. Splitting the file-offset calculation recovers indexed ROM reads,
+but the compiler spills and reloads the file and target-square bytes around
+their unsigned bounds checks. Assembly keeps the index in X across both table
+reads and the checked target in A for the two fallthrough stores. No tool or
+bank limit was changed. See
+`/home/opencode/chess-c26-conversion/rules-attack-entry-246/`.
 
 ### Current validation policy
 
