@@ -115,13 +115,13 @@ sub decode_png_rgb {
 }
 
 @ARGV>=2 && @ARGV<=3
-   or die "usage: $0 SNAPSHOT.png pass|fail [F8|F6|F4|FA|FA2|4KSC|F8SC|F6SC|F4SC|E0|FE|WD|3F|3E|DPC|??????]\n";
+   or die "usage: $0 SNAPSHOT.png pass|fail [F8|F6|F4|FA|FA2|4KSC|OMNI|F8SC|F6SC|F4SC|E0|FE|WD|3F|3E|DPC|??????]\n";
 my $expect=lc($ARGV[1]);
 $expect eq 'pass' || $expect eq 'fail'
    or die "result must be pass or fail\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:F[0468](?:SC)?|FA|FA2|4KSC|E0|FE|WD|3F|3E|DPC|\?{6})$/
-   or die "cart type must be F8/F6/F4/F0/FA/FA2/4KSC, F8SC/F6SC/F4SC, E0, FE, WD, 3F, 3E, DPC, or ??????\n";
+$cart =~ /^(?:F[0468](?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|\?{6})$/
+   or die "cart type must be F8/F6/F4/F0/FA/FA2/4KSC/OMNI, F8SC/F6SC/F4SC, E0, FE, WD, 3F, 3E, DPC, or ??????\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
 my @center=$rgb_at->(int($width/2),int($height/2));
@@ -242,6 +242,9 @@ my %small=(
    E=>[qw(01111111 01100000 01100000 01111110 01100000 01100000 01100000 01111111)],
    P=>[qw(01111110 01100011 01100011 01111110 01100000 01100000 01100000 01100000)],
    I=>[qw(01111111 00011100 00011100 00011100 00011100 00011100 00011100 01111111)],
+   M=>[qw(01100011 01110111 01111111 01101011 01100011 01100011 01100011 01100011)],
+   N=>[qw(01100011 01110011 01111011 01111111 01101111 01100111 01100011 01100011)],
+   O=>[qw(00111110 01100011 01100011 01100011 01100011 01100011 01100011 00111110)],
    L=>[qw(01100000 01100000 01100000 01100000 01100000 01100000 01100000 01111111)],
    W=>[qw(01100011 01100011 01100011 01100011 01101011 01111111 01110111 01100011)],
    D=>[qw(01111110 01100011 01100011 01100011 01100011 01100011 01100011 01111110)],
@@ -347,7 +350,7 @@ elsif ($cart eq 'DPC') {
 elsif ($cart eq 'FA2') {
    $cart_text=' FA2  ';
 }
-elsif ($cart =~ /SC$/) {
+elsif ($cart =~ /SC$/ || $cart eq 'OMNI') {
    $cart_text=' '.$cart.' ';
 }
 else {

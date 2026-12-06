@@ -57,6 +57,9 @@ my $profile=File::Spec->catfile($vcs,'OMNI/mapper.c26');
 my $diagnostic=File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','omni','omni_diagnostic.c26');
 
 my $profile_text=read_file($profile);
+# The optional diagnostic prefix reservation must not change the default map.
+$profile_text =~ s/#ifdef OMNI_ROM_IDENTITIES\n.*?#else\n(.*?)#endif/$1/s
+   or die "OMNI diagnostic ROM identity reservation is missing\n";
 $profile_text =~ /No real hardware currently supports this configuration/ &&
 $profile_text =~ /\$signature:OMNI/ &&
 (()=$profile_text =~ /\$image_size:0x1000/g)==8 &&
@@ -141,6 +144,24 @@ require_ok('build OMNI simulator diagnostic',$driver,'-I',$vcs,'-DSIMULATOR_TEST
    '-Map',$diag_map,$diagnostic,'-o',$diag_bin);
 -s $diag_bin==32768 or die "OMNI diagnostic output size is not 32K\n";
 my $dm=read_file($diag_map);
+my $diag_rom=read_file($diag_bin);
+for my $file (0..6) {
+   substr($diag_rom,$file*4096+0xfe0,3) eq "\xad\xfb\x1f" &&
+   substr($diag_rom,$file*4096+0xffa,6) eq "\xe0\xff\xe0\xff\xe0\xff"
+      or die "OMNI unsupported-F4 reset trailer missing in file bank $file\n";
+}
+map_symbol($dm,'omni_f4_reset')==0xffe0 &&
+substr($diag_rom,0x7fe0,6) eq "\xad\xfb\x1f\x4c".pack('v',map_symbol($dm,'__reset'))
+   or die "OMNI F4 fallback cannot resume in the home file bank\n";
+for my $bank (0..6) {
+   my $address=0xf000-$bank*0x2000;
+   map_symbol($dm,"address_identity$bank")==$address &&
+   ord(substr($diag_rom,(7-$bank)*4096,1))==($address>>12)
+      or die sprintf("OMNI island identity missing at %04X\n",$address);
+}
+unpack('v',substr($diag_rom,0x7ffc,2))==map_symbol($dm,'__reset') &&
+map_symbol($dm,'__reset')!=map_symbol($dm,'__vcsc_startup_full')
+   or die "OMNI address preflight is not the hardware reset entry\n";
 $dm =~ /cartram\s+used=4096 bytes \(100\.00%\).*free=0 bytes/m &&
 $dm !~ /^TRAMPOLINES$/m && $dm !~ /^VECTOR BRIDGES$/m
    or die "OMNI diagnostic does not consume all cartram or generated switched-bank machinery\n$dm";
@@ -160,12 +181,55 @@ $mem->[$sym{omni_data}]==0xA5 &&
 $mem->[$sym{omni_bss}+0]==0x11 &&
 $mem->[$sym{omni_bss}+2047]==0x22 &&
 $mem->[$sym{omni_bss}+4094]==0x33
-   or die "OMNI full cartram initialization/persistence test failed\n";
+    or die "OMNI full cartram initialization/persistence test failed\n";
+
+# Every identity is required. Corrupt each independently and prove that neither
+# stock cartridge-RAM initialization nor the cross-island call chain ran.
+for my $bank (0..6) {
+   my $bad=$diag_rom;
+   substr($bad,(7-$bank)*4096,1)=chr(0);
+   my $bad_bin=File::Spec->catfile($tmp,"omni-bad-identity-$bank.bin");
+   write_file($bad_bin,$bad);
+   my($out)=require_ok("reject OMNI identity $bank",$sim,'--map',$diag_map,
+      sprintf('--stop-pc=0x%04X',$sym{simulator_done}),'--dump-on-stop',$bad_bin);
+   my $bad_mem=parse_hex_dump($out);
+   $bad_mem->[$sym{failure}]==4 && $bad_mem->[$sym{trace}]==0 &&
+   $bad_mem->[$sym{probe_count}]==0 && $bad_mem->[$sym{omni_data}]!=0x5A &&
+   $bad_mem->[$sym{omni_data}]!=0xA5
+      or die "OMNI bad identity did not bypass startup/self-test\n";
+}
+
+# Run the unmodified OMNI image under F4 address decoding, not a patched ROM.
+my $f4_src=File::Spec->catfile($tmp,'f4-layout.c26');
+my $f4_map=File::Spec->catfile($tmp,'f4-layout.map');
+write_file($f4_src,"include \"F4/mapper.c26\"\nvoid main(void) { while (1) {} }\n");
+require_ok('build F4 fallback execution map',$driver,'-I',$vcs,'-Map',$f4_map,
+   $f4_src,'-o',File::Spec->catfile($tmp,'f4-layout.bin'));
+for my $start (0..7) {
+   my($f4_out)=require_ok("reject mirrored OMNI islands under F4 bank $start",$sim,
+      '--map',$f4_map,"--start-bank=$start",
+      sprintf('--stop-pc=0x%04X',$sym{simulator_done}),'--dump-on-stop',$diag_bin);
+   my $f4_mem=parse_hex_dump($f4_out);
+   $f4_mem->[$sym{failure}]==4 && $f4_mem->[$sym{trace}]==0 &&
+   $f4_mem->[$sym{probe_count}]==0
+      or die "F4 aliasing did not reach the early OMNI failure path\n";
+}
 
 my $visible=File::Spec->catfile($tmp,'omni-visible.bin');
-require_ok('build visible OMNI PASS/FAIL cartridge',$driver,'-I',$vcs,$diagnostic,'-o',$visible);
+my $visible_map=File::Spec->catfile($tmp,'omni-visible.map');
+require_ok('build visible OMNI PASS/FAIL cartridge',$driver,'-I',$vcs,
+   '-Map',$visible_map,$diagnostic,'-o',$visible);
 my $vrom=read_file($visible);
 length($vrom)==32768 && substr($vrom,0x7ff8,4) eq 'OMNI'
-   or die "visible OMNI diagnostic lost its 32K layout/signature\n";
+    or die "visible OMNI diagnostic lost its 32K layout/signature\n";
+my $vm=read_file($visible_map);
+my($visible_out)=require_ok('reach visible OMNI FAIL display under F4',$sim,
+   '--map',$f4_map,'--start-bank=7',
+   sprintf('--stop-pc=0x%04X',map_symbol($vm,'draw_result')),
+   '--dump-on-stop',$visible);
+my $visible_mem=parse_hex_dump($visible_out);
+$visible_mem->[map_symbol($vm,'failure')]==4 &&
+$visible_mem->[map_symbol($vm,'probe_count')]==0
+   or die "visible OMNI image did not reach FAIL before self-test under F4\n";
 
 print "OMNI 32K direct profile passed\n";

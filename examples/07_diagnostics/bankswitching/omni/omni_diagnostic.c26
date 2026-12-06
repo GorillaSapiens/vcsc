@@ -5,7 +5,54 @@
 // cartridge RAM, ordinary cross-island JSR/RTS and data reads, and leaves a
 // stable green PASS / OMNI display (dark-red FAIL on error).
 
+alias OMNI_ROM_IDENTITIES 1
 include "OMNI/mapper.c26"
+
+// Reserve the first byte of each ROM island independently of object ordering.
+// $1000 is writable RAM, not a ROM identity marker.
+mem identity6 { $start:0x3000 $size:1 $ro $bank:bank6 };
+mem identity5 { $start:0x5000 $size:1 $ro $bank:bank5 };
+mem identity4 { $start:0x7000 $size:1 $ro $bank:bank4 };
+mem identity3 { $start:0x9000 $size:1 $ro $bank:bank3 };
+mem identity2 { $start:0xb000 $size:1 $ro $bank:bank2 };
+mem identity1 { $start:0xd000 $size:1 $ro $bank:bank1 };
+mem identity0 { $start:0xf000 $size:1 $ro $bank:bank0 };
+identity6 const uint8_t address_identity6 := 0x03;
+identity5 const uint8_t address_identity5 := 0x05;
+identity4 const uint8_t address_identity4 := 0x07;
+identity3 const uint8_t address_identity3 := 0x09;
+identity2 const uint8_t address_identity2 := 0x0B;
+identity1 const uint8_t address_identity1 := 0x0D;
+identity0 const uint8_t address_identity0 := 0x0F;
+
+// An F4 emulator can reset in any of its eight file banks, including chunk 0
+// (which is merely the RAM image on OMNI). These inert file trailers normalize
+// only that unsupported F4 view. Real OMNI resets directly to __reset in bank0;
+// it never executes these trailers and normal startup still clears all cartram.
+mem reset7 { $start:0x1fe0 $size:0x20 $ro $bank:bank7 };
+mem reset6 { $start:0x3fe0 $size:0x20 $ro $bank:bank6 };
+mem reset5 { $start:0x5fe0 $size:0x20 $ro $bank:bank5 };
+mem reset4 { $start:0x7fe0 $size:0x20 $ro $bank:bank4 };
+mem reset3 { $start:0x9fe0 $size:0x20 $ro $bank:bank3 };
+mem reset2 { $start:0xbfe0 $size:0x20 $ro $bank:bank2 };
+mem reset1 { $start:0xdfe0 $size:0x20 $ro $bank:bank1 };
+mem reset0 { $start:0xffe0 $size:0x18 $ro $bank:bank0 };
+// LDA $1FFB selects the home file bank, whose next instruction jumps to __reset.
+// The final six bytes provide FFE0 vectors when this file chunk is viewed as F4.
+alias OMNI_F4_RESET_BYTES 0xad,0xfb,0x1f,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xe0,0xff,0xe0,0xff,0xe0,0xff
+reset7 const uint8_t f4_reset7[32] := { OMNI_F4_RESET_BYTES };
+reset6 const uint8_t f4_reset6[32] := { OMNI_F4_RESET_BYTES };
+reset5 const uint8_t f4_reset5[32] := { OMNI_F4_RESET_BYTES };
+reset4 const uint8_t f4_reset4[32] := { OMNI_F4_RESET_BYTES };
+reset3 const uint8_t f4_reset3[32] := { OMNI_F4_RESET_BYTES };
+reset2 const uint8_t f4_reset2[32] := { OMNI_F4_RESET_BYTES };
+reset1 const uint8_t f4_reset1[32] := { OMNI_F4_RESET_BYTES };
+reset0 void omni_f4_reset(void) {
+   asm {
+      lda $1ffb
+      jmp __reset
+   }
+}
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
@@ -202,6 +249,50 @@ void simulator_done(void) {
    }
 }
 #endif
+
+// Override only this diagnostic's reset entry. An F4 emulator aliases all seven
+// reads to one byte. Do not let stock startup touch the $1FF4-$1FFB hotspots
+// while clearing cartram, or let the self-test call an absent ROM island.
+void __reset(void) {
+   asm {
+      sei
+      cld
+      ldx #255
+      txs
+   }
+   if (address_identity6 == 0x03 && address_identity5 == 0x05 &&
+      address_identity4 == 0x07 && address_identity3 == 0x09 &&
+      address_identity2 == 0x0B && address_identity1 == 0x0D &&
+      address_identity0 == 0x0F) {
+      asm {
+         .import __vcsc_startup_full
+         jmp __vcsc_startup_full
+      }
+   }
+   // Unsupported address decoding: initialize only console TIA/RIOT state.
+   // No cartridge RAM, cross-island code or cross-island data is needed to draw.
+   asm {
+      lda #0
+      ldx #$28
+      @clear_tia:
+      sta $44,x
+      dex
+      bpl.same @clear_tia
+      ldx #$7f
+      @clear_ram:
+      sta $80,x
+      dex
+      bpl.same @clear_ram
+   }
+   failure := 0x04;
+#ifdef SIMULATOR_TEST
+   asm {
+      jmp simulator_done
+   }
+#else
+   draw_result();
+#endif
+}
 
 void main(void) {
    // Prove normal reset initialization across the complete 4K cartram island.

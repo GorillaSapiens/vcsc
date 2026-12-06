@@ -268,7 +268,7 @@ sub run_stella_certification {
       # fixed capture frame does not remove that, it only makes the capture
       # itself deterministic -- measured at six consecutive random starts, the
       # frame-40 capture graded PASS every time.
-      for my $attempt (1..3) {
+       for my $attempt (1..($arg{attempts} // 3)) {
          unlink glob(File::Spec->catfile($snapdir,'*.png'));
          my @key_args=$arg{reset} ? ('--reset') : ();
          require_ok("snapshot $label attempt $attempt",$perl,$keys,@key_args) if !$arg{reset};
@@ -319,7 +319,20 @@ sub run_stella_certification {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];
       my($rom)=build_matrix_rom($driver,$vcs,$source,$stella_tmp,$profile,0,1);
       $run_one->(label=>'poisoned_failure',mapper=>'F8SC',start=>0,reset=>1,
-                 rom=>$rom,result=>'fail',cart=>'??????');
+                  rom=>$rom,result=>'fail',cart=>'??????');
+   }
+   my @omni_runs=grep { $selected->($_->{label}) }
+      ({label=>'omni_f4_failure_default'},
+       map { {label=>"omni_f4_failure_start_$_",start=>$_} } 0..7);
+   if (@omni_runs) {
+      my $rom=File::Spec->catfile($stella_tmp,'omni-f4-failure.bin');
+      my $omni=File::Spec->catfile($repo,'examples','07_diagnostics',
+         'bankswitching','omni','omni_diagnostic.c26');
+      require_ok('build unsupported OMNI diagnostic',$driver,'-I',$vcs,$omni,'-o',$rom);
+      for my $run (@omni_runs) {
+         $run_one->(%$run,mapper=>'F4',rom=>$rom,
+            result=>'fail',cart=>'OMNI',attempts=>1);
+      }
    }
    print "Stella bank switching certification passed\n";
 }

@@ -99,7 +99,10 @@ and displays `4KSC` below the green `pass` or red `FAIL` result.
 16-bit JSR/RTS and data references, and displays `OMNI` below `pass`/`FAIL`.
 There is no Stella target because released Atari hardware/emulators do not expose
 PHM's recovered upper address bits; the regression suite executes the cartridge
-with `vcsc-sim`'s selector-free OMNI logical layout.
+with `vcsc-sim`'s selector-free OMNI logical layout. Seven ROM-island identity
+bytes are checked at reset before cartridge-RAM initialization or cross-island
+calls. Unsupported F4 address mirroring takes a home-island-only FAIL display;
+it is also exercised under F4 simulation and Stella, not mistaken for OMNI PASS.
 
 `06_cv/` is the fixed CommaVid CV diagnostic. It uses all 1024 bytes of
 `cartram`, verifies DATA/BSS initialization and the `$F000/$F400` split aliases,

@@ -14,7 +14,7 @@ SOURCE := omni_diagnostic.c26
 TARGET := omni_diagnostic.bin
 
 all: $(TARGET)
-$(TARGET): ../splash.c26
+$(TARGET): ../splash.c26 $(VCS_DIR)/OMNI/mapper.c26
 
 $(TARGET): $(SOURCE)
 	$(VCSC) -I $(VCS_DIR) \
@@ -32,5 +32,6 @@ clean:
 
 # There is intentionally no `play` target yet: no released emulator or physical
 # cartridge implements OmniCart PHM's recovered 16-bit OMNI address space.
+# Stella's F4 interpretation is tested to display FAIL, not to certify OMNI.
 
 .PHONY: all clean fonts

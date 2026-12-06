@@ -51,6 +51,16 @@ bank bank0 {
 };
 
 mem cartram { $start:0x1000 $size:0x1000 $rw };
+#ifdef OMNI_ROM_IDENTITIES
+// Optional diagnostic identity bytes and unsupported-F4 reset trailers.
+mem bank6 { $start:0x3001 $size:0x0fdf $ro };
+mem bank5 { $start:0x5001 $size:0x0fdf $ro };
+mem bank4 { $start:0x7001 $size:0x0fdf $ro };
+mem bank3 { $start:0x9001 $size:0x0fdf $ro };
+mem bank2 { $start:0xb001 $size:0x0fdf $ro };
+mem bank1 { $start:0xd001 $size:0x0fdf $ro };
+mem bank0 { $start:0xf001 $size:0x0fdf $ro $priority:2 };
+#else
 mem bank6 { $start:0x3000 $size:0x1000 $ro };
 mem bank5 { $start:0x5000 $size:0x1000 $ro };
 mem bank4 { $start:0x7000 $size:0x1000 $ro };
@@ -58,3 +68,4 @@ mem bank3 { $start:0x9000 $size:0x1000 $ro };
 mem bank2 { $start:0xb000 $size:0x1000 $ro };
 mem bank1 { $start:0xd000 $size:0x1000 $ro };
 mem bank0 { $start:0xf000 $size:0x0ff8 $ro $priority:2 };
+#endif
