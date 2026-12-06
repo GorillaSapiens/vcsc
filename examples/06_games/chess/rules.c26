@@ -583,24 +583,21 @@ bank6 void ui_rules_step(void) {
    ui_pixels[9] := ui_selected;
    ui_pixels[8] := ui_cursor;
    ui_rules_special();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:17). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      lda.z ui_colors + 5
-      cmp #255
-      beq @reject
-      lda #0
-      sta.z ui_pixels + 6
-      lda.z ui_colors + 5
-      bne.same @special_ready
-      lda.z ui_pixels + 0
-      sta.z ui_pixels + 3
+   // C26-MIGRATION: rules.c26:ui_rules_step:17; special moves bypass ordinary geometry (sweep-242).
+   if (ui_colors[5] == 255) {
+      goto reject;
    }
+   ui_pixels[6] := 0;
+   if (ui_colors[5]) {
+      goto special_ready;
+   }
+   ui_pixels[3] := ui_pixels[0];
    ui_rules_shape();
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:18). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
       cmp #0
       beq @reject
-      @special_ready:
+      @user_special_ready:
       lda #1
       sta.z ui_valid
       jmp @work

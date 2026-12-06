@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**63 accepted conversions, 113 pending, zero unvisited**. Hover blocks 8/9
+**64 accepted conversions, 112 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -22,8 +22,9 @@ Follow-up 240 accepts rules block 13 as conversion 62 after **970/970** iteratio
 checks and **16/16** broader chess checks, both exit **0**.
 Follow-up 241 accepts rules destination block 16 as conversion 63 after
 **973/973** iteration checks, exit **0**, with an identical accepted ROM.
-The source inventory has **63 C26 markers** (all accepted) and
-**113 retained assembly markers**,
+Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
+iteration checks with the same ROM. The source inventory has **64 C26 markers**
+(all accepted) and **112 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -710,6 +711,21 @@ Block 16 is accepted as conversion **63**, bringing the tally to **63 accepted /
 113 pending / zero unvisited**, with no provisional conversions. This validated
 checkpoint is prepared for the user-requested commit and local merge into
 `chess`; no push is authorized.
+
+### Follow-up 242: special-move dispatch before ordinary geometry
+
+Rules block **17** rejects the `255` sentinel before clearing the ray step.
+Other nonzero special codes skip ordinary geometry; zero restores the moving
+piece and falls through to `ui_rules_shape()`. Block 18's existing ready label
+was renamed for the C26 branch. No compiler or linker change was needed.
+
+The fresh assembly baseline, isolated candidate and production ROM match the
+accepted block-16 ROM byte-for-byte. All 112 linked routine layouts and nine
+stack metrics match. Focused checks passed **4/4**. One simulator test
+(`e2e_king_ink_flag_index_verify.c26`) timed out on the first iteration run;
+it passed alone and the full unchanged rerun passed **973/973**, exit **0**.
+Broader chess validation is inherited (**16/16**) for the identical ROM.
+Evidence: `/home/opencode/chess-c26-conversion/rules-special-dispatch-242/`.
 
 ### Current validation policy
 
