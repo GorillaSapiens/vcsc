@@ -14,50 +14,96 @@ use warnings;
 use Cwd qw(abs_path);
 use Digest::SHA qw(sha256_hex);
 use File::Basename qw(basename dirname);
-use File::Find;
+use File::Find ();
 use File::Spec;
+use File::Temp qw(tempdir);
 
 my $repo=abs_path($ARGV[0] // File::Spec->catdir(File::Spec->curdir(),'..'));
 my $test=File::Spec->catdir($repo,'test');
+
+# Ask Git once, using literal NUL-delimited paths. With ignored=matching, Git
+# names the ignored directory itself, or just the ignored children of a visible
+# directory. Tracked files and files re-included by nested rules remain visible.
+my @git=('git','--no-optional-locks','-C',$repo);
+unless (-e "$repo/.git") {
+   # Source archives ship .gitignore files but no index. Use an empty repository
+   # outside the source tree, as for the Makefile's archive inventory.
+   my $metadata=tempdir('vcsc-hygiene-git-XXXXXX',TMPDIR=>1,CLEANUP=>1);
+   system('git','init','--bare','-q',$metadata)==0 or die "initialize hygiene index: $?\n";
+   push @git,"--git-dir=$metadata","--work-tree=$repo";
+}
+my %ignored=("$repo/.git"=>1);
+open(my $status,'-|',@git,'status','--porcelain=v1','-z','--no-renames',
+     '--untracked-files=normal','--ignored=matching') or die "run git status: $!\n";
+{
+   local $/="\0";
+   while (my $record=<$status>) {
+      chomp $record;
+      next unless $record =~ s/\A!! //;
+      $record =~ s{/\z}{};
+      $ignored{"$repo/$record"}=1;
+   }
+}
+close($status) or die "git status failed: $?\n";
+
+sub source_path {
+   my ($path)=@_;
+   while ($path ne $repo) {
+      return 0 if $ignored{$path};
+      my $parent=dirname($path);
+      last if $parent eq $path;
+      $path=$parent;
+   }
+   return 1;
+}
+
+# Explicit absence checks must also tolerate ignored build products, including
+# children of an ignored directory. Required source/fixture checks stay strict.
+sub source_exists { return -e $_[0] && source_path($_[0]); }
+
+sub find_source {
+   my ($wanted,@roots)=@_;
+   File::Find::find({no_chdir=>1,wanted=>sub {
+      if ($ignored{$File::Find::name}) {
+         $File::Find::prune=1 if -d $_;
+         return;
+      }
+      $wanted->();
+   }},grep { source_path($_) } @roots);
+}
+
 my @vcs_cfg_files;
-find(sub {
+find_source(sub {
    return unless -f $_ && /\.cfg\z/;
    push @vcs_cfg_files,$File::Find::name;
 }, File::Spec->catdir($repo,'libraries','vcs'));
 @vcs_cfg_files and die "checked-in VCS .cfg files are forbidden: @vcs_cfg_files\n";
 my $fixtures=File::Spec->catdir($repo,'assembler','tests');
-my @python_test_helpers=glob(File::Spec->catfile($test,'*.py'));
+my @python_test_helpers=grep { source_path($_) } glob(File::Spec->catfile($test,'*.py'));
 @python_test_helpers and die "Python test helpers are not permitted: @python_test_helpers\n";
 
 my $test_runner=slurp(File::Spec->catfile($test,'test.pl'));
--e File::Spec->catfile($test,'0') and
+source_exists(File::Spec->catfile($test,'0')) and
    die "stray test/0 timing report remains; TEST_TIMINGS=0 must disable timings\n";
 $test_runner =~ /timeout\s*=>\s*45\s*,/
    or die "test runner default timeout is not 45 seconds\n";
 my @short_timeout_headers;
-find({no_chdir=>1,wanted=>sub {
+find_source(sub {
    return unless -f $File::Find::name;
    my $rel=File::Spec->abs2rel($File::Find::name,$repo); $rel =~ s{\\}{/}g;
    my $body=slurp($File::Find::name);
    while ($body =~ /^\s*#\s*timeout:\s*(\d+)\s*$/mg) {
       push @short_timeout_headers,"$rel:$1" if $1 < 45;
    }
-}},$test);
+},$test);
 @short_timeout_headers and
    die "per-test timeout below 45 seconds remains: @short_timeout_headers\n";
 
 my $retired_game_name='po'.'ng';
 my @retired_game_name_hits;
-find({no_chdir=>1,wanted=>sub {
+find_source(sub {
    my $path=$File::Find::name;
    my $rel=File::Spec->abs2rel($path,$repo); $rel =~ s{\\}{/}g;
-   # Git metadata may legitimately preserve historical names and content.  It
-   # is not part of the editable source tree, so repository-wide hygiene
-   # traversals must prune it completely.
-   if ($rel eq '.git' || $rel =~ m{\A\.git/}) {
-      $File::Find::prune=1 if -d $path;
-      return;
-   }
    if (index(lc($rel),$retired_game_name)>=0) {
       push @retired_game_name_hits,"path:$rel";
       return;
@@ -68,7 +114,7 @@ find({no_chdir=>1,wanted=>sub {
    return if index($body,"\0")>=0;
    push @retired_game_name_hits,"text:$rel"
       if index(lc($body),$retired_game_name)>=0;
-}},$repo);
+},$repo);
 @retired_game_name_hits and die "retired paddle-game name remains: @retired_game_name_hits\n";
 
 
@@ -100,7 +146,7 @@ for my $tree (qw(libraries examples)) {
    }
 
    my @files;
-   find({no_chdir=>1,wanted=>sub { push @files,$File::Find::name if -f $_ }},$tree_root);
+   find_source(sub { push @files,$File::Find::name if -f $_ },$tree_root);
    for my $path (sort @files) {
       next if $path eq $license;
       next if $tree eq 'examples' &&
@@ -146,7 +192,7 @@ $animated_license_body =~ /Creator: Quick/ &&
 $animated_license_body =~ m{https://www\.lexaloffle\.com/bbs/\?pid=42374}
    or die "animated-sprite local license or attribution is incomplete\n";
 my @animated_files;
-find({no_chdir=>1,wanted=>sub { push @animated_files,$File::Find::name if -f $_ }},$animated_root);
+find_source(sub { push @animated_files,$File::Find::name if -f $_ },$animated_root);
 for my $path (sort @animated_files) {
    next if $path eq $animated_license;
    my $rel=File::Spec->abs2rel($path,$repo);
@@ -332,11 +378,11 @@ $bankswitching !~ /^\[x\]/m
 -f File::Spec->catfile($test,'vcs_bankswitching_diagnostic.pl') &&
 -f File::Spec->catfile($test,'vcs_fe.pl') &&
 -f File::Spec->catfile($repo,qw(libraries vcs FE/mapper.c26)) &&
-!-e File::Spec->catfile($repo,qw(libraries vcs FE/mapper.cfg)) &&
+!source_exists(File::Spec->catfile($repo,qw(libraries vcs FE/mapper.cfg))) &&
 -f File::Spec->catfile($repo,qw(examples 07_diagnostics/bankswitching fe fe_diagnostic.c26)) &&
 -f File::Spec->catfile($test,'vcs_dpc.pl') &&
 -f File::Spec->catfile($repo,qw(libraries vcs DPC/mapper.c26)) &&
-!-e File::Spec->catfile($repo,qw(libraries vcs DPC/mapper.cfg)) &&
+!source_exists(File::Spec->catfile($repo,qw(libraries vcs DPC/mapper.cfg))) &&
 -f File::Spec->catfile($repo,qw(libraries vcs DPC/registers.c26)) &&
 -f File::Spec->catfile($repo,qw(examples 07_diagnostics/bankswitching dpc dpc_diagnostic.c26)) &&
 -f File::Spec->catfile($test,'phase_overlay.pl') &&
@@ -369,9 +415,9 @@ $bankswitching !~ /^\[x\]/m
 -f File::Spec->catfile($repo,'examples','04_renderers','multisprite','score_above','multisprite_181_score_above_interactive.c26') &&
 -f File::Spec->catfile($repo,'examples','04_renderers','multisprite','score_below','multisprite_181_score_below_interactive.c26') &&
 -f File::Spec->catfile($repo,'examples','04_renderers','all_five_player_color','no_score','all_five_player_color_192_interactive.c26') &&
-!-e File::Spec->catfile($test,'stella_snapshot_keys.py') &&
-!-e File::Spec->catfile($test,'stella_grade_bank_snapshot.py') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','bankswitching_diagnostic_suite.c26') &&
+!source_exists(File::Spec->catfile($test,'stella_snapshot_keys.py')) &&
+!source_exists(File::Spec->catfile($test,'stella_grade_bank_snapshot.py')) &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','bankswitching_diagnostic_suite.c26')) &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','f864','bankswitching_diagnostic.c26') &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','standard_renderer','banked_standard_renderer.c26') &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','standard_renderer','README.md')
@@ -380,7 +426,7 @@ $bankswitching !~ /^\[x\]/m
 # `Xvfb` through the Makefiles.  Resolve those values through PATH rather than
 # treating every nonempty environment override as an already-absolute path.
 opendir(my $stella_test_dh,$test) or die "open test directory: $!\n";
-my @stella_test_scripts=map { File::Spec->catfile($test,$_) }
+my @stella_test_scripts=grep { source_path($_) } map { File::Spec->catfile($test,$_) }
    grep { /\.pl\z/ && -f File::Spec->catfile($test,$_) } readdir($stella_test_dh);
 closedir($stella_test_dh);
 for my $path (@stella_test_scripts) {
@@ -462,10 +508,10 @@ index($install_manifest,"libraries\tfile\t0644\tlibraries/vcs/six_glyph_wide_com
 index($install_manifest,"libraries\tfile\t0644\tlibraries/vcs/six_glyph_big_wide_component.c26\tlibraries/vcs/six_glyph_big_wide_component.c26")>=0 &&
 -f File::Spec->catfile($repo,'examples','04_renderers','multisprite','no_score','multisprite_192_interactive.c26') &&
 -f File::Spec->catfile($repo,'examples','04_renderers','all_five_player_color','no_score','all_five_player_color_192_interactive.c26') &&
-!-e File::Spec->catdir($repo,qw(examples 04_renderers faithful_legacy_player_color)) &&
-!-e File::Spec->catdir($repo,qw(examples 04_renderers faithful_legacy_multisprite)) &&
-!-e File::Spec->catdir($repo,qw(libraries vcs renderers faithful_legacy_playercolors)) &&
-!-e File::Spec->catdir($repo,qw(libraries vcs renderers faithful_legacy_multisprite)) &&
+!source_exists(File::Spec->catdir($repo,qw(examples 04_renderers faithful_legacy_player_color))) &&
+!source_exists(File::Spec->catdir($repo,qw(examples 04_renderers faithful_legacy_multisprite))) &&
+!source_exists(File::Spec->catdir($repo,qw(libraries vcs renderers faithful_legacy_playercolors))) &&
+!source_exists(File::Spec->catdir($repo,qw(libraries vcs renderers faithful_legacy_multisprite))) &&
 index($install_manifest,'faithful_legacy_')<0
    or die "top-level installed simulator/Stella and manifest coverage is incomplete\n";
 my $sim_readme=slurp(File::Spec->catfile($repo,'simulator','README.md'));
@@ -508,10 +554,10 @@ index($sim_readme,'--split-fill=BYTE')>=0
 -f File::Spec->catfile($test,'return_local_coalesce_split_codegen_test.c26') &&
 -f File::Spec->catfile($test,'return_local_coalesce_fallback_codegen_test.c26') &&
 -f File::Spec->catfile($test,'return_local_coalescing.pl') &&
-!-e File::Spec->catfile($test,'function_multiple_code_regions_item21_error_test.c26') &&
-	!-e File::Spec->catfile($test,'split_memory_static_local_error_test.c26') &&
-!-e File::Spec->catfile($test,'split_memory_local_error_test.c26') &&
-!-e File::Spec->catfile($test,'split_memory_bitfield_write_error_test.c26') &&
+!source_exists(File::Spec->catfile($test,'function_multiple_code_regions_item21_error_test.c26')) &&
+	!source_exists(File::Spec->catfile($test,'split_memory_static_local_error_test.c26')) &&
+!source_exists(File::Spec->catfile($test,'split_memory_local_error_test.c26')) &&
+!source_exists(File::Spec->catfile($test,'split_memory_bitfield_write_error_test.c26')) &&
 index(slurp(File::Spec->catfile($repo,'libraries','vcs','4KSC/ram.c26')),
       'mem cartram { $read_start:0xF080 $write_start:0xF000 $size:0x0080 $rw $read_hazard };')>=0
    or die "automatic Superchip allocation implementation or regression coverage is missing\n";
@@ -739,7 +785,7 @@ index($fa2_24_profile,'#ifdef VCSC_INLINE_BANKCALL')<0 &&
 index($fa2_28_profile,'$bankcall')>=0 &&
 index($fa2_28_profile,'#ifdef VCSC_INLINE_BANKCALL')<0 &&
 index($fa2_example_make,'-DVCSC_INLINE_BANKCALL=1')<0 &&
-!-e File::Spec->catfile($repo,'linker','legacy_bankcall.s26') &&
+!source_exists(File::Spec->catfile($repo,'linker','legacy_bankcall.s26')) &&
 index($top_make,'legacy_inline_bankcall')<0 &&
 index($install_manifest,'libraries/vcs/FA2/bankcall.s26')>=0 &&
 index($install_manifest,'libraries/vcs/DPC/bankcall.s26')>=0 &&
@@ -800,10 +846,11 @@ for my $legacy (qw(
    vcs_8k_f8.c26 vcs_8k_f8sc.c26 vcs_16k_f6.c26 vcs_16k_f6sc.c26
    vcs_32k_f4.c26 vcs_32k_f4sc.c26
 )) {
-   !-e File::Spec->catfile($repo,'libraries','vcs',$legacy)
+   !source_exists(File::Spec->catfile($repo,'libraries','vcs',$legacy))
       or die "legacy flat mapper support file remains: libraries/vcs/$legacy\n";
 }
-!-d File::Spec->catdir($repo,'libraries','vcs','fa2')
+my $lowercase_fa2=File::Spec->catdir($repo,'libraries','vcs','fa2');
+!(-d $lowercase_fa2 && source_path($lowercase_fa2))
    or die "lowercase libraries/vcs/fa2 mapper directory remains\n";
 -f File::Spec->catfile($repo,qw(libraries vcs F8 bankcall.s26)) &&
 -f File::Spec->catfile($repo,qw(libraries vcs F8SC bankcall.s26)) &&
@@ -835,7 +882,7 @@ for my $profile (qw(2K/mapper.c26 CV/mapper.c26 4K/mapper.c26 4KSC/mapper.c26 F8
 }
 -f File::Spec->catfile($repo,'libraries','vcs','CV/ram.c26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','CV/mapper.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','CV/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','CV/mapper.cfg')) &&
 index($install_manifest,'libraries/vcs/CV/ram.c26')>=0 &&
 index($install_manifest,'libraries/vcs/CV/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/CV/mapper.cfg')<0 &&
@@ -844,7 +891,7 @@ index($install_manifest,'libraries/vcs/CV/mapper.cfg')<0 &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','cv','README.md')
    or die "CV profile/diagnostic support is missing installation or test coverage\n";
 -f File::Spec->catfile($repo,'libraries','vcs','0840/mapper.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','0840/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','0840/mapper.cfg')) &&
 -f File::Spec->catfile($repo,'libraries','vcs','0840/bankcall.s26') &&
 index($install_manifest,'libraries/vcs/0840/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/0840/bankcall.s26')>=0 &&
@@ -857,8 +904,8 @@ index($install_manifest,'libraries/vcs/0840/mapper.cfg')<0 &&
 -f File::Spec->catfile($repo,'libraries','vcs','UASW/mapper.c26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','UA/bankcall.s26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','UASW/bankcall.s26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','UA/mapper.cfg') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','UASW/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','UA/mapper.cfg')) &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','UASW/mapper.cfg')) &&
 index($install_manifest,'libraries/vcs/UA/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/UASW/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/UA/bankcall.s26')>=0 &&
@@ -877,7 +924,8 @@ for my $moved (
    my $name=$moved->[-1];
    -f File::Spec->catfile($repo,'examples',@$moved)
       or die "example-local helper is missing: $name\n";
-   !-f File::Spec->catfile($repo,'examples','_common',$name)
+   my $old_helper=File::Spec->catfile($repo,'examples','_common',$name);
+   !(-f $old_helper && source_path($old_helper))
       or die "narrow helper leaked into examples/_common: $name\n";
 }
 -f File::Spec->catfile($repo,'examples','_common','all_five_player_color_181_interactive_common.c26')
@@ -887,7 +935,7 @@ for my $moved (
 -f File::Spec->catfile($repo,'examples','_common','multisprite_228_interactive_common.c26')
    or die "cross-family 228-line multisprite helper is missing from examples/_common\n";
 -f File::Spec->catfile($repo,'libraries','vcs','0FA0/mapper.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','0FA0/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','0FA0/mapper.cfg')) &&
 -f File::Spec->catfile($repo,'libraries','vcs','0FA0/bankcall.s26') &&
 index($install_manifest,'libraries/vcs/0FA0/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/0FA0/mapper.cfg')<0 &&
@@ -900,7 +948,7 @@ index($install_manifest,'libraries/vcs/0FA0/bankcall.s26')>=0 &&
 -f File::Spec->catfile($repo,'libraries','vcs','E0/bankcall.s26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','E0/entry.s26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','E0/README.md') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','E0/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','E0/mapper.cfg')) &&
 index($install_manifest,'libraries/vcs/E0/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/E0/bankcall.s26')>=0 &&
 index($install_manifest,'libraries/vcs/E0/entry.s26')>=0 &&
@@ -913,17 +961,17 @@ index($top_make,'test/vcs_e0.pl')>=0
    or die "E0 profile/diagnostic support is missing installation or Stella/test coverage\n";
 -f File::Spec->catfile($repo,'libraries','vcs','tia_mirror_40.c26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','3F/mapper.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','3F/mapper_8k.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','3F/mapper_16k.c26') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','3F/mapper_8k.c26')) &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','3F/mapper_16k.c26')) &&
 -f File::Spec->catfile($repo,'libraries','vcs','3E/mapper.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','3E/mapper_8k.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','3E/mapper_16k.c26') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','3E/mapper_8k.c26')) &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','3E/mapper_16k.c26')) &&
 -f File::Spec->catfile($repo,'libraries','vcs','3E/bankcall.s26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','3E/entry.s26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','3E/swapram.s26') &&
 -f File::Spec->catfile($repo,'libraries','vcs','3E/README.md') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','3F/mapper_8k.cfg') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','3E/mapper_8k.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','3F/mapper_8k.cfg')) &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','3E/mapper_8k.cfg')) &&
 -f File::Spec->catfile($test,'vcs_3f_3e.pl') &&
 -f File::Spec->catfile($test,'vcs_3e_swapram_helpers.pl') &&
 -f File::Spec->catfile($test,'vcs_3e_swapram_acceptance.pl') &&
@@ -946,7 +994,7 @@ index($install_manifest,'libraries/vcs/3E/README.md')>=0 &&
 index($top_make,'test/vcs_3f_3e.pl')>=0
    or die "3F/3E profile/diagnostic support is missing installation or Stella/test coverage\n";
 -f File::Spec->catfile($repo,'libraries','vcs','JANE/mapper.c26') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','JANE/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','JANE/mapper.cfg')) &&
 -f File::Spec->catfile($repo,'libraries','vcs','JANE/bankcall.s26') &&
 index($install_manifest,'libraries/vcs/JANE/mapper.c26')>=0 &&
 index($install_manifest,'libraries/vcs/JANE/bankcall.s26')>=0 &&
@@ -957,16 +1005,16 @@ index($install_manifest,'libraries/vcs/JANE/mapper.cfg')<0 &&
    or die "JANE profile/diagnostic support is missing installation or test coverage\n";
 -f File::Spec->catfile($repo,'libraries','vcs','FA/ram.c26') &&
 index($install_manifest,'libraries/vcs/FA/ram.c26')>=0 &&
-!-e File::Spec->catfile($repo,'libraries','vcs','FA/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','FA/mapper.cfg')) &&
 index($install_manifest,'libraries/vcs/FA/mapper.cfg')<0
    or die "FA/RAM Plus profile support is missing installation coverage\n";
-!-e File::Spec->catfile($repo,'libraries','vcs','4KSC/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','4KSC/mapper.cfg')) &&
 index($install_manifest,'libraries/vcs/4KSC/mapper.cfg')<0 &&
 -f File::Spec->catfile($test,'vcs_4ksc.pl') &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','4ksc','4ksc_diagnostic.c26')
    or die "4KSC profile/diagnostic support is missing installation or test coverage\n";
 my $direct_profile=slurp(File::Spec->catfile($repo,'test','vcs_direct_8k.c26'));
-!-e File::Spec->catfile($repo,'libraries','vcs','vcs_direct_8k.c26') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','vcs_direct_8k.c26')) &&
 index($install_manifest,'libraries/vcs/vcs_direct_8k.c26')<0
    or die "synthetic direct-8K profile escaped test-only scope\n";
 my $omni_profile=slurp(File::Spec->catfile($repo,'libraries','vcs','OMNI/mapper.c26'));
@@ -975,12 +1023,12 @@ index($omni_profile,'No real hardware currently supports this configuration')>=0
 index($omni_profile,'$signature:OMNI')>=0 &&
 index($omni_profile,'mem cartram { $start:0x1000 $size:0x1000 $rw }')>=0 &&
 -f File::Spec->catfile($test,'vcs_omni_32k.pl') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','OMNI/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','OMNI/mapper.cfg')) &&
 index($install_manifest,'libraries/vcs/OMNI/mapper.cfg')<0 &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','omni','omni_diagnostic.c26') &&
 -f File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','omni','README.md')
    or die "test-only direct/OMNI certification profiles, simulator-map diagnostic or hardware-status comments are incomplete\n";
-!-e File::Spec->catfile($repo,'libraries','vcs','vcs.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','vcs.cfg')) &&
 index($install_manifest,'libraries/vcs/vcs.cfg')<0
    or die "obsolete vcs.cfg unexpectedly remains in installation coverage\n";
 for my $name (qw(missing size start type)) {
@@ -992,12 +1040,12 @@ for my $name (qw(missing size start type)) {
    or die "automatic bank-placement regression test is missing\n";
 -f File::Spec->catfile($test,'linker_banked_placement_modes.pl')
    or die "placement-mode optimization regression test is missing\n";
-!-e File::Spec->catfile($repo,'libraries','vcs','F8/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','F8/mapper.cfg')) &&
 -f File::Spec->catfile($test,'vcs_f8_profile.pl') &&
 -f File::Spec->catfile($test,'fixtures','bankswitching','f8_profile_diagnostic.c26')
    or die "certified F8 profile or its diagnostics are missing\n";
-!-e File::Spec->catfile($repo,'libraries','vcs','F6/mapper.cfg') &&
-!-e File::Spec->catfile($repo,'libraries','vcs','F4/mapper.cfg') &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','F6/mapper.cfg')) &&
+!source_exists(File::Spec->catfile($repo,'libraries','vcs','F4/mapper.cfg')) &&
 -f File::Spec->catfile($test,'vcs_f6_f4_profiles.pl')
    or die "certified F6/F4 profiles or their regression test are missing\n";
 
@@ -1061,7 +1109,7 @@ $roadmap !~ /^\s*\[x\]/mi
 
 $context !~ /^Change log$/m
    or die "compact context regained an embedded chronological changelog\n";
-my @context_history=sort glob(File::Spec->catfile($repo,'...','context-history','*.txt'));
+my @context_history=sort grep { source_path($_) } glob(File::Spec->catfile($repo,'...','context-history','*.txt'));
 @context_history
    or die "context-history contains no daily files\n";
 for my $history_path (@context_history) {
@@ -1085,16 +1133,11 @@ for my $history_path (@context_history) {
 }
 
 my @markdown;
-find({no_chdir=>1,wanted=>sub {
+find_source(sub {
    my $path=$File::Find::name;
-   my $rel=File::Spec->abs2rel($path,$repo); $rel =~ s{\\}{/}g;
-   if ($rel eq '.git' || $rel =~ m{\A\.git/}) {
-      $File::Find::prune=1 if -d $path;
-      return;
-   }
    return unless -f $path && $path =~ /\.md\z/;
    push @markdown,$path;
-}},$repo);
+},$repo);
 my @broken_links;
 for my $path (sort @markdown) {
    my $body=slurp($path);
@@ -1121,7 +1164,7 @@ sub slurp {
 }
 
 opendir(my $tdh,$test) or die "open $test: $!\n";
-my @test_files=sort map { File::Spec->catfile($test,$_) }
+my @test_files=sort grep { source_path($_) } map { File::Spec->catfile($test,$_) }
    grep { $_ ne '.' && $_ ne '..' && -f File::Spec->catfile($test,$_) }
    readdir($tdh);
 closedir($tdh);
@@ -1130,7 +1173,7 @@ my %text=map { $_ => slurp($_) } @test_files;
 # A WSYNC followed by the cycle-3 handoff is an alignment boundary, not a
 # place for register restoration. Work after that WSYNC shifts the successor.
 # Audit callers in examples, private fixtures and libraries, not just goldens.
-find({no_chdir=>1,wanted=>sub {
+find_source(sub {
    return unless -f $_ && /\.c26\z/;
    my$body=assembly_legacy_view(slurp($_)); $body=~s{//[^\n]*|/\*.*?\*/}{}gs;
    if($body=~/asm \@TEMPLATE_player_position_zero_gap:;/) {
@@ -1145,7 +1188,7 @@ find({no_chdir=>1,wanted=>sub {
       $1=~/^\s*(?:WSYNC\s*:=\s*[^;]+|asm\s+sta\s+WSYNC|\w+_(?:draw|finish)\(\));$/
          or die "component handoff does not immediately follow aligned draw/finish/WSYNC: $_\n";
    }
-}},map{File::Spec->catdir($repo,$_)}qw(examples test libraries));
+},map{File::Spec->catdir($repo,$_)}qw(examples test libraries));
 
 # User-facing examples have separate smoke/behavioral checks. Exact golden drivers
 # must consume private fixtures so changing a color, sprite, score, tune, or
@@ -1238,7 +1281,7 @@ for my $path (@test_files) {
 
 my $fixture_driver=slurp(File::Spec->catfile($test,'assembler_fixture_suite.pl'));
 opendir(my $fdh,$fixtures) or die "open $fixtures: $!\n";
-my @fixture_files=sort map { File::Spec->catfile($fixtures,$_) }
+my @fixture_files=sort grep { source_path($_) } map { File::Spec->catfile($fixtures,$_) }
    grep { /\.s26\z/ && -f File::Spec->catfile($fixtures,$_) }
    readdir($fdh);
 closedir($fdh);
