@@ -1,0 +1,51 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc classify
+// expectasmordered: lda source + 2
+// expectasmordered: and #$07
+// expectasmordered: cmp #$01
+// expectasmordered: beq @user_one
+// expectasmordered: cmp #$03
+// expectasmordered: beq @user_three
+// expectasmordered: .proc hardware
+// expectasmordered: lda  $2000
+// expectasmordered: and #$07
+// forbidasm: $sample
+// forbidasm: __vcsc_scratch_
+// forbidcountasm: lda  $2000|1
+include "machine_6502.c26"
+uint8_t source[4];
+uint8_t port@[0x2000/none];
+uint8_t result;
+void classify(void) {
+   uint8_t sample := source[2] & 7;
+   if (sample == 1) {
+      goto one;
+   }
+   if (sample == 3) {
+      goto three;
+   }
+   result := 0;
+   return;
+   one:
+   result := 1;
+   return;
+   three:
+   result := 3;
+}
+void hardware(void) {
+   uint8_t sample := port & 7;
+   if (sample == 1) {
+      goto done;
+   }
+   if (sample == 3) {
+      goto done;
+   }
+   result := 4;
+   done:
+   ;
+}
+void main(void) {
+   classify();
+   hardware();
+}

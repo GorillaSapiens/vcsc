@@ -12,14 +12,17 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**61 accepted conversions, 115 pending, zero unvisited**. Hover blocks 8/9
+**62 accepted conversions, 114 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
 Follow-up 239 accepts blocks 10/12 as conversions 60–61 after **966/966**
 iteration checks and **16/16** broader chess checks, both exit **0**.
-The source inventory has **61 C26 markers** (all accepted) and
-**115 retained assembly markers**, preserving all 176 original block IDs.
+Follow-up 240 accepts rules block 13 as conversion 62 after **970/970** iteration
+checks and **16/16** broader chess checks, both exit **0**.
+The source inventory has **62 C26 markers** (all accepted)
+and **114 retained assembly markers**,
+preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -648,6 +651,34 @@ Blocks 10/12 are accepted as conversions **60–61**, bringing the tally to
 **61 accepted / 115 pending / zero unvisited**, with no provisional conversions.
 No block-13 work or push. This validated checkpoint is prepared for the
 user-requested commit and local merge into `chess`.
+
+### Follow-up 240: accepted C26 shape geometry
+
+Rules block **13** now links as C26 at **346 bytes**, versus **335** in the
+accepted assembly baseline. Bank6 uses **1915 bytes**, leaving **5** free;
+no bank capacity, RAM or stack assertion is relaxed. Private constant-masked
+byte guard chains retain one sampled value in A, including constant-index
+array elements. A bounded stored-byte absolute-value pattern tests the retained
+sign and emits unsigned negation without another load. Arbitrary branch bodies,
+observed locals, runtime indexing and else arms retain conservative lowering.
+The ordinary `ui_animate` sampled guard also shrinks **79 -> 78 bytes**.
+
+The isolated trial and its failed footprint experiments remain under
+`/home/opencode/chess-c26-conversion/rules-shape-240/`. The selected isolated
+and production ROMs match exactly at SHA-256
+`f099ac8cafcc49bc9ae010172ef3f400fa47593debb522a7db5cfb3bc0c03297`.
+The independent emitted-code oracle passes **360,448 cases** in both baseline
+and candidate builds, checking A and documented scratch outputs. Focused compiler
+checks pass **9/9**, including all 256 byte values and conservative fallbacks.
+RAM remains **126 bytes** (104 objects, 22 hardware stack), with call depth four.
+`make iteration TEST_JOBS=4` passes **970/970** (728 compiler, 187 executable,
+55 component checks), exit **0**. The changed-ROM broader chess selection passes
+**16/16**, exit **0**, including production gameplay, raster/TIA and UI checks.
+The completion logs and exit records are retained in the evidence directory.
+All nine stack metrics match the preceding accepted checkpoint. Block 13 is
+accepted as conversion **62**, bringing the tally to **62 accepted / 114 pending /
+zero unvisited**, with no provisional conversions. No commit, merge or push has
+been performed for this follow-up.
 
 ### Current validation policy
 

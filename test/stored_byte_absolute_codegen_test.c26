@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc magnitude
+// expectasmordered: lda source
+// expectasmordered: sta  output
+// expectasmordered: bpl @stored_u8_if_false_
+// expectasmordered: eor #$ff
+// expectasmordered: clc
+// expectasmordered: adc #1
+// expectasmordered: sta output
+// forbidasm: and #$80
+// forbidasm: sbc output
+include "machine_6502.c26"
+uint8_t source;
+uint8_t output;
+void magnitude(void) {
+   output := source;
+   if (output & 128) {
+      output := 0 - output;
+   }
+}
+void main(void) {
+   magnitude();
+}

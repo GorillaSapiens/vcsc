@@ -1,0 +1,59 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$sample
+// expectasmordered: .proc runtime_index
+// expectasmordered: sta  runtime_index$sample
+// expectasmordered: .proc else_case
+// expectasmordered: and #$80
+// expectasmordered: .proc different_source
+// expectasmordered: and #$80
+include "machine_6502.c26"
+uint8_t source[4];
+uint8_t index;
+uint8_t output;
+void observed(void) {
+   uint8_t sample := source[2] & 7;
+   if (sample == 1) {
+      goto done;
+   }
+   if (sample == 3) {
+      goto done;
+   }
+   output := 0;
+   done:
+   output := sample;
+}
+void runtime_index(void) {
+   uint8_t sample := source[index++] & 7;
+   if (sample == 1) {
+      goto done;
+   }
+   if (sample == 3) {
+      goto done;
+   }
+   output := 0;
+   done:
+   ;
+}
+void else_case(void) {
+   output := source[0];
+   if (output & 128) {
+      output := 0 - output;
+   }
+   else {
+      output := 99;
+   }
+}
+void different_source(void) {
+   output := source[0];
+   if (output & 128) {
+      output := 0 - source[1];
+   }
+}
+void main(void) {
+   observed();
+   runtime_index();
+   else_case();
+   different_source();
+}

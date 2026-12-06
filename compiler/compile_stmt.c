@@ -1864,6 +1864,34 @@ static bool compile_direct_u8_if_from_stored_nz(ASTNode *node, Context *ctx,
 
    emit_statement_source_marker(node);
    emit_lvalue_semantic_use(ctx, &cond_lv, "read");
+   /* Canonical unsigned-byte absolute value. The preceding store retained A
+      and N, so test the sign without destroying A or reading the object again.
+      Do not forward into arbitrary bodies that could observe register state. */
+   if (mask == 128 && !inverted &&
+       (node->count < 3 || is_empty(node->children[2]))) {
+      ASTNode *store = single_branch_statement(node->children[1]);
+      ASTNode *rhs = store && store->count == 3 && !strcmp(store->name, "assign_expr") ?
+         (ASTNode *)unwrap_expr_node(store->children[2]) : NULL;
+      long long zero;
+      if (store && store->children[0] && store->children[0]->strval &&
+          !strcmp(store->children[0]->strval, ":=") && rhs && rhs->count == 2 &&
+          !strcmp(rhs->name, "-") && expr_is_integer_constant_expr(rhs->children[0], &zero) &&
+          zero == 0 && !type_is_bcd_integer(expr_value_type(rhs->children[0], ctx)) &&
+          stmt_direct_u8_lvalue_matches_ref(ctx, store->children[1], stored, NULL) &&
+          stmt_direct_u8_lvalue_matches_ref(ctx, rhs->children[1], stored, NULL)) {
+         emit(&es_code, "    bpl %s\n", false_label);
+         emit_statement_source_marker(store);
+         emit_lvalue_semantic_use(ctx, stored, "read");
+         emit_lvalue_semantic_use(ctx, stored, "write");
+         emit(&es_code, "    eor #$ff\n    clc\n    adc #1\n");
+         if (!emit_store_a_to_direct_byte_lvalue(ctx, stored))
+            error_unreachable("prevalidated stored absolute-value destination failed");
+         emit(&es_code, "%s:\n", false_label);
+         free((void *)false_label);
+         free((void *)end_label);
+         return true;
+      }
+   }
    if (mask >= 0) emit(&es_code, "    and #$%02x\n", (unsigned)mask);
    emit(&es_code, inverted ? "    bne %s\n" : "    beq %s\n", false_label);
 
@@ -5481,7 +5509,7 @@ static bool byte_region_mentions_outside(const ASTNode *node, const char *name,
 //! CMP. A whole-function observer scan rejects escaped, later-used and assembly-
 //! named locals. No register/flag fact or alias assumption leaves this region.
 static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ctx) {
-   ASTNode *item, *init, *guard, *test;
+   ASTNode *item, *init, *source_expr, *guard, *test;
    const ASTNode *declarator;
    ContextEntry *entry;
    LValueRef local, source;
@@ -5495,18 +5523,27 @@ static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ct
    declarator = stmt_decl_node_declarator(item);
    name = declarator_name(declarator);
    init = (ASTNode *)unwrap_expr_node(item->children[item->count - 1]);
+   source_expr = init;
+   /* A constant mask still samples its direct byte exactly once. In particular,
+      a constant-index array element is an ordinary byte, not an indexed load
+      whose address must be kept live across the guard chain. */
+   if (source_expr && source_expr->count == 2 && !strcmp(source_expr->name, "&")) {
+      long long mask;
+      if (!expr_is_integer_constant_expr(source_expr->children[1], &mask) ||
+          mask < 0 || mask > 255) return 0;
+      source_expr = (ASTNode *)unwrap_expr_node(source_expr->children[0]);
+   }
    guard = list->children[start + 1];
    if (!name || !declarator_is_plain_value(declarator) ||
        type_size_from_node(item->children[1]) != 1 || !type_is_unsigned_integer(item->children[1]) ||
        type_is_bcd_integer(item->children[1]) ||
        !(entry = ctx_lookup(ctx, name)) || entry->is_global || entry->size != 1 ||
        entry->is_ref || entry->is_absolute_ref || entry->is_swapram || entry->is_register_x || entry->object_is_const ||
-       !expr_bare_identifier_name(init) ||
-       classify_incdec_lvalue_expr(init, NULL, NULL) ||
-       !resolve_ref_argument_lvalue(ctx, init, &source) || source.size != 1 ||
+        classify_incdec_lvalue_expr(init, NULL, NULL) ||
+        !resolve_ref_argument_lvalue(ctx, source_expr, &source) || source.size != 1 ||
        source.is_ref || source.is_swapram || source.is_bitfield || source.is_address_view ||
        source.indirect || source.needs_runtime_address || source.pointer_expr ||
-       declarator_pointer_depth(source.declarator) || declarator_array_count(source.declarator) ||
+        declarator_pointer_depth(source.declarator) ||
        !type_is_unsigned_integer(source.type) || type_is_bcd_integer(source.type) ||
        dual_index_mentions(init, name) || !direct_u8_expr_range(ctx, init, NULL, NULL) ||
        !guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
