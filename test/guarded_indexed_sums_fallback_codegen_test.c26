@@ -1,0 +1,45 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$which
+// expectasmordered: .proc bus
+// expectasmordered: lda  $2000
+// expectasmordered: sta bus$which
+include "machine_6502.c26"
+uint8_t source;
+uint8_t output;
+uint8_t port@[0x2000/none];
+uint8_t table_a[8];
+uint8_t table_b[8];
+void observed(void) {
+   uint8_t which := source;
+   uint8_t first := output + table_a[which];
+   if (first >= 8) {
+      goto done;
+   }
+   uint8_t second := output + table_b[which];
+   if (second >= 16) {
+      goto done;
+   }
+   output := second;
+   done:
+   output := which;
+}
+void bus(void) {
+   uint8_t which := port;
+   uint8_t first := output + table_a[which];
+   if (first >= 8) {
+      goto done;
+   }
+   uint8_t second := output + table_b[which];
+   if (second >= 16) {
+      goto done;
+   }
+   output := second;
+   done:
+   ;
+}
+void main(void) {
+   observed();
+   bus();
+}

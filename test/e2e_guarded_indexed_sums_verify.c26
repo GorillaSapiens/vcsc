@@ -1,0 +1,66 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+const uint8_t files[4] := { 255, 0, 1, 2 };
+const uint8_t steps[4] := { 247, 248, 9, 10 };
+uint8_t square;
+uint8_t direction;
+uint8_t output;
+uint8_t d;
+uint16_t n;
+void probe(void) {
+   uint8_t which := direction;
+   uint8_t file := (square & 7) + files[which];
+   if (file >= 8) {
+      goto done;
+   }
+   // Overwriting the index source must not change the snapshot in X.
+   direction := file;
+   uint8_t next := square + steps[which];
+   if (next >= 64) {
+      goto done;
+   }
+   square := next;
+   output := next;
+   done:
+   ;
+}
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm {
+      jsr $ffff
+   }
+}
+void main(void) {
+   n := 0;
+   while (n < 256) {
+      d := 0;
+      while (d < 4) {
+         square := (uint8_t)n;
+         direction := d;
+         output := 255;
+         probe();
+         uint16_t file_sum := (n & 7) + files[d];
+         uint16_t step_sum := n + steps[d];
+         uint8_t expect_dir := d;
+         uint8_t expect_square := (uint8_t)n;
+         uint8_t expect_output := 255;
+         if ((file_sum & 255) < 8) {
+            expect_dir := (uint8_t)file_sum;
+            if ((step_sum & 255) < 64) {
+               expect_square := (uint8_t)step_sum;
+               expect_output := expect_square;
+            }
+         }
+         if (direction != expect_dir || square != expect_square || output != expect_output) {
+            finish(1);
+         }
+         d++;
+      }
+      n++;
+   }
+   finish(0);
+}

@@ -6433,6 +6433,122 @@ static bool captured_copy_pointer_index(ASTNode *expr, const char *pointer,
    return true;
 }
 
+//! @brief An automatic byte with one initializer and no observable storage contract.
+static const char *guard_sample_decl(ASTNode *stmt, Context *ctx, ASTNode **init) {
+   ASTNode *item = captured_copy_decl_item(stmt, false);
+   if (!item) return NULL;
+   const ASTNode *decl = stmt_decl_node_declarator(item);
+   const char *name = declarator_name(decl);
+   ContextEntry *entry = name ? ctx_lookup(ctx, name) : NULL;
+   if (!entry || entry->size != 1 || entry->is_global || entry->is_ref ||
+       entry->is_absolute_ref || entry->is_register_x || entry->is_swapram ||
+       entry->object_is_const || !declarator_is_plain_value(decl) ||
+       type_size_from_node(item->children[1]) != 1 || !type_is_unsigned_integer(item->children[1]) ||
+       type_is_bcd_integer(item->children[1])) return NULL;
+   *init = (ASTNode *)unwrap_expr_node(item->children[item->count - 1]);
+   return is_empty(*init) || dual_index_mentions(*init, name) ? NULL : name;
+}
+
+//! @brief Direct byte loads and immediate masks do not disturb a live index in X.
+static bool guard_sample_operand(ASTNode *expr, Context *ctx) {
+   LValueRef lv;
+   char symbol[256];
+   long long mask;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr) return false;
+   if (expr->count == 2 && (!strcmp(expr->name, "&") || !strcmp(expr->name, "|"))) {
+      return expr_is_integer_constant_expr(expr->children[1], &mask) && mask >= 0 && mask <= 255 &&
+             !type_is_bcd_integer(expr_value_type(expr->children[1], ctx)) &&
+             guard_sample_operand(expr->children[0], ctx);
+   }
+   return !classify_incdec_lvalue_expr(expr, NULL, NULL) &&
+          stmt_direct_u8_scalar_symbol(ctx, expr, &lv, symbol, sizeof(symbol)) && !lv.is_address_view;
+}
+
+//! @brief Evaluate a private byte in A, branch on it, then publish only on fallthrough.
+//! With an index, only base + array[index] is admitted; base is X-transparent.
+//! Each optional copy is a plain direct store, not an address computation or RMW.
+static int guarded_sample(ASTNode *list, int start, Context *ctx, const char *index, bool generate) {
+   ASTNode *init, *base, *test, *guard;
+   LValueRef local, table, dst[2];
+   char symbol[256], array[256], buffer[256];
+   if (start + 1 >= list->count) return 0;
+   const char *name = guard_sample_decl(list->children[start], ctx, &init);
+   if (!name || init->count != 2) return 0;
+   base = init;
+   if (index) {
+      if (!strcmp(name, index) || strcmp(init->name, "+") ||
+          !dual_index_array(ctx, init->children[1], index, &table, array, sizeof(array)) ||
+          !captured_copy_pointer_index(init->children[1], table.name, index) ||
+          declarator_pointer_depth(table.base_declarator) || table.base_offset || table.is_address_view ||
+          !type_is_unsigned_integer(table.type) ||
+          dual_index_mentions(init->children[0], index)) return 0;
+      base = init->children[0];
+   }
+   else if (strcmp(init->name, "|")) return 0;
+   if (!guard_sample_operand(base, ctx) || !can_compile_ordinary_direct_u8_expr(ctx, base)) return 0;
+   guard = list->children[start + 1];
+   if (!guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+       !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
+       !stmt_direct_u8_scalar_symbol(ctx, test->children[0], &local, symbol, sizeof(symbol)) ||
+       strcmp(local.name, name) || local.offset || local.is_address_view ||
+       (index && dual_index_mentions(guard, index)) ||
+       !stored_byte_goto_compare(guard, ctx, &local, false, NULL, true)) return 0;
+   int copies = 0;
+   while (copies < 2 && start + 2 + copies < list->count) {
+      ASTNode *copy = list->children[start + 2 + copies];
+      if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+          !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+          !stmt_direct_u8_lvalue_matches_ref(ctx, (ASTNode *)unwrap_expr_node(copy->children[2]), &local, NULL)) break;
+      if (dual_index_mentions(copy->children[1], name) || (index && dual_index_mentions(copy, index)) ||
+          classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(copy->children[1]), NULL, NULL) ||
+          !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst[copies], symbol, sizeof(symbol)) ||
+          dst[copies].is_address_view) return 0;
+      copies++;
+   }
+   int count = 2 + copies;
+   if (byte_region_mentions_outside(ctx->statement_root, name, list, start, count)) return 0;
+   if (!generate) return count;
+   require_lvalue_writable(&local);
+   emit_statement_source_marker(list->children[start]);
+   if (!compile_direct_u8_expr_to_a(ctx, base)) error_unreachable("prevalidated guard base failed");
+   if (index) {
+      require_lvalue_readable(&table);
+      emit_lvalue_semantic_use(ctx, &table, "read");
+      emit(&es_code, "    clc\n    adc %s,x\n", assembler_address_expr(array, buffer, sizeof(buffer)));
+   }
+   if (!stored_byte_goto_compare(guard, ctx, &local, true, NULL, true))
+      error_unreachable("prevalidated sample guard failed");
+   for (int i = 0; i < copies; ++i) {
+      emit_statement_source_marker(list->children[start + 2 + i]);
+      emit_lvalue_semantic_use(ctx, &dst[i], "write");
+      if (!emit_store_a_to_direct_byte_lvalue(ctx, &dst[i])) error_unreachable("prevalidated guard store failed");
+   }
+   return count;
+}
+
+//! @brief Share a private index snapshot between two adjacent guarded table sums.
+//! A taken branch leaves the region. No fact propagates to the branch target.
+static int compile_guarded_samples(ASTNode *list, int start, Context *ctx) {
+   ASTNode *init;
+   if (!ctx->statement_root || ctx->register_x_active || ctx->pointer_low_range_known) return 0;
+   const char *index = guard_sample_decl(list->children[start], ctx, &init);
+   if (!index) return 0;
+   if (start + 4 < list->count && guard_sample_operand(init, ctx) &&
+       can_compile_ordinary_direct_u8_expr(ctx, init)) {
+      int first = guarded_sample(list, start + 1, ctx, index, false);
+      int second = first ? guarded_sample(list, start + 1 + first, ctx, index, false) : 0;
+      if (second && !byte_region_mentions_outside(ctx->statement_root, index, list, start, 1 + first + second)) {
+         if (!compile_direct_u8_expr_to_index_register(ctx, init, 'x') ||
+             guarded_sample(list, start + 1, ctx, index, true) != first ||
+             guarded_sample(list, start + 1 + first, ctx, index, true) != second)
+            error_unreachable("prevalidated indexed guard sequence failed");
+         return 1 + first + second;
+      }
+   }
+   return guarded_sample(list, start, ctx, NULL, true);
+}
+
 //! @brief Keep a captured Y and a post-tested byte-copy counter in Y/X.
 //! Recognize only adjacent private capture, dead typed pointer alias, byte
 //! counter and do/while. The alias must snapshot an ordinary proven-zero-page
@@ -7166,7 +7282,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
       emit_statement_source_marker(stmt);
 
-      direct_u8_chain_count = compile_private_byte_goto_chain(node, i, ctx);
+      direct_u8_chain_count = compile_guarded_samples(node, i, ctx);
+      if (!direct_u8_chain_count)
+         direct_u8_chain_count = compile_private_byte_goto_chain(node, i, ctx);
       if (direct_u8_chain_count) {
          i += direct_u8_chain_count - 1;
          continue;

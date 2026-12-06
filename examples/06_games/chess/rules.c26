@@ -520,8 +520,8 @@ bank6 void ui_rules_step(void) {
       cmp #2
       beq @user_find_king
       cmp #3
-      beq @attack_scan
-      jmp @attack_ray
+      beq @user_attack_scan
+      jmp @user_attack_ray
       @begin:
       lda.z ui_selected
       cmp #255
@@ -631,53 +631,43 @@ bank6 void ui_rules_step(void) {
    }
    ui_pixels[2] := ui_pixels[4];
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:20). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      lda.z ui_pixels + 0
-      and #8
-      ora #6
-      cmp.z ui_pixels + 3
-      beq.same @king_found
-      lda.z ui_pixels + 0
-      and #8
-      beq.same @find_forward
-      dec.z ui_pixels + 4
-      jmp @work
-      @find_forward:
-      inc.z ui_pixels + 4
-      jmp @work
-      @king_found:
-      lda.z ui_pixels + 4
-      sta.z ui_pixels + 5
-      lda #0
-      sta.z ui_pixels + 4
-      lda #3
-      sta.z ui_valid
-      jmp @work
-      @attack_scan:
-      lda.z ui_pixels + 4
-      cmp #16
-      bcs @legal
-      lda.z ui_pixels + 5
-      sta.z ui_pixels + 7
-      lda #4
-      sta.z ui_valid
-      @attack_ray:
-      ldx.z ui_pixels + 4
-      lda.z ui_pixels + 7
-      and #7
-      clc
-      adc ui_attack_file,x
-      cmp #8
-      bcs @next_attacker
-      lda.z ui_pixels + 7
-      clc
-      adc ui_attack_step,x
-      cmp #64
-      bcs @next_attacker
-      sta.z ui_pixels + 7
-      sta.z ui_pixels + 2
+   // C26-MIGRATION: rules.c26:ui_rules_step:20; king scan and bounded attack-ray advance (sweep-247).
+   uint8_t expected_piece := (ui_pixels[0] & 8) | 6;
+   if (expected_piece == ui_pixels[3]) {
+      goto king_found;
    }
+   if (!(ui_pixels[0] & 8)) {
+      goto find_forward;
+   }
+   ui_pixels[4]--;
+   goto work;
+   find_forward:
+   ui_pixels[4]++;
+   goto work;
+   king_found:
+   ui_pixels[5] := ui_pixels[4];
+   ui_pixels[4] := 0;
+   ui_valid := 3;
+   goto work;
+   attack_scan:
+   if (ui_pixels[4] >= 16) {
+      goto legal;
+   }
+   ui_pixels[7] := ui_pixels[5];
+   ui_valid := 4;
+   attack_ray:
+   ;
+   uint8_t index := ui_pixels[4];
+   uint8_t file := (ui_pixels[7] & 7) + ui_attack_file[index];
+   if (file >= 8) {
+      goto next_attacker;
+   }
+   uint8_t square := ui_pixels[7] + ui_attack_step[index];
+   if (square >= 64) {
+      goto next_attacker;
+   }
+   ui_pixels[7] := square;
+   ui_pixels[2] := square;
    ui_rules_fetch();
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:21). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
@@ -726,11 +716,13 @@ bank6 void ui_rules_step(void) {
       cmp.z ui_pixels + 7
       beq @reject
       @next_attacker:
+      @user_next_attacker:
       inc.z ui_pixels + 4
       lda #3
       sta.z ui_valid
       jmp @work
       @legal:
+      @user_legal:
       lda.z ui_colors + 5
       cmp #2
       bne.same @finished

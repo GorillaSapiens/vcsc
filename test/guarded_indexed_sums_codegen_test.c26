@@ -1,0 +1,41 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc advance
+// expectasmordered: ldx direction
+// expectasmordered: and #$07
+// expectasmordered: adc horizontal,x
+// expectasmordered: cmp #$08
+// expectasmordered: bcs @user_done
+// expectasmordered: adc offsets,x
+// expectasmordered: cmp #$40
+// expectasmordered: bcs @user_done
+// expectasmordered: sta square
+// expectasmordered: sta fetched
+// forbidcountasm: ldx direction|1
+// forbidasm: advance$which
+// forbidasm: advance$file
+// forbidasm: advance$next
+include "machine_6502.c26"
+uint8_t direction;
+uint8_t square;
+uint8_t fetched;
+const uint8_t horizontal[2] := { 1, 255 };
+const uint8_t offsets[2] := { 9, 247 };
+void advance(void) {
+   uint8_t which := direction;
+   uint8_t file := (square & 7) + horizontal[which];
+   if (file >= 8) {
+      goto done;
+   }
+   uint8_t next := square + offsets[which];
+   if (next >= 64) {
+      goto done;
+   }
+   square := next;
+   fetched := next;
+   done:
+   ;
+}
+void main(void) {
+   advance();
+}
