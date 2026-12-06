@@ -284,18 +284,12 @@ bank6 void ui_rules_fetch(void) {
    ui_pixels[8] := ui_selected;
    ui_pixels[8] += ui_cursor;
    ui_pixels[8] >>= 1;
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:11). sweep-121 grows ui_rules_fetch 223 -> 229 bytes.
-   asm {
-      lda.z ui_colors + 4
-      cmp #3
-      bne @castle_rook
-      lda.z ui_pixels + 2
-      cmp.z ui_pixels + 8
-      bne @castle_rook
-      lda.z ui_pixels + 0
-      sta.z ui_pixels + 3
-      rts
-      @castle_rook:
+   // C26-MIGRATION: rules.c26:ui_rules_fetch:11; castle overlay with scalar guards (sweep-234).
+   if (ui_colors[4] == 3) {
+      if (ui_pixels[2] == ui_pixels[8]) {
+         ui_pixels[3] := ui_pixels[0];
+         return;
+      }
    }
    if (ui_colors[4] == 4) {
       if (ui_pixels[2] == ui_pixels[8]) {
@@ -315,7 +309,7 @@ bank6 void ui_rules_fetch(void) {
          }
       }
    }
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:12). Coupled virtual-board overlays in sweep-122 grow ui_rules_fetch 223 -> 252 bytes.
+   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:12). sweep-235 links at 237 bytes, but C26 replaces the bank-tail JMP with JSR/RTS and changes call depth 4 -> 5; retain pending proven tail-call lowering.
    asm {
       @ordinary:
       lda.z ui_pixels + 2

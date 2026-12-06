@@ -14,9 +14,10 @@
 All **176 counted original off-beam blocks have been tried**:
 **58 accepted conversions, 118 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
-chess validation completed successfully. No provisional conversion remains.
-The source inventory has **58 C26 markers** (all accepted) and
-**118 retained assembly markers**, preserving all 176 original block IDs.
+chess validation completed successfully. Follow-up 234 stages rules fetch
+block 11 as provisional conversion 59; it remains in the pending total.
+The source inventory has **59 C26 markers** (58 accepted, one provisional) and
+**117 retained assembly markers**, preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -409,6 +410,63 @@ Accepted tally is **58 converted / 118 pending / zero unvisited**. This validate
 compiler/conversion checkpoint is being committed and merged into local `chess`
 at the user's request; nothing pushed. No fresh full-suite or physical-console
 certification is claimed.
+
+### Follow-ups 234–235: castle overlay and ordinary-overlay tail boundary
+
+The validated follow-up-233 checkpoint was committed as **`72a881f7`** and
+fast-forward merged into local `chess` at the user's request; nothing pushed.
+Its accepted tally is **58 converted / 118 pending / zero unvisited**.
+
+Block 10 remains at the isolated follow-up-232 compiler boundary: its opaque
+bank-tail JMP must not become an ordinary call without mapping/return/stack
+proofs. No compiler change or production bridge workaround is made in this pass.
+The next independent block, `rules.c26:ui_rules_fetch:11`, is now provisionally
+C26 with ordinary nested equality guards, a scalar byte copy and return. Its
+previously rejected **223 -> 229 byte** footprint now fits within the bank6
+headroom recovered by earlier conversions, leaving **eight bytes free**.
+No exact size assertion is loosened and no source/address/register workaround
+is introduced to obtain that fit.
+
+The isolated block-11 candidate and production ROM match at SHA-256
+`e27172b3ae7b7867f26bcf3b75447326b7b4c13a1caca022e036e033d07f3586`.
+They differ from the preceding accepted checkpoint
+`a84213f92eaf7c0ddd185652f67f1574ab94bcfc95c16af6d10796e8e2824a2e`,
+so broader chess validation is required before accepting candidate **59**.
+All **112 layouts** are reported; only fetch changes size, all **nine stack
+metrics** match, and RAM remains **126 bytes** (104 objects, 22 hardware-stack,
+two bytes free). Of **111 emitted procedures**, only `ui_rules_fetch` differs
+symbolically. The conservative comparison enforces unchanged stack/RAM rather
+than merely reporting them.
+
+A selected interpreter checks the actual old and new emitted castle-overlay
+regions against an independent mode/equality/copy/return oracle. Its **327,680
+cases** cover every mode/square combination with matching and nonmatching
+destinations, all 65,536 square/target pairs in mode 3, and every piece byte at
+every square on both store/return and fallthrough paths. The selected model
+passes, as do **4/4** focused production inventory/RAM checks. It does not model
+the rest of fetch or certify native frames. `make iteration TEST_JOBS=4` passed
+**963/963** (724 compiler, 184 executable, 55 component checks). Changed-ROM
+broader chess validation is running externally in tmux
+`chess-castle-overlay-234`; candidate 59 remains provisional until completion.
+
+Follow-up 235 separately tries the adjacent `ui_rules_fetch:12` ordinary virtual
+overlay with block 11 present. It links at **237 bytes**, exactly filling bank6,
+but the final C26 physical-reader call emits **JSR/RTS instead of bank-tail JMP**.
+Call depth changes **4 -> 5** and hardware-stack accounting **22 -> 21 bytes**;
+the smaller reported reservation is not proof of the opaque tail contract.
+The unchanged conservative comparator rejects the stack-metric difference.
+The candidate is rejected, production block 12 retains original instructions,
+and its comment records this newly isolated boundary. No broader run is launched
+for the rejected image. No block beyond 12 is attempted in this pass.
+
+Evidence is preserved under
+`/home/opencode/chess-c26-conversion/rules-castle-overlay-234/` and
+`/home/opencode/chess-c26-conversion/rules-ordinary-overlay-235/`, including both
+candidate source trees, emitted code, maps, comparison/rejection reports, the
+selected model and test logs. Accepted tally remains **58 / 118**, with one
+provisional candidate (59); source markers are **59 C26 / 117 retained assembly**.
+The new trial/conversion records are uncommitted/unmerged. Nothing pushed; no
+fresh full-suite or physical-console certification is claimed.
 
 ### Current validation policy
 
