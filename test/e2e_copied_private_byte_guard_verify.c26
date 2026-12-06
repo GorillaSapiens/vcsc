@@ -1,0 +1,94 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t source[4];
+uint8_t output;
+uint8_t owner;
+uint8_t result;
+uint8_t expected;
+uint16_t value;
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void classify(void) {
+   output := source[2];
+   uint8_t sample := source[2] & 7;
+   if (sample == 0) {
+      goto empty;
+   }
+   if (sample == 6) {
+      goto reject;
+   }
+   if (!((source[2] ^ owner) & 8)) {
+      goto reject;
+   }
+   empty:
+   result := 1;
+   return;
+   reject:
+   result := 0;
+}
+void plain(void) {
+   output := source[2];
+   uint8_t sample := source[2];
+   if (sample >= 128) {
+      goto high;
+   }
+   if (sample == 0) {
+      goto zero;
+   }
+   result := 1;
+   return;
+   high:
+   result := 2;
+   return;
+   zero:
+   result := 0;
+}
+void main(void) {
+   value := 0;
+   while (value < 256) {
+      source[2] := (uint8_t)value;
+      owner := 0;
+      while (owner < 16) {
+         expected := 0;
+         if ((value & 7) == 0) {
+            expected := 1;
+         }
+         else {
+            if ((value & 7) != 6) {
+               if ((value & 8) != (owner & 8)) {
+                  expected := 1;
+               }
+            }
+         }
+         classify();
+         if (output != value) {
+            finish(1);
+         }
+         if (result != expected) {
+            finish(2);
+         }
+         owner++;
+      }
+      plain();
+      expected := 1;
+      if (value >= 128) {
+         expected := 2;
+      }
+      else {
+         if (value == 0) {
+            expected := 0;
+         }
+      }
+      if (output != value || result != expected) {
+         finish(3);
+      }
+      value++;
+   }
+   finish(0);
+}

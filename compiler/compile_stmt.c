@@ -5509,17 +5509,25 @@ static bool byte_region_mentions_outside(const ASTNode *node, const char *name,
 //! CMP. A whole-function observer scan rejects escaped, later-used and assembly-
 //! named locals. No register/flag fact or alias assumption leaves this region.
 static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ctx) {
-   ASTNode *item, *init, *source_expr, *guard, *test;
+   ASTNode *item, *init, *source_expr, *guard, *test, *copy = NULL;
    const ASTNode *declarator;
    ContextEntry *entry;
-   LValueRef local, source;
+   LValueRef local, source, copied;
    const char *name;
    char symbol[256];
-   int end;
+   int end, declaration = start;
+   long long mask = -1;
    bool value_nz = true;
    if (!ctx || !ctx->statement_root || ctx->register_x_active || ctx->pointer_low_range_known ||
-       !list || start + 1 >= list->count ||
-       !(item = captured_copy_decl_item(list->children[start], false))) return 0;
+        !list || start + 1 >= list->count) return 0;
+   item = captured_copy_decl_item(list->children[declaration], false);
+   if (!item) {
+      copy = list->children[start];
+      if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+          !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+          start + 2 >= list->count ||
+          !(item = captured_copy_decl_item(list->children[++declaration], false))) return 0;
+   }
    declarator = stmt_decl_node_declarator(item);
    name = declarator_name(declarator);
    init = (ASTNode *)unwrap_expr_node(item->children[item->count - 1]);
@@ -5528,12 +5536,11 @@ static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ct
       a constant-index array element is an ordinary byte, not an indexed load
       whose address must be kept live across the guard chain. */
    if (source_expr && source_expr->count == 2 && !strcmp(source_expr->name, "&")) {
-      long long mask;
       if (!expr_is_integer_constant_expr(source_expr->children[1], &mask) ||
           mask < 0 || mask > 255) return 0;
       source_expr = (ASTNode *)unwrap_expr_node(source_expr->children[0]);
    }
-   guard = list->children[start + 1];
+   guard = list->children[declaration + 1];
    if (!name || !declarator_is_plain_value(declarator) ||
        type_size_from_node(item->children[1]) != 1 || !type_is_unsigned_integer(item->children[1]) ||
        type_is_bcd_integer(item->children[1]) ||
@@ -5550,10 +5557,21 @@ static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ct
        !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
        !stmt_direct_u8_scalar_symbol(ctx, test->children[0], &local, symbol, sizeof(symbol)) ||
        strcmp(local.name, name) || local.offset || local.is_address_view) return 0;
-   end = start + 1;
+   /* An adjacent ordinary byte copy leaves its sampled RHS in A. The private
+      initializer may reuse it, but never coalesce hardware reads or writes.
+      Everything is proved before either statement is emitted. */
+   if (copy && (source.is_absolute_ref || dual_index_mentions(copy, name) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(copy->children[1]), NULL, NULL) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(copy->children[2]), NULL, NULL) ||
+       !stmt_same_direct_u8_lvalue(ctx, (ASTNode *)unwrap_expr_node(copy->children[2]), source_expr, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &copied, symbol, sizeof(symbol)) ||
+       copied.is_absolute_ref || copied.is_ref || copied.is_address_view ||
+       copied.is_swapram || copied.indirect || copied.needs_runtime_address ||
+       copied.pointer_expr || copied.is_bitfield)) return 0;
+   end = declaration + 1;
    while (end < list->count &&
           stored_byte_goto_compare(list->children[end], ctx, &local, false, NULL, true)) end++;
-   if (end == start + 1 ||
+   if (end == declaration + 1 ||
        byte_region_mentions_outside(ctx->statement_root, name, list, start, end - start)) return 0;
    if (source.is_absolute_ref && (!source.read_expr || !*source.read_expr))
       error_user("[%s:%d.%d] absolute external binding '%s' is write-only",
@@ -5561,9 +5579,21 @@ static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ct
    require_lvalue_readable(&source);
    require_lvalue_readable(&local);
    require_lvalue_writable(&local);
-   if (!compile_direct_u8_expr_to_a(ctx, init))
+   if (copy) {
+      require_lvalue_writable(&copied);
+      emit_statement_source_marker(copy);
+      if (!compile_direct_u8_expr_to_a(ctx, copy->children[2]))
+         error_unreachable("prevalidated sampled byte copy failed");
+      emit_lvalue_semantic_use(ctx, &copied, "write");
+      if (!emit_store_a_to_direct_byte_lvalue(ctx, &copied))
+         error_unreachable("prevalidated sampled byte destination failed");
+      emit_statement_source_marker(item);
+      emit_lvalue_semantic_use(ctx, &source, "read");
+      if (mask >= 0) emit(&es_code, "    and #$%02llx\n", mask);
+   }
+   else if (!compile_direct_u8_expr_to_a(ctx, init))
       error_unreachable("prevalidated private byte initializer failed");
-   for (int i = start + 1; i < end; ++i)
+   for (int i = declaration + 1; i < end; ++i)
       if (!stored_byte_goto_compare(list->children[i], ctx, &local, true, &value_nz, true))
          error_unreachable("prevalidated private byte guard failed");
    return end - start;

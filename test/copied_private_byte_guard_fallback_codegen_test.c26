@@ -1,0 +1,78 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc hardware
+// expectasmordered: lda  $2000
+// expectasmordered: sta output
+// expectasmordered: lda  $2000
+// expectasmordered: .proc different
+// expectasmordered: lda source
+// expectasmordered: sta output
+// expectasmordered: lda source + 1
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$sample
+// expectasmordered: .proc hardware_write
+// expectasmordered: sta  $2001
+// expectasmordered: lda source
+include "machine_6502.c26"
+uint8_t port@[0x2000/none];
+uint8_t port_write@[none/0x2001];
+uint8_t source[4];
+uint8_t output;
+void hardware(void) {
+   output := port;
+   uint8_t sample := port & 7;
+   if (sample == 0) {
+      goto done;
+   }
+   if (sample == 6) {
+      goto done;
+   }
+   output := 99;
+   done:
+   ;
+}
+void different(void) {
+   output := source[0];
+   uint8_t sample := source[1] & 7;
+   if (sample == 0) {
+      goto done;
+   }
+   if (sample == 6) {
+      goto done;
+   }
+   output := 99;
+   done:
+   ;
+}
+void observed(void) {
+   output := source[0];
+   uint8_t sample := source[0] & 7;
+   if (sample == 0) {
+      goto done;
+   }
+   if (sample == 6) {
+      goto done;
+   }
+   output := 99;
+   done:
+   output := sample;
+}
+void hardware_write(void) {
+   port_write := source[0];
+   uint8_t sample := source[0] & 7;
+   if (sample == 0) {
+      goto done;
+   }
+   if (sample == 6) {
+      goto done;
+   }
+   output := 99;
+   done:
+   ;
+}
+void main(void) {
+   hardware();
+   different();
+   observed();
+   hardware_write();
+}

@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**62 accepted conversions, 114 pending, zero unvisited**. Hover blocks 8/9
+**63 accepted conversions, 113 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -20,8 +20,10 @@ Follow-up 239 accepts blocks 10/12 as conversions 60–61 after **966/966**
 iteration checks and **16/16** broader chess checks, both exit **0**.
 Follow-up 240 accepts rules block 13 as conversion 62 after **970/970** iteration
 checks and **16/16** broader chess checks, both exit **0**.
-The source inventory has **62 C26 markers** (all accepted)
-and **114 retained assembly markers**,
+Follow-up 241 accepts rules destination block 16 as conversion 63 after
+**973/973** iteration checks, exit **0**, with an identical accepted ROM.
+The source inventory has **63 C26 markers** (all accepted) and
+**113 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -679,6 +681,35 @@ All nine stack metrics match the preceding accepted checkpoint. Block 13 is
 accepted as conversion **62**, bringing the tally to **62 accepted / 114 pending /
 zero unvisited**, with no provisional conversions. No commit, merge or push has
 been performed for this follow-up.
+
+### Follow-up 241: accepted destination validation
+
+Rules block **16** is C26 with a private sampled piece-class guard, followed by
+the original side-bit rejection and origin/destination scratch setup. An
+adjacent ordinary-byte copy may now feed a private guard initializer directly
+from A after all matching/observer checks succeed. Hardware reads/writes,
+runtime addresses, different source bytes and observed locals retain ordinary
+lowering. The shared retained assembly reject target gains only a zero-byte
+`@user_reject` alias; no executable assembly is added and no mixed-assembly
+peephole barrier is removed.
+
+The isolated evidence is under
+`/home/opencode/chess-c26-conversion/rules-destination-241/`. Initial unforwarded
+attempts overflowed bank6. The selected candidate and production build match
+the preceding accepted ROM byte-for-byte at SHA-256
+`f099ac8cafcc49bc9ae010172ef3f400fa47593debb522a7db5cfb3bc0c03297`.
+Layouts, RAM and all nine stack metrics are unchanged; `ui_rules_step` remains
+**805 bytes**, bank6 has **5 free bytes**, and RIOT uses **126 bytes**.
+The focused selection passes **10/10**, including **4,096** destination/owner
+combinations and all **256** unmasked byte values. The unchanged
+`make iteration TEST_JOBS=4` gate passes **973/973** (730 compiler, 188 executable,
+55 component checks), exit **0**; completion evidence is in `iteration.log` and
+`iteration.exit`. No broader chess rerun is required for these identical bytes;
+this conversion inherits follow-up 240's successful **16/16** broader validation.
+Block 16 is accepted as conversion **63**, bringing the tally to **63 accepted /
+113 pending / zero unvisited**, with no provisional conversions. This validated
+checkpoint is prepared for the user-requested commit and local merge into
+`chess`; no push is authorized.
 
 ### Current validation policy
 

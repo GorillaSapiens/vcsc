@@ -567,24 +567,21 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 2
    }
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:16). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      lda.z ui_pixels + 3
-      sta.z ui_pixels + 1
-      and #7
-      beq.same @dest_ready
-      cmp #6
-      beq @reject
-      lda.z ui_pixels + 3
-      eor.z ui_pixels + 0
-      and #8
-      beq @reject
-      @dest_ready:
-      lda.z ui_selected
-      sta.z ui_pixels + 9
-      lda.z ui_cursor
-      sta.z ui_pixels + 8
+   // C26-MIGRATION: rules.c26:ui_rules_step:16; copied byte and private destination guards (sweep-241).
+   ui_pixels[1] := ui_pixels[3];
+   uint8_t destination := ui_pixels[3] & 7;
+   if (destination == 0) {
+      goto dest_ready;
    }
+   if (destination == 6) {
+      goto reject;
+   }
+   if (!((ui_pixels[3] ^ ui_pixels[0]) & 8)) {
+      goto reject;
+   }
+   dest_ready:
+   ui_pixels[9] := ui_selected;
+   ui_pixels[8] := ui_cursor;
    ui_rules_special();
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:17). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
@@ -784,6 +781,7 @@ bank6 void ui_rules_step(void) {
       and #2
       bne @legal
       @reject:
+      @user_reject:
       lda #70
       sta.z ui_valid
       @return:

@@ -1,0 +1,31 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc classify
+// expectasmordered: lda source + 2
+// expectasmordered: sta output
+// expectasmordered: and #$07
+// expectasmordered: beq @user_done
+// expectasmordered: cmp #$06
+// expectasmordered: beq @user_done
+// forbidasm: $sample
+// forbidcountasm: lda source + 2|1
+include "machine_6502.c26"
+uint8_t source[4];
+uint8_t output;
+uint8_t result;
+void classify(void) {
+   output := source[2];
+   uint8_t sample := source[2] & 7;
+   if (sample == 0) {
+      goto done;
+   }
+   if (sample == 6) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void main(void) {
+   classify();
+}
