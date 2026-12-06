@@ -37,11 +37,15 @@ sub symbol {
 }
 for my $mapper ('3E', '3F', '3EX') {
    my $base = "$tmp/$mapper";
+   my $ram_select = $mapper eq '3F' ? '' : "      lda #0\n      sta \$3e";
    open my $f, '>', "$base.c26" or die $!;
    print $f <<"SOURCE";
 instantiate "$mapper/mapper.c26" as mapper (VCS_${mapper}_BANKS:=4)
 uint8_t hits;
 uint8_t argument_result;
+uint8_t spill;
+uint8_t flag;
+uint8_t pointer[2];
 uint8_t selector\@[none/0x3f];
 bank3 void resident(void) {
    hits++;
@@ -62,6 +66,145 @@ bank3 void assembly_leaf(void) {
    asm {
       nop
    }
+}
+bank3 void chain_leaf(void) {
+   asm {
+      sty spill
+      lda #1
+      sta \$3f
+$ram_select
+      lda #0
+      sta pointer
+      lda #16
+      sta pointer+1
+      ldy #0
+      lda (pointer),y
+      ldy spill
+      sty \$3f
+   }
+}
+bank3 void chain_entry(void) {
+   asm {
+      lda flag
+      beq \@direct
+      ldy #0
+      jmp chain_leaf
+      \@direct:
+   }
+}
+bank3 void stack_reader(void) {
+   asm {
+      tsx
+      stx spill
+   }
+}
+bank3 void raw_stack_reader(void) {
+   asm {
+      lda \$0100
+      sta spill
+   }
+}
+bank3 void stack_wrapper(void) {
+   asm {
+      jmp stack_reader
+   }
+}
+bank3 void nested_call(void) {
+   asm {
+      jsr assembly_leaf
+   }
+}
+bank3 void stack_push(void) {
+   asm {
+      pha
+      pla
+   }
+}
+bank3 void indirect_jump(void) {
+   asm {
+      jmp (pointer)
+   }
+}
+bank3 void bad_restore(void) {
+   asm {
+      lda flag
+      beq \@return
+      lda #1
+      sta \$3f
+      \@return:
+   }
+}
+bank3 void bad_spill(void) {
+   asm {
+      sty spill
+      lda #1
+      sta spill
+      ldy spill
+      sty \$3f
+   }
+}
+bank3 void address_immediate(void) {
+   asm {
+      lda #0
+      sta spill
+      lda #<spill
+      sta \$3f
+   }
+}
+bank3 void unknown_read(void) {
+   asm {
+      lda (pointer),y
+   }
+}
+bank3 void unknown_write(void) {
+   asm {
+      sta (pointer),y
+   }
+}
+bank3 void loop(void) {
+   asm {
+      \@again:
+      jmp \@again
+   }
+}
+bank0 void chain_tail(void) {
+   chain_entry();
+}
+bank0 void stack_tail(void) {
+   stack_reader();
+}
+bank0 void raw_stack_tail(void) {
+   raw_stack_reader();
+}
+bank0 void stack_wrapper_tail(void) {
+   stack_wrapper();
+}
+bank0 void nested_call_tail(void) {
+   nested_call();
+}
+bank0 void stack_push_tail(void) {
+   stack_push();
+}
+bank0 void indirect_jump_tail(void) {
+   indirect_jump();
+}
+bank0 void bad_restore_tail(void) {
+   bad_restore();
+}
+bank0 void bad_spill_tail(void) {
+   bad_spill();
+}
+bank0 void address_immediate_tail(void) {
+   address_immediate();
+}
+bank0 void unknown_read_tail(void) {
+   unknown_read();
+}
+bank0 void unknown_write_tail(void) {
+   unknown_write();
+}
+bank0 void loop_tail(void) {
+   loop();
 }
 bank0 void explicit_tail(void) {
    resident();
@@ -104,6 +247,11 @@ bank0 void two_tails(uint8_t flag) {
    resident();
    return;
 }
+bank0 void mixed_calls(void) {
+   resident();
+   hits++;
+   resident();
+}
 bank0 void probe(void) {
    explicit_tail();
    implicit_tail();
@@ -112,11 +260,17 @@ bank0 void probe(void) {
    worker_tail();
    write_tail();
    assembly_tail();
+   flag := 0;
+   chain_tail();
+   flag := 1;
+   chain_tail();
+   bad_restore_tail();
    non_tail();
    branch_tail(0);
    branch_tail(1);
    two_tails(0);
    two_tails(1);
+   mixed_calls();
    hits++;
 }
 bank3 void simulator_done(void) {
@@ -136,10 +290,11 @@ SOURCE
       "$base.c26", '-o', "$base.bin");
    my $map = load("$base.map");
    my $rom = load("$base.bin");
-   for my $name ('explicit_tail', 'implicit_tail') {
+   for my $name ('explicit_tail', 'implicit_tail', 'assembly_tail', 'chain_tail') {
       my $at = symbol($map, $name) - 0x1000;
       ord(substr($rom, $at, 1)) == 0x4c or die "$mapper $name not JMP";
-      unpack('v', substr($rom, $at + 1, 2)) == symbol($map, 'resident')
+      my $target = $name eq 'assembly_tail' ? 'assembly_leaf' : $name eq 'chain_tail' ? 'chain_entry' : 'resident';
+      unpack('v', substr($rom, $at + 1, 2)) == symbol($map, $target)
          or die "$mapper $name wrong target";
    }
    my $at = symbol($map, 'argument_tail') - 0x1000;
@@ -155,7 +310,13 @@ SOURCE
    my $first = index($body, $jump);
    $first >= 0 && index($body, $jump, $first + 3) >= 0
       or die "$mapper later tail marker not rebased";
-   for my $name ('switched_tail', 'worker_tail', 'write_tail', 'assembly_tail', 'non_tail') {
+   $map =~ /^  EDGE chain_tail -> chain_entry slots=0 /m or die "$mapper tail frame still charged";
+   $map =~ /^  EDGE mixed_calls -> resident slots=[12] /m or die "$mapper mixed ordinary/tail edge undercounted";
+   for my $name ('switched_tail', 'worker_tail', 'write_tail', 'non_tail',
+      'stack_tail', 'raw_stack_tail', 'bad_restore_tail', 'bad_spill_tail',
+      'unknown_read_tail', 'unknown_write_tail', 'loop_tail',
+      'stack_wrapper_tail', 'nested_call_tail', 'stack_push_tail', 'indirect_jump_tail',
+      'address_immediate_tail') {
       my $at = symbol($map, $name) - 0x1000;
       ord(substr($rom, $at, 1)) == 0x20 or die "$mapper $name lost safe fallback";
    }
@@ -170,7 +331,7 @@ SOURCE
          $memory{$addr + $i} = hex(substr($bytes, 2 * $i, 2));
       }
    }
-   ($memory{symbol($map, 'hits')} // -1) == 11 or die "$mapper return/mapping behavior";
+   ($memory{symbol($map, 'hits')} // -1) == 14 or die "$mapper return/mapping behavior";
    ($memory{symbol($map, 'argument_result')} // -1) == 73 or die "$mapper argument behavior";
 }
 print "fixed void tails passed\n";

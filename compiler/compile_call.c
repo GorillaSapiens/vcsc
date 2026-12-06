@@ -426,6 +426,8 @@ static bool validate_specialized_ref_argument(ASTNode *expr, Context *ctx,
    return true;
 }
 
+static bool tail_call_reaches_asm(const ASTNode *node);
+
 //! @brief Lower an ordinary direct call using selective caller-owned staging.
 static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
                                        ASTNode *callee, ASTNode *args,
@@ -642,15 +644,16 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
    else if (direct_call_uses_inline_bank_bundle(fn)) {
       if (tail_call) {
          char caller_sym[256];
+         const char *checked = tail_call_reaches_asm(fn) ? "checked$" : "";
          if (!function_symbol_name(current_call_graph_function, NULL, caller_sym, sizeof(caller_sym)))
             error_unreachable("missing void-tail caller symbol");
          /* The linker, not the source region name, proves fixed visibility and
             preservation of the suspended caller's mapper state. Until then
             this remains an ordinary bankcall with its own return frame. */
-         emit(&es_code, ".export " VOID_TAIL_META_PREFIX "%s$%d\n"
-            VOID_TAIL_META_PREFIX "%s$%d = @void_tail_%d\n"
-            "@void_tail_%d:\n", caller_sym, void_tail_counter, caller_sym,
-            void_tail_counter, void_tail_counter, void_tail_counter);
+         emit(&es_code, ".export " VOID_TAIL_META_PREFIX "%s%s$%d\n"
+            VOID_TAIL_META_PREFIX "%s%s$%d = @void_tail_%d\n"
+            "@void_tail_%d:\n", checked, caller_sym, void_tail_counter,
+            checked, caller_sym, void_tail_counter, void_tail_counter, void_tail_counter);
          void_tail_counter++;
       }
       /* Keep the ordinary JSR relocation pointed at the callee so call-graph and
@@ -721,6 +724,7 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    const char *name, *caller_region, *callee_region;
    char symbol[256];
    int parameter_count = 0;
+   bool assembly_chain;
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!expr || strcmp(expr->name, "()") || expr->count < 1 || !ctx ||
        !ctx->return_label || strcmp(ctx->return_label, "@fini") ||
@@ -731,7 +735,7 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    name = expr_bare_identifier_name(expr->children[0]);
    if (!name || !strcmp(name, "main") || builtin_call_result_type_name(expr)) return false;
    fn = resolve_function_call_target(name, expr, args, ctx);
-   if (!fn || !function_has_body(fn) || tail_call_reaches_asm(fn) || function_is_inline(fn) ||
+   if (!fn || !function_has_body(fn) || function_is_inline(fn) ||
        optimizer_inline_function_selected(fn) ||
        strcmp(type_name_from_node(function_return_type(fn)), "void") ||
        declarator_pointer_depth(function_return_declarator_from_callable(
@@ -745,6 +749,10 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    if (parameter_count != ((args && !is_empty(args)) ? args->count : 0)) return false;
    caller_region = function_single_code_region_name(current_call_graph_function);
    callee_region = function_single_code_region_name(fn);
+   assembly_chain = tail_call_reaches_asm(fn);
+   if (assembly_chain && (!caller_region || !callee_region ||
+       !strcmp(caller_region, callee_region) || !compile_cartridge_supports_bankcall() ||
+       !fallthrough)) return false;
    if (caller_region || callee_region) {
       if (!caller_region || !callee_region) return false;
       if (strcmp(caller_region, callee_region) && !compile_cartridge_supports_bankcall()) return false;

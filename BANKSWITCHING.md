@@ -136,12 +136,31 @@ cases retain their normal bridge. A fixed entry point alone is insufficient if
 its body changes the lower-window mapping before returning.
 
 This is an AST-authorized transformation, not an assembly JSR/RTS peephole.
-Memory-return objects, assembly-sensitive call chains and ordinary non-tail
-calls retain their existing barriers. Argument setup and logical call/activation
+Memory-return objects, callers containing assembly and ordinary non-tail
+calls retain their existing barriers. Assembly-sensitive callees are candidates
+only at a root-body fallthrough across code regions, using a separate
+`__voidtail$V1$checked$` marker. They require the additional bounded instruction
+proof described below; the ordinary mapping-only proof cannot authorize their
+tail conversion. Argument setup and logical call/activation
 edges remain unchanged. Linker checks protect addressable payloads, return
 instructions, branches, relocations and replica layouts before shrinking code.
 The opcode and control relocation both change to JMP so physical-stack
 accounting sees the actual tail transfer. Failed proofs retain JSR/banktarget/RTS.
+
+For checked candidates, the linker follows both branch outcomes and symbolic
+direct jumps through permanently visible, non-replicated code. Every reachable
+RTS must preserve or restore the caller's ROM descriptor. Register intervals
+and symbolic zero-page spills track restoration values across the chain.
+Unknown instructions, JSR, stack operations, indirect jumps, raw stack reads,
+unknown writes and exhausted traversal limits reject the proof. Symbolic data
+reads retain their object-access contract; indirect reads additionally require
+a locally established pointer high byte excluding the CPU stack page and
+16-bit wraparound. Relocated immediates are never mistaken for object contents.
+The proof is bounded to 128 instructions per path and 256 visited states.
+Failed checked proofs may still use ordinary resident JSR relaxation, but
+never tail relaxation. Mixed ordinary/tail logical edges retain the ordinary
+frame charge; only edges whose emitted calls are all marked JMPs receive zero
+additional hardware frames. Recursion and lifetime checks retain those edges.
 
 A mapper may opt into `$bankcall` only when one byte is sufficient to
 identify the mapper state needed to enter and later restore each participating

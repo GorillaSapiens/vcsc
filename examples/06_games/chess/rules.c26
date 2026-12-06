@@ -258,28 +258,27 @@ bank2 void ui_rules_cached_hover(void) {
 }
 
 bank6 void ui_rules_fetch(void) {
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:10). sweep-232 C26 call replaces bank-tail JMP with JSR/RTS and changes stack depth 4 -> 5; retain the opaque handoff pending proven tail-call lowering.
-   asm {
-      lda.z ui_colors + 4
-      beq @raw
-      cmp #2
-      bne @virtual
-      @raw:
-      jmp ui_rules_physical
-      @virtual:
-      lda.z ui_colors + 5
-      cmp #1
-      bne @not_ep
-      lda.z ui_pixels + 2
-      cmp.z ui_ep
-      bne @not_ep
-      lda #0
-      sta.z ui_pixels + 3
-      rts
-      @not_ep:
-      lda.z ui_colors + 5
-      cmp #2
-      bne @ordinary
+   // C26-MIGRATION: rules.c26:ui_rules_fetch:10; shared proven fixed-reader tail (sweep-239).
+   if (ui_colors[4] == 0) {
+      goto raw;
+   }
+   if (ui_colors[4] != 2) {
+      goto virtual;
+   }
+   raw:
+   goto physical;
+   virtual:
+   if (ui_colors[5] != 1) {
+      goto not_ep;
+   }
+   if (ui_pixels[2] != ui_ep) {
+      goto not_ep;
+   }
+   ui_pixels[3] := 0;
+   return;
+   not_ep:
+   if (ui_colors[5] != 2) {
+      goto ordinary;
    }
    ui_pixels[8] := ui_selected;
    ui_pixels[8] += ui_cursor;
@@ -309,27 +308,24 @@ bank6 void ui_rules_fetch(void) {
          }
       }
    }
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_fetch:12). sweep-235 links at 237 bytes, but C26 replaces the bank-tail JMP with JSR/RTS and changes call depth 4 -> 5; retain pending proven tail-call lowering.
-   asm {
-      @ordinary:
-      lda.z ui_pixels + 2
-      cmp.z ui_selected
-      bne.same @not_source
-      lda #0
-      sta.z ui_pixels + 3
-      rts
-      @not_source:
-      ldx.z ui_colors + 4
-      cpx #3
-      beq.same @physical
-      cmp.z ui_cursor
-      bne.same @physical
-      lda.z ui_pixels + 0
-      sta.z ui_pixels + 3
-      rts
-      @physical:
-      jmp ui_rules_physical
+   // C26-MIGRATION: rules.c26:ui_rules_fetch:12; ordinary overlays and proven fixed-reader tail (sweep-239).
+   ordinary:
+   if (ui_pixels[2] == ui_selected) {
+      ui_pixels[3] := 0;
+      return;
    }
+   if (ui_colors[4] == 3) {
+      goto physical;
+   }
+   if (ui_pixels[2] != ui_cursor) {
+      goto physical;
+   }
+   ui_pixels[3] := ui_pixels[0];
+   return;
+   physical:
+   ;
+   ui_rules_physical();
+   return;
 }
 // A=1 if geometry fits; delta=0 for a jump/single-step, otherwise a ray.
 // Pawn attack geometry deliberately differs from pawn movement geometry.

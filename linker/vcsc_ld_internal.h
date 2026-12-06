@@ -400,6 +400,7 @@ typedef struct {
 typedef struct {
    int from;
    int to;
+   int tail_transfer;
 } call_graph_edge_t;
 
 typedef struct {

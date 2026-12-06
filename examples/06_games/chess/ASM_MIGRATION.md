@@ -12,12 +12,14 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**59 accepted conversions, 117 pending, zero unvisited**. Hover blocks 8/9
+**61 accepted conversions, 115 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
-The source inventory has **59 C26 markers** (all accepted) and
-**117 retained assembly markers**, preserving all 176 original block IDs.
+Follow-up 239 accepts blocks 10/12 as conversions 60–61 after **966/966**
+iteration checks and **16/16** broader chess checks, both exit **0**.
+The source inventory has **61 C26 markers** (all accepted) and
+**115 retained assembly markers**, preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -607,6 +609,45 @@ or branch checks. The intermediate fallthrough fallback's redundant RTS was
 removed; its changed chess ROM is not the final image and receives no broader
 certification. New work remains uncommitted/unmerged; nothing pushed. No fresh
 full-suite or physical-console certification is claimed.
+
+### Follow-up 239: C26 fetch blocks 10/12 and checked fixed-reader chains
+
+Both requested blocks are accepted C26 in `ui_rules_fetch`, using one shared final
+physical-reader call. The root-tail candidate carries a distinct checked marker;
+the linker, rather than a removed assembly barrier, proves the fixed reader's
+branch/JMP chain. All returns must preserve or restore the source bank through
+tracked registers and symbolic spills. Raw stack observers, nested calls,
+unknown writes, indirect control transfers and unbounded paths retain calls.
+Logical activation/lifetime edges remain present; physical stack accounting
+charges zero extra frames only when every emitted site on that edge is a
+marked tail JMP. Mixed ordinary/tail edges remain conservatively charged.
+
+The initial converted build links at **221 bytes**, down from **229**; exact
+**126-byte RAM**, **104 object bytes**, **22 hardware-stack bytes** and all nine
+stack metrics match the accepted baseline. `ui_animate` changes **78 -> 79** and
+`ai_random_choice` **68 -> 69** because new metadata boundaries retain explicit
+return guards; exact fixture sizes track those changes. `ui_apply_move` remains
+**533 bytes**, hover **114**. The changed ROM requires fresh broader validation.
+
+Evidence and all intermediate failures are retained under
+`/home/opencode/chess-c26-conversion/rules-fixed-tail-chain-239/`. The first
+focused run passed **13/14** but timed out in the unchanged 180-second RAM-symbol
+check. No timeout or RAM assertion was weakened; unnecessary relocation scans
+in tail-edge accounting were removed and the proof traversal was bounded more
+tightly. The focused rerun passes **14/14**, including the unchanged RAM-symbol
+check. The independent emitted-fetch oracle passes **1,376,256 cases** in both
+baseline and candidate builds (`fetch-model.log`), covering all mode/special
+byte pairs and exhaustive valid-square overlay combinations; this is not a
+substitute for physical-reader or raster validation.
+`make iteration TEST_JOBS=4` completed **966/966**, exit **0** (725 compiler,
+186 executable, 55 component checks). The fresh changed-ROM chess selection
+completed **16/16**, exit **0**, including `vcs_chess_ui.pl`; `chess.log` and
+`chess.exit` retain the completion evidence. The final captured ROM is
+`dec516c4847c22d10b81c088b1ad1a528f13e47a1226fcaad56589a75b9d3599`.
+Blocks 10/12 are accepted as conversions **60–61**, bringing the tally to
+**61 accepted / 115 pending / zero unvisited**, with no provisional conversions.
+No block-13 work or push. This validated checkpoint is prepared for the
+user-requested commit and local merge into `chess`.
 
 ### Current validation policy
 

@@ -4380,6 +4380,7 @@ static void call_graph_add_edge(call_graph_edge_t **edges, size_t *count, int fr
    *edges = (call_graph_edge_t *)xrealloc(*edges, (*count + 1) * sizeof(**edges));
    (*edges)[*count].from = from;
    (*edges)[*count].to = to;
+   (*edges)[*count].tail_transfer = 0;
    (*count)++;
 }
 
@@ -4590,7 +4591,10 @@ static const char *display_function_symbol(const char *name)
    return name;
 }
 
-//! @brief Compute the longest node path in an already validated acyclic call graph.
+static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t *nodes,
+                                  call_graph_edge_t *edges, size_t count, int linked);
+
+//! @brief Compute the longest active frame path in an already validated acyclic call graph.
 static int call_graph_longest_depth_visit(int v,
                                           const call_graph_edge_t *edges, size_t edge_count,
                                           int *memo)
@@ -4606,7 +4610,8 @@ static int call_graph_longest_depth_visit(int v,
 
       if (edges[i].from != v)
          continue;
-      child_depth = 1 + call_graph_longest_depth_visit(edges[i].to, edges, edge_count, memo);
+      child_depth = (edges[i].tail_transfer ? 0 : 1) +
+         call_graph_longest_depth_visit(edges[i].to, edges, edge_count, memo);
       if (child_depth > best)
          best = child_depth;
    }
@@ -4635,10 +4640,10 @@ static int call_graph_longest_weighted_depth_visit(
 
       if (edges[i].from != v)
          continue;
-      if (banks && banks[v] && banks[edges[i].to] &&
+      if (!edges[i].tail_transfer && banks && banks[v] && banks[edges[i].to] &&
           banks[v] != banks[edges[i].to])
          bridge_depth = 1;
-      child_depth = 1 + bridge_depth +
+      child_depth = (edges[i].tail_transfer ? 0 : 1) + bridge_depth +
          call_graph_longest_weighted_depth_visit(edges[i].to, edges,
                                                  edge_count, banks, memo);
       if (child_depth > best)
@@ -4687,6 +4692,7 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
 
    for (i = 0; i < in->object_count; ++i)
       call_graph_collect_from_object(&in->objects[i], &nodes, &node_count, &edges, &edge_count, 0);
+   call_graph_mark_tails(in, nodes, edges, edge_count, 0);
 
    if (weighted_depth_out)
       *weighted_depth_out = 0;
@@ -10353,6 +10359,7 @@ static int void_tail_marker_for_layout(const symbol_t *sym, const object_layout_
        strncmp(sym->name, VOID_TAIL_META_PREFIX, sizeof(VOID_TAIL_META_PREFIX) - 1)) return 0;
    function += strlen(".__vcsc_function$");
    name = sym->name + sizeof(VOID_TAIL_META_PREFIX) - 1;
+   if (!strncmp(name, "checked$", 8)) name += 8;
    length = strlen(function);
    return !strncmp(name, function, length) && name[length] == '$';
 }
@@ -10601,6 +10608,8 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
       boundary[target->size - 1u] && code[target->size - 1u] == 0x60;
 }
 
+#include "resident_tail_proof.inc"
+
 //! @brief Recognize the compiler's AST-proven void-tail site (not an asm peephole).
 static int resident_call_is_void_tail(const object_file_t *obj,
                                       const object_layout_t *source,
@@ -10613,9 +10622,52 @@ static int resident_call_is_void_tail(const object_file_t *obj,
    for (i = 0; i < obj->export_count; ++i) {
       const symbol_t *sym = &obj->exports[i];
       if (void_tail_marker_for_layout(sym, source) && sym->value == entry)
-         return 1;
+         return !strncmp(sym->name + sizeof(VOID_TAIL_META_PREFIX) - 1, "checked$", 8) ? 2 : 1;
    }
    return 0;
+}
+
+//! @brief Retain logical lifetime edges but charge only actual emitted call frames.
+static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t *nodes,
+                                  call_graph_edge_t *edges, size_t count, int linked)
+{
+   size_t i, r;
+   for (i = 0; i < count; ++i) {
+      const object_file_t *owner = NULL;
+      const object_layout_t *source = call_graph_find_function_layout(in, nodes[edges[i].from].name, &owner);
+      const object_layout_t *target = call_graph_find_function_layout(in, nodes[edges[i].to].name, NULL);
+      const o26_segment_t *image;
+      int found = 0, ordinary = 0, eligible = 0;
+      if (!source || !target || !owner || !(image = object_image_segment(owner, source->image_segid))) continue;
+      /* Most logical edges have no lowered tail. Avoid resolving unrelated
+         relocations, especially during conservative pre-placement sizing. */
+      for (r = 0; r < owner->export_count; ++r) {
+         const symbol_t *marker = &owner->exports[r];
+         if (void_tail_marker_for_layout(marker, source) && marker->value < source->size &&
+             image->data[source->image_base + marker->value] == 0x4c) {
+            eligible = 1;
+            break;
+         }
+      }
+      if (!eligible) continue;
+      for (r = 0; r < image->reloc_count; ++r) {
+         const reloc_t *rel = &image->relocs[r];
+         uint16_t delta;
+         unsigned int control = rel->type & O26_RTYPE_CONTROL_MASK;
+         if (rel->offset <= source->image_base ||
+             rel->offset >= (uint32_t)source->image_base + source->size ||
+             (control != O26_RTYPE_CONTROL_JSR && control != O26_RTYPE_CONTROL_JMP)) continue;
+         if (linked) {
+            if (replica_reloc_word(image, rel) != target->load_addr) continue;
+         }
+         else if (read_hazard_reloc_target((input_set_t *)in, (object_file_t *)owner, rel,
+               replica_reloc_word(image, rel), &delta, NULL) != target || delta) continue;
+         if (control == O26_RTYPE_CONTROL_JMP && image->data[rel->offset - 1u] == 0x4c &&
+             resident_call_is_void_tail(owner, source, rel)) found = 1;
+         else ordinary = 1;
+      }
+      edges[i].tail_transfer = found && !ordinary;
+   }
 }
 
 //! @brief Relax inline-target calls only when visibility and return mapping are proven.
@@ -10647,11 +10699,13 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in)
                   for (lj = 0; lj < in->objects[oi].layout_count; ++lj)
                      if (&in->objects[oi].layouts[lj] == target)
                         target_obj = &in->objects[oi];
-                if (target_obj && !find_replica_group_by_layout(in, target_obj,
-                       (uint16_t)(target - target_obj->layouts), NULL) &&
-                    resident_call_preserves_mapping(cfg, target_obj, target,
-                                       bank_placement_layout_bank(cfg, source), delta)) {
-                   int tail = resident_call_is_void_tail(obj, source, call);
+                 if (target_obj && !find_replica_group_by_layout(in, target_obj,
+                        (uint16_t)(target - target_obj->layouts), NULL)) {
+                    int tail = resident_call_is_void_tail(obj, source, call);
+                    if (tail == 2 && !resident_checked_tail(cfg, in, target_obj, target,
+                           bank_placement_layout_bank(cfg, source), delta)) tail = 0;
+                    if (tail != 2 && !resident_call_preserves_mapping(cfg, target_obj, target,
+                           bank_placement_layout_bank(cfg, source), delta)) continue;
                    object_layout_t *mutable_source = &obj->layouts[source - obj->layouts];
                    int relaxed = relax_resident_call(in, obj, mutable_source, seg, r, tail);
                    if (!relaxed && tail)
@@ -13296,6 +13350,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
                                      &edges, &edge_count, 0);
 
    fprintf(fp, "\nCALL GRAPH\n");
+   call_graph_mark_tails(in, nodes, edges, edge_count, 1);
    for (i = 0; i < edge_count; ++i) {
       const object_file_t *caller_obj = NULL;
       const cartridge_bank_t *from_bank = NULL;
@@ -13306,7 +13361,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
                                             &caller_obj);
       from_bank = call_graph_function_bank(cfg, in, nodes[edges[i].from].name);
       to_bank = call_graph_function_bank(cfg, in, nodes[edges[i].to].name);
-      bridge = from_bank && to_bank && from_bank != to_bank;
+       bridge = !edges[i].tail_transfer && from_bank && to_bank && from_bank != to_bank;
       {
          char from_display[512];
          char to_display[512];
@@ -13318,7 +13373,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
          snprintf(to_display, sizeof(to_display), "%s", display);
          fprintf(fp,
                  "  EDGE %s -> %s slots=%u reason=compiled-direct-call object=%s%s\n",
-                 from_display, to_display, bridge ? 2u : 1u,
+                  from_display, to_display, edges[i].tail_transfer ? 0u : bridge ? 2u : 1u,
                  caller_obj ? caller_obj->origin : "<metadata>",
                  bridge ? " bank-bridge=yes" : "");
       }
