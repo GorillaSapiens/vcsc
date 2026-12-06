@@ -1,0 +1,77 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+// expectasm: jmp sink
+// expectasm: jmp ref_sink
+include "machine_6502.c26"
+uint8_t state;
+uint8_t output;
+uint8_t first;
+uint8_t second;
+uint16_t word;
+uint16_t value;
+uint8_t next(void) {
+   state++;
+   return state;
+}
+void sink(uint8_t a, uint8_t b, uint16_t c) {
+   first := a;
+   second := b;
+   word := c;
+}
+void explicit_tail(uint8_t input) {
+   uint16_t local := 256 + (uint16_t)input;
+   sink(next(), next(), local);
+   return;
+}
+void implicit_tail(uint8_t input) {
+   uint16_t local := 512 + (uint16_t)input;
+   sink(next(), next(), local);
+}
+void ref_sink(ref uint8_t target, uint8_t amount) {
+   target += amount;
+   output := target;
+}
+void ref_tail(uint8_t input) {
+   uint8_t local := input;
+   ref_sink(local, 3);
+}
+uint8_t value_caller(uint8_t input) {
+   $$ := input;
+   sink(1, 2, 3);
+   return;
+}
+void fail(void) {
+   $X := 1;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   value := 0;
+   do {
+      state := (uint8_t)value;
+      explicit_tail((uint8_t)value);
+      if (first != (uint8_t)(value + 1) || second != (uint8_t)(value + 2) || word != 256 + value) {
+         fail();
+      }
+      state := (uint8_t)value;
+      implicit_tail((uint8_t)value);
+      if (first != (uint8_t)(value + 1) || second != (uint8_t)(value + 2) || word != 512 + value) {
+         fail();
+      }
+      ref_tail((uint8_t)value);
+      if (output != (uint8_t)(value + 3)) {
+         fail();
+      }
+      if (value_caller((uint8_t)value) != (uint8_t)value) {
+         fail();
+      }
+      value++;
+   }
+   while (value < 256);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

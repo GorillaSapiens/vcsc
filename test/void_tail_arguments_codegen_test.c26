@@ -1,0 +1,59 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc explicit_tail
+// expectasmordered: jmp sink
+// expectasmordered: .proc implicit_tail
+// expectasmordered: jmp sink
+// expectasmordered: .proc ref_tail
+// expectasmordered: jmp ref_sink
+// expectasmordered: .proc non_tail
+// expectasmordered: jsr sink
+// expectasmordered: .proc value_caller
+// expectasmordered: jsr sink
+// expectasmordered: .proc value_tail
+// expectasmordered: jsr value_leaf
+// forbidasm: jmp value_leaf
+include "machine_6502.c26"
+uint8_t output;
+void sink(uint8_t a, uint16_t b) {
+   output := a + (uint8_t)b;
+}
+void ref_sink(ref uint8_t a, uint8_t b) {
+   a += b;
+   output := a;
+}
+void explicit_tail(uint8_t a) {
+   sink(a, 257);
+   return;
+}
+void implicit_tail(uint8_t a) {
+   sink(a, 258);
+}
+void ref_tail(uint8_t a) {
+   uint8_t local := a;
+   ref_sink(local, 3);
+   return;
+}
+void non_tail(void) {
+   sink(4, 260);
+   output++;
+}
+uint8_t value_caller(void) {
+   $$ := 9;
+   sink(5, 261);
+   return;
+}
+uint8_t value_leaf(void) {
+   return output;
+}
+uint8_t value_tail(void) {
+   return value_leaf();
+}
+void main(void) {
+   explicit_tail(1);
+   implicit_tail(2);
+   ref_tail(3);
+   non_tail();
+   value_caller();
+   value_tail();
+}

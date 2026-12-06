@@ -1,0 +1,39 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+// expectasm: jsr wrapper
+// expectasm: jsr stack_reader
+// forbidasm: jmp wrapper
+// forbidasm: jmp stack_reader
+include "machine_6502.c26"
+uint8_t entry_sp;
+uint8_t observed_sp;
+void stack_reader(void) {
+   asm {
+      tsx
+      stx observed_sp
+   }
+}
+void wrapper(void) {
+   stack_reader();
+}
+void caller(void) {
+   wrapper();
+}
+void main(void) {
+   asm {
+      tsx
+      stx entry_sp
+   }
+   caller();
+   if (observed_sp != entry_sp - 6) {
+      $X := 1;
+      $Y := 0;
+      $A := 255;
+      asm jsr $ffff;
+   }
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

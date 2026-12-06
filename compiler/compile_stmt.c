@@ -7210,10 +7210,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          LValueRef stored_u8 = {0};
          bool consumed_shift_next = false;
          ASTNode *next_stmt = (i + 1 < node->count) ? node->children[i + 1] : NULL;
-         if (next_stmt && !strcmp(next_stmt->name, "return_stmt") &&
-             (!next_stmt->count || is_empty(next_stmt->children[0])) &&
-             compile_void_tail_call(stmt, ctx)) {
-            i++;
+         if (((next_stmt && !strcmp(next_stmt->name, "return_stmt") &&
+               (!next_stmt->count || is_empty(next_stmt->children[0]))) ||
+              (ctx && node == ctx->statement_root && i + 1 == node->count)) &&
+             compile_void_tail_call(stmt, ctx,
+                node == ctx->statement_root && i + (next_stmt ? 2 : 1) == node->count)) {
+            if (next_stmt) i++;
          }
          else if (next_stmt && compile_direct_u8_update_if_adjust(stmt, next_stmt, ctx)) {
             i++;

@@ -31,6 +31,7 @@
 static const ASTNode *inline_expansion_stack[INLINE_EXPANSION_MAX_DEPTH];
 static int inline_expansion_depth = 0;
 static int inline_expansion_counter = 0;
+static int void_tail_counter = 0;
 
 
 //! @brief Return whether this direct call should use the inline-target bank-call bundle.
@@ -429,7 +430,8 @@ static bool validate_specialized_ref_argument(ASTNode *expr, Context *ctx,
 static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
                                        ASTNode *callee, ASTNode *args,
                                        const ASTNode *fn, const ASTNode *declarator,
-                                       const ASTNode *ret_type, int ret_size) {
+                                       const ASTNode *ret_type, int ret_size,
+                                       bool tail_call, bool tail_fallthrough) {
    const ASTNode *params = declarator_parameter_list(declarator);
    int arg_count = (args && !is_empty(args)) ? args->count : 0;
    int actual_index = 0;
@@ -632,7 +634,25 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
       record_activation_lifetime_edge(current_activation_graph_function, fn);
    }
    remember_symbol_import(callee_sym);
-   if (direct_call_uses_inline_bank_bundle(fn)) {
+   if (tail_call && !direct_call_uses_inline_bank_bundle(fn)) {
+      /* Eligibility was proved before argument evaluation. Preserve ordinary
+         call/activation edges above: caller storage remains live in the callee. */
+      emit(&es_code, "    jmp %s\n", callee_sym);
+   }
+   else if (direct_call_uses_inline_bank_bundle(fn)) {
+      if (tail_call) {
+         char caller_sym[256];
+         if (!function_symbol_name(current_call_graph_function, NULL, caller_sym, sizeof(caller_sym)))
+            error_unreachable("missing void-tail caller symbol");
+         /* The linker, not the source region name, proves fixed visibility and
+            preservation of the suspended caller's mapper state. Until then
+            this remains an ordinary bankcall with its own return frame. */
+         emit(&es_code, ".export " VOID_TAIL_META_PREFIX "%s$%d\n"
+            VOID_TAIL_META_PREFIX "%s$%d = @void_tail_%d\n"
+            "@void_tail_%d:\n", caller_sym, void_tail_counter, caller_sym,
+            void_tail_counter, void_tail_counter, void_tail_counter);
+         void_tail_counter++;
+      }
       /* Keep the ordinary JSR relocation pointed at the callee so call-graph and
          source/destination bank analysis retain their existing meaning.  The
          linker rewrites that operand to the fixed generic entry; .banktarget
@@ -641,6 +661,7 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
       emit(&es_code, "    jsr %s\n", callee_sym);
       emit(&es_code, "    .banktarget %s\n", callee_sym);
       remember_symbol_import_mode("_vcsc_ptr0", true);
+      if (tail_call && !tail_fallthrough) emit(&es_code, "    rts\n");
    }
    else {
       emit(&es_code, "    jsr %s\n", callee_sym);
@@ -663,14 +684,43 @@ static bool tail_call_contains_asm(const ASTNode *node) {
    return false;
 }
 
-//! @brief Lower an assembly-free zero-argument void tail call without a bank bridge.
+//! @brief A wrapper around stack-sensitive assembly is also a tail-call barrier.
+//! Unknown bodies and indirect calls cannot establish stack independence. Bound
+//! the walk so cycles/deep graphs conservatively fall back to ordinary calls.
+static bool tail_call_reaches_asm_walk(const ASTNode *node, int depth, int *budget) {
+   if (!node) return false;
+   if (depth > INLINE_EXPANSION_MAX_DEPTH || --*budget < 0) return true;
+   if (node->kind == AST_ASM || !strcmp(node->name, "asm_stmt")) return true;
+   if (!strcmp(node->name, "sizeof")) return false;
+   if (!strcmp(node->name, "()")) {
+      const char *name;
+      const ASTNode *fn;
+      if (builtin_call_result_type_name(node)) return false;
+      name = node->count ? expr_bare_identifier_name(node->children[0]) : NULL;
+      fn = name ? resolve_function_designator_target(name) : NULL;
+      if (!fn || !function_has_body(fn) || tail_call_reaches_asm_walk(fn, depth + 1, budget)) return true;
+   }
+   for (int i = 0; i < node->count; ++i)
+      if (tail_call_reaches_asm_walk(node->children[i], depth, budget)) return true;
+   return false;
+}
+
+static bool tail_call_reaches_asm(const ASTNode *node) {
+   int budget = 4096;
+   return tail_call_reaches_asm_walk(node, 0, &budget);
+}
+
+//! @brief Lower an assembly-free void tail call without a bank bridge.
+//! Arguments use precisely the ordinary staging/conversion/ref path, including
+//! nested-call lifetime edges; only the final transfer instruction differs.
 //! Symbolic JMP relocation and ordinary call/lifetime metadata retain final
 //! linker visibility, recursion, and activation checks.
-bool compile_void_tail_call(ASTNode *expr, Context *ctx) {
-   const ASTNode *fn, *params;
+bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
+   const ASTNode *fn, *params, *declarator;
    ASTNode *args;
    const char *name, *caller_region, *callee_region;
    char symbol[256];
+   int parameter_count = 0;
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!expr || strcmp(expr->name, "()") || expr->count < 1 || !ctx ||
        !ctx->return_label || strcmp(ctx->return_label, "@fini") ||
@@ -678,11 +728,10 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx) {
        !current_call_graph_function ||
        tail_call_contains_asm(current_call_graph_function)) return false;
    args = expr->count > 1 ? expr->children[1] : NULL;
-   if (args && !is_empty(args) && args->count) return false;
    name = expr_bare_identifier_name(expr->children[0]);
    if (!name || !strcmp(name, "main") || builtin_call_result_type_name(expr)) return false;
    fn = resolve_function_call_target(name, expr, args, ctx);
-   if (!fn || tail_call_contains_asm(fn) || function_is_inline(fn) ||
+   if (!fn || !function_has_body(fn) || tail_call_reaches_asm(fn) || function_is_inline(fn) ||
        optimizer_inline_function_selected(fn) ||
        strcmp(type_name_from_node(function_return_type(fn)), "void") ||
        declarator_pointer_depth(function_return_declarator_from_callable(
@@ -690,22 +739,22 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx) {
    params = declarator_parameter_list(function_declarator_node(fn));
    if (params && !is_empty(params))
       for (int i = 0; i < params->count; ++i)
-         if (!parameter_is_void(params->children[i])) return false;
+         if (parameter_type(params->children[i]) && !parameter_is_void(params->children[i]))
+            parameter_count++;
+   /* Leave malformed calls to the ordinary path and its existing diagnostics. */
+   if (parameter_count != ((args && !is_empty(args)) ? args->count : 0)) return false;
    caller_region = function_single_code_region_name(current_call_graph_function);
    callee_region = function_single_code_region_name(fn);
    if (caller_region || callee_region) {
-      if (!caller_region || !callee_region || strcmp(caller_region, callee_region)) return false;
+      if (!caller_region || !callee_region) return false;
+      if (strcmp(caller_region, callee_region) && !compile_cartridge_supports_bankcall()) return false;
    }
    else if (compile_cartridge_supports_bankcall()) return false;
    if (!function_symbol_name(fn, name, symbol, sizeof(symbol))) return false;
    emit_semantic_use_metadata("call", symbol, ctx->activation_owner, expr);
-   record_call_graph_edge(current_call_graph_function, fn);
-   if (current_activation_graph_function &&
-       current_activation_graph_function != current_call_graph_function)
-      record_activation_lifetime_edge(current_activation_graph_function, fn);
-   remember_symbol_import(symbol);
-   emit(&es_code, "    jmp %s\n", symbol);
-   return true;
+   declarator = function_declarator_node(fn);
+   return compile_direct_symbol_call(ctx, NULL, (ASTNode *)unwrap_expr_node(expr->children[0]),
+       args, fn, declarator, function_return_type(fn), 0, true, fallthrough);
 }
 
 //! @brief Lower call expression to slot from AST/semantic state into generated assembly or linker-visible metadata.
@@ -818,5 +867,5 @@ bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
                                           ret_type, ret_size, expr, true);
    }
    return compile_direct_symbol_call(ctx, dst, callee, args, fn, declarator,
-                                     ret_type, ret_size);
+                                     ret_type, ret_size, false, false);
 }

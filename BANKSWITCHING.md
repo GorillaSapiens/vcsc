@@ -124,6 +124,25 @@ by each active cross-bank call, in addition to the synthetic return machinery.
 
 ## Mapper contract
 
+### Fixed-bank void tail calls
+
+An eligible C26 void tail call to a different code region is initially emitted
+as an ordinary inline-target bankcall followed by RTS, with a zero-byte
+`__voidtail$V1$` proof marker. The linker may replace that entire tail with JMP
+only after proving that the target is permanently visible and preserves the
+suspended caller's mapping. The existing resident-call proof currently covers
+the canonical fixed final windows of 3F, 3E and 3EX; unproved mapper/topology
+cases retain their normal bridge. A fixed entry point alone is insufficient if
+its body changes the lower-window mapping before returning.
+
+This is an AST-authorized transformation, not an assembly JSR/RTS peephole.
+Memory-return objects, assembly-sensitive call chains and ordinary non-tail
+calls retain their existing barriers. Argument setup and logical call/activation
+edges remain unchanged. Linker checks protect addressable payloads, return
+instructions, branches, relocations and replica layouts before shrinking code.
+The opcode and control relocation both change to JMP so physical-stack
+accounting sees the actual tail transfer. Failed proofs retain JSR/banktarget/RTS.
+
 A mapper may opt into `$bankcall` only when one byte is sufficient to
 identify the mapper state needed to enter and later restore each participating
 compiled-code bank under VCSC's supported topology.

@@ -6,10 +6,9 @@
 // expectasmordered: jsr resident
 // expectasmordered: .banktarget resident
 // expectasmordered: rts
-// expectasmordered: jsr argument
+// expectasmordered: jmp argument
 // forbidasm: jmp switched
 // forbidasm: jmp resident
-// forbidasm: jmp argument
 instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
 
 uint8_t output;

@@ -225,7 +225,7 @@ void emit_fixed_shift_scratch(const char *helper, int dst_offset, int lhs_offset
 bool compile_constant_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst);
 void emit_sub_scratch_from_scratch(const ASTNode *type, int dst_offset, int src_offset, int size);
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label);
-bool compile_void_tail_call(ASTNode *expr, Context *ctx);
+bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough);
 bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
                                     const char *label, bool branch_true);
 bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label);

@@ -738,7 +738,8 @@ static int component_constraint_metadata_has_prefix(const char *name)
 //! @brief Return whether reserved metadata has prefix in linker layout and image writer.
 static int reserved_metadata_has_prefix(const char *name)
 {
-   return symbol_backed_metadata_has_prefix(name) || abi_metadata_has_prefix(name) ||
+   return (name && !strncmp(name, VOID_TAIL_META_PREFIX, sizeof(VOID_TAIL_META_PREFIX) - 1)) ||
+          symbol_backed_metadata_has_prefix(name) || abi_metadata_has_prefix(name) ||
           mem_region_metadata_has_prefix(name) || mem_declaration_metadata_has_prefix(name) ||
           topology_metadata_has_prefix(name) ||
           replica_metadata_has_prefix(name) ||
@@ -10342,14 +10343,28 @@ static int jsr_has_inline_bank_target(const object_file_t *obj, uint8_t image_se
    return 0;
 }
 
+//! @brief Match a layout-relative compiler marker without creating a code label.
+static int void_tail_marker_for_layout(const symbol_t *sym, const object_layout_t *layout)
+{
+   const char *function = strstr(layout->name, ".__vcsc_function$");
+   const char *name;
+   size_t length;
+   if (!function || sym->segid != O26_SEG_ABS ||
+       strncmp(sym->name, VOID_TAIL_META_PREFIX, sizeof(VOID_TAIL_META_PREFIX) - 1)) return 0;
+   function += strlen(".__vcsc_function$");
+   name = sym->name + sizeof(VOID_TAIL_META_PREFIX) - 1;
+   length = strlen(function);
+   return !strncmp(name, function, length) && name[length] == '$';
+}
+
 //! @brief Remove a resident call's payload inside its independently placed layout.
 //!
 //! Image/packed bases of other layouts stay unchanged: the abandoned trailing
 //! image bytes are not loaded. Only offsets inside this layout move. Do this
 //! before address allocation so ordinary branch/page validation sees final sizes.
 static int relax_resident_call(input_set_t *in, object_file_t *owner,
-                               object_layout_t *layout, o26_segment_t *image,
-                               size_t call_index)
+                                object_layout_t *layout, o26_segment_t *image,
+                                size_t call_index, int tail)
 {
    reloc_t *call = &image->relocs[call_index];
    uint32_t cut = call->offset + 2u;
@@ -10357,13 +10372,15 @@ static int relax_resident_call(input_set_t *in, object_file_t *owner,
    uint16_t packed_cut = (uint16_t)(layout->packed_base + local_cut);
    size_t li = (size_t)(layout - owner->layouts);
    size_t i, s, r, payload = image->reloc_count;
+   unsigned int removed = tail ? 4u : 3u;
 
-   if (local_cut + 3u > layout->size ||
+   if (local_cut + removed > layout->size ||
+       (tail && image->data[cut + 3u] != 0x60) ||
        find_replica_group_by_layout(in, owner, (uint16_t)li, NULL))
       return 0;
    for (i = 0; i < layout->read_hazard_constraint_count; ++i)
       if (layout->read_hazard_constraints[i].operand_delta >= local_cut &&
-          layout->read_hazard_constraints[i].operand_delta < local_cut + 3u)
+           layout->read_hazard_constraints[i].operand_delta < local_cut + removed)
          return 0;
    for (r = 0; r < image->reloc_count; ++r)
       if (relocation_is_bank_target(&image->relocs[r]) &&
@@ -10382,17 +10399,19 @@ static int relax_resident_call(input_set_t *in, object_file_t *owner,
             if (obj == owner && segments[s] == image && r == payload) continue;
             if (read_hazard_reloc_target(in, obj, rel,
                   replica_reloc_word(segments[s], rel), &delta, NULL) == layout &&
-                ((delta >= local_cut && delta < local_cut + 3u) ||
+                 ((delta >= local_cut && delta < local_cut + removed) ||
                  delta > layout->size)) return 0;
             if (obj == owner && segments[s] == image &&
-                rel->offset >= cut && rel->offset < cut + 3u) return 0;
+                 rel->offset >= cut && rel->offset < cut + removed) return 0;
          }
       }
    }
-   for (i = 0; i < owner->export_count; ++i) {
-      symbol_t *sym = &owner->exports[i];
-      if (sym->segid == layout->segid && sym->value >= packed_cut &&
-          sym->value < packed_cut + 3u) return 0;
+    for (i = 0; i < owner->export_count; ++i) {
+       symbol_t *sym = &owner->exports[i];
+       /* Compiler proof markers are not externally addressable end labels. */
+       if (!strncmp(sym->name, VOID_TAIL_META_PREFIX, sizeof(VOID_TAIL_META_PREFIX) - 1)) continue;
+       if (sym->segid == layout->segid && sym->value >= packed_cut &&
+           sym->value < packed_cut + removed) return 0;
       if (sym->segid == layout->segid &&
           sym->value == (uint32_t)layout->packed_base + layout->size) {
          const object_layout_t *next = find_layout_for_value(owner, sym->segid, sym->value);
@@ -10413,8 +10432,8 @@ static int relax_resident_call(input_set_t *in, object_file_t *owner,
          b->target < (uint32_t)layout->packed_base + layout->size;
       if (source_inside != target_inside) return 0;
       if (b->segid == layout->segid &&
-          ((b->source >= packed_cut && b->source < packed_cut + 3u) ||
-           (b->target >= packed_cut && b->target < packed_cut + 3u))) return 0;
+           ((b->source >= packed_cut && b->source < packed_cut + removed) ||
+            (b->target >= packed_cut && b->target < packed_cut + removed))) return 0;
    }
 
    /* Adjust affine operands while symbol values still describe the old image.
@@ -10427,11 +10446,11 @@ static int relax_resident_call(input_set_t *in, object_file_t *owner,
             reloc_t *rel = &segments[s]->relocs[r];
             uint16_t word = replica_reloc_word(segments[s], rel), delta;
             if (read_hazard_reloc_target(in, obj, rel, word, &delta, NULL) == layout) {
-               int change = delta >= local_cut + 3u ? -3 : 0;
+                int change = delta >= local_cut + removed ? -(int)removed : 0;
                if (rel->segid == O26_SEG_UNDEF) {
                   const symbol_t *sym = NULL;
                   read_hazard_export_layout(in, obj->undefs[rel->undef_index], &sym);
-                  if (sym && sym->value >= packed_cut + 3u) change += 3;
+                   if (sym && sym->value >= packed_cut + removed) change += (int)removed;
                }
                if (change) replica_set_reloc_word(segments[s], rel,
                                                      (uint16_t)(word + change));
@@ -10439,45 +10458,52 @@ static int relax_resident_call(input_set_t *in, object_file_t *owner,
          }
       }
    }
-   for (i = 0; i < owner->export_count; ++i) {
-      symbol_t *sym = &owner->exports[i];
-      if (sym->segid == layout->segid &&
-          sym->value >= packed_cut + 3u &&
+    for (i = 0; i < owner->export_count; ++i) {
+       symbol_t *sym = &owner->exports[i];
+       if (void_tail_marker_for_layout(sym, layout) &&
+           sym->value >= local_cut + removed && sym->value < layout->size)
+          sym->value -= removed;
+       if (sym->segid == layout->segid &&
+           sym->value >= packed_cut + removed &&
           sym->value < (uint32_t)layout->packed_base + layout->size)
-         sym->value -= 3;
+          sym->value -= removed;
    }
    for (i = 0; i < owner->branch_count; ++i) {
       branch_t *b = &owner->branches[i];
       if (b->segid != layout->segid) continue;
-      if (b->source >= packed_cut + 3u &&
-          b->source < (uint32_t)layout->packed_base + layout->size) b->source -= 3;
-      if (b->target >= packed_cut + 3u &&
-          b->target < (uint32_t)layout->packed_base + layout->size) b->target -= 3;
+       if (b->source >= packed_cut + removed &&
+           b->source < (uint32_t)layout->packed_base + layout->size) b->source -= removed;
+       if (b->target >= packed_cut + removed &&
+           b->target < (uint32_t)layout->packed_base + layout->size) b->target -= removed;
    }
    for (i = 0; i < owner->listing_count; ++i) {
       listing_record_t *record = &owner->listing[i];
       uint32_t start = record->offset;
       uint32_t end = start + record->size;
       uint32_t overlap_start = start > local_cut ? start : local_cut;
-      uint32_t overlap_end = end < local_cut + 3u ? end : local_cut + 3u;
+       uint32_t overlap_end = end < local_cut + removed ? end : local_cut + removed;
       if (record->layout_index != li) continue;
-      if (start >= local_cut + 3u) record->offset -= 3;
+       if (start >= local_cut + removed) record->offset -= removed;
       else if (start >= local_cut) record->offset = local_cut;
       if (overlap_end > overlap_start) record->size -= overlap_end - overlap_start;
    }
-   memmove(image->data + cut, image->data + cut + 3u,
-           layout->image_base + layout->size - cut - 3u);
+    if (tail) {
+       image->data[call->offset - 1u] = 0x4c;
+       call->type = (call->type & ~O26_RTYPE_CONTROL_MASK) | O26_RTYPE_CONTROL_JMP;
+    }
+    memmove(image->data + cut, image->data + cut + removed,
+            layout->image_base + layout->size - cut - removed);
    memmove(image->relocs + payload, image->relocs + payload + 1,
            (image->reloc_count - payload - 1) * sizeof(*image->relocs));
    image->reloc_count--;
    for (r = 0; r < image->reloc_count; ++r)
-      if (image->relocs[r].offset >= cut + 3u &&
+       if (image->relocs[r].offset >= cut + removed &&
           image->relocs[r].offset < (uint32_t)layout->image_base + layout->size)
-         image->relocs[r].offset -= 3;
-   layout->size -= 3;
+          image->relocs[r].offset -= removed;
+    layout->size -= removed;
    for (i = 0; i < layout->read_hazard_constraint_count; ++i)
-      if (layout->read_hazard_constraints[i].operand_delta >= local_cut + 3u)
-         layout->read_hazard_constraints[i].operand_delta -= 3;
+       if (layout->read_hazard_constraints[i].operand_delta >= local_cut + removed)
+          layout->read_hazard_constraints[i].operand_delta -= removed;
    for (i = 0; i < owner->branch_count; ++i) {
       const branch_t *b = &owner->branches[i];
       if (b->segid == layout->segid && b->source >= layout->packed_base &&
@@ -10575,6 +10601,23 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
       boundary[target->size - 1u] && code[target->size - 1u] == 0x60;
 }
 
+//! @brief Recognize the compiler's AST-proven void-tail site (not an asm peephole).
+static int resident_call_is_void_tail(const object_file_t *obj,
+                                      const object_layout_t *source,
+                                      const reloc_t *call)
+{
+   size_t i;
+   uint32_t entry;
+   if (!source || !call->offset || call->offset <= source->image_base) return 0;
+   entry = call->offset - source->image_base - 1u;
+   for (i = 0; i < obj->export_count; ++i) {
+      const symbol_t *sym = &obj->exports[i];
+      if (void_tail_marker_for_layout(sym, source) && sym->value == entry)
+         return 1;
+   }
+   return 0;
+}
+
 //! @brief Relax inline-target calls only when visibility and return mapping are proven.
 static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in)
 {
@@ -10604,12 +10647,17 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in)
                   for (lj = 0; lj < in->objects[oi].layout_count; ++lj)
                      if (&in->objects[oi].layouts[lj] == target)
                         target_obj = &in->objects[oi];
-               if (target_obj && !find_replica_group_by_layout(in, target_obj,
-                      (uint16_t)(target - target_obj->layouts), NULL) &&
-                   resident_call_preserves_mapping(cfg, target_obj, target,
-                                      bank_placement_layout_bank(cfg, source), delta))
-                  changed |= relax_resident_call(in, obj,
-                          &obj->layouts[source - obj->layouts], seg, r);
+                if (target_obj && !find_replica_group_by_layout(in, target_obj,
+                       (uint16_t)(target - target_obj->layouts), NULL) &&
+                    resident_call_preserves_mapping(cfg, target_obj, target,
+                                       bank_placement_layout_bank(cfg, source), delta)) {
+                   int tail = resident_call_is_void_tail(obj, source, call);
+                   object_layout_t *mutable_source = &obj->layouts[source - obj->layouts];
+                   int relaxed = relax_resident_call(in, obj, mutable_source, seg, r, tail);
+                   if (!relaxed && tail)
+                      relaxed = relax_resident_call(in, obj, mutable_source, seg, r, 0);
+                   changed |= relaxed;
+                }
             }
          }
       }

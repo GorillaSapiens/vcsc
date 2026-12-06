@@ -58,6 +58,7 @@
 #define PHASE_USE_META_PREFIX "__phaseuse$V1$"
 #define PHASE_WORKSPACE_META_PREFIX "__phaseworkspace$V1$"
 #define REPLICA_META_PREFIX "__replicameta$V1$"
+#define VOID_TAIL_META_PREFIX "__voidtail$V1$"
 #define RETURN_COALESCE_META_PREFIX "__coalescemeta$V1$"
 #define MEM_REGION_META_PREFIX "__memmeta$V1$"
 #define MEM_REGION_SPLIT_META_PREFIX "__memmeta$V2$"

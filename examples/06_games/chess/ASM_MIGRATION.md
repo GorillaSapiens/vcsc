@@ -12,11 +12,11 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**58 accepted conversions, 118 pending, zero unvisited**. Hover blocks 8/9
+**59 accepted conversions, 117 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
-chess validation completed successfully. Follow-up 234 stages rules fetch
-block 11 as provisional conversion 59; it remains in the pending total.
-The source inventory has **59 C26 markers** (58 accepted, one provisional) and
+chess validation completed successfully. Follow-up 234's block 11 is accepted
+as conversion 59 after its broader run completed **16/16**, exit **0**.
+The source inventory has **59 C26 markers** (all accepted) and
 **117 retained assembly markers**, preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -467,6 +467,146 @@ selected model and test logs. Accepted tally remains **58 / 118**, with one
 provisional candidate (59); source markers are **59 C26 / 117 retained assembly**.
 The new trial/conversion records are uncommitted/unmerged. Nothing pushed; no
 fresh full-suite or physical-console certification is claimed.
+
+### Follow-ups 236–237: argument-bearing void tails and remaining bank proof
+
+At the user's request the block-11 checkpoint and block-12 rejection records
+were committed as **`6ac1ba4f`** and fast-forward merged into local `chess`.
+Block 11 remains provisional until follow-up 234's broader run completes;
+committing it does not imply acceptance. Nothing was pushed.
+
+The compiler already recognized explicit zero-argument, assembly-free,
+same-region void tails. Follow-up 236 extends this general AST lowering to
+argument-bearing tails and final fallthrough calls at the function body's end.
+It reuses the **ordinary direct-call argument path**, not a second parameter
+implementation: conversions, left-to-right evaluation, selective staging across
+nested calls, ref validation, specialized-argument handling and scratch leases
+all remain the same. Only the final transfer instruction becomes JMP. Ordinary
+semantic call metadata and call/activation lifetime edges remain intact so the
+linker cannot overlap live caller/callee storage. Mismatched argument counts
+fall back to the existing diagnostics. Memory-return callers/callees, inline
+expansions, assembly-containing callers/callees, main and unresolved/mismatched
+bank regions retain the prior conservative behavior. A final nested statement
+without an explicit return is not guessed to be a function exit.
+
+Assembly independence is also checked transitively through direct callees:
+an ordinary C26 wrapper around stack-sensitive assembly cannot hide that
+dependency. Unknown bodies/indirect calls conservatively fall back, as do
+recursive or excessively deep/large proof walks (bounded independently of
+target execution). A dedicated executable fixture verifies that a two-wrapper
+chain still presents the original six-byte return stack to a TSX observer.
+
+New codegen/execution fixtures check explicit and implicit tails, byte/word and
+ref arguments, nested side-effecting argument evaluation, caller-local refs,
+non-tail calls, and the caller's separate memory return object. The executable
+oracle covers all 256 input bytes. Existing bank, assembly-stack-barrier and
+branch-range fixtures remain part of the focused selection. The banked fixture
+now expects JMP for its eligible same-bank argument-bearing tail; switched and
+resident-bank calls still require the existing bankcall bundle. No mixed-
+assembly cycle-changing peephole restriction or mapper policy is relaxed.
+
+The unchanged production sources built with the new compiler are **byte-for-byte
+identical** to follow-up 234, SHA-256
+`e27172b3ae7b7867f26bcf3b75447326b7b4c13a1caca022e036e033d07f3586`.
+All **112 layouts**, **nine stack metrics**, and **126-byte RAM usage** match.
+No duplicate broader chess run is needed for this compiler-only checkpoint;
+it inherits follow-up 234's still-outstanding broader validation requirement.
+The focused final selection passes **6/6**, including the transitive assembly
+stack observer. The initial iteration gate passed **965/965** (725 compiler,
+185 executable, 55 component). The final gate rerun after the additional
+transitive proof/test change passed **966/966** (725 compiler, 186 executable,
+55 component). This validates the safe compiler subset, not the rejected
+blocks-10/12 conversion or the outstanding broader block-11 run.
+
+Follow-up 237 retries **both blocks 10 and 12 together** in isolated sources,
+making fetch assembly-free. They link at **230 bytes**, with **seven bytes free**
+in bank6, but the physical-reader calls still require the ordinary bankcall path:
+fetch is in **bank6**, the physical reader in **fixed bank7**, and that reader
+contains assembly and further tail transfers. Thus these are **not same-bank
+tails**. Extending same-bank argument support alone cannot prove eligibility.
+The unchanged comparator rejects call-depth **4 -> 5** and altered stack
+accounting (hardware reservation **22 -> 21 bytes**). The candidate is rejected;
+production blocks 10/12 remain untouched assembly, not accepted conversions.
+No broader run is launched for that rejected image.
+
+Completing those two blocks still requires a separate resident-bank/assembly
+tail-transfer proof: topology-visible fixed residency, unchanged mapper state
+on all return paths, stack/return-address independence through the assembly
+tail chain, and accurate logical call/lifetime and physical-stack accounting.
+Neither a blanket `void` check nor deleting the current assembly/region guards
+establishes those properties. No production assembly bridge, numerical-address
+workaround, budget relaxation or claim of completion is substituted for them.
+
+Evidence is isolated under
+`/home/opencode/chess-c26-conversion/void-tail-arguments-236/` and
+`/home/opencode/chess-c26-conversion/rules-bank-tail-237/`, including builds,
+comparison/rejection logs, emitted code and candidate sources. Accepted tally
+remains **58 / 118 / zero unvisited**, with block 11 provisional (candidate 59).
+New compiler/test/documentation work remains uncommitted/unmerged; nothing
+pushed. Blocks 10 and 12 are **not completed** by this safe subset of the request.
+
+### Follow-up 238: fixed-bank void-tail candidates
+
+At the user's request, eligible cross-region void tails may now be lowered to
+fixed-bank JMPs. The compiler retains all prior return-object, inline, main,
+assembly and transitive stack-observer barriers and uses the ordinary parameter
+setup path. It emits a normal JSR/banktarget/RTS fallback, plus a zero-byte,
+layout-relative `__voidtail$V1$` marker identifying the AST-proven tail site.
+This is **not** a mixed-assembly JSR/RTS peephole. No raw assembly block is
+rewritten or made eligible by the region change alone.
+
+The linker applies its existing resident visibility and return-mapping proof.
+That proof currently covers the canonical fixed final windows of **3F, 3E and
+3EX**; other unproved mapper/topology cases retain their bridge. A fixed entry
+alone is not enough: a body that leaves the caller's lower ROM window replaced
+must retain the bridge. Only after those proofs pass may an AST-marked tail
+become JMP and lose its three-byte payload and immediate RTS. The control
+relocation changes to JMP along with the opcode, preserving accurate physical
+stack analysis; ordinary logical call and activation metadata remain intact.
+The existing protection for addressable payload/return bytes, replica layouts,
+branches, read-hazard constraints, exports and affine relocations is retained
+and extended to the four-byte cut. A protected tail cut may still use ordinary
+resident-call relaxation without changing call/return semantics.
+
+The compiler reuses the function epilogue RTS for fallthrough/end-of-function
+tails, so an unproved candidate does **not** grow the ordinary fallback. Marker
+aliases name local labels without resetting the assembler's branch-label scope;
+their values remain layout-relative and are rebased when earlier cuts shrink
+the same function. Markers are reserved metadata, not addressable code exports.
+
+The focused selection passes **6/6**, including the existing resident-call
+relocation/addressability regression and transitive TSX barrier. The new native
+simulator fixture covers **all three supported resident-proof mappers** with
+explicit, implicit, argument-bearing and conditional tails, including two tail
+sites in one function to check marker rebasing after the first cut. It checks linked JMP
+opcodes/targets and execution after returning to bank0. Selectable targets,
+fixed bodies calling selectable code, direct mapper writes, assembly callees
+and non-tail calls retain JSR. Branch outcomes, argument values and mapper
+restoration are checked through actual execution. An additional **6/6** focused
+mapper/source hygiene and chess inventory/RAM checks pass. No timeout or budget changes.
+The new `make iteration TEST_JOBS=4` gate passed **966/966**:
+**725 compiler, 186 executable, 55 component** checks. The new fixed-bank
+native fixture additionally passes in the focused selection above.
+
+The final chess image is **byte-identical** to follow-up 234, SHA-256
+`e27172b3ae7b7867f26bcf3b75447326b7b4c13a1caca022e036e033d07f3586`;
+all **112 layouts**, **nine stack metrics** and exact **126-byte RAM** usage
+match. No duplicate broader run is launched for that identical image.
+Follow-up 234's outstanding broader run has now completed **16/16**, exit **0**,
+accepting block 11 as conversion **59**. Current tally is **59 accepted /
+117 pending / zero unvisited**, with no provisional conversions. Blocks 10/12
+still retain their separate assembly/transitive-mapper proof boundary; fixed
+visibility alone does not remove that remaining barrier.
+
+Evidence is isolated under
+`/home/opencode/chess-c26-conversion/fixed-void-tails-238/`, including retained
+initial failures. The first marker spelling exposed an end-export protection
+case; a later conditional fixture caught an assembler local-label scope reset.
+Layout-relative local-label aliases fix both without weakening addressability
+or branch checks. The intermediate fallthrough fallback's redundant RTS was
+removed; its changed chess ROM is not the final image and receives no broader
+certification. New work remains uncommitted/unmerged; nothing pushed. No fresh
+full-suite or physical-console certification is claimed.
 
 ### Current validation policy
 
