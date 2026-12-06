@@ -496,6 +496,7 @@ bank6 void ui_rules_step(void) {
       cmp #64
       bcs @return
       @work:
+      @user_work:
       lda INTIM
       bmi @return
       cmp #24
@@ -515,7 +516,7 @@ bank6 void ui_rules_step(void) {
       lda.z ui_valid
       beq @begin
       cmp #1
-      beq @move_ray
+      beq @user_move_ray
       cmp #2
       beq @find_king
       cmp #3
@@ -593,22 +594,23 @@ bank6 void ui_rules_step(void) {
    }
    ui_pixels[3] := ui_pixels[0];
    ui_rules_shape();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:18). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      cmp #0
-      beq @reject
-      @user_special_ready:
-      lda #1
-      sta.z ui_valid
-      jmp @work
-      @move_ray:
-      lda.z ui_pixels + 6
-      beq.same @king_begin
-      lda.z ui_pixels + 7
-      cmp.z ui_cursor
-      beq.same @king_begin
-      sta.z ui_pixels + 2
+   // C26-MIGRATION: rules.c26:ui_rules_step:18; geometry result and move-ray entry (sweep-244).
+   uint8_t fits;
+   fits := $A;
+   if (!fits) {
+      goto reject;
    }
+   special_ready:
+   ui_valid := 1;
+   goto work;
+   move_ray:
+   if (!ui_pixels[6]) {
+      goto king_begin;
+   }
+   if (ui_pixels[7] == ui_cursor) {
+      goto king_begin;
+   }
+   ui_pixels[2] := ui_pixels[7];
    ui_rules_fetch();
    // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:19). Coupled C26 rules state machine in sweep-124 overflows bank6.
    asm {
@@ -620,7 +622,7 @@ bank6 void ui_rules_step(void) {
       adc.z ui_pixels + 6
       sta.z ui_pixels + 7
       jmp @work
-      @king_begin:
+      @user_king_begin:
       lda #1
       ldx.z ui_colors + 5
       cpx #2

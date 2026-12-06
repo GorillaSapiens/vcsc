@@ -1,0 +1,57 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc choose
+// expectasmordered: cmp #$00
+// expectasmordered: beq @user_done
+// expectasmordered: lda squares + 1
+// expectasmordered: cmp cursor
+// expectasmordered: beq @user_done
+// expectasmordered: sta squares + 2
+// forbidcountasm: lda squares + 1|1
+// forbidasm: choose$fits
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$used
+// expectasmordered: .proc hardware
+// expectasmordered: lda  $2000
+// expectasmordered: cmp cursor
+// expectasmordered: lda  $2000
+include "machine_6502.c26"
+uint8_t squares[3];
+uint8_t cursor;
+uint8_t port@[0x2000/none];
+void choose(void) {
+   uint8_t fits;
+   fits := $A;
+   if (!fits) {
+      goto done;
+   }
+   if (squares[1] == cursor) {
+      goto done;
+   }
+   squares[2] := squares[1];
+   done:
+   ;
+}
+void observed(void) {
+   uint8_t used;
+   used := $A;
+   if (!used) {
+      goto done;
+   }
+   cursor := used;
+   done:
+   ;
+}
+void hardware(void) {
+   if (port == cursor) {
+      goto done;
+   }
+   cursor := port;
+   done:
+   ;
+}
+void main(void) {
+   choose();
+   observed();
+   hardware();
+}

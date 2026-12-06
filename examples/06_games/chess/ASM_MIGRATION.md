@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**64 accepted conversions, 112 pending, zero unvisited**. Hover blocks 8/9
+**65 accepted conversions, 111 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -23,8 +23,9 @@ checks and **16/16** broader chess checks, both exit **0**.
 Follow-up 241 accepts rules destination block 16 as conversion 63 after
 **973/973** iteration checks, exit **0**, with an identical accepted ROM.
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
-iteration checks with the same ROM. The source inventory has **64 C26 markers**
-(all accepted) and **112 retained assembly markers**,
+iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
+65 after **975/975** iteration checks, also with identical bytes. The source
+inventory has **65 C26 markers** (all accepted) and **111 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -726,6 +727,24 @@ stack metrics match. Focused checks passed **4/4**. One simulator test
 it passed alone and the full unchanged rerun passed **973/973**, exit **0**.
 Broader chess validation is inherited (**16/16**) for the identical ROM.
 Evidence: `/home/opencode/chess-c26-conversion/rules-special-dispatch-242/`.
+
+### Follow-up 244: geometry result and move-ray entry
+
+Rules block **18** uses the existing A-result ABI. A private `fits := $A`
+followed by its sole zero guard emits `CMP #0; BEQ`, so the result does not
+depend on flags left by the callee. On the move-ray path, `CMP ui_cursor`
+preserves the ordinary square byte in A for the fallthrough store. The taken
+branch skips that store. Captured-A lowering alone still exceeded bank6's
+placement capacity; the two changes together reproduce block 17's ROM exactly.
+
+The baseline, isolated conversion and production build match all **112 routine
+layouts** and **nine stack metrics**. `ui_rules_step` remains **805 bytes**,
+bank6 has **5 bytes free** and RIOT remains **126 bytes**. Focused checks passed
+**7/7**, including guard execution with stale incoming flags, all 256 A values,
+and observed-local and hardware-read fallbacks. `make iteration TEST_JOBS=4`
+passed **975/975** (731 compiler, 189 executable, 55 component), exit **0**.
+The byte-identical ROM inherits the earlier **16/16** broader result. Evidence:
+`/home/opencode/chess-c26-conversion/rules-ray-entry-244/`.
 
 ### Current validation policy
 

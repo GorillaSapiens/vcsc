@@ -1,0 +1,84 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t value;
+uint8_t bound;
+uint8_t result;
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm {
+      jsr $ffff
+   }
+}
+void inverted_flags(void) {
+   asm {
+      lda value
+      cmp #255
+   }
+}
+void clear_guard(void) {
+   inverted_flags();
+   uint8_t sampled;
+   sampled := $A;
+   if (!sampled) {
+      goto done;
+   }
+   if (value == bound) {
+      goto done;
+   }
+   result := value;
+   done:
+   ;
+}
+void set_guard(void) {
+   inverted_flags();
+   uint8_t sampled;
+   sampled := $A;
+   if (sampled) {
+      goto done;
+   }
+   result := 42;
+   done:
+   ;
+}
+void main(void) {
+   value := 0;
+   do {
+      result := 77;
+      bound := value;
+      clear_guard();
+      if (result != 77) {
+         finish(1);
+      }
+      bound := value ^ 255;
+      clear_guard();
+      if (value) {
+         if (result != value) {
+            finish(2);
+         }
+      }
+      else {
+         if (result != 77) {
+            finish(3);
+         }
+      }
+      result := 77;
+      set_guard();
+      if (value) {
+         if (result != 77) {
+            finish(4);
+         }
+      }
+      else {
+         if (result != 42) {
+            finish(5);
+         }
+      }
+      value++;
+   }
+   while (value);
+   finish(0);
+}

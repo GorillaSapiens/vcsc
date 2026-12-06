@@ -5379,6 +5379,36 @@ static bool stored_byte_goto_compare(ASTNode *guard, Context *ctx, const LValueR
    return true;
 }
 
+//! @brief CMP preserves the sampled lhs in A for a copy on the fallthrough path.
+static bool compile_byte_guard_fallthrough_copy(ASTNode *guard, ASTNode *copy, Context *ctx) {
+   ASTNode *test, *lhs;
+   LValueRef src, dst;
+   char symbol[256];
+   if (ctx->register_x_active || ctx->pointer_low_range_known ||
+       !guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+       !copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
+       (strcmp(test->name, "==") && strcmp(test->name, "!=")) ||
+       !(lhs = (ASTNode *)unwrap_expr_node(test->children[0])) ||
+       !stmt_direct_u8_scalar_symbol(ctx, lhs, &src, symbol, sizeof(symbol)) ||
+       src.is_address_view || !can_compile_ordinary_direct_u8_expr(ctx, lhs) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, (ASTNode *)unwrap_expr_node(copy->children[2]), &src, NULL) ||
+       classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(copy->children[1]), NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst, symbol, sizeof(symbol)) ||
+       dst.is_address_view || !stored_byte_goto_compare(guard, ctx, &src, false, NULL, false)) return false;
+   require_lvalue_writable(&dst);
+   if (!compile_direct_u8_expr_to_a(ctx, lhs) ||
+       !stored_byte_goto_compare(guard, ctx, &src, true, NULL, false))
+      error_unreachable("prevalidated fallthrough comparison failed");
+   emit_statement_source_marker(copy);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   if (!emit_store_a_to_direct_byte_lvalue(ctx, &dst))
+      error_unreachable("prevalidated fallthrough copy failed");
+   return true;
+}
+
 //! @brief Keep a stored byte in A through adjacent pure conditional-goto comparisons.
 //! No facts cross a label, write, call, hardware/ref read or opaque assembly.
 //! The store is retained even for locals, preserving all aliases/observers.
@@ -6298,6 +6328,28 @@ static const char *private_byte_capture(ASTNode *list, int start, int end,
    return name;
 }
 
+//! @brief Test a private accumulator snapshot immediately, irrespective of incoming Z.
+static int compile_captured_a_truth_guard(ASTNode *list, int start, Context *ctx) {
+   const char *name, *tested;
+   ASTNode *guard, *jump, *test;
+   char label[512];
+   bool zero;
+   if (start + 2 >= list->count || ctx->register_x_active || ctx->pointer_low_range_known ||
+       !(name = private_byte_capture(list, start, start + 2, ctx, "$A"))) return 0;
+   guard = list->children[start + 2];
+   if (!(jump = direct_byte_guard_goto(guard, ctx))) return 0;
+   test = (ASTNode *)unwrap_expr_node(guard->children[0]);
+   zero = test && test->count == 1 && !strcmp(test->name, "!");
+   if (zero) test = (ASTNode *)unwrap_expr_node(test->children[0]);
+   tested = expr_bare_identifier_name(test);
+   if (!tested || strcmp(tested, name)) return 0;
+   guard_goto_target(jump, ctx, label, sizeof(label));
+   emit_statement_source_marker(guard);
+   emit(&es_code, "%s\n    cmp #$00\n    %s %s\n%s\n", EMIT_DRA_BEGIN_MARKER,
+        zero ? "beq" : "bne", label, EMIT_DRA_END_MARKER);
+   return 3;
+}
+
 //! @brief Consume adjacent private A/Y captures in one byte-pointer store.
 //! Both registers are already live. Only a plain named zero-page byte pointer
 //! can address the store without clobbering either register; no value/address
@@ -7163,7 +7215,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          i += direct_u8_chain_count - 1;
          continue;
       }
-      direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
+      direct_u8_chain_count = compile_captured_a_truth_guard(node, i, ctx);
+      if (!direct_u8_chain_count)
+         direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_x_increment_guard(node, i, ctx);
       if (direct_u8_chain_count > 0) {
@@ -7187,6 +7241,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
       }
 
+      if (i + 1 < node->count &&
+          compile_byte_guard_fallthrough_copy(stmt, node->children[i + 1], ctx)) {
+         i++;
+         continue;
+      }
       if (i + 1 < node->count &&
           compile_repeated_u8_copy(stmt, node->children[i + 1], ctx)) {
          i++;
