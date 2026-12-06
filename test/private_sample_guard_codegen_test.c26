@@ -1,0 +1,89 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc timer
+// expectasmordered: lda  $2000
+// expectasmordered: bmi @user_done
+// expectasmordered: cmp #$1c
+// expectasmordered: bcc @user_done
+// expectasmordered: .proc low_half
+// expectasmordered: lda source
+// expectasmordered: bpl @user_done
+// expectasmordered: .proc invalidated
+// expectasmordered: lda source
+// expectasmordered: cmp #$01
+// expectasmordered: beq @user_done
+// expectasmordered: cmp bound
+// expectasmordered: bcc @user_done
+// expectasmordered: cmp #$80
+// expectasmordered: bcs @user_done
+// expectasmordered: cmp #$00
+// expectasmordered: beq @user_done
+// expectasmordered: .proc zero_high
+// expectasmordered: lda source
+// expectasmordered: beq @user_done
+// expectasmordered: bmi @user_done
+// forbidasm: $sample
+// forbidasm: __vcsc_scratch_
+// forbidcountasm: lda  $2000|1
+include "machine_6502.c26"
+uint8_t port@[0x2000/none];
+uint8_t source;
+uint8_t bound;
+uint8_t result;
+void timer(void) {
+   uint8_t sample := port;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void low_half(void) {
+   uint8_t sample := source;
+   if (sample < 128) {
+      goto done;
+   }
+   result := 2;
+   done:
+   ;
+}
+void invalidated(void) {
+   uint8_t sample := source;
+   if (sample == 1) {
+      goto done;
+   }
+   if (sample < bound) {
+      goto done;
+   }
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample == 0) {
+      goto done;
+   }
+   result := 3;
+   done:
+   ;
+}
+void zero_high(void) {
+   uint8_t sample := source;
+   if (sample == 0) {
+      goto done;
+   }
+   if (sample >= 128) {
+      goto done;
+   }
+   result := 4;
+   done:
+   ;
+}
+void main(void) {
+   timer();
+   low_half();
+   invalidated();
+   zero_high();
+}

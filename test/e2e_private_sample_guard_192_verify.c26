@@ -1,0 +1,9 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+alias MACHINE_6502_NO_DEFAULT_RAM 1
+include "machine_6502.c26"
+mem ram { $start:0x0200 $size:0x1d00 $rw $priority:2 };
+const uint16_t bound_first := 192;
+const uint16_t bound_limit := 256;
+include "fixtures/private_sample_guard_verify.c26"

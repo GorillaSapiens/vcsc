@@ -12,11 +12,11 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**56 accepted conversions, 120 pending, zero unvisited**. No provisional
-conversion remains: rules special blocks 3/4, commit block 5 and hover block 7
-are accepted after completion of the outstanding same-ROM UI check.
-The source inventory has **56 C26 markers** (all accepted) and
-**120 retained assembly markers**, preserving all 176 original block IDs.
+**58 accepted conversions, 118 pending, zero unvisited**. Hover blocks 8/9
+are accepted as conversions 57–58 after follow-up 233's short gate and broader
+chess validation completed successfully. No provisional conversion remains.
+The source inventory has **58 C26 markers** (all accepted) and
+**118 retained assembly markers**, preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
 their original production assembly is retained with a reason. Through block 35,
@@ -323,6 +323,92 @@ rejected assembly, and block 8 remains the next compiler boundary. The earlier
 remain active at this inspection. This is selected validation, not a fresh
 full-suite or physical-console certification. Records are uncommitted; nothing
 pushed and no new compiler work authorized by this status check.
+
+### Follow-up 233: private sampled-byte guards, hover blocks 8/9
+
+At the user's request the acceptance/rejection records were committed as
+**`3fc591f8`** and fast-forward merged into local `chess`; nothing pushed.
+Compiler work is authorized for blocks 8/9, not for block 10's bank-tail bridge.
+
+A general AST lowering now forwards a private unsigned byte through adjacent
+conditional-goto comparisons without allocating its unobservable local. Its
+initializer is a single bare direct byte read, including an absolute hardware
+binding. Hardware is read **exactly once**, not re-evaluated per guard. The
+source's normal semantic-use metadata is retained, while the eliminated local
+does not activate its RAM slot. A whole-function lexical/assembly observer scan
+must prove no other use, address escape, shadow or observer exists. Explicit
+static/const locals, signed/BCD values, indexed/indirect/ref/runtime-address sources, calls,
+labels, writes and X-bound loops do not qualify. RHS comparisons use only byte
+constants or ordinary direct-byte operands; RHS self-references and increments
+fall back rather than reading an eliminated slot or losing effects. All shape
+proofs complete before emission, and no fact leaves the adjacent region.
+
+The shared stored-byte comparison emitter retains its previous behavior for
+ordinary stored values. For a proven-private byte it tracks whether N/Z still
+describe that byte: initial LDA (or CMP zero) permits BMI/BPL for unsigned
+`>= 128`/`< 128`, and BEQ/BNE for zero tests. A nonzero or memory CMP invalidates
+that fact, requiring a fresh CMP for subsequent guards. A is preserved by all
+comparisons. Write-only absolute initializers receive the established diagnostic
+before emission; pointer/read and local/const checks are not bypassed. No mixed-
+assembly peephole or branch policy is changed.
+
+The complete hover routine is now C26. Its timer and scan tail preserve the
+original 28..127 eligibility, one sample, selected/cursor handoff, result handling,
+increment/wrap and completion paths. Unlike the rejected follow-up 231 trial,
+**RAM stays 126 bytes**, objects 104, **two bytes free**, and all **nine stack
+metrics** match exactly, including the **22-byte hardware-stack reservation**.
+The existing `vcs_chess_ram_symbols.pl` assertion is untouched and passes.
+
+`ui_rules_hover` shrinks **117 -> 114 bytes**, bank6 has **14 bytes free**. The
+same general lowering also applies to existing C26 `ui_flip_work`, shrinking
+**90 -> 84 bytes** and leaving bank5 **41 bytes free**, with no executable
+renderer source change. All other **110 linked routine sizes** match; all
+**112 layouts** are reported. Of 111 emitted procedures, 109 match after
+bijective scratch renumbering; only hover and viewpoint work differ. The new
+compiler is also built against unchanged baseline sources, isolating its
+viewpoint-work effect from the hover source conversions. The UI size pin is
+tightened to exactly **114 bytes**, not loosened to a ceiling.
+
+Production and isolated candidate ROMs match at SHA-256
+`a84213f92eaf7c0ddd185652f67f1574ab94bcfc95c16af6d10796e8e2824a2e`,
+different from the preceding accepted checkpoint
+`0ff67e68dc90ec574866360f6898fc7a84f5d700fede2164a64cac5b8c5bdda1`.
+Broader chess validation was therefore required, including the compiler's
+viewpoint-work improvement, before accepting conversions **57/58**.
+
+Eight new entry fixtures plus a shared oracle cover exact one-read output,
+both N-test polarities, zero tests, flag invalidation by nonzero/memory CMP,
+all **65,536 sample/bound pairs**, all 256 timer values and sign boundaries,
+ordinary-memory and absolute-hardware initializers, and observer, self-reference,
+intervening write, raw assembly, static, increment and const/write-only cases.
+Four disjoint bound ranges preserve exhaustive coverage within unchanged test
+timeouts. Focused checks pass **8/8** compiler/execution and **4/4** production
+inventory/RAM checks. A selected emitted-code model passes **65,792** hover
+entry/tail cases with a stubbed validator, including exactly one timer sample.
+It is not full native/raster certification. The iteration gate passed **963/963**:
+**724 compiler, 184 executable, 55 component** checks. Broader chess validation
+completed **16/16**, with `chess.exit` **0**, including UI/native, navigation,
+computer, timed-search and exact RAM checks. Blocks 8/9 are accepted.
+
+Initial test logs retain two exact-output spacing/static-initialization fixture
+mistakes, an absolute test write overlapping the default simulator ROM region,
+and the write-only load diagnostic gap caught by the new checks. Fixtures use
+an explicitly excluded synthetic hardware window instead of bypassing memory
+guards; the optimizer explicitly rejects forbidden absolute reads with the
+normal diagnostic. No timeout, memory-region protection or production budget
+was weakened to obtain passing focused tests.
+
+Evidence is isolated under
+`/home/opencode/chess-c26-conversion/rules-hover-timer-233/`: baseline/candidate
+sources, unchanged-source/new-compiler and production builds, all failures and
+listings, `comparison.json`, symbolic reports, executable fixtures, emitted
+model and `iteration.log`. `run-chess.sh` runs externally in tmux after the short
+gate passed, writing `chess.log`, `chess-times.tsv`, `chess.exit`.
+No block beyond 9 or bank-tail workaround was attempted in this follow-up.
+Accepted tally is **58 converted / 118 pending / zero unvisited**. This validated
+compiler/conversion checkpoint is being committed and merged into local `chess`
+at the user's request; nothing pushed. No fresh full-suite or physical-console
+certification is claimed.
 
 ### Current validation policy
 

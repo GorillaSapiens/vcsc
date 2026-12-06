@@ -1,0 +1,139 @@
+// CC0-1.0. Shared oracle; entry tests cover disjoint dynamic-bound ranges.
+uint8_t port_read@[0x1fff/none];
+uint8_t port_write@[none/0x1fff];
+uint8_t source;
+uint8_t bound;
+uint8_t result;
+uint8_t expected;
+uint16_t value_word;
+uint16_t bound_word;
+void timer(void) {
+   uint8_t sample := port_read;
+   if (sample >= 128) {
+      goto reject;
+   }
+   if (sample < 28) {
+      goto reject;
+   }
+   result := 1;
+   return;
+   reject:
+   result := 0;
+}
+void flags(void) {
+   uint8_t sample := port_read;
+   if (sample == 1) {
+      goto one;
+   }
+   if (sample < bound) {
+      goto below;
+   }
+   if (sample >= 128) {
+      goto high;
+   }
+   if (sample == 0) {
+      goto zero;
+   }
+   result := 5;
+   return;
+   one:
+   result := 1;
+   return;
+   below:
+   result := 2;
+   return;
+   high:
+   result := 3;
+   return;
+   zero:
+   result := 4;
+}
+void low_half(void) {
+   uint8_t sample := source;
+   if (sample < 128) {
+      goto low;
+   }
+   result := 2;
+   return;
+   low:
+   result := 1;
+}
+void zero_high(void) {
+   uint8_t sample := source;
+   if (sample == 0) {
+      goto zero;
+   }
+   if (sample >= 128) {
+      goto high;
+   }
+   result := 9;
+   return;
+   zero:
+   result := 7;
+   return;
+   high:
+   result := 8;
+}
+void fail(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   value_word := 0;
+   do {
+      source := (uint8_t)value_word;
+      port_write := source;
+      expected := value_word >= 28 && value_word <= 127 ? 1 : 0;
+      timer();
+      if (result != expected) {
+         fail(1);
+      }
+      expected := value_word < 128 ? 1 : 2;
+      low_half();
+      if (result != expected) {
+         fail(2);
+      }
+      expected := value_word == 0 ? 7 : (value_word >= 128 ? 8 : 9);
+      zero_high();
+      if (result != expected) {
+         fail(3);
+      }
+      bound_word := bound_first;
+      do {
+         bound := (uint8_t)bound_word;
+         expected := 5;
+         if (value_word == 1) {
+            expected := 1;
+         }
+         else {
+            if (value_word < bound_word) {
+               expected := 2;
+            }
+            else {
+               if (value_word >= 128) {
+                  expected := 3;
+               }
+               else {
+                  if (value_word == 0) {
+                     expected := 4;
+                  }
+               }
+            }
+         }
+         flags();
+         if (result != expected) {
+            fail(4);
+         }
+         bound_word++;
+      }
+      while (bound_word < bound_limit);
+      value_word++;
+   }
+   while (value_word < 256);
+   $X := 0;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

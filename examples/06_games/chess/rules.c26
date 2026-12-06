@@ -208,39 +208,37 @@ bank6 void ui_rules_hover(void) {
       ;
       ui_hover := 0;
    }
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:8). sweep-230/231 single-sample C26 activates two RAM bytes and violates the preserved 126-byte RIOT budget; local-free guard trials overflow bank6.
-   asm {
-      @hover_next:
-      lda INTIM
-      bmi @hover_done
-      cmp #28
-      bcc @hover_done
-      lda.z ui_cursor
-      sta.z ui_selected
-      lda.z ui_hover
-      sta.z ui_cursor
+   // C26-MIGRATION: rules.c26:ui_rules_hover:8; private single-sample timer guards (sweep-233).
+   hover_next:
+   ;
+   // Both bounds must refer to the same RIOT timer sample; no RAM spill is needed.
+   uint8_t hover_remaining := INTIM;
+   if (hover_remaining >= 128) {
+      goto hover_done;
    }
+   if (hover_remaining < 28) {
+      goto hover_done;
+   }
+   ui_selected := ui_cursor;
+   ui_cursor := ui_hover;
    ui_rules_step();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_hover:9). Coupled sweep-231 C26 tail links at 120 bytes, but block 8 violates the preserved RIOT budget; retain the original loop pending compact timer lowering.
-   asm {
-      lda.z ui_selected
-      sta.z ui_cursor
-      lda #255
-      sta.z ui_selected
-      lda.z ui_valid
-      cmp #64
-      bcc @hover_done
-      cmp #198
-      beq @hover_done
-      inc.z ui_hover
-      lda.z ui_hover
-      cmp #64
-      beq @hover_done
-      lda #0
-      sta.z ui_valid
-      jmp @hover_next
-      @hover_done:
+   // C26-MIGRATION: rules.c26:ui_rules_hover:9; scalar scan tail with unchanged RAM budget (sweep-233).
+   ui_cursor := ui_selected;
+   ui_selected := 255;
+   if (ui_valid < 64) {
+      goto hover_done;
    }
+   if (ui_valid == 198) {
+      goto hover_done;
+   }
+   ui_hover++;
+   if (ui_hover == 64) {
+      goto hover_done;
+   }
+   ui_valid := 0;
+   goto hover_next;
+   hover_done:
+   ;
 }
 bank2 void ui_rules_cached_hover(void) {
    // Post-move origin redraws must drain before the computer can start;

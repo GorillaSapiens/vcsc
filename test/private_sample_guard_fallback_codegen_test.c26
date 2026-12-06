@@ -1,0 +1,101 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$sample
+// expectasmordered: .proc self
+// expectasmordered: sta self$sample
+// expectasmordered: .proc interleaved
+// expectasmordered: sta interleaved$sample
+// expectasmordered: .proc escaped
+// expectasmordered: sta escaped$sample
+// expectasmordered: .proc persistent
+// expectasmordered: lda persistent$sample
+// expectasmordered: .proc effect
+// expectasmordered: sta  effect$sample
+include "machine_6502.c26"
+uint8_t source;
+uint8_t result;
+void observed(void) {
+   uint8_t sample := source;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   result := 1;
+   done:
+   result := sample;
+}
+void self(void) {
+   uint8_t sample := source;
+   if (sample != sample) {
+      goto done;
+   }
+   if (sample >= 128) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void interleaved(void) {
+   uint8_t sample := source;
+   source := 0;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void escaped(void) {
+   uint8_t sample := source;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   result := 1;
+   done:
+   asm {
+      lda escaped$sample
+      sta result
+   }
+}
+void persistent(void) {
+   static uint8_t sample := source;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void effect(void) {
+   uint8_t sample := source++;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   result := 1;
+   done:
+   ;
+}
+void main(void) {
+   observed();
+   self();
+   interleaved();
+   escaped();
+   persistent();
+   effect();
+}

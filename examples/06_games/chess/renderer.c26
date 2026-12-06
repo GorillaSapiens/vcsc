@@ -729,7 +729,7 @@ bank0 void ui_flip_build(void) {
    ;
 }
 bank5 void ui_flip_work(void) {
-   // C26-MIGRATION: renderer.c26:ui_flip_work:38; 84 -> 90 byte routine (sweep-218); broader validation pending.
+   // C26-MIGRATION: renderer.c26:ui_flip_work:38; 84 -> 90 bytes (sweep-218); private sampled-byte guards restore 84 bytes without source changes (sweep-233).
    flip_next:
    if (rank >= 18) {
       goto flip_done;

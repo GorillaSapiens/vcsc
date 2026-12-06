@@ -5298,9 +5298,9 @@ static int compile_paired_byte_selection(ASTNode *list, int start, Context *ctx)
    return 3 + tail;
 }
 
-//! @brief Prove/emit a comparison of the byte still in A after an adjacent store.
+//! @brief Prove/emit a comparison of a stored byte or a proven-private byte in A.
 static bool stored_byte_goto_compare(ASTNode *guard, Context *ctx, const LValueRef *stored,
-                                     bool generate, bool *value_nz) {
+                                     bool generate, bool *value_nz, bool private_value) {
    ASTNode *jump = direct_byte_guard_goto(guard, ctx);
    ASTNode *test;
    LValueRef rhs;
@@ -5309,7 +5309,10 @@ static bool stored_byte_goto_compare(ASTNode *guard, Context *ctx, const LValueR
    bool immediate;
    const char *branch, *address;
    if (!jump || !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
-       !stmt_direct_u8_lvalue_matches_ref(ctx, test->children[0], stored, NULL)) return false;
+       !stmt_direct_u8_lvalue_matches_ref(ctx, test->children[0], stored, NULL) ||
+       (private_value && classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(test->children[0]), NULL, NULL)))
+      return false;
+   if (private_value && dual_index_mentions(test->children[1], stored->name)) return false;
    branch = !strcmp(test->name, "==") ? "beq" : !strcmp(test->name, "!=") ? "bne" :
       !strcmp(test->name, "<") ? "bcc" : !strcmp(test->name, ">=") ? "bcs" : NULL;
    if (!branch) return false;
@@ -5321,12 +5324,19 @@ static bool stored_byte_goto_compare(ASTNode *guard, Context *ctx, const LValueR
    if (!generate) return true;
    require_lvalue_readable(stored);
    emit_statement_source_marker(guard);
-   emit_lvalue_semantic_use(ctx, stored, "read");
+   if (!private_value) emit_lvalue_semantic_use(ctx, stored, "read");
    /* CMP preserves A, so later guards in the same prevalidated chain reuse it. */
    if (immediate) {
       bool zero_test = value == 0 && (!strcmp(test->name, "==") || !strcmp(test->name, "!="));
-      if (!zero_test || !value_nz || !*value_nz) emit(&es_code, "    cmp #$%02llx\n", value);
-      if (value_nz) *value_nz = value == 0;
+      if (private_value && value_nz && *value_nz && value == 128 &&
+          (!strcmp(test->name, "<") || !strcmp(test->name, ">="))) {
+         /* Only N from the byte value (not a prior nonzero CMP) can serve this. */
+         branch = !strcmp(test->name, "<") ? "bpl" : "bmi";
+      }
+      else {
+         if (!zero_test || !value_nz || !*value_nz) emit(&es_code, "    cmp #$%02llx\n", value);
+         if (value_nz) *value_nz = value == 0;
+      }
    }
    else {
       require_lvalue_readable(&rhs);
@@ -5358,7 +5368,7 @@ static int compile_stored_byte_goto_chain(ASTNode *list, int start, Context *ctx
        !stmt_direct_u8_scalar_symbol(ctx, store->children[1], &dst, symbol, sizeof(symbol)) ||
        !can_compile_ordinary_direct_u8_expr(ctx, store->children[2])) return 0;
    end = start + 1;
-   while (end < list->count && stored_byte_goto_compare(list->children[end], ctx, &dst, false, NULL)) end++;
+   while (end < list->count && stored_byte_goto_compare(list->children[end], ctx, &dst, false, NULL, false)) end++;
    if (end == start + 1) return 0;
    require_lvalue_writable(&dst);
    if (!compile_direct_u8_expr_to_a(ctx, store->children[2]))
@@ -5367,7 +5377,7 @@ static int compile_stored_byte_goto_chain(ASTNode *list, int start, Context *ctx
    address = assembler_address_expr(symbol, buffer, sizeof(buffer));
    emit_store_a_to_expr_address(address, dst.offset);
    for (int i = start + 1; i < end; ++i)
-      if (!stored_byte_goto_compare(list->children[i], ctx, &dst, true, &value_nz))
+      if (!stored_byte_goto_compare(list->children[i], ctx, &dst, true, &value_nz, false))
          error_unreachable("prevalidated stored-byte goto guard failed");
    return end - start;
 }
@@ -5462,6 +5472,64 @@ static bool byte_region_mentions_outside(const ASTNode *node, const char *name,
    for (int i = 0; i < node->count; ++i)
       if (byte_region_mentions_outside(node->children[i], name, list, start, count)) return true;
    return false;
+}
+
+//! @brief Forward one sampled direct byte through its entire private guard chain.
+//! A hardware initializer is evaluated exactly once by normal byte-load lowering;
+//! only the dead automatic local's store/reloads disappear. Each adjacent guard
+//! is a pure conditional goto, so A remains live but N/Z must be tracked across
+//! CMP. A whole-function observer scan rejects escaped, later-used and assembly-
+//! named locals. No register/flag fact or alias assumption leaves this region.
+static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ctx) {
+   ASTNode *item, *init, *guard, *test;
+   const ASTNode *declarator;
+   ContextEntry *entry;
+   LValueRef local, source;
+   const char *name;
+   char symbol[256];
+   int end;
+   bool value_nz = true;
+   if (!ctx || !ctx->statement_root || ctx->register_x_active || ctx->pointer_low_range_known ||
+       !list || start + 1 >= list->count ||
+       !(item = captured_copy_decl_item(list->children[start], false))) return 0;
+   declarator = stmt_decl_node_declarator(item);
+   name = declarator_name(declarator);
+   init = (ASTNode *)unwrap_expr_node(item->children[item->count - 1]);
+   guard = list->children[start + 1];
+   if (!name || !declarator_is_plain_value(declarator) ||
+       type_size_from_node(item->children[1]) != 1 || !type_is_unsigned_integer(item->children[1]) ||
+       type_is_bcd_integer(item->children[1]) ||
+       !(entry = ctx_lookup(ctx, name)) || entry->is_global || entry->size != 1 ||
+       entry->is_ref || entry->is_absolute_ref || entry->is_swapram || entry->is_register_x || entry->object_is_const ||
+       !expr_bare_identifier_name(init) ||
+       classify_incdec_lvalue_expr(init, NULL, NULL) ||
+       !resolve_ref_argument_lvalue(ctx, init, &source) || source.size != 1 ||
+       source.is_ref || source.is_swapram || source.is_bitfield || source.is_address_view ||
+       source.indirect || source.needs_runtime_address || source.pointer_expr ||
+       declarator_pointer_depth(source.declarator) || declarator_array_count(source.declarator) ||
+       !type_is_unsigned_integer(source.type) || type_is_bcd_integer(source.type) ||
+       dual_index_mentions(init, name) || !direct_u8_expr_range(ctx, init, NULL, NULL) ||
+       !guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+       !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
+       !stmt_direct_u8_scalar_symbol(ctx, test->children[0], &local, symbol, sizeof(symbol)) ||
+       strcmp(local.name, name) || local.offset || local.is_address_view) return 0;
+   end = start + 1;
+   while (end < list->count &&
+          stored_byte_goto_compare(list->children[end], ctx, &local, false, NULL, true)) end++;
+   if (end == start + 1 ||
+       byte_region_mentions_outside(ctx->statement_root, name, list, start, end - start)) return 0;
+   if (source.is_absolute_ref && (!source.read_expr || !*source.read_expr))
+      error_user("[%s:%d.%d] absolute external binding '%s' is write-only",
+                 init->file, init->line, init->column, source.name ? source.name : "<unnamed>");
+   require_lvalue_readable(&source);
+   require_lvalue_readable(&local);
+   require_lvalue_writable(&local);
+   if (!compile_direct_u8_expr_to_a(ctx, init))
+      error_unreachable("prevalidated private byte initializer failed");
+   for (int i = start + 1; i < end; ++i)
+      if (!stored_byte_goto_compare(list->children[i], ctx, &local, true, &value_nz, true))
+         error_unreachable("prevalidated private byte guard failed");
+   return end - start;
 }
 
 //! @brief Match a pure unsigned-byte bitwise expression using a private byte.
@@ -6979,6 +7047,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
       emit_statement_source_marker(stmt);
 
+      direct_u8_chain_count = compile_private_byte_goto_chain(node, i, ctx);
+      if (direct_u8_chain_count) {
+         i += direct_u8_chain_count - 1;
+         continue;
+      }
       direct_u8_chain_count = compile_private_packed_byte_guards(node, i, ctx);
       if (direct_u8_chain_count) {
          i += direct_u8_chain_count - 1;

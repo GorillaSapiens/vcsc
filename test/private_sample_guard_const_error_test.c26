@@ -1,0 +1,18 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectfail
+// expecterr: cannot write const object
+include "machine_6502.c26"
+uint8_t source;
+void main(void) {
+   const uint8_t sample := source;
+   if (sample >= 128) {
+      goto done;
+   }
+   if (sample < 28) {
+      goto done;
+   }
+   sample := 0;
+   done:
+   ;
+}
