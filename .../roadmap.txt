@@ -90,4 +90,10 @@ Keep user configuration in .c26 with existing language facilities, not JSON.
         address rather than an offset on a known base.  Low value: the pattern is
         rare and the index is a byte.
 
+[ ] 64. Compare VCSC's supported bankswitching schemes with Stella's.
+
+        * Record the Stella version and map its cartridge types to VCSC profiles
+          so naming differences can be distinguished from gaps in either tool.
+        * Known VCSC gap: 3E+. Track it separately from 3E and 3EX.
+
 have TJ fix stella 3EX
