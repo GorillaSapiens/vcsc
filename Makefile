@@ -372,6 +372,14 @@ patch:
 unit: tools
 	@$(MAKE) --no-print-directory -C ./test unit TEST_JOBS=$(TEST_JOBS) TEST_TIMINGS="$(TEST_TIMINGS)"
 
+component: tools
+	@$(MAKE) --no-print-directory -C ./test component TEST_JOBS=$(TEST_JOBS) TEST_TIMINGS="$(TEST_TIMINGS)"
+
+chess_test: tools
+	@$(MAKE) --no-print-directory -C ./test chess_test TEST_JOBS=$(TEST_JOBS) TEST_TIMINGS="$(TEST_TIMINGS)" VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)"
+
+.PHONY: component chess_test
+
 iteration: tools
 	@$(MAKE) --no-print-directory -C ./test iteration TEST_JOBS=$(TEST_JOBS) TEST_TIMINGS="$(TEST_TIMINGS)"
 

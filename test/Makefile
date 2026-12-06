@@ -8,7 +8,7 @@ XVFB ?= $(if $(VCSC_XVFB),$(VCSC_XVFB),Xvfb)
 
 # Chess conversion iteration gate, not full native certification. Keep every
 # C26 simulator case; select generic component checks by family plus explicit
-# chess CPU/metadata oracles. Full `test` selection is unchanged.
+# chess CPU/metadata oracles. This opt-in conversion gate is separate from `test`.
 ITERATION_COMPONENTS := $(sort $(wildcard assembler_*.pl linker_*.pl scratch_*.pl example_assembly_*.pl) \
  software_stack_inventory.pl runtime_workspace_split.pl runner_simulator_selection_smoke.pl \
  c26_indentation.pl \
@@ -22,15 +22,20 @@ iteration:
 	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --timings-append --e2e-only $(ITERATION_COMPONENTS)
 
 unit:
-	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --compile-only
+	./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --compile-only --exclude-chess
+
+component: unit
 
 e2e: stella-deps
-	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --e2e-only
+	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --e2e-only --exclude-chess
 
 test: stella-deps
 	rm -f "$(TEST_TIMINGS)"
-	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --compile-only
-	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --timings-append --e2e-only
+	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --compile-only --exclude-chess
+	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --timings-append --e2e-only --exclude-chess
+
+chess_test: stella-deps
+	VCSC_STELLA="$(STELLA)" VCSC_XVFB="$(XVFB)" ./test.pl --jobs $(TEST_JOBS) --timings "$(TEST_TIMINGS)" --chess-only
 
 stella-deps: rawstream2png
 	@command -v "$(STELLA)" >/dev/null 2>&1 || { echo "required Stella executable not found: $(STELLA)" >&2; exit 1; }
@@ -44,4 +49,4 @@ slow-tests:
 	@printf 'seconds\tstatus\tphase\ttest\n'
 	@tail -n +2 "$(TEST_TIMINGS)" | sort -nr | head -n $(TEST_SLOWEST)
 
-.PHONY: all unit e2e test iteration stella-deps slow-tests rawstream2png
+.PHONY: all unit component e2e test chess_test iteration stella-deps slow-tests rawstream2png

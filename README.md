@@ -71,7 +71,7 @@ Build the tools without running the complete suite:
 make tools
 ```
 
-Run the normal complete build and test pass:
+Run the normal build and non-chess test pass:
 
 ```sh
 make
@@ -80,9 +80,11 @@ make
 Useful top-level targets include:
 
 ```sh
-make test          # complete unified test suite
+make test          # tool/component and non-chess e2e tests (also plain make)
+make component     # compile-only tool/component checks (alias: make unit)
 make unit          # compile-only tests
-make e2e           # linked/simulated tests, including required Stella/Xvfb certification
+make e2e           # non-chess linked/simulated and Stella/Xvfb tests
+make chess_test    # all chess checks: CPU/metadata, gameplay and Stella
 make fonts         # regenerate all library/example font subsets from *_ascii.c26
 make installcheck  # staged manifest validation + representative installed-toolchain smokes
 make rebuild       # explicit clean rebuild; ordinary targets are incremental
@@ -97,10 +99,16 @@ make docs          # Doxygen output under doxygen/
 make clean
 ```
 
-Stella and Xvfb are required test dependencies for `make test` and `make e2e`.
+Stella and Xvfb are required for `make test`, `make e2e` and `make chess_test`.
 Maintained Stella raster and mapper certifications are part of the normal e2e
 suite; the `stella-*` targets above are convenient focused reruns, not an
 optional test tier. `make unit` remains compile-only.
+Chess-specific `vcs_chess_*` cases (including `.test` wrappers) run only in
+`make chess_test`, not the default pass. Run both `make test` and
+`make chess_test` for complete coverage. Direct `test/test.pl` invocations
+remain unfiltered unless given `--exclude-chess` or `--chess-only`.
+The opt-in `make iteration TEST_JOBS=4` conversion gate retains its focused
+chess CPU/metadata checks; it is not the default test selection.
 The test harness supplies a private Stella basedir, redirects HOME/XDG state into
 that private tree, and uses the checked-in 792-byte `test/fixtures/stella/stella.pal`,
 which pins the NTSC, PAL, and SECAM RGB tables from `compiler/builtin_rgb.c`.
@@ -277,7 +285,9 @@ search paths and runtime details.
 
 ## Testing
 
-`make test` runs the unified [`test/test.pl`](test/test.pl) harness. The suite
+`make test` runs the non-chess selection of [`test/test.pl`](test/test.pl).
+`make chess_test` runs the separate chess selection, including both CPU/metadata
+oracles and native Stella gameplay checks. The default suite
 covers compiler diagnostics and code generation, assembler and linker behavior,
 linked-program execution, target-library integration, renderer timing, and
 source-tree hygiene. Test cases run eight-at-a-time by default, and `make test`
