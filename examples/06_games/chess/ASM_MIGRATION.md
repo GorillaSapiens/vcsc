@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**67 accepted conversions, 109 pending, zero unvisited**. Hover blocks 8/9
+**69 accepted conversions, 107 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **67 C26 markers** (all accepted, including blocks 19 and 20) and
-**109 retained assembly markers**,
+inventory now has **69 C26 markers** (all accepted, including rules blocks 14–20) and
+**107 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -783,6 +783,34 @@ the original index source. `make iteration TEST_JOBS=4` passed **978/978**
 (733 compiler, 190 executable, 55 component), exit 0. The identical ROM
 inherits block 19's **18/18** broader run. Isolated source, build comparisons,
 intermediate results and logs: `/home/opencode/chess-c26-conversion/rules-attack-index-247/`.
+
+### Follow-ups 248–251: rules ownership and single-sample dispatch
+
+Block 15 (249, conversion **68**) selects the owner from the view for setup or
+search, and from the turn otherwise. It rejects empty or wrong-colour origins
+before fetching the destination. `ui_rules_step` shrank from 802 to 799 bytes.
+The emitted `ui_animate` early exit now returns directly rather than branching to
+its shared return (78 to 79 bytes); its exact footprint assertion tracks that change.
+ROM SHA-256: `e3cc387781b19559a2f22f74919e77d678d2d0072a14fa96849948689c92660a`.
+
+Block 14 (250, conversion **69**) reads `INTIM` once per work unit. Testing the
+sample ranges before reading the mode keeps the sample in A. A wrapped sample
+stops work, and the three minimum budgets remain 24, 32 and 34 ticks.
+`ui_rules_step` is 805 bytes with five bytes free in bank6. ROM SHA-256:
+`d06c6311af4c4fe719553221da01f7f8db36f9f0628df01b5317b803325df40a`.
+
+Each changed ROM passed **4/4** focused checks, **978/978** iteration checks
+and **18/18** `make chess_test`, exit 0. Both keep the 126-byte RIOT budget
+and all nine stack metrics. Source snapshots, generated code, comparisons and
+logs are under `/home/opencode/chess-c26-conversion/{rules-owner-249,rules-budget-250}/`.
+
+Block 21 remains assembly. Follow-up 248 tried direct piece tests, direction
+classes and attack masks; none linked. Follow-up 251 retried against block 14:
+sampling `ui_attack_kind` first produced a direct indexed ROM read, but the
+compiler stored both the expected kind and the masked piece in RAM and reloaded
+them to compare. Bank6 still failed placement. Start the next compiler trial
+with the indexed comparison and the following piece-kind dispatch. Evidence:
+`/home/opencode/chess-c26-conversion/{rules-attack-result-248,rules-attack-result-251}/`.
 
 ### Current validation policy
 

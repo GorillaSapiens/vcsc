@@ -490,83 +490,91 @@ bank6 void ui_rules_shape(void) {
 }
 
 bank6 void ui_rules_step(void) {
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:14). Coupled sweep-124 with blocks 15-21 overflows bank6.
-   asm {
-      lda.z ui_valid
-      cmp #64
-      bcs @return
-      @work:
-      @user_work:
-      lda INTIM
-      bmi @return
-      cmp #24
-      bcc @return
-      ; Banked reads add bridge/map cycles to a rules unit (including special
-      ; move setup). Reserve that bounded unit plus the history-return margin.
-      bit.z ui_reset
-      bpl.same @budget_ready
-      ; CMP #24 left carry set: physical mobility gets a 32-tick floor;
-      ; banked search gets 34. Both reserve their bounded return work.
-      bvc.same @budget_compare
-      adc #1
-      @budget_compare:
-      cmp #34
-      bcc @return
-      @budget_ready:
-      lda.z ui_valid
-      beq @begin
-      cmp #1
-      beq @user_move_ray
-      cmp #2
-      beq @user_find_king
-      cmp #3
-      beq @user_attack_scan
-      jmp @user_attack_ray
-      @begin:
-      lda.z ui_selected
-      cmp #255
-      beq @reject
-      cmp.z ui_cursor
-      beq @reject
-      lda #0
-      sta.z ui_colors + 4
-      lda.z ui_selected
-      sta.z ui_pixels + 2
+   // C26-MIGRATION: rules.c26:ui_rules_step:14; bounded rules dispatch (sweep-250).
+   if (ui_valid >= 64) {
+      goto budget_done;
    }
+   work:
+   ;
+   // All bounds use one sample; a wrapped timer must end this work slice.
+   uint8_t ticks := INTIM;
+   if (ticks >= 128) {
+      goto budget_done;
+   }
+   if (ticks < 24) {
+      goto budget_done;
+   }
+   // Ordinary work needs 24 ticks, physical mobility 32, banked search 34.
+   if (ticks >= 34) {
+      goto dispatch;
+   }
+   if (ticks >= 32) {
+      goto near_budget;
+   }
+   if (ui_reset & 128) {
+      goto budget_done;
+   }
+   goto dispatch;
+   near_budget:
+   if ((ui_reset & 192) == 128) {
+      goto budget_done;
+   }
+   dispatch:
+   if (!ui_valid) {
+      goto begin_move;
+   }
+   if (ui_valid == 1) {
+      goto move_ray;
+   }
+   if (ui_valid == 2) {
+      goto find_king;
+   }
+   if (ui_valid == 3) {
+      goto attack_scan;
+   }
+   goto attack_ray;
+   budget_done:
+   return;
+   begin_move:
+   if (ui_selected == 255) {
+      goto reject;
+   }
+   if (ui_selected == ui_cursor) {
+      goto reject;
+   }
+   ui_colors[4] := 0;
+   ui_pixels[2] := ui_selected;
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:15). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      lda.z ui_pixels + 3
-      sta.z ui_pixels + 0
-      and #7
-      beq @reject
-      lda.z ui_game
-      and #128
-      bne.same @view_owner
-      lda.z ui_reset
-      and #2
-      bne.same @view_owner
-      lda.z ui_game
-      and #1
-      jmp @owner_turn
-      @view_owner:
-      lda.z flipped
-      @owner_turn:
-      tax
-      lda.z ui_pixels + 0
-      and #8
-      cpx #0
-      beq.same @white_owner
-      cmp #0
-      bne @reject
-      jmp @owner_ready
-      @white_owner:
-      cmp #8
-      bne @reject
-      @owner_ready:
-      lda.z ui_cursor
-      sta.z ui_pixels + 2
+   // C26-MIGRATION: rules.c26:ui_rules_step:15; validate the selected piece and turn (sweep-249).
+   ui_pixels[0] := ui_pixels[3];
+   if (!(ui_pixels[0] & 7)) {
+      goto reject;
    }
+   if (ui_game & 128) {
+      goto view_owner;
+   }
+   if (ui_reset & 2) {
+      goto view_owner;
+   }
+   if (ui_game & 1) {
+      goto black_owner;
+   }
+   goto white_owner;
+   view_owner:
+   if (flipped) {
+      goto black_owner;
+   }
+   white_owner:
+   if (!(ui_pixels[0] & 8)) {
+      goto reject;
+   }
+   goto owner_ready;
+   black_owner:
+   if (ui_pixels[0] & 8) {
+      goto reject;
+   }
+   owner_ready:
+   ui_pixels[2] := ui_cursor;
    ui_rules_fetch();
    // C26-MIGRATION: rules.c26:ui_rules_step:16; copied byte and private destination guards (sweep-241).
    ui_pixels[1] := ui_pixels[3];
@@ -677,7 +685,7 @@ bank6 void ui_rules_step(void) {
       lda.z ui_pixels + 4
       cmp #8
       bcs @next_attacker
-      jmp @work
+      jmp @user_work
       @occupied:
       lda.z ui_pixels + 3
       eor.z ui_pixels + 0
@@ -720,7 +728,7 @@ bank6 void ui_rules_step(void) {
       inc.z ui_pixels + 4
       lda #3
       sta.z ui_valid
-      jmp @work
+      jmp @user_work
       @legal:
       @user_legal:
       lda.z ui_colors + 5
@@ -744,7 +752,7 @@ bank6 void ui_rules_step(void) {
       sta.z ui_pixels + 4
       lda #3
       sta.z ui_valid
-      jmp @work
+      jmp @user_work
       @finished:
       lda #198
       sta.z ui_valid
