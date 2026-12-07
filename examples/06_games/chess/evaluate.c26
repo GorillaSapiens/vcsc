@@ -44,19 +44,17 @@ bank5 void ai_add(void) {
 }
 bank5 void ai_evaluate(void) {
    while (1) {
-      // Compact equivalent of INTIM < 28 || (INTIM & 128), leaving space for
-      // the generated opening cache loader without changing search work.
-      // ASM-MIGRATION: problematic (evaluate.c26:ai_evaluate:2). sweep-013 grows ai_evaluate 250 -> 257 bytes.
-      asm {
-         lda INTIM
-         cmp #28
-         bcc @evaluate_return
-         and #128
-         beq @evaluate_ready
-         @evaluate_return:
-         rts
-         @evaluate_ready:
+      // C26-MIGRATION: evaluate.c26:ai_evaluate:2; sample the remaining work budget once (sweep-255).
+      uint8_t ticks := INTIM;
+      if (ticks >= 128) {
+         goto budget_done;
       }
+      if (ticks >= 28) {
+         goto evaluate_ready;
+      }
+      budget_done:
+      return;
+      evaluate_ready:
       if (ui_pixels[1] != 64) {
          ui_square := ui_pixels[1];
          ai_get();
@@ -187,21 +185,16 @@ bank5 void ai_evaluate(void) {
       // stopping after QxN alone misvalues a pawn-defended knight.
       // Two exchange plies remain within the absolute six-ply cap.
       ai_phase := 5;
-      // ASM-MIGRATION: problematic (evaluate.c26:ai_evaluate:5). sweep-015 overflows bank5 from a 250-byte routine baseline.
-      asm {
-         lda.z ai_ply
-         cmp #6
-         bcs @evaluated
-         lda.z ai_depth
-         clc
-         adc #2
-         cmp.z ai_ply
-         bcc @evaluated
-         beq @evaluated
-         @extend:
+      // C26-MIGRATION: evaluate.c26:ai_evaluate:5; bound the exchange extension (sweep-257).
+      if (ai_ply >= 6) {
+         goto evaluated;
+      }
+      uint8_t horizon := ai_depth + 2;
+      if (ai_ply >= horizon) {
+         goto evaluated;
       }
       ai_phase := 11;
-      asm @evaluated:;
+      evaluated:
       return;
       asm @next_unit:;
    }

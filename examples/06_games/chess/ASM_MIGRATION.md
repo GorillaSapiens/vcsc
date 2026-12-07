@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**70 accepted conversions, 106 pending, zero unvisited**. Hover blocks 8/9
+**72 accepted conversions, 104 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **70 C26 markers** (all accepted, including rules blocks 14–21) and
-**106 retained assembly markers**,
+inventory now has **72 C26 markers** (all accepted, including evaluator blocks 2 and 5) and
+**104 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -834,6 +834,37 @@ the isolated conversion and production both build to SHA-256
 Focused checks passed **7/7**, iteration **980/980** and the changed-ROM chess
 suite **18/18**, all exit 0. Evidence and oracle:
 `/home/opencode/chess-c26-conversion/rules-attack-dispatch-252/`.
+
+### Follow-ups 253–258: fixed readers and evaluator work limits
+
+Block 21 was merged into local `chess` as `b95a827e`. The source-only fixed-reader
+retrials remain unaccepted. `ui_rules_search_read` (253) linked with a JSR/RTS
+instead of the tail JMP; the stack metrics no longer matched. The packed-byte
+local and search call in `ui_rules_physical` (254) exceeded bank7 placement.
+
+Evaluator block 2 (255) is conversion **71**. Each work unit reads `INTIM` once:
+values 28–127 admit work; lower or wrapped values return. Keeping that return
+near the guard reduces `ai_evaluate` from 250 to 248 bytes. ROM SHA-256:
+`0f1da7f1b9452de194fff7acf6094019123bd6ffd8a710621dccb704ab4a2b62`.
+
+Evaluator block 5 (257) is conversion **72**. Phase 11 requires both `ai_ply < 6`
+and `ai_ply < horizon`, where `horizon` is the low byte of `ai_depth + 2`, as in
+the original ADC. Naming the byte avoids the expression scratch that prevented
+the inline cast from linking. `ai_evaluate` is 250 bytes; bank5 has 41 bytes free.
+ROM SHA-256: `29c2a64207dbb20e4ae4bd817b3f4321dec5511620eada0de19de1fd2536f587`.
+
+Block 2 passed **4/4** focused checks and block 5 **3/3**. Each changed ROM
+separately passed **980/980** iteration checks and **18/18** broader chess checks,
+exit 0. RIOT remains 104 object bytes plus 22 stack bytes, with all nine stack
+metrics matching each preceding checkpoint. Evidence is under
+`/home/opencode/chess-c26-conversion/{evaluate-timer-255,evaluate-extension-257}/`.
+
+Evaluator blocks 3 and 4 remain assembly. The piece-valuation rewrite and both
+forms of the 16-bit check penalty exceeded bank5 placement. A small next tool
+target is direct word subtraction by a constant: `ai_score -= 20` currently
+copies both operands and the result through scratch. Rejected sources, emitted
+code and linker results: `evaluate-check-256/` and `evaluate-material-258/` in
+the same evidence tree.
 
 ### Current validation policy
 
