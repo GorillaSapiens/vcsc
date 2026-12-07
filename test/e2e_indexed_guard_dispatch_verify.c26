@@ -1,0 +1,46 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+const uint8_t limits[4] := {128, 0, 255, 64};
+uint8_t selector;
+uint8_t input;
+uint8_t result;
+uint16_t n;
+void classify(void) {
+   uint8_t slot := selector;
+   uint8_t sample := input;
+   if (sample < limits[slot]) { goto below; }
+   if (slot >= 3) { goto last; }
+   if (sample == 0) { goto zero; }
+   result := 4;
+   return;
+   below:
+   result := 1;
+   return;
+   last:
+   result := 2;
+   return;
+   zero:
+   result := 3;
+}
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm { jsr $ffff }
+}
+void main(void) {
+   for (selector := 0; selector < 4; selector++) {
+      for (n := 0; n < 256; n++) {
+         input := (uint8_t)n;
+         classify();
+         uint8_t expected := 4;
+         if (!n) { expected := 3; }
+         if (selector == 3) { expected := 2; }
+         if (n < limits[selector]) { expected := 1; }
+         if (result != expected) { finish(1); }
+      }
+   }
+   finish(0);
+}

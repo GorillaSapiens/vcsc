@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**69 accepted conversions, 107 pending, zero unvisited**. Hover blocks 8/9
+**70 accepted conversions, 106 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **69 C26 markers** (all accepted, including rules blocks 14–20) and
-**107 retained assembly markers**,
+inventory now has **70 C26 markers** (all accepted, including rules blocks 14–21) and
+**106 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -804,13 +804,36 @@ and **18/18** `make chess_test`, exit 0. Both keep the 126-byte RIOT budget
 and all nine stack metrics. Source snapshots, generated code, comparisons and
 logs are under `/home/opencode/chess-c26-conversion/{rules-owner-249,rules-budget-250}/`.
 
-Block 21 remains assembly. Follow-up 248 tried direct piece tests, direction
+Block 21 remained assembly through follow-up 251. Follow-up 248 tried direct piece tests, direction
 classes and attack masks; none linked. Follow-up 251 retried against block 14:
 sampling `ui_attack_kind` first produced a direct indexed ROM read, but the
 compiler stored both the expected kind and the masked piece in RAM and reloaded
 them to compare. Bank6 still failed placement. Start the next compiler trial
 with the indexed comparison and the following piece-kind dispatch. Evidence:
 `/home/opencode/chess-c26-conversion/{rules-attack-result-248,rules-attack-result-251}/`.
+
+### Follow-up 252: attack results and king-scan completion
+
+Block 21 is conversion **70** and removes the last assembly from `rules.c26`.
+The compiler keeps a private table index in X and a private byte in A across
+adjacent conditional gotos. It emits `CMP table,X`, then a fresh `CPX` or `CMP`
+for each immediate guard. Other observers, effectful expressions and control-flow
+joins fall back. The guarded-sum lowering also handles a single neighbor lookup.
+
+On a pawn diagonal the direction's rank sign and the pawn's colour determine
+whether it attacks back toward the king. Both pawns and kings must also be on
+the first square. A board-coordinate oracle matched the previous and converted
+post-fetch code on **57,344 cases**, including friendly blockers and knight probes.
+The castle transit-square rescan and the missing-king fixture exception remain.
+
+`ui_rules_step` shrank **805 → 794 bytes**. Bank6 has **16 bytes free**;
+RIOT remains **104 object + 22 stack = 126 bytes**. All nine stack metrics
+match block 14. The updated compiler reproduces the block-14 baseline ROM;
+the isolated conversion and production both build to SHA-256
+`20431cc163096ab42138750c9b3bf93aa40322405421fd451f2368ce7cf7a7fc`.
+Focused checks passed **7/7**, iteration **980/980** and the changed-ROM chess
+suite **18/18**, all exit 0. Evidence and oracle:
+`/home/opencode/chess-c26-conversion/rules-attack-dispatch-252/`.
 
 ### Current validation policy
 

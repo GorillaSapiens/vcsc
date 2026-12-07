@@ -2217,8 +2217,8 @@ static bool optimizer_bound_condition_truth(ASTNode *expr, Context *ctx, bool *t
    return true;
 }
 
-//! @brief Prove one if has only a goto arm and a bounded direct-byte test.
-static ASTNode *direct_byte_guard_goto(ASTNode *node, Context *ctx) {
+//! @brief Return the single goto of a non-folded if without an else arm.
+static ASTNode *conditional_goto_arm(ASTNode *node, Context *ctx) {
    ASTNode *jump;
    bool truth;
    if (!node || strcmp(node->name, "if_stmt") || node->count < 2 ||
@@ -2226,9 +2226,14 @@ static ASTNode *direct_byte_guard_goto(ASTNode *node, Context *ctx) {
        optimizer_bound_condition_truth(node->children[0], ctx, &truth) ||
        !(jump = single_branch_statement(node->children[1])) ||
        strcmp(jump->name, "goto_stmt") || jump->count != 1 ||
-       !jump->children[0] || !jump->children[0]->strval ||
-       !compile_direct_u8_goto_test(ctx, node->children[0], NULL)) return NULL;
+       !jump->children[0] || !jump->children[0]->strval) return NULL;
    return jump;
+}
+
+//! @brief Prove one if has only a goto arm and a bounded direct-byte test.
+static ASTNode *direct_byte_guard_goto(ASTNode *node, Context *ctx) {
+   ASTNode *jump = conditional_goto_arm(node, ctx);
+   return jump && compile_direct_u8_goto_test(ctx, node->children[0], NULL) ? jump : NULL;
 }
 
 //! @brief Format the same user-label namespace as ordinary goto/label lowering.
@@ -6465,6 +6470,73 @@ static bool guard_sample_operand(ASTNode *expr, Context *ctx) {
           stmt_direct_u8_scalar_symbol(ctx, expr, &lv, symbol, sizeof(symbol)) && !lv.is_address_view;
 }
 
+//! @brief Ordinary, unmodified array[index] with one byte per element.
+static bool guard_sample_table(Context *ctx, ASTNode *expr, const char *index,
+                               LValueRef *table, char *array, size_t size) {
+   return dual_index_array(ctx, expr, index, table, array, size) &&
+          captured_copy_pointer_index(expr, table->name, index) &&
+          !declarator_pointer_depth(table->base_declarator) && !table->base_offset &&
+          !table->is_address_view && type_is_unsigned_integer(table->type);
+}
+
+//! @brief Prove/emit one pure guard of the indexed dispatch.
+static bool indexed_dispatch_guard(ASTNode *guard, Context *ctx, const char *index,
+                                   const char *sample, bool first, bool generate) {
+   ASTNode *jump = conditional_goto_arm(guard, ctx);
+   if (!jump) return false;
+   ASTNode *test = (ASTNode *)unwrap_expr_node(guard->children[0]);
+   if (!test || test->count != 2) return false;
+   ASTNode *subject = (ASTNode *)unwrap_expr_node(test->children[0]);
+   const char *lhs = expr_bare_identifier_name(subject);
+   const char *branch = !strcmp(test->name, "==") ? "beq" : !strcmp(test->name, "!=") ? "bne" :
+                        !strcmp(test->name, "<") ? "bcc" : !strcmp(test->name, ">=") ? "bcs" : NULL;
+   LValueRef table;
+   char array[256], buffer[256], target[512];
+   long long imm = 0;
+   if (!branch || !lhs || classify_incdec_lvalue_expr(subject, NULL, NULL) ||
+       (strcmp(lhs, index) && strcmp(lhs, sample))) return false;
+   if (first) {
+      if (strcmp(lhs, sample) || !guard_sample_table(ctx, test->children[1], index, &table, array, sizeof(array))) return false;
+   } else if (!expr_is_integer_constant_expr(test->children[1], &imm) || imm < 0 || imm > 255 ||
+              type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return false;
+   if (!generate) return true;
+   emit_statement_source_marker(guard);
+   if (first) {
+      require_lvalue_readable(&table);
+      emit_lvalue_semantic_use(ctx, &table, "read");
+      emit(&es_code, "    cmp %s,x\n", assembler_address_expr(array, buffer, sizeof(buffer)));
+   } else emit(&es_code, "    %s #$%02llx\n", !strcmp(lhs, index) ? "cpx" : "cmp", imm);
+   guard_goto_target(jump, ctx, target, sizeof(target));
+   emit(&es_code, "    %s %s\n", branch, target);
+   return true;
+}
+
+//! @brief Compare two private samples using CMP table,X followed by immediate
+//! comparisons of either register. Each goto exits; fallthrough preserves A/X.
+//! Every branch has its own compare (CPX cannot supply flags for a test of A).
+static int indexed_guard_dispatch(ASTNode *list, int start, Context *ctx,
+                                  const char *index, ASTNode *index_init) {
+   ASTNode *init;
+   const char *sample = guard_sample_decl(list->children[start + 1], ctx, &init);
+   if (!sample || !strcmp(sample, index) || dual_index_mentions(init, index) ||
+       dual_index_mentions(index_init, sample) || !guard_sample_operand(init, ctx) ||
+       !can_compile_ordinary_direct_u8_expr(ctx, init)) return 0;
+
+   int first = start + 2, end = first;
+   while (end < list->count && indexed_dispatch_guard(list->children[end], ctx, index, sample, end == first, false)) ++end;
+   if (end == first || byte_region_mentions_outside(ctx->statement_root, index, list, start, end - start) ||
+       byte_region_mentions_outside(ctx->statement_root, sample, list, start, end - start)) return 0;
+   emit_statement_source_marker(list->children[start]);
+   if (!compile_direct_u8_expr_to_index_register(ctx, index_init, 'x')) error_unreachable("prevalidated dispatch index failed");
+   emit_statement_source_marker(list->children[start + 1]);
+   if (!compile_direct_u8_expr_to_a(ctx, init)) error_unreachable("prevalidated dispatch sample failed");
+   for (int i = first; i < end; ++i) {
+      if (!indexed_dispatch_guard(list->children[i], ctx, index, sample, i == first, true))
+         error_unreachable("prevalidated dispatch guard failed");
+   }
+   return end - start;
+}
+
 //! @brief Evaluate a private byte in A, branch on it, then publish only on fallthrough.
 //! With an index, only base + array[index] is admitted; base is X-transparent.
 //! Each optional copy is a plain direct store, not an address computation or RMW.
@@ -6478,10 +6550,7 @@ static int guarded_sample(ASTNode *list, int start, Context *ctx, const char *in
    base = init;
    if (index) {
       if (!strcmp(name, index) || strcmp(init->name, "+") ||
-          !dual_index_array(ctx, init->children[1], index, &table, array, sizeof(array)) ||
-          !captured_copy_pointer_index(init->children[1], table.name, index) ||
-          declarator_pointer_depth(table.base_declarator) || table.base_offset || table.is_address_view ||
-          !type_is_unsigned_integer(table.type) ||
+          !guard_sample_table(ctx, init->children[1], index, &table, array, sizeof(array)) ||
           dual_index_mentions(init->children[0], index)) return 0;
       base = init->children[0];
    }
@@ -6499,6 +6568,7 @@ static int guarded_sample(ASTNode *list, int start, Context *ctx, const char *in
       ASTNode *copy = list->children[start + 2 + copies];
       if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
           !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+          classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(copy->children[2]), NULL, NULL) ||
           !stmt_direct_u8_lvalue_matches_ref(ctx, (ASTNode *)unwrap_expr_node(copy->children[2]), &local, NULL)) break;
       if (dual_index_mentions(copy->children[1], name) || (index && dual_index_mentions(copy, index)) ||
           classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(copy->children[1]), NULL, NULL) ||
@@ -6527,21 +6597,23 @@ static int guarded_sample(ASTNode *list, int start, Context *ctx, const char *in
    return count;
 }
 
-//! @brief Share a private index snapshot between two adjacent guarded table sums.
+//! @brief Keep a private index for an indexed dispatch or one or two guarded sums.
 //! A taken branch leaves the region. No fact propagates to the branch target.
 static int compile_guarded_samples(ASTNode *list, int start, Context *ctx) {
    ASTNode *init;
    if (!ctx->statement_root || ctx->register_x_active || ctx->pointer_low_range_known) return 0;
    const char *index = guard_sample_decl(list->children[start], ctx, &init);
    if (!index) return 0;
-   if (start + 4 < list->count && guard_sample_operand(init, ctx) &&
+   if (start + 2 < list->count && guard_sample_operand(init, ctx) &&
        can_compile_ordinary_direct_u8_expr(ctx, init)) {
+      int dispatch = indexed_guard_dispatch(list, start, ctx, index, init);
+      if (dispatch) return dispatch;
       int first = guarded_sample(list, start + 1, ctx, index, false);
       int second = first ? guarded_sample(list, start + 1 + first, ctx, index, false) : 0;
-      if (second && !byte_region_mentions_outside(ctx->statement_root, index, list, start, 1 + first + second)) {
+      if (first && !byte_region_mentions_outside(ctx->statement_root, index, list, start, 1 + first + second)) {
          if (!compile_direct_u8_expr_to_index_register(ctx, init, 'x') ||
              guarded_sample(list, start + 1, ctx, index, true) != first ||
-             guarded_sample(list, start + 1 + first, ctx, index, true) != second)
+             (second && guarded_sample(list, start + 1 + first, ctx, index, true) != second))
             error_unreachable("prevalidated indexed guard sequence failed");
          return 1 + first + second;
       }

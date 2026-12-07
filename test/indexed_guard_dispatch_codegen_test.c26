@@ -1,0 +1,58 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: .proc classify
+// expectasmordered: ldx input_index
+// expectasmordered: and #$0f
+// expectasmordered: cmp classes,x
+// expectasmordered: beq @user_match
+// expectasmordered: cpx #$04
+// expectasmordered: bcs @user_high
+// expectasmordered: cmp #$00
+// expectasmordered: beq @user_high
+// forbidasm: classify$slot
+// forbidasm: classify$part
+// expectasmordered: .proc observed
+// expectasmordered: sta observed$slot
+// expectasmordered: .proc hardware
+// expectasmordered: lda  $2000
+// expectasmordered: sta hardware$part
+include "machine_6502.c26"
+uint8_t input_index;
+uint8_t value;
+uint8_t port@[0x2000/none];
+const uint8_t classes[8] := {0,4,3,5,7,1,2,6};
+void classify(void) {
+   uint8_t slot := input_index;
+   uint8_t part := value & 15;
+   if (part == classes[slot]) { goto match; }
+   if (slot >= 4) { goto high; }
+   if (part == 0) { goto high; }
+   return;
+   match:
+   value := 1;
+   return;
+   high:
+   value := 2;
+}
+void observed(void) {
+   uint8_t slot := input_index;
+   uint8_t part := value & 15;
+   if (part == classes[slot]) { goto save; }
+   if (slot >= 4) { goto save; }
+   input_index++;
+   save:
+   value := slot;
+}
+void hardware(void) {
+   uint8_t slot := input_index;
+   uint8_t part := port;
+   if (part == classes[slot]) { goto done; }
+   value := 1;
+   done:
+   ;
+}
+void main(void) {
+   classify();
+   observed();
+   hardware();
+}

@@ -677,96 +677,77 @@ bank6 void ui_rules_step(void) {
    ui_pixels[7] := square;
    ui_pixels[2] := square;
    ui_rules_fetch();
-   // ASM-MIGRATION: problematic (rules.c26:ui_rules_step:21). Coupled C26 rules state machine in sweep-124 overflows bank6.
-   asm {
-      lda.z ui_pixels + 3
-      and #7
-      bne @occupied
-      lda.z ui_pixels + 4
-      cmp #8
-      bcs @next_attacker
-      jmp @user_work
-      @occupied:
-      lda.z ui_pixels + 3
-      eor.z ui_pixels + 0
-      and #8
-      beq @next_attacker
-      ldx.z ui_pixels + 4
-      lda.z ui_pixels + 3
-      and #7
-      cmp ui_attack_kind,x
-      beq @reject
-      cpx #8
-      bcs @next_attacker
-      cmp #5
-      beq @reject
-      cmp #6
-      beq @adjacent
-      lsr a
-      bne @next_attacker
-      lda ui_attack_kind,x
-      cmp #4
-      bne @next_attacker
-      ; Pawn must lie above the king when Black, below it when White.
-      lda.z ui_pixels + 7
-      cmp.z ui_pixels + 5
-      lda.z ui_pixels + 3
-      and #8
-      beq @black_attacker
-      bcc @next_attacker
-      bcs @adjacent
-      @black_attacker:
-      bcs @next_attacker
-      @adjacent:
-      lda.z ui_pixels + 5
-      clc
-      adc ui_attack_step,x
-      cmp.z ui_pixels + 7
-      beq @reject
-      @next_attacker:
-      @user_next_attacker:
-      inc.z ui_pixels + 4
-      lda #3
-      sta.z ui_valid
-      jmp @user_work
-      @legal:
-      @user_legal:
-      lda.z ui_colors + 5
-      cmp #2
-      bne.same @finished
-      lda.z ui_colors + 4
-      cmp #4
-      beq.same @finished
-      inc.z ui_colors + 4
-      lda.z ui_cursor
-      sta.z ui_pixels + 5
-      ldx.z ui_colors + 4
-      cpx #3
-      bne.same @next_king
-      clc
-      adc.z ui_selected
-      lsr a
-      sta.z ui_pixels + 5
-      @next_king:
-      lda #0
-      sta.z ui_pixels + 4
-      lda #3
-      sta.z ui_valid
-      jmp @user_work
-      @finished:
-      lda #198
-      sta.z ui_valid
-      rts
-      ; Isolated test-only promotion fixtures may have no kings. Ordinary games
-      ; still reject a position without the moving side's king.
-      @user_missing_king:
-      lda.z ui_reset
-      and #2
-      bne @legal
-      @reject:
-      @user_reject:
-      lda #70
-      sta.z ui_valid
-      @return:
+   // C26-MIGRATION: rules.c26:ui_rules_step:21; resolve attacks and finish the king scan (sweep-252).
+   if (!(ui_pixels[3] & 7)) {
+      if (ui_pixels[4] >= 8) {
+         goto next_attacker;
+      }
+      goto work;
    }
+   if (!((ui_pixels[3] ^ ui_pixels[0]) & 8)) {
+      goto next_attacker;
+   }
+   uint8_t direction := ui_pixels[4];
+   uint8_t attack_piece := ui_pixels[3] & 7;
+   if (attack_piece == ui_attack_kind[direction]) {
+      goto reject;
+   }
+   if (direction >= 8) {
+      goto next_attacker;
+   }
+   if (attack_piece == 5) {
+      goto reject;
+   }
+   if (attack_piece == 6) {
+      goto adjacent;
+   }
+   if (attack_piece != 1) {
+      goto next_attacker;
+   }
+   if (direction >= 4) {
+      goto next_attacker;
+   }
+   // Diagonals 0/1 increase rank and 2/3 decrease it. A pawn can attack
+   // back towards the king only when its colour bit differs from this sign.
+   if (!((ui_pixels[3] ^ (ui_pixels[4] << 2)) & 8)) {
+      goto next_attacker;
+   }
+   adjacent:
+   ;
+   uint8_t near_direction := ui_pixels[4];
+   uint8_t neighbor := ui_pixels[5] + ui_attack_step[near_direction];
+   if (neighbor == ui_pixels[7]) {
+      goto reject;
+   }
+   next_attacker:
+   ui_pixels[4]++;
+   resume_scan:
+   ui_valid := 3;
+   goto work;
+   legal:
+   if (ui_colors[5] != 2) {
+      goto finished;
+   }
+   if (ui_colors[4] == 4) {
+      goto finished;
+   }
+   ui_colors[4]++;
+   ui_pixels[5] := ui_cursor;
+   if (ui_colors[4] != 3) {
+      goto next_king;
+   }
+   ui_pixels[5] += ui_selected;
+   ui_pixels[5] >>= 1;
+   next_king:
+   ui_pixels[4] := 0;
+   goto resume_scan;
+   finished:
+   ui_valid := 198;
+   return;
+   missing_king:
+   if (ui_reset & 2) {
+      goto legal;
+   }
+   reject:
+   ui_valid := 70;
 }
