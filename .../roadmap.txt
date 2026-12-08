@@ -95,5 +95,6 @@ Keep user configuration in .c26 with existing language facilities, not JSON.
         * Record the Stella version and map its cartridge types to VCSC profiles
           so naming differences can be distinguished from gaps in either tool.
         * Known VCSC gap: 3E+. Track it separately from 3E and 3EX.
+        * Known VCSC gap: E7.
 
 have TJ fix stella 3EX
