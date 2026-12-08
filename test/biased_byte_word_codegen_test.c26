@@ -1,0 +1,13 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: clc
+// expectasmordered: adc #$d0
+// expectasmordered: lda #$8a
+// expectasmordered: adc #$00
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t distance;
+uint16_t score;
+void main(void) {
+   score := (uint16_t)distance - 30000;
+}

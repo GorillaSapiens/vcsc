@@ -1,0 +1,27 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t distance;
+uint16_t score;
+uint16_t mate := 35536;
+uint16_t wrapped := 65530;
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   do {
+      score := (uint16_t)distance - 30000;
+      if (score != mate) { finish(1); }
+      score := (uint16_t)distance + 65530;
+      if (score != wrapped) { finish(2); }
+      score := (uint16_t)distance++ - 30000;
+      if (score != mate) { finish(3); }
+      wrapped++;
+      mate++;
+   } while (distance);
+   finish(0);
+}

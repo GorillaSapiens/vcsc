@@ -90,11 +90,20 @@ Keep user configuration in .c26 with existing language facilities, not JSON.
         address rather than an offset on a known base.  Low value: the pattern is
         rare and the index is a byte.
 
-[ ] 64. Compare VCSC's supported bankswitching schemes with Stella's.
+[ ] 64. Add missing cartridge profiles from the Stella coverage audit in
+        BANKSWITCHING.md. Track the 26 missing standard-build types by whether
+        the cartridge design requires an ARM processor or driver.
 
-        * Record the Stella version and map its cartridge types to VCSC profiles
-          so naming differences can be distinguished from gaps in either tool.
-        * Known VCSC gap: 3E+. Track it separately from 3E and 3EX.
-        * Known VCSC gap: E7.
+        Non-ARM profiles (21):
+        [ ] 3E+ (four selectable segments; distinct from 3E and 3EX).
+        [ ] E7 (M Network ROM and RAM windows).
+        [ ] 03E0, 4A50, BF, BFSC, DF, DFSC, EF, EFF, EFSC.
+        [ ] MDM, SB, TVBOY, WF8, X07.
+        [ ] AR, CM, DEVC, GL, MVC (device-specific cartridge layouts).
+
+        ARM-based profiles (5):
+        [ ] BUS, CDF, DPC+ (Harmony-style ARM code).
+        [ ] CTY (ARM driver in bank 0; Stella models its behaviour directly).
+        [ ] ELF (ARM ELF loading and bus transactions).
 
 have TJ fix stella 3EX

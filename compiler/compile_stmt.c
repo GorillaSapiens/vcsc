@@ -5532,6 +5532,48 @@ static bool compile_discarded_u16_delta(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
+//! @brief Store a zero-extended byte plus a constant bias, modulo 65536.
+//! Keep the byte in A and carry into the known high byte of the bias. Limit
+//! this path to an explicit unsigned word cast and ordinary scalar storage.
+static bool compile_discarded_biased_byte_store(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *)unwrap_expr_node(stmt), *rhs, *cast, *src, *dst, *lit;
+   const ASTNode *type, *decl;
+   LValueRef from, to;
+   char source[256], target[256], buffer[256];
+   long long constant;
+   if (!ctx || ctx->register_x_active || !store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !(rhs = (ASTNode *)unwrap_expr_node(store->children[2])) || rhs->count != 2 ||
+       (strcmp(rhs->name, "+") && strcmp(rhs->name, "-")) ||
+       !(lit = (ASTNode *)unwrap_expr_node(rhs->children[1])) || lit->kind != AST_INTEGER ||
+       literal_annotation_type(lit) || !expr_is_integer_constant_expr(lit, &constant) || constant < 0 || constant > 65535 ||
+       !(cast = (ASTNode *)unwrap_expr_node(rhs->children[0])) || strcmp(cast->name, "cast") || cast->count != 2 ||
+       !(type = cast_expr_target_type(cast)) || type_size_from_node(type) != 2 || !type_is_unsigned_integer(type) ||
+       type_is_bcd_integer(type)) return false;
+   decl = cast_expr_target_declarator(cast);
+   src = (ASTNode *)unwrap_expr_node(cast->children[1]);
+   dst = (ASTNode *)unwrap_expr_node(store->children[1]);
+   if (declarator_pointer_depth(decl) || declarator_array_count(decl) || !expr_bare_identifier_name(src) ||
+       classify_incdec_lvalue_expr(src, NULL, NULL) || classify_incdec_lvalue_expr(dst, NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, src, &from, source, sizeof(source)) ||
+       !type_is_unsigned_integer(from.type) || from.is_address_view || declarator_array_count(from.declarator) ||
+       !(from.is_static || from.is_zeropage || from.is_global) ||
+       !direct_word_update_target(ctx, dst, expr_bare_identifier_name(dst), &to, target, sizeof(target))) return false;
+   require_lvalue_readable(&from);
+   require_lvalue_writable(&to);
+   emit_lvalue_semantic_use(ctx, &from, "read");
+   emit_lvalue_semantic_use(ctx, &to, "write");
+   unsigned bias = (unsigned)(!strcmp(rhs->name, "-") ? -constant : constant) & 65535;
+   emit(&es_code, "    clc\n");
+   emit_load_a_from_expr_address(assembler_address_expr(source, buffer, sizeof(buffer)), from.offset);
+   emit(&es_code, "    adc #$%02x\n", bias & 255);
+   const char *address = assembler_address_expr(target, buffer, sizeof(buffer));
+   emit_store_a_to_expr_address(address, to.offset);
+   emit(&es_code, "    lda #$%02x\n    adc #$00\n", bias >> 8);
+   emit_store_a_to_expr_address(address, to.offset + 1);
+   return true;
+}
+
 //! @brief Increment an ordinary unsigned word when its expression value is discarded.
 static bool compile_discarded_u16_increment(ASTNode *stmt, Context *ctx) {
    ASTNode *expr = (ASTNode *)unwrap_expr_node(stmt);
@@ -7614,7 +7656,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx)) compile_expr(stmt, ctx);
+                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
             ASTNode *list = stmt->children[0];
@@ -7657,7 +7700,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx)) compile_expr(stmt, ctx);
+                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
 

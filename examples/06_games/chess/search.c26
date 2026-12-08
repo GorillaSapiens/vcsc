@@ -697,14 +697,12 @@ bank4 void ui_search_step(void) {
    if (ai_ply) {
       ai_history_load();
    }
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:37). Coupled sweep-088 with blocks 38-45 overflows bank4.
-   asm {
-      lda.z startup_phase
-      cmp #1
-      bne @user_not_descend
-      lda INTIM
-      cmp #32
-      bcc @user_done
+   // C26-MIGRATION: search.c26:ui_search_step:37; guard the child-copy slice (sweep-281).
+   if (ai_phase != 1) {
+      goto not_descend;
+   }
+   if (INTIM < 32) {
+      goto done;
    }
    if (!ai_ply) {
       ai_control();
@@ -816,16 +814,8 @@ bank4 void ui_search_step(void) {
             ai_score := 0;
             if (ui_hover & 2) {
                // -30000 + ply: prefer quicker mates and delay defeat.
-               // ASM-MIGRATION: problematic (search.c26:ui_search_step:47). sweep-074 word mate-distance addition overflows bank4.
-               asm {
-                  clc
-                  lda.z ai_ply
-                  adc #208
-                  sta.z offset
-                  lda #138
-                  adc #0
-                  sta.z offset + 1
-               }
+               // C26-MIGRATION: search.c26:ui_search_step:47; adjust the mate score for distance from the root (sweep-283).
+               ai_score := (uint16_t)ai_ply - 30000;
             }
          }
          ai_phase := 5;

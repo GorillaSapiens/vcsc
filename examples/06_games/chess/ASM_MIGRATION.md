@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**94 accepted conversions, 82 pending, zero unvisited**. Hover blocks 8/9
+**96 accepted conversions, 80 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **94 C26 markers** (all accepted) and
-**82 retained assembly markers**,
+inventory now has **96 C26 markers** (all accepted) and
+**80 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -957,6 +957,25 @@ Block 38 (280), conversion **94**, guards the board-make slice with one timer
 sample and the 40/56-tick budget. The changed ROM passed **3/3** focused,
 **986/986** iteration and **18/18** chess checks. RIOT usage remains 104 object
 bytes plus 22 hardware-stack bytes. Evidence: `search-dispatch-38-280/`.
+
+### Follow-ups 281–283: child-copy timer and mate distance
+
+Block 37 (281), conversion **95**, tests the phase before reading `INTIM`
+once and yielding below 32 ticks. Its ROM matches block 38 byte-for-byte;
+**3/3** focused and **986/986** iteration checks passed.
+
+Block 47 (283), conversion **96**, expresses the mate score as
+`(uint16_t)ai_ply - 30000`. Sweep 282's split-store variant linked in
+production but failed bank4 placement for the corner and hover test images;
+it was rejected. The final compiler lowers an explicitly widened ordinary byte
+plus or minus a literal directly into a word destination, propagating carry
+without a scratch word. The execution regression covers all 256 input bytes,
+including carry, word wraparound and the side-effecting operand fallback.
+The unchanged source with the new compiler and the converted source both
+match block 37's ROM. **5/5** focused and **988/988** iteration checks passed.
+Both accepted conversions inherit block 38's **18/18** chess gate. Evidence:
+`search-dispatch-37-281/`, `search-mate-distance-282/` (rejected) and
+`search-mate-distance-283/`.
 
 ### Current validation policy
 
