@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint16_t value;
+uint16_t input;
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   input := 0;
+   do {
+      value := input;
+      value -= 20;
+      if ((uint16_t)(value + 20) != input) { finish(1); }
+      value := input;
+      value += 0x7aff;
+      if ((uint16_t)(value - 0x7aff) != input) { finish(2); }
+      input++;
+   } while (input);
+   finish(0);
+}

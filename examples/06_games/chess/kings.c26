@@ -100,82 +100,55 @@ inline void ui_king_ink(void) {
 // The status probe yields to live input/redraws and uses the same independent
 // cartridge context as human mobility, before that context is initialized.
 bank0 void ui_status_scan(void) {
-   // ASM-MIGRATION: problematic (kings.c26:ui_status_scan:4). sweep-016 grows ui_status_scan 126 -> 131 bytes.
-   asm {
-      lda.z ui_check
-      cmp #192
-      bcs.same @probe
-      and #63
-      sta.z ui_dirty
-      lda #192
-      sta.z ui_check
-      lda #0
-      sta.z ui_valid
-      @return:
-      rts
-      @probe:
+   // C26-MIGRATION: kings.c26:ui_status_scan:4; status probe entry (sweep-261).
+   if (ui_check >= 192) {
+      goto probe;
    }
+   ui_dirty := ui_check & 63;
+   ui_check := 192;
+   ui_valid := 0;
+   return;
+   probe:
    ui_mobility_swap();
-   // ASM-MIGRATION: problematic (kings.c26:ui_status_scan:5). sweep-017 grows ui_status_scan 126 -> 134 bytes.
-   asm {
-      lda.z ui_check
-      cmp #192
-      bne.same @resume
-      ldx #0
-      lda.z ui_game
-      and #1
-      bne.same @black
-      lda #14
-      ldx #63
-      bne.same @owner
-      @black:
-      lda #6
-      @owner:
-      sta.z ui_pixels
-      stx.z ui_pixels + 4
-      lda #0
-      sta.z ui_colors + 5
-      lda #2
-      sta.z ui_colors + 4
-      sta.z ui_valid
-      lda #255
-      sta.z ui_check
-      @resume:
-      lda.z ui_reset
-      ora #192
-      sta.z ui_reset
+   // C26-MIGRATION: kings.c26:ui_status_scan:5; status search setup (sweep-262).
+   if (ui_check != 192) {
+      goto resume;
    }
+   if (ui_game & 1) {
+      ui_pixels[0] := 6;
+      ui_pixels[4] := 0;
+   }
+   else {
+      ui_pixels[0] := 14;
+      ui_pixels[4] := 63;
+   }
+   ui_colors[5] := 0;
+   ui_colors[4] := 2;
+   ui_valid := 2;
+   ui_check := 255;
+   resume:
+   ui_reset |= 192;
    ui_rules_step();
-   // ASM-MIGRATION: problematic (kings.c26:ui_status_scan:6). sweep-018 overflows bank0 from a 126-byte routine baseline.
-   asm {
-      lda.z ui_valid
-      cmp #64
-      bcc.same @suspend
-      lda.z ui_pixels + 5
-      ldx.z ui_valid
-      cpx #70
-      beq.same @result
-      ora #64
-      @result:
-      sta.z ui_check
-      @suspend:
+   // C26-MIGRATION: kings.c26:ui_status_scan:6; status king-square result (sweep-263).
+   if (ui_valid < 64) {
+      goto suspend;
    }
+   ui_check := ui_pixels[5];
+   if (ui_valid != 70) {
+      ui_check |= 64;
+   }
+   suspend:
    ui_mobility_swap();
-   // ASM-MIGRATION: problematic (kings.c26:ui_status_scan:7). sweep-019 grows ui_status_scan 126 -> 131 bytes.
-   asm {
-      lda.z ui_reset
-      and #31
-      sta.z ui_reset
-      lda.z ui_check
-      cmp #64
-      bcs.same @done
-      sta.z ui_dirty
-      lda #127
-      sta.z ui_sound
-      ; ui_mobility_swap leaves X=$ff after exchanging its two square bytes.
-      lda #0
-      sta.z ui_valid
-      stx.z ui_hover
-      @done:
+   // C26-MIGRATION: kings.c26:ui_status_scan:7; status redraw and hover reset (sweep-264).
+   ui_reset &= 31;
+   if (ui_check >= 64) {
+      goto done;
    }
+   ui_dirty := ui_check;
+   ui_sound := 127;
+   ui_valid := 0;
+   // Preserve the swap helper's returned hover sentinel.
+   ui_hover := $X;
+   done:
+   ;
 }

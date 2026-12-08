@@ -1361,6 +1361,27 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
              return ok;
           }
        }
+       /* LSR samples bit zero into carry. Loading either literal preserves
+          that carry, so the selection needs just one conditional branch. */
+       ASTNode *bit_test = (ASTNode *)unwrap_expr_node(test);
+       ASTNode *on = (ASTNode *)unwrap_expr_node(yes), *off = (ASTNode *)unwrap_expr_node(no);
+       long long mask_bit, on_byte, off_byte;
+       if (bit_test && bit_test->count == 2 && !strcmp(bit_test->name, "&") &&
+           expr_is_integer_constant_expr(bit_test->children[1], &mask_bit) && mask_bit == 1 &&
+           !type_is_bcd_integer(expr_value_type(bit_test->children[1], ctx)) &&
+           on && off && on->kind == AST_INTEGER && off->kind == AST_INTEGER &&
+           !literal_annotation_type(on) && !literal_annotation_type(off) &&
+           expr_is_integer_constant_expr(on, &on_byte) && on_byte >= 0 && on_byte <= 255 &&
+           expr_is_integer_constant_expr(off, &off_byte) && off_byte >= 0 && off_byte <= 255 &&
+           can_compile_ordinary_direct_u8_expr(ctx, bit_test->children[0])) {
+          const char *end = next_label("u8_bit0_select_end");
+          if (!end || !compile_direct_u8_expr_to_a(ctx, bit_test->children[0]))
+             error_unreachable("validated bit-zero selection failed");
+          emit(&es_code, "    lsr\n    lda #$%02llx\n    bcs %s\n    lda #$%02llx\n%s:\n",
+               on_byte, end, off_byte, end);
+          free((void *)end);
+          return true;
+       }
        const char *false_label = next_label("u8_select_false");
       const char *end_label = next_label("u8_select_end");
       bool preserve = expr_is_integer_constant_expr(yes, NULL) &&

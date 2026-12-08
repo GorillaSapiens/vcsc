@@ -1,0 +1,19 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: sec
+// expectasmordered: lda total
+// expectasmordered: sbc #$14
+// expectasmordered: sta  total
+// expectasmordered: lda total + 1
+// expectasmordered: sbc #$00
+// expectasmordered: sta  total + 1
+// expectasmordered: clc
+// expectasmordered: adc #$ff
+// expectasmordered: adc #$7a
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint16_t total;
+void main(void) {
+   total -= 20;
+   total += 0x7aff;
+}

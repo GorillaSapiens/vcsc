@@ -426,65 +426,48 @@ bank5 void ai_make(void) {
    ui_glyph := ui_piece;
    ui_square := ui_cursor;
    ai_get();
-   // Register-only special-move geometry avoids promoted arithmetic temporaries
-   // and leaves enough VBLANK for the bounded child-copy/make slice.
-   // ASM-MIGRATION: problematic (search.c26:ai_make:22). Coupled sweep-086 with block 23 grows ai_make 381 -> 392 bytes.
-   asm {
-      lda.z ui_glyph
-      and #7
-      cmp #1
-      bne @try_castle
-      lda.z ui_piece
-      bne @place
-      lda.z ui_selected
-      eor.z ui_cursor
-      and #7
-      beq @place
+   // C26-MIGRATION: search.c26:ai_make:22; remove an en-passant victim on a diagonal pawn move to an empty square (sweep-268).
+   uint8_t moving_kind := ui_glyph & 7;
+   if (moving_kind == 6) {
+      goto try_castle;
+   }
+   if (moving_kind != 1) {
+      goto place;
+   }
+   if (ui_piece) {
+      goto place;
+   }
+   if (!((ui_selected ^ ui_cursor) & 7)) {
+      goto place;
    }
    ui_square := ui_ep;
    ui_piece := 0;
    ai_put();
-   // ASM-MIGRATION: problematic (search.c26:ai_make:23). Coupled en-passant/castle geometry in sweep-086 grows ai_make 381 -> 392 bytes.
-   asm {
-      jmp @place
-      @try_castle:
-      cmp #6
-      bne @place
-      sec
-      lda.z ui_cursor
-      sbc.z ui_selected
-      cmp #2
-      beq @castle
-      cmp #254
-      bne @place
-      @castle:
-      lda.z ui_selected
-      and #56
-      sta.z ui_square
-      lda.z ui_cursor
-      cmp.z ui_selected
-      bcc @castle_rook
-      lda.z ui_square
-      ora #7
-      sta.z ui_square
-      @castle_rook:
+   // C26-MIGRATION: search.c26:ai_make:23; locate the rook on a two-square king move (sweep-267).
+   goto place;
+   try_castle:
+   ;
+   uint8_t castle_delta := ui_cursor - ui_selected;
+   if (castle_delta == 2) {
+      goto castle;
    }
+   if (castle_delta != 254) {
+      goto place;
+   }
+   castle:
+   ui_square := ui_selected & 56;
+   if (ui_cursor < ui_selected) {
+      goto castle_rook;
+   }
+   ui_square |= 7;
+   castle_rook:
    ui_piece := 0;
    ai_put();
-   // ASM-MIGRATION: problematic (search.c26:ai_make:24). sweep-041 castle midpoint/piece assignments overflow bank5.
-   asm {
-      clc
-      lda.z ui_selected
-      adc.z ui_cursor
-      lsr a
-      sta.z ui_square
-      lda.z ui_glyph
-      and #8
-      ora #2
-      sta.z ui_piece
-   }
+   // C26-MIGRATION: search.c26:ai_make:24; place the castling rook between the king's squares (sweep-265).
+   ui_square := (uint8_t)(ui_selected + ui_cursor) >> 1;
+   ui_piece := (ui_glyph & 8) | 2;
    ai_put();
-   asm @place:;
+   place:
    ui_square := ui_cursor;
    ui_piece := ui_glyph;
    // C26-MIGRATION: search.c26:ai_make:25; 381 -> 381 bytes, identical ROM (sweep-039).
@@ -500,23 +483,21 @@ bank5 void ai_make(void) {
    ui_square := ui_cursor;
    ai_rights();
    ui_ep := 255;
-   // ASM-MIGRATION: problematic (search.c26:ai_make:26). sweep-040 grows ai_make 381 -> 385 bytes.
-   asm {
-      lda.z ui_glyph
-      and #7
-      cmp #1
-      bne @made
-      sec
-      lda.z ui_cursor
-      sbc.z ui_selected
-      cmp #16
-      beq @double
-      cmp #240
-      bne @made
-      @double:
+   // C26-MIGRATION: search.c26:ai_make:26; record the landing square after a double pawn move (sweep-266).
+   if ((ui_glyph & 7) != 1) {
+      goto made;
    }
+   uint8_t displacement := ui_cursor - ui_selected;
+   if (displacement == 16) {
+      goto double_move;
+   }
+   if (displacement != 240) {
+      goto made;
+   }
+   double_move:
    ui_ep := ui_cursor;
-   asm @made:;
+   made:
+   ;
 }
 inline void ai_rules(void) {
    // Rules ownership follows this node, never the real game's turn. Restore
@@ -541,17 +522,8 @@ bank5 void ai_source_filter(void) {
    ui_hover |= 4;
 }
 inline void ai_first_source(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_first_source:30). sweep-038 conditional first-source local overflows bank2.
-   asm {
-      lda.z ui_game
-      eor.z ai_ply
-      lsr a
-      lda #6
-      bcs @first
-      lda #57
-      @first:
-      sta.z ui_selected
-   }
+   // C26-MIGRATION: search.c26:ai_first_source:30; start the source scan on the moving side's home knight (sweep-269).
+   ui_selected := ((ui_game ^ ai_ply) & 1) ? 6 : 57;
 }
 bank5 void ai_next(void) {
    ui_valid := 0;
@@ -560,25 +532,11 @@ bank5 void ai_next(void) {
       ui_cursor := 0;
       // Start with a home knight; rotate the complete order for White.
       // XOR permutes all squares bijectively; 64 is the exhausted sentinel.
-      // ASM-MIGRATION: problematic (search.c26:ai_next:31). sweep-043 grows ai_next 54 -> 64 bytes.
-      asm {
-         lda.z ui_game
-         eor.z ai_ply
-         lsr a
-         lda #6
-         bcs @mask
-         lda #57
-         @mask:
-         sta.z value
-         lda.z ui_selected
-         eor.z value
-         clc
-         adc #1
-         cmp #64
-         bcs @source_ready
-         eor.z value
-         @source_ready:
-         sta.z ui_selected
+      // C26-MIGRATION: search.c26:ai_next:31; advance the rotated source order, retaining the exhausted sentinel (sweep-270).
+      value := ((ui_game ^ ai_ply) & 1) ? 6 : 57;
+      ui_selected := (ui_selected ^ value) + 1;
+      if (ui_selected < 64) {
+         ui_selected ^= value;
       }
       ui_hover &= 27;
    }
@@ -644,16 +602,17 @@ inline void ai_update(void) {
    ai_phase := 0;
 }
 bank4 void ui_search_step(void) {
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:34). sweep-076 grows ui_search_step 949 -> 958 bytes.
-   asm {
-      lda INTIM
-      bmi @early_return
-      cmp #28
-      bcs @slice_ready
-      @early_return:
-      rts
-      @slice_ready:
+   // C26-MIGRATION: search.c26:ui_search_step:34; take one timer sample before starting a search slice (sweep-271).
+   uint8_t remaining := INTIM;
+   if (remaining >= 128) {
+      goto early_return;
    }
+   if (remaining >= 28) {
+      goto slice_ready;
+   }
+   early_return:
+   return;
+   slice_ready:
    if (ai_stop) {
       ai_control();
    }
@@ -742,10 +701,10 @@ bank4 void ui_search_step(void) {
    asm {
       lda.z startup_phase
       cmp #1
-      bne @not_descend
+      bne @user_not_descend
       lda INTIM
       cmp #32
-      bcc @done
+      bcc @user_done
    }
    if (!ai_ply) {
       ai_control();
@@ -755,124 +714,102 @@ bank4 void ui_search_step(void) {
    ai_context_save();
    ai_child_begin();
    ai_phase := 8;
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:38). Coupled bounded phase dispatch in sweep-088 overflows bank4.
-   asm {
-      jmp @done
-      @not_descend:
-      cmp #8
-      bne @not_make
-      ; A castle touches four squares through banked read/write bridges.
-      ; Run this indivisible make unit only with a larger bounded budget.
-      ldx #40
-      lda.z ui_colors + 5
-      beq @make_budget
-      ldx #56
-      @make_budget:
-      stx.z value
-      lda INTIM
-      cmp.z value
-      bcs @make_ready
-      jmp @done
-      @make_ready:
+   // C26-MIGRATION: search.c26:ui_search_step:38; guard the board-make slice (sweep-280).
+   goto done;
+   not_descend:
+   if (ai_phase != 8) {
+      goto not_make;
+   }
+   // A castle updates four squares through banked reads and writes.
+   value := ui_colors[5] ? 56 : 40;
+   uint8_t make_ticks := INTIM;
+   if (make_ticks < value) {
+      goto done;
    }
    ai_make();
    ai_phase := 7;
    ai_history_save();
    return;
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:39). Coupled bounded phase dispatch in sweep-088 overflows bank4.
-   asm {
-      @not_make:
-      cmp #2
-      bne @not_check_setup
+   // C26-MIGRATION: search.c26:ui_search_step:39; identify check setup (sweep-279).
+   not_make:
+   if (ai_phase != 2) {
+      goto not_check_setup;
    }
    ui_pixels[0] := 14;
    ui_pixels[4] := 63;
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:40). Coupled check-setup phase dispatch in sweep-088 overflows bank4.
-   asm {
-      lda.z ui_game
-      eor.z ai_ply
-      and #1
-      beq @white_king
+   // C26-MIGRATION: search.c26:ui_search_step:40; choose the node king according to turn and ply (sweep-273).
+   if (!((ui_game ^ ai_ply) & 1)) {
+      goto white_king;
    }
    ui_pixels[0] := 6;
    ui_pixels[4] := 0;
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:41). Coupled check-setup phase dispatch in sweep-088 overflows bank4.
-   asm {
-      @white_king:
-      lda #2
-      sta.z ui_colors + 4
-      sta.z ui_valid
-      lda #0
-      sta.z ui_colors + 5
-      lda #3
-      sta.z startup_phase
-      @not_check_setup:
-      cmp #3
-      bne @not_check
+   // C26-MIGRATION: search.c26:ui_search_step:41; initialize and dispatch the check scan (sweep-278).
+   white_king:
+   ui_colors[4] := 2;
+   ui_valid := 2;
+   ui_colors[5] := 0;
+   ai_phase := 3;
+   not_check_setup:
+   if (ai_phase != 3) {
+      goto not_check;
    }
    ai_rules();
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:42). Coupled check-result phase dispatch in sweep-088 overflows bank4.
-   asm {
-      lda.z ui_valid
-      cmp #64
-      bcc @done
-      ldx #0
-      cmp #70
-      bne @check_ready
-      ldx #2
-      lda.z ui_level
-      beq @check_ready
-      ; Sharing a 2x2 block proves the checker is adjacent: no interposition
-      ; can stop it. Other checks retain the complete normal enumeration.
-      lda.z ui_pixels + 7
-      eor.z ui_pixels + 5
-      and #54
-      bne @check_ready
-      lda.z ui_pixels + 7
-      sta.z ui_glyph
-      ldx #18
-      @check_ready:
-      stx.z ui_hover
-      lda #0
-      sta.z ui_valid
-      sta.z startup_phase
-      jmp @done
-      @not_check:
-      cmp #11
-      bcc @not_leaf
-      cmp #13
-      bcs @not_leaf
+   // C26-MIGRATION: search.c26:ui_search_step:42; classify the checker and dispatch leaf phases (sweep-277).
+   if (ui_valid < 64) {
+      goto done;
+   }
+   ui_hover := 0;
+   if (ui_valid != 70) {
+      goto check_ready;
+   }
+   ui_hover := 2;
+   if (!ui_level) {
+      goto check_ready;
+   }
+   // Adjacent checkers sharing the king's 2x2 block cannot be blocked.
+   if ((ui_pixels[7] ^ ui_pixels[5]) & 54) {
+      goto check_ready;
+   }
+   ui_glyph := ui_pixels[7];
+   ui_hover := 18;
+   check_ready:
+   ui_valid := 0;
+   ai_phase := 0;
+   goto done;
+   not_check:
+   if (ai_phase < 11) {
+      goto not_leaf;
+   }
+   if (ai_phase >= 13) {
+      goto not_leaf;
    }
    ai_leaf();
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:43). Coupled leaf/evaluation phase dispatch in sweep-088 overflows bank4.
-   asm {
-      jmp @done
-      @not_leaf:
-      lda.z startup_phase
-      cmp #4
-      bne @not_evaluate
+   // C26-MIGRATION: search.c26:ui_search_step:43; dispatch static evaluation (sweep-276).
+   goto done;
+   not_leaf:
+   if (ai_phase != 4) {
+      goto not_evaluate;
    }
    ai_evaluate();
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:44). Coupled leaf/evaluation phase dispatch in sweep-088 overflows bank4.
-   asm {
-      jmp @done
-      @not_evaluate:
-      cmp #6
-      bne @not_random
+   // C26-MIGRATION: search.c26:ui_search_step:44; dispatch the reservoir phase (sweep-275).
+   goto done;
+   not_evaluate:
+   if (ai_phase != 6) {
+      goto not_random;
    }
    ai_random_choice();
-   // ASM-MIGRATION: problematic (search.c26:ui_search_step:45). Coupled random-selection phase dispatch in sweep-088 overflows bank4.
-   asm {
-      jmp @done
-      @not_random:
-   }
+   // C26-MIGRATION: search.c26:ui_search_step:45; yield after a reservoir selection (sweep-274).
+   goto done;
+   not_random:
+   ;
    while (1) {
-      // ASM-MIGRATION: problematic (search.c26:ui_search_step:46). sweep-078 grows ui_search_step 949 -> 955 bytes.
-      asm {
-         lda INTIM
-         bmi @done
-         cmp #32
-         bcc @done
+      // C26-MIGRATION: search.c26:ui_search_step:46; reserve 32 ticks before the next candidate (sweep-272).
+      uint8_t ticks := INTIM;
+      if (ticks >= 128) {
+         goto done;
+      }
+      if (ticks < 32) {
+         goto done;
       }
       if (ui_selected == 64) {
          if (!(ui_hover & 1)) {
@@ -892,7 +829,7 @@ bank4 void ui_search_step(void) {
             }
          }
          ai_phase := 5;
-         asm jmp @done;
+         asm jmp @user_done;
       }
       if (!ui_cursor && !ui_valid && !(ui_hover & 4)) {
          ai_source_filter();
@@ -931,26 +868,26 @@ bank4 void ui_search_step(void) {
             continue;
          }
          if (INTIM < 40 || (INTIM & 128)) {
-            asm jmp @done;
+            asm jmp @user_done;
          }
       }
       ai_rules();
       if (ui_valid < 64) {
-         asm jmp @done;
+         asm jmp @user_done;
       }
       if (ui_valid == 0xc6) {
          ui_hover |= 1;
          if (!ui_level) {
             ui_valid := 0;
             ai_phase := 6;
-            asm jmp @done;
+            asm jmp @user_done;
          }
          ai_phase := 12;
-         asm jmp @done;
+         asm jmp @user_done;
       }
       ai_next();
    }
-   asm @done:;
+   done:
    ai_history_restore();
 }
 // A maximal nonzero 8-bit LFSR supplies values 1..255. Reject the incomplete

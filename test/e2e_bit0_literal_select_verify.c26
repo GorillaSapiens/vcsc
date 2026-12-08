@@ -1,0 +1,29 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t n;
+uint8_t m;
+uint8_t selected;
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   do {
+      do {
+         selected := ((n ^ m) & 1) ? 255 : 0;
+         if ((n & 1) == (m & 1)) {
+            if (selected) { finish(1); }
+         }
+         else {
+            if (selected != 255) { finish(2); }
+         }
+         m++;
+      } while (m);
+      n++;
+   } while (n);
+   finish(0);
+}

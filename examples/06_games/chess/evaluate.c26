@@ -170,16 +170,8 @@ bank5 void ai_evaluate(void) {
          asm jmp @next_unit;
       }
       if (ui_hover & 2) {
-         // ASM-MIGRATION: problematic (evaluate.c26:ai_evaluate:4). sweep-014 overflows bank5 from a 250-byte routine baseline.
-         asm {
-            sec
-            lda.z offset
-            sbc #20
-            sta.z offset
-            lda.z offset + 1
-            sbc #0
-            sta.z offset + 1
-         }
+         // C26-MIGRATION: evaluate.c26:ai_evaluate:4; deduct the in-check penalty (sweep-259).
+         ai_score -= 20;
       }
       // Search capture and recapture even on the first rated pass:
       // stopping after QxN alone misvalues a pawn-defended knight.
@@ -203,27 +195,27 @@ bank5 void ai_leaf(void) {
    if (ai_phase == 12) {
       if (ui_hover & 8) {
          // Original validated operands distinguish EP and quiet promotion.
-         // ASM-MIGRATION: problematic (evaluate.c26:ai_leaf:6). sweep-029 grows ai_leaf 187 -> 193 bytes.
-         asm {
-            lda.z ui_hover
-            and #2
-            bne @search_child
-            lda.z ui_pixels + 1
-            bne @search_child
-            lda.z ui_colors + 5
-            cmp #1
-            beq @search_child
-            lda.z ui_pixels
-            and #7
-            cmp #1
-            bne @quiet_skip
-            lda.z ui_cursor
-            cmp #8
-            bcc @search_child
-            cmp #56
-            bcs @search_child
-            @quiet_skip:
+         // C26-MIGRATION: evaluate.c26:ai_leaf:6; search evasions, captures, en passant and promotions (sweep-260).
+         if (ui_hover & 2) {
+            goto search_child;
          }
+         if (ui_pixels[1]) {
+            goto search_child;
+         }
+         if (ui_colors[5] == 1) {
+            goto search_child;
+         }
+         if ((ui_pixels[0] & 7) != 1) {
+            goto quiet_skip;
+         }
+         uint8_t destination := ui_cursor;
+         if (destination < 8) {
+            goto search_child;
+         }
+         if (destination >= 56) {
+            goto search_child;
+         }
+         quiet_skip:
          ai_next();
          ai_phase := 0;
          return;
@@ -237,7 +229,7 @@ bank5 void ai_leaf(void) {
             return;
          }
       }
-      asm @search_child:;
+      search_child:
       ai_phase := 1;
       return;
    }

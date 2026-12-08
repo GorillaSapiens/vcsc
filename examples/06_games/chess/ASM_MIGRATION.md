@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**72 accepted conversions, 104 pending, zero unvisited**. Hover blocks 8/9
+**94 accepted conversions, 82 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **72 C26 markers** (all accepted, including evaluator blocks 2 and 5) and
-**104 retained assembly markers**,
+inventory now has **94 C26 markers** (all accepted) and
+**82 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -865,6 +865,98 @@ target is direct word subtraction by a constant: `ai_score -= 20` currently
 copies both operands and the result through scratch. Rejected sources, emitted
 code and linker results: `evaluate-check-256/` and `evaluate-material-258/` in
 the same evidence tree.
+
+### Follow-ups 259–264: in-check penalty, leaf dispatch and king-status scan
+
+The new discarded word update lowering carries the low-byte borrow or carry
+into the high-byte operation for ordinary unsigned word scalars and untyped
+integer literals. The executable fixture checks every input word for both the
+20-point penalty and an addend with a nonzero high byte. Evaluator blocks 4 and
+6 (259/260) are conversions **73/74**: the in-check penalty and quiescence
+move filter now reproduce the preceding ROM byte-for-byte. Each passed the
+**982/982** iteration gate and inherits the preceding **18/18** chess run.
+
+King-status blocks 4 and 5 (261/262) are conversions **75/76**. Status probe
+entry and search setup are now C26. `ui_status_scan` grew from 126 to 128 to
+133 bytes, with the 126-byte RIOT budget and all nine stack metrics preserved.
+Each changed ROM passed its **982/982** iteration and **18/18** chess gates.
+The accepted block-5 ROM is `4cf6d12949592e78fc345f75b426bf836f909422a0396d2b54f65486f51a1ccf`.
+
+Block 6 (263), conversion **77**, matches that ROM. Its focused checks passed.
+Its iteration gate was interrupted after the 735 compiler checks passed; the
+remaining Makefile commands completed separately (192 simulator and 55 component
+checks, `iteration-resumed.exit` = 0). The identical ROM inherits block 5's
+chess run. Block 7 (264), conversion **78**, uses the swap helper's returned X
+for `ui_hover`; the generated path from call to store was checked for intervening
+X writes. `ui_status_scan` finishes at 135 bytes. Its **3/3** focused checks,
+**982/982** iteration and **18/18** changed-ROM chess checks passed, exit 0.
+Sources, builds and validation records are under `/home/opencode/chess-c26-conversion/`
+in `evaluate-delta-259/`, `evaluate-leaf-260/` and `status-{4-261,5-262,6-263,7-264}/`.
+
+### Follow-ups 265–268: special moves in the speculative board
+
+All of `ai_make` is C26. In conversion order:
+
+| Sweep | Original search block | Accepted # | Change | `ai_make` bytes | Focused / iteration / chess |
+| --- | --- | --- | --- | ---: | --- |
+| 265 | 24 | 79 | Put the castling rook on the midpoint | 381 | 3/3, 982/982, 18/18 |
+| 266 | 26 | 80 | Mark the landing square of a two-rank pawn move | 381 | 5/5, 984/984, 18/18 |
+| 267 | 23 | 81 | Find the rook on a two-square king move | 385 | 3/3, 984/984, 18/18 |
+| 268 | 22 | 82 | Dispatch on the moving piece; clear the en-passant victim | 369 | 3/3, 984/984, 18/18 |
+
+The 266 compiler change keeps a private, wrapping difference of two ordinary
+byte scalars in A through adjacent guards. Observer, hardware, side-effect and
+other non-direct cases keep their ordinary lowering. An executable fixture
+checks all 65,536 pairs of input bytes. The pre-optimization trial spilled the
+displacement and grew by four bytes. All four final ROMs differed from their
+immediate predecessors and completed their own gates (exit 0). RIOT remains
+126 bytes and all nine stack metrics match. Final SHA-256:
+`c66c98a7a2479386a8a9e4dc234b538bc478c77f25c89486f3e2197136fb785f`.
+Evidence: `search-castle-265/`, `search-double-pawn-266/`,
+`search-castle-dispatch-267/` and `search-pawn-dispatch-268/` in the evidence tree.
+
+### Follow-ups 269–270: rotated source order
+
+Search blocks 30 and 31 are conversions **83/84**. Both choose the moving
+side's home knight with the same C26 expression. For a bit-zero test selecting
+literal bytes, LSR puts the decision in carry and LDA preserves it, eliminating
+the extra JMP. The initial block-30 ternary exceeded bank2 placement; the final
+build matches block 22's whole ROM. Block 31 increments the XOR-unrotated
+square and re-applies the mask only below 64, preserving the exhausted sentinel.
+`ai_next` grows from 54 to 57 bytes. RIOT use and all nine stack metrics match.
+Both passed **4/4** focused and **986/986** iteration checks; block 30 inherits
+the identical ROM's chess validation and block 31 passed **18/18**, exit 0.
+Final ROM: `2953cd1337d4581316931ee05f27bb8b3c72a44b84d32ff3b4bcb980016d9b74`.
+Evidence: `search-first-source-269/` and `search-next-source-270/`.
+
+### Follow-ups 271–274: search slice gates and phase dispatch
+
+Search blocks 34, 46, 40 and 45 are conversions **85–88**, respectively. The
+entry and candidate-loop gates each take one `INTIM` sample; 28 and 32 ticks
+remain their minimums, and both reject wrapped samples. The node king-colour
+branch and the yield after reservoir selection are C26. Retained assembly
+branches still reach the common history-restore path. Each conversion matched
+its predecessor byte-for-byte, including all layouts and stack metrics.
+Focused checks passed 4/4, 3/3, 3/3 and 3/3; each passed **986/986** iteration
+and inherits block 31's **18/18** broader checks. Evidence: `search-budget-271/`,
+`search-phase-46-272/`, `search-phase-40-273/` and `search-phase-45-274/`.
+
+### Follow-ups 275–279: search dispatch after check setup
+
+Blocks 44, 43, 42 and 41 are conversions **89–92**. Each passed 3 focused
+checks and all 986 iteration checks. The changed ROMs for blocks 44 and 41
+completed 18/18 chess tests. Block 43 reproduced block 44's ROM. Block 42
+completed 17 chess tests before interruption and the remaining UI test on
+resumption (`chess-resumed.exit` = 0). All nine stack metrics and the exact RAM
+budget match. Block 39 (279) is conversion **93**: 3/3 focused, 986/986 iteration,
+and 18/18 chess checks. Five chess tests passed before interruption and the
+remaining 13 passed on the same ROM (`chess-resumed.exit` = 0).
+Evidence: `search-dispatch-{44-275,43-276,42-277,41-278,39-279}/`.
+
+Block 38 (280), conversion **94**, guards the board-make slice with one timer
+sample and the 40/56-tick budget. The changed ROM passed **3/3** focused,
+**986/986** iteration and **18/18** chess checks. RIOT usage remains 104 object
+bytes plus 22 hardware-stack bytes. Evidence: `search-dispatch-38-280/`.
 
 ### Current validation policy
 

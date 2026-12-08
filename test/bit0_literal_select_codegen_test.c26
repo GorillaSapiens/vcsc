@@ -1,0 +1,14 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: eor side
+// expectasmordered: lsr
+// expectasmordered: lda #$06
+// expectasmordered: bcs @u8_bit0_select_end
+// expectasmordered: lda #$39
+include "machine_6502.c26"
+uint8_t ply;
+uint8_t side;
+uint8_t result;
+void main(void) {
+   result := ((ply ^ side) & 1) ? 6 : 57;
+}

@@ -5483,30 +5483,65 @@ static bool compile_discarded_u8_memory_shift(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
-//! @brief Increment an ordinary unsigned word when its expression value is discarded.
-//! Only a bare scalar is eligible: pointer/ref/hardware/BCD updates retain the
-//! generic ordered read/add/write lowering. INC's extra bus write is safe only
-//! for ordinary RAM. Valued prefix/postfix expressions never enter this path.
-static bool compile_discarded_u16_increment(ASTNode *stmt, Context *ctx) {
-   ASTNode *expr = (ASTNode *)unwrap_expr_node(stmt);
+//! @brief Resolve an ordinary directly addressed word for a discarded scalar update.
+static bool direct_word_update_target(Context *ctx, ASTNode *expr, const char *name,
+                                      LValueRef *out, char *symbol, size_t size) {
    LValueRef lv;
    ContextEntry entry;
-   char symbol[256], buffer[256];
-   const char *name, *address, *done;
-   bool increment, prefix;
-   if (!classify_incdec_lvalue_expr(expr, &increment, &prefix) || !increment ||
-       !is_empty(expr->children[1]) ||
-       !(name = counted_loop_incdec_name(expr)) ||
-       !resolve_lvalue(ctx, expr, &lv) || !lv.name || strcmp(name, lv.name) ||
+   if (!name || !resolve_lvalue(ctx, expr, &lv) || !lv.name || strcmp(name, lv.name) ||
        lv.size != 2 || !type_is_unsigned_integer(lv.type) || type_is_bcd_integer(lv.type) ||
        declarator_pointer_depth(lv.declarator) || declarator_array_count(lv.declarator) ||
-       lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield ||
+       lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield || lv.is_address_view ||
        lv.indirect || lv.needs_runtime_address || lv.offset < 0 || lv.offset == INT_MAX ||
        !(lv.is_static || lv.is_zeropage || lv.is_global)) return false;
    entry = (ContextEntry){ .name = lv.name, .type = lv.type, .declarator = lv.declarator,
       .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global,
       .offset = lv.offset, .size = lv.size };
-   if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) return false;
+   *out = lv;
+   return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Lower a discarded unsigned word +=/-= literal without expression scratch.
+//! STA and the high-byte LDA preserve the carry/borrow from the low byte.
+static bool compile_discarded_u16_delta(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *)unwrap_expr_node(stmt), *lhs, *rhs;
+   LValueRef lv;
+   char symbol[256], buffer[256];
+   const char *op;
+   long long value;
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !(op = store->children[0]->strval) || (strcmp(op, "+=") && strcmp(op, "-=")) ||
+       !(rhs = (ASTNode *)unwrap_expr_node(store->children[2])) || rhs->kind != AST_INTEGER ||
+       literal_annotation_type(rhs) || !expr_is_integer_constant_expr(rhs, &value) || value < 0 || value > 65535 ||
+       !(lhs = (ASTNode *)unwrap_expr_node(store->children[1])) || classify_incdec_lvalue_expr(lhs, NULL, NULL) ||
+       !direct_word_update_target(ctx, lhs, expr_bare_identifier_name(lhs), &lv, symbol, sizeof(symbol))) return false;
+   require_lvalue_readable(&lv);
+   require_lvalue_writable(&lv);
+   emit_lvalue_semantic_use(ctx, &lv, "read");
+   emit_lvalue_semantic_use(ctx, &lv, "write");
+   const char *address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   bool add = !strcmp(op, "+=");
+   emit(&es_code, add ? "    clc\n" : "    sec\n");
+   for (int byte = 0; byte < 2; ++byte) {
+      int offset = lv.offset + byte;
+      if (offset) emit(&es_code, "    lda %s + %d\n", address, offset);
+      else emit(&es_code, "    lda %s\n", address);
+      emit(&es_code, "    %s #$%02x\n", add ? "adc" : "sbc", (unsigned)(value >> (8 * byte)) & 255);
+      emit_store_a_to_expr_address(address, offset);
+   }
+   return true;
+}
+
+//! @brief Increment an ordinary unsigned word when its expression value is discarded.
+static bool compile_discarded_u16_increment(ASTNode *stmt, Context *ctx) {
+   ASTNode *expr = (ASTNode *)unwrap_expr_node(stmt);
+   LValueRef lv;
+   char symbol[256], buffer[256];
+   const char *address, *done;
+   bool increment, prefix;
+   if (!classify_incdec_lvalue_expr(expr, &increment, &prefix) || !increment ||
+       !is_empty(expr->children[1]) ||
+       !direct_word_update_target(ctx, expr, counted_loop_incdec_name(expr), &lv, symbol, sizeof(symbol))) return false;
    require_lvalue_readable(&lv);
    require_lvalue_writable(&lv);
    emit_lvalue_semantic_use(ctx, &lv, "read");
@@ -5567,6 +5602,22 @@ static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ct
    name = declarator_name(declarator);
    init = (ASTNode *)unwrap_expr_node(item->children[item->count - 1]);
    source_expr = init;
+   /* A private uint8_t initializer truncates an ordinary byte difference
+      modulo 256. SBC leaves that wrapped value (and its N/Z) in A. Neither
+      operand may have an observable read or a valued update, and a preceding
+      copy cannot stand in for this two-operand computation. */
+   bool difference = init && init->count == 2 && !strcmp(init->name, "-");
+   if (difference) {
+      if (copy || !can_compile_ordinary_direct_u8_expr(ctx, init)) return 0;
+      for (int i = 0; i < 2; ++i) {
+         ASTNode *term = (ASTNode *)unwrap_expr_node(init->children[i]);
+         LValueRef lv;
+         if (!expr_bare_identifier_name(term) || classify_incdec_lvalue_expr(term, NULL, NULL) ||
+             !stmt_direct_u8_scalar_symbol(ctx, term, &lv, symbol, sizeof(symbol)) || lv.is_address_view ||
+             !type_is_unsigned_integer(lv.type)) return 0;
+      }
+      source_expr = (ASTNode *)unwrap_expr_node(init->children[0]);
+   }
    /* A constant mask still samples its direct byte exactly once. In particular,
       a constant-index array element is an ordinary byte, not an indexed load
       whose address must be kept live across the guard chain. */
@@ -5587,7 +5638,7 @@ static int compile_private_byte_goto_chain(ASTNode *list, int start, Context *ct
        source.indirect || source.needs_runtime_address || source.pointer_expr ||
         declarator_pointer_depth(source.declarator) ||
        !type_is_unsigned_integer(source.type) || type_is_bcd_integer(source.type) ||
-       dual_index_mentions(init, name) || !direct_u8_expr_range(ctx, init, NULL, NULL) ||
+       dual_index_mentions(init, name) || (!difference && !direct_u8_expr_range(ctx, init, NULL, NULL)) ||
        !guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
        !(test = (ASTNode *)unwrap_expr_node(guard->children[0])) || test->count != 2 ||
        !stmt_direct_u8_scalar_symbol(ctx, test->children[0], &local, symbol, sizeof(symbol)) ||
@@ -7563,7 +7614,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
+                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
             ASTNode *list = stmt->children[0];
@@ -7606,7 +7657,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_u16_increment(stmt, ctx)) compile_expr(stmt, ctx);
+                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
 
