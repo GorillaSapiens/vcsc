@@ -23,6 +23,43 @@ hardware stack.
 
 No new mapper should be designed around the old PC-derived form.
 
+## Stella cartridge coverage
+
+Source audit against Stella `7.0-1038-gfb8838d8d` (`fb8838d8d6bcc44a2b66e1eb83a5030d3e3763c0`).
+Stella's `src/emucore/Bankswitch.hxx` (`BSList`) supplies the public names;
+`CartCreator.cxx` distinguishes cartridge implementations from multicart slicing.
+On the VCSC side, coverage means a maintained ROM-building profile in
+[`libraries/vcs`](libraries/vcs/README.md) (`*/mapper*.c26`). The simulator
+uses the linked topology; its mapper-specific dispatch is in `simulator/main.cpp`.
+This is a source inventory, not a claim that every hardware feature or ROM size was tested.
+
+| Status | Count | Stella names |
+| --- | ---: | --- |
+| VCSC profile | 26 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `CV`, `DPC`, `E0`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `UA`, `UASW`, `WD` |
+| No VCSC profile | 26 | `03E0`, `3E+`, `4A50`, `AR`, `BF`, `BFSC`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DF`, `DFSC`, `DPC+`, `E7`, `EF`, `EFF`, `EFSC`, `ELF`, `GL`, `MDM`, `MVC`, `SB`, `TVBOY`, `WF8`, `X07` |
+| Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
+| Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
+| Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
+
+That accounts for all 61 ordinary list entries and the conditional 62nd.
+The reverse comparison finds one VCSC-only profile: **OMNI**. Stella's `DEVC`
+is not an alias: `CartDevCard.hxx` specifies six writable 4K windows, whereas
+OMNI has seven read-only windows and a writable window at `$1000`.
+
+Compatibility details that affect profile selection:
+
+- **3E+ is distinct from both 3E and 3EX.** `Cart3EPlus.cxx` uses the top two
+  selector bits to choose one of four 1K segments. The VCSC 3E/3EX profiles
+  retain a fixed upper 2K ROM window. Stella classic 3E has 32 × 1K RAM banks;
+  VCSC allows 256. For Stella above bank 31 use **3EX**: this checkout's
+  `Cart3EX.cxx` sizes RAM from image byte `size-6` (count minus one) in 1K units.
+- **E7 is missing**: its fixed upper ROM, selectable lower ROM/RAM and separately
+  banked 256-byte RAM window (`CartE7.hxx`) are not provided by VCSC's E0 profile.
+- **FA2 is partial**: VCSC emits clean 24K/28K payloads. Stella also handles
+  wrapped images and Harmony flash persistence (`CartFA2.cxx`). **E0** is a
+  supported but deliberately constrained placement model: VCSC keeps banks 6/7
+  resident and switches the lower pair.
+
 ## Bank identity is not an address
 
 A CPU address identifies where code executes, not which physical cartridge bank
