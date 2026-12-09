@@ -168,6 +168,21 @@ int main(void) {
    out = run_pass(".proc guarded\n    bcs @ready\n@early:\n    rts\n@ready:\n    bne @early\n@fini:\n    rts\n.endproc\n");
    require_true(count_of(out, "    rts\n") == 2 && !contains(out, "bcc @fini"),
                  "a referenced early-return label must retain its entry behavior", out);
+   out = run_pass(".proc guarded\n    bcs @ready\n@early:\n    rts\n@ready:\n    lda #<(@early + 1)\n@fini:\n    rts\n.endproc\n");
+   require_true(count_of(out, "    rts\n") == 2 && !contains(out, "bcc @fini"),
+                 "an early-return label in an operand expression must retain its address", out);
+   out = run_pass(".proc guarded\n    bcs @ready\n@early:\n    rts\n@ready:\n"
+                  "    bne @early6\n    bcc ?@early\n@early6:\n?@early:\n    nop\n@fini:\n    rts\n.endproc\n");
+   require_true(count_of(out, "    rts\n") == 1 && contains(out, "bcc @fini"),
+                 "longer assembler symbols must not count as references to an early-return label", out);
+   out = run_pass(".proc guarded\n    bcs @ready\n@early:\n    rts\n@ready:\n    nop\n@fini:\n    rts\n.endproc\n"
+                  ".proc other\n@early:\n    bne @early\n    rts\n.endproc\n");
+   require_true(count_of(out, "    rts\n") == 2 && contains(out, "bcc @fini") && contains(out, "bne @early"),
+                 "same-named local labels in different procedures must not block return sharing", out);
+   out = run_pass(".proc guarded\n    bcs @ready\nearly_global:\n    rts\n@ready:\n    nop\n@fini:\n    rts\n.endproc\n"
+                  ".proc other\n    jmp early_global\n.endproc\n");
+   require_true(count_of(out, "    rts\n") == 2 && !contains(out, "bcc @fini"),
+                 "a global early-return label must retain cross-procedure references", out);
    out = run_pass(".proc main\n    bcs @ready\n    rts\n@ready:\n    nop\n@fini:\n    jmp ($fffc)\n.endproc\n");
    require_true(contains(out, "bcs @ready") && contains(out, "    rts\n") &&
                 !contains(out, "bcc @fini"), "reset tails are not shared RTS targets", out);

@@ -393,6 +393,11 @@ static void annotate_dra_lines(PeepholeLine *lines, int count) {
    }
 }
 
+static bool line_starts_procedure(const PeepholeLine *line) {
+   return line->is_directive && !strncmp(line->trim, ".proc", 5) &&
+          (line->trim[5] == '\0' || isspace((unsigned char)line->trim[5]));
+}
+
 //! @brief Mark pure compiler control flow as safe for cycle-changing size relaxations.
 //! Explicit DRA flag branches also expose programmer-managed machine control
 //! flow. Keep those procedures under the same conservative timing policy as
@@ -402,8 +407,7 @@ static void annotate_size_relax_safe_procedures(PeepholeLine *lines, int count) 
    bool has_inline_asm = false;
 
    for (int i = 0; i < count; i++) {
-      if (lines[i].is_directive && !strncmp(lines[i].trim, ".proc", 5) &&
-          (lines[i].trim[5] == '\0' || isspace((unsigned char)lines[i].trim[5]))) {
+      if (line_starts_procedure(&lines[i])) {
          proc_start = i;
          has_inline_asm = false;
          continue;
@@ -525,6 +529,21 @@ static bool invert_branch_over_jump(PeepholeLine *lines, int count, int index,
    return true;
 }
 
+//! Match assembler IDENT boundaries (assembler/lexer.l), including ?@ symbols.
+static bool is_asm_identifier_char(unsigned char c) {
+   return isalnum(c) || c == '_' || c == '@' || c == '?' || c == '$';
+}
+
+static bool mentions_asm_symbol(const char *text, const char *symbol) {
+   size_t len = strlen(symbol);
+   if (!text || !len) return false;
+   for (const char *p = text; (p = strstr(p, symbol)); ++p) {
+      if ((p == text || !is_asm_identifier_char((unsigned char)p[-1])) &&
+          !is_asm_identifier_char((unsigned char)p[len])) return true;
+   }
+   return false;
+}
+
 //! @brief Share a conditional early RTS with the proven nearby final RTS.
 //! Only pure compiler procedures qualify. Calls retain their original form;
 //! the compiler-owned .banktarget descriptor has a fixed three-byte width.
@@ -536,6 +555,8 @@ static bool share_conditional_rts(PeepholeLine *lines, int count, int index,
    int ret_index;
    int target_index = -1;
    int distance = 0;
+   int local_start = index;
+   int local_end = index;
    char buf[1024];
    if (!branch->keep || !branch->is_generated || branch->is_inline_asm ||
        branch->is_dra || !branch->size_relax_safe || !inverse ||
@@ -546,9 +567,23 @@ static bool share_conditional_rts(PeepholeLine *lines, int count, int index,
       PeepholeLine *label = &lines[ret_index];
       if (label->is_inline_asm || label->is_dra || !label->label) return false;
       /* Removing the return must not change any other label entry edge. */
-      for (int j = 0; j < count; j++) {
-         if (j != ret_index && lines[j].keep && !lines[j].is_blank_or_comment &&
-             strstr(lines[j].trim, label->label)) return false;
+      int first = 0;
+      int end = count;
+      if (label->label[0] == '@') {
+         /* Local labels cannot be referenced by name from another procedure. */
+         if (local_start == index) {
+            while (local_start > 0 && !line_starts_procedure(&lines[local_start - 1]))
+               --local_start;
+            while (local_end < count && !(lines[local_end].is_directive &&
+                   !strcmp(lines[local_end].trim, ".endproc"))) ++local_end;
+         }
+         first = local_start;
+         end = local_end;
+      }
+      for (int j = first; j < end; j++) {
+         PeepholeLine *use = &lines[j];
+         if (j != ret_index && use->keep && !use->is_blank_or_comment &&
+             mentions_asm_symbol(use->is_instruction ? use->operand : use->trim, label->label)) return false;
       }
       ret_index = next_kept_effective_index(lines, count, ret_index);
    }
