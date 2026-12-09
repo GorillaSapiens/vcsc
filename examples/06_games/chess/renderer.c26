@@ -20,19 +20,14 @@ bank4 void select_rom(void) {
 // Indexed writes into a 3E write port must NEVER cross a page: the 6502's
 // dummy read would write the open bus into the wrong-page RAM byte.
 inline void ir_poke(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ir_poke:3). sweep-059 pointer displacement/zero-index port store overflows bank7.
-   asm {
-      tya
-      clc
-      adc.z write_port
-      sta.z write_port
-      bcc.same @ir_poke_carry
-      inc.z write_port + 1
-      @ir_poke_carry:
-      ldy #0
-      lda.z value
-      sta (write_port),y
-   }
+   // C26-MIGRATION: renderer.c26:ir_poke:3; store at the fully adjusted port address (sweep-350).
+   $Y := 0;
+   $A := value;
+   uint8_t ink;
+   ink := $A;
+   uint8_t port_index;
+   port_index := $Y;
+   write_port[port_index] := ink;
 }
 
 // Rank selects a head/tail half; cell selects its chronological row. The
@@ -178,12 +173,12 @@ bank7 void ir_setup_write(void) {
    write_port := operand.word;
    select_rank();
    value := next_rank;
-   asm ldy ir_edge;
+   write_port += ir_edge[0];
    ir_poke();
    // C26-MIGRATION: renderer.c26:ir_setup_write:14; 80 -> 80 bytes, identical ROM (sweep-136).
    write_port := operand.word;
    value := ui_colors[0];
-   asm ldy ir_edge + 1;
+   write_port += ir_edge[1];
    ir_poke();
    cell++;
    // C26-MIGRATION: renderer.c26:ir_setup_write:15; 80 -> 80 bytes, identical ROM (sweep-045).
