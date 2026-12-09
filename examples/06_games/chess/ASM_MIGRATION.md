@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**121 accepted conversions, 55 pending, zero unvisited**. Hover blocks 8/9
+**122 accepted conversions, 54 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **121 C26 markers** (all accepted) and
-**55 retained assembly markers**,
+inventory now has **122 C26 markers** (all accepted) and
+**54 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1099,6 +1099,15 @@ compiler keeps the index in X without spilling it, reproducing all 13 bytes of
 `ui_nav_small` and the full sweep 327 ROM. It passed **3/3** focused and
 **992/992** iteration checks and inherits sweep 327's chess results. Evidence:
 `nav-small-direct-329/`.
+
+### Follow-up 330: ray-table lookup
+
+Conversion **122** (330) computes the ray-table index directly in C26.
+The linked routine stays at 16 bytes; moving `SEC` after the zero-page load
+changes three ROM bytes without changing the calculation. Compared with
+sweep 329, all nine stack metrics and 126-byte RIOT usage are unchanged.
+The changed ROM passed **3/3** focused, **992/992** iteration and **18/18**
+chess checks. Evidence: `nav-ray-direct-330/`.
 
 ### Current validation policy
 
