@@ -81,7 +81,7 @@ inline void ai_timeout(void) {
       lda #0
       sta.z ai_ply
       lda #5
-      sta.z startup_phase
+      sta.z startup_scratch + 6
       @done:
    }
 }

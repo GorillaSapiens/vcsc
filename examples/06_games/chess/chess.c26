@@ -443,18 +443,18 @@ bank1 void draw_splash(void) {
       lda splash_bitmap_2,y
       sta.z GRP0
       lda splash_bitmap_3,y
-      sta.z value
+      sta.z startup_scratch + 4
       ldx splash_bitmap_4,y
       lda splash_bitmap_5,y
       tay
-      lda.z value
+      lda.z startup_scratch + 4
       sta.z GRP1
       stx.z GRP0
       sty.z GRP1
       sta.z GRP0
-      ldy.z source
+      ldy.z startup_scratch + 1
       iny
-      sty.z source
+      sty.z startup_scratch + 1
       cpy #96
       bne.same @bitmap_line
       sta WSYNC
@@ -497,18 +497,18 @@ bank1 void draw_splash(void) {
       lda splash_bitmap_2,y
       sta.z GRP0
       lda splash_bitmap_3,y
-      sta.z value
+      sta.z startup_scratch + 4
       ldx splash_bitmap_4,y
       lda splash_bitmap_5,y
       tay
-      lda.z value
+      lda.z startup_scratch + 4
       sta.z GRP1
       stx.z GRP0
       sty.z GRP1
       sta.z GRP0
-      ldy.z source
+      ldy.z startup_scratch + 1
       iny
-      sty.z source
+      sty.z startup_scratch + 1
       cpy #101
       bne.same @loading_line
       sta WSYNC

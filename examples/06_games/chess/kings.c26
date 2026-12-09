@@ -81,13 +81,13 @@ bank0 bank5 void ui_king_status(void) {
 inline void ui_king_ink(void) {
    // ASM-MIGRATION: problematic (kings.c26:ui_king_ink:3). Coupled C26 row/ink value ABI in sweep-066 exceeds bank7 capacity.
    asm {
-      lda.z kind
+      lda.z startup_scratch + 0
       lsr a
       bcc.same @ordinary
       lda #70
       cpx #3
       bcc.same @ready
-      lda.z kind
+      lda.z startup_scratch + 0
       and #14
       @ready:
       sec

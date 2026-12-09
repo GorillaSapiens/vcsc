@@ -45,17 +45,17 @@ bank2 void ir_copy_read(void) {
    // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:5). sweep-065 cannot access assembler-only kernel byte array ir_row from C26.
    asm {
       lda.z offset + 1
-      sta.z cell
+      sta.z startup_scratch + 3
       ldy #114
       lda.z rank
       and #1
       bne @tail_length
-      lda.z cell
+      lda.z startup_scratch + 3
       bne @length_ready
       dey
       jmp @length_ready
       @tail_length:
-      lda.z cell
+      lda.z startup_scratch + 3
       cmp #2
       bcc @length_ready
       iny
@@ -64,12 +64,12 @@ bank2 void ir_copy_read(void) {
       dey
       dey
       @length_ready:
-      sty.z value
+      sty.z startup_scratch + 4
       ldx.z offset
       lda.z rank
       and #1
       bne @copy_ready
-      lda.z cell
+      lda.z startup_scratch + 3
       bne @copy_ready
       inx
       @copy_ready:
@@ -139,13 +139,13 @@ bank7 void ir_copy(void) {
       inc.z write_port + 1
       @carry:
       inx
-      cpx.z source
+      cpx.z startup_scratch + 1
       bne.same @write
       clc
       lda.z offset
-      adc.z source
+      adc.z startup_scratch + 1
       sta.z offset
-      cmp.z value
+      cmp.z startup_scratch + 4
       bcc.same @done
       lda #0
       sta.z offset
@@ -338,27 +338,27 @@ bank5 void ui_build_rows(void) {
       @user_glyph_ready:
       tya
       clc
-      adc.z cell
+      adc.z startup_scratch + 3
       tay
       lda (operand),y
-      sta.z value
+      sta.z startup_scratch + 4
       @user_align_row:
-      lda.z slot
+      lda.z startup_scratch + 5
       and #3
       cmp #1
       beq.same @left
       cmp #2
       beq.same @store
-      lsr.z value
+      lsr.z startup_scratch + 4
       jmp @store
       @left:
-      asl.z value
+      asl.z startup_scratch + 4
       @store:
-      ldx.z cell
-      lda.z value
+      ldx.z startup_scratch + 3
+      lda.z startup_scratch + 4
       sta.zx ui_pixels,x
-      inc.z cell
-      lda.z cell
+      inc.z startup_scratch + 3
+      lda.z startup_scratch + 3
       and #1
       bne @user_build_row
    }
@@ -876,7 +876,7 @@ bank7 void draw_board(void) {
       sta.z GRP1
       ldy.z rank
       lda ir_draw_edge,y
-      sta.z value
+      sta.z startup_scratch + 4
       iny
       sty.z rank
       cpy #9
@@ -887,11 +887,11 @@ bank7 void draw_board(void) {
       sta.z CHESS_RAM_SELECT
       ldx ir_draw_pf1,y
       lda ir_draw_ball,y
-      sta.z next_rank
+      sta.z startup_scratch + 2
       lda ir_draw_pf2,y
-      ldy.z next_rank
+      ldy.z startup_scratch + 2
       sta.z PF2
-      lda.z value
+      lda.z startup_scratch + 4
       sta.z PF0
       stx.z PF1
       sty.z ENABL

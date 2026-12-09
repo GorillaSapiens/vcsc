@@ -122,13 +122,13 @@ bank5 void ai_evaluate(void) {
             ; shuffling an already developed piece cannot earn it again.
             ; Normalize Black's/White's home ranks to the same coordinates.
             lda.z ui_square
-            sta.z value
+            sta.z startup_scratch + 4
             lda.z ui_piece
             and #8
             beq @home_normalized
-            lda.z value
+            lda.z startup_scratch + 4
             eor #56
-            sta.z value
+            sta.z startup_scratch + 4
             @home_normalized:
             lda.z ui_piece
             and #7
@@ -139,7 +139,7 @@ bank5 void ai_evaluate(void) {
             cmp #6
             bne @development_done
             ; Castled king squares, not simply leaving the king's home.
-            lda.z value
+            lda.z startup_scratch + 4
             cmp #2
             beq @developed
             cmp #6
@@ -151,7 +151,7 @@ bank5 void ai_evaluate(void) {
             @bishop_development:
             lda #2
             @minor_home:
-            eor.z value
+            eor.z startup_scratch + 4
             beq @development_done
             cmp #7
             beq @development_done
@@ -242,10 +242,10 @@ bank5 void ai_leaf(void) {
       ; Stand-pat beta cutoff, using signed high-byte comparisons.
       lda.z offset + 1
       eor #128
-      sta.z value
+      sta.z startup_scratch + 4
       lda.z write_port + 1
       eor #128
-      cmp.z value
+      cmp.z startup_scratch + 4
       bcc @cut
       bne @alpha
       lda.z offset
@@ -254,7 +254,7 @@ bank5 void ai_leaf(void) {
       @alpha:
       lda.z operand + 1
       eor #128
-      cmp.z value
+      cmp.z startup_scratch + 4
       bcc @raise
       bne @scan
       lda.z operand

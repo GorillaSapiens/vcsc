@@ -64,16 +64,16 @@ inline void ai_generate(void) {
       sta.z ui_cursor
       ; The delta lists already establish rank geometry. Only file wrap remains.
       and #7
-      sta.z cell
+      sta.z startup_scratch + 3
       lda.z ui_selected
       and #7
       sec
-      sbc.z cell
+      sbc.z startup_scratch + 3
       bcs @file_positive
       eor #255
       adc #1
       @file_positive:
-      sta.z cell
+      sta.z startup_scratch + 3
       ldx #3
       lda.z ui_hover
       and #224
@@ -81,7 +81,7 @@ inline void ai_generate(void) {
       bne @file_limit
       dex
       @file_limit:
-      cpx.z cell
+      cpx.z startup_scratch + 3
       bcc @skip
       beq @skip
       jmp @done
@@ -90,12 +90,12 @@ inline void ai_generate(void) {
       @coordinate:
       lda.z ui_selected
       and #56
-      sta.z value
+      sta.z startup_scratch + 4
       lda.z ui_cursor
       and #56
       sta.z ui_colors
       sec
-      sbc.z value
+      sbc.z startup_scratch + 4
       bcs @rank_positive
       eor #255
       adc #1
@@ -103,13 +103,13 @@ inline void ai_generate(void) {
       lsr a
       lsr a
       lsr a
-      sta.z value
+      sta.z startup_scratch + 4
       lda.z ui_hover
       and #224
-      sta.z kind
-      lda.z value
+      sta.z startup_scratch + 0
+      lda.z startup_scratch + 4
       bne @other_rank
-      lda.z kind
+      lda.z startup_scratch + 0
       cmp #128
       beq @next_rank
       lda.z ui_selected
@@ -119,32 +119,32 @@ inline void ai_generate(void) {
       @other_rank:
       lda.z ui_selected
       and #7
-      sta.z cell
-      lda.z kind
+      sta.z startup_scratch + 3
+      lda.z startup_scratch + 0
       cmp #64
       beq @straight
-      lda.z cell
+      lda.z startup_scratch + 3
       sec
-      sbc.z value
+      sbc.z startup_scratch + 4
       bcc @straight
       ora.z ui_colors
       cmp.z ui_cursor
       bcs @ray_found
       @straight:
-      lda.z kind
+      lda.z startup_scratch + 0
       cmp #128
       beq @right
-      lda.z cell
+      lda.z startup_scratch + 3
       ora.z ui_colors
       cmp.z ui_cursor
       bcs @ray_found
       @right:
-      lda.z kind
+      lda.z startup_scratch + 0
       cmp #64
       beq @next_rank
-      lda.z cell
+      lda.z startup_scratch + 3
       clc
-      adc.z value
+      adc.z startup_scratch + 4
       cmp #8
       bcs @next_rank
       ora.z ui_colors

@@ -33,13 +33,13 @@ inline void ai_map_node(void) {
       lsr a
       clc
       adc #>CHESS_NODE_READ
-      sta.z next_rank
+      sta.z startup_scratch + 2
       lda.z ai_ply
       ror a
       ror a
       ror a
       and #192
-      sta.z source
+      sta.z startup_scratch + 1
    }
 }
 // Context/copy operations run at a shallow call depth and share this mapper.
@@ -59,9 +59,9 @@ bank7 void ai_history_restore(void) {
       lsr a
       sta CHESS_RAM_SELECT
       lda #<CHESS_NODE_READ
-      sta.z source
+      sta.z startup_scratch + 1
       lda #>CHESS_NODE_READ
-      sta.z next_rank
+      sta.z startup_scratch + 2
       jmp ai_history_read
    }
 }
@@ -69,10 +69,10 @@ bank7 void ai_history_read(void) {
    // ASM-MIGRATION: problematic (search.c26:ai_history_read:3). Coupled sweep-115 with blocks 5/7/8 cannot address the function-backed context byte table from C26.
    asm {
       ldy #32
-      lda (source),y
+      lda (startup_scratch + 1),y
       sta.z ui_joy
       iny
-      lda (source),y
+      lda (startup_scratch + 1),y
       sta.z ui_ep
       ai_rom4:
       .export ai_rom4
@@ -108,18 +108,18 @@ bank7 void ai_child_begin(void) {
    ai_map_context();
    // ASM-MIGRATION: problematic (search.c26:ai_child_begin:5). Coupled C26 context/child bridge trial sweep-115 cannot address the function-backed field table.
    asm {
-      lda.z source
+      lda.z startup_scratch + 1
       clc
       adc #64
-      sta.z cell
-      lda.z next_rank
+      sta.z startup_scratch + 3
+      lda.z startup_scratch + 2
       adc #4
-      sta.z value
+      sta.z startup_scratch + 4
       inc.z ai_ply
       ldy #33
       @child_copy:
-      lda (source),y
-      sta (cell),y
+      lda (startup_scratch + 1),y
+      sta (startup_scratch + 3),y
       dey
       bpl.same @child_copy
       jmp ai_rom4
@@ -129,16 +129,16 @@ bank7 void ai_history_save(void) {
    ai_map_context();
    // ASM-MIGRATION: problematic (search.c26:ai_history_save:6). sweep-114 mapped history stores overflow bank7; its tail handoff must also preserve stack depth.
    asm {
-      lda.z next_rank
+      lda.z startup_scratch + 2
       clc
       adc #4
-      sta.z next_rank
+      sta.z startup_scratch + 2
       ldy #32
       lda.z ui_joy
-      sta (source),y
+      sta (startup_scratch + 1),y
       iny
       lda.z ui_ep
-      sta (source),y
+      sta (startup_scratch + 1),y
       jmp ai_history_restore
    }
 }
@@ -146,19 +146,19 @@ bank7 void ai_context_save(void) {
    ai_map_context();
    // ASM-MIGRATION: problematic (search.c26:ai_context_save:7). Coupled sweep-115 cannot use the assembler-byte function as a C26 address table.
    asm {
-      lda.z next_rank
+      lda.z startup_scratch + 2
       clc
       adc #4
-      sta.z next_rank
-      lda.z source
+      sta.z startup_scratch + 2
+      lda.z startup_scratch + 1
       clc
       adc #34
-      sta.z source
+      sta.z startup_scratch + 1
       ldy #11
       @save_frame:
       ldx ai_context_fields,y
       lda.zx $00,x
-      sta (source),y
+      sta (startup_scratch + 1),y
       dey
       bpl.same @save_frame
       jmp ai_rom4
@@ -168,14 +168,14 @@ bank7 void ai_context_load(void) {
    ai_map_context();
    // ASM-MIGRATION: problematic (search.c26:ai_context_load:8). Coupled sweep-115 cannot use the assembler-byte function as a C26 address table.
    asm {
-      lda.z source
+      lda.z startup_scratch + 1
       clc
       adc #34
-      sta.z source
+      sta.z startup_scratch + 1
       ldy #11
       @load_frame:
       ldx ai_context_fields,y
-      lda (source),y
+      lda (startup_scratch + 1),y
       sta.zx $00,x
       dey
       bpl.same @load_frame
@@ -250,12 +250,12 @@ bank5 void ai_random_draw(void) {
       lsr a
       lsr a
       lsr a
-      sta.z value
+      sta.z startup_scratch + 4
       lda.z operand + 1
       asl a
       asl a
       and #63
-      ora.z value
+      ora.z startup_scratch + 4
       sta.z ui_selected
       jmp @draw_done
       @retry:
@@ -330,12 +330,12 @@ bank7 void ai_read_piece(void) {
    ai_map_node();
    // ASM-MIGRATION: problematic (search.c26:ai_read_piece:18). sweep-090 mapped nibble read and register ABI restoration overflow bank7.
    asm {
-      sty.z slot
+      sty.z startup_scratch + 5
       lda.z ui_square
       lsr a
       tay
-      lda (source),y
-      ldy.z slot
+      lda (startup_scratch + 1),y
+      ldy.z startup_scratch + 5
       bcc.same @low
       lsr a
       lsr a
@@ -355,7 +355,7 @@ bank7 void ai_read_byte(void) {
       lda.z ui_square
       lsr a
       tay
-      lda (source),y
+      lda (startup_scratch + 1),y
       ldy #5
       sty CHESS_ROM_SELECT
    }
@@ -364,15 +364,15 @@ bank7 void ai_write_byte(void) {
    ai_map_node();
    // ASM-MIGRATION: problematic (search.c26:ai_write_byte:20). sweep-085 C26 mapped byte write overflows bank7.
    asm {
-      lda.z next_rank
+      lda.z startup_scratch + 2
       clc
       adc #4
-      sta.z next_rank
+      sta.z startup_scratch + 2
       lda.z ui_square
       lsr a
       tay
-      lda.z value
-      sta (source),y
+      lda.z startup_scratch + 4
+      sta (startup_scratch + 1),y
       lda #5
       sta CHESS_ROM_SELECT
    }
@@ -531,10 +531,10 @@ inline void ai_update(void) {
    asm {
       lda.z ui_colors + 1
       eor #128
-      sta.z value
+      sta.z startup_scratch + 4
       lda.z offset + 1
       eor #128
-      cmp.z value
+      cmp.z startup_scratch + 4
       bcc @better
       bne @alpha
       lda.z offset
@@ -553,7 +553,7 @@ inline void ai_update(void) {
       @alpha:
       lda.z operand + 1
       eor #128
-      cmp.z value
+      cmp.z startup_scratch + 4
       bcc @raise
       bne @bound
       lda.z operand
@@ -567,10 +567,10 @@ inline void ai_update(void) {
       @bound:
       lda.z write_port + 1
       eor #128
-      sta.z value
+      sta.z startup_scratch + 4
       lda.z operand + 1
       eor #128
-      cmp.z value
+      cmp.z startup_scratch + 4
       bcc @advance
       bne @cut
       lda.z operand
@@ -901,7 +901,7 @@ bank4 void ai_remainder(void) {
       lda #0
       ldx #8
       @divide:
-      asl.z value
+      asl.z startup_scratch + 4
       rol a
       bcs @subtract
       cmp.z ui_glyph
@@ -912,7 +912,7 @@ bank4 void ai_remainder(void) {
       @bit_done:
       dex
       bne.same @divide
-      sta.z value
+      sta.z startup_scratch + 4
    }
 }
 // The enlarged bishop coordinate table needs bank 1's remaining bytes.

@@ -56,16 +56,7 @@ inline void ui_end_overscan(void) {
 }
 bank3 void ui_initialize(void) {
    chess_ram_symbols();
-   // ASM-MIGRATION: problematic (ui.c26:ui_initialize:1). sweep-109 proves C26 aliases alone leave unresolved assembler names; these zero-byte definitions are still required.
-   asm {
-      .def kind startup_scratch
-      .def source startup_scratch + 1
-      .def next_rank startup_scratch + 2
-      .def cell startup_scratch + 3
-      .def value startup_scratch + 4
-      .def slot startup_scratch + 5
-      .def startup_phase startup_scratch + 6
-   }
+   // C26-MIGRATION: ui.c26:ui_initialize:1; assembly now addresses the startup scratch array directly (sweep-366).
    ui_cursor := 27;
    ui_selected := 255;
    ui_dirty := 27;
