@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**122 accepted conversions, 54 pending, zero unvisited**. Hover blocks 8/9
+**123 accepted conversions, 53 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **122 C26 markers** (all accepted) and
-**54 retained assembly markers**,
+inventory now has **123 C26 markers** (all accepted) and
+**53 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1108,6 +1108,17 @@ changes three ROM bytes without changing the calculation. Compared with
 sweep 329, all nine stack metrics and 126-byte RIOT usage are unchanged.
 The changed ROM passed **3/3** focused, **992/992** iteration and **18/18**
 chess checks. Evidence: `nav-ray-direct-330/`.
+
+### Follow-ups 331–333: navigation binary search
+
+Conversion **123** (333) binary-searches the sorted coordinates in C26. It
+computes the midpoint as `lower + ((upper - lower) >> 1)` and reuses the target
+byte before the caller looks up a move. `ui_nav_find` grew 48→77 bytes. The
+exhaustive navigation check passed 512 idle moves and 393,216 selected-piece
+transitions, with a 1,009-cycle worst case against the 1,100-cycle limit. The
+changed ROM passed **3/3** focused, **992/992** iteration and **18/18** chess
+checks. Compared with sweep 330, RIOT usage remains 126 bytes and all nine
+stack metrics match. Evidence: `nav-find-guards-333/`.
 
 ### Current validation policy
 

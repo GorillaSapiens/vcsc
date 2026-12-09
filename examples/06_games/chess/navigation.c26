@@ -57,38 +57,27 @@ bank3 void ui_cursor_step(void) {
    ui_cursor++;
 }
 bank1 void ui_nav_find(void) {
-   // ASM-MIGRATION: problematic (navigation.c26:ui_nav_find:2). sweep-103 C26 bounded binary lookup overflows bank1.
-   asm {
-      ldx.z ui_pixels + 3
-      lda nav_end,x
-      sta.z ui_pixels + 8
-      lda nav_begin,x
-      sta.z ui_pixels + 5
-      ; Sorted coordinate codes permit a bounded binary lookup rather than
-      ; scanning 57 queen nodes inside the short input/overscan window.
-      @find:
-      lda.z ui_pixels + 5
-      cmp.z ui_pixels + 8
-      bcs @missing
-      clc
-      adc.z ui_pixels + 8
-      ror a
-      tax
-      lda nav_codes,x
-      cmp.z ui_pixels + 1
-      beq @found
-      bcc @lower
-      stx.z ui_pixels + 8
-      jmp @find
-      @lower:
-      inx
-      stx.z ui_pixels + 5
-      jmp @find
-      @missing:
-      ldx #255
-      @found:
-      stx.z ui_pixels + 5
+   // C26-MIGRATION: navigation.c26:ui_nav_find:2; binary search the piece's range of sorted coordinates (sweep-333).
+   alias lower ui_pixels[5]
+   alias upper ui_pixels[8]
+   // Borrow the target byte before the caller looks up a move.
+   alias middle ui_pixels[4]
+   lower := nav_begin[ui_pixels[3]];
+   upper := nav_end[ui_pixels[3]];
+   while (lower < upper) {
+      middle := lower + ((upper - lower) >> 1);
+      uint8_t code := nav_codes[middle];
+      if (code < ui_pixels[1]) {
+         lower := middle + 1;
+         continue;
+      }
+      if (code == ui_pixels[1]) {
+         lower := middle;
+         return;
+      }
+      upper := middle;
    }
+   lower := 255;
 }
 bank0 void ui_nav_small(void) {
    // C26-MIGRATION: navigation.c26:ui_nav_small:3; select one of four entries for the encoded square (sweep-329).
