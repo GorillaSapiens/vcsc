@@ -1101,6 +1101,100 @@ bool global_initializer_is_all_zero(const ASTNode *type, const ASTNode *declarat
    return all_zero;
 }
 
+//! @brief Emit a flat byte array whose elements may name link-time addresses.
+//!
+//! Ordinary byte arrays are folded into an integer byte buffer, which cannot
+//! retain relocation information.  This path handles the narrow shape where
+//! every element is one byte and at least one element is a symbol address, so
+//! the assembler resolves the byte exactly as it resolves an explicit `.byte`
+//! directive.  Validation runs before emission, so a rejected shape leaves the
+//! sink untouched for the caller's normal initializer path.
+bool emit_symbolic_byte_array_initializer(EmitSink *es, const ASTNode *type,
+                                          const ASTNode *declarator,
+                                          ASTNode *expression, int size) {
+   ASTNode *uinit = (ASTNode *) unwrap_expr_node(expression);
+   const ASTNode **items = NULL;
+   struct SymbolicByte {
+      bool address;
+      unsigned char byte;
+      const char *symbol;
+      long long addend;
+   } *values = NULL;
+   int item_count = 0;
+   int index = 0;
+   int elem_count;
+   int elem_size;
+   bool has_address = false;
+   bool ok = true;
+
+   if (!es || !type || !declarator || !uinit || size <= 0) {
+      return false;
+   }
+   if (declarator_array_count(declarator) <= 0 || declarator_pointer_depth(declarator) != 0) {
+      return false;
+   }
+   elem_size = declarator_first_element_size(type, declarator);
+   if (elem_size != 1 || type_is_aggregate(type) || !initializer_is_list(uinit)) {
+      return false;
+   }
+
+   elem_count = atoi(declarator->children[2]->strval);
+   item_count = initializer_item_count(uinit);
+   items = (const ASTNode **) calloc(item_count ? item_count : 1, sizeof(*items));
+   values = (struct SymbolicByte *) calloc(item_count ? item_count : 1, sizeof(*values));
+   if (!items || !values) {
+      free(items);
+      free(values);
+      error_unreachable("out of memory");
+   }
+   initializer_collect_items(uinit, items, &index);
+   if (index != elem_count || index > item_count) {
+      ok = false;
+   }
+   for (int i = 0; ok && i < index; i++) {
+      const ASTNode *item = items[i];
+      InitConstValue value = {0};
+
+      if (!item || item->count < 2 || !is_empty(item->children[0])) {
+         ok = false;
+         break;
+      }
+      if (!eval_constant_initializer_expr((ASTNode *) unwrap_expr_node((ASTNode *) item->children[1]),
+                                          &value)) {
+         ok = false;
+         break;
+      }
+      if (value.kind == INIT_CONST_INT) {
+         if (!encode_init_const_int_value(&value, &values[i].byte, 1, type)) {
+            ok = false;
+         }
+      }
+      else if (value.kind == INIT_CONST_ADDRESS && value.symbol) {
+         values[i].address = true;
+         values[i].symbol = value.symbol;
+         values[i].addend = value.addend;
+         has_address = true;
+      }
+      else {
+         ok = false;
+      }
+   }
+
+   if (ok && has_address) {
+      for (int i = 0; i < index; i++) {
+         if (values[i].address) {
+            emit(es, "\t.byte <{%s%+lld}\n", values[i].symbol, values[i].addend);
+         }
+         else {
+            emit(es, "\t.byte $%02x\n", values[i].byte);
+         }
+      }
+   }
+   free(items);
+   free(values);
+   return ok && has_address;
+}
+
 //! @brief Emit global initializer for compiler initializer lowering diagnostics or output files.
 bool emit_global_initializer(EmitSink *es, const ASTNode *type, const ASTNode *declarator, ASTNode *expression, int size,
                              unsigned char **link_time_bytes) {

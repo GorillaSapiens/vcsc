@@ -1,0 +1,18 @@
+// vcsc-cc1 -I .
+// A const byte array may name link-time addresses. Each one-byte relocation is
+// emitted symbolically so the assembler resolves it exactly as an explicit
+// `.byte` directive would, rather than the compiler refusing the initializer.
+// expectasm: .byte <{first+0}
+// expectasm: .byte <{first+1}
+// expectasm: .byte <{second+0}
+include "machine_6502.c26"
+
+uint8_t first;
+uint8_t second;
+
+const uint8_t field_table[4] := {
+   &first, &first + 1, &second, &second
+};
+
+void main(void) {
+}

@@ -1536,7 +1536,10 @@ void compile_global_decl_item(ASTNode *node) {
          return;
       }
 
-      if (emit_global_initializer(&init_es, type, declarator, uexpr ? uexpr : expression, size,
+      if ((is_const && !is_swapram &&
+           emit_symbolic_byte_array_initializer(&init_es, type, declarator,
+                                                uexpr ? uexpr : expression, size)) ||
+          emit_global_initializer(&init_es, type, declarator, uexpr ? uexpr : expression, size,
                                   &link_time_bytes)) {
          /* Record ONLY an ordinary read-only object in default ROM.  A `const`
           * object in a NAMED memory region is excluded on purpose: there the byte's
