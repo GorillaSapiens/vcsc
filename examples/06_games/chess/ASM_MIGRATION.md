@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**123 accepted conversions, 53 pending, zero unvisited**. Hover blocks 8/9
+**124 accepted conversions, 52 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **123 C26 markers** (all accepted) and
-**53 retained assembly markers**,
+inventory now has **124 C26 markers** (all accepted) and
+**52 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1119,6 +1119,19 @@ transitions, with a 1,009-cycle worst case against the 1,100-cycle limit. The
 changed ROM passed **3/3** focused, **992/992** iteration and **18/18** chess
 checks. Compared with sweep 330, RIOT usage remains 126 bytes and all nine
 stack metrics match. Evidence: `nav-find-guards-333/`.
+
+### Follow-ups 334 and 339–340: signed navigation offsets
+
+Conversion **124** projects the signed file and rank offsets in C26 and
+leaves the cursor untouched on off-board targets. `ui_navigate` grew 229→258
+bytes; exhaustive navigation stayed within the 1,100-cycle limit. The initial
+build exposed a compiler label-prefix bug that blocked return sharing in
+`ui_animate`. The exact-label fix (339) left sweep 333's ROM byte-identical
+and preserves the 78-byte animation routine in the new image (340). RIOT
+usage remains 126 bytes and all nine stack metrics match. Sweep 340 passed
+**3/3** focused, **992/992** iteration and **18/18** chess checks, including
+the RAM-symbol check retried after a timeout. Evidence: `nav-project-fixed-340/`
+and `shared-rts-label-match-339/`.
 
 ### Current validation policy
 

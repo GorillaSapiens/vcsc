@@ -33,10 +33,10 @@ my$map=rom("$tmp/normal/chess.map");
 # Off-beam sweep: preserve exact verified footprints, not loose ceilings.
 # Private sampled-byte guards and the C26 scan tail shrink hover 117 -> 114.
 # Fixed-tail proof metadata retains explicit return guards in random choice
-# (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Direct-byte sampled
-# guards restore animate 79 -> 78; C26 geometry occupies 346 bytes.
+# (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Navigation's C26
+# projection uses a 258-byte worker; animate retains its shared return.
 for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',967],[2,'ai_control',672],
-   [4,'select_rom',5],[7,'ir_setup_write',80],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',45],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',46],[4,'ir_start_copy',39],[7,'startup_work',139]) {
+   [4,'select_rom',5],[7,'ir_setup_write',80],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',45],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',258],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',46],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
       or die"off-beam C26 sweep must retain $name at $bytes bytes";

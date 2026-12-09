@@ -194,45 +194,21 @@ bank3 void ui_navigate(void) {
          ui_nav_small();
       }
    }
-   // ASM-MIGRATION: problematic (navigation.c26:ui_navigate:7). sweep-108 grows ui_navigate 229 -> 278 bytes.
-   asm {
-      @project:
-      lda.z ui_pixels + 4
-      and #15
-      cmp #8
-      bcc @positive_x
-      ora #240
-      @positive_x:
-      clc
-      adc.z ui_pixels + 6
-      cmp #8
-      bcs @offboard
-      sta.z ui_pixels + 8
-      lda.z ui_pixels + 4
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      cmp #8
-      bcc @positive_y
-      ora #240
-      @positive_y:
-      sta.z ui_pixels + 5
-      sec
-      lda.z ui_pixels + 7
-      sbc.z ui_pixels + 5
-      cmp #8
-      bcs @offboard
-      asl a
-      asl a
-      asl a
-      ora.z ui_pixels + 8
-      ldx.z flipped
-      beq @place
-      eor #63
-      @place:
-      sta.z ui_cursor
-      rts
-      @offboard:
+   // C26-MIGRATION: navigation.c26:ui_navigate:7; project the signed file/rank offsets onto the board (sweep-334).
+   uint8_t coordinate := ((ui_pixels[4] & 15) ^ 8) - 8;
+   coordinate += ui_pixels[6];
+   if (coordinate >= 8) {
+      return;
    }
+   ui_pixels[8] := coordinate;
+   ui_pixels[5] := ((ui_pixels[4] >> 4) ^ 8) - 8;
+   coordinate := ui_pixels[7] - ui_pixels[5];
+   if (coordinate >= 8) {
+      return;
+   }
+   coordinate := (coordinate << 3) | ui_pixels[8];
+   if (flipped) {
+      coordinate ^= 63;
+   }
+   ui_cursor := coordinate;
 }
