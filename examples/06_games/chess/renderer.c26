@@ -991,6 +991,16 @@ bank3 void ui_thinking_prepare(void) {
    }
    requested_view := 2;
 }
+// Once the splash finishes, these bytes stop tracking startup and become turn state.
+bank0 void ui_enter_board(void) {
+   refreshing := 0;
+   ui_dirty := ui_cursor;
+   ui_valid := 0;
+   startup_phase := 0;
+   offset := 0;
+   ui_repeat := 0;
+   ui_pending := 0;
+}
 bank7 void main(void) {
    ui_boot();
    asm @splash_frame:;
@@ -1014,14 +1024,8 @@ bank7 void main(void) {
       jmp @splash_frame
       @splash_complete:
    }
+   ui_enter_board();
    vcs_ntsc_finish_deadline();
-   refreshing := 0;
-   ui_dirty := ui_cursor;
-   ui_valid := 0;
-   startup_phase := 0;
-   offset := 0;
-   ui_repeat := 0;
-   ui_pending := 0;
    while (1) {
       ui_begin_frame();
       if (rank < 18) {
@@ -1050,7 +1054,7 @@ bank7 void main(void) {
             jmp @computer_done
             @computer_tick:
          }
-         ui_computer();
+         ui_turn_tick();
          asm {
             @computer_done:
             ; Patch/commit underneath the solid screen, but never overlap

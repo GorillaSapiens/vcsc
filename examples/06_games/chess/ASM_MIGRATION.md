@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**100 accepted conversions, 76 pending, zero unvisited**. Hover blocks 8/9
+**115 accepted conversions, 61 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **100 C26 markers** (all accepted) and
-**76 retained assembly markers**,
+inventory now has **115 C26 markers** (all accepted) and
+**61 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -999,6 +999,56 @@ through on success. `ui_search_step` is 969 bytes (was 970); RIOT remains
 104 object bytes plus 22 hardware-stack bytes. Evidence: `search-random-16-284/`,
 `search-random-14-285/`, `search-random-15-286/`, `search-random-17-287/`
 (rejected), and `search-random-17-288/`.
+
+### Follow-ups 289–295: timed search control
+
+Conversions **101–107**, in order, are `time.c26` blocks **12, 11, 10, 8, 7,
+6 and 9**. `ai_control` dispatches generation, reversal scoring, fallback,
+deadline and deepening in C26. `ai_iteration` resets the alpha and beta bounds
+in C26. Every conversion reproduced its accepted predecessor's whole ROM;
+`ai_control` remains 672 bytes. Each passed **3/3** focused and **992/992**
+iteration checks and inherits sweep 288's **18/18** chess run. Evidence:
+`time-control-{12-289,11-290,10-291,8-292,7-293,6-294,9-295}/`.
+
+### Follow-ups 296–300: human mobility cache
+
+Conversions **108–112** are `computer.c26:ui_mobility` blocks **9, 8, 12, 11
+and 10**, respectively. The owned-source one-frame yield, source and target
+advance, and end-of-cache handoff are C26. The source-complete path captures
+the A value returned by `ui_mobility_swap`: its restore path loads zero and
+stores that value to the ROM selector immediately before returning. Each ROM
+matches its accepted predecessor, preserving bank0 placement, the 126-byte
+RIOT budget and all nine stack metrics. Each passed **3/3** focused and
+**992/992** iteration checks, inheriting sweep 288's **18/18** chess run.
+Evidence: `mobility-guard-{9-296,8-297,12-298,11-299,10-300}/`.
+
+### Follow-ups 301–302: computer turn entry
+
+Block 1 (301), conversion **113**, uses a C26 guard before calling the post-move
+pause tick. Its ROM matches sweep 300 exactly; **4/4** focused and **992/992**
+iteration checks passed. Block 4 (302) remains pending: the trial emitted
+`JSR ui_terminal_ready` followed by `RTS` instead of the required tail `JMP`.
+It increased `ui_computer` from 246 to 247 bytes and introduced an extra call
+frame. The trial was never installed. Evidence: `turn-entry-{1-301,4-302}/`.
+
+### Follow-ups 303–310: frame dispatch and terminal handoff
+
+Conversion **114** (309) moves block 2's turn selection into C26. The frame
+loop calls mobility or computer work at the original depth and retains the
+original search/clock path. Board-entry initialization fits before the final
+splash deadline. The direct rewrite (303) left a nested mobility call; trials
+304–308 exposed placement, raster and search-timing limits. Sweep 309 passed
+**4/4** focused, **992/992** iteration and all **18** chess checks (two timeout
+retries on the unchanged image).
+
+Conversion **115**, block 4 (310), uses the existing compiler's tail lowering in the assembly-free
+worker. The linked-ROM regression requires `JSR ui_terminal_state` followed by
+`JMP ui_terminal_ready`. `ui_computer` shrinks from 184 to 180 bytes; RIOT use
+is 104 object + 22 hardware-stack bytes with the same nine stack metrics. Its
+**4/4** focused and **992/992** iteration checks passed, including the unchanged
+RAM-symbol test on retry. The chess suite passed **18/18**: three before the
+interruption and the remaining fifteen on the unchanged ROM (`chess-remaining.exit` = 0).
+Evidence: `turn-frame-309/` and `turn-terminal-310/`.
 
 ### Current validation policy
 

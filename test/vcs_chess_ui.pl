@@ -49,9 +49,15 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_ready\s+load=\$[0-9A-Fa-f]+\s+s
    or die'C26 terminal ready must match the same-toolchain 17-byte assembly baseline';
 $map=~/CODE\.bank5\.__vcsc_function\$ui_terminal_finish\s+load=\$[0-9A-Fa-f]+\s+size=\$0017\b/
    or die'C26 terminal finish must match the same-toolchain 23-byte assembly baseline';
-# Direct bit-6 tests remove AND #64 from the existing C26 guards.
-$map=~/CODE\.bank0\.__vcsc_function\$ui_computer\s+load=\$[0-9A-Fa-f]+\s+size=\$00[Ff]6\b/
-   or die'computer controller must retain its verified 246-byte footprint (248 before BIT lowering)';
+# The frame loop calls the selected worker directly; the gate lives in bank 3.
+$map=~/CODE\.bank0\.__vcsc_function\$ui_computer\s+load=\$([0-9A-Fa-f]+)\s+size=\$00[Bb]4\b/
+   or die'computer worker must retain its verified 180-byte footprint';
+my$worker=substr($normal,hex($1)-0x1000,180);
+# Check the linked transfer, not just the total size or the compiler listing.
+my$handoff=pack('CvCv',0x20,mapped_symbol('ui_terminal_state'),0x4c,mapped_symbol('ui_terminal_ready'));
+index($worker,$handoff)>=0 or die'terminal handoff must JMP using the existing return address';
+$map=~/CODE\.bank3\.__vcsc_function\$ui_turn_action\s+load=\$[0-9A-Fa-f]+\s+size=\$004[Bb]\b/
+   or die'turn task selector must retain its verified 75-byte footprint';
 # Repeated cursor copies now share one load (543 -> 541 bytes).
 $map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[Dd]\b/
    or die'C26 UI tick must retain its verified 541-byte size (594-byte assembly baseline)';

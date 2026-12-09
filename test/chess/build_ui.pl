@@ -55,7 +55,11 @@ if($ENV{TEST_UI}){
 }
 if($ENV{TEST_FLIP}){
  $s=~s/ui_audio\(\);//g;
- $s=~s/ui_computer\(\);/if (ui_sound < 4) { ui_sound++; }ui_computer();/ or die'flip counter';
+ # Count the same non-search ticks as the former call to ui_computer, after
+ # the search decision but before the pause/notice/mobility guards.
+ my$turn=load("$example/computer.c26");
+ $turn=~s/(if \(!ui_pause\) \{\s*goto pause_done;)/if (ui_sound < 4) { ui_sound++; }$1/ or die'flip counter';
+ $s=~s/include "computer.c26"/$turn/ or die'flip turn gate';
  # Put the synthetic switch sample in the space reclaimed from fixture audio,
  # not the full production bank 0 or the opening loader's fixed-ROM bank.
  # The normal sampler's callers and the production polling schedule are retained.

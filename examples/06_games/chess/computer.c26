@@ -4,59 +4,83 @@
 // Persistent candidate state reuses
 // selection/cursor; ui_repeat parks the old cursor during search, then holds
 // the chosen source square until the computer's redraws have drained.
-bank0 void ui_computer(void) {
-   // ASM-MIGRATION: problematic (computer.c26:ui_computer:1). Coupled sweep-006 with block 2 overflows bank0 from a 246-byte routine baseline.
-   asm {
-      lda.z ui_pause
-      beq @pause_done
+// A bank call does not preserve A. Return the selected VBLANK task through
+// the same dead scratch byte as the pause tick; consume it before calling a worker.
+alias ui_turn_task value
+alias TURN_WAIT 0
+alias TURN_MOBILITY 1
+alias TURN_WORK 2
+bank3 void ui_turn_action(void) {
+   // C26-MIGRATION: computer.c26:ui_computer:1; test the post-move pause before ticking it (sweep-301).
+   if (!ui_pause) {
+      goto pause_done;
    }
    ui_pause_tick();
-   // ASM-MIGRATION: problematic (computer.c26:ui_computer:2). Coupled sweep-006 with block 1 overflows bank0; C26 mobility dispatch also adds a call frame.
-   asm {
-      lda.z value
-      bne.same @computer_return
-      @pause_done:
-      lda.z ui_notice
-      bne.same @computer_return
-      lda.z ui_reset
-      and #2
-      bne.same @computer_return
-      lda.z ui_game
-      and #130
-      bne.same @computer_return
-      ; Idle status/mobility gets the short handoff. Extra-square redraws and
-      ; an atomic computer commit must drain before this context may borrow RAM.
-      lda.z ui_game
-      and #24
-      bne.same @computer_work
-      lda.z ui_ep
-      cmp #64
-      bcc.same @idle_status
-      cmp #255
-      bne.same @computer_work
-      @idle_status:
-      bit.z ui_check
-      bmi.same @human_or_status
-      lda.z ui_game
-      and #1
-      cmp.z flipped
-      bne.same @computer_work
-      @human_or_status:
-      jmp ui_mobility
-      @computer_return:
-      rts
-      @computer_work:
-      ; Drain special-move squares for *either* side before starting the next
-      ; turn. Human input is already disabled after a human commit, so ui_tick
-      ; cannot be responsible for these queued rook/en-passant redraws.
-      lda.z ui_dirty
-      cmp #255
-      bne.same @no_extra_square
-      lda.z ui_ep
-      cmp #64
-      bcc.same @no_extra_square
-      cmp #255
-      beq.same @no_extra_square
+   // C26-MIGRATION: computer.c26:ui_computer:2; gate work, idle mobility and queued redraws (sweep-309).
+   if (value) {
+      goto computer_return;
+   }
+   pause_done:
+   if (ui_notice) {
+      goto computer_return;
+   }
+   if (ui_reset & 2) {
+      goto computer_return;
+   }
+   if (ui_game & 130) {
+      goto computer_return;
+   }
+   // Drain special redraws and the atomic commit before borrowing mobility RAM.
+   if (ui_game & 24) {
+      goto computer_work;
+   }
+   if (ui_ep < 64) {
+      goto idle_status;
+   }
+   if (ui_ep != 255) {
+      goto computer_work;
+   }
+   idle_status:
+   if (ui_check >= 128) {
+      goto human_or_status;
+   }
+   if ((ui_game & 1) != flipped) {
+      goto computer_work;
+   }
+   human_or_status:
+   ui_turn_task := TURN_MOBILITY;
+   return;
+   computer_return:
+   ui_turn_task := TURN_WAIT;
+   return;
+   computer_work:
+   ui_turn_task := TURN_WORK;
+}
+// Keep the workers at frame depth. The rules validator cannot borrow another frame.
+inline void ui_turn_tick(void) {
+   ui_turn_action();
+   if (ui_turn_task == TURN_WAIT) {
+      goto done;
+   }
+   if (ui_turn_task == TURN_MOBILITY) {
+      goto mobility;
+   }
+   ui_computer();
+   goto done;
+   mobility:
+   ui_mobility();
+   done:
+   ;
+}
+bank0 void ui_computer(void) {
+   if (ui_dirty != 255) {
+      goto no_extra_square;
+   }
+   if (ui_ep < 64) {
+      goto no_extra_square;
+   }
+   if (ui_ep == 255) {
+      goto no_extra_square;
    }
    {
       ui_dirty := ui_ep & 63;
@@ -71,7 +95,7 @@ bank0 void ui_computer(void) {
       }
       return;
    }
-   asm @no_extra_square:;
+   no_extra_square:
    if (ui_game & 16) {
       if (ui_dirty != 255) {
          return;
@@ -94,12 +118,9 @@ bank0 void ui_computer(void) {
    if (ui_game & 64) {
       // The physical turn-entry probe already classified king safety.
       ui_terminal_state();
-      // Explicit same-bank tail handoff preserves the original stack and
-      // 246-byte controller when compiler inference stops at opaque assembly.
-      // ASM-MIGRATION: problematic (computer.c26:ui_computer:4). sweep-004 grows ui_computer 246 -> 247 bytes and adds a call frame.
-      asm {
-         jmp ui_terminal_ready
-      }
+      // C26-MIGRATION: computer.c26:ui_computer:4; hand terminal setup the caller's return address (sweep-310).
+      ui_terminal_ready();
+      return;
    }
    if (!(ui_game & 4)) {
       // C26-MIGRATION: computer.c26:ui_computer:5; 246 -> 246 bytes, identical ROM (sweep-129).
@@ -170,11 +191,11 @@ bank0 void ui_mobility(void) {
    ui_reset |= 192;
    if (ui_game & 64) {
       ui_terminal_state();
-      asm jmp @mobility_done;
+      asm jmp @user_mobility_done;
    }
    while (1) {
       if (INTIM < 32 || (INTIM & 128)) {
-         asm jmp @mobility_done;
+         asm jmp @user_mobility_done;
       }
       // 255 parks an owned source for one frame. Its validator starts in
       // the next slice, rather than sharing a budget with ownership setup.
@@ -206,58 +227,48 @@ bank0 void ui_mobility(void) {
                txa
                eor.z ui_piece
                and #8
-               bne.same @source_owned
+               bne.same @user_source_owned
                @skip_source:
             }
             ui_cursor := 63;
             ui_valid := 0x46;
-            // ASM-MIGRATION: problematic (computer.c26:ui_mobility:8). Coupled ownership control flow in sweep-010 overflows bank0.
-            asm {
-               jmp @source_ready
-               @source_owned:
-            }
+            // C26-MIGRATION: computer.c26:ui_mobility:8; bypass the parked-source path for skipped squares (sweep-297).
+            goto source_ready;
+            source_owned:
+            ;
             ui_cursor := 255;
-            // ASM-MIGRATION: problematic (computer.c26:ui_mobility:9). Coupled ownership control flow in sweep-010 overflows bank0.
-            asm {
-               jmp @mobility_done
-               @source_ready:
-            }
+            // C26-MIGRATION: computer.c26:ui_mobility:9; yield for one frame after parking an owned source (sweep-296).
+            goto mobility_done;
+            source_ready:
+            ;
          }
       }
       if (ui_valid < 64) {
          ui_rules_step();
       }
       if (ui_valid < 64) {
-         asm jmp @mobility_done;
+         asm jmp @user_mobility_done;
       }
-      // ASM-MIGRATION: problematic (computer.c26:ui_mobility:10). Coupled sweep-011 with blocks 11/12 overflows bank0 from a 329-byte routine baseline.
-      asm {
-         lda.z ui_valid
-         cmp #198
-         bne @cache_advance
-         lda.z ui_game
-         ora #32
-         sta.z ui_game
-         lda #63
-         sta.z ui_cursor
-         @cache_advance:
-         inc.z ui_cursor
-         lda.z ui_cursor
-         cmp #64
-         bne @cache_target
+      // C26-MIGRATION: computer.c26:ui_mobility:10; record source mobility and advance to the next target (sweep-300).
+      if (ui_valid != 198) {
+         goto cache_advance;
+      }
+      ui_game |= 32;
+      ui_cursor := 63;
+      cache_advance:
+      ui_cursor++;
+      if (ui_cursor != 64) {
+         goto cache_target;
       }
       ui_mobility_swap();
       // The source-complete command returns A=0 after restoring ROM bank 0.
-      // ASM-MIGRATION: problematic (computer.c26:ui_mobility:11). Coupled cache-advance control flow in sweep-011 overflows bank0.
-      asm {
-         sta.z ui_cursor
-         inc.z ui_selected
-         @cache_target:
-         lda #0
-         sta.z ui_valid
-         lda.z ui_selected
-         cmp #64
-         bne @cache_continue
+      // C26-MIGRATION: computer.c26:ui_mobility:11; advance the source and reset validation for the next target (sweep-299).
+      ui_cursor := $A;
+      ui_selected++;
+      cache_target:
+      ui_valid := 0;
+      if (ui_selected != 64) {
+         goto cache_continue;
       }
       if (!(ui_game & 32)) {
          ui_no_moves();
@@ -265,13 +276,12 @@ bank0 void ui_mobility(void) {
       // The parked-cursor alias becomes the input repeat clock again here.
       ui_game &= 251;
       ui_repeat := 0;
-      // ASM-MIGRATION: problematic (computer.c26:ui_mobility:12). Coupled cache-advance control flow in sweep-011 overflows bank0.
-      asm {
-         jmp @mobility_done
-         @cache_continue:
-      }
+      // C26-MIGRATION: computer.c26:ui_mobility:12; leave the scan when every source is cached (sweep-298).
+      goto mobility_done;
+      cache_continue:
+      ;
    }
-   asm @mobility_done:;
+   mobility_done:
    ui_mobility_swap();
    ui_reset &= 63;
    if (ui_game & 2) {
