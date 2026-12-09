@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**115 accepted conversions, 61 pending, zero unvisited**. Hover blocks 8/9
+**117 accepted conversions, 59 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **115 C26 markers** (all accepted) and
-**61 retained assembly markers**,
+inventory now has **117 C26 markers** (all accepted) and
+**59 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1049,6 +1049,21 @@ is 104 object + 22 hardware-stack bytes with the same nine stack metrics. Its
 RAM-symbol test on retry. The chess suite passed **18/18**: three before the
 interruption and the remaining fifteen on the unchanged ROM (`chess-remaining.exit` = 0).
 Evidence: `turn-frame-309/` and `turn-terminal-310/`.
+
+### Follow-ups 311–314: terminal music and mobility ownership
+
+Conversion **116** (311) selects the mate or draw note from `ui_fire >> 4` in
+C26. `ui_end_music` grew 58→66 bytes; `ui_animate` now branches to its shared
+return and shrank 79→78. The exact UI footprint checks reflect both changes.
+Focused **3/3**, iteration **992/992**, chess **18/18** on the changed ROM.
+
+Conversion **117** (314) reads the packed source piece into the idle target
+cursor. Both exits overwrite the cursor before the next call. A local (312)
+needed two extra RIOT bytes; testing each nibble separately (313) overflowed
+bank0. The accepted scan grew 329→341 bytes with the original 104 object + 22
+stack bytes. Focused **4/4**, iteration **992/992**, chess **18/18** (17 before
+restart, final UI check in `chess-resumed.log`). Evidence: `terminal-notes-311/`,
+`mobility-piece-312/`, `mobility-nibbles-313/`, `mobility-source-slot-314/`.
 
 ### Current validation policy
 

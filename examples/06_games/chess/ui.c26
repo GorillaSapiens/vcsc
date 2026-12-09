@@ -163,23 +163,12 @@ bank0 void ui_end_music(void) {
       AUDV0 := 0;
    }
    // Do not borrow glyph/rules buffers while the terminal king is being patched.
-   // ASM-MIGRATION: problematic (ui.c26:ui_end_music:2). sweep-110 C26 note-table selection overflows the RIOT activation overlay.
-   asm {
-      lda.z ui_fire
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      tax
-      lda.z ui_game
-      and #64
-      beq @draw_note
-      lda ui_mate_notes,x
-      bne @note_ready
-      @draw_note:
-      lda ui_draw_notes,x
-      @note_ready:
-      sta.z AUDF0
+   // C26-MIGRATION: ui.c26:ui_end_music:2; play one note per sixteen frames (sweep-311).
+   if (ui_game & 64) {
+      AUDF0 := ui_mate_notes[ui_fire >> 4];
+   }
+   else {
+      AUDF0 := ui_draw_notes[ui_fire >> 4];
    }
    ui_fire++;
    ui_sound--;

@@ -204,31 +204,18 @@ bank0 void ui_mobility(void) {
       }
       else {
          if (!ui_cursor && !ui_valid) {
-            // ASM-MIGRATION: problematic (computer.c26:ui_mobility:7). Coupled sweep-010 with blocks 8/9 overflows bank0 from a 329-byte routine baseline.
-            asm {
-               lda.z ui_selected
-               lsr a
-               tax
-               lda board,x
-               bcc.same @source_low
-               lsr a
-               lsr a
-               lsr a
-               lsr a
-               @source_low:
-               tax
-               and #7
-               beq.same @skip_source
-               lda.z flipped
-               asl a
-               asl a
-               asl a
-               sta.z ui_piece
-               txa
-               eor.z ui_piece
-               and #8
-               bne.same @user_source_owned
-               @skip_source:
+            // C26-MIGRATION: computer.c26:ui_mobility:7; select the packed source piece and check its owner (sweep-314).
+            // The target cursor is zero here and will be set to 63 or 255
+            // before the next call. Use its byte for the source piece meanwhile.
+            ui_cursor := board[ui_selected >> 1];
+            if (ui_selected & 1) {
+               ui_cursor >>= 4;
+            }
+            if (ui_cursor & 7) {
+               ui_piece := flipped << 3;
+               if ((ui_cursor ^ ui_piece) & 8) {
+                  goto source_owned;
+               }
             }
             ui_cursor := 63;
             ui_valid := 0x46;
