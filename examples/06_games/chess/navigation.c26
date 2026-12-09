@@ -91,16 +91,8 @@ bank1 void ui_nav_find(void) {
    }
 }
 bank0 void ui_nav_small(void) {
-   // ASM-MIGRATION: problematic (navigation.c26:ui_nav_small:3). sweep-104 C26 encoded small-move table lookup overflows bank0.
-   asm {
-      lda.z ui_pixels + 5
-      asl a
-      asl a
-      ora.z ui_pixels + 2
-      tax
-      lda nav_small_moves,x
-      sta.z ui_pixels + 4
-   }
+   // C26-MIGRATION: navigation.c26:ui_nav_small:3; select one of four entries for the encoded square (sweep-329).
+   ui_pixels[4] := nav_small_moves[(ui_pixels[5] << 2) | ui_pixels[2]];
 }
 bank2 void ui_nav_ray(void) {
    // ASM-MIGRATION: problematic (navigation.c26:ui_nav_ray:4). sweep-105 C26 encoded ray table lookup overflows bank2.
