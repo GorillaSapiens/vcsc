@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**119 accepted conversions, 57 pending, zero unvisited**. Hover blocks 8/9
+**120 accepted conversions, 56 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **119 C26 markers** (all accepted) and
-**57 retained assembly markers**,
+inventory now has **120 C26 markers** (all accepted) and
+**56 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1084,6 +1084,15 @@ source directly instead of storing the cursor sentinel and testing it again.
 and 126-byte RIOT usage. The changed ROM passed **3/3** focused, **992/992**
 iteration and **18/18** chess checks. Evidence: `checker-advance-326/`, compared
 with `sampler-union-320/production`.
+
+### Follow-ups 327–329: idle cursor and small-move lookup
+
+Conversion **120** (327) handles cardinal input and wraps the file or rank in
+C26 without changing the other axis. `ui_cursor_step` grew 79→91 bytes, but
+all 512 idle inputs took fewer cycles (worst case 81→52). The changed ROM
+passed **3/3** focused, **992/992** iteration and **18/18** chess checks. The
+linked map retains 126-byte RIOT usage and all nine stack metrics. Evidence:
+`idle-cursor-wrap-327/`, compared with `checker-advance-326/isolated`.
 
 ### Current validation policy
 

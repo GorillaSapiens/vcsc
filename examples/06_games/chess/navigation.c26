@@ -7,60 +7,54 @@
 // Keep this beside selected navigation: bank 2 holds the expanded bishop table.
 bank3 void ui_cursor_step(void) {
    // Ordinary unselected cursor moves one square, wrapping each screen axis.
-   // ASM-MIGRATION: problematic (navigation.c26:ui_cursor_step:1). sweep-102 grows ui_cursor_step 79 -> 149 bytes.
-   asm {
-      ldx #0
-      lda.z value
-      and #16
-      beq @direction
-      inx
-      lda.z value
-      and #32
-      beq @direction
-      inx
-      lda.z value
-      and #64
-      beq @direction
-      inx
-      @direction:
-      lda.z flipped
-      beq @logical
-      txa
-      eor #1
-      tax
-      @logical:
-      lda.z ui_cursor
-      cpx #0
-      bne @down
-      sec
-      sbc #8
-      and #63
-      sta.z ui_cursor
-      rts
-      @down:
-      cpx #1
-      bne @left
-      clc
-      adc #8
-      and #63
-      sta.z ui_cursor
-      rts
-      @left:
-      cpx #2
-      bne @right
-      sec
-      sbc #1
-      jmp @file_wrap
-      @right:
-      clc
-      adc #1
-      ; Keep the old rank, replacing only the wrapped three-bit file.
-      @file_wrap:
-      eor.z ui_cursor
-      and #7
-      eor.z ui_cursor
-      sta.z ui_cursor
+   // C26-MIGRATION: navigation.c26:ui_cursor_step:1; decode cardinal input and wrap the matching axis (sweep-327).
+   if (!(value & 16)) {
+      goto screen_up;
    }
+   if (!(value & 32)) {
+      goto screen_down;
+   }
+   if (!(value & 64)) {
+      goto screen_left;
+   }
+   if (flipped) {
+      goto logical_left;
+   }
+   goto logical_right;
+
+   screen_up:
+   if (flipped) {
+      goto logical_down;
+   }
+   logical_up:
+   ui_cursor := (ui_cursor - 8) & 63;
+   return;
+   screen_down:
+   if (flipped) {
+      goto logical_up;
+   }
+   logical_down:
+   ui_cursor := (ui_cursor + 8) & 63;
+   return;
+
+   // Wrap the file without changing the rank.
+   screen_left:
+   if (flipped) {
+      goto logical_right;
+   }
+   logical_left:
+   if (!(ui_cursor & 7)) {
+      ui_cursor += 7;
+      return;
+   }
+   ui_cursor--;
+   return;
+   logical_right:
+   if ((ui_cursor & 7) == 7) {
+      ui_cursor -= 7;
+      return;
+   }
+   ui_cursor++;
 }
 bank1 void ui_nav_find(void) {
    // ASM-MIGRATION: problematic (navigation.c26:ui_nav_find:2). sweep-103 C26 bounded binary lookup overflows bank1.
