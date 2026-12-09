@@ -808,34 +808,28 @@ bank4 void ui_search_step(void) {
          ai_source_filter();
       }
       if (!ui_valid) {
-         // ASM-MIGRATION: problematic (search.c26:ui_search_step:48). sweep-079 grows ui_search_step 949 -> 961 bytes.
-         asm {
-            lda.z ui_hover
-            and #240
-            cmp #208
-            beq @normal_candidates
-            and #16
-            beq @normal_candidates
-            lda.z ui_ep
-            cmp.z ui_glyph
-            beq @normal_candidates
-            ; An unblockable adjacent check permits only king moves or a
-            ; capture of this checker. Generate that one target directly.
-            lda.z ui_glyph
-            cmp.z ui_cursor
-            bcs @checker_candidate
-            lda #64
-            bne @store_candidate
-            @checker_candidate:
-            lda.z ui_glyph
-            @store_candidate:
-            sta.z ui_cursor
-            jmp @candidate_ready
-            @normal_candidates:
+         // C26-MIGRATION: search.c26:ui_search_step:48; dispatch the single checker target (sweep-326).
+         if ((ui_hover & 240) == 208) {
+            goto normal_candidates;
          }
+         if (!(ui_hover & 16)) {
+            goto normal_candidates;
+         }
+         if (ui_ep == ui_glyph) {
+            goto normal_candidates;
+         }
+         // An unblockable adjacent check permits only king moves or a
+         // capture of this checker. Don't revisit the square after it is tried.
+         if (ui_glyph < ui_cursor) {
+            goto advance_source;
+         }
+         ui_cursor := ui_glyph;
+         goto candidate_ready;
+         normal_candidates:
          ai_control();
-         asm @candidate_ready:;
+         candidate_ready:
          if (ui_cursor == 64) {
+            advance_source:
             ui_cursor := 63;
             ai_next();
             continue;
