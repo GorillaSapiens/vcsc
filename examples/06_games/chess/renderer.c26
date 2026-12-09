@@ -175,19 +175,19 @@ bank2 void ir_setup(void) {
    // C26-MIGRATION: renderer.c26:ir_setup:12; 53 -> 53 bytes, identical ROM (sweep-155).
    uint8_t row_index;
    row_index := $X;
-   operand := (uint16_t)ir_lo[row_index] + ((uint16_t)ir_hi[row_index] << 8);
+   operand.word := (uint16_t)ir_lo[row_index] + ((uint16_t)ir_hi[row_index] << 8);
    ui_colors[0] := next_rank;
    asm jmp ir_setup_write;
 }
 bank7 void ir_setup_write(void) {
    // C26-MIGRATION: renderer.c26:ir_setup_write:13; 80 -> 80 bytes, identical ROM (sweep-135).
-   write_port := operand;
+   write_port := operand.word;
    select_rank();
    value := next_rank;
    asm ldy ir_edge;
    ir_poke();
    // C26-MIGRATION: renderer.c26:ir_setup_write:14; 80 -> 80 bytes, identical ROM (sweep-136).
-   write_port := operand;
+   write_port := operand.word;
    value := ui_colors[0];
    asm ldy ir_edge + 1;
    ir_poke();
@@ -339,7 +339,7 @@ bank5 void ui_build_rows(void) {
    art_ready:;
    uint8_t art_offset := (uint8_t)((kind << 3) + kind);
    $Y := art_offset;
-   operand := (uint16_t)&ui_art[0];
+   operand.word := (uint16_t)&ui_art[0];
    if (kind != 6) {
       goto glyph_ready;
    }
@@ -638,7 +638,7 @@ bank0 void ui_flip_build(void) {
    if (rank < 16 && slot < 8) {
       ui_read();
       // C26-MIGRATION: renderer.c26:ui_flip_build:31; 8 -> 8 bytes, identical ROM and unchanged 262-byte routine (sweep-208).
-      operand := (uint16_t)&ui_art[0];
+      operand.word := (uint16_t)&ui_art[0];
       value := ui_piece & 7;
       // C26-MIGRATION: renderer.c26:ui_flip_build:32; 9 -> 9 bytes, identical ROM and unchanged 262-byte routine (sweep-210).
       uint8_t art_offset := (uint8_t)((value << 3) + value);
@@ -653,7 +653,7 @@ bank0 void ui_flip_build(void) {
             value := 7 - value;
          }
          // C26-MIGRATION: renderer.c26:ui_flip_build:33; 8 -> 8 bytes, identical ROM and unchanged 262-byte routine (sweep-211).
-         operand := (uint16_t)&ui_flip_files[0];
+         operand.word := (uint16_t)&ui_flip_files[0];
       }
       else {
          value := rank >> 1;
@@ -661,7 +661,7 @@ bank0 void ui_flip_build(void) {
             value := 7 - value;
          }
          // C26-MIGRATION: renderer.c26:ui_flip_build:34; 8 -> 8 bytes, identical ROM and unchanged 262-byte routine (sweep-212).
-         operand := (uint16_t)&ui_flip_labels[0];
+         operand.word := (uint16_t)&ui_flip_labels[0];
       }
       // C26-MIGRATION: renderer.c26:ui_flip_build:35; 6 -> 6 bytes, identical ROM and unchanged 262-byte routine (sweep-213).
       uint8_t text_offset := (uint8_t)(value << 3);
@@ -682,7 +682,7 @@ bank0 void ui_flip_build(void) {
    ;
    uint8_t art_index;
    art_index := $Y;
-   const uint8_t *art_data := (const uint8_t *)operand;
+   const uint8_t *art_data := (const uint8_t *)operand.word;
    uint8_t art_row := 0;
    do {
       ui_pixels[art_row] := art_data[art_index];

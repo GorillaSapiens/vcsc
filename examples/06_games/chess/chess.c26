@@ -334,7 +334,13 @@ uint8_t refreshing;
 uint8_t requested_view;
 uint8_t rank;
 uint16_t offset;
-ram uint16_t operand;
+// Renderer address and search alpha share this word. The level-zero sampler
+// seeds its two bytes separately before using it as the LFSR state.
+union ChessOperand {
+   uint16_t word;
+   uint8_t bytes[2];
+};
+ram ChessOperand operand;
 // The mapper's ram region proves zero-page pointer storage without fixing an address.
 ram uint8_t *write_port;
 

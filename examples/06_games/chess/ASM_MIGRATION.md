@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**117 accepted conversions, 59 pending, zero unvisited**. Hover blocks 8/9
+**118 accepted conversions, 58 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **117 C26 markers** (all accepted) and
-**59 retained assembly markers**,
+inventory now has **118 C26 markers** (all accepted) and
+**58 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1064,6 +1064,16 @@ bank0. The accepted scan grew 329→341 bytes with the original 104 object + 22
 stack bytes. Focused **4/4**, iteration **992/992**, chess **18/18** (17 before
 restart, final UI check in `chess-resumed.log`). Evidence: `terminal-notes-311/`,
 `mobility-piece-312/`, `mobility-nibbles-313/`, `mobility-source-slot-314/`.
+
+### Follow-ups 315–320: level-zero random search seed
+
+Conversion **118** (320) gives the existing two-byte `operand` both word and byte
+views. Level zero seeds the two LFSR bytes and sets its draw budget to 1024.
+`ui_search_begin` grew 99→101 bytes. The map matches the immediate predecessor
+(314) on all nine stack metrics and 126-byte RIOT usage. The changed ROM passed
+**4/4** focused, **992/992** iteration and **18/18** chess checks. Evidence:
+`sampler-union-320/`. The isolated opening seed trial (315) remains pending:
+its bank bridge increased the hardware stack reservation from 22 to 24 bytes.
 
 ### Current validation policy
 
