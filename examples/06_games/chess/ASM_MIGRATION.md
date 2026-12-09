@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**124 accepted conversions, 52 pending, zero unvisited**. Hover blocks 8/9
+**125 accepted conversions, 51 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **124 C26 markers** (all accepted) and
-**52 retained assembly markers**,
+inventory now has **125 C26 markers** (all accepted) and
+**51 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1132,6 +1132,15 @@ usage remains 126 bytes and all nine stack metrics match. Sweep 340 passed
 **3/3** focused, **992/992** iteration and **18/18** chess checks, including
 the RAM-symbol check retried after a timeout. Evidence: `nav-project-fixed-340/`
 and `shared-rts-label-match-339/`.
+
+### Follow-ups 335 and 341: queen-table lookup
+
+Conversion **125** computes the queen-table index directly in C26. The
+fixed-compiler ROM (341) differs from sweep 340 in just three bytes: the
+16-byte `ui_nav_queen` now puts `SEC` after the zero-page load. This preserves
+carry at the subtraction and takes the same number of cycles. RIOT usage and
+all nine stack metrics match. It passed **3/3** focused, **992/992** iteration
+and **18/18** chess checks. Evidence: `nav-queen-fixed-341/`.
 
 ### Current validation policy
 
