@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**125 accepted conversions, 51 pending, zero unvisited**. Hover blocks 8/9
+**126 accepted conversions, 50 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **125 C26 markers** (all accepted) and
-**51 retained assembly markers**,
+inventory now has **126 C26 markers** (all accepted) and
+**50 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1141,6 +1141,17 @@ fixed-compiler ROM (341) differs from sweep 340 in just three bytes: the
 carry at the subtraction and takes the same number of cycles. RIOT usage and
 all nine stack metrics match. It passed **3/3** focused, **992/992** iteration
 and **18/18** chess checks. Evidence: `nav-queen-fixed-341/`.
+
+### Follow-ups 336–337 and 342: navigation coordinate encoding
+
+Conversion **126** encodes the cursor displacement and reads the selected
+piece in C26. Splitting the rank offset into byte operations avoids a runtime
+shift call and the bank 3 overflow of sweep 336. The linked `ui_navigate`
+grew 258→278 bytes; exhaustive navigation passed at a worst case of 1,065
+cycles against the 1,100-cycle limit. RIOT use remains 126 bytes and all nine
+stack metrics match sweep 341. `navigation.c26` is now assembly-free, leaving
+66 pinned sources in the assembly allowlist. Sweep 342 passed **3/3** focused,
+**992/992** iteration and **18/18** chess checks. Evidence: `nav-encode-fixed-342/`.
 
 ### Current validation policy
 

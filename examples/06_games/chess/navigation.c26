@@ -93,82 +93,42 @@ bank4 void ui_nav_queen(void) {
 }
 bank3 void ui_navigate(void) {
    // Cardinal priority matches ordinary cursor input: Up, Down, Left, Right.
-   // ASM-MIGRATION: problematic (navigation.c26:ui_navigate:6). sweep-107 C26 coordinate/nibble setup exceeds bank7 placement capacity.
-   asm {
-      ldx #0
-      lda.z value
-      and #16
-      beq @direction
-      inx
-      lda.z value
-      and #32
-      beq @direction
-      inx
-      lda.z value
-      and #64
-      beq @direction
-      inx
-      @direction:
-      stx.z ui_pixels + 2
-      lda.z ui_cursor
-      sta.z ui_pixels
-      sta.z ui_pixels + 8
-      lda.z ui_selected
-      ldx.z flipped
-      beq @origin
-      eor #63
-      @origin:
-      pha
-      and #7
-      sta.z ui_pixels + 6
-      pla
-      lsr a
-      lsr a
-      lsr a
-      sta.z ui_pixels + 7
-      lda.z ui_pixels + 8
-      ldx.z flipped
-      beq @cursor
-      eor #63
-      @cursor:
-      sta.z ui_pixels + 8
-      and #7
-      sec
-      sbc.z ui_pixels + 6
-      and #15
-      sta.z ui_pixels + 1
-      lda.z ui_pixels + 8
-      lsr a
-      lsr a
-      lsr a
-      sta.z ui_pixels + 8
-      sec
-      lda.z ui_pixels + 7
-      sbc.z ui_pixels + 8
-      asl a
-      asl a
-      asl a
-      asl a
-      ora.z ui_pixels + 1
-      sta.z ui_pixels + 1
-      ; Read the selected piece without borrowing the caller's old-square byte.
-      lda.z ui_selected
-      lsr a
-      tax
-      lda board,x
-      ldy.z ui_selected
-      sty.z ui_pixels + 8
-      ldy #0
-      lsr.z ui_pixels + 8
-      bcc @piece
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      @piece:
-      and #7
-      sta.z ui_pixels + 3
+   // C26-MIGRATION: navigation.c26:ui_navigate:6; encode the viewed displacement and selected piece (sweep-337).
+   alias direction ui_pixels[2]
+   alias square ui_pixels[8]
+   if (!(value & 16)) {
+      direction := 0;
+      goto direction_ready;
    }
+   if (!(value & 32)) {
+      direction := 1;
+      goto direction_ready;
+   }
+   direction := (value & 64) ? 3 : 2;
+   direction_ready:
+   ui_pixels[0] := ui_cursor;
+   square := ui_selected;
+   if (flipped) {
+      square ^= 63;
+   }
+   ui_pixels[6] := square & 7;
+   ui_pixels[7] := square >> 3;
+   square := ui_cursor;
+   if (flipped) {
+      square ^= 63;
+   }
+   ui_pixels[1] := ((square & 7) - ui_pixels[6]) & 15;
+   square >>= 3;
+   square := ui_pixels[7] - square;
+   square <<= 4;
+   ui_pixels[1] |= square;
+
+   // Decode the original logical square from the packed gameplay board.
+   ui_pixels[3] := board[ui_selected >> 1];
+   if (ui_selected & 1) {
+      ui_pixels[3] >>= 4;
+   }
+   ui_pixels[3] &= 7;
    ui_nav_find();
    if (ui_pixels[5] == 255) {
       return;
