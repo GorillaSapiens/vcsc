@@ -1,0 +1,21 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: lda ptr
+// expectasmordered: ora ptr + 1
+// expectasmordered: bne @user_live
+// expectasmordered: lda ptr
+// expectasmordered: ora ptr + 1
+// expectasmordered: beq @user_empty
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t *ptr;
+uint8_t state;
+void main(void) {
+   if (ptr) { goto live; }
+   state++;
+   live:
+   if (!ptr) { goto empty; }
+   state++;
+   empty:
+   ;
+}

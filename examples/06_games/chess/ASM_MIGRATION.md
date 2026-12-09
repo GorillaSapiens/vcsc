@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**96 accepted conversions, 80 pending, zero unvisited**. Hover blocks 8/9
+**100 accepted conversions, 76 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **96 C26 markers** (all accepted) and
-**80 retained assembly markers**,
+inventory now has **100 C26 markers** (all accepted) and
+**76 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -976,6 +976,29 @@ match block 37's ROM. **5/5** focused and **988/988** iteration checks passed.
 Both accepted conversions inherit block 38's **18/18** chess gate. Evidence:
 `search-dispatch-37-281/`, `search-mate-distance-282/` (rejected) and
 `search-mate-distance-283/`.
+
+### Follow-ups 284–288: level-zero random search
+
+All four blocks of `ai_random_step` are C26. An unfinished validation yields;
+an invalid move retries under a fresh 40-tick guard. Exhausting the draw
+budget still transfers to the complete enumerator, not to a mate claim.
+
+| Sweep | Original block | Accepted # | Focused | Iteration | Chess |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 284 | 16 (rejected draw) | 97 | 4/4 | 988/988 | Identical ROM |
+| 285 | 14 (timer and budget check) | 98 | 5/5 | 990/990 | Identical ROM |
+| 286 | 15 (budget decrement) | 99 | 5/5 | 992/992 | Identical ROM |
+| 288 | 17 (save or retry) | 100 | 4/4 | 992/992 | 18/18 |
+
+The pointer truth test examines both stored bytes; a discarded decrement of
+a directly stored global byte pointer propagates borrow without a scratch
+word. The new executable tests cover all 65,536 pointer values. The sweep
+287 result dispatch passed iteration but exceeded bank4 capacity in two chess
+fixtures. Sweep 288 instead retries before the legal-move path and falls
+through on success. `ui_search_step` is 969 bytes (was 970); RIOT remains
+104 object bytes plus 22 hardware-stack bytes. Evidence: `search-random-16-284/`,
+`search-random-14-285/`, `search-random-15-286/`, `search-random-17-287/`
+(rejected), and `search-random-17-288/`.
 
 ### Current validation policy
 

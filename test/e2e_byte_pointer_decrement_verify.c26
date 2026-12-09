@@ -1,0 +1,26 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t *cursor;
+uint8_t *previous;
+uint16_t *words;
+uint16_t count;
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   do {
+      cursor--;
+      count -= 1;
+      if ((uint16_t)cursor != count) { finish(1); }
+   } while (count);
+   previous := cursor--;
+   if ((uint16_t)previous != 0 || (uint16_t)cursor != 65535) { finish(2); }
+   words--;
+   if ((uint16_t)words != 65534) { finish(3); }
+   finish(0);
+}

@@ -1,0 +1,13 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectasmordered: lda cursor
+// expectasmordered: bne @pointer_decrement_low
+// expectasmordered: dec cursor + 1
+// expectasmordered: dec cursor
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+uint8_t *cursor;
+void main(void) {
+   update:
+   cursor--;
+}

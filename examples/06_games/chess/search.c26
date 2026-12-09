@@ -272,62 +272,52 @@ bank5 void ai_random_draw(void) {
    }
 }
 inline void ai_random_step(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_random_step:14). Coupled sweep-082 with blocks 15-17 overflows bank4.
-   asm {
-      @random_continue:
-      lda INTIM
-      bmi @return
-      cmp #40
-      bcc @return
-      lda.z ui_valid
-      bne @validate
-      ; Failed random probes never become the source of a mate claim:
-      ; exhausting the budget restarts the proven complete enumerator.
-      lda.z write_port
-      ora.z write_port + 1
-      bne @budget
+   // C26-MIGRATION: search.c26:ai_random_step:14; sample the timer once before each probe and test the draw budget (sweep-285).
+   random_continue:
+   ;
+   uint8_t remaining := INTIM;
+   if (remaining >= 128) {
+      goto yield;
+   }
+   if (remaining < 40) {
+      goto yield;
+   }
+   if (ui_valid) {
+      goto validate;
+   }
+   // Exhaustion restarts the complete enumerator; failed probes cannot prove mate.
+   if (write_port) {
+      goto budget;
    }
    ai_random_exhausted();
    return;
-   // ASM-MIGRATION: problematic (search.c26:ai_random_step:15). Coupled bounded sampler-loop rewrite in sweep-082 overflows bank4.
-   asm {
-      @budget:
-      lda.z write_port
-      bne @decrement
-      dec.z write_port + 1
-      @decrement:
-      dec.z write_port
-   }
+   // C26-MIGRATION: search.c26:ai_random_step:15; consume one draw from the level-zero budget (sweep-286).
+   budget:
+   write_port--;
    ai_random_draw();
-   // ASM-MIGRATION: problematic (search.c26:ai_random_step:16). Coupled bounded sampler-loop rewrite in sweep-082 overflows bank4.
-   asm {
-      lda.z ui_selected
-      cmp #255
-      beq @random_continue
-      @validate:
+   // C26-MIGRATION: search.c26:ai_random_step:16; retry a rejected LFSR sample before validating a move (sweep-284).
+   if (ui_selected == 255) {
+      goto random_continue;
    }
+   validate:
    // Random probes are root-only: ownership already matches the real turn.
    ai_rules();
-   // ASM-MIGRATION: problematic (search.c26:ai_random_step:17). Coupled bounded sampler-loop rewrite in sweep-082 overflows bank4.
-   asm {
-      lda.z ui_valid
-      cmp #64
-      bcc @return
-      cmp #198
-      bne @invalid
-      lda.z ui_selected
-      sta.z ui_pending
-      lda.z ui_cursor
-      sta.z ui_promotion
-      lda #5
-      sta.z startup_phase
-      rts
-      @invalid:
-      lda #0
-      sta.z ui_valid
-      jmp @random_continue
-      @return:
+   // C26-MIGRATION: search.c26:ai_random_step:17; yield until validation finishes, save a legal move, or retry (sweep-288).
+   uint8_t status := ui_valid;
+   if (status < 64) {
+      goto yield;
    }
+   if (status == 198) {
+      goto legal;
+   }
+   ui_valid := 0;
+   goto random_continue;
+   legal:
+   ui_pending := ui_selected;
+   ui_promotion := ui_cursor;
+   ai_phase := 5;
+   yield:
+   ;
 }
 // Separate small helpers keep the sampler within the existing ROM-bank gaps.
 bank3 void ai_random_advance(void) {

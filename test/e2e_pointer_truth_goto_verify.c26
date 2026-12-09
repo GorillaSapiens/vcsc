@@ -1,0 +1,41 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+include "machine_6502.c26"
+uint8_t *ptr;
+uint8_t flags;
+uint16_t input;
+void classify(void) {
+   flags := 0;
+   if (ptr) { goto live; }
+   flags |= 1;
+   live:
+   if (!ptr) { goto empty; }
+   flags |= 2;
+   empty:
+   if (ptr++) { goto done; }
+   flags |= 4;
+   done:
+   ;
+}
+void finish(uint8_t code) {
+   $X := code;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
+void main(void) {
+   do {
+      ptr := (uint8_t *)input;
+      classify();
+      if (input == 0) {
+         if (flags != 5) { finish(1); }
+      }
+      else {
+         if (flags != 2) { finish(2); }
+      }
+      input++;
+      if ((uint16_t)ptr != input) { finish(3); }
+   } while (input);
+   finish(0);
+}

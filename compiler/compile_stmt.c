@@ -2243,6 +2243,39 @@ static void guard_goto_target(ASTNode *jump, Context *ctx, char *label, size_t s
    format_context_local_label(ctx, base, label, size);
 }
 
+//! @brief Resolve a directly stored two-byte global pointer, excluding views and refs.
+static bool plain_global_pointer_storage(Context *ctx, ASTNode *expr, const char *name, LValueRef *lv,
+                                         char *symbol, size_t size) {
+   if (!(name && ctx &&
+      resolve_lvalue(ctx, expr, lv) && lv->is_global && lv->name && !strcmp(name, lv->name) &&
+      lv->size == 2 && !lv->offset && !lv->is_absolute_ref && !lv->is_ref && !lv->is_swapram &&
+      !lv->is_bitfield && !lv->is_address_view && !lv->indirect && !lv->needs_runtime_address &&
+      declarator_pointer_depth(lv->declarator) == 1 && !declarator_array_count(lv->declarator))) return false;
+   ContextEntry entry = { .name = lv->name, .type = lv->type, .declarator = lv->declarator,
+      .is_global = lv->is_global, .is_static = lv->is_static, .is_zeropage = lv->is_zeropage, .size = lv->size };
+   return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Test the stored pointer value, not the pointee. OR its bytes without a spill.
+static bool compile_pointer_truth_goto(ASTNode *node, Context *ctx) {
+   ASTNode *jump = conditional_goto_arm(node, ctx);
+   ASTNode *expr;
+   LValueRef lv;
+   char symbol[256], buffer[256], target[512];
+   if (!jump) return false;
+   expr = (ASTNode *)unwrap_expr_node(node->children[0]);
+   bool negated = expr && expr->count == 1 && !strcmp(expr->name, "!");
+   if (negated) expr = (ASTNode *)unwrap_expr_node(expr->children[0]);
+   if (!expr || classify_incdec_lvalue_expr(expr, NULL, NULL) ||
+       !plain_global_pointer_storage(ctx, expr, expr_bare_identifier_name(expr), &lv, symbol, sizeof(symbol))) return false;
+   require_lvalue_readable(&lv);
+   emit_lvalue_semantic_use(ctx, &lv, "read");
+   guard_goto_target(jump, ctx, target, sizeof(target));
+   const char *address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   emit(&es_code, "    lda %s\n    ora %s + 1\n    %s %s\n", address, address, negated ? "beq" : "bne", target);
+   return true;
+}
+
 //! @brief Classify an immediate X/Y load that leaves A and ordinary RAM untouched.
 static bool immediate_index_register_load(ASTNode *stmt, const char **reg,
                                            long long *value) {
@@ -2327,6 +2360,7 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
       return;
    }
    if (compile_index_register_mask_select(node, ctx)) return;
+   if (compile_pointer_truth_goto(node, ctx)) return;
    if (compile_compact_pointer_u8_conditional_update(node, ctx)) return;
 
    if (node && node->count > 2 && node->children[2] && !is_empty(node->children[2])) {
@@ -3886,6 +3920,8 @@ static void compile_do_stmt(ASTNode *node, Context *ctx) {
 }
 
 //! @brief Lower label stmt from AST/semantic state into generated assembly or linker-visible metadata.
+static bool compile_discarded_word_incdec(ASTNode *stmt, Context *ctx);
+
 static void compile_label_stmt(ASTNode *node, Context *ctx) {
    char label[512];
    char base[384];
@@ -3903,7 +3939,7 @@ static void compile_label_stmt(ASTNode *node, Context *ctx) {
          compile_return_stmt(stmt, ctx);
       }
       else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
-         compile_expr(stmt, ctx);
+         if (!compile_discarded_word_incdec(stmt, ctx)) compile_expr(stmt, ctx);
       }
       else if (!strcmp(stmt->name, "if_stmt")) {
          compile_if_stmt(stmt, ctx);
@@ -5574,21 +5610,31 @@ static bool compile_discarded_biased_byte_store(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
-//! @brief Increment an ordinary unsigned word when its expression value is discarded.
-static bool compile_discarded_u16_increment(ASTNode *stmt, Context *ctx) {
+//! @brief In-place word increment or byte-pointer decrement with discarded result.
+static bool compile_discarded_word_incdec(ASTNode *stmt, Context *ctx) {
    ASTNode *expr = (ASTNode *)unwrap_expr_node(stmt);
    LValueRef lv;
    char symbol[256], buffer[256];
    const char *address, *done;
    bool increment, prefix;
-   if (!classify_incdec_lvalue_expr(expr, &increment, &prefix) || !increment ||
-       !is_empty(expr->children[1]) ||
-       !direct_word_update_target(ctx, expr, counted_loop_incdec_name(expr), &lv, symbol, sizeof(symbol))) return false;
+   if (!classify_incdec_lvalue_expr(expr, &increment, &prefix) || !is_empty(expr->children[1])) return false;
+   const char *name = counted_loop_incdec_name(expr);
+   if (increment) {
+      if (!direct_word_update_target(ctx, expr, name, &lv, symbol, sizeof(symbol))) return false;
+   }
+   else if (!plain_global_pointer_storage(ctx, expr, name, &lv, symbol, sizeof(symbol)) ||
+            declarator_first_element_size(lv.type, lv.declarator) != 1) return false;
    require_lvalue_readable(&lv);
    require_lvalue_writable(&lv);
    emit_lvalue_semantic_use(ctx, &lv, "read");
    emit_lvalue_semantic_use(ctx, &lv, "write");
    address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   if (!increment) {
+      done = next_label("pointer_decrement_low");
+      emit(&es_code, "    lda %s\n    bne %s\n    dec %s + 1\n%s:\n    dec %s\n", address, done, address, done, address);
+      free((void *)done);
+      return true;
+   }
    done = next_label("word_increment_done");
    if (lv.offset) emit(&es_code, "    inc %s + %d\n", address, lv.offset);
    else emit(&es_code, "    inc %s\n", address);
@@ -7656,7 +7702,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
@@ -7700,7 +7746,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_u16_increment(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
