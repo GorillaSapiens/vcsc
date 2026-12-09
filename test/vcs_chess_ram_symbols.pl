@@ -12,10 +12,13 @@ sub load{open my$f,'<:raw',$_[0]or die"$_[0]: $!";local$/;return<$f>}
 sub save{make_path(dirname($_[0]));open my$f,'>:raw',$_[0]or die$!;print$f $_[1];close$f or die$!}
 sub run{open my$f,'-|',@_ or die$!;local$/;my$s=<$f>//'';close$f or die"@_ failed\n$s";}
 my%value;my$layout=load("$example/ram_layout.c26");
-$layout=~/uint8_t CHESS_ROM_SELECT\s*\@\[none\/0x([0-9a-f]+)\];/i
- or die'missing shared C26/assembly ROM selector';
-$value{CHESS_ROM_SELECT}=hex($1);
-$value{CHESS_ROM_SELECT}==0x3f or die'ROM selector hardware address changed';
+for my$port ([RAM=>0x3e],[ROM=>0x3f]){
+ my($kind,$address)=@$port;my$name="CHESS_${kind}_SELECT";
+ $layout=~/uint8_t \Q$name\E\s*\@\[none\/0x([0-9a-f]+)\];/i
+  or die"missing shared C26/assembly $kind selector";
+ $value{$name}=hex($1);
+ $value{$name}==$address or die"$kind selector hardware address changed";
+}
 $layout=~/enum ChessSearchLayout\s*\{\s*CHESS_SEARCH_LAST_PLY_VALUE\s*:=\s*(\d+)\s*\};/
  or die'missing shared search-slot constant';
 my$last_ply=0+$1;
@@ -37,8 +40,9 @@ find({no_chdir=>1,wanted=>sub{
  return unless -f$_&&/\.(?:c26|pl|dot)\z/;
   my$relative=substr($_,length($example)+1);my$text=load($_);
   if($relative eq'ram_layout.c26'){
-   # The reference C26 hardware object has an independent, literal address.
-   $text.="\nuint8_t chess_literal_rom_select \@[none/0x3f];\n";
+    # The reference C26 hardware objects have independent, literal addresses.
+    $text.="\nuint8_t chess_literal_ram_select \@[none/0x3e];\n";
+    $text.="uint8_t chess_literal_rom_select \@[none/0x3f];\n";
   }
  if($relative=~/\.c26\z/&&$relative ne'ram_layout.c26'){
   for my$statement(assembly_statements($text)){
@@ -48,8 +52,9 @@ find({no_chdir=>1,wanted=>sub{
  # Keep the canonical definitions and the generator that reads their bases.
  # Expand consumers independently to literal operands for a reference build.
    if($relative ne'ram_layout.c26'&&$relative ne'make_kernel.pl'){
-    # C26 stores require an lvalue; assembly consumers still become literals.
-    $text=~s/\bCHESS_ROM_SELECT(?=\s*:=)/chess_literal_rom_select/g;
+     # C26 stores require an lvalue; assembly consumers still become literals.
+     $text=~s/\bCHESS_RAM_SELECT(?=\s*:=)/chess_literal_ram_select/g;
+     $text=~s/\bCHESS_ROM_SELECT(?=\s*:=)/chess_literal_rom_select/g;
    $text=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
   $text=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:$1/ge;
  }

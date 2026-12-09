@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**126 accepted conversions, 50 pending, zero unvisited**. Hover blocks 8/9
+**127 accepted conversions, 49 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **126 C26 markers** (all accepted) and
-**50 retained assembly markers**,
+inventory now has **127 C26 markers** (all accepted) and
+**49 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1152,6 +1152,16 @@ cycles against the 1,100-cycle limit. RIOT use remains 126 bytes and all nine
 stack metrics match sweep 341. `navigation.c26` is now assembly-free, leaving
 66 pinned sources in the assembly allowlist. Sweep 342 passed **3/3** focused,
 **992/992** iteration and **18/18** chess checks. Evidence: `nav-encode-fixed-342/`.
+
+### Follow-up 347: renderer rank-bank selection
+
+Conversion **127** reads the existing relocated rank table through a read-only
+C26 declaration and selects the RAM bank through the shared hardware symbol.
+All three inlined copies reproduce sweep 342's ROM byte for byte. The symbolic
+RAM test independently checks both selector addresses, exact ROM bytes and
+126-byte RIOT usage. **4/4** focused and **992/992** iteration checks passed;
+the identical ROM inherits sweep 342's **18/18** chess results. Evidence:
+`rank-selector-347/`.
 
 ### Current validation policy
 

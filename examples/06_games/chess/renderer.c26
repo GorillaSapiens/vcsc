@@ -7,17 +7,11 @@ enum chess_patch_instruction {
    IR_OPCODE_PHA := 0x48,
    IR_OPCODE_JMP_ABSOLUTE := 0x4c
 };
+// Read-only view of the linker-relocated high bytes in ir_bank_table.
+extern const uint8_t ir_draw_banks[9];
 inline void select_rank(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:select_rank:1). sweep-051 cannot access assembler-only relocation table ir_draw_banks from C26.
-   asm {
-      lda.z rank
-      lsr a
-      tax
-      lda ir_draw_banks,x
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-   }
+   // C26-MIGRATION: renderer.c26:select_rank:1; select the linker-assigned bank for the current rank (sweep-347).
+   CHESS_RAM_SELECT := ir_draw_banks[rank >> 1] >> 2;
 }
 bank4 void select_rom(void) {
    // C26-MIGRATION: renderer.c26:select_rom:2; 5 -> 5 bytes, identical ROM (sweep-044).
