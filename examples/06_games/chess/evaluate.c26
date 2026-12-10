@@ -12,35 +12,14 @@ bank5 const uint8_t ai_center[32] := {
 };
 // ui_colors[0..1] is an unsigned contribution; ui_piece supplies its owner.
 // Sign follows the node's side to move. No machine stack recursion is used.
+// C26-MIGRATION: evaluate.c26:ai_add:1; byte-pair word lowering matches the assembly footprint (sweep-369).
+alias ai_color_word ((uint16_t)ui_colors[0] | ((uint16_t)ui_colors[1] << 8))
 bank5 void ai_add(void) {
-   // ASM-MIGRATION: problematic (evaluate.c26:ai_add:1). sweep-012 overflows bank5 from a 43-byte routine baseline.
-   asm {
-      lda.z ui_game
-      eor.z ai_ply
-      and #1
-      asl a
-      asl a
-      asl a
-      eor.z ui_piece
-      and #8
-      beq @subtract
-      clc
-      lda.z offset
-      adc.z ui_colors
-      sta.z offset
-      lda.z offset + 1
-      adc.z ui_colors + 1
-      sta.z offset + 1
-      rts
-      @subtract:
-      sec
-      lda.z offset
-      sbc.z ui_colors
-      sta.z offset
-      lda.z offset + 1
-      sbc.z ui_colors + 1
-      sta.z offset + 1
+   if (((((ui_game ^ ai_ply) & 1) << 3) ^ ui_piece) & 8) {
+      offset += ai_color_word;
+      return;
    }
+   offset -= ai_color_word;
 }
 bank5 void ai_evaluate(void) {
    while (1) {
