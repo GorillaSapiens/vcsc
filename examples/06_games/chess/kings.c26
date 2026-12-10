@@ -46,35 +46,32 @@ inline void ui_king_art(void) {
       @ordinary:
    }
 }
+// C26-MIGRATION: kings.c26:ui_king_status:2; preserve the carry/A status ABI in C26 (sweep-370).
 bank0 bank5 void ui_king_status(void) {
-   // ASM-MIGRATION: problematic (kings.c26:ui_king_status:2). Coupled C26 value-return status ABI in sweep-066 exceeds bank7 capacity.
-   asm {
-      lda.z ui_piece
-      and #7
-      cmp #6
-      bne.same @ordinary
-      lda.z ui_game
-      and #2
-      beq.same @live
-      lda.z ui_square
-      cmp.z ui_promotion
-      bne.same @ordinary
-      lda #18
-      bit.z ui_game
-      bvc.same @status
-      lda #9
-      bne.same @status
-      @live:
-      lda.z ui_square
-      cmp.z ui_check
-      bne.same @ordinary
-      lda #0
-      @status:
-      sec
-      rts
-      @ordinary:
-      clc
+   if ((ui_piece & 7) != 6) {
+      goto ordinary;
    }
+   if (!(ui_game & 2)) {
+      goto live;
+   }
+   if (ui_square != ui_promotion) {
+      goto ordinary;
+   }
+   $A := 18;
+   if (ui_game & 64) {
+      $A := 9;
+   }
+   $C := 1;
+   return;
+   live:;
+   if (ui_square != ui_check) {
+      goto ordinary;
+   }
+   $A := 0;
+   $C := 1;
+   return;
+   ordinary:;
+   $C := 0;
 }
 // X is the physical louvre row; all status kings use normal piece ink below
 // their three red marker rows, irrespective of cursor/last-move accents.

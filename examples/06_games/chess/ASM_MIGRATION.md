@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**131 accepted conversions, 45 pending, zero unvisited**. Hover blocks 8/9
+**132 accepted conversions, 44 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **131 C26 markers** (all accepted) and
-**45 retained assembly markers**,
+inventory now has **132 C26 markers** (all accepted) and
+**44 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1203,6 +1203,15 @@ assembly. `ai_add` remains exactly 43 bytes; bank5 slack, RIOT use and all
 stack metrics are unchanged, and the ROM is byte-identical to sweep 367.
 Focused checks pass 2/2 and the iteration suite passes 994/994. Evidence:
 `add-word-pair-369/`.
+
+### Follow-up 370: king status flags
+
+Conversion **132** rewrites `ui_king_status` in C26 while preserving its
+carry/A status ABI through `$C` and `$A`. Mirroring the assembly control flow
+with explicit labels keeps the routine at exactly 42 bytes; bank5 slack, RIOT
+use and all stack metrics are unchanged. Focused checks pass 2/2, the iteration
+suite passes 995/995 and the chess suite passes 18/18. Evidence:
+`king-status-flags-370/`.
 
 ### Current validation policy
 
