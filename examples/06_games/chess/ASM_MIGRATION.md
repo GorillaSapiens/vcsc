@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**133 accepted conversions, 43 pending, zero unvisited**. Hover blocks 8/9
+**134 accepted conversions, 42 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **133 C26 markers** (all accepted) and
-**43 retained assembly markers**,
+inventory now has **134 C26 markers** (all accepted) and
+**42 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1222,6 +1222,14 @@ the feedback test. The routine remains exactly 58 bytes; bank5 slack, RIOT use
 and stack metrics are unchanged. Focused checks pass 2/2, the iteration suite
 passes 996/996 and the chess suite passes 18/18. Evidence:
 `random-draw-bytes-371/`.
+
+### Follow-up 375: king artwork handoff
+
+Conversion **134** makes `ui_king_art` C26. It calls the converted
+`ui_king_status`, reads the carry/A result through `$C`/`$A`, and stores the
+status artwork pointer. The ROM is byte-identical to sweep 371, with unchanged
+bank slack, RIOT use and stack metrics. Focused checks pass 2/2 and the
+iteration suite passes 996/996. Evidence: `king-art-c26-375/`.
 
 ### Current validation policy
 
