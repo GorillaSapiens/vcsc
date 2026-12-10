@@ -5578,27 +5578,39 @@ static ASTNode *strip_u16_cast(ASTNode *expr) {
    return (ASTNode *) unwrap_expr_node(node->children[1]);
 }
 
+//! @brief Match one low/high operand arrangement of `low | (high << 8)`.
+static bool match_word_byte_pair_operands(Context *ctx, ASTNode *low_expr, ASTNode *high_expr,
+                                          LValueRef *low, LValueRef *high,
+                                          char *low_symbol, size_t low_size,
+                                          char *high_symbol, size_t high_size) {
+   long long shift;
+   high_expr = (ASTNode *) unwrap_expr_node(high_expr);
+   if (!high_expr || strcmp(high_expr->name, "<<") || high_expr->count != 2 ||
+       !expr_is_integer_constant_expr((ASTNode *) unwrap_expr_node(high_expr->children[1]), &shift) ||
+       shift != 8) {
+      return false;
+   }
+   low_expr = strip_u16_cast(low_expr);
+   high_expr = strip_u16_cast(high_expr->children[0]);
+   return direct_byte_access_target(ctx, low_expr, low, low_symbol, low_size) &&
+      direct_byte_access_target(ctx, high_expr, high, high_symbol, high_size);
+}
+
 //! @brief Match `low | (high << 8)` as two directly addressed bytes.
 static bool direct_word_byte_pair(Context *ctx, ASTNode *expr,
                                   LValueRef *low, LValueRef *high,
                                   char *low_symbol, size_t low_size,
                                   char *high_symbol, size_t high_size) {
    ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
-   ASTNode *high_expr, *low_expr;
-   long long shift;
    if (!node || strcmp(node->name, "|") || node->count != 2) {
       return false;
    }
-   low_expr = strip_u16_cast(node->children[0]);
-   high_expr = (ASTNode *) unwrap_expr_node(node->children[1]);
-   if (!high_expr || strcmp(high_expr->name, "<<") || high_expr->count != 2 ||
-       !expr_is_integer_constant_expr((ASTNode *) unwrap_expr_node(high_expr->children[1]), &shift) ||
-       shift != 8) {
-      return false;
+   if (match_word_byte_pair_operands(ctx, node->children[0], node->children[1],
+                                     low, high, low_symbol, low_size, high_symbol, high_size)) {
+      return true;
    }
-   high_expr = strip_u16_cast(high_expr->children[0]);
-   return direct_byte_access_target(ctx, low_expr, low, low_symbol, low_size) &&
-      direct_byte_access_target(ctx, high_expr, high, high_symbol, high_size);
+   return match_word_byte_pair_operands(ctx, node->children[1], node->children[0],
+                                        low, high, low_symbol, low_size, high_symbol, high_size);
 }
 
 //! @brief Emit an in-place two-byte update from two carry-chained sources.
