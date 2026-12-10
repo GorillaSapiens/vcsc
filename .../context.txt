@@ -199,20 +199,13 @@ in bank1, renderer/art stay bank0; F8 uses104/128 RAM including12-byte stack.
 BANKED_STATIC_TEST preserves the old mapper/raster witness without weakening its
 pins. New public-ROM controller test covers4K/F8/F6/F4/F8SC, full-script visible
 traces, native neutral F8/F8SC frames, RESET and an X119-clamp negative control.
-Final focused6/6 passes: /tmp/opencode/banked-interactive-focused-final.log.
-Full eight-worker run passed1348/1348, zero failures:
-/tmp/opencode/banked-interactive-full-suite.log. Implementation commit e967bb88.
-Previous layers full-X change passed1347/1347: layers-full-x-full-suite.log.
-Earlier score-handoff fixes and verification history:2026-11-14.txt. User's last
-e2e result747/748 failed only the hot-record64KiB limit, subsequently compacted;
-never raise that ceiling. No Stella edits, retries, alternate masks or host holds.
+Recent verification details live in test/README.md and
+context-history/2026-11-14.txt; never raise the hot-record 64 KiB ceiling. No
+Stella edits, retries, alternate masks or host holds.
 
-Layers/sections agreed scope is complete at a63944fe/373af8a6: independent even
-sections>=2, all five crossing seams, both score orders, one4K drawing bank,
-stock RAM, runtime sprite controls and independent player palettes. Intro NUSIZ
-parameters; compact events use44 static RAM. Older full1327/1327 predates the
-current full-X change; do not reuse it as sign-off. Hostile left-edge score cleanup is
-not certified. See libraries/vcs/layers/README.md for contracts. Preserve frozen
+Layers/sections scope is complete; see libraries/vcs/layers/README.md for
+contracts. Older full1327/1327 predates the current full-X change; do not reuse
+it as sign-off. Hostile left-edge score cleanup is not certified. Preserve frozen
 monolithic examples/regressions as evidence, not the delivery architecture.
 Measurements/row-end work: context-history/2026-11-03.txt, 2026-11-04.txt,
 2026-11-06.txt, 2026-11-08.txt and 2026-11-09.txt.
