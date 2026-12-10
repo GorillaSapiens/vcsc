@@ -1,0 +1,18 @@
+// vcsc-cc1 -I .
+// A discarded directly addressed word shift updates memory in place. The
+// final ROR/ROL leaves the shifted-out bit in carry for a following flag test.
+// expectasm: lsr total + 1
+// expectasm: ror total
+// expectasm: asl total
+// expectasm: rol total + 1
+include "machine_6502.c26"
+
+uint16_t total;
+
+void update(void) {
+   total >>= 1;
+   total <<= 1;
+}
+
+void main(void) {
+}

@@ -5745,6 +5745,50 @@ static bool compile_discarded_integer_delta(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
+//! @brief Emit a memory shift/rotate pair without routing through A.
+static void emit_direct_shift_memory(const char *address, int offset, const char *opcode) {
+   if (offset) {
+      emit(&es_code, "    %s %s + %d\n", opcode, address, offset);
+   }
+   else {
+      emit(&es_code, "    %s %s\n", opcode, address);
+   }
+}
+
+//! @brief Lower a discarded directly addressed word shift without expression scratch.
+//! The final ROR/ROL leaves the shifted-out bit in carry for a following flag test.
+static bool compile_discarded_u16_shift(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *)unwrap_expr_node(stmt), *lhs, *rhs;
+   LValueRef lv;
+   char symbol[256], buffer[256];
+   const char *op;
+   long long count;
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !(op = store->children[0]->strval) || (strcmp(op, ">>=") && strcmp(op, "<<=")) ||
+       !(rhs = (ASTNode *)unwrap_expr_node(store->children[2])) || rhs->kind != AST_INTEGER ||
+       literal_annotation_type(rhs) || !expr_is_integer_constant_expr(rhs, &count) ||
+       count < 1 || count > 8 ||
+       !(lhs = (ASTNode *)unwrap_expr_node(store->children[1])) ||
+       classify_incdec_lvalue_expr(lhs, NULL, NULL) ||
+       !direct_word_access_target(ctx, lhs, &lv, symbol, sizeof(symbol))) return false;
+   require_lvalue_readable(&lv);
+   require_lvalue_writable(&lv);
+   emit_lvalue_semantic_use(ctx, &lv, "read");
+   emit_lvalue_semantic_use(ctx, &lv, "write");
+   const char *address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   for (long long i = 0; i < count; ++i) {
+      if (!strcmp(op, ">>=")) {
+         emit_direct_shift_memory(address, lv.offset + 1, "lsr");
+         emit_direct_shift_memory(address, lv.offset, "ror");
+      }
+      else {
+         emit_direct_shift_memory(address, lv.offset, "asl");
+         emit_direct_shift_memory(address, lv.offset + 1, "rol");
+      }
+   }
+   return true;
+}
+
 //! @brief Lower a discarded unsigned word +=/-= literal without expression scratch.
 //! STA and the high-byte LDA preserve the carry/borrow from the low byte.
 static bool compile_discarded_u16_delta(ASTNode *stmt, Context *ctx) {
@@ -7910,7 +7954,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
@@ -7954,7 +7998,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
