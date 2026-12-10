@@ -220,48 +220,28 @@ bank4 void ui_search_begin(void) {
 // Level-zero-only aliases: alpha is a nonzero 16-bit LFSR, beta a 1024-draw
 // safety budget. Neither is needed by the level-zero reservoir fallback.
 // No new RIOT bytes or cartridge RAM banks are used.
+// C26-MIGRATION: search.c26:ai_random_draw:13; bytewise LFSR and direct coordinate fields fit bank5 (sweep-371).
 bank5 void ai_random_draw(void) {
-   // Maximal 16-bit LFSR. Accept 1..61440, giving each 12-bit pair
-   // exactly fifteen representatives, including pair zero.
-   // ASM-MIGRATION: problematic (search.c26:ai_random_draw:13). sweep-081 word LFSR and coordinate extraction overflow bank5.
-   asm {
-      lsr.z operand + 1
-      ror.z operand
-      bcc @drawn
-      lda.z operand + 1
-      eor #180
-      sta.z operand + 1
-      @drawn:
-      lda.z operand + 1
-      cmp #240
-      bcc @candidate
-      bne @retry
-      lda.z operand
-      bne @retry
-      @candidate:
-      lda.z operand
-      and #63
-      sta.z ui_cursor
-      lda.z operand
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      sta.z startup_scratch + 4
-      lda.z operand + 1
-      asl a
-      asl a
-      and #63
-      ora.z startup_scratch + 4
-      sta.z ui_selected
-      jmp @draw_done
-      @retry:
-      lda #255
-      sta.z ui_selected
-      @draw_done:
+   operand.word >>= 1;
+   if ($C) {
+      operand.bytes[1] ^= 180;
    }
+   if (operand.bytes[1] < 240) {
+      goto candidate;
+   }
+   if (operand.bytes[1] != 240) {
+      goto retry;
+   }
+   if (operand.bytes[0] != 0) {
+      goto retry;
+   }
+   candidate:;
+   ui_cursor := operand.bytes[0] & 63;
+   startup_scratch[4] := operand.bytes[0] >> 6;
+   ui_selected := ((operand.bytes[1] << 2) & 63) | startup_scratch[4];
+   return;
+   retry:;
+   ui_selected := 255;
 }
 inline void ai_random_step(void) {
    // C26-MIGRATION: search.c26:ai_random_step:14; sample the timer once before each probe and test the draw budget (sweep-285).
