@@ -169,14 +169,14 @@ if($ENV{TEST_LOUVRE}){
  # Prepare the diagnostic pixels where normal colors are prepared, not inside
  # the fixed-bank RAM-port writer. Neither its size nor its row loop must grow.
  my$fill='kind := 0xd4;
-  asm lda.z rank;asm cmp #16;asm bcs @done;asm lda.z slot;asm cmp #8;asm bcs @done;
+  asm lda.z rank;asm cmp #16;asm bcs @done;asm lda.z startup_scratch + 5;asm cmp #8;asm bcs @done;
   asm and #3;asm cmp #1;asm beq @left;asm cmp #2;asm beq @center;
   asm lda #30;asm bne @fill;asm @left:;asm lda #120;asm bne @fill;asm @center:;asm lda #60;
   asm @fill:;asm ldx #8;asm @row:;asm sta ui_pixels,x;asm dex;asm bpl @row;asm @done:;';
  $s=~s/ir_square_color\(\);/$fill/ or die'louvre fill';
   # Supply only the diagnostic ink in A; exercise the production C26 pointer
   # store and row tail unchanged, including the zero-Y cartridge-write ABI.
-  $s=~s/ui_king_ink\(\);\s*\/\/ C26-MIGRATION: renderer\.c26:ir_store:30;[^\n]*\n\s*if \(!\$C\) \{\s*\$A := kind;\s*\}/asm {\n    lda.z rank\n    cmp #16\n    bcs \@test_coordinate_color\n    lda.z slot\n    cmp #8\n    bcs \@test_coordinate_color\n    txa\n    clc\n    adc.z ui_square\n    asl a\n    asl a\n    asl a\n    asl a\n    ora #14\n    bne \@test_color_ready\n    \@test_coordinate_color:\n    lda.z kind\n    \@test_color_ready:\n   }/s or die'louvre color store';
+  $s=~s/ui_king_ink\(\);\s*\/\/ C26-MIGRATION: renderer\.c26:ir_store:30;[^\n]*\n\s*if \(!\$C\) \{\s*\$A := kind;\s*\}/asm {\n    lda.z rank\n    cmp #16\n    bcs \@test_coordinate_color\n    lda.z startup_scratch + 5\n    cmp #8\n    bcs \@test_coordinate_color\n    txa\n    clc\n    adc.z ui_square\n    asl a\n    asl a\n    asl a\n    asl a\n    ora #14\n    bne \@test_color_ready\n    \@test_coordinate_color:\n    lda.z startup_scratch + 0\n    \@test_color_ready:\n   }/s or die'louvre color store';
 }
 {
  open my$f,'>',"$out/fixture.c26"or die$!;print$f $s;close$f or die$!;@source=("$out/fixture.c26");

@@ -182,13 +182,12 @@ bank7 void ai_context_load(void) {
       jmp ai_rom4
    }
 }
-bank7 void ai_context_fields(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_context_fields:9). sweep-091 C26 byte-address array is rejected as lacking link-time initializers.
-   asm {
-      .byte ui_selected,ui_cursor,ui_pending,ui_promotion
-      .byte offset,offset + 1,operand,operand + 1,write_port,write_port + 1,ui_hover,ui_glyph
-   }
-}
+// C26-MIGRATION: search.c26:ai_context_fields:9; 12-byte table matches the former assembly bytes and moves to RODATA (sweep-367).
+bank7 const uint8_t ai_context_fields[12] := {
+   &ui_selected, &ui_cursor, &ui_pending, &ui_promotion,
+   &offset, &offset + 1, &operand, &operand + 1,
+   &write_port, &write_port + 1, &ui_hover, &ui_glyph
+};
 inline void ai_new_node(void) {
    ai_first_source();
    ui_cursor := 0;
