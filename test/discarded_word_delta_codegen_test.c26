@@ -1,0 +1,30 @@
+// vcsc-cc1 -I .
+// A discarded 16-bit +=/-= with directly addressed words updates in place.
+// A word assembled as `low | (high << 8)` lowers to the same carry-chained
+// byte updates instead of materializing the word in expression scratch.
+// expectasm: adc delta
+// expectasm: adc delta + 1
+// expectasm: sbc delta
+// expectasm: sbc delta + 1
+// expectasm: adc colors
+// expectasm: adc colors + 1
+// expectasm: sbc colors
+// expectasm: sbc colors + 1
+include "machine_6502.c26"
+
+uint16_t total;
+uint16_t delta;
+uint8_t colors[2];
+
+void update(void) {
+   total += delta;
+   total -= delta;
+}
+
+void update_pair(void) {
+   total += (uint16_t)colors[0] | ((uint16_t)colors[1] << 8);
+   total -= (uint16_t)colors[0] | ((uint16_t)colors[1] << 8);
+}
+
+void main(void) {
+}

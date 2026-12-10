@@ -5519,12 +5519,12 @@ static bool compile_discarded_u8_memory_shift(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
-//! @brief Resolve an ordinary directly addressed word for a discarded scalar update.
-static bool direct_word_update_target(Context *ctx, ASTNode *expr, const char *name,
+//! @brief Resolve a directly addressed unsigned word without requiring a bare name.
+static bool direct_word_access_target(Context *ctx, ASTNode *expr,
                                       LValueRef *out, char *symbol, size_t size) {
    LValueRef lv;
    ContextEntry entry;
-   if (!name || !resolve_lvalue(ctx, expr, &lv) || !lv.name || strcmp(name, lv.name) ||
+   if (!ctx || !expr || !resolve_lvalue(ctx, expr, &lv) || !lv.name ||
        lv.size != 2 || !type_is_unsigned_integer(lv.type) || type_is_bcd_integer(lv.type) ||
        declarator_pointer_depth(lv.declarator) || declarator_array_count(lv.declarator) ||
        lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield || lv.is_address_view ||
@@ -5535,6 +5535,133 @@ static bool direct_word_update_target(Context *ctx, ASTNode *expr, const char *n
       .offset = lv.offset, .size = lv.size };
    *out = lv;
    return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Resolve an ordinary directly addressed word for a discarded scalar update.
+static bool direct_word_update_target(Context *ctx, ASTNode *expr, const char *name,
+                                      LValueRef *out, char *symbol, size_t size) {
+   if (!name || !direct_word_access_target(ctx, expr, out, symbol, size) ||
+       strcmp(name, out->name)) return false;
+   return true;
+}
+
+//! @brief Resolve a directly addressed unsigned byte without requiring a bare name.
+static bool direct_byte_access_target(Context *ctx, ASTNode *expr,
+                                      LValueRef *out, char *symbol, size_t size) {
+   LValueRef lv;
+   ContextEntry entry;
+   if (!ctx || !expr || !resolve_lvalue(ctx, expr, &lv) || !lv.name ||
+       lv.size != 1 || !type_is_unsigned_integer(lv.type) || type_is_bcd_integer(lv.type) ||
+       declarator_pointer_depth(lv.declarator) || declarator_array_count(lv.declarator) ||
+       lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield || lv.is_address_view ||
+       lv.indirect || lv.needs_runtime_address || lv.offset < 0 || lv.offset == INT_MAX ||
+       !(lv.is_static || lv.is_zeropage || lv.is_global)) return false;
+   entry = (ContextEntry){ .name = lv.name, .type = lv.type, .declarator = lv.declarator,
+      .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global,
+      .offset = lv.offset, .size = lv.size };
+   *out = lv;
+   return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Strip a two-byte unsigned cast from a word-building expression.
+static ASTNode *strip_u16_cast(ASTNode *expr) {
+   ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
+   const ASTNode *type;
+   if (!node || strcmp(node->name, "cast") || node->count != 2) {
+      return node;
+   }
+   type = cast_expr_target_type(node);
+   if (!type || type_size_from_node(type) != 2 || !type_is_unsigned_integer(type) ||
+       type_is_bcd_integer(type)) {
+      return node;
+   }
+   return (ASTNode *) unwrap_expr_node(node->children[1]);
+}
+
+//! @brief Match `low | (high << 8)` as two directly addressed bytes.
+static bool direct_word_byte_pair(Context *ctx, ASTNode *expr,
+                                  LValueRef *low, LValueRef *high,
+                                  char *low_symbol, size_t low_size,
+                                  char *high_symbol, size_t high_size) {
+   ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
+   ASTNode *high_expr, *low_expr;
+   long long shift;
+   if (!node || strcmp(node->name, "|") || node->count != 2) {
+      return false;
+   }
+   low_expr = strip_u16_cast(node->children[0]);
+   high_expr = (ASTNode *) unwrap_expr_node(node->children[1]);
+   if (!high_expr || strcmp(high_expr->name, "<<") || high_expr->count != 2 ||
+       !expr_is_integer_constant_expr((ASTNode *) unwrap_expr_node(high_expr->children[1]), &shift) ||
+       shift != 8) {
+      return false;
+   }
+   high_expr = strip_u16_cast(high_expr->children[0]);
+   return direct_byte_access_target(ctx, low_expr, low, low_symbol, low_size) &&
+      direct_byte_access_target(ctx, high_expr, high, high_symbol, high_size);
+}
+
+//! @brief Emit an in-place two-byte update from two carry-chained sources.
+static void emit_direct_word_update(const LValueRef *dst, const char *dst_address, bool add,
+                                    const char *low_address, int low_offset,
+                                    const char *high_address, int high_offset) {
+   emit(&es_code, add ? "    clc\n" : "    sec\n");
+   for (int byte = 0; byte < 2; ++byte) {
+      const char *src_address = byte ? high_address : low_address;
+      int src_offset = byte ? high_offset : low_offset;
+      int dst_offset = dst->offset + byte;
+      emit_load_a_from_expr_address(dst_address, dst_offset);
+      if (src_offset) {
+         emit(&es_code, "    %s %s + %d\n", add ? "adc" : "sbc", src_address, src_offset);
+      }
+      else {
+         emit(&es_code, "    %s %s\n", add ? "adc" : "sbc", src_address);
+      }
+      emit_store_a_to_expr_address(dst_address, dst_offset);
+   }
+}
+
+//! @brief Lower a discarded unsigned word +=/-= word without expression scratch.
+//! STA and the high-byte LDA preserve the carry/borrow from the low byte.
+static bool compile_discarded_u16_word_delta(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *)unwrap_expr_node(stmt), *lhs, *rhs;
+   LValueRef dst, src, high;
+   char dst_symbol[256], src_symbol[256], high_symbol[256];
+   char dst_buffer[256], src_buffer[256], high_buffer[256];
+   const char *op;
+   bool add;
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !(op = store->children[0]->strval) || (strcmp(op, "+=") && strcmp(op, "-=")) ||
+       !(lhs = (ASTNode *)unwrap_expr_node(store->children[1])) ||
+       !(rhs = (ASTNode *)unwrap_expr_node(store->children[2])) ||
+       classify_incdec_lvalue_expr(lhs, NULL, NULL) ||
+       !direct_word_access_target(ctx, lhs, &dst, dst_symbol, sizeof(dst_symbol))) return false;
+   add = !strcmp(op, "+=");
+   require_lvalue_readable(&dst);
+   require_lvalue_writable(&dst);
+   emit_lvalue_semantic_use(ctx, &dst, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   const char *dst_address = assembler_address_expr(dst_symbol, dst_buffer, sizeof(dst_buffer));
+   if (direct_word_access_target(ctx, rhs, &src, src_symbol, sizeof(src_symbol))) {
+      require_lvalue_readable(&src);
+      emit_lvalue_semantic_use(ctx, &src, "read");
+      const char *src_address = assembler_address_expr(src_symbol, src_buffer, sizeof(src_buffer));
+      emit_direct_word_update(&dst, dst_address, add,
+                              src_address, src.offset, src_address, src.offset + 1);
+      return true;
+   }
+   if (direct_word_byte_pair(ctx, rhs, &src, &high, src_symbol, sizeof(src_symbol),
+                             high_symbol, sizeof(high_symbol))) {
+      require_lvalue_readable(&src);
+      require_lvalue_readable(&high);
+      emit_lvalue_semantic_use(ctx, &src, "read");
+      emit_lvalue_semantic_use(ctx, &high, "read");
+      emit_direct_word_update(&dst, dst_address, add,
+                              assembler_address_expr(src_symbol, src_buffer, sizeof(src_buffer)), src.offset,
+                              assembler_address_expr(high_symbol, high_buffer, sizeof(high_buffer)), high.offset);
+      return true;
+   }
+   return false;
 }
 
 //! @brief Lower a discarded unsigned word +=/-= literal without expression scratch.
@@ -7702,7 +7829,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_word_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
@@ -7746,7 +7873,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_word_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
