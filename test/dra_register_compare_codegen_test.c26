@@ -1,0 +1,21 @@
+// vcsc-cc1 -I .
+// Register-vs-byte conditions branch directly from CPX/CPY.
+// expectasm: cpx #$03
+// expectasm: bcc
+// expectasm: cpy #$05
+// expectasm: bcs
+include "machine_6502.c26"
+
+uint8_t value;
+
+void update(void) {
+   if ($X >= 3) {
+      value := 1;
+   }
+   if ($Y < 5) {
+      value := 2;
+   }
+}
+
+void main(void) {
+}

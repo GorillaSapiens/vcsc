@@ -1,0 +1,21 @@
+// vcsc-cc1 -I .
+// A truth test of bit zero uses the carry from LSR instead of AND #$01.
+// expectasm: lsr
+// expectasm: bcc
+// expectasm: bcs
+// forbidasm: and #$01
+include "machine_6502.c26"
+
+uint8_t value;
+
+void update(void) {
+   if (value & 1) {
+      value := 1;
+   }
+   if (!(value & 1)) {
+      value := 2;
+   }
+}
+
+void main(void) {
+}

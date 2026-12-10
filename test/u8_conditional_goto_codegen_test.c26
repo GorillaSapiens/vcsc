@@ -2,8 +2,8 @@
 // CC0-1.0.
 // expectasmordered: .proc guard
 // expectasmordered: lda rank
-// expectasmordered: and #$01
-// expectasmordered: bne @user_tail
+// expectasmordered: lsr
+// expectasmordered: bcs @user_tail
 // expectasmordered: lda cell
 // expectasmordered: beq @user_done
 // expectasmordered: lda #$01

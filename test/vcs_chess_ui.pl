@@ -35,8 +35,8 @@ my$map=rom("$tmp/normal/chess.map");
 # Fixed-tail proof metadata retains explicit return guards in random choice
 # (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Navigation
 # uses a 278-byte C26 worker; animate retains its shared return.
-for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',967],[2,'ai_control',672],
-   [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',45],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',278],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',46],[4,'ir_start_copy',39],[7,'startup_work',139]) {
+for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',672],
+   [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',45],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
       or die"off-beam C26 sweep must retain $name at $bytes bytes";
@@ -65,7 +65,7 @@ $map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[
 # Keep an exact footprint assertion; frame/stack/native oracles remain independent.
 $map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$0215\b/
     or die'C26 move handoff with rights loop must retain its verified 533-byte footprint';
-$map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$0155\b/
+$map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$0154\b/
    or die'mobility scan using the parked cursor must retain its verified 341-byte footprint';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/
  or die'C26 label selection must match the original 19-byte assembly';
@@ -75,7 +75,7 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_level_corner\s+load=\$[0-9A-Fa-f]+\s+siz
  or die'C26 corner copy must match the original 23-byte assembly';
 # Shared-return lowering removes only the ui_notice guard's duplicate RTS.
 # Keep an exact size AND a separate instruction oracle, not a relaxed ceiling.
-$map=~/CODE\.bank4\.__vcsc_function\$poll_level\s+load=\$([0-9A-Fa-f]+)\s+size=\$00C2\b/
+$map=~/CODE\.bank4\.__vcsc_function\$poll_level\s+load=\$([0-9A-Fa-f]+)\s+size=\$00C1\b/
   or die'C26 level controls must retain the verified 194-byte shared-return size';
 my$poll_level=hex$1;
 sub mapped_symbol {
@@ -91,7 +91,7 @@ $port_writes==2 or die'expected two page-safe zero-index setup port stores';
 my$shared_return=pack('C*',0xa5,mapped_symbol('ui_notice'),0xd0,9,
    0xa5,mapped_symbol('ui_game'),0x29,4,0xd0,3,0x20,
    mapped_symbol('ui_random')&255,mapped_symbol('ui_random')>>8,0x60);
-substr($normal,4*2048+$poll_level-0x1000+180,14)eq$shared_return
+substr($normal,4*2048+$poll_level-0x1000+179,14)eq$shared_return
   or die'level notice guard must share the final RTS without changing random-step gating';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_state\s+load=\$[0-9A-Fa-f]+\s+size=\$0015\b/
  or die'C26 terminal state must match the original 21-byte assembly';

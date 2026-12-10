@@ -1,0 +1,13 @@
+// vcsc-cc1 -I .
+// A Direct Register Access load of a masked direct byte lowers to LDA/AND.
+// expectasm: and #$0e
+include "machine_6502.c26"
+
+uint8_t port;
+
+void update(void) {
+   $A := port & 14;
+}
+
+void main(void) {
+}

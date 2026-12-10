@@ -9,8 +9,8 @@
 // expectasmordered: adc #0
 // expectasmordered: sta  destination + 1
 // expectasmordered: lda rank
-// expectasmordered: and #$01
-// expectasmordered: bne @if_false_
+// expectasmordered: lsr
+// expectasmordered: bcs @if_false_
 // expectasmordered: lda cell
 // expectasmordered: bne @if_false_
 // expectasmordered: inc destination

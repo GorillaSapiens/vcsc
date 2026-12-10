@@ -154,6 +154,10 @@ static void dra_validate_assignment(const ASTNode *node) {
       }
       if (src && src->kind == AST_INTEGER) return;
       if (dra_lvalue_is_direct_shape(src)) return;
+      if (!strcmp(dst_name, "$A") && src && !strcmp(src->name, "&") && src->count == 2 &&
+          dra_lvalue_is_direct_shape(src->children[0]) &&
+          dra_unwrap_expr(src->children[1]) &&
+          dra_unwrap_expr(src->children[1])->kind == AST_INTEGER) return;
       dra_error(dst, "direct-register load requires an immediate byte or directly addressable object for", dst_name);
    }
 
@@ -178,11 +182,14 @@ static void dra_validate_assignment(const ASTNode *node) {
 //! participate only through nested !, &&, and ||, and only C/Z/N/V are readable.
 //! This keeps flag tests branch-only while allowing the existing short-circuit
 //! lowering to compose them with normal conditions without materializing bytes.
+static bool dra_register_compare_supported(const ASTNode *node);
+
 static const ASTNode *dra_invalid_condition_leaf(const ASTNode *condition) {
    const ASTNode *work = dra_unwrap_expr(condition);
    const ASTNode *bad;
 
    if (!work || !dra_tree_contains(work)) return NULL;
+   if (dra_register_compare_supported(work)) return NULL;
    if (dra_is_leaf(work)) {
       return dra_is_branch_flag(dra_name(work)) ? NULL : work;
    }
@@ -202,11 +209,29 @@ static bool dra_condition_shape_supported(const ASTNode *condition) {
    return dra_tree_contains(condition) && !dra_invalid_condition_leaf(condition);
 }
 
+//! @brief Return whether a condition is one register-vs-byte comparison.
+static bool dra_register_compare_supported(const ASTNode *node) {
+   const ASTNode *reg;
+   const ASTNode *literal;
+   const char *name;
+
+   node = dra_unwrap_expr(node);
+   if (!node || !node->name || node->count != 2) return false;
+   if (strcmp(node->name, "==") && strcmp(node->name, "!=") &&
+       strcmp(node->name, "<") && strcmp(node->name, ">=")) return false;
+   reg = node->children[0];
+   literal = dra_unwrap_expr(node->children[1]);
+   if (!dra_is_leaf(reg) || !(name = dra_name(reg)) ||
+       (strcmp(name, "$X") && strcmp(name, "$Y"))) return false;
+   return literal && literal->kind == AST_INTEGER;
+}
+
 static void dra_validate_condition(const ASTNode *condition) {
    const ASTNode *bad;
    const char *name;
 
    if (!dra_tree_contains(condition)) return;
+   if (dra_register_compare_supported(condition)) return;
    bad = dra_invalid_condition_leaf(condition);
    if (!bad) return;
 

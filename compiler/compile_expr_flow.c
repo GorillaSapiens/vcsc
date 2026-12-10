@@ -2311,6 +2311,12 @@ static bool compile_direct_u8_test_branch_false(ASTNode *expr, Context *ctx,
       emit(&es_code, invert ? "    bmi %s\n" : "    bpl %s\n", false_label);
       return true;
    }
+   /* Bit zero is the carry out of LSR, so byte & 1 needs no AND. */
+   if (mask == 0x01) {
+      emit(&es_code, "    lsr\n");
+      emit(&es_code, invert ? "    bcs %s\n" : "    bcc %s\n", false_label);
+      return true;
+   }
    if (mask != 0xff) {
       emit(&es_code, "    and #$%02x\n", (unsigned int) mask);
    }
@@ -3265,11 +3271,42 @@ static bool compile_dra_flag_branch_false(ASTNode *expr, const char *false_label
    return true;
 }
 
+//! @brief Emit one exact DRA register-vs-byte compare branch.
+static bool compile_dra_register_compare_branch_false(ASTNode *expr, const char *false_label) {
+   ASTNode *left;
+   ASTNode *right;
+   const char *reg;
+   const char *mnemonic;
+   const char *branch;
+   long long value;
+
+   expr = (ASTNode *) unwrap_expr_node(expr);
+   if (!expr || expr->count != 2 || !expr->name) return false;
+   left = (ASTNode *) unwrap_expr_node(expr->children[0]);
+   right = (ASTNode *) unwrap_expr_node(expr->children[1]);
+   if (!left || left->kind != AST_DRA || !(reg = left->strval) ||
+       (strcmp(reg, "$X") && strcmp(reg, "$Y")) ||
+       !expr_is_integer_constant_expr(right, &value) || value < 0 || value > 0xff) return false;
+   mnemonic = !strcmp(reg, "$X") ? "cpx" : "cpy";
+   if (!strcmp(expr->name, ">=")) branch = "bcc";
+   else if (!strcmp(expr->name, "<")) branch = "bcs";
+   else if (!strcmp(expr->name, "==")) branch = "bne";
+   else if (!strcmp(expr->name, "!=")) branch = "beq";
+   else return false;
+
+   emit(&es_code, "%s\n", EMIT_DRA_BEGIN_MARKER);
+   emit(&es_code, "    %s #$%02llx\n", mnemonic, value & 0xff);
+   emit(&es_code, "    %s %s\n", branch, false_label);
+   emit(&es_code, "%s\n", EMIT_DRA_END_MARKER);
+   return true;
+}
+
 //! @brief Lower condition branch false from AST/semantic state into generated assembly or linker-visible metadata.
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label) {
    expr = (ASTNode *) unwrap_expr_node(expr);
 
-   if (compile_dra_flag_branch_false(expr, false_label)) {
+   if (compile_dra_flag_branch_false(expr, false_label) ||
+       compile_dra_register_compare_branch_false(expr, false_label)) {
       return true;
    }
 
@@ -4587,6 +4624,25 @@ static bool compile_dra_register_load(ASTNode *node, Context *ctx) {
       emit(&es_code, "    %s #$%02llx\n", mnemonic, value & 0xff);
       emit_dra_end();
       return true;
+   }
+
+   if (!strcmp(reg, "$A") && src && !strcmp(src->name, "&") && src->count == 2) {
+      ASTNode *left = (ASTNode *) unwrap_expr_node(src->children[0]);
+      ASTNode *right = (ASTNode *) unwrap_expr_node(src->children[1]);
+      InitConstValue immediate = {0};
+      if (resolve_ref_argument_lvalue(ctx, left, &lv) && dra_direct_byte_lvalue(&lv) &&
+          eval_constant_initializer_expr(right, &immediate) &&
+          immediate.kind == INIT_CONST_INT && immediate.i >= 0 && immediate.i <= 0xff) {
+         require_lvalue_readable(&lv);
+         emit_lvalue_semantic_use(ctx, &lv, "read");
+         emit_dra_begin();
+         if (!emit_load_direct_byte_lvalue_to_a(ctx, &lv)) {
+            error_user("internal error: validated DRA $A mask load could not be emitted directly");
+         }
+         emit(&es_code, "    and #$%02llx\n", immediate.i & 0xff);
+         emit_dra_end();
+         return true;
+      }
    }
 
    if (!resolve_ref_argument_lvalue(ctx, src, &lv) || !dra_direct_byte_lvalue(&lv)) {

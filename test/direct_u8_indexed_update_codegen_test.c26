@@ -13,8 +13,8 @@
 // expectasmordered: dec xs,x
 // expectasmordered: ldx conditional_step$which
 // expectasmordered: lda conditional_step$reverse
-// expectasmordered: and #$01
-// expectasmordered: beq @u8_indexed_if_false_
+// expectasmordered: lsr
+// expectasmordered: bcc @u8_indexed_if_false_
 // expectasmordered: dec xs,x
 // expectasmordered: jmp @u8_indexed_if_end_
 // expectasmordered: inc xs,x
