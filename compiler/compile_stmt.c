@@ -5789,6 +5789,38 @@ static bool compile_discarded_u16_shift(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
+//! @brief Lower a discarded direct word negation store without expression scratch.
+//! The borrow from each SBC is preserved by STA and the following LDA #0.
+static bool compile_direct_word_negate_store(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *) unwrap_expr_node(stmt), *lhs, *rhs, *inner;
+   LValueRef dst, src;
+   char dst_symbol[256], src_symbol[256], dst_buffer[256], src_buffer[256];
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0] || !store->children[0]->strval ||
+       strcmp(store->children[0]->strval, ":=") ||
+       !(lhs = (ASTNode *) unwrap_expr_node(store->children[1])) ||
+       !(rhs = (ASTNode *) unwrap_expr_node(store->children[2])) ||
+       strcmp(rhs->name, "-") || rhs->count != 1 ||
+       !(inner = (ASTNode *) unwrap_expr_node(rhs->children[0])) ||
+       !direct_word_access_target(ctx, lhs, &dst, dst_symbol, sizeof(dst_symbol)) ||
+       !direct_word_access_target(ctx, inner, &src, src_symbol, sizeof(src_symbol))) return false;
+   require_lvalue_readable(&src);
+   require_lvalue_writable(&dst);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   const char *dst_address = assembler_address_expr(dst_symbol, dst_buffer, sizeof(dst_buffer));
+   const char *src_address = assembler_address_expr(src_symbol, src_buffer, sizeof(src_buffer));
+   emit(&es_code, "    sec\n");
+   for (int byte = 0; byte < 2; ++byte) {
+      int src_offset = src.offset + byte;
+      emit(&es_code, "    lda #$00\n");
+      if (src_offset) emit(&es_code, "    sbc %s + %d\n", src_address, src_offset);
+      else emit(&es_code, "    sbc %s\n", src_address);
+      emit_store_a_to_expr_address(dst_address, dst.offset + byte);
+   }
+   return true;
+}
+
 //! @brief Lower a discarded unsigned word +=/-= literal without expression scratch.
 //! STA and the high-byte LDA preserve the carry/borrow from the low byte.
 static bool compile_discarded_u16_delta(ASTNode *stmt, Context *ctx) {
@@ -7954,7 +7986,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_direct_word_negate_store(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
@@ -7998,7 +8030,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          }
          else {
             if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
-                !compile_discarded_word_incdec(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
+                !compile_discarded_word_incdec(stmt, ctx) && !compile_direct_word_negate_store(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
       }
