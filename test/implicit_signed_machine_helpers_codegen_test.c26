@@ -2,7 +2,7 @@
 // expectasm: .import _sar16
 // expectasm: jsr _sar16
 // expectasm: and #$80
-// expectasm: @cmp_same_sign_
+// expectasm: eor #$80
 // forbidasm: _copysxNle
 // forbidasm: _asrNle
 // forbidasm: _leNsle

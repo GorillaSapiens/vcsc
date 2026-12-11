@@ -1,7 +1,7 @@
 // vcsc-cc1 -I .
 // expecterr: case range bounds were reversed; compiling as the inclusive range in ascending order
 // expectasmordered: lda #$02
-// expectasmordered: @cmp_same_sign_
+// expectasmordered: eor #$80
 // expectasmordered: lda #$05
 // expectasmordered: bne @case_
 // forbidasm: _leNsle

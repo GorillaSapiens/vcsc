@@ -762,7 +762,6 @@ void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_off
    const char *true_label = next_label("cmp_true");
    const char *false_label = next_label("cmp_false");
    const char *done_label = next_label("cmp_done");
-   const char *same_sign_label = NULL;
    bool is_equal;
    bool is_le;
    bool is_signed;
@@ -792,23 +791,21 @@ void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_off
       emit(&es_code, "    jmp %s\n", true_label);
    }
    else {
+      int first = size - 1;
       if (is_signed) {
-         same_sign_label = next_label("cmp_same_sign");
-         if (!same_sign_label) {
-            free((void *) true_label);
-            free((void *) false_label);
-            free((void *) done_label);
-            error_unreachable("comparison label generation failed");
-         }
+         /* Compare sign-flipped high bytes.  The RHS high byte has no later
+            use, so it doubles as the scratch byte while A keeps the LHS. */
+         emit_load_a_from_expr_address(symbol, rhs_offset + size - 1);
+         emit(&es_code, "    eor #$80\n");
+         emit_store_a_to_expr_address(symbol, rhs_offset + size - 1);
          emit_load_a_from_expr_address(symbol, lhs_offset + size - 1);
-         emit_fixed_address_op("eor", symbol, rhs_offset + size - 1);
-         emit(&es_code, "    bpl %s\n", same_sign_label);
-         emit_load_a_from_expr_address(symbol, lhs_offset + size - 1);
-         emit(&es_code, "    bmi %s\n", true_label);
-         emit(&es_code, "    jmp %s\n", false_label);
-         emit(&es_code, "%s:\n", same_sign_label);
+         emit(&es_code, "    eor #$80\n");
+         emit_fixed_address_op("cmp", symbol, rhs_offset + size - 1);
+         emit(&es_code, "    bcc %s\n", true_label);
+         emit(&es_code, "    bne %s\n", false_label);
+         first--;
       }
-      for (int i = size - 1; i >= 0; i--) {
+      for (int i = first; i >= 0; i--) {
          emit_load_a_from_expr_address(symbol, lhs_offset + i);
          emit_fixed_address_op("cmp", symbol, rhs_offset + i);
          emit(&es_code, "    bcc %s\n", true_label);
@@ -824,7 +821,6 @@ void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_off
    emit(&es_code, "    lda #0\n");
    emit(&es_code, "%s:\n", done_label);
 
-   free((void *) same_sign_label);
    free((void *) true_label);
    free((void *) false_label);
    free((void *) done_label);

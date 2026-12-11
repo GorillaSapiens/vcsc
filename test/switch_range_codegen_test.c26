@@ -1,5 +1,5 @@
 // vcsc-cc1
-// expectasm: @cmp_same_sign_
+// expectasm: eor #$80
 // expectasm: cmp __vcsc_scratch_
 // expectasm: bne @case_
 // forbidasm: _leNsle
