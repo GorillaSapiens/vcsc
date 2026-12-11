@@ -584,27 +584,10 @@ bank4 void ui_search_step(void) {
    }
    if (ai_phase == 7) {
       // Set child bounds in their own slice, after the board copy is safe.
-      // ASM-MIGRATION: problematic (search.c26:ui_search_step:35). sweep-089 C26 negated child-bound setup overflows bank4.
-      asm {
-         lda.z operand
-         sta.z ui_colors
-         lda.z operand + 1
-         sta.z ui_colors + 1
-         sec
-         lda #0
-         sbc.z write_port
-         sta.z operand
-         lda #0
-         sbc.z write_port + 1
-         sta.z operand + 1
-         sec
-         lda #0
-         sbc.z ui_colors
-         sta.z write_port
-         lda #0
-         sbc.z ui_colors + 1
-         sta.z write_port + 1
-      }
+      // C26-MIGRATION: search.c26:ui_search_step:35; word views keep the split bound stores (sweep-384).
+      ui_colors.word := operand.word;
+      operand.word := -(uint16_t)write_port;
+      write_port := (uint8_t *)(-(uint16_t)ui_colors.word);
       ai_new_node();
       return;
    }
