@@ -6,7 +6,7 @@
 // Geometry of special moves, before the ordinary path/king-safety scan.
 inline void ui_rules_special(void) {
    // C26-MIGRATION: rules.c26:ui_rules_special:1; ui_rules_step 776 -> 804 bytes (sweep-221); broader validation pending.
-   ui_colors[5] := 0;
+   ui_colors.bytes[5] := 0;
    // Reuse one private probe for piece kind, pawn separation and landing square.
    uint8_t special_probe := ui_pixels[0] & 7;
    if (special_probe != 1) {
@@ -18,7 +18,7 @@ inline void ui_rules_special(void) {
    if (!((ui_selected ^ ui_cursor) & 7)) {
       goto special_done;
    }
-   ui_colors[5] := 255;
+   ui_colors.bytes[5] := 255;
    if (ui_ep >= 64) {
       goto special_done;
    }
@@ -46,7 +46,7 @@ inline void ui_rules_special(void) {
    if (special_probe != ui_pixels[3]) {
       goto special_done;
    }
-   ui_colors[5] := 1;
+   ui_colors.bytes[5] := 1;
    goto special_done;
    castle:
    if (special_probe != 6) {
@@ -61,12 +61,12 @@ inline void ui_rules_special(void) {
    }
    castle_begin:
    ;
-   ui_colors[5] := 255;
+   ui_colors.bytes[5] := 255;
    ui_pixels[7] := 4;
-   ui_colors[0] := 1;
+   ui_colors.bytes[0] := 1;
    if (ui_pixels[0] >= 8) {
       ui_pixels[7] := 60;
-      ui_colors[0] := 4;
+      ui_colors.bytes[0] := 4;
    }
    if (ui_pixels[7] != ui_selected) {
       goto special_done;
@@ -76,12 +76,12 @@ inline void ui_rules_special(void) {
    if (ui_cursor < ui_selected) {
       goto castle_rook_ready;
    }
-   ui_colors[0] := (uint8_t)(ui_colors[0] << 1);
+   ui_colors.bytes[0] := (uint8_t)(ui_colors.bytes[0] << 1);
    ui_pixels[2] := ui_pixels[2] | 7;
    ui_pixels[6] := 255;
    castle_rook_ready:
    ;
-   special_probe := ui_joy & ui_colors[0];
+   special_probe := ui_joy & ui_colors.bytes[0];
    if (special_probe == 0) {
       goto special_done;
    }
@@ -104,7 +104,7 @@ inline void ui_rules_special(void) {
    }
    goto castle_path;
    castle_ok:
-   ui_colors[5] := 2;
+   ui_colors.bytes[5] := 2;
    special_done:
    ;
 }
@@ -119,31 +119,31 @@ inline void ui_rules_commit(void) {
    // The same home-rank rights mask applies to source and destination.
    // C26-MIGRATION: rules.c26:ui_rules_commit:5; isolated sweep-227.
    // This scratch byte is overwritten before its next use below.
-   ui_colors[0] := ui_selected;
+   ui_colors.bytes[0] := ui_selected;
    uint8_t rights_count := 2;
    do {
-      if (ui_colors[0] < 8) {
+      if (ui_colors.bytes[0] < 8) {
          goto black_rights;
       }
-      if (ui_colors[0] < 56) {
+      if (ui_colors.bytes[0] < 56) {
          goto rights_next;
       }
-      ui_colors[0] := ui_colors[0] & 7;
-      uint8_t rights_mask := ui_rule_rights_mask[ui_colors[0]];
+      ui_colors.bytes[0] := ui_colors.bytes[0] & 7;
+      uint8_t rights_mask := ui_rule_rights_mask[ui_colors.bytes[0]];
       rights_mask := (uint8_t)((rights_mask << 2) | 3);
       goto rights_apply;
       black_rights:
-      rights_mask := ui_rule_rights_mask[ui_colors[0]];
+      rights_mask := ui_rule_rights_mask[ui_colors.bytes[0]];
       rights_apply:
       ui_joy := ui_joy & rights_mask;
       rights_next:
-      ui_colors[0] := ui_cursor;
+      ui_colors.bytes[0] := ui_cursor;
       rights_count--;
    }
    while (rights_count);
-   ui_colors[0] := ui_cursor;
-   ui_colors[0] -= ui_selected;
-   if ((ui_pixels[0] & 7) == 6 && (ui_colors[0] == 2 || ui_colors[0] == 254)) {
+   ui_colors.bytes[0] := ui_cursor;
+   ui_colors.bytes[0] -= ui_selected;
+   if ((ui_pixels[0] & 7) == 6 && (ui_colors.bytes[0] == 2 || ui_colors.bytes[0] == 254)) {
       ui_ep := ui_selected & 56;
       if (ui_cursor > ui_selected) {
          ui_ep += 7;
@@ -171,9 +171,9 @@ inline void ui_rules_commit(void) {
    if (ui_ep < 64) {
       ui_ep := 255;
    }
-   ui_colors[0] := ui_cursor;
-   ui_colors[0] -= ui_selected;
-   if ((ui_pixels[0] & 7) == 1 && (ui_colors[0] == 16 || ui_colors[0] == 240)) {
+   ui_colors.bytes[0] := ui_cursor;
+   ui_colors.bytes[0] -= ui_selected;
+   if ((ui_pixels[0] & 7) == 1 && (ui_colors.bytes[0] == 16 || ui_colors.bytes[0] == 240)) {
       ui_ep := ui_cursor;
    }
 }
@@ -259,16 +259,16 @@ bank2 void ui_rules_cached_hover(void) {
 
 bank6 void ui_rules_fetch(void) {
    // C26-MIGRATION: rules.c26:ui_rules_fetch:10; shared proven fixed-reader tail (sweep-239).
-   if (ui_colors[4] == 0) {
+   if (ui_colors.bytes[4] == 0) {
       goto raw;
    }
-   if (ui_colors[4] != 2) {
+   if (ui_colors.bytes[4] != 2) {
       goto virtual;
    }
    raw:
    goto physical;
    virtual:
-   if (ui_colors[5] != 1) {
+   if (ui_colors.bytes[5] != 1) {
       goto not_ep;
    }
    if (ui_pixels[2] != ui_ep) {
@@ -277,20 +277,20 @@ bank6 void ui_rules_fetch(void) {
    ui_pixels[3] := 0;
    return;
    not_ep:
-   if (ui_colors[5] != 2) {
+   if (ui_colors.bytes[5] != 2) {
       goto ordinary;
    }
    ui_pixels[8] := ui_selected;
    ui_pixels[8] += ui_cursor;
    ui_pixels[8] >>= 1;
    // C26-MIGRATION: rules.c26:ui_rules_fetch:11; castle overlay with scalar guards (sweep-234).
-   if (ui_colors[4] == 3) {
+   if (ui_colors.bytes[4] == 3) {
       if (ui_pixels[2] == ui_pixels[8]) {
          ui_pixels[3] := ui_pixels[0];
          return;
       }
    }
-   if (ui_colors[4] == 4) {
+   if (ui_colors.bytes[4] == 4) {
       if (ui_pixels[2] == ui_pixels[8]) {
          ui_pixels[3] := (ui_pixels[0] & 8) | 2;
          return;
@@ -314,7 +314,7 @@ bank6 void ui_rules_fetch(void) {
       ui_pixels[3] := 0;
       return;
    }
-   if (ui_colors[4] == 3) {
+   if (ui_colors.bytes[4] == 3) {
       goto physical;
    }
    if (ui_pixels[2] != ui_cursor) {
@@ -334,17 +334,17 @@ bank6 void ui_rules_shape(void) {
    if (ui_pixels[9] == ui_pixels[8]) {
       goto no;
    }
-   ui_colors[0] := ui_pixels[9] & 7;
-   ui_colors[0] := (ui_pixels[8] & 7) - ui_colors[0];
-   ui_colors[2] := ui_colors[0];
-   if (ui_colors[2] & 128) {
-      ui_colors[2] := 0 - ui_colors[2];
+   ui_colors.bytes[0] := ui_pixels[9] & 7;
+   ui_colors.bytes[0] := (ui_pixels[8] & 7) - ui_colors.bytes[0];
+   ui_colors.bytes[2] := ui_colors.bytes[0];
+   if (ui_colors.bytes[2] & 128) {
+      ui_colors.bytes[2] := 0 - ui_colors.bytes[2];
    }
-   ui_colors[1] := ui_pixels[9] >> 3;
-   ui_colors[1] := (ui_pixels[8] >> 3) - ui_colors[1];
-   ui_colors[3] := ui_colors[1];
-   if (ui_colors[3] & 128) {
-      ui_colors[3] := 0 - ui_colors[3];
+   ui_colors.bytes[1] := ui_pixels[9] >> 3;
+   ui_colors.bytes[1] := (ui_pixels[8] >> 3) - ui_colors.bytes[1];
+   ui_colors.bytes[3] := ui_colors.bytes[1];
+   if (ui_colors.bytes[3] & 128) {
+      ui_colors.bytes[3] := 0 - ui_colors.bytes[3];
    }
    ui_pixels[6] := 0;
    uint8_t piece := ui_pixels[3] & 7;
@@ -364,33 +364,33 @@ bank6 void ui_rules_shape(void) {
       goto bishop;
    }
    // Queen combines rook and bishop rays.
-   if (!ui_colors[2]) {
+   if (!ui_colors.bytes[2]) {
       goto ray;
    }
-   if (!ui_colors[3]) {
+   if (!ui_colors.bytes[3]) {
       goto ray;
    }
    bishop:
-   if (ui_colors[2] != ui_colors[3]) {
+   if (ui_colors.bytes[2] != ui_colors.bytes[3]) {
       goto no;
    }
    goto ray;
    rook:
-   if (!ui_colors[2]) {
+   if (!ui_colors.bytes[2]) {
       goto ray;
    }
-   if (ui_colors[3]) {
+   if (ui_colors.bytes[3]) {
       goto no;
    }
    ray:
-   if (ui_colors[0]) {
+   if (ui_colors.bytes[0]) {
       ui_pixels[6] := 1;
-      if (ui_colors[0] & 128) {
+      if (ui_colors.bytes[0] & 128) {
          ui_pixels[6] := 255;
       }
    }
-   if (ui_colors[1]) {
-      ui_pixels[6] := ((ui_colors[1] & 128) ? 248 : 8) + ui_pixels[6];
+   if (ui_colors.bytes[1]) {
+      ui_pixels[6] := ((ui_colors.bytes[1] & 128) ? 248 : 8) + ui_pixels[6];
    }
    ray_ready:
    ui_pixels[7] := ui_pixels[9] + ui_pixels[6];
@@ -404,44 +404,44 @@ bank6 void ui_rules_shape(void) {
    return;
    knight:
    ;
-   uint8_t knight_x := ui_colors[2];
+   uint8_t knight_x := ui_colors.bytes[2];
    if (knight_x == 1) {
       goto knight_one;
    }
    if (knight_x != 2) {
       goto no;
    }
-   if (ui_colors[3] != 1) {
+   if (ui_colors.bytes[3] != 1) {
       goto no;
    }
    goto yes;
    knight_one:
-   if (ui_colors[3] == 2) {
+   if (ui_colors.bytes[3] == 2) {
       goto yes;
    }
    goto no;
    king:
-   if (ui_colors[2] >= 2) {
+   if (ui_colors.bytes[2] >= 2) {
       goto no;
    }
-   if (ui_colors[3] >= 2) {
+   if (ui_colors.bytes[3] >= 2) {
       goto no;
    }
    goto yes;
    pawn:
    // Black advances toward larger logical ranks; White toward smaller ones.
    if (ui_pixels[3] & 8) {
-      if (ui_colors[1] != 255) {
+      if (ui_colors.bytes[1] != 255) {
          goto pawn_double;
       }
    }
    else {
-      if (ui_colors[1] != 1) {
+      if (ui_colors.bytes[1] != 1) {
          goto pawn_double;
       }
    }
-   if (!ui_colors[4]) {
-      if (!ui_colors[2]) {
+   if (!ui_colors.bytes[4]) {
+      if (!ui_colors.bytes[2]) {
          if (!(ui_pixels[1] & 7)) {
             goto yes;
          }
@@ -451,28 +451,28 @@ bank6 void ui_rules_shape(void) {
          goto no;
       }
    }
-   if (ui_colors[2] != 1) {
+   if (ui_colors.bytes[2] != 1) {
       goto no;
    }
    goto yes;
    pawn_double:
-   if (ui_colors[4]) {
+   if (ui_colors.bytes[4]) {
       goto no;
    }
-   if (ui_colors[2]) {
+   if (ui_colors.bytes[2]) {
       goto no;
    }
    if (ui_pixels[1] & 7) {
       goto no;
    }
-   if (ui_colors[3] != 2) {
+   if (ui_colors.bytes[3] != 2) {
       goto no;
    }
    if (ui_pixels[3] & 8) {
       if ((ui_pixels[9] & 56) != 48) {
          goto no;
       }
-      if (ui_colors[1] != 254) {
+      if (ui_colors.bytes[1] != 254) {
          goto no;
       }
       ui_pixels[6] := 248;
@@ -481,7 +481,7 @@ bank6 void ui_rules_shape(void) {
       if ((ui_pixels[9] & 56) != 8) {
          goto no;
       }
-      if (ui_colors[1] != 2) {
+      if (ui_colors.bytes[1] != 2) {
          goto no;
       }
       ui_pixels[6] := 8;
@@ -542,7 +542,7 @@ bank6 void ui_rules_step(void) {
    if (ui_selected == ui_cursor) {
       goto reject;
    }
-   ui_colors[4] := 0;
+   ui_colors.bytes[4] := 0;
    ui_pixels[2] := ui_selected;
    ui_rules_fetch();
    // C26-MIGRATION: rules.c26:ui_rules_step:15; validate the selected piece and turn (sweep-249).
@@ -593,11 +593,11 @@ bank6 void ui_rules_step(void) {
    ui_pixels[8] := ui_cursor;
    ui_rules_special();
    // C26-MIGRATION: rules.c26:ui_rules_step:17; special moves bypass ordinary geometry (sweep-242).
-   if (ui_colors[5] == 255) {
+   if (ui_colors.bytes[5] == 255) {
       goto reject;
    }
    ui_pixels[6] := 0;
-   if (ui_colors[5]) {
+   if (ui_colors.bytes[5]) {
       goto special_ready;
    }
    ui_pixels[3] := ui_pixels[0];
@@ -627,7 +627,7 @@ bank6 void ui_rules_step(void) {
    ui_pixels[7] += ui_pixels[6];
    goto work;
    king_begin:
-   ui_colors[4] := (ui_colors[5] == 2) ? 2 : 1;
+   ui_colors.bytes[4] := (ui_colors.bytes[5] == 2) ? 2 : 1;
    ui_valid := 2;
    ui_pixels[4] := 0;
    if (ui_pixels[0] & 8) {
@@ -725,15 +725,15 @@ bank6 void ui_rules_step(void) {
    ui_valid := 3;
    goto work;
    legal:
-   if (ui_colors[5] != 2) {
+   if (ui_colors.bytes[5] != 2) {
       goto finished;
    }
-   if (ui_colors[4] == 4) {
+   if (ui_colors.bytes[4] == 4) {
       goto finished;
    }
-   ui_colors[4]++;
+   ui_colors.bytes[4]++;
    ui_pixels[5] := ui_cursor;
-   if (ui_colors[4] != 3) {
+   if (ui_colors.bytes[4] != 3) {
       goto next_king;
    }
    ui_pixels[5] += ui_selected;

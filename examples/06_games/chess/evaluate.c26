@@ -10,10 +10,10 @@ bank5 const uint8_t ai_center[32] := {
    0,1,2,2,2,2,1,0,
    0,1,2,3,3,2,1,0
 };
-// ui_colors[0..1] is an unsigned contribution; ui_piece supplies its owner.
+// ui_colors.bytes[0..1] is an unsigned contribution; ui_piece supplies its owner.
 // Sign follows the node's side to move. No machine stack recursion is used.
 // C26-MIGRATION: evaluate.c26:ai_add:1; byte-pair word lowering matches the assembly footprint (sweep-369).
-alias ai_color_word ((uint16_t)ui_colors[0] | ((uint16_t)ui_colors[1] << 8))
+alias ai_color_word ((uint16_t)ui_colors.bytes[0] | ((uint16_t)ui_colors.bytes[1] << 8))
 bank5 void ai_add(void) {
    if (((((ui_game ^ ai_ply) & 1) << 3) ^ ui_piece) & 8) {
       offset += ai_color_word;
@@ -181,7 +181,7 @@ bank5 void ai_leaf(void) {
          if (ui_pixels[1]) {
             goto search_child;
          }
-         if (ui_colors[5] == 1) {
+         if (ui_colors.bytes[5] == 1) {
             goto search_child;
          }
          if ((ui_pixels[0] & 7) != 1) {

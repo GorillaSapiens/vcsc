@@ -108,8 +108,8 @@ bank0 void ui_status_scan(void) {
       ui_pixels[0] := 14;
       ui_pixels[4] := 63;
    }
-   ui_colors[5] := 0;
-   ui_colors[4] := 2;
+   ui_colors.bytes[5] := 0;
+   ui_colors.bytes[4] := 2;
    ui_valid := 2;
    ui_check := 255;
    resume:

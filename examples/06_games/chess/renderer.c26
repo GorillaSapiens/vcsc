@@ -165,7 +165,7 @@ bank2 void ir_setup(void) {
    uint8_t row_index;
    row_index := $X;
    operand.word := (uint16_t)ir_lo[row_index] + ((uint16_t)ir_hi[row_index] << 8);
-   ui_colors[0] := next_rank;
+   ui_colors.bytes[0] := next_rank;
    asm jmp ir_setup_write;
 }
 bank7 void ir_setup_write(void) {
@@ -177,7 +177,7 @@ bank7 void ir_setup_write(void) {
    ir_poke();
    // C26-MIGRATION: renderer.c26:ir_setup_write:14; 80 -> 80 bytes, identical ROM (sweep-136).
    write_port := operand.word;
-   value := ui_colors[0];
+   value := ui_colors.bytes[0];
    write_port += ir_edge[1];
    ir_poke();
    cell++;
@@ -254,7 +254,7 @@ bank5 void ir_start_setup(void) {
 // The copy orchestration executes in ROM 4; only ir_copy touches mapped RAM.
 bank4 void ir_start_copy(void) {
    // C26-MIGRATION: renderer.c26:ir_start_copy:20; 42 -> 39 bytes, bounded two-copy loop (sweep-131).
-   ui_colors[1] := 2;
+   ui_colors.bytes[1] := 2;
    do {
       ir_copy_read();
       ir_copy();
@@ -264,7 +264,7 @@ bank4 void ir_start_copy(void) {
          return;
       }
    }
-   while (--ui_colors[1]);
+   while (--ui_colors.bytes[1]);
 }
 
 bank4 void ui_build(void) {
@@ -554,8 +554,8 @@ bank5 void ui_color_prepare(void) {
    }
    normal_ink:;
    uint8_t ink_slot := slot;
-   ui_colors[2] := ir_glyph[ink_slot];
-   ui_colors[3] := ir_color[ink_slot];
+   ui_colors.bytes[2] := ir_glyph[ink_slot];
+   ui_colors.bytes[3] := ir_color[ink_slot];
 }
 bank7 void ui_store(void) {
    ir_store();
@@ -565,8 +565,8 @@ bank7 void ui_store(void) {
 }
 inline void ir_store(void) {
    // Startup phases still split after row four, but both select the same bank.
-   ui_colors[4] := 0;
-   ui_colors[5] := 4;
+   ui_colors.bytes[4] := 0;
+   ui_colors.bytes[5] := 4;
    select_rank();
    // ASM-MIGRATION: problematic (renderer.c26:ir_store:29). Isolated sweeps-195/198 need Y-indexed split addresses, X-row forwarding and direct zero-index port stores; original assembly retained.
    asm {

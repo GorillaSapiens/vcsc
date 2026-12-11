@@ -503,7 +503,7 @@ bank5 void ai_next(void) {
       ui_hover &= 27;
    }
 }
-// Signed 16-bit comparisons, register-only: ui_colors[0..1] is the returned
+// Signed 16-bit comparisons, register-only: ui_colors.bytes[0..1] is the returned
 // child value, offset the best, operand alpha, write_port beta.
 inline void ai_update(void) {
    // ASM-MIGRATION: problematic (search.c26:ai_update:32). Coupled sweep-087 with block 33 overflows bank2.
@@ -640,16 +640,8 @@ bank4 void ui_search_step(void) {
          return;
       }
       // Negate child score before restoring the parent's register frame.
-      // ASM-MIGRATION: problematic (search.c26:ui_search_step:36). sweep-077 word negation/split score stores overflow bank4.
-      asm {
-         sec
-         lda #0
-         sbc.z offset
-         sta.z ui_colors
-         lda #0
-         sbc.z offset + 1
-         sta.z ui_colors + 1
-      }
+      // C26-MIGRATION: search.c26:ui_search_step:36; zero then subtract keeps the split score stores (sweep-383).
+      ui_colors.word := -offset;
       ai_ply--;
       ai_context_load();
       ai_phase := 10;
@@ -681,7 +673,7 @@ bank4 void ui_search_step(void) {
       goto not_make;
    }
    // A castle updates four squares through banked reads and writes.
-   value := ui_colors[5] ? 56 : 40;
+   value := ui_colors.bytes[5] ? 56 : 40;
    uint8_t make_ticks := INTIM;
    if (make_ticks < value) {
       goto done;
@@ -705,9 +697,9 @@ bank4 void ui_search_step(void) {
    ui_pixels[4] := 0;
    // C26-MIGRATION: search.c26:ui_search_step:41; initialize and dispatch the check scan (sweep-278).
    white_king:
-   ui_colors[4] := 2;
+   ui_colors.bytes[4] := 2;
    ui_valid := 2;
-   ui_colors[5] := 0;
+   ui_colors.bytes[5] := 0;
    ai_phase := 3;
    not_check_setup:
    if (ai_phase != 3) {

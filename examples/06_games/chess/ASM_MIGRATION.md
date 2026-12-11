@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**135 accepted conversions, 41 pending, zero unvisited**. Hover blocks 8/9
+**136 accepted conversions, 40 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **135 C26 markers** (all accepted) and
-**41 retained assembly markers**,
+inventory now has **136 C26 markers** (all accepted) and
+**40 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1240,6 +1240,16 @@ grows; bank7 shrinks by one byte (1731 -> 1730), bank5 and bank4 gain slack,
 RIOT use stays 126 bytes and all stack metrics match. The iteration suite
 passes 999/999 and the chess suite passes 18/18 after updating exact footprint
 pins for the one-byte shrinks. Evidence: `king-ink-dra-379/`.
+
+### Follow-up 383: color word view and score negation
+
+Conversion **136** gives the six-byte `ui_colors` buffer a union word view and
+rewrites `ui_search_step`'s child-score negation as a direct word store. A
+compiler lowering for `word := -word` emits the exact borrow-chained
+`sec`/`lda #0`/`sbc`/`sta` sequence. Every C byte reference moves to `.bytes`;
+the ROM is byte-identical to sweep 379, RIOT use stays 126 bytes and all stack
+metrics match. Focused checks pass 2/2 and the iteration suite passes
+1000/1000. Evidence: `colors-union-negate-383/`.
 
 ### Current validation policy
 

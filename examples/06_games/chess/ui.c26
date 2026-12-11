@@ -46,7 +46,12 @@ uint8_t ui_rng;
 // 0..63: checked king; 64..127: safe king; 128..191: retire old marker;
 // 192: start physical status probe; 255: probe suspended in cartridge RAM.
 uint8_t ui_check;
-uint8_t ui_colors[6];
+// Byte buffer with a word view for 16-bit color arithmetic.
+union ChessColors {
+   uint16_t word;
+   uint8_t bytes[6];
+};
+ChessColors ui_colors;
 uint8_t ui_pixels[10];
 // The banked VSYNC prologue supplies the frame-boundary alignment stalls.
 inline void ui_end_overscan(void) {
