@@ -5789,6 +5789,34 @@ static bool compile_discarded_u16_shift(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
+//! @brief Strip casts that only reinterpret a 16-bit scalar during negation.
+static ASTNode *strip_negate_casts(ASTNode *expr) {
+   ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
+   while (node && !strcmp(node->name, "cast") && node->count == 2) {
+      node = (ASTNode *) unwrap_expr_node(node->children[1]);
+   }
+   return node;
+}
+
+//! @brief Resolve a directly addressed 16-bit scalar, including pointer storage.
+static bool direct_negate_target(Context *ctx, ASTNode *expr,
+                                 LValueRef *out, char *symbol, size_t size) {
+   LValueRef lv;
+   ContextEntry entry;
+   if (!ctx || !expr || !resolve_lvalue(ctx, expr, &lv) || !lv.name ||
+       lv.size != 2 || type_is_bcd_integer(lv.type) ||
+       (!type_is_unsigned_integer(lv.type) && declarator_pointer_depth(lv.declarator) == 0) ||
+       declarator_array_count(lv.declarator) ||
+       lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield || lv.is_address_view ||
+       lv.indirect || lv.needs_runtime_address || lv.offset < 0 || lv.offset == INT_MAX ||
+       !(lv.is_static || lv.is_zeropage || lv.is_global)) return false;
+   entry = (ContextEntry){ .name = lv.name, .type = lv.type, .declarator = lv.declarator,
+      .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global,
+      .offset = lv.offset, .size = lv.size };
+   *out = lv;
+   return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
 //! @brief Lower a discarded direct word negation store without expression scratch.
 //! The borrow from each SBC is preserved by STA and the following LDA #0.
 static bool compile_direct_word_negate_store(ASTNode *stmt, Context *ctx) {
@@ -5799,11 +5827,11 @@ static bool compile_direct_word_negate_store(ASTNode *stmt, Context *ctx) {
        !store->children[0] || !store->children[0]->strval ||
        strcmp(store->children[0]->strval, ":=") ||
        !(lhs = (ASTNode *) unwrap_expr_node(store->children[1])) ||
-       !(rhs = (ASTNode *) unwrap_expr_node(store->children[2])) ||
+       !(rhs = strip_negate_casts(store->children[2])) ||
        strcmp(rhs->name, "-") || rhs->count != 1 ||
-       !(inner = (ASTNode *) unwrap_expr_node(rhs->children[0])) ||
-       !direct_word_access_target(ctx, lhs, &dst, dst_symbol, sizeof(dst_symbol)) ||
-       !direct_word_access_target(ctx, inner, &src, src_symbol, sizeof(src_symbol))) return false;
+       !(inner = strip_negate_casts(rhs->children[0])) ||
+       !direct_negate_target(ctx, lhs, &dst, dst_symbol, sizeof(dst_symbol)) ||
+       !direct_negate_target(ctx, inner, &src, src_symbol, sizeof(src_symbol))) return false;
    require_lvalue_readable(&src);
    require_lvalue_writable(&dst);
    emit_lvalue_semantic_use(ctx, &src, "read");
