@@ -18,6 +18,7 @@
 #include "compile_expr_info.h"
 #include "compile_function_registry.h"
 #include "compile_type.h"
+#include "memname.h"
 #include "abi_meta.h"
 #include "emit.h"
 #include "integer.h"
@@ -1468,9 +1469,34 @@ bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src) {
    if (!entry_symbol_name(ctx, &base_entry, sym, sizeof(sym))) {
       return false;
    }
+   const ASTNode *mem_decl = src->mem_region_name ? get_memname_node(src->mem_region_name) : NULL;
+   unsigned int bank_size = 0;
+   unsigned int bank_count = 0;
+   int shift = 0;
+   if (!mem_decl || !mem_decl_swapram_bank_size(mem_decl, &bank_size)) {
+      error_user("internal error: swapram object '%s' has no bank size", src->name);
+   }
+   while ((1u << shift) < bank_size) shift++;
+   if ((1u << shift) != bank_size || shift < 8) {
+      error_user("swapram_bank requires a power-of-two bank size of at least 256 bytes");
+   }
+   if (mem_decl->children[1]) {
+      for (int i = 0; i < mem_decl->children[1]->count; i++) {
+         const ASTNode *flag = mem_decl->children[1]->children[i];
+         if (flag && flag->strval && !strncmp(flag->strval, "$size:", 6)) {
+            unsigned long long value = strtoull(flag->strval + 6, NULL, 0);
+            bank_count = (unsigned int)(value / bank_size);
+            break;
+         }
+      }
+   }
+   if (bank_count > 64) {
+      error_user("swapram_bank currently supports at most 64 banks");
+   }
    emit(&es_code, "    lda #>{%s + 0}\n", sym);
-   emit(&es_code, "    lsr a\n");
-   emit(&es_code, "    lsr a\n");
+   for (int i = 8; i < shift; i++) {
+      emit(&es_code, "    lsr a\n");
+   }
    return true;
 }
 
