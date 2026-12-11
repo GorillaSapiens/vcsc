@@ -1468,7 +1468,9 @@ bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src) {
    if (!entry_symbol_name(ctx, &base_entry, sym, sizeof(sym))) {
       return false;
    }
-   emit(&es_code, "    lda #^{%s + 0}\n", sym);
+   emit(&es_code, "    lda #>{%s + 0}\n", sym);
+   emit(&es_code, "    lsr a\n");
+   emit(&es_code, "    lsr a\n");
    return true;
 }
 
