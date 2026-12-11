@@ -73,6 +73,11 @@ An ordinary 6507 pointer cannot encode a swap-RAM bank plus offset.  VCSC
 therefore does not permit ordinary address-taking, pointer decay, or `ref`
 binding of a `swapram` object.  Normal lvalue operations are the interface.
 
+When code must select an object's bank explicitly, declare
+`uint8_t swapram_bank(uint8_t *object);` and call `swapram_bank(object)`.  The
+compiler lowers that call to the object's link-time bank selector byte; it is
+an intrinsic, not a runtime function.
+
 ## Emulator and cartridge compatibility
 
 The original/common 3E convention is substantially more conservative than the

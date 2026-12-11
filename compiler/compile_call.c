@@ -772,6 +772,33 @@ bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
    }
 
    {
+      const char *special_name = expr_bare_identifier_name(expr->children[0]);
+      if (special_name && !strcmp(special_name, "swapram_bank")) {
+         ASTNode *args = expr->count > 1 ? expr->children[1] : NULL;
+         LValueRef lv;
+         if (!args || is_empty(args) || args->count != 1) {
+            error_user("[%s:%d.%d] swapram_bank requires exactly one swapram object",
+                       expr->file, expr->line, expr->column);
+         }
+         if (!resolve_lvalue(ctx, (ASTNode *) unwrap_expr_node(args->children[0]), &lv) ||
+             !lv.is_swapram || !emit_swapram_bank_selector(ctx, &lv)) {
+            error_user("[%s:%d.%d] swapram_bank argument must be a swapram object",
+                       expr->file, expr->line, expr->column);
+         }
+         if (dst) {
+            LValueRef out = { .name = dst->name, .type = dst->type,
+               .declarator = dst->declarator, .is_static = dst->is_static,
+               .is_zeropage = dst->is_zeropage, .is_global = dst->is_global,
+               .offset = dst->offset, .size = dst->size };
+            if (!emit_store_a_to_direct_byte_lvalue(ctx, &out)) {
+               emit_store_a_to_expr_address(compiler_scratch_active_symbol(), dst->offset);
+            }
+         }
+         return true;
+      }
+   }
+
+   {
       const char *builtin_type = builtin_call_result_type_name(expr);
       if (builtin_type) {
          if (!dst) {

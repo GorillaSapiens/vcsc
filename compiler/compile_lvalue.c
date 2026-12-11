@@ -1447,6 +1447,31 @@ bool emit_swapram_read_to_ptr2(Context *ctx, const LValueRef *src, int size) {
    return true;
 }
 
+//! @brief Emit the mapper bank selector for one swapram object.
+bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src) {
+   char sym[256];
+   ContextEntry base_entry;
+
+   if (!ctx || !src || !src->is_swapram || !src->name) {
+      return false;
+   }
+   base_entry = (ContextEntry){ .name = src->name,
+      .type = src->base_type ? src->base_type : src->type,
+      .declarator = src->base_declarator ? src->base_declarator : src->declarator,
+      .is_static = src->is_static, .is_zeropage = src->is_zeropage,
+      .is_global = src->is_global, .is_ref = src->is_ref,
+      .is_absolute_ref = src->is_absolute_ref, .read_expr = src->read_expr,
+      .write_expr = src->write_expr,
+      .offset = src->base_type ? src->base_offset : src->offset,
+      .size = src->base_type ? declarator_storage_size(src->base_type, src->base_declarator)
+                             : src->size };
+   if (!entry_symbol_name(ctx, &base_entry, sym, sizeof(sym))) {
+      return false;
+   }
+   emit(&es_code, "    lda #^{%s + 0}\n", sym);
+   return true;
+}
+
 //! @brief Dispatch one scalar-width swapram write through the mapper helper ABI.
 //!
 //! ptr2 points at the ordinary CPU-addressable source buffer.  As for reads,

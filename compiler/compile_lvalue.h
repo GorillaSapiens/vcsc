@@ -40,6 +40,7 @@ bool emit_load_direct_byte_lvalue_to_y(Context *ctx, const LValueRef *src);
 bool emit_store_x_to_direct_byte_lvalue(Context *ctx, const LValueRef *dst);
 bool emit_store_y_to_direct_byte_lvalue(Context *ctx, const LValueRef *dst);
 bool emit_swapram_read_to_ptr2(Context *ctx, const LValueRef *src, int size);
+bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src);
 bool emit_swapram_write_from_ptr2(Context *ctx, const LValueRef *dst, int size);
 bool emit_copy_preserved_symbol_to_lvalue(Context *ctx, const LValueRef *dst,
                                           const char *symbol, int size);

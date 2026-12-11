@@ -4392,6 +4392,40 @@ static bool direct_byte_assignment_preserves_a(const LValueRef *dst,
 //! is a one-byte representation-preserving conversion.  STA therefore forwards
 //! the assigned value for the next target without any compiler scratch or Y
 //! traffic.
+static bool dra_direct_byte_lvalue(const LValueRef *lv);
+
+//! @brief Store a swapram bank selector directly into a byte destination.
+static bool compile_direct_swapram_bank_store(Context *ctx, ASTNode *node) {
+   ASTNode *store = (ASTNode *) unwrap_expr_node(node);
+   ASTNode *lhs;
+   ASTNode *rhs;
+   ASTNode *args;
+   const char *callee;
+   LValueRef dst;
+   LValueRef src;
+
+   if (!ctx || !store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0] || !store->children[0]->strval ||
+       strcmp(store->children[0]->strval, ":=") ||
+       !(lhs = (ASTNode *) unwrap_expr_node(store->children[1])) ||
+       !(rhs = (ASTNode *) unwrap_expr_node(store->children[2])) ||
+       strcmp(rhs->name, "()") || rhs->count < 2 ||
+       !(callee = expr_bare_identifier_name(rhs->children[0])) ||
+       strcmp(callee, "swapram_bank")) {
+      return false;
+   }
+   args = rhs->count > 1 ? rhs->children[1] : NULL;
+   if (!args || is_empty(args) || args->count != 1 ||
+       !resolve_lvalue(ctx, lhs, &dst) || !dra_direct_byte_lvalue(&dst) ||
+       !resolve_lvalue(ctx, (ASTNode *) unwrap_expr_node(args->children[0]), &src) ||
+       !src.is_swapram) {
+      return false;
+   }
+   require_lvalue_writable(&dst);
+   return emit_swapram_bank_selector(ctx, &src) &&
+      emit_store_a_to_direct_byte_lvalue(ctx, &dst);
+}
+
 static bool compile_discarded_direct_byte_assignment_chain(Context *ctx,
                                                             ASTNode *node) {
    LValueRef targets[DIRECT_BYTE_ASSIGN_CHAIN_MAX];
@@ -4894,6 +4928,9 @@ void compile_expr(ASTNode *node, Context *ctx) {
       return;
    }
 
+   if (compile_direct_swapram_bank_store(ctx, node)) {
+      return;
+   }
    if (compile_discarded_direct_byte_assignment_chain(ctx, node)) {
       return;
    }
