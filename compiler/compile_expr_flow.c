@@ -3389,6 +3389,114 @@ static void emit_direct_compare(const ASTNode *type, const char *op,
    free((void *) done_label);
 }
 
+//! @brief Compare directly addressed values and branch straight to the false target.
+static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *ctx,
+                                                        const char *false_label) {
+   const ASTNode *type;
+   ASTNode *lhs_expr;
+   ASTNode *rhs_expr;
+   LValueRef lhs;
+   LValueRef rhs;
+   char lhs_symbol[256];
+   char rhs_symbol[256];
+   CompilerScratchLease scratch;
+   const char *done_label;
+   bool is_equal;
+   bool is_not_equal;
+   bool is_le;
+   bool swap = false;
+   int size;
+
+   expr = (ASTNode *) unwrap_expr_node(expr);
+   if (!ctx || !expr || expr->count != 2 || !expr->name) return false;
+   is_equal = !strcmp(expr->name, "==");
+   is_not_equal = !strcmp(expr->name, "!=");
+   is_le = !strcmp(expr->name, "<=");
+   if (!strcmp(expr->name, ">")) swap = true;
+   else if (!strcmp(expr->name, ">=")) { swap = true; is_le = true; }
+   else if (!is_equal && !is_not_equal && strcmp(expr->name, "<") && !is_le) return false;
+   lhs_expr = swap ? expr->children[1] : expr->children[0];
+   rhs_expr = swap ? expr->children[0] : expr->children[1];
+   type = value_compare_integer_work_type(expr->children[0], expr->children[1], ctx, expr);
+   if (!type) type = expr_value_type(lhs_expr, ctx);
+   size = type ? type_size_from_node(type) : 0;
+   if (size <= 0) size = expr_value_size(lhs_expr, ctx);
+   if (size <= 0) size = 1;
+   if (!direct_compare_operand(ctx, lhs_expr, size, &lhs, lhs_symbol, sizeof(lhs_symbol)) ||
+       !direct_compare_operand(ctx, rhs_expr, size, &rhs, rhs_symbol, sizeof(rhs_symbol))) {
+      return false;
+   }
+   require_lvalue_readable(&lhs);
+   require_lvalue_readable(&rhs);
+   emit_lvalue_semantic_use(ctx, &lhs, "read");
+   emit_lvalue_semantic_use(ctx, &rhs, "read");
+
+   compiler_scratch_acquire(ctx, 1, &scratch);
+   compiler_scratch_activate(ctx, &scratch);
+   const char *temp_symbol = compiler_scratch_active_symbol();
+   done_label = next_label("cmp_done");
+   if (!done_label) {
+      compiler_scratch_deactivate(ctx, &scratch);
+      compiler_scratch_release(&scratch);
+      error_unreachable("comparison label generation failed");
+   }
+
+   if (is_equal) {
+      for (int i = size - 1; i >= 0; i--) {
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset + i);
+         emit_fixed_address_op("cmp", rhs_symbol, rhs.offset + i);
+         emit(&es_code, "    bne %s\n", false_label);
+      }
+   }
+   else if (is_not_equal) {
+      for (int i = size - 1; i >= 0; i--) {
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset + i);
+         emit_fixed_address_op("cmp", rhs_symbol, rhs.offset + i);
+         if (i) emit(&es_code, "    bne %s\n", done_label);
+         else emit(&es_code, "    beq %s\n", false_label);
+      }
+   }
+   else {
+      int first = size - 1;
+      if (type_is_signed_integer(type)) {
+         emit_load_a_from_expr_address(rhs_symbol, rhs.offset + size - 1);
+         emit(&es_code, "    eor #$80\n");
+         emit_store_a_to_expr_address(temp_symbol, 0);
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset + size - 1);
+         emit(&es_code, "    eor #$80\n");
+         emit_fixed_address_op("cmp", temp_symbol, 0);
+         emit(&es_code, "    bcc %s\n", done_label);
+         emit(&es_code, "    bne %s\n", false_label);
+         first--;
+      }
+      for (int i = first; i > 0; i--) {
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset + i);
+         emit_fixed_address_op("cmp", rhs_symbol, rhs.offset + i);
+         emit(&es_code, "    bcc %s\n", done_label);
+         emit(&es_code, "    bne %s\n", false_label);
+      }
+      if (first < 0) {
+         if (!is_le) emit(&es_code, "    beq %s\n", false_label);
+      }
+      else {
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset);
+         emit_fixed_address_op("cmp", rhs_symbol, rhs.offset);
+         if (is_le) {
+            emit(&es_code, "    bcc %s\n", done_label);
+            emit(&es_code, "    bne %s\n", false_label);
+         }
+         else {
+            emit(&es_code, "    bcs %s\n", false_label);
+         }
+      }
+   }
+   emit(&es_code, "%s:\n", done_label);
+   free((void *) done_label);
+   compiler_scratch_deactivate(ctx, &scratch);
+   compiler_scratch_release(&scratch);
+   return true;
+}
+
 //! @brief Lower condition branch false from AST/semantic state into generated assembly or linker-visible metadata.
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label) {
    expr = (ASTNode *) unwrap_expr_node(expr);
@@ -3518,6 +3626,10 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    }
 
    if (compile_direct_u8_compare_branch_false(expr, ctx, false_label)) {
+      return true;
+   }
+
+   if (compile_direct_integer_compare_branch_false(expr, ctx, false_label)) {
       return true;
    }
 

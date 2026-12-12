@@ -50,6 +50,7 @@ for my $case ([ 's16', 2, 1 ], [ 'u16', 2, 0 ],
    my ($name, $size, $signed) = @$case;
    my $body = block($name);
    $body !~ /\@cmp_same_sign_/ or die "$name kept the old sign branch\n";
+   $body !~ /^\s+lda\s+#\$0[01]/m or die "$name materialized the comparison result\n";
    $body !~ /jsr\s+_(?:lt|push|pop)/ or die "$name used a machine helper\n";
    my @cmps = ($body =~ /^\s+cmp\s+__vcsc_scratch_\w+(?:\s*\+\s*\d+)?/mg);
    my $expected_cmps = $signed ? 1 : 0;
