@@ -52,8 +52,9 @@ for my $case ([ 's16', 2, 1 ], [ 'u16', 2, 0 ],
    $body !~ /\@cmp_same_sign_/ or die "$name kept the old sign branch\n";
    $body !~ /jsr\s+_(?:lt|push|pop)/ or die "$name used a machine helper\n";
    my @cmps = ($body =~ /^\s+cmp\s+__vcsc_scratch_\w+(?:\s*\+\s*\d+)?/mg);
-   @cmps == $size
-      or die "$name emitted " . scalar(@cmps) . " byte compares, expected $size\n";
+   my $expected_cmps = $signed ? 1 : 0;
+   @cmps == $expected_cmps
+      or die "$name emitted " . scalar(@cmps) . " scratch compares, expected $expected_cmps\n";
    my @flips = ($body =~ /^\s+eor\s+#\$80/mg);
    @flips == ($signed ? 2 : 0)
       or die "$name emitted " . scalar(@flips) . " sign flips, expected " . ($signed ? 2 : 0) . "\n";
