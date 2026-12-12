@@ -213,44 +213,17 @@ bank5 void ai_leaf(void) {
       return;
    }
    // A checked king cannot stand pat: search every legal evasion instead.
-   // ASM-MIGRATION: problematic (evaluate.c26:ai_leaf:7). sweep-030 signed stand-pat comparisons overflow bank5.
-   asm {
-      lda.z ui_hover
-      and #2
-      bne @checked
-      ; Stand-pat beta cutoff, using signed high-byte comparisons.
-      lda.z offset + 1
-      eor #128
-      sta.z startup_scratch + 4
-      lda.z write_port + 1
-      eor #128
-      cmp.z startup_scratch + 4
-      bcc @cut
-      bne @alpha
-      lda.z offset
-      cmp.z write_port
-      bcs @cut
-      @alpha:
-      lda.z operand + 1
-      eor #128
-      cmp.z startup_scratch + 4
-      bcc @raise
-      bne @scan
-      lda.z operand
-      cmp.z offset
-      bcs @scan
-      @raise:
-      lda.z offset
-      sta.z operand
-      lda.z offset + 1
-      sta.z operand + 1
-      jmp @scan
-      @checked:
-      lda #207
-      sta.z offset
-      lda #138
-      sta.z offset + 1
-      @scan:
+   // C26-MIGRATION: evaluate.c26:ai_leaf:7; signed word compares gate stand-pat (sweep-387).
+   if (ui_hover & 2) {
+      offset := 0x8ACF;
+   }
+   else {
+      if ((int16_t)offset >= (int16_t)(uint16_t)write_port) {
+         goto stand_cut;
+      }
+      if ((int16_t)operand.word < (int16_t)offset) {
+         operand.word := offset;
+      }
    }
    ui_hover := (ui_hover & 19) | 8;
    ai_first_source();
@@ -258,6 +231,6 @@ bank5 void ai_leaf(void) {
    ui_valid := 0;
    ai_phase := 0;
    return;
-   asm @cut:;
+   stand_cut:;
    ai_phase := 5;
 }
