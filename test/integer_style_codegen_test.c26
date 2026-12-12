@@ -1,6 +1,6 @@
 // vcsc-cc1
 // expectasm: and #$80
-// expectasm: cmp ge$a
+// expectasm: cmp ge$b
 // forbidasm: _copysxNle
 // forbidasm: _leNule
 

@@ -3404,6 +3404,7 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
    bool is_equal;
    bool is_not_equal;
    bool is_le;
+   bool is_ge;
    bool swap = false;
    int size;
 
@@ -3412,9 +3413,9 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
    is_equal = !strcmp(expr->name, "==");
    is_not_equal = !strcmp(expr->name, "!=");
    is_le = !strcmp(expr->name, "<=");
+   is_ge = !strcmp(expr->name, ">=");
    if (!strcmp(expr->name, ">")) swap = true;
-   else if (!strcmp(expr->name, ">=")) { swap = true; is_le = true; }
-   else if (!is_equal && !is_not_equal && strcmp(expr->name, "<") && !is_le) return false;
+   else if (!is_equal && !is_not_equal && strcmp(expr->name, "<") && !is_le && !is_ge) return false;
    lhs_expr = swap ? expr->children[1] : expr->children[0];
    rhs_expr = swap ? expr->children[0] : expr->children[1];
    type = value_compare_integer_work_type(expr->children[0], expr->children[1], ctx, expr);
@@ -3454,6 +3455,32 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
          emit_fixed_address_op("cmp", rhs_symbol, rhs.offset + i);
          if (i) emit(&es_code, "    bne %s\n", done_label);
          else emit(&es_code, "    beq %s\n", false_label);
+      }
+   }
+   else if (is_ge) {
+      /* False when lhs < rhs. */
+      int first = size - 1;
+      if (type_is_signed_integer(type)) {
+         emit_load_a_from_expr_address(rhs_symbol, rhs.offset + size - 1);
+         emit(&es_code, "    eor #$80\n");
+         emit_store_a_to_expr_address(temp_symbol, 0);
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset + size - 1);
+         emit(&es_code, "    eor #$80\n");
+         emit_fixed_address_op("cmp", temp_symbol, 0);
+         emit(&es_code, "    bcc %s\n", false_label);
+         emit(&es_code, "    bne %s\n", done_label);
+         first--;
+      }
+      for (int i = first; i > 0; i--) {
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset + i);
+         emit_fixed_address_op("cmp", rhs_symbol, rhs.offset + i);
+         emit(&es_code, "    bcc %s\n", false_label);
+         emit(&es_code, "    bne %s\n", done_label);
+      }
+      if (first >= 0) {
+         emit_load_a_from_expr_address(lhs_symbol, lhs.offset);
+         emit_fixed_address_op("cmp", rhs_symbol, rhs.offset);
+         emit(&es_code, "    bcc %s\n", false_label);
       }
    }
    else {

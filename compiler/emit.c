@@ -37,7 +37,7 @@ typedef struct {
 static const char *const peephole_rewrite_kind_names[] = {
    "branch_jmp_invert", "branch_next", "const_alu", "dead_load", "dup_lda", "dup_ldx", "dup_ldy",
    "dup_sta", "dup_status", "dup_stx", "dup_sty", "dup_tax", "dup_tay",
-   "dup_txa", "dup_tya", "jump_next", "never_branch", "shared_rts", NULL
+   "dup_txa", "dup_tya", "jmp_after_rts", "jump_next", "never_branch", "shared_rts", NULL
 };
 
 typedef struct {
@@ -53,6 +53,7 @@ typedef struct {
    int pass_const_alu;
    int pass_dead_load;
    int pass_never_branch;
+   int pass_jmp_after_rts;
    int pass_jump_next;
    int pass_branch_next;
    int pass_branch_jmp_invert;
@@ -1088,6 +1089,34 @@ static bool mnemonic_modifies_memory(const char *mnemonic) {
    return string_in_list(mnemonic, modifies_memory);
 }
 
+//! @brief Drop a JMP that can only follow an RTS.
+static bool remove_jmp_after_rts(PeepholeLine *lines, int count, int index,
+                                PeepholeStats *stats, int *changed) {
+   PeepholeLine *line = &lines[index];
+   (void) count;
+   if (!line->keep || !line->is_generated || line->is_inline_asm || line->is_dra ||
+       !line->is_instruction || strcmp(line->mnemonic, "jmp") || line->label) {
+      return false;
+   }
+   for (int i = index - 1; i >= 0; i--) {
+      PeepholeLine *prev = &lines[i];
+      if (!prev->keep || prev->is_blank_or_comment) continue;
+      if (prev->is_label_only) return false;
+      if (!prev->is_instruction || !prev->is_generated || strcmp(prev->mnemonic, "rts")) {
+         return false;
+      }
+      line->keep = false;
+      stats->pass_removed++;
+      stats->pass_saved += line->size;
+      stats->total_saved += line->size;
+      stats->pass_jmp_after_rts++;
+      log_rewrite("jmp_after_rts", index, line, line->size);
+      *changed = 1;
+      return true;
+   }
+   return false;
+}
+
 //! @brief Run the peephole pass stage of the compiler tool pipeline.
 static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stats) {
    char *reg_a = NULL;
@@ -1111,6 +1140,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
    stats->pass_const_alu = 0;
    stats->pass_dead_load = 0;
    stats->pass_never_branch = 0;
+   stats->pass_jmp_after_rts = 0;
    stats->pass_jump_next = 0;
    stats->pass_branch_next = 0;
    stats->pass_branch_jmp_invert = 0;
@@ -1146,7 +1176,8 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
       if (!line->is_instruction)
          continue;
 
-      if (invert_branch_over_jump(lines, count, i, stats, &changed) ||
+      if (remove_jmp_after_rts(lines, count, i, stats, &changed) ||
+          invert_branch_over_jump(lines, count, i, stats, &changed) ||
           share_conditional_rts(lines, count, i, stats, &changed)) {
          reset_peephole_state(&reg_a, &reg_x, &reg_y, &flags_value, mem_values);
          clear_state(&carry_state);
@@ -1466,7 +1497,7 @@ static void print_peephole_stats(int pass_index, const char *phase, PeepholeLine
    if (!get_xray(XRAY_PEEPHOLE))
       return;
 
-   message("%03d %-10s bytes=%d insns=%d removed=%d saved=%d total_saved=%d dup_load=%d dup_store=%d dup_transfer=%d dup_status=%d const_alu=%d dead_load=%d never_branch=%d jump_next=%d branch_next=%d branch_jmp_invert=%d shared_rts=%d",
+   message("%03d %-10s bytes=%d insns=%d removed=%d saved=%d total_saved=%d dup_load=%d dup_store=%d dup_transfer=%d dup_status=%d const_alu=%d dead_load=%d never_branch=%d jump_next=%d branch_next=%d branch_jmp_invert=%d shared_rts=%d jmp_after_rts=%d",
          pass_index,
          phase,
          count_instruction_bytes(lines, count),

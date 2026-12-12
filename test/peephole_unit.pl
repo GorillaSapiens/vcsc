@@ -138,6 +138,9 @@ int main(void) {
       require_true(preserved, "disabled peephole mode must preserve every recognized generated-assembly pattern (apart from harmless final blank lines)", disabled);
    }
 
+   out = run_pass(".proc dead\n    rts\n    jmp @after\n@after:\n    rts\n.endproc\n");
+   require_true(!contains(out, "jmp @after"), "jmp after rts must be removed", out);
+
    out = run_pass("    bcc @l\n@l:\n    bcs @m\n@m:\n    beq @z\n@z:\n    bne @nz\n@nz:\n    bmi @n\n@n:\n    bpl @o\n@o:\n    bvc @p\n@p:\n    bvs @q\n@q:\n");
    require_true(!contains(out, "bcc @l") && !contains(out, "bcs @m") && !contains(out, "beq @z") && !contains(out, "bne @nz") &&
                 !contains(out, "bmi @n") && !contains(out, "bpl @o") && !contains(out, "bvc @p") && !contains(out, "bvs @q"),

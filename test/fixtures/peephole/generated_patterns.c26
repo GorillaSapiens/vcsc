@@ -23,3 +23,13 @@ void compact_branch(void) {
       branch_out := 2;
    }
 }
+
+void dead_jump(void) {
+   if (branch_value) {
+      branch_out := 1;
+      return;
+   }
+   else {
+      branch_out := 2;
+   }
+}
