@@ -22,6 +22,14 @@ int main(int argc,char**argv){
         for(unsigned i=0;cpu.GetPC()!=0x1800;++i){Machine::check(i<5000,"bounded random/search slice");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
         Machine::check(cycles-start<4100,"random/search slice fits VBLANK");
     };
+    // Check the ROM's bounded remainder for every byte pair, including the
+    // historical zero-divisor case (return the dividend unchanged).
+    for(unsigned divisor=0;divisor<256;++divisor)for(unsigned dividend=0;dividend<256;++dividend){
+        state("value")=uint8_t(dividend);state("ui_glyph")=uint8_t(divisor);
+        call("ai_remainder",4);
+        Machine::check(state("value")==unsigned(divisor?dividend%divisor:dividend),"unsigned byte remainder matches arithmetic");
+        Machine::check(state("ui_glyph")==divisor,"remainder preserves the divisor");
+    }
     // Every nonzero 16-bit generator state occurs exactly once. Its accepted
     // 1..61440 interval maps to all 4096 pairs without modulo bias.
     put_word("operand",1);std::array<unsigned,4096> counts{};std::set<unsigned> seen;

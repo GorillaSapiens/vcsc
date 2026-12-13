@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**140 accepted conversions, 36 pending, zero unvisited**. Hover blocks 8/9
+**141 accepted conversions, 35 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **140 C26 markers** (all accepted) and
-**36 retained assembly markers**,
+inventory now has **141 C26 markers** (all accepted) and
+**35 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1288,6 +1288,17 @@ passes **1002/1002**, including 6,561 boundary combinations in the timed CPU
 test. The full chess suite passes **18/18** with the same UI fixtures,
 assertions and deadlines, running two independent fixtures at a time.
 Evidence: `signed-update-fixes-388/`.
+
+### Follow-up 389: bounded byte remainder
+
+Conversion **141** replaces `ai_remainder` block 54 with an in-place unsigned
+byte remainder. The compiler emits an eight-step loop without quotient storage,
+a helper call, or a hard branch-page constraint. `ai_remainder` stays at 22
+bytes, and the ROM, linked routine layouts, bank use, 126 RIOT bytes and nine
+stack metrics match `d4b4faf1`. The random CPU oracle checks all 65,536 byte
+pairs, including the existing zero-divisor behavior. Focused checks pass
+**3/3** and iteration passes **1003/1003**. The byte-identical ROM inherits
+sweep 388's full chess validation. Evidence: `byte-remainder-389/`.
 
 ### Current validation policy
 

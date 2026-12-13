@@ -5787,6 +5787,58 @@ static void emit_direct_shift_memory(const char *address, int offset, const char
    }
 }
 
+//! @brief Compute an unsigned byte remainder in place when the quotient is dead.
+//! The destination supplies the dividend bits; A holds the remainder, with the
+//! carry from ROL supplying the ninth bit. A zero divisor leaves the dividend.
+static bool compile_discarded_u8_remainder(ASTNode *stmt, Context *ctx) {
+   ASTNode *store = (ASTNode *) unwrap_expr_node(stmt);
+   ASTNode *lhs, *rhs, *divisor;
+   LValueRef dst, den;
+   char dst_symbol[256], den_symbol[256], dst_buffer[256], den_buffer[256];
+   if (!ctx || ctx->register_x_active || !store || strcmp(store->name, "assign_expr") ||
+       store->count != 3 || !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !(rhs = (ASTNode *) unwrap_expr_node(store->children[2])) || strcmp(rhs->name, "%") ||
+       rhs->count != 2) return false;
+
+   lhs = (ASTNode *) unwrap_expr_node(store->children[1]);
+   divisor = (ASTNode *) unwrap_expr_node(rhs->children[1]);
+   if (classify_incdec_lvalue_expr(lhs, NULL, NULL) ||
+       classify_incdec_lvalue_expr(divisor, NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, lhs, &dst, dst_symbol, sizeof(dst_symbol)) ||
+       !stmt_direct_u8_lvalue_matches_ref(ctx, rhs->children[0], &dst, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, divisor, &den, den_symbol, sizeof(den_symbol)) ||
+       !type_is_unsigned_integer(dst.type) || !type_is_unsigned_integer(den.type) ||
+       dst.is_address_view || den.is_address_view || dst.read_expr || dst.write_expr ||
+       den.read_expr || den.write_expr || dst.offset < 0 || den.offset < 0 ||
+       (!strcmp(dst_symbol, den_symbol) && dst.offset == den.offset)) return false;
+
+   require_lvalue_readable(&dst);
+   require_lvalue_writable(&dst);
+   require_lvalue_readable(&den);
+   emit_lvalue_semantic_use(ctx, &dst, "read");
+   emit_lvalue_semantic_use(ctx, &den, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+
+   const char *loop = next_label("remainder_bit");
+   const char *subtract = next_label("remainder_subtract");
+   const char *next = next_label("remainder_next");
+   if (!loop || !subtract || !next) error_unreachable("remainder label generation failed");
+   const char *dst_address = assembler_address_expr(dst_symbol, dst_buffer, sizeof(dst_buffer));
+   const char *den_address = assembler_address_expr(den_symbol, den_buffer, sizeof(den_buffer));
+   emit(&es_code, "    lda #0\n    ldx #8\n%s:\n", loop);
+   emit_direct_shift_memory(dst_address, dst.offset, "asl");
+   emit(&es_code, "    rol a\n    bcs %s\n", subtract);
+   emit_fixed_address_op("cmp", den_address, den.offset);
+   emit(&es_code, "    bcc %s\n%s:\n    sec\n", next, subtract);
+   emit_fixed_address_op("sbc", den_address, den.offset);
+   emit(&es_code, "%s:\n    dex\n    bne %s\n", next, loop);
+   emit_store_a_to_expr_address(dst_address, dst.offset);
+   free((void *) loop);
+   free((void *) subtract);
+   free((void *) next);
+   return true;
+}
+
 //! @brief Lower a discarded directly addressed word shift without expression scratch.
 //! The final ROR/ROL leaves the shifted-out bit in carry for a following flag test.
 static bool compile_discarded_u16_shift(ASTNode *stmt, Context *ctx) {
@@ -8042,7 +8094,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             compile_return_stmt(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "expr") || !strcmp(stmt->name, "assign_expr")) {
-            if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
+             if (!compile_discarded_u8_remainder(stmt, ctx) &&
+                 !compile_discarded_u8_memory_shift(stmt, ctx) &&
                 !compile_discarded_word_incdec(stmt, ctx) && !compile_direct_word_negate_store(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
@@ -8086,7 +8139,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
             compile_statement_list(stmt, ctx);
          }
          else {
-            if (!compile_discarded_u8_memory_shift(stmt, ctx) &&
+             if (!compile_discarded_u8_remainder(stmt, ctx) &&
+                 !compile_discarded_u8_memory_shift(stmt, ctx) &&
                 !compile_discarded_word_incdec(stmt, ctx) && !compile_direct_word_negate_store(stmt, ctx) && !compile_discarded_u16_shift(stmt, ctx) && !compile_discarded_integer_delta(stmt, ctx) && !compile_discarded_u16_delta(stmt, ctx) &&
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }

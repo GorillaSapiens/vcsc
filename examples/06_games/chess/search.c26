@@ -809,25 +809,8 @@ bank1 void ai_random_choice(void) {
    ai_random_advance();
 }
 bank4 void ai_remainder(void) {
-   // Eight bounded binary division steps, including a ninth carry bit.
-   // ASM-MIGRATION: problematic (search.c26:ai_remainder:54). sweep-075 C26 modulo lowering overflows bank4.
-   asm {
-      lda #0
-      ldx #8
-      @divide:
-      asl.z startup_scratch + 4
-      rol a
-      bcs @subtract
-      cmp.z ui_glyph
-      bcc @bit_done
-      @subtract:
-      sec
-      sbc.z ui_glyph
-      @bit_done:
-      dex
-      bne.same @divide
-      sta.z startup_scratch + 4
-   }
+   // C26-MIGRATION: search.c26:ai_remainder:54; quotient-free byte remainder (sweep-389).
+   value := value % ui_glyph;
 }
 // The enlarged bishop coordinate table needs bank 1's remaining bytes.
 bank2 void ai_random_exhausted(void) {
