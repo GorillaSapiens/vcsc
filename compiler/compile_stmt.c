@@ -2338,6 +2338,18 @@ static bool compile_index_register_mask_select(ASTNode *node, Context *ctx) {
 }
 
 //! @brief Lower if stmt from AST/semantic state into generated assembly or linker-visible metadata.
+//! @brief Return the logical inverse of a comparison operator.
+static const char *negate_compare_operator(const char *op) {
+   if (!op) return NULL;
+   if (!strcmp(op, "==")) return "!=";
+   if (!strcmp(op, "!=")) return "==";
+   if (!strcmp(op, "<")) return ">=";
+   if (!strcmp(op, ">=")) return "<";
+   if (!strcmp(op, "<=")) return ">";
+   if (!strcmp(op, ">")) return "<=";
+   return NULL;
+}
+
 static void compile_if_stmt(ASTNode *node, Context *ctx) {
    ASTNode *bound_cond = node && node->count > 0 ? node->children[0] : NULL;
    bool bound_truth = false;
@@ -2362,6 +2374,25 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
    if (compile_index_register_mask_select(node, ctx)) return;
    if (compile_pointer_truth_goto(node, ctx)) return;
    if (compile_compact_pointer_u8_conditional_update(node, ctx)) return;
+
+   if (node && node->count == 2) {
+      ASTNode *then_stmt = single_branch_statement(node->children[1]);
+      ASTNode *cond = (ASTNode *) unwrap_expr_node(node->children[0]);
+      if (then_stmt && !strcmp(then_stmt->name, "goto_stmt") && then_stmt->count > 0 &&
+          then_stmt->children[0] && cond && cond->count == 2) {
+         const char *negated = negate_compare_operator(cond->name);
+         if (negated) {
+            char target[512];
+            const char *original = cond->name;
+            bool lowered;
+            guard_goto_target(then_stmt, ctx, target, sizeof(target));
+            cond->name = negated;
+            lowered = compile_condition_branch_false(cond, ctx, target);
+            cond->name = original;
+            if (lowered) return;
+         }
+      }
+   }
 
    if (node && node->count > 2 && node->children[2] && !is_empty(node->children[2])) {
       ASTNode *then_stmt = single_branch_statement(node->children[1]);

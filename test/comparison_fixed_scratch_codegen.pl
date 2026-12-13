@@ -27,6 +27,7 @@ void s16(int16_t a, int16_t b) { if (a < b) { } }
 void u16(uint16_t a, uint16_t b) { if (a < b) { } }
 void s32(int32_t a, int32_t b) { if (a < b) { } }
 void u32(uint32_t a, uint32_t b) { if (a < b) { } }
+void goto_s16(int16_t a, int16_t b) { if (a < b) { goto out; } a := 1; out:; }
 void main(void) { }
 C26
 close $fh or die "close $src: $!\n";
@@ -60,5 +61,9 @@ for my $case ([ 's16', 2, 1 ], [ 'u16', 2, 0 ],
    @flips == ($signed ? 2 : 0)
       or die "$name emitted " . scalar(@flips) . " sign flips, expected " . ($signed ? 2 : 0) . "\n";
 }
+
+my $goto_body = block('goto_s16');
+$goto_body =~ /bcc \@user_out/ or die "goto condition did not branch directly to its target\n";
+$goto_body !~ /jmp \@user_out/ or die "goto condition still routed through a jump\n";
 
 print "comparison fixed scratch codegen passed\n";
