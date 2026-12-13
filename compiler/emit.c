@@ -1515,7 +1515,8 @@ static void print_peephole_stats(int pass_index, const char *phase, PeepholeLine
          stats->pass_jump_next,
          stats->pass_branch_next,
          stats->pass_branch_jmp_invert,
-         stats->pass_shared_rts);
+         stats->pass_shared_rts,
+         stats->pass_jmp_after_rts);
 }
 
 //! @brief Emit peephole optimize for compiler assembly emitter diagnostics or output files.

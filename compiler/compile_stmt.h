@@ -16,6 +16,7 @@ typedef struct StatementCompileState {
 
 void predeclare_statement_list(ASTNode *node, Context *ctx);
 void compile_statement_list(ASTNode *node, Context *ctx);
+void emit_statement_source_marker(const ASTNode *node);
 void statement_compile_state_push(StatementCompileState *saved);
 void statement_compile_state_pop(const StatementCompileState *saved);
 

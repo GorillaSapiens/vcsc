@@ -12,21 +12,48 @@ push@cases,['reset',0,0,0,0,0,1],['reset-bw',1,0,0,0,0,1];
 push@cases,['reset-round-trip',0,0,0,0,0,2],['reset-round-trip-bw',1,0,0,0,0,2];
 for my$view(0,1){for my$choice(1..4){push@cases,["promotion-$view-$choice",$view,0,0,0,0,0,$choice];}}
 for my$view(0,1){for my$file(1,2){push@cases,["hover-$view-$file",$view,0,0,0,0,0,0,$file];}}
-for my$case(@cases){
- local@ENV{qw(FLIPPED TEST_UI TEST_FLIP TEST_ACCENTS TEST_SPECIAL TEST_RESET TEST_PROMOTION TEST_HOVER)}=@$case[1..8];
+my @jobs;
+for my$case(@cases){push @jobs, [$case->[0], sub {
+  local@ENV{qw(FLIPPED TEST_UI TEST_FLIP TEST_ACCENTS TEST_SPECIAL TEST_RESET TEST_PROMOTION TEST_HOVER)}=@$case[1..8];
  open my$f,'-|',$^X,"$repo/test/chess/build_ui.pl",$repo,"$tmp/$case->[0]"or die$!;
  local$/;my$result=<$f>//'';close$f or die"independent UI $case->[0] failed\n$result";
  $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die"missing native evidence\n$result";
  $result=~/Native splash progress: \d+ frames, all 16 cells in order: ok/ or die"missing native splash progress evidence\n$result";
  if($case->[2]||$case->[5]||$case->[7]){$result=~/Fixture controls: .*65536 state combinations, exact inputs and preserved scratch: ok/ or die"missing fixture input truth table\n$result";}
  if($case->[0]eq'normal'){$result=~/independent UI CPU: .*: ok/&&$result=~/Rules ROM: 40960 candidate moves/&&$result=~/Promotion: .*: ok/&&$result=~/Special moves: .*: ok/&&$result=~/RESET: .*: ok/ or die"missing CPU evidence\n$result";}
-}
+}];}
 for my$view(0,1){for my$level(0..6){
- local$ENV{TEST_LEVEL}=$level;local$ENV{FLIPPED}=$view;
+ push @jobs, ["level-$view-$level", sub {
+  local$ENV{TEST_LEVEL}=$level;local$ENV{FLIPPED}=$view;
  open my$f,'-|',$^X,"$repo/test/chess/build_ui.pl",$repo,"$tmp/level-$view-$level"or die$!;
  local$/;my$result=<$f>//'';close$f or die"native level corner failed\n$result";
- $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die$result;
- }}
+  $result=~/independent UI: 86400 exact pixels, full nine-row artwork, \d+ stable 262-line frames: ok/ or die$result;
+ }];}}
+
+# Each fixture owns its output directory and reserves its own X display. Run
+# two at a time so serial builds don't exhaust the existing matrix deadline.
+my %active;
+my @failed;
+while (@jobs || %active) {
+   while (@jobs && keys(%active) < 2 && !@failed) {
+      my ($name, $run) = @{shift @jobs};
+      my $pid = fork();
+      defined $pid or die "fork UI fixture $name: $!\n";
+      if (!$pid) {
+         $run->();
+         exit 0;
+      }
+      $active{$pid} = $name;
+   }
+   last unless %active;
+   my $pid = wait();
+   $pid >= 0 && exists $active{$pid} or die "wait for UI fixture: $!\n";
+   my $status = $?;
+   my $name = delete $active{$pid};
+   push @failed, "$name (status $status)" if $status;
+}
+die 'UI fixtures failed: ' . join(', ', @failed) . "\n" if @failed;
+
 sub rom{open my$f,'<:raw',$_[0]or die$!;local$/;return<$f>}
 my$normal=rom("$tmp/normal/vcs_chess.3e.bin");length($normal)==16384 or die'production ROM size';
 my$map=rom("$tmp/normal/chess.map");

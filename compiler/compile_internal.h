@@ -216,7 +216,9 @@ void emit_copy_scratch_to_scratch_convert(int dst_offset, int dst_size, const AS
 void emit_runtime_binary_scratch(const char *helper, int dst_offset, int lhs_offset, int rhs_offset, int size);
 void emit_fixed_bitwise_scratch(const char *mnemonic, int dst_offset, int lhs_offset, int rhs_offset, int size);
 void emit_fixed_twos_complement_scratch(int offset, int size);
-void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_offset, int rhs_offset, int size);
+void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_offset,
+                                int rhs_offset, int size, bool preserve_rhs);
+ASTNode *unwrap_fixed_binary_casts(ASTNode *expr, Context *ctx, int size);
 const char *int_mul_helper_name(const ASTNode *type);
 int int_mul_result_offset(const ASTNode *type, int dst_offset, int size);
 const char *int_div_helper_name(const ASTNode *type);

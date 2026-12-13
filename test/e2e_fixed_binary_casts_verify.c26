@@ -1,0 +1,43 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// CC0-1.0.
+include "machine_6502.c26"
+
+uint16_t word;
+uint16_t bound;
+uint16_t negated;
+uint8_t failures;
+
+uint8_t signed_ranges(int16_t selector) {
+   switch (selector) {
+      case -3 to -1: return 1;
+      case 3: return 2;
+      case 100 to 102: return 3;
+      default: return 4;
+   }
+}
+
+void main(void) {
+   word := 0x0100;
+   bound := 1;
+   if (!((uint16_t)(uint8_t)word < bound)) {
+      failures |= 1;
+   }
+   negated := -(uint16_t)(uint8_t)word;
+   if (negated != 0) {
+      failures |= 2;
+   }
+   negated := (uint16_t)(uint8_t)(-word);
+   if (negated != 0) {
+      failures |= 4;
+   }
+   if (signed_ranges(-4) != 4 || signed_ranges(-3) != 1 ||
+       signed_ranges(-2) != 1 || signed_ranges(-1) != 1 || signed_ranges(0) != 4 ||
+       signed_ranges(3) != 2 || signed_ranges(100) != 3 || signed_ranges(103) != 4) {
+      failures |= 8;
+   }
+   $X := failures;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

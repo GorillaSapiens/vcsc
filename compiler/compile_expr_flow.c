@@ -23,6 +23,7 @@
 #include "compile_inline_specialize.h"
 #include "compile_internal.h"
 #include "compile_lvalue.h"
+#include "compile_stmt.h"
 #include "compile_function_registry.h"
 #include "compile_support.h"
 #include "compile_type.h"
@@ -3301,21 +3302,12 @@ static bool compile_dra_register_compare_branch_false(ASTNode *expr, const char 
    return true;
 }
 
-//! @brief Strip casts that do not change the storage width of a compare operand.
-static ASTNode *strip_compare_casts(ASTNode *expr) {
-   ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
-   while (node && !strcmp(node->name, "cast") && node->count == 2) {
-      node = (ASTNode *) unwrap_expr_node(node->children[1]);
-   }
-   return node;
-}
-
 //! @brief Resolve one directly addressed compare operand of an exact width.
 static bool direct_compare_operand(Context *ctx, ASTNode *expr, int size,
                                    LValueRef *out, char *symbol, size_t symbol_size) {
    LValueRef lv;
    ContextEntry entry;
-   ASTNode *value = strip_compare_casts(expr);
+   ASTNode *value = unwrap_fixed_binary_casts(expr, ctx, size);
    if (!ctx || !value || classify_incdec_lvalue_expr(value, NULL, NULL) ||
        !resolve_lvalue(ctx, value, &lv) || !lv.name ||
        lv.size != size || type_is_bcd_integer(lv.type) ||
@@ -3391,7 +3383,9 @@ static void emit_direct_compare(const ASTNode *type, const char *op,
 
 //! @brief Compare directly addressed values and branch straight to the false target.
 static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *ctx,
-                                                        const char *false_label) {
+                                                         const char *false_label,
+                                                         const char *shared_bias,
+                                                         bool reuse_bias) {
    const ASTNode *type;
    ASTNode *lhs_expr;
    ASTNode *rhs_expr;
@@ -3432,13 +3426,10 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
    emit_lvalue_semantic_use(ctx, &lhs, "read");
    emit_lvalue_semantic_use(ctx, &rhs, "read");
 
-   compiler_scratch_acquire(ctx, 1, &scratch);
-   compiler_scratch_activate(ctx, &scratch);
-   const char *temp_symbol = compiler_scratch_active_symbol();
+   if (!shared_bias) compiler_scratch_acquire(ctx, 1, &scratch);
+   const char *temp_symbol = shared_bias ? shared_bias : scratch.symbol;
    done_label = next_label("cmp_done");
    if (!done_label) {
-      compiler_scratch_deactivate(ctx, &scratch);
-      compiler_scratch_release(&scratch);
       error_unreachable("comparison label generation failed");
    }
 
@@ -3461,9 +3452,11 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
       /* False when lhs < rhs. */
       int first = size - 1;
       if (type_is_signed_integer(type)) {
-         emit_load_a_from_expr_address(rhs_symbol, rhs.offset + size - 1);
-         emit(&es_code, "    eor #$80\n");
-         emit_store_a_to_expr_address(temp_symbol, 0);
+         if (!reuse_bias) {
+            emit_load_a_from_expr_address(rhs_symbol, rhs.offset + size - 1);
+            emit(&es_code, "    eor #$80\n");
+            emit_store_a_to_expr_address(temp_symbol, 0);
+         }
          emit_load_a_from_expr_address(lhs_symbol, lhs.offset + size - 1);
          emit(&es_code, "    eor #$80\n");
          emit_fixed_address_op("cmp", temp_symbol, 0);
@@ -3486,9 +3479,11 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
    else {
       int first = size - 1;
       if (type_is_signed_integer(type)) {
-         emit_load_a_from_expr_address(rhs_symbol, rhs.offset + size - 1);
-         emit(&es_code, "    eor #$80\n");
-         emit_store_a_to_expr_address(temp_symbol, 0);
+         if (!reuse_bias) {
+            emit_load_a_from_expr_address(rhs_symbol, rhs.offset + size - 1);
+            emit(&es_code, "    eor #$80\n");
+            emit_store_a_to_expr_address(temp_symbol, 0);
+         }
          emit_load_a_from_expr_address(lhs_symbol, lhs.offset + size - 1);
          emit(&es_code, "    eor #$80\n");
          emit_fixed_address_op("cmp", temp_symbol, 0);
@@ -3519,8 +3514,73 @@ static bool compile_direct_integer_compare_branch_false(ASTNode *expr, Context *
    }
    emit(&es_code, "%s:\n", done_label);
    free((void *) done_label);
-   compiler_scratch_deactivate(ctx, &scratch);
-   compiler_scratch_release(&scratch);
+   if (!shared_bias) compiler_scratch_release(&scratch);
+   return true;
+}
+
+//! @brief Find the RHS of a signed direct less-than guard without an else arm.
+static bool signed_comparison_rhs(Context *ctx, ASTNode *stmt, LValueRef *rhs,
+                                  char *symbol, size_t symbol_size) {
+   LValueRef lhs;
+   char lhs_symbol[256];
+   if (!stmt || strcmp(stmt->name, "if_stmt") || stmt->count != 2) return false;
+   ASTNode *cond = (ASTNode *) unwrap_expr_node(stmt->children[0]);
+   if (!cond || strcmp(cond->name, "<") || cond->count != 2) return false;
+   const ASTNode *type = value_compare_integer_work_type(cond->children[0], cond->children[1], ctx, cond);
+   if (!type || !type_is_signed_integer(type)) return false;
+   int size = type_size_from_node(type);
+   return size >= 2 && size <= 4 &&
+          direct_compare_operand(ctx, cond->children[0], size, &lhs, lhs_symbol, sizeof(lhs_symbol)) &&
+          direct_compare_operand(ctx, cond->children[1], size, rhs, symbol, symbol_size) &&
+          !rhs->read_expr && !rhs->write_expr;
+}
+
+//! @brief Prove the intervening code consists solely of direct, disjoint copies.
+static bool comparison_bias_survives(Context *ctx, ASTNode *body, const char *protected_symbol) {
+   if (!body || strcmp(body->name, "statement_list")) return false;
+   for (int i = 0; i < body->count; i++) {
+      ASTNode *stmt = (ASTNode *) unwrap_expr_node(body->children[i]);
+      LValueRef dst, src;
+      char dst_symbol[256], src_symbol[256];
+      if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+          !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=")) return false;
+      int size = expr_value_size(stmt->children[1], ctx);
+      if (!direct_compare_operand(ctx, stmt->children[1], size, &dst, dst_symbol, sizeof(dst_symbol)) ||
+          !direct_compare_operand(ctx, stmt->children[2], size, &src, src_symbol, sizeof(src_symbol)) ||
+          dst.read_expr || dst.write_expr || src.read_expr || src.write_expr ||
+          strcmp(dst_symbol, protected_symbol) == 0) return false;
+   }
+   return true;
+}
+
+//! @brief Share the sign-biased high byte across adjacent signed less-than guards.
+bool compile_signed_comparison_pair(Context *ctx, ASTNode *first, ASTNode *second) {
+   LValueRef rhs1, rhs2;
+   char symbol1[256], symbol2[256];
+   CompilerScratchLease bias;
+   if (!ctx || ctx->pointer_low_range_known ||
+       !signed_comparison_rhs(ctx, first, &rhs1, symbol1, sizeof(symbol1)) ||
+       !signed_comparison_rhs(ctx, second, &rhs2, symbol2, sizeof(symbol2)) ||
+       strcmp(symbol1, symbol2) || rhs1.offset != rhs2.offset || rhs1.size != rhs2.size ||
+       !comparison_bias_survives(ctx, first->children[1], symbol1)) return false;
+
+   const char *after_first = next_label("if_false");
+   const char *after_second = next_label("if_false");
+   if (!after_first || !after_second) error_unreachable("comparison label generation failed");
+
+   compiler_scratch_acquire(ctx, 1, &bias);
+   if (!compile_direct_integer_compare_branch_false(first->children[0], ctx, after_first, bias.symbol, false))
+      error_unreachable("prevalidated comparison changed shape");
+   compile_statement_list(first->children[1], ctx);
+   emit(&es_code, "%s:\n", after_first);
+   emit_statement_source_marker(second);
+   if (!compile_direct_integer_compare_branch_false(second->children[0], ctx, after_second, bias.symbol, true))
+      error_unreachable("prevalidated comparison changed shape");
+   compiler_scratch_release(&bias);
+   compile_statement_list(second->children[1], ctx);
+   emit(&es_code, "%s:\n", after_second);
+   free((void *) after_first);
+   free((void *) after_second);
    return true;
 }
 
@@ -3656,7 +3716,7 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
       return true;
    }
 
-   if (compile_direct_integer_compare_branch_false(expr, ctx, false_label)) {
+   if (compile_direct_integer_compare_branch_false(expr, ctx, false_label, NULL, false)) {
       return true;
    }
 
@@ -3745,7 +3805,7 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
             compiler_scratch_release(&scratch);
             return false;
          }
-         emit_fixed_compare_scratch(type, helper, lhs.offset, rhs.offset, size);
+          emit_fixed_compare_scratch(type, helper, lhs.offset, rhs.offset, size, false);
       }
       compiler_scratch_deactivate(ctx, &scratch);
       compiler_scratch_release(&scratch);

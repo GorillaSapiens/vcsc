@@ -1,6 +1,7 @@
 // CC0-1.0. Independent cartridge CPU witness for turn budgets and iterative search.
 #define VCSC_CHESS_ROM_BYTES 16384
 #include "machine.hpp"
+#include <algorithm>
 #include <map>
 #include <regex>
 #include <string>
@@ -162,6 +163,32 @@ int main(int argc,char**argv){
         }
     }
     Machine::check(witnesses>1000&&promotions&&en_passant>=8,"prefilter coverage includes promotions and both en-passant colors/parities");
+    // Enter the actual inlined score update through the bank2 controller.
+    // Ply one bypasses the root-only reversal penalty; cursor 17 advances once.
+    const int scores[]={-32768,-257,-256,-1,0,1,255,256,32767};
+    auto set_score=[&](const char*name,int score){
+        const uint16_t word=uint16_t(score);
+        state(name)=uint8_t(word);m.riot.at(sy.at(name)-127)=uint8_t(word>>8);
+    };
+    auto score_at=[&](const char*name){
+        return int(int16_t(unsigned(state(name))+(unsigned(m.riot.at(sy.at(name)-127))<<8)));
+    };
+    for(int child:scores)for(int best:scores)for(int alpha:scores)for(int beta:scores){
+        state("ai_ply")=1;state("ai_stop")=0;state("startup_phase")=10;
+        state("ui_selected")=12;state("ui_cursor")=17;
+        state("ui_pending")=42;state("ui_promotion")=43;
+        set_score("ui_colors",child);set_score("offset",best);
+        set_score("operand",alpha);set_score("write_port",beta);
+        call("ai_control",2);
+        const bool better=best<child;
+        const int raised=std::max(alpha,child);
+        Machine::check(score_at("offset")==std::max(best,child),"best-score update uses strict signed order");
+        Machine::check(state("ui_pending")==unsigned(better?12:42)&&state("ui_promotion")==unsigned(better?17:43),
+                       "worse or tied child preserves the move paired with the best score");
+        Machine::check(score_at("operand")==raised&&score_at("write_port")==beta,"alpha raises independently and beta is unchanged");
+        Machine::check(state("startup_phase")==unsigned(raised<beta?0:5)&&state("ui_cursor")==unsigned(raised<beta?18:17),
+                       "alpha below beta advances once; alpha at or above beta cuts");
+    }
     RulesBoard b{};b[4]=6;b[60]=14;b[8]=1;b[48]=9;b[57]=11;
     auto begin=[&](){
         for(unsigned i=0;i<32;++i)m.board_data()[i]=uint8_t(b[2*i]|(b[2*i+1]<<4));

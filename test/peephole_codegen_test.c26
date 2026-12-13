@@ -14,6 +14,7 @@
 // expecterr: total_saved=3
 // expecterr: dup_load=0
 // expecterr: jump_next=1
+// expecterr: jmp_after_rts=0
 
 include "machine_6502.c26"
 

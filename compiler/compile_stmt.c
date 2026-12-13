@@ -38,7 +38,7 @@ void emit_mem_region_metadata_for_modifiers(const ASTNode *origin, const ASTNode
 
 
 //! @brief Mark subsequent generated assembly with its originating C26 statement.
-static void emit_statement_source_marker(const ASTNode *node) {
+void emit_statement_source_marker(const ASTNode *node) {
    if (!listing_provenance_enabled() || !node || !node->file || node->line <= 0) {
       return;
    }
@@ -4271,7 +4271,7 @@ static void compile_switch_stmt(ASTNode *node, Context *ctx) {
                error_user("[%s:%d.%d] invalid case expression", low->file, low->line, low->column);
                continue;
             }
-            emit_fixed_compare_scratch(type, "==", lhs.offset, rhs.offset, size);
+             emit_fixed_compare_scratch(type, "==", lhs.offset, rhs.offset, size, false);
             stmt_fixed_scratch_deactivate(ctx, &scratch);
             emit(&es_code, "    bne %s\n", case_labels[i]);
             continue;
@@ -4313,7 +4313,8 @@ static void compile_switch_stmt(ASTNode *node, Context *ctx) {
                error_user("[%s:%d.%d] invalid case range start", ordered_low->file, ordered_low->line, ordered_low->column);
                continue;
             }
-            emit_fixed_compare_scratch(type, "<=", rhs.offset, lhs.offset, size);
+             /* The selector is the RHS here and remains live across cases. */
+             emit_fixed_compare_scratch(type, "<=", rhs.offset, lhs.offset, size, true);
             stmt_fixed_scratch_deactivate(ctx, &scratch);
             emit(&es_code, "    beq %s\n", skip_label);
 
@@ -4325,7 +4326,7 @@ static void compile_switch_stmt(ASTNode *node, Context *ctx) {
                error_user("[%s:%d.%d] invalid case range end", ordered_high->file, ordered_high->line, ordered_high->column);
                continue;
             }
-            emit_fixed_compare_scratch(type, "<=", lhs.offset, rhs.offset, size);
+             emit_fixed_compare_scratch(type, "<=", lhs.offset, rhs.offset, size, false);
             stmt_fixed_scratch_deactivate(ctx, &scratch);
             emit(&es_code, "    bne %s\n", case_labels[i]);
             emit(&es_code, "%s:\n", skip_label);
@@ -4340,7 +4341,7 @@ static void compile_switch_stmt(ASTNode *node, Context *ctx) {
          error_user("[%s:%d.%d] invalid case expression", case_expr->file, case_expr->line, case_expr->column);
          continue;
       }
-      emit_fixed_compare_scratch(type, "==", lhs.offset, rhs.offset, size);
+       emit_fixed_compare_scratch(type, "==", lhs.offset, rhs.offset, size, false);
       stmt_fixed_scratch_deactivate(ctx, &scratch);
       emit(&es_code, "    bne %s\n", case_labels[i]);
    }
@@ -5820,15 +5821,6 @@ static bool compile_discarded_u16_shift(ASTNode *stmt, Context *ctx) {
    return true;
 }
 
-//! @brief Strip casts that only reinterpret a 16-bit scalar during negation.
-static ASTNode *strip_negate_casts(ASTNode *expr) {
-   ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
-   while (node && !strcmp(node->name, "cast") && node->count == 2) {
-      node = (ASTNode *) unwrap_expr_node(node->children[1]);
-   }
-   return node;
-}
-
 //! @brief Resolve a directly addressed 16-bit scalar, including pointer storage.
 static bool direct_negate_target(Context *ctx, ASTNode *expr,
                                  LValueRef *out, char *symbol, size_t size) {
@@ -5858,9 +5850,9 @@ static bool compile_direct_word_negate_store(ASTNode *stmt, Context *ctx) {
        !store->children[0] || !store->children[0]->strval ||
        strcmp(store->children[0]->strval, ":=") ||
        !(lhs = (ASTNode *) unwrap_expr_node(store->children[1])) ||
-       !(rhs = strip_negate_casts(store->children[2])) ||
+       !(rhs = unwrap_fixed_binary_casts(store->children[2], ctx, 2)) ||
        strcmp(rhs->name, "-") || rhs->count != 1 ||
-       !(inner = strip_negate_casts(rhs->children[0])) ||
+       !(inner = unwrap_fixed_binary_casts(rhs->children[0], ctx, 2)) ||
        !direct_negate_target(ctx, lhs, &dst, dst_symbol, sizeof(dst_symbol)) ||
        !direct_negate_target(ctx, inner, &src, src_symbol, sizeof(src_symbol))) return false;
    require_lvalue_readable(&src);
@@ -7834,9 +7826,15 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int reused_pointer_skip = 0;
       int direct_u8_chain_count = 0;
 
-      emit_statement_source_marker(stmt);
+       emit_statement_source_marker(stmt);
 
-      direct_u8_chain_count = compile_guarded_samples(node, i, ctx);
+       if (i + 1 < node->count &&
+           compile_signed_comparison_pair(ctx, stmt, node->children[i + 1])) {
+          ++i;
+          continue;
+       }
+
+       direct_u8_chain_count = compile_guarded_samples(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_private_byte_goto_chain(node, i, ctx);
       if (direct_u8_chain_count) {

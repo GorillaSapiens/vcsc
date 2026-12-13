@@ -503,63 +503,23 @@ bank5 void ai_next(void) {
       ui_hover &= 27;
    }
 }
-// Signed 16-bit comparisons, register-only: ui_colors.bytes[0..1] is the returned
-// child value, offset the best, operand alpha, write_port beta.
+// Signed 16-bit scores: ui_colors.word is the returned child value, offset the
+// best, operand alpha, and write_port beta.
 inline void ai_update(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_update:32). Coupled sweep-087 with block 33 overflows bank2.
-   asm {
-      lda.z ui_colors + 1
-      eor #128
-      sta.z startup_scratch + 4
-      lda.z offset + 1
-      eor #128
-      cmp.z startup_scratch + 4
-      bcc @better
-      bne @alpha
-      lda.z offset
-      cmp.z ui_colors
-      bcs @alpha
-      @better:
-      lda.z ui_colors
-      sta.z offset
-      lda.z ui_colors + 1
-      sta.z offset + 1
+   // C26-MIGRATION: search.c26:ai_update:32; keep the move paired with the best score (sweep-388).
+   if ((int16_t)offset < (int16_t)ui_colors.word) {
+      offset := ui_colors.word;
+      ui_pending := ui_selected;
+      ui_promotion := ui_cursor;
    }
-   ui_pending := ui_selected;
-   ui_promotion := ui_cursor;
-   // ASM-MIGRATION: problematic (search.c26:ai_update:33). Coupled signed score/bounds update in sweep-087 overflows bank2.
-   asm {
-      @alpha:
-      lda.z operand + 1
-      eor #128
-      cmp.z startup_scratch + 4
-      bcc @raise
-      bne @bound
-      lda.z operand
-      cmp.z ui_colors
-      bcs @bound
-      @raise:
-      lda.z ui_colors
-      sta.z operand
-      lda.z ui_colors + 1
-      sta.z operand + 1
-      @bound:
-      lda.z write_port + 1
-      eor #128
-      sta.z startup_scratch + 4
-      lda.z operand + 1
-      eor #128
-      cmp.z startup_scratch + 4
-      bcc @advance
-      bne @cut
-      lda.z operand
-      cmp.z write_port
-      bcc @advance
-      @cut:
+   // C26-MIGRATION: search.c26:ai_update:33; raise alpha before testing beta (sweep-388).
+   if ((int16_t)operand.word < (int16_t)ui_colors.word) {
+      operand.word := ui_colors.word;
    }
-   ai_phase := 5;
-   return;
-   asm @advance:;
+   if ((int16_t)operand.word >= (int16_t)(uint16_t)write_port) {
+      ai_phase := 5;
+      return;
+   }
    ai_next();
    ai_phase := 0;
 }

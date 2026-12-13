@@ -544,6 +544,25 @@ const ASTNode *expr_value_declarator(ASTNode *expr, Context *ctx) {
 }
 
 
+//! @brief Peel only casts that preserve all bits of a fixed-width binary scalar.
+//! Return NULL for any intervening conversion that the caller must lower normally.
+ASTNode *unwrap_fixed_binary_casts(ASTNode *expr, Context *ctx, int size) {
+   ASTNode *node = (ASTNode *) unwrap_expr_node(expr);
+   if (!node || strcmp(node->name, "cast")) return node;
+   for (;;) {
+      const ASTNode *type = expr_value_type(node, ctx);
+      const ASTNode *decl = expr_value_declarator(node, ctx);
+      if (declarator_array_count(decl) ||
+          (!declarator_pointer_depth(decl) &&
+           (!type_is_promotable_integer(type) || type_is_bcd_integer(type))) ||
+          expr_value_size(node, ctx) != size) return NULL;
+      if (strcmp(node->name, "cast")) return node;
+      if (node->count != 2) return NULL;
+      node = (ASTNode *) unwrap_expr_node(node->children[1]);
+      if (!node) return NULL;
+   }
+}
+
 //! @brief Return the access capability carried by a pointer-valued expression.
 PointerAccessQualifier expr_pointer_access(ASTNode *expr, Context *ctx) {
    const ASTNode *decl;

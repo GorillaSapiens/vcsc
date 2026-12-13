@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**138 accepted conversions, 38 pending, zero unvisited**. Hover blocks 8/9
+**140 accepted conversions, 36 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **138 C26 markers** (all accepted) and
-**38 retained assembly markers**,
+inventory now has **140 C26 markers** (all accepted) and
+**36 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1269,6 +1269,25 @@ handles `>=` without swapping operands, and drops an unreachable `jmp` after
 bytes free, RIOT use stays 126 bytes and all stack metrics match. Focused checks
 pass 2/2, the iteration suite passes 1001/1001 and the chess suite passes 18/18.
 Evidence: `leaf-stand-pat-signed-387/`.
+
+### Follow-up 388: best move and search bounds
+
+Conversions **139–140** replace `ai_update` blocks 32–33 together. The saved
+move changes only when the child strictly improves the best score; alpha is
+raised independently, and reaching beta still cuts the search. The compiler
+reuses the sign-biased high byte across the two guards only when the first body
+cannot change their common operand. Separate regressions cover narrowing
+casts in comparisons and negation and the live selector in signed switch
+ranges.
+
+Against a fresh build of `5fd4ce39`, `ai_control` stays at 672 bytes. All
+linked routine layouts, bank usage, 126 RIOT bytes and nine stack metrics
+match. The five changed ROM bytes are zero-page operands for compiler-managed
+scratch; the instruction sequence and branch timing are unchanged. Iteration
+passes **1002/1002**, including 6,561 boundary combinations in the timed CPU
+test. The full chess suite passes **18/18** with the same UI fixtures,
+assertions and deadlines, running two independent fixtures at a time.
+Evidence: `signed-update-fixes-388/`.
 
 ### Current validation policy
 

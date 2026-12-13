@@ -28,6 +28,20 @@ void u16(uint16_t a, uint16_t b) { if (a < b) { } }
 void s32(int32_t a, int32_t b) { if (a < b) { } }
 void u32(uint32_t a, uint32_t b) { if (a < b) { } }
 void goto_s16(int16_t a, int16_t b) { if (a < b) { goto out; } a := 1; out:; }
+void shared_s16(int16_t a, int16_t b, int16_t score) {
+   if (a < score) { a := score; }
+   if (b < score) { b := score; }
+}
+void changing_s16(int16_t a, int16_t b, int16_t score) {
+   if (a < score) { score := a; }
+   if (b < score) { b := score; }
+}
+int16_t external_score;
+void change_score(int16_t score) { external_score := score; }
+void calling_s16(int16_t a, int16_t b) {
+   if (a < external_score) { change_score(a); }
+   if (b < external_score) { b := external_score; }
+}
 void main(void) { }
 C26
 close $fh or die "close $src: $!\n";
@@ -65,5 +79,11 @@ for my $case ([ 's16', 2, 1 ], [ 'u16', 2, 0 ],
 my $goto_body = block('goto_s16');
 $goto_body =~ /bcc \@user_out/ or die "goto condition did not branch directly to its target\n";
 $goto_body !~ /jmp \@user_out/ or die "goto condition still routed through a jump\n";
+
+for my $case (['shared_s16', 3], ['changing_s16', 4], ['calling_s16', 4]) {
+   my ($name, $expected) = @$case;
+   my @flips = (block($name) =~ /^\s+eor\s+#\$80/mg);
+   @flips == $expected or die "$name expected $expected high-byte sign flips, got " . scalar(@flips) . "\n";
+}
 
 print "comparison fixed scratch codegen passed\n";

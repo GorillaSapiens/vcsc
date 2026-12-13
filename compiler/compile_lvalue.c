@@ -757,7 +757,8 @@ void emit_fixed_twos_complement_scratch(int offset, int size) {
 }
 
 //! @brief Compare two fixed-width little-endian scratch values and leave A as 0 or 1.
-void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_offset, int rhs_offset, int size) {
+void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_offset,
+                                int rhs_offset, int size, bool preserve_rhs) {
    const char *symbol = compiler_scratch_active_symbol();
    const char *true_label = next_label("cmp_true");
    const char *false_label = next_label("cmp_false");
@@ -793,16 +794,18 @@ void emit_fixed_compare_scratch(const ASTNode *type, const char *op, int lhs_off
    else {
       int first = size - 1;
       if (is_signed) {
-         /* Compare sign-flipped high bytes.  The RHS high byte has no later
-            use, so it doubles as the scratch byte while A keeps the LHS. */
-         emit_load_a_from_expr_address(symbol, rhs_offset + size - 1);
+         /* Bias the disposable operand in place. When it is the LHS,
+            reverse the high-byte branch results, not the low-byte compare. */
+         int saved = (preserve_rhs ? lhs_offset : rhs_offset) + first;
+         int loaded = (preserve_rhs ? rhs_offset : lhs_offset) + first;
+         emit_load_a_from_expr_address(symbol, saved);
          emit(&es_code, "    eor #$80\n");
-         emit_store_a_to_expr_address(symbol, rhs_offset + size - 1);
-         emit_load_a_from_expr_address(symbol, lhs_offset + size - 1);
+         emit_store_a_to_expr_address(symbol, saved);
+         emit_load_a_from_expr_address(symbol, loaded);
          emit(&es_code, "    eor #$80\n");
-         emit_fixed_address_op("cmp", symbol, rhs_offset + size - 1);
-         emit(&es_code, "    bcc %s\n", true_label);
-         emit(&es_code, "    bne %s\n", false_label);
+         emit_fixed_address_op("cmp", symbol, saved);
+         emit(&es_code, "    bcc %s\n", preserve_rhs ? false_label : true_label);
+         emit(&es_code, "    bne %s\n", preserve_rhs ? true_label : false_label);
          first--;
       }
       for (int i = first; i >= 0; i--) {
