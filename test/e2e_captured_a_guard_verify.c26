@@ -1,6 +1,10 @@
 // vcsc-cc1 -I .
 // CC0-1.0.
 // expectexit: 0
+// expectasmordered: .proc literal_guard
+// expectasmordered: cmp #$11
+// expectasmordered: bne @user_done
+// forbidasm: literal_guard$sampled
 include "machine_6502.c26"
 uint8_t value;
 uint8_t bound;
@@ -44,6 +48,16 @@ void set_guard(void) {
    done:
    ;
 }
+void literal_guard(void) {
+   inverted_flags();
+   uint8_t sampled;
+   sampled := $A;
+   if (sampled != 17) {
+      goto done;
+   }
+   result := value;
+   done:;
+}
 void main(void) {
    value := 0;
    do {
@@ -76,6 +90,11 @@ void main(void) {
          if (result != 42) {
             finish(5);
          }
+      }
+      result := 77;
+      literal_guard();
+      if (result != (value == 17 ? value : (uint8_t)77)) {
+         finish(6);
       }
       value++;
    }

@@ -272,5 +272,18 @@ int main(int argc,char**argv){
                        state("startup_phase")==unsigned(retained_move?5:2),
                        "deadline discards the speculative stack only when retaining a move");
     }
+    // Phase one offers a validated fallback only at the root; it must never
+    // overwrite an existing retained pair or mark an iteration as completed.
+    for(unsigned ply:{0u,1u})for(unsigned existing=0;existing<256;++existing)
+    for(const SearchMove& candidate:{SearchMove{0,63},SearchMove{57,42}}){
+        state("ai_stop")=0;state("ai_ply")=uint8_t(ply);state("startup_phase")=1;
+        state("ui_selected")=uint8_t(candidate.first);state("ui_cursor")=uint8_t(candidate.second);
+        m.ram[9][469]=uint8_t(existing);m.ram[9][470]=17;m.ram[9][471]=3;
+        call("ai_control",2);
+        const SearchMove expected=(!ply&&existing==255)?candidate:SearchMove{existing,17};
+        Machine::check(retained()==expected,"fallback fills only an empty retained slot at the root");
+        Machine::check(m.ram[9][471]==3&&state("startup_phase")==1&&state("ai_ply")==ply,
+                       "saving a fallback preserves the completed depth and search state");
+    }
     std::puts("Timed CPU: exact six budgets, exhaustive geometry, gated saturating clock, independent completed iterations, interrupted-tree retention and legal fallback: ok");
 }
