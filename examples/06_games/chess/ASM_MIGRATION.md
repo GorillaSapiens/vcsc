@@ -1300,6 +1300,32 @@ pairs, including the existing zero-divisor behavior. Focused checks pass
 **3/3** and iteration passes **1003/1003**. The byte-identical ROM inherits
 sweep 388's full chess validation. Evidence: `byte-remainder-389/`.
 
+### Follow-up 390: turn-budget initialization stores
+
+The final two assignments in `ai_time_begin` now use C26. The timed CPU test
+checks that new turns clear the stop flag and start at depth one. The routine
+stays at 39 bytes, and the ROM, linked routine layouts, bank use, 126 RIOT bytes
+and all nine stack metrics match `61fc5174`. Focused checks and iteration
+passed (**1003/1003**); the identical ROM inherits full chess validation.
+
+Block `time.c26:ai_time_begin:1` remains pending. The full trial grew from 39
+to 61 bytes before linking and overflowed bank2. Its indexed loads stage
+through a local, and calls to the fixed RAM writer still carry generic bank
+call records. Evidence: `time-begin-390/`.
+
+### Follow-up 391: fixed-ROM calls that restore the bank with Y
+
+The linker now recognizes the RAM writer's unconditional Y-based bank
+restore. In an isolated `ai_time_begin` trial, all four bridge calls are C26
+calls while the original register setup is retained. The linker removes all
+four three-byte records before pinned-bank placement, producing a ROM
+identical to sweep 390 with the same layout, RAM and stack bounds. The full
+trial still overflows bank2: the indexed loads and X setup need to recover
+the remaining ten bytes. The diagnostic source is not installed. The focused
+linker checks pass **3/3** and iteration passes **1003/1003**. The production
+ROM is unchanged and inherits full chess validation.
+Evidence: `time-resident-y-391/`.
+
 ### Current validation policy
 
 Per the user's updated policy, retain focused checks and

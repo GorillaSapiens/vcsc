@@ -26,7 +26,9 @@ int main(int argc,char**argv){
     };
     const unsigned seconds[]={0,15,30,45,165,195,720};
     for(unsigned level=0;level<=6;++level){
+        state("ai_stop")=255;state("ai_depth")=6;
         state("ui_level")=uint8_t(level);state("ui_game")=4;state("flipped")=1;call("ai_time_begin",2);
+        Machine::check(state("ai_stop")==0&&state("ai_depth")==1,"new turn clears the stop flag and starts at depth one");
         auto remaining=[&](){return unsigned(m.ram[9][467])+(unsigned(m.ram[9][468])<<8);};
         Machine::check(remaining()==60*seconds[level],"exact independent time table");
         // Human turns, commit and terminal handling must not consume the budget.

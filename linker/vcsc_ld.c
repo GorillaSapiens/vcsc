@@ -10531,7 +10531,7 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
                                             const object_file_t *obj,
                                             const object_layout_t *target,
                                             const cartridge_bank_t *source_bank,
-                                            uint16_t delta)
+                                            uint16_t delta, int early)
 {
    const o26_segment_t *image = object_image_segment(obj, target->image_segid);
    const uint8_t *code;
@@ -10542,13 +10542,25 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
        !(c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg)) ||
        (uint32_t)target->image_base + target->size > image->length) return 0;
    code = image->data + target->image_base;
-   if (target->size >= 5 && code[target->size - 5] == 0xa9 &&
-       source_bank->has_bankcall_descriptor &&
-       source_bank->bankcall_descriptor != 0xff &&
-       code[target->size - 4] == source_bank->bankcall_descriptor &&
-       code[target->size - 3] == 0x85 && code[target->size - 2] == 0x3f &&
-       code[target->size - 1] == 0x60) {
-      suffix = target->size - 5;
+   if (source_bank->has_bankcall_descriptor && source_bank->bankcall_descriptor != 0xff &&
+       target->size >= 5 && code[target->size - 1] == 0x60) {
+      const uint8_t *end = code + target->size;
+      if (end[-5] == 0xa9 && end[-4] == source_bank->bankcall_descriptor &&
+          end[-3] == 0x85 && end[-2] == 0x3f) {
+         /* LDA #caller; STA ROM_SELECT; RTS */
+         suffix = target->size - 5;
+      }
+      else if (target->size >= 7 && end[-7] == 0xa0 &&
+               end[-6] == source_bank->bankcall_descriptor &&
+               end[-5] == 0x84 && end[-4] == 0x3f && end[-3] == 0xc9) {
+         /* LDY #caller; STY ROM_SELECT; CMP #byte; RTS keeps A intact. */
+         suffix = target->size - 7;
+      }
+   }
+   /* Before placement, only use the new Y-restore proof. Leave other
+      relaxations at their existing stage so their placement is unchanged. */
+   if (early && target->size - suffix != 7) return 0;
+   if (suffix < target->size) {
       restores = 1;
       for (i = 0; i < image->reloc_count; ++i)
          if (image->relocs[i].offset >= target->image_base + suffix &&
@@ -10604,7 +10616,7 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
    for (i = 0; i < target->size; ++i)
       if (boundary[i] && nmos6502_is_branch(code[i]) &&
           !boundary[(int)i + 2 + (int8_t)code[i + 1]]) return 0;
-   return at == target->size && target->size &&
+   return at == target->size && target->size && (!restores || boundary[suffix]) &&
       boundary[target->size - 1u] && code[target->size - 1u] == 0x60;
 }
 
@@ -10671,7 +10683,7 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
 }
 
 //! @brief Relax inline-target calls only when visibility and return mapping are proven.
-static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in)
+static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, int early)
 {
    size_t i, s, r;
    int changed = 0;
@@ -10693,30 +10705,34 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in)
                                  bank_placement_layout_bank(cfg, target))) continue;
             source = find_layout_for_image_offset(obj, segids[s], call->offset);
             if (source) {
+               /* Automatic placements may change the caller descriptor. */
+               if (early && (bank_placement_layout_is_automatic_candidate(source) ||
+                             bank_placement_layout_is_automatic_candidate(target))) continue;
                object_file_t *target_obj = NULL;
                size_t oi, lj;
                for (oi = 0; oi < in->object_count; ++oi)
                   for (lj = 0; lj < in->objects[oi].layout_count; ++lj)
                      if (&in->objects[oi].layouts[lj] == target)
                         target_obj = &in->objects[oi];
-                 if (target_obj && !find_replica_group_by_layout(in, target_obj,
-                        (uint16_t)(target - target_obj->layouts), NULL)) {
-                    int tail = resident_call_is_void_tail(obj, source, call);
-                    if (tail == 2 && !resident_checked_tail(cfg, in, target_obj, target,
-                           bank_placement_layout_bank(cfg, source), delta)) tail = 0;
-                    if (tail != 2 && !resident_call_preserves_mapping(cfg, target_obj, target,
-                           bank_placement_layout_bank(cfg, source), delta)) continue;
-                   object_layout_t *mutable_source = &obj->layouts[source - obj->layouts];
-                   int relaxed = relax_resident_call(in, obj, mutable_source, seg, r, tail);
-                   if (!relaxed && tail)
-                      relaxed = relax_resident_call(in, obj, mutable_source, seg, r, 0);
-                   changed |= relaxed;
-                }
+               if (target_obj && !find_replica_group_by_layout(in, target_obj,
+                      (uint16_t)(target - target_obj->layouts), NULL)) {
+                  int tail = resident_call_is_void_tail(obj, source, call);
+                  if (early && tail) continue;
+                  if (tail == 2 && !resident_checked_tail(cfg, in, target_obj, target,
+                         bank_placement_layout_bank(cfg, source), delta)) tail = 0;
+                  if (tail != 2 && !resident_call_preserves_mapping(cfg, target_obj, target,
+                         bank_placement_layout_bank(cfg, source), delta, early)) continue;
+                  object_layout_t *mutable_source = &obj->layouts[source - obj->layouts];
+                  int relaxed = relax_resident_call(in, obj, mutable_source, seg, r, tail);
+                  if (!relaxed && tail)
+                     relaxed = relax_resident_call(in, obj, mutable_source, seg, r, 0);
+                  changed |= relaxed;
+               }
             }
          }
       }
    }
-   if (!changed) return;
+   if (!changed || early) return;
    /* Placement components are unchanged, but their byte counts have shrunk. */
    for (i = 0; i < in->object_count; ++i) {
       object_file_t *obj = &in->objects[i];
@@ -14880,10 +14896,13 @@ int main(int argc, char **argv)
    validate_mem_region_metadata(&cfg, &inputs);
    prepare_replicated_rom(&cfg, &inputs);
    prepare_read_hazard_constraints(&cfg, &inputs);
+   /* Credit proven Y-restoring calls between pinned layouts before checking
+      their bank capacity. No tentative bank assignments are needed. */
+   relax_resident_calls(&cfg, &inputs, 1);
    assign_automatic_bank_placements(&cfg, &inputs,
                                      bank_placement_mode,
                                      explain_bank_placement);
-   relax_resident_calls(&cfg, &inputs);
+   relax_resident_calls(&cfg, &inputs, 0);
    {
       uint16_t weighted_call_depth = 0;
       uint16_t call_depth = enforce_symbol_backed_call_graph(

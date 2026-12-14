@@ -524,9 +524,13 @@ inputs that do not use the public descriptor ABI. Their inline indirect target
 word is padded when necessary so it never begins at `$xxFF`, avoiding the NMOS
 6502/6507 indirect-`JMP` page-wrap bug. A full corridor is a link error. Public
 C26 mapper calls use the fixed descriptor-ABI block documented below.
-An explicit `JSR` plus `.banktarget` still uses that ABI even for a visible
-target: its inline payload must be consumed before returning. It must not be
-rewritten into a plain three-byte call.
+An explicit `JSR` plus `.banktarget` normally uses that ABI even for a visible
+target. For 3F, 3E and 3EX the linker may remove the payload and retain a plain
+`JSR` when it proves the fixed-ROM callee preserves or restores the caller's
+mapping. A return sequence of `LDY #caller; STY $3F; CMP #byte; RTS` preserves
+A while restoring the caller. The descriptor must match and no branch may
+skip the load or store. Ordinary calls between explicitly placed layouts
+with this sequence are relaxed before checking bank capacity.
 
 The public selector-controlled direct-call ABI is defined in
 [`../BANKSWITCHING.md`](../BANKSWITCHING.md). Its target linked form is:

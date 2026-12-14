@@ -42,13 +42,16 @@ for my $mapper ('3E', '3F', '3EX') {
    for my $inline (0, 1) {
       my $base = "$tmp/$mapper-$inline";
       my $payload = $inline ? '.banktarget resident' : '';
-      my $restore_payload = $inline ? '.banktarget restore_zero' : '';
+       my $restore_payload = $inline ? '.banktarget restore_zero' : '';
+       my $restore_y_payload = $inline ? '.banktarget restore_y_zero' : '';
       open my $f, '>', "$base.c26" or die $!;
       print $f <<"SOURCE";
 instantiate "$mapper/mapper.c26" as mapper (VCS_${mapper}_BANKS:=4)
 uint8_t hits;
 uint8_t loops;
 uint8_t marker;
+uint8_t y_result;
+uint8_t writer_byte;
 uint8_t pointer[2];
 bank3 void resident(void) {
    hits++;
@@ -72,6 +75,50 @@ bank3 void restore_zero(void) {
    asm {
       lda #0
       sta \$3f
+   }
+}
+// The writer restores the caller with Y so the byte in A survives. The
+// indexed store keeps this from qualifying as a mapper-neutral leaf.
+bank3 void restore_y_zero(void) {
+   asm {
+      ldx #0
+      sta writer_byte,x
+      ldy #0
+      sty \$3f
+      cmp #0
+   }
+}
+// A branch that skips the immediate load invalidates the suffix proof.
+bank3 void bypass_y_restore(void) {
+   asm {
+      ldy #1
+      bne \@store
+      ldy #0
+      \@store:
+      sty \$3f
+      cmp #0
+   }
+}
+bank0 void y_probe(void) {
+   asm {
+      lda #128
+      jsr restore_y_zero
+      $restore_y_payload
+      bmi \@result
+      lda #0
+      \@result:
+      sta y_result
+      jsr bypass_y_restore
+      .banktarget bypass_y_restore
+      inc hits
+   }
+}
+bank1 void wrong_y_probe(void) {
+   asm {
+      lda y_result
+      jsr restore_y_zero
+      .banktarget restore_y_zero
+      inc hits
    }
 }
 // An addressable inline payload must not be erased.
@@ -124,8 +171,10 @@ bank3 void simulator_done(void) {
    }
 }
 bank3 void main(void) {
-   hits := 0;
-   probe();
+    hits := 0;
+    probe();
+    y_probe();
+    wrong_y_probe();
    restore_zero();
    simulator_done();
 }
@@ -138,8 +187,12 @@ SOURCE
       # The resident calls shrink, but the selectable-bank inline call remains.
       $map =~ /CODE\.bank0\.__vcsc_function\$probe load=\$[0-9A-F]+ size=\$0037\b/
          or die "$mapper probe size did not retain exactly the unsafe payloads\n";
-      $map =~ /CODE\.bank0\.__vcsc_function\$protected_probe load=\$[0-9A-F]+ size=\$000F\b/
-         or die "$mapper removed an addressable payload\n";
+       $map =~ /CODE\.bank0\.__vcsc_function\$protected_probe load=\$[0-9A-F]+ size=\$000F\b/
+          or die "$mapper removed an addressable payload\n";
+       $map =~ /CODE\.bank0\.__vcsc_function\$y_probe load=\$[0-9A-F]+ size=\$0014\b/
+          or die "$mapper failed to relax only the unconditional Y restore\n";
+       $map =~ /CODE\.bank1\.__vcsc_function\$wrong_y_probe load=\$[0-9A-F]+ size=\$000B\b/
+          or die "$mapper relaxed a restore to the wrong caller bank\n";
       my $dump = run("$repo/simulator/vcsc-sim", '--map', "$base.map",
          sprintf('--stop-pc=0x%04x', symbol($map, 'simulator_done')),
          '--dump-on-stop', "$base.bin");
@@ -151,9 +204,42 @@ SOURCE
             $memory{$at + $i} = hex(substr($bytes, 2 * $i, 2));
          }
       }
-      ($memory{symbol($map, 'hits')} // -1) == 5 or die "$mapper call/return behavior";
-      ($memory{symbol($map, 'marker')} // -1) == 73 or die "$mapper branch behavior";
+       ($memory{symbol($map, 'hits')} // -1) == 7 or die "$mapper call/return behavior";
+       ($memory{symbol($map, 'marker')} // -1) == 73 or die "$mapper branch behavior";
+       ($memory{symbol($map, 'y_result')} // -1) == 128 or die "$mapper Y restore lost A or its flags";
    }
    $roms[0] eq $roms[1] or die "$mapper relaxed ROM differs from direct-call oracle";
 }
+
+# A pinned bank must get credit for the removed three-byte record before the
+# capacity check. This case fits exactly after relaxing the ordinary C call.
+my $tight = "$tmp/tight";
+open my $fixture, '>', "$tight.c26" or die $!;
+print {$fixture} <<'C26';
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+bank0 const uint8_t padding[1914] := {1};
+uint8_t hits;
+bank3 void restore(void) {
+   asm {
+      ldy #0
+      sty $3f
+      cmp #0
+   }
+}
+bank0 void tight_probe(void) {
+   restore();
+   hits++;
+}
+bank3 void main(void) {
+   tight_probe();
+}
+C26
+close $fixture;
+run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$tight.map",
+    "$tight.c26", '-o', "$tight.bin");
+my $tight_map = load("$tight.map");
+$tight_map =~ /CODE\.bank0\.__vcsc_function\$tight_probe load=\$[0-9A-F]+ size=\$0006\b/
+   && $tight_map =~ /^\s+bank0\s+used=1920 bytes.*free=0 bytes/m
+   or die "3E pinned bank must fit exactly after Y restore relaxation\n";
+
 print "resident call relaxation passed\n";
