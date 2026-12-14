@@ -9,6 +9,11 @@ uint8_t actual_x;
 uint8_t actual_y;
 uint8_t status;
 uint16_t expected;
+const uint8_t samples[4] := {0, 1, 128, 255};
+void sample_a(void) {
+   uint8_t value := samples[source];
+   $A := value;
+}
 void nested_y(void) {
    if (enabled) {
       uint8_t offset := (uint8_t)((source << 3) + source);
@@ -59,6 +64,21 @@ void main(void) {
       source++;
    }
    while (source);
+   while (source < 4) {
+      $C := 1;
+      sample_a();
+      actual_a := $A;
+      asm {
+         php
+         pla
+      }
+      status := $A;
+      if (actual_a != samples[source] || !(status & 1) ||
+          ((status & 2) != 0) != (actual_a == 0) || ((status & 128) != 0) != (actual_a >= 128)) {
+         fail(5);
+      }
+      source++;
+   }
    enabled := 0;
    $Y := 0xa7;
    nested_y();

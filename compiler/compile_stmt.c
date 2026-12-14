@@ -6725,7 +6725,7 @@ static bool dead_byte_register_mentions_outside(const ASTNode *node, const char 
    return false;
 }
 
-//! @brief Forward a dead automatic byte into an adjacent explicit X/Y load.
+//! @brief Forward a dead automatic byte into an adjacent explicit register load.
 //! Across the entire function no other lexical/assembly use or shadow may
 //! observe the slot, including outside a nested block containing the pair.
 //! Even a backedge repeats the initializer and consumer atomically.
@@ -6749,7 +6749,7 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
    source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(load->children[1]));
    reg = load->children[0]->strval;
    if (!name || !source || strcmp(name, source) || !reg ||
-       (strcmp(reg, "$X") && strcmp(reg, "$Y")) ||
+       (strcmp(reg, "$A") && strcmp(reg, "$X") && strcmp(reg, "$Y")) ||
        type_size_from_node(item->children[1]) != 1 ||
        type_is_signed_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
        declarator_pointer_depth(declarator) || declarator_array_count(declarator) ||
@@ -6758,10 +6758,24 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
    if (dead_byte_register_mentions_outside(ctx->statement_root, name, decl, load))
       return 0;
    entry = ctx_lookup(ctx, name);
-   if (!entry || entry->size != 1 || entry->is_global ||
-       entry->is_absolute_ref || entry->is_ref ||
-       entry->is_swapram || entry->is_register_x) return 0;
-   if (!compile_direct_u8_expr_to_a(ctx, initializer)) return 0;
+    if (!entry || entry->size != 1 || entry->is_global ||
+        entry->is_absolute_ref || entry->is_ref ||
+        entry->is_swapram || entry->is_register_x) return 0;
+    if (!strcmp(reg, "$A")) {
+       ASTNode *value = (ASTNode *)unwrap_expr_node(initializer);
+       LValueRef element;
+       /* The final indexed LDA already supplies the A value and N/Z that
+          the explicit load would establish. Don't omit a load after an
+          arbitrary arithmetic initializer. */
+       if (!value || strcmp(value->name, "lvalue") || value->count != 2 ||
+           !value->children[1] || strcmp(value->children[1]->name, "[") ||
+           !resolve_lvalue(ctx, value, &element) || element.size != 1 ||
+           element.indirect || element.is_ref || element.is_absolute_ref || element.is_swapram ||
+           declarator_array_count(element.base_declarator) <= 0) return 0;
+       emit_statement_source_marker(load);
+       return compile_direct_u8_expr_to_a(ctx, initializer) ? 2 : 0;
+    }
+    if (!compile_direct_u8_expr_to_a(ctx, initializer)) return 0;
    emit_statement_source_marker(load);
    emit(&es_code, "%s\n    %s\n%s\n", EMIT_DRA_BEGIN_MARKER,
         !strcmp(reg, "$X") ? "tax" : "tay", EMIT_DRA_END_MARKER);

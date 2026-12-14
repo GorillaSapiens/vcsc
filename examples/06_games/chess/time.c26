@@ -6,25 +6,23 @@
 bank2 const uint8_t ai_frames_lo[7] := {0,132,8,140,172,180,192};
 bank2 const uint8_t ai_frames_hi[7] := {0,3,7,10,38,45,168};
 bank2 void ai_time_begin(void) {
-   // ASM-MIGRATION: problematic (time.c26:ai_time_begin:1). sweep-390 converts the final stores; C26 bridge calls still overflow bank2.
-   asm {
-      ldy.z ui_level
-      lda ai_frames_lo,y
-      ldx #0
-      jsr ai_time_write
-      ldy.z ui_level
-      lda ai_frames_hi,y
-      inx
-      jsr ai_time_write
-      lda #255
-      inx
-      jsr ai_time_write
-      lda #0
-      ldx #4
-      jsr ai_time_write
-   }
+   // C26-MIGRATION: time.c26:ai_time_begin:1; initialize the turn budget and retained-move state (sweep-392).
+   uint8_t frames_lo := ai_frames_lo[ui_level];
+   $A := frames_lo;
+   $X := 0;
+   ai_time_write();
+   uint8_t frames_hi := ai_frames_hi[ui_level];
+   $A := frames_hi;
+   $X := 1;
+   ai_depth := $X;
+   ai_time_write();
+   $A := 255;
+   $X := 2;
+   ai_time_write();
+   $A := 0;
+   $X := 4;
+   ai_time_write();
    ui_dirty_next := $A;
-   ai_depth := 1;
 }
 // Called once per frame at main's stack depth, never once per search quantum.
 // Does not borrow the live rules/evaluation buffers or history aliases.

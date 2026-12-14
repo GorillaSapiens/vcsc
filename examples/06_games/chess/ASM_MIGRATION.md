@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**141 accepted conversions, 35 pending, zero unvisited**. Hover blocks 8/9
+**142 accepted conversions, 34 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **141 C26 markers** (all accepted) and
-**35 retained assembly markers**,
+inventory now has **142 C26 markers** (all accepted) and
+**34 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1325,6 +1325,18 @@ the remaining ten bytes. The diagnostic source is not installed. The focused
 linker checks pass **3/3** and iteration passes **1003/1003**. The production
 ROM is unchanged and inherits full chess validation.
 Evidence: `time-resident-y-391/`.
+
+### Follow-up 392: turn-budget initialization
+
+Conversion **142** replaces the remaining assembly in `ai_time_begin`.
+The compiler forwards private indexed byte loads directly into A, while
+reusing X to initialize the search depth keeps the routine at 39 bytes
+without adding DRA syntax. The linker emits all four bridge calls as plain
+`JSR`s. Against `61f8f9a9`, every routine's size and address, bank usage,
+126 RIOT bytes and nine stack metrics match. The ROM changes within
+`ai_time_begin`, which runs in 186 rather than 188 cycles at every level.
+Focused checks pass **5/5** plus the timed CPU oracle, iteration passes
+**1003/1003**, and chess passes **18/18**. Evidence: `time-begin-c26-392/`.
 
 ### Current validation policy
 

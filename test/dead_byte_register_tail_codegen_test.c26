@@ -8,7 +8,11 @@
 // expectasmordered: clc
 // expectasmordered: adc cell
 // expectasmordered: tax
+// expectasmordered: .proc sample
+// expectasmordered: ldx rank
+// expectasmordered: lda table,x
 // forbidasm: row$index
+// forbidasm: sample$value
 // forbidasm: __vcsc_scratch_
 include "machine_6502.c26"
 uint8_t rank;
@@ -18,6 +22,11 @@ void row(void) {
    uint8_t index := table[rank & 3] + cell;
    $X := index;
 }
+void sample(void) {
+   uint8_t value := table[rank];
+   $A := value;
+}
 void main(void) {
    row();
+   sample();
 }
