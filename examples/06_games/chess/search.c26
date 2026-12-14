@@ -21,26 +21,13 @@ alias ai_beta write_port
 // 5 return/commit, 6 random reservoir, 7 child bounds, 8 make copied child,
 // 9 random probes, 10 parent update, 11 quiescence setup, 12 leaf dispatch.
 // Rules buffers stay live across slices.
+uint8_t swapram_bank(uint8_t *object);
+uint8_t *swapram_read_addr(uint8_t *object);
 inline void ai_map_node(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_map_node:1). sweep-111 cannot take chess_work's C26 swapram address to select its linker-owned bank.
-   asm {
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      lda.z ai_ply
-      lsr a
-      lsr a
-      clc
-      adc #>CHESS_NODE_READ
-      sta.z startup_scratch + 2
-      lda.z ai_ply
-      ror a
-      ror a
-      ror a
-      and #192
-      sta.z startup_scratch + 1
-   }
+   // C26-MIGRATION: search.c26:ai_map_node:1; select the work bank and address a 64-byte search slot (sweep-401).
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   next_rank := (ai_ply >> 2) + (uint8_t)((uint16_t)swapram_read_addr(chess_work) >> 8);
+   source := (ai_ply << 6) + (uint8_t)(uint16_t)swapram_read_addr(chess_work);
 }
 // Context/copy operations run at a shallow call depth and share this mapper.
 // Hot piece/byte accessors keep it inline to preserve their stack bound.

@@ -669,14 +669,14 @@ static const char *mem_metadata_type_flag(const ASTNode *flags) {
    return NULL;
 }
 
-//! @brief Can a page-aligned logical object have a page-aligned write address?
-bool swapram_write_window_preserves_page_alignment(const char *name) {
+//! @brief Can a page-aligned logical object have a page-aligned mapped address?
+bool swapram_window_preserves_page_alignment(const char *name, bool write) {
    const ASTNode *decl = name ? get_memname_node(name) : NULL;
-   unsigned int bank_size, write_window;
+   unsigned int bank_size, window;
    return decl && decl->count >= 2 && mem_decl_is_swapram(decl) &&
       mem_metadata_parse_u16_flag(decl->children[1], "$bank_size:", &bank_size) &&
-      mem_metadata_parse_u16_flag(decl->children[1], "$write_window:", &write_window) &&
-      !(bank_size & 255u) && !(write_window & 255u);
+      mem_metadata_parse_u16_flag(decl->children[1], write ? "$write_window:" : "$read_window:", &window) &&
+      !(bank_size & 255u) && !(window & 255u);
 }
 
 //! @brief Emit authoritative linker metadata for one complete C26 mem declaration.

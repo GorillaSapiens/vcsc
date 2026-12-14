@@ -1,0 +1,31 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc split
+// expectasmordered: adc #>.swapram_read_addr(aligned_object)
+// expectasmordered: sta high_byte
+// expectasmordered: sta low_byte
+// expectasmordered: .proc unaligned
+// expectasmordered: adc #<.swapram_write_addr(aligned_object)
+// expectasmordered: sta low_byte
+// expectasmnot: adc #<.swapram_read_addr(aligned_object)
+include "machine_6502.c26"
+
+mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1201 $rw $swapram };
+align(256) noinit work uint8_t aligned_object[300];
+uint8_t *swapram_read_addr(uint8_t *object);
+uint8_t *swapram_write_addr(uint8_t *object);
+uint8_t high_byte;
+uint8_t low_byte;
+uint8_t position;
+
+void split(void) {
+   high_byte := (position >> 2) + (uint8_t)((uint16_t)swapram_read_addr(aligned_object) >> 8);
+   low_byte := (position << 6) + (uint8_t)(uint16_t)swapram_read_addr(aligned_object);
+}
+
+void unaligned(void) {
+   low_byte := (uint8_t)(uint16_t)swapram_write_addr(aligned_object) + position;
+}
+
+void main(void) {
+}

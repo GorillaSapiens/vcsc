@@ -175,6 +175,22 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
    if (immediate) {
       /* Relocated immediates are addresses/parts, never the object's contents. */
       if (!rel) value.low = value.high = word;
+      else if ((rel->type & ~O26_RTYPE_LAYOUT) ==
+                  (O26_RTYPE_SWAPRAM_READ_ADDR | O26_RTYPE_AUX | O26_RTYPE_INDIRECT_JMP) &&
+               operand_object && operand_object->segid == O26_SEG_BSS &&
+               operand_delta < operand_object->size) {
+         /* A mapped read pointer has a bounded CPU high byte before placement.
+            The object cannot cross a logical RAM bank and the linker checks
+            the complete CPU window when it accepts mapper metadata. */
+         const memory_region_t *ram = startup_simple_layout_run_memory(cfg, operand_object);
+         if (ram && ram->swapram && ram->has_swapram_windows &&
+             operand_object->size <= ram->bank_size) {
+            uint32_t first = (uint32_t)ram->swapram_read_window + operand_delta;
+            uint32_t last = first + ram->bank_size - operand_object->size;
+            value.low = first >> 8;
+            value.high = last >> 8;
+         }
+      }
    }
    else if (operand_object && memory && memory->start >= 0x80 &&
             (uint32_t)memory->start + memory->size <= 0x100 &&

@@ -24,6 +24,19 @@ int main(int argc,char**argv){
         for(unsigned i=0;cpu.GetPC()!=0x1800;++i){Machine::check(i<5000,"bounded timed-search slice");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
         Machine::check(cycles-start<4100,"timed-search slice fits VBLANK");
     };
+    // Test byte arithmetic across its full input domain without dereferencing
+    // addresses outside the seven live search slots.
+    for(unsigned ply=0;ply<256;++ply)for(unsigned carry:{0u,1u}){
+        state("ai_ply")=uint8_t(ply);
+        cpu.SetX(42);cpu.SetY(35);cpu.SetP(uint8_t(0x20|carry));
+        call("ai_map_context",4);
+        const auto scratch=sy.at("startup_scratch")-128;
+        const unsigned address=m.riot.at(scratch+1)|(unsigned(m.riot.at(scratch+2))<<8);
+        Machine::check(m.ram_on&&m.ram_bank==9&&address==0x1000+64*ply,
+                       "node mapper selects the work bank and computes the 64-byte slot address");
+        Machine::check(cpu.GetX()==42&&cpu.GetY()==35&&(cpu.GetP()&1)==((ply>>2)&1),
+                       "node mapper leaves both index registers alone and preserves its carry behavior");
+    }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)

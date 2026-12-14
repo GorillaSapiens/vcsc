@@ -947,6 +947,55 @@ static ASTNode *direct_u8_cast_value(ASTNode *expr) {
    return expr->children[1];
 }
 
+static bool direct_lvalue_is_page_base(const LValueRef *lv);
+
+//! @brief Classify a low/high byte of an explicit mapped address as an ALU immediate.
+static bool mapped_address_byte(Context *ctx, ASTNode *expr, char *symbol, size_t size,
+                                const char **intrinsic, bool *high, bool *zero) {
+   ASTNode *part = (ASTNode *)unwrap_expr_node(direct_u8_cast_value(expr));
+   ASTNode *call, *args;
+   const ASTNode *type, *decl;
+   const char *name;
+   LValueRef object;
+   long long bits;
+   bool write;
+   *high = part && !strcmp(part->name, ">>") && part->count == 2;
+   if (*high) {
+      if (!expr_is_integer_constant_expr(part->children[1], &bits) || bits != 8) return false;
+      part = (ASTNode *)unwrap_expr_node(part->children[0]);
+   }
+   if (!part || strcmp(part->name, "cast") || part->count != 2 ||
+       !(type = cast_expr_target_type(part)) || type_size_from_node(type) != 2 ||
+       !type_is_unsigned_integer(type) || type_is_bcd_integer(type)) return false;
+   decl = cast_expr_target_declarator(part);
+   if (declarator_pointer_depth(decl) || declarator_array_count(decl)) return false;
+   call = (ASTNode *)unwrap_expr_node(part->children[1]);
+   if (!call || strcmp(call->name, "()") || call->count != 2 ||
+       !(name = expr_bare_identifier_name(call->children[0])) ||
+       (strcmp(name, "swapram_read_addr") && strcmp(name, "swapram_write_addr")) ||
+       declarator_pointer_depth(expr_value_declarator(call, ctx)) != 1 ||
+       !(args = call->children[1]) || is_empty(args) || args->count != 1 ||
+       !expr_bare_identifier_name(args->children[0]) ||
+       !resolve_ref_argument_lvalue(ctx, args->children[0], &object) ||
+       !swapram_object_symbol(ctx, &object, symbol, size)) return false;
+   write = !strcmp(name, "swapram_write_addr");
+   *intrinsic = name;
+   *zero = !*high && direct_lvalue_is_page_base(&object) &&
+      swapram_window_preserves_page_alignment(object.mem_region_name, write);
+   return true;
+}
+
+//! @brief Find a mapped additive byte operand and leave the other operand in C26.
+static ASTNode *mapped_byte_addend(Context *ctx, ASTNode *expr, char *symbol, size_t size,
+                                  const char **intrinsic, bool *high, bool *zero) {
+   if (expr->count != 2 || strcmp(expr->name, "+")) return NULL;
+   for (int i = 1; i >= 0; --i) {
+      if (mapped_address_byte(ctx, expr->children[i], symbol, size, intrinsic, high, zero))
+         return expr->children[1 - i];
+   }
+   return NULL;
+}
+
 //! @brief Exclude observable/ref/runtime-address reads from new algebraic cast paths.
 static bool direct_u8_expr_is_ordinary(Context *ctx, ASTNode *expr) {
    LValueRef lv;
@@ -976,11 +1025,17 @@ static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
    const ASTNode *type;
    const ASTNode *decl;
    bool narrowable_byte_expr = false;
+   bool high, zero;
+   char symbol[256];
+   const char *intrinsic;
+   ASTNode *addend;
 
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr) {
       return false;
    }
+   addend = mapped_byte_addend(ctx, expr, symbol, sizeof(symbol), &intrinsic, &high, &zero);
+   if (addend) return direct_u8_expr_supported(ctx, addend);
 
    if (expr_is_ternary_node(expr)) {
       return direct_u8_expr_supported(ctx, expr_ternary_true(expr)) &&
@@ -1316,10 +1371,20 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    LValueRef lv;
    ASTNode *idx;
    long long value;
+   char mapped_symbol[256];
+   const char *intrinsic;
+   bool high, zero;
+   ASTNode *addend;
 
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr || !direct_u8_expr_supported(ctx, expr)) {
       return false;
+   }
+   addend = mapped_byte_addend(ctx, expr, mapped_symbol, sizeof(mapped_symbol), &intrinsic, &high, &zero);
+   if (addend) {
+      if (!compile_direct_u8_expr_to_a(ctx, addend)) return false;
+      if (!zero) emit(&es_code, "    clc\n    adc #%c.%s(%s)\n", high ? '>' : '<', intrinsic, mapped_symbol);
+      return true;
    }
    if (expr_is_ternary_node(expr)) {
       ASTNode *test = expr_ternary_test(expr);
@@ -1669,7 +1734,7 @@ bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
       long long max_index = object.size - offset - 1;
       if (max_index > 255) max_index = 255;
       if (!direct_lvalue_is_page_base(&object) ||
-          !swapram_write_window_preserves_page_alignment(object.mem_region_name) ||
+          !swapram_window_preserves_page_alignment(object.mem_region_name, true) ||
           (offset & 255) + max_index > 255) return false;
       require_lvalue_writable(&byte);
    }
