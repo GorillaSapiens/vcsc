@@ -1,0 +1,75 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+// expectasmordered: inx
+// expectasmordered: dex
+// expectasmordered: sta live$observed
+// expectasmordered: cmp #$ff
+// expectasmordered: beq @inline_
+// expectasmordered: sta pending
+// forbidasm: $retain
+// forbidasm: $slot
+include "machine_6502.c26"
+
+uint8_t input;
+uint8_t pending;
+uint8_t next_x;
+uint8_t previous_x;
+uint8_t preserved_a;
+uint8_t observed_value;
+uint8_t failures;
+
+inline void restore(void) {
+   uint8_t retain;
+   retain := $A;
+   if (retain == 255) { goto done; }
+   pending := retain;
+   done:;
+}
+void advance(void) {
+   uint8_t slot;
+   slot := $X;
+   slot += 1;
+   $X := slot;
+}
+void retreat(void) {
+   uint8_t slot;
+   slot := $X;
+   slot -= 1;
+   $X := slot;
+}
+void live(void) {
+   uint8_t observed;
+   observed := $A;
+   if (observed != 255) { goto done; }
+   pending := observed;
+   done:;
+   observed_value := observed;
+}
+void main(void) {
+   do {
+      pending := 73;
+      $A := input;
+      restore();
+      if (pending != (input == 255 ? (uint8_t)73 : input)) { failures |= 1; }
+      pending := 73;
+      $A := input;
+      live();
+      if (pending != (input == 255 ? input : (uint8_t)73) || observed_value != input) { failures |= 4; }
+      $A := 42;
+      $X := input;
+      advance();
+      next_x := $X;
+      preserved_a := $A;
+      $X := input;
+      retreat();
+      previous_x := $X;
+      if (next_x != (uint8_t)(input + 1) || previous_x != (uint8_t)(input - 1) ||
+          preserved_a != 42) { failures |= 2; }
+      input++;
+   } while (input);
+   $X := failures;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

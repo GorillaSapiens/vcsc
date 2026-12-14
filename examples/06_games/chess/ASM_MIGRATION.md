@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**143 accepted conversions, 33 pending, zero unvisited**. Hover blocks 8/9
+**144 accepted conversions, 32 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **143 C26 markers** (all accepted) and
-**33 retained assembly markers**,
+inventory now has **144 C26 markers** (all accepted) and
+**32 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1348,6 +1348,17 @@ Against `14329250`, `ai_clock` stays at 61 bytes; routine layout, bank usage,
 clock cases: 8,096 have unchanged cycle counts and 96 expiration cases save
 two cycles. Focused checks pass **6/6** plus the timed CPU oracle, iteration
 passes **1004/1004**, and chess passes **18/18**. Evidence: `clock-guards-393/`.
+
+### Follow-up 394: deadline move restoration
+
+Conversion **144** replaces `ai_timeout` assembly with C26. The compiler keeps
+the retained move's source in A across the sentinel guard and conditional
+store, and lowers the private slot increment to INX without new DRA syntax.
+Against `81ccd081`, the ROM, routine layout, bank usage, 126 RIOT bytes, and
+all nine stack metrics match. The timed CPU oracle covers 1,024 deadline
+cases, including the no-move sentinel. Focused checks pass **5/5** plus the
+timed CPU oracle, and iteration passes **1005/1005**. The byte-identical ROM
+inherits sweep 393's full chess validation. Evidence: `timeout-c26-394/`.
 
 ### Current validation policy
 

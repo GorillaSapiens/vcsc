@@ -6896,29 +6896,68 @@ static int compile_captured_a_truth_guard(ASTNode *list, int start, Context *ctx
    return 3;
 }
 
-//! @brief Keep a private byte in A from a register capture through a unit update.
-static int compile_captured_a_unit_update(ASTNode *list, int start, Context *ctx) {
-   const char *name, *target, *source, *op;
+//! @brief Keep a private byte in its captured register through a unit update.
+static int compile_captured_unit_update(ASTNode *list, int start, Context *ctx) {
+   const char *name, *target, *source, *op, *reg;
    ASTNode *update, *load, *literal;
    bool subtract;
-   if (start + 3 >= list->count || ctx->register_x_active || ctx->pointer_low_range_known ||
-       !(name = private_byte_capture(list, start, start + 3, ctx, "$A"))) return 0;
-   update = (ASTNode *)unwrap_expr_node(list->children[start + 2]);
+   if (start + 3 >= list->count || ctx->register_x_active || ctx->pointer_low_range_known) return 0;
    load = (ASTNode *)unwrap_expr_node(list->children[start + 3]);
+   if (!load || strcmp(load->name, "dra_assign") || load->count != 2 ||
+       load->children[0]->kind != AST_DRA || !(reg = load->children[0]->strval) ||
+       (strcmp(reg, "$A") && strcmp(reg, "$X")) ||
+       !(name = private_byte_capture(list, start, start + 3, ctx, reg))) return 0;
+   update = (ASTNode *)unwrap_expr_node(list->children[start + 2]);
    if (!update || strcmp(update->name, "assign_expr") || update->count != 3 ||
        !(op = update->children[0]->strval) || (strcmp(op, "+=") && strcmp(op, "-=")) ||
        !(target = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(update->children[1]))) ||
        strcmp(name, target) || !(literal = (ASTNode *)unwrap_expr_node(update->children[2])) ||
        literal->kind != AST_INTEGER || literal_annotation_type(literal) ||
-       !load || strcmp(load->name, "dra_assign") || load->count != 2 ||
-       load->children[0]->kind != AST_DRA || strcmp(load->children[0]->strval, "$A") ||
        !(source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(load->children[1]))) ||
        strcmp(name, source)) return 0;
    long long step;
    if (!expr_is_integer_constant_expr(literal, &step) || step != 1) return 0;
    subtract = !strcmp(op, "-=");
    emit_statement_source_marker(update);
-   emit(&es_code, "    %s\n    %s #$01\n", subtract ? "sec" : "clc", subtract ? "sbc" : "adc");
+   if (!strcmp(reg, "$X")) emit(&es_code, "    %s\n", subtract ? "dex" : "inx");
+   else emit(&es_code, "    %s\n    %s #$01\n", subtract ? "sec" : "clc", subtract ? "sbc" : "adc");
+   return 4;
+}
+
+//! @brief Compare a private A snapshot and store it on the fallthrough path.
+static int compile_captured_a_guard_store(ASTNode *list, int start, Context *ctx) {
+   const char *name, *tested, *source;
+   ASTNode *guard, *jump, *test, *store, *destination, *literal;
+   char label[512], symbol[256], buffer[256];
+   LValueRef dst;
+   long long constant;
+   if (start + 3 >= list->count || ctx->register_x_active || ctx->pointer_low_range_known ||
+       !(name = private_byte_capture(list, start, start + 3, ctx, "$A"))) return 0;
+   guard = list->children[start + 2];
+   if (!(jump = direct_byte_guard_goto(guard, ctx))) return 0;
+   test = (ASTNode *)unwrap_expr_node(guard->children[0]);
+   if (!test || test->count != 2 || (strcmp(test->name, "==") && strcmp(test->name, "!=")) ||
+       !(tested = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(test->children[0]))) ||
+       strcmp(tested, name) || !(literal = (ASTNode *)unwrap_expr_node(test->children[1])) ||
+       literal->kind != AST_INTEGER || literal_annotation_type(literal) ||
+       !expr_is_integer_constant_expr(literal, &constant) || constant < 0 || constant > 255) return 0;
+   store = (ASTNode *)unwrap_expr_node(list->children[start + 3]);
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !(source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(store->children[2]))) ||
+       strcmp(source, name) || !(destination = (ASTNode *)unwrap_expr_node(store->children[1])) ||
+       classify_incdec_lvalue_expr(destination, NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, destination, &dst, symbol, sizeof(symbol)) ||
+       !type_is_unsigned_integer(dst.type) || dst.is_address_view || dst.write_expr || dst.offset < 0) return 0;
+
+   require_lvalue_writable(&dst);
+   guard_goto_target(jump, ctx, label, sizeof(label));
+   emit_statement_source_marker(guard);
+   emit(&es_code, "    cmp #$%02llx\n    %s %s\n", constant,
+        !strcmp(test->name, "==") ? "beq" : "bne", label);
+   emit_statement_source_marker(store);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit_store_a_to_expr_address(assembler_address_expr(symbol, buffer, sizeof(buffer)), dst.offset);
    return 4;
 }
 
@@ -7980,7 +8019,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       }
        direct_u8_chain_count = compile_captured_a_truth_guard(node, i, ctx);
        if (!direct_u8_chain_count)
-          direct_u8_chain_count = compile_captured_a_unit_update(node, i, ctx);
+          direct_u8_chain_count = compile_captured_unit_update(node, i, ctx);
+       if (!direct_u8_chain_count)
+          direct_u8_chain_count = compile_captured_a_guard_store(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
       if (!direct_u8_chain_count)

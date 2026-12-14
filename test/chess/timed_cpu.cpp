@@ -257,5 +257,20 @@ int main(int argc,char**argv){
         Machine::check(remaining()==frames-unsigned(ticking&&frames),"clock gates and byte borrows preserve the exact budget");
         Machine::check(state("ai_stop")==unsigned(ticking&&frames<=1),"only an active exhausted clock sets the stop flag");
     }
+    // Enter the deadline path with a speculative child still active. The
+    // sentinel leaves it alone; any retained byte pair replaces that state.
+    for(unsigned from=0;from<256;++from)for(unsigned to:{0u,1u,63u,255u}){
+        state("ai_stop")=1;state("ai_ply")=2;state("startup_phase")=2;
+        state("ui_pending")=42;state("ui_promotion")=43;
+        m.ram[9][469]=uint8_t(from);m.ram[9][470]=uint8_t(to);
+        call("ai_control",2);
+        const bool retained_move=from!=255;
+        Machine::check(state("ui_pending")==unsigned(retained_move?from:42)&&
+                       state("ui_promotion")==unsigned(retained_move?to:43),
+                       "deadline restores exactly the retained move unless its source is the sentinel");
+        Machine::check(state("ai_ply")==unsigned(retained_move?0:2)&&
+                       state("startup_phase")==unsigned(retained_move?5:2),
+                       "deadline discards the speculative stack only when retaining a move");
+    }
     std::puts("Timed CPU: exact six budgets, exhaustive geometry, gated saturating clock, independent completed iterations, interrupted-tree retention and legal fallback: ok");
 }

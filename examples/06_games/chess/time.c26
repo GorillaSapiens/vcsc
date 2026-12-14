@@ -73,22 +73,24 @@ bank2 void ai_clock(void) {
    done:;
 }
 inline void ai_timeout(void) {
-   // ASM-MIGRATION: problematic (time.c26:ai_timeout:3). sweep-032 C26 retained-move guard overflows bank2.
-   asm {
-      ldx #2
-      jsr ai_time_read
-      cmp #255
-      beq @done
-      sta.z ui_pending
-      inx
-      jsr ai_time_read
-      sta.z ui_promotion
-      lda #0
-      sta.z ai_ply
-      lda #5
-      sta.z startup_scratch + 6
-      @done:
+   // C26-MIGRATION: time.c26:ai_timeout:3; restore the retained move on expiration (sweep-394).
+   $X := 2;
+   ai_time_read();
+   uint8_t retained;
+   retained := $A;
+   if (retained == 255) {
+      goto done;
    }
+   ui_pending := retained;
+   uint8_t next_slot;
+   next_slot := $X;
+   next_slot += 1;
+   $X := next_slot;
+   ai_time_read();
+   ui_promotion := $A;
+   ai_ply := 0;
+   ai_phase := 5;
+   done:;
 }
 // A fully validated root move is usable even before depth one completes.
 inline void ai_fallback(void) {
