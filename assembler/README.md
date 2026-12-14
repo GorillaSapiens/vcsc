@@ -522,6 +522,12 @@ for an object in a `$swapram` region, not a projection of its logical address.
 Use it as an immediate instruction operand or in `.byte`. The symbol can be
 local or imported; arithmetic on the expression is not supported.
 
+`.swapram_read_addr(symbol + offset)` and `.swapram_write_addr(symbol + offset)`
+resolve an in-object address through that region's declared read or write
+window. The offset is optional. Use the result as an absolute memory operand
+or in `.word`; use `<` and `>` to project it into immediate operands or `.byte`.
+Resolving an address does not select the RAM bank.
+
 Forward references are accepted in expressions that can be resolved by later assembler passes, such as instruction operands, `.byte`, `.word`, and ordinary immutable equates.  Layout-control expressions for `.if`, `.elif`, `.repeat`, `.org`, `.rorg`, `.align`, and `.res` must resolve when the assembler needs them to determine layout or active source.
 
 ### Inline bank-call target metadata

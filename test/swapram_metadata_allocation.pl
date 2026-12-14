@@ -73,12 +73,18 @@ instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
 
 swapram uint8_t first[768];
 swapram uint8_t second[512];
-swapram uint32_t third;
+swapram uint8_t third[4];
 uint8_t swapram_bank(uint8_t *object);
+uint8_t *swapram_read_addr(uint8_t *object);
+uint8_t *swapram_write_addr(uint8_t *object);
 uint8_t selected;
+uint8_t *read_view;
+uint8_t *write_view;
 
 bank3 void main(void) {
    selected := swapram_bank(second);
+   read_view := swapram_read_addr(third);
+   write_view := swapram_write_addr(third);
    while (1) { }
 }
 SRC
@@ -87,7 +93,7 @@ require_ok('swapram allocation link', $vcsc, '-I', $vcs,
            '-Map', $map, '--no-sym', '--no-list', '--no-cfg',
            '-o', $bin, $src);
 my $text = slurp($map);
-$text =~ /^\s*swapram\s+logical_size=\$40000 type=rw swapram=yes bank_size=\$0400 banks=256\b/m
+$text =~ /^\s*swapram\s+logical_size=\$40000 type=rw swapram=yes bank_size=\$0400 banks=256 read_window=\$1000 write_window=\$1400\b/m
    or die "swapram memory metadata missing from map\n$text";
 $text !~ /^\s*swapram\s+.*\bstart=\$/m
    or die "swapram map incorrectly reports an ordinary CPU start address\n$text";
@@ -101,8 +107,12 @@ $text !~ /^(?:COPY|ZERO)\s+.*\.swapram(?:\.|\s)/m
    or die "swapram incorrectly generated ordinary CPU startup initialization records\n$text";
 $text =~ /^\s*CODE\.bank3\.__vcsc_function\$main load=\$([0-9A-Fa-f]{4})\b/m
    or die "missing main ROM layout\n$text";
-substr(slurp($bin), 3 * 2048 + hex($1) - 0x1800, 2) eq "\xA9\x01"
+my $main_offset = 3 * 2048 + hex($1) - 0x1800;
+my $main_bytes = substr(slurp($bin), $main_offset, 48);
+substr($main_bytes, 0, 2) eq "\xA9\x01"
    or die "C26 selector did not link to LDA #1\n";
+$main_bytes =~ /\xA9\x00\x85.\xA9\x13\x85..*?\xA9\x00\x85.\xA9\x17\x85./s
+   or die "C26 window address bytes did not resolve to \$1300 and \$1700\n";
 
 my $too_big = File::Spec->catfile($tmp, 'too_big.c26');
 write_file($too_big, <<'SRC');
@@ -142,6 +152,14 @@ $keep_asm .= ".segment \"CODE.bank0.__vcsc_function\$wide_keepalive\"\nwide_keep
 for my $bank (0 .. 255) {
    $keep_asm .= "    .word fill$bank\n    .byte ^fill$bank, .swapram_bank(fill$bank)\n";
 }
+$keep_asm .= <<'ASM';
+    .word .swapram_read_addr(fill64 + $345)
+    .word .swapram_write_addr(fill255 + $2ae)
+    lda #<.swapram_read_addr(fill255 + $1f9)
+    lda #>.swapram_write_addr(fill64 + $321)
+    lda .swapram_read_addr(fill255 + $1f9),x
+    sta .swapram_write_addr(fill64 + $321),x
+ASM
 write_file($wide_keep, $keep_asm);
 push @wide_sources, $wide_keep;
 require_ok('wide swapram allocation link', $vcsc, '-I', $vcs,
@@ -164,6 +182,9 @@ for my $object (0 .. 255) {
       eq pack('vCC', $logical & 0xFFFF, $logical >> 16, $bank)
       or die "incorrect logical bytes or selector for swapram object $object, bank $bank\n";
 }
+substr($wide_bytes, $keep_offset + 1 + 4 * 256, 14) eq
+   pack('vvCCCC C v C v', 0x1345, 0x16ae, 0xa9, 0xf9, 0xa9, 0x17, 0xbd, 0x11f9, 0x9d, 0x1721)
+   or die "wrong window relocation for imported objects above logical 64K\n";
 
 my $invalid_selector = File::Spec->catfile($tmp, 'invalid_selector.s26');
 write_file($invalid_selector, <<'ASM');
@@ -194,7 +215,13 @@ my @invalid = (
      'requires nonzero $bank_size that evenly divides $size' ],
    [ 'swapram_too_many_banks',
      'mem bad { $size:0x40400 $bank_size:0x0400 $rw $swapram };',
-     'has more than 256 banks' ],
+      'has more than 256 banks' ],
+   [ 'swapram_unpaired_window',
+     'mem bad { $size:0x8000 $bank_size:0x0400 $read_window:0x1000 $rw $swapram };',
+     'requires paired $read_window and $write_window' ],
+   [ 'swapram_window_overflow',
+     'mem bad { $size:0x8000 $bank_size:0x0400 $read_window:0x1000 $write_window:0xFD00 $rw $swapram };',
+     'each fitting one bank in the CPU address space' ],
 );
 for my $case (@invalid) {
    my ($name, $decl, $fragment) = @$case;

@@ -773,19 +773,35 @@ bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
 
    {
       const char *special_name = expr_bare_identifier_name(expr->children[0]);
-      if (special_name && !strcmp(special_name, "swapram_bank")) {
+      bool bank_selector = special_name && !strcmp(special_name, "swapram_bank");
+      bool read_window = special_name && !strcmp(special_name, "swapram_read_addr");
+      bool write_window = special_name && !strcmp(special_name, "swapram_write_addr");
+      if (bank_selector || read_window || write_window) {
          ASTNode *args = expr->count > 1 ? expr->children[1] : NULL;
          LValueRef lv;
+         char symbol[256];
          if (!args || is_empty(args) || args->count != 1) {
-            error_user("[%s:%d.%d] swapram_bank requires exactly one swapram object",
-                       expr->file, expr->line, expr->column);
+            error_user("[%s:%d.%d] %s requires exactly one swapram object",
+                       expr->file, expr->line, expr->column, special_name);
          }
          if (!expr_bare_identifier_name(args->children[0]) ||
              !resolve_lvalue(ctx, (ASTNode *) unwrap_expr_node(args->children[0]), &lv) ||
-             !lv.is_swapram || !emit_swapram_bank_selector(ctx, &lv)) {
-            error_user("[%s:%d.%d] swapram_bank argument must be a swapram object",
-                       expr->file, expr->line, expr->column);
+             !swapram_object_symbol(ctx, &lv, symbol, sizeof(symbol))) {
+            error_user("[%s:%d.%d] %s argument must be a named swapram object",
+                       expr->file, expr->line, expr->column, special_name);
          }
+         if (!bank_selector) {
+            if (!dst) return true;
+            if (dst->offset < 0) emit_prepare_scratch_ptr(0, dst->offset);
+            for (int byte = 0; byte < dst->size; byte++) {
+               if (byte < 2) emit(&es_code, "    lda #%c.%s(%s)\n", byte ? '>' : '<', special_name, symbol);
+               else if (byte == 2) emit(&es_code, "    lda #0\n");
+               if (dst->offset < 0) emit(&es_code, "    ldy #%d\n    sta (ptr0),y\n", byte);
+               else emit_store_a_to_expr_address(compiler_scratch_active_symbol(), dst->offset + byte);
+            }
+            return true;
+         }
+         emit(&es_code, "    lda #.swapram_bank(%s)\n", symbol);
          if (dst) {
             LValueRef out = { .name = dst->name, .type = dst->type,
                .declarator = dst->declarator, .is_static = dst->is_static,

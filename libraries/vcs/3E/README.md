@@ -80,6 +80,15 @@ an intrinsic, not a runtime function. Pass the named object itself, not an
 element, a pointer, or an expression. The selector supports all 256 banks
 without runtime address arithmetic; it does not switch banks by itself.
 
+The mapper declares `$read_window` and `$write_window` bases for `swapram`.
+Low-level code can declare `uint8_t *swapram_read_addr(uint8_t *object);`
+and `uint8_t *swapram_write_addr(uint8_t *object);` to get the matching base
+plus the named object's final in-bank offset. These are CPU pointers, not
+logical swap-RAM handles. Use the read address only for reads and the write
+address only for writes, and only while that object's bank is mapped. The
+intrinsics do not change the mapping or prevent the caller from using a
+stale pointer. Code that accesses a mapped window must execute from fixed ROM.
+
 ## Emulator and cartridge compatibility
 
 The original/common 3E convention is substantially more conservative than the

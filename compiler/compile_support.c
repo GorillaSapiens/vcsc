@@ -690,6 +690,8 @@ void emit_mem_declaration_metadata(const ASTNode *mem_decl) {
    bool swapram;
    unsigned int bank_size = 0;
    bool have_bank_size;
+   unsigned int read_window = 0, write_window = 0;
+   bool have_read_window, have_write_window;
    bool has_allocation_flag;
    const char *data_bank;
    const char *output_bank;
@@ -714,12 +716,15 @@ void emit_mem_declaration_metadata(const ASTNode *mem_decl) {
    stack = mem_metadata_has_flag(flags, "$stack");
    swapram = mem_metadata_has_flag(flags, "$swapram");
    have_bank_size = mem_metadata_parse_u16_flag(flags, "$bank_size:", &bank_size);
+   have_read_window = mem_metadata_parse_u16_flag(flags, "$read_window:", &read_window);
+   have_write_window = mem_metadata_parse_u16_flag(flags, "$write_window:", &write_window);
    data_bank = mem_metadata_string_flag(flags, "$data_bank:");
    output_bank = mem_metadata_string_flag(flags, "$bank:");
    priority = mem_metadata_priority_flag(flags);
    has_allocation_flag = have_start || have_read_start || have_write_start ||
       have_size || have_end || type != NULL || priority != 0 || read_hazard ||
-      stack || swapram || have_bank_size || data_bank != NULL || output_bank != NULL;
+      stack || swapram || have_bank_size || have_read_window || have_write_window ||
+      data_bank != NULL || output_bank != NULL;
 
    /* Retain the old ability to declare an empty policy-only mem name. It does
       not describe allocatable bytes and therefore emits no linker region. */
@@ -737,6 +742,12 @@ void emit_mem_declaration_metadata(const ASTNode *mem_decl) {
    }
    if (have_bank_size && !swapram) {
       error_user("[%s:%d.%d] mem region '%s' may use $bank_size only with $swapram",
+                 mem_decl->file, mem_decl->line, mem_decl->column, name);
+   }
+   if ((have_read_window || have_write_window) &&
+       (!swapram || !have_read_window || !have_write_window ||
+        read_window + bank_size > 0x10000u || write_window + bank_size > 0x10000u)) {
+      error_user("[%s:%d.%d] mem region '%s' requires paired $read_window and $write_window on $swapram, each fitting one bank in the CPU address space",
                  mem_decl->file, mem_decl->line, mem_decl->column, name);
    }
    if (swapram) {
@@ -801,11 +812,13 @@ void emit_mem_declaration_metadata(const ASTNode *mem_decl) {
    }
 
    source_suffix = mem_metadata_source_suffix(mem_decl);
+   /* In the serialized declaration only, the paired R/W fields carry
+      window bases for swapram, not addresses of its logical allocation. */
    snprintf(symbol, sizeof(symbol),
             MEM_DECL_META_PREFIX "%s$R%04X$W%04X$Z%08X$X%d$T%c$P%08X$H%d$S%d$M%d$Y%04X$D%d$B%s$K%s%s",
-            name, start & 0xffffu,
-            (split ? write_start : start) & 0xffffu,
-            (unsigned int)size, split ? 1 : 0,
+            name, have_read_window ? read_window : start,
+            have_write_window ? write_window : split ? write_start : start,
+            (unsigned int)size, (split || have_read_window) ? 1 : 0,
             !strcmp(type, "rw") ? 'W' : 'O',
             (unsigned int)priority, read_hazard ? 1 : 0,
             stack ? 1 : 0, swapram ? 1 : 0, bank_size & 0xffffu,

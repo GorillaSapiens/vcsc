@@ -160,6 +160,8 @@ OPCODETOK    {IDENT}{MODE_SUFFIX}?
 
 ".set"                     { return SET_DIRECTIVE; }
 ".swapram_bank"            { return SWAPRAM_BANK; }
+".swapram_read_addr"       { return SWAPRAM_READ_ADDR; }
+".swapram_write_addr"      { return SWAPRAM_WRITE_ADDR; }
 {DIRECTIVE}                { yylval.str = xstrdup(yytext); return DIRECTIVE; }
 
 ","                        { return ','; }

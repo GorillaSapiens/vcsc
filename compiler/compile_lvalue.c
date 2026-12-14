@@ -1447,9 +1447,8 @@ bool emit_swapram_read_to_ptr2(Context *ctx, const LValueRef *src, int size) {
    return true;
 }
 
-//! @brief Emit the mapper bank selector for one swapram object.
-bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src) {
-   char sym[256];
+//! @brief Name the underlying linker-owned object, not its mapped window.
+bool swapram_object_symbol(Context *ctx, const LValueRef *src, char *sym, size_t sym_size) {
    ContextEntry base_entry;
 
    if (!ctx || !src || !src->is_swapram || !src->name) {
@@ -1465,9 +1464,13 @@ bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src) {
       .offset = src->base_type ? src->base_offset : src->offset,
       .size = src->base_type ? declarator_storage_size(src->base_type, src->base_declarator)
                              : src->size };
-   if (!entry_symbol_name(ctx, &base_entry, sym, sizeof(sym))) {
-      return false;
-   }
+   return entry_symbol_name(ctx, &base_entry, sym, sym_size);
+}
+
+//! @brief Emit the mapper bank selector for one swapram object.
+bool emit_swapram_bank_selector(Context *ctx, const LValueRef *src) {
+   char sym[256];
+   if (!swapram_object_symbol(ctx, src, sym, sizeof(sym))) return false;
    emit(&es_code, "    lda #.swapram_bank(%s)\n", sym);
    return true;
 }

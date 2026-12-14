@@ -26,6 +26,9 @@
 #define O26_RTYPE_BANK (O26_RTYPE_LOW | O26_RTYPE_HIGH)
 #define O26_RTYPE_WORD 0x80
 #define O26_RTYPE_SWAPRAM_BANK (O26_RTYPE_WORD | O26_RTYPE_LOW)
+#define O26_RTYPE_SWAPRAM_READ_ADDR (O26_RTYPE_WORD | O26_RTYPE_HIGH)
+#define O26_RTYPE_SWAPRAM_WRITE_ADDR (O26_RTYPE_WORD | O26_RTYPE_HIGH | O26_RTYPE_LOW)
+#define O26_RTYPE_SHAPE_MASK (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)
 #define O26_RTYPE_AUX  0x10
 #define O26_RTYPE_INDIRECT_JMP 0x08
 #define O26_RTYPE_BANK_TARGET  0x09 /* impossible indirect-JSR marker; inline cross-bank call target */
@@ -88,6 +91,9 @@ typedef struct {
    int read_hazard;
    int swapram;
    uint16_t bank_size;
+   int has_swapram_windows;
+   uint16_t swapram_read_window;
+   uint16_t swapram_write_window;
    uint32_t size;
    uint32_t physical_size;
    char type[16];
@@ -242,6 +248,7 @@ typedef struct {
    uint32_t swapram_logical;
    uint8_t is_swapram;
    uint8_t swapram_bank;
+   const memory_region_t *swapram_memory;
    /* Final full-window cartridge placement chosen before ordinary address
       allocation.  These fields are linker-private; they are not serialized in
       o26 files. */

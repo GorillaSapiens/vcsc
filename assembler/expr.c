@@ -137,8 +137,12 @@ static void expr_fprint_inner(FILE *fp, const expr_t *expr)
          break;
 
       case EXPR_UNARY:
-         if (expr->u.unary.op == EXPR_UOP_SWAPRAM_BANK) {
-            fprintf(fp, ".swapram_bank(");
+         if (expr->u.unary.op == EXPR_UOP_SWAPRAM_BANK ||
+             expr->u.unary.op == EXPR_UOP_SWAPRAM_READ_ADDR ||
+             expr->u.unary.op == EXPR_UOP_SWAPRAM_WRITE_ADDR) {
+            const char *name = expr->u.unary.op == EXPR_UOP_SWAPRAM_BANK ? ".swapram_bank" :
+               expr->u.unary.op == EXPR_UOP_SWAPRAM_READ_ADDR ? ".swapram_read_addr" : ".swapram_write_addr";
+            fprintf(fp, "%s(", name);
             expr_fprint_inner(fp, expr->u.unary.child);
             fprintf(fp, ")");
             break;
@@ -173,6 +177,8 @@ static void expr_fprint_inner(FILE *fp, const expr_t *expr)
                fprintf(fp, "^");
                break;
             case EXPR_UOP_SWAPRAM_BANK:
+            case EXPR_UOP_SWAPRAM_READ_ADDR:
+            case EXPR_UOP_SWAPRAM_WRITE_ADDR:
                break; /* Printed above because it takes parentheses. */
          }
          expr_fprint_inner(fp, expr->u.unary.child);
@@ -463,6 +469,8 @@ expr_eval_status_t expr_eval(const expr_t *expr,
                return EXPR_EVAL_OK;
 
             case EXPR_UOP_SWAPRAM_BANK:
+            case EXPR_UOP_SWAPRAM_READ_ADDR:
+            case EXPR_UOP_SWAPRAM_WRITE_ADDR:
                return EXPR_EVAL_UNRESOLVED;
          }
          return EXPR_EVAL_UNRESOLVED;

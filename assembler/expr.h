@@ -25,7 +25,9 @@ typedef enum expr_unary_op {
    EXPR_UOP_LO,
    EXPR_UOP_HI,
    EXPR_UOP_BANK,
-   EXPR_UOP_SWAPRAM_BANK
+   EXPR_UOP_SWAPRAM_BANK,
+   EXPR_UOP_SWAPRAM_READ_ADDR,
+   EXPR_UOP_SWAPRAM_WRITE_ADDR
 } expr_unary_op_t;
 
 typedef enum expr_binary_op {

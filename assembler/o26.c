@@ -31,6 +31,8 @@ asm_segment_t *segment_find(asm_context_t *ctx, const char *name);
 #define O26_RTYPE_BANK (O26_RTYPE_LOW | O26_RTYPE_HIGH)
 #define O26_RTYPE_WORD 0x80
 #define O26_RTYPE_SWAPRAM_BANK (O26_RTYPE_WORD | O26_RTYPE_LOW)
+#define O26_RTYPE_SWAPRAM_READ_ADDR (O26_RTYPE_WORD | O26_RTYPE_HIGH)
+#define O26_RTYPE_SWAPRAM_WRITE_ADDR (O26_RTYPE_WORD | O26_RTYPE_HIGH | O26_RTYPE_LOW)
 #define O26_RTYPE_AUX  0x10
 #define O26_RTYPE_INDIRECT_JMP 0x08
 #define O26_RTYPE_BANK_TARGET  0x09 /* impossible indirect-JSR marker; inline cross-bank call target */
@@ -149,6 +151,7 @@ typedef struct reloc_expr_info {
    long value;
    long reloc_value;
    int part;
+   unsigned char swapram_window; /* O26_RTYPE_SWAPRAM_{READ,WRITE}_ADDR */
    int has_layout_index;
 } reloc_expr_info_t;
 
@@ -886,6 +889,30 @@ static int analyze_expr(o26_writer_t *wr,
          if (!analyze_expr(wr, stmt, expr->u.unary.child, pc, &inner))
             return 0;
 
+         if (expr->u.unary.op == EXPR_UOP_SWAPRAM_READ_ADDR ||
+             expr->u.unary.op == EXPR_UOP_SWAPRAM_WRITE_ADDR) {
+            if (!inner.is_reloc || inner.part != RELOC_PART_WORD || inner.swapram_window) {
+               writer_error(wr->ctx, stmt, ".swapram_*_addr requires a relocatable address");
+               return 0;
+            }
+            *out = inner;
+            out->swapram_window = expr->u.unary.op == EXPR_UOP_SWAPRAM_READ_ADDR ?
+               O26_RTYPE_SWAPRAM_READ_ADDR : O26_RTYPE_SWAPRAM_WRITE_ADDR;
+            return 1;
+         }
+         if (inner.swapram_window) {
+            if (inner.part != RELOC_PART_WORD ||
+                (expr->u.unary.op != EXPR_UOP_LO && expr->u.unary.op != EXPR_UOP_HI)) {
+               writer_error(wr->ctx, stmt, "only < or > may project a mapped swapram address");
+               return 0;
+            }
+            *out = inner;
+            out->part = expr->u.unary.op == EXPR_UOP_LO ? RELOC_PART_LOW : RELOC_PART_HIGH;
+            /* Both projections carry the original affine addend in low-byte order. */
+            out->value = out->reloc_value & 0xFF;
+            return 1;
+         }
+
          if (expr->u.unary.op == EXPR_UOP_SWAPRAM_BANK) {
             if (!inner.is_reloc || inner.part != RELOC_PART_WORD) {
                writer_error(wr->ctx, stmt, ".swapram_bank requires a relocatable symbol");
@@ -942,8 +969,8 @@ static int analyze_expr(o26_writer_t *wr,
          if (!analyze_expr(wr, stmt, expr->u.binary.left, pc, &left))
             return 0;
 
-         if (left.part == RELOC_PART_SWAPRAM_BANK) {
-            writer_error(wr->ctx, stmt, ".swapram_bank cannot be combined with another operator");
+         if (left.part == RELOC_PART_SWAPRAM_BANK || left.swapram_window) {
+            writer_error(wr->ctx, stmt, "write arithmetic inside, not outside, a swapram address projection");
             return 0;
          }
 
@@ -965,8 +992,8 @@ static int analyze_expr(o26_writer_t *wr,
          if (!analyze_expr(wr, stmt, expr->u.binary.right, pc, &right))
             return 0;
 
-         if (right.part == RELOC_PART_SWAPRAM_BANK) {
-            writer_error(wr->ctx, stmt, ".swapram_bank cannot be combined with another operator");
+         if (right.part == RELOC_PART_SWAPRAM_BANK || right.swapram_window) {
+            writer_error(wr->ctx, stmt, "write arithmetic inside, not outside, a swapram address projection");
             return 0;
          }
 
@@ -1058,6 +1085,11 @@ static int maybe_add_expr_reloc(o26_writer_t *wr,
       return 1;
 
    part = info->part;
+   if (info->swapram_window && (extra_type ||
+       (width == 2 ? part != RELOC_PART_WORD : part == RELOC_PART_WORD))) {
+      writer_error(wr->ctx, stmt, "mapped swapram address needs a word operand or explicit < or > byte projection");
+      return 0;
+   }
    if (width == 2 && part == RELOC_PART_NONE)
       part = RELOC_PART_WORD;
    /* A plain relocatable symbol is naturally a word expression, but a
@@ -1082,6 +1114,11 @@ static int maybe_add_expr_reloc(o26_writer_t *wr,
          return 0;
    }
    type |= extra_type;
+   if (info->swapram_window) {
+      /* AUX selects a byte projection; bit 3 selects high rather than low.
+         These shapes do not carry control transfer or indirect-JMP intent. */
+      type = info->swapram_window | (part == RELOC_PART_HIGH ? O26_RTYPE_INDIRECT_JMP : 0);
+   }
    if (info->has_layout_index)
       type |= O26_RTYPE_LAYOUT;
 
@@ -1094,7 +1131,7 @@ static int maybe_add_expr_reloc(o26_writer_t *wr,
       if (!add_reloc(buf, offset, type, (unsigned char)info->segid, info->undef_index,
                      info->has_layout_index, info->layout_index, 1,
                      (unsigned char)((part == RELOC_PART_LOW || part == RELOC_PART_BANK ||
-                                      part == RELOC_PART_SWAPRAM_BANK)
+                                      part == RELOC_PART_SWAPRAM_BANK || info->swapram_window)
                         ? ((info->reloc_value >> 8) & 0xFF)
                         : (info->reloc_value & 0xFF)))) {
          writer_error(wr->ctx, stmt, "out of memory recording relocation");
@@ -1831,6 +1868,11 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
             return 0;
          if (info.part == RELOC_PART_SWAPRAM_BANK && emode != EM_IMMEDIATE) {
             writer_error(wr->ctx, stmt, ".swapram_bank requires an immediate operand or .byte");
+            return 0;
+         }
+         if (info.swapram_window && emode != EM_IMMEDIATE && emode != EM_ABS &&
+             emode != EM_ABSX && emode != EM_ABSY) {
+            writer_error(wr->ctx, stmt, "mapped swapram address needs an immediate or absolute operand");
             return 0;
          }
          value = info.value;

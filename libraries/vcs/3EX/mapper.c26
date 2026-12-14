@@ -3102,4 +3102,4 @@ mem bank255 { $start:0x1800 $size:0x0780 $ro $priority:2 $bank:bank255 };
 // Stella 7.0 3EX RAM is an independent 8-bit-selected 1K-page pool.  It is not part of
 // the ROM bankcall descriptor state; compiler-managed accesses trampoline to
 // fixed/startup ROM and use libraries/vcs/3EX/swapram.s26.
-mem swapram { $size:0x40000 $bank_size:0x0400 $rw $swapram };
+mem swapram { $size:0x40000 $bank_size:0x0400 $read_window:0x1000 $write_window:0x1400 $rw $swapram };

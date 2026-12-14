@@ -1308,7 +1308,9 @@ static int parse_mem_declaration_metadata(const char *symbol, memory_region_t *o
    if (split > 1u || read_hazard > 1u || stack > 1u || swapram > 1u || data_only > 1u ||
        (type_code != 'W' && type_code != 'O'))
       return -1;
-   if ((swapram && (!bank_size || split || type_code != 'W' || read_start || write_start)) ||
+   if ((swapram && (!bank_size || type_code != 'W' ||
+        (!split && (read_start || write_start)) ||
+        (split && (read_start + bank_size > 0x10000u || write_start + bank_size > 0x10000u)))) ||
        (!swapram && bank_size))
       return -1;
    if (swapram && (size % bank_size != 0 || size / bank_size > 256u))
@@ -1317,9 +1319,15 @@ static int parse_mem_declaration_metadata(const char *symbol, memory_region_t *o
    memset(out, 0, sizeof(*out));
    memcpy(out->name, p, name_len);
    out->name[name_len] = '\0';
-   out->start = (uint16_t)read_start;
-   out->write_start = (uint16_t)write_start;
-   out->has_write_start = (int)split;
+   if (swapram) {
+      out->has_swapram_windows = (int)split;
+      out->swapram_read_window = (uint16_t)read_start;
+      out->swapram_write_window = (uint16_t)write_start;
+   } else {
+      out->start = (uint16_t)read_start;
+      out->write_start = (uint16_t)write_start;
+      out->has_write_start = (int)split;
+   }
    out->read_hazard = (int)read_hazard;
    out->swapram = (int)swapram;
    out->bank_size = (uint16_t)bank_size;
@@ -1359,6 +1367,9 @@ static int mem_declaration_equal(const memory_region_t *a,
           a->read_hazard == b->read_hazard &&
           a->swapram == b->swapram &&
           a->bank_size == b->bank_size &&
+          a->has_swapram_windows == b->has_swapram_windows &&
+          a->swapram_read_window == b->swapram_read_window &&
+          a->swapram_write_window == b->swapram_write_window &&
           a->callstack_callgraph == b->callstack_callgraph &&
           a->size == b->size &&
           str_ieq(a->type, b->type) &&
@@ -5674,6 +5685,7 @@ static void set_layout_runtime_address(const linker_config_t *cfg,
    lay->is_swapram = 0;
    lay->swapram_logical = 0;
    lay->swapram_bank = 0;
+   lay->swapram_memory = NULL;
    if (mem->swapram) {
       uint32_t offset;
       uint32_t bank;
@@ -5693,6 +5705,7 @@ static void set_layout_runtime_address(const linker_config_t *cfg,
       lay->is_swapram = 1;
       lay->swapram_logical = offset;
       lay->swapram_bank = (uint8_t)bank;
+      lay->swapram_memory = mem;
       lay->run_addr = (uint16_t)(offset % mem->bank_size);
       return;
    }
@@ -6888,11 +6901,26 @@ static uint16_t append_replica_layout(object_file_t *obj,
    return (uint16_t)obj->layout_count++;
 }
 
+//! @brief Identify relocations that resolve through a mapped swapram window.
+static int is_swapram_window_reloc(uint8_t type)
+{
+   uint8_t shape = type & O26_RTYPE_SHAPE_MASK;
+   return shape == O26_RTYPE_SWAPRAM_READ_ADDR || shape == O26_RTYPE_SWAPRAM_WRITE_ADDR;
+}
+
+//! @brief Return the encoding of the packed affine value, before target projection.
+static uint8_t packed_reloc_shape(uint8_t type)
+{
+   if (is_swapram_window_reloc(type))
+      return type & O26_RTYPE_AUX ? O26_RTYPE_LOW : O26_RTYPE_WORD;
+   return type & O26_RTYPE_SHAPE_MASK;
+}
+
 //! @brief Read the packed affine value carried by one relocation.
 static uint16_t replica_reloc_word(const o26_segment_t *segment,
                                    const reloc_t *reloc)
 {
-   switch (reloc->type & (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)) {
+   switch (packed_reloc_shape(reloc->type)) {
       case O26_RTYPE_WORD:
          return (uint16_t)(segment->data[reloc->offset] |
                            (segment->data[reloc->offset + 1] << 8));
@@ -6912,7 +6940,7 @@ static uint16_t replica_reloc_word(const o26_segment_t *segment,
 static void replica_set_reloc_word(o26_segment_t *segment, reloc_t *reloc,
                                    uint16_t value)
 {
-   switch (reloc->type & (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)) {
+   switch (packed_reloc_shape(reloc->type)) {
       case O26_RTYPE_WORD:
          segment->data[reloc->offset] = (uint8_t)(value & 0xffu);
          segment->data[reloc->offset + 1] = (uint8_t)(value >> 8);
@@ -7659,7 +7687,7 @@ static bank_placement_target_t bank_placement_reloc_target(const linker_config_t
 static uint16_t bank_placement_current_word(const o26_segment_t *segment,
                                             const reloc_t *reloc)
 {
-   switch (reloc->type & (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)) {
+   switch (packed_reloc_shape(reloc->type)) {
       case O26_RTYPE_WORD:
          if (reloc->offset + 1 < segment->length)
             return (uint16_t)(segment->data[reloc->offset] |
@@ -11364,6 +11392,34 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
 }
 
 //! @brief Handle apply segment relocs logic for linker layout and image writer.
+static void patch_swapram_window(o26_segment_t *seg, const reloc_t *r,
+                                 const resolved_reloc_target_t *target, const char *who)
+{
+   const object_layout_t *lay = target->owner_layout;
+   const memory_region_t *mem = lay ? lay->swapram_memory : NULL;
+   uint32_t delta, addr;
+
+   if (!mem || !mem->has_swapram_windows) {
+      fprintf(stderr, "vcsc-ld: mapped swapram address in %s requires a swapram symbol with declared windows\n", who);
+      exit(1);
+   }
+   delta = target->wide_address - lay->swapram_logical;
+   if (delta >= lay->size) {
+      fprintf(stderr, "vcsc-ld: mapped swapram address in %s is outside layout '%s'\n", who, lay->name);
+      exit(1);
+   }
+   addr = lay->run_addr + delta + ((r->type & O26_RTYPE_SHAPE_MASK) == O26_RTYPE_SWAPRAM_READ_ADDR
+      ? mem->swapram_read_window : mem->swapram_write_window);
+   if (r->type & O26_RTYPE_AUX) {
+      if (r->type & O26_RTYPE_INDIRECT_JMP) /* High-byte projection for this shape. */
+         addr >>= 8;
+      patch_u8(seg->data, seg->length, r->offset, (uint8_t)addr, who);
+   } else {
+      patch_u16(seg->data, seg->length, r->offset, (uint16_t)addr, who);
+   }
+}
+
+//! @brief Handle apply segment relocs logic for linker layout and image writer.
 static void apply_segment_relocs(const input_set_t *in,
                                  object_file_t *obj, o26_segment_t *seg,
                                  layout_t *layout,
@@ -11385,7 +11441,7 @@ static void apply_segment_relocs(const input_set_t *in,
          exit(1);
       }
 
-      switch (r->type & (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)) {
+      switch (packed_reloc_shape(r->type)) {
          case O26_RTYPE_WORD:
             if (r->offset + 1 >= seg->length) {
                fprintf(stderr, "vcsc-ld: relocation word offset out of range in %s\n", who);
@@ -11411,6 +11467,10 @@ static void apply_segment_relocs(const input_set_t *in,
 
       target = resolve_reloc_target(in, cfg, obj, r, current_word, layout,
                                     image_segid);
+      if (is_swapram_window_reloc(r->type)) {
+         patch_swapram_window(seg, r, &target, who);
+         continue;
+      }
       resolved_address = rewrite_banked_relocation(cfg, obj, image_segid, r,
                                                    &target, layout);
 
@@ -11422,7 +11482,7 @@ static void apply_segment_relocs(const input_set_t *in,
          exit(1);
       }
 
-      switch (r->type & (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)) {
+      switch (r->type & O26_RTYPE_SHAPE_MASK) {
          case O26_RTYPE_LOW:
             patch_u8(seg->data, seg->length, r->offset,
                      (uint8_t)((target.owner_layout && target.owner_layout->is_swapram
@@ -11490,7 +11550,7 @@ static void validate_data_only_relocation_segment(input_set_t *in,
 
       if (r->offset >= seg->length)
          continue;
-      switch (r->type & (O26_RTYPE_LOW | O26_RTYPE_HIGH | O26_RTYPE_WORD)) {
+      switch (packed_reloc_shape(r->type)) {
          case O26_RTYPE_WORD:
             if (r->offset + 1 >= seg->length)
                continue;
@@ -13613,7 +13673,10 @@ static void write_map_file(const char *path, const linker_config_t *cfg, const i
             "  %-10s logical_size=$%05" PRIX32 " type=%s swapram=yes bank_size=$%04X banks=%u",
             cfg->mem[i].name, cfg->mem[i].size, cfg->mem[i].type,
             cfg->mem[i].bank_size,
-            cfg->mem[i].bank_size ? (unsigned)(cfg->mem[i].size / cfg->mem[i].bank_size) : 0u);
+             cfg->mem[i].bank_size ? (unsigned)(cfg->mem[i].size / cfg->mem[i].bank_size) : 0u);
+          if (cfg->mem[i].has_swapram_windows)
+             fprintf(fp, " read_window=$%04X write_window=$%04X",
+                     cfg->mem[i].swapram_read_window, cfg->mem[i].swapram_write_window);
       }
       else if (cfg->mem[i].has_write_start) {
          fprintf(fp, "  %-10s read_start=$%04X write_start=$%04X size=$%04X type=%s shared=yes",

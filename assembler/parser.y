@@ -90,7 +90,7 @@ static void append_stmt(stmt_t *stmt)
 %token REG_A REG_X REG_Y
 %token DEFAULT_ASSIGN
 %token SET_DIRECTIVE
-%token SWAPRAM_BANK
+%token SWAPRAM_BANK SWAPRAM_READ_ADDR SWAPRAM_WRITE_ADDR
 %token SHL SHR LE GE EQ NE LOG_AND LOG_OR
 %token EOL
 
@@ -479,6 +479,14 @@ primary
      {
         $$ = expr_make_unary(EXPR_UOP_SWAPRAM_BANK, expr_make_ident($3));
         free_if($3);
+     }
+   | SWAPRAM_READ_ADDR '(' expr ')'
+     {
+        $$ = expr_make_unary(EXPR_UOP_SWAPRAM_READ_ADDR, $3);
+     }
+   | SWAPRAM_WRITE_ADDR '(' expr ')'
+     {
+        $$ = expr_make_unary(EXPR_UOP_SWAPRAM_WRITE_ADDR, $3);
      }
    | CHARCONST
      {

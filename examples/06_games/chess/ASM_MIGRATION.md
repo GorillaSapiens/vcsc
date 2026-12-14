@@ -1395,6 +1395,19 @@ metrics match. Focused checks pass **6/6** and iteration passes **1006/1006**.
 This is a toolchain prerequisite, not a block conversion. `ai_time_read`
 still needs symbolic mapped-window access. Evidence: `swapram-selector-397/`.
 
+### Follow-up 398: symbolic mapped swapram windows
+
+The 3E and 3EX mapper declarations now supply the read and write window bases.
+`swapram_read_addr(object)` and `swapram_write_addr(object)` resolve to the
+selected window base plus the object's final in-bank offset; neither switches
+banks. Seven focused checks pass, as do separate 3EX, custom-window, and 3E
+simulator round-trip probes. Against `68d404a7`, the production ROM, routine
+layouts, bank usage, 126 RIOT bytes, and all nine stack metrics match.
+Iteration passes **1006/1006**, so the full chess validation still applies.
+This is a toolchain prerequisite, not a block conversion. The isolated
+`ai_time_read` trials still exceed bank capacity with ordinary pointer lowering
+and are not part of the checkpoint. Evidence: `swapram-window-398/`.
+
 ### Current validation policy
 
 Per the user's updated policy, retain focused checks and
