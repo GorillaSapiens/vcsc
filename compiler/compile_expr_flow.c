@@ -4722,6 +4722,7 @@ static bool compile_direct_swapram_bank_store(Context *ctx, ASTNode *node) {
    }
    args = rhs->count > 1 ? rhs->children[1] : NULL;
    if (!args || is_empty(args) || args->count != 1 ||
+       !expr_bare_identifier_name(args->children[0]) ||
        !resolve_lvalue(ctx, lhs, &dst) || !dra_direct_byte_lvalue(&dst) ||
        !resolve_lvalue(ctx, (ASTNode *) unwrap_expr_node(args->children[0]), &src) ||
        !src.is_swapram) {

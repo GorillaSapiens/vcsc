@@ -137,6 +137,12 @@ static void expr_fprint_inner(FILE *fp, const expr_t *expr)
          break;
 
       case EXPR_UNARY:
+         if (expr->u.unary.op == EXPR_UOP_SWAPRAM_BANK) {
+            fprintf(fp, ".swapram_bank(");
+            expr_fprint_inner(fp, expr->u.unary.child);
+            fprintf(fp, ")");
+            break;
+         }
          fprintf(fp, "(");
          switch (expr->u.unary.op) {
             case EXPR_UOP_POS:
@@ -166,6 +172,8 @@ static void expr_fprint_inner(FILE *fp, const expr_t *expr)
             case EXPR_UOP_BANK:
                fprintf(fp, "^");
                break;
+            case EXPR_UOP_SWAPRAM_BANK:
+               break; /* Printed above because it takes parentheses. */
          }
          expr_fprint_inner(fp, expr->u.unary.child);
          fprintf(fp, ")");
@@ -453,6 +461,9 @@ expr_eval_status_t expr_eval(const expr_t *expr,
             case EXPR_UOP_BANK:
                *value = (left >> 16) & 0xFF;
                return EXPR_EVAL_OK;
+
+            case EXPR_UOP_SWAPRAM_BANK:
+               return EXPR_EVAL_UNRESOLVED;
          }
          return EXPR_EVAL_UNRESOLVED;
 

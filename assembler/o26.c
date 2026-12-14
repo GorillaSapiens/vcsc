@@ -30,6 +30,7 @@ asm_segment_t *segment_find(asm_context_t *ctx, const char *name);
 #define O26_RTYPE_HIGH 0x40
 #define O26_RTYPE_BANK (O26_RTYPE_LOW | O26_RTYPE_HIGH)
 #define O26_RTYPE_WORD 0x80
+#define O26_RTYPE_SWAPRAM_BANK (O26_RTYPE_WORD | O26_RTYPE_LOW)
 #define O26_RTYPE_AUX  0x10
 #define O26_RTYPE_INDIRECT_JMP 0x08
 #define O26_RTYPE_BANK_TARGET  0x09 /* impossible indirect-JSR marker; inline cross-bank call target */
@@ -156,6 +157,7 @@ enum {
    RELOC_PART_LOW,
    RELOC_PART_HIGH,
    RELOC_PART_BANK,
+   RELOC_PART_SWAPRAM_BANK,
    RELOC_PART_WORD
 };
 
@@ -884,6 +886,21 @@ static int analyze_expr(o26_writer_t *wr,
          if (!analyze_expr(wr, stmt, expr->u.unary.child, pc, &inner))
             return 0;
 
+         if (expr->u.unary.op == EXPR_UOP_SWAPRAM_BANK) {
+            if (!inner.is_reloc || inner.part != RELOC_PART_WORD) {
+               writer_error(wr->ctx, stmt, ".swapram_bank requires a relocatable symbol");
+               return 0;
+            }
+            *out = inner;
+            out->value = out->reloc_value & 0xFF;
+            out->part = RELOC_PART_SWAPRAM_BANK;
+            return 1;
+         }
+         if (inner.part == RELOC_PART_SWAPRAM_BANK) {
+            writer_error(wr->ctx, stmt, ".swapram_bank cannot be combined with another operator");
+            return 0;
+         }
+
          if (expr->u.unary.op == EXPR_UOP_LO || expr->u.unary.op == EXPR_UOP_HI ||
              expr->u.unary.op == EXPR_UOP_BANK) {
             *out = inner;
@@ -925,6 +942,11 @@ static int analyze_expr(o26_writer_t *wr,
          if (!analyze_expr(wr, stmt, expr->u.binary.left, pc, &left))
             return 0;
 
+         if (left.part == RELOC_PART_SWAPRAM_BANK) {
+            writer_error(wr->ctx, stmt, ".swapram_bank cannot be combined with another operator");
+            return 0;
+         }
+
          if (expr->u.binary.op == EXPR_BOP_LOG_AND || expr->u.binary.op == EXPR_BOP_LOG_OR) {
             if (left.is_reloc) {
                writer_error(wr->ctx, stmt, "o26 output does not support logical operators on relocatable expressions");
@@ -942,6 +964,11 @@ static int analyze_expr(o26_writer_t *wr,
 
          if (!analyze_expr(wr, stmt, expr->u.binary.right, pc, &right))
             return 0;
+
+         if (right.part == RELOC_PART_SWAPRAM_BANK) {
+            writer_error(wr->ctx, stmt, ".swapram_bank cannot be combined with another operator");
+            return 0;
+         }
 
          if (left.is_reloc && right.is_reloc) {
             writer_error(wr->ctx, stmt, "o26 output only supports one relocatable term per expression");
@@ -1041,7 +1068,14 @@ static int maybe_add_expr_reloc(o26_writer_t *wr,
    switch (part) {
       case RELOC_PART_LOW:  type = O26_RTYPE_LOW; break;
       case RELOC_PART_HIGH: type = O26_RTYPE_HIGH; break;
-      case RELOC_PART_BANK: type = O26_RTYPE_BANK; break;
+       case RELOC_PART_BANK: type = O26_RTYPE_BANK; break;
+       case RELOC_PART_SWAPRAM_BANK:
+          if (width != 1 || extra_type) {
+             writer_error(wr->ctx, stmt, ".swapram_bank requires a one-byte data operand");
+             return 0;
+          }
+          type = O26_RTYPE_SWAPRAM_BANK;
+          break;
       case RELOC_PART_WORD: type = O26_RTYPE_WORD; break;
       default:
          writer_error(wr->ctx, stmt, "unsupported relocation width/part combination");
@@ -1059,7 +1093,8 @@ static int maybe_add_expr_reloc(o26_writer_t *wr,
       type |= O26_RTYPE_AUX;
       if (!add_reloc(buf, offset, type, (unsigned char)info->segid, info->undef_index,
                      info->has_layout_index, info->layout_index, 1,
-                     (unsigned char)((part == RELOC_PART_LOW || part == RELOC_PART_BANK)
+                     (unsigned char)((part == RELOC_PART_LOW || part == RELOC_PART_BANK ||
+                                      part == RELOC_PART_SWAPRAM_BANK)
                         ? ((info->reloc_value >> 8) & 0xFF)
                         : (info->reloc_value & 0xFF)))) {
          writer_error(wr->ctx, stmt, "out of memory recording relocation");
@@ -1794,6 +1829,10 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
 
          if (!analyze_expr(wr, stmt, stmt->u.insn.expr, insn_off, &info))
             return 0;
+         if (info.part == RELOC_PART_SWAPRAM_BANK && emode != EM_IMMEDIATE) {
+            writer_error(wr->ctx, stmt, ".swapram_bank requires an immediate operand or .byte");
+            return 0;
+         }
          value = info.value;
 
          switch (emode) {

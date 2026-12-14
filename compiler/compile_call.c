@@ -780,7 +780,8 @@ bool compile_call_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
             error_user("[%s:%d.%d] swapram_bank requires exactly one swapram object",
                        expr->file, expr->line, expr->column);
          }
-         if (!resolve_lvalue(ctx, (ASTNode *) unwrap_expr_node(args->children[0]), &lv) ||
+         if (!expr_bare_identifier_name(args->children[0]) ||
+             !resolve_lvalue(ctx, (ASTNode *) unwrap_expr_node(args->children[0]), &lv) ||
              !lv.is_swapram || !emit_swapram_bank_selector(ctx, &lv)) {
             error_user("[%s:%d.%d] swapram_bank argument must be a swapram object",
                        expr->file, expr->line, expr->column);

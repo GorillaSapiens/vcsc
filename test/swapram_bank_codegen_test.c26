@@ -1,8 +1,6 @@
 // vcsc-cc1 -I .
 // The bank selector of a swapram object is a link-time byte expression.
-// expectasmordered: lda #>{scratch + 0}
-// expectasmordered: lsr a
-// expectasmordered: lsr a
+// expectasmordered: lda #.swapram_bank(scratch)
 // expectasmordered: sta selector
 include "machine_6502.c26"
 

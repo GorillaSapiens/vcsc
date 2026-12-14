@@ -76,7 +76,9 @@ binding of a `swapram` object.  Normal lvalue operations are the interface.
 When code must select an object's bank explicitly, declare
 `uint8_t swapram_bank(uint8_t *object);` and call `swapram_bank(object)`.  The
 compiler lowers that call to the object's link-time bank selector byte; it is
-an intrinsic, not a runtime function.
+an intrinsic, not a runtime function. Pass the named object itself, not an
+element, a pointer, or an expression. The selector supports all 256 banks
+without runtime address arithmetic; it does not switch banks by itself.
 
 ## Emulator and cartridge compatibility
 

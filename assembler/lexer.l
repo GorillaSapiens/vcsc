@@ -159,6 +159,7 @@ OPCODETOK    {IDENT}{MODE_SUFFIX}?
 \n                         { g_source_line++; return EOL; }
 
 ".set"                     { return SET_DIRECTIVE; }
+".swapram_bank"            { return SWAPRAM_BANK; }
 {DIRECTIVE}                { yylval.str = xstrdup(yytext); return DIRECTIVE; }
 
 ","                        { return ','; }

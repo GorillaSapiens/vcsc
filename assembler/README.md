@@ -517,6 +517,11 @@ Unary `^` is the corresponding third-byte projection.  It is primarily used by
 linker-owned logical address spaces such as `$swapram`; binary `^` remains the
 ordinary bitwise-XOR operator.
 
+In o26 output, `.swapram_bank(symbol)` is a linker-resolved selector byte
+for an object in a `$swapram` region, not a projection of its logical address.
+Use it as an immediate instruction operand or in `.byte`. The symbol can be
+local or imported; arithmetic on the expression is not supported.
+
 Forward references are accepted in expressions that can be resolved by later assembler passes, such as instruction operands, `.byte`, `.word`, and ordinary immutable equates.  Layout-control expressions for `.if`, `.elif`, `.repeat`, `.org`, `.rorg`, `.align`, and `.res` must resolve when the assembler needs them to determine layout or active source.
 
 ### Inline bank-call target metadata

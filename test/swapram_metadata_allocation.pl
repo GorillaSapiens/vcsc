@@ -74,8 +74,13 @@ instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
 swapram uint8_t first[768];
 swapram uint8_t second[512];
 swapram uint32_t third;
+uint8_t swapram_bank(uint8_t *object);
+uint8_t selected;
 
-bank3 void main(void) { while (1) { } }
+bank3 void main(void) {
+   selected := swapram_bank(second);
+   while (1) { }
+}
 SRC
 
 require_ok('swapram allocation link', $vcsc, '-I', $vcs,
@@ -94,6 +99,10 @@ $text =~ /^\s*BSS\.swapram\.__vcsc_object\$third logical=\$00300 swapram-bank=0 
    or die "third object did not reuse the remaining bank 0 hole\n$text";
 $text !~ /^(?:COPY|ZERO)\s+.*\.swapram(?:\.|\s)/m
    or die "swapram incorrectly generated ordinary CPU startup initialization records\n$text";
+$text =~ /^\s*CODE\.bank3\.__vcsc_function\$main load=\$([0-9A-Fa-f]{4})\b/m
+   or die "missing main ROM layout\n$text";
+substr(slurp($bin), 3 * 2048 + hex($1) - 0x1800, 2) eq "\xA9\x01"
+   or die "C26 selector did not link to LDA #1\n";
 
 my $too_big = File::Spec->catfile($tmp, 'too_big.c26');
 write_file($too_big, <<'SRC');
@@ -106,12 +115,9 @@ require_fail('oversized swapram object',
              $vcsc, '-I', $vcs, '--no-sym', '--no-list', '--no-cfg',
              '-o', File::Spec->catfile($tmp, 'too_big.bin'), $too_big);
 
-# Prove the allocator and map carry more than 16 logical address bits.  This is
-# deliberately a linker/allocation fixture, so define the 65K of storage in
-# assembly rather than asking the C startup initializer to zero 65 separate
-# objects.  Keep each definition in its own object because the O26 packed BSS
-# namespace remains 16-bit per translation unit/object.  Bank 64 starts at
-# logical $10000, which was unreachable with the original 16-bit swapram handle.
+# Verify logical addressing and selectors across all 256 banks. Pack fewer
+# than 64 allocations into each O26 object to stay within its 16-bit BSS
+# namespace. Bank 64 is the first to use logical address bits above bit 15.
 my $wide_bin = File::Spec->catfile($tmp, 'wide.bin');
 my $wide_map = File::Spec->catfile($tmp, 'wide.map');
 my $wide_c = File::Spec->catfile($tmp, 'wide_main.c26');
@@ -122,16 +128,19 @@ instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
 bank0 void wide_keepalive(void);
 bank3 void main(void) { wide_keepalive(); while (1) { } }
 SRC
-for my $bank (0 .. 64) {
-   my $wide_s = File::Spec->catfile($tmp, "wide_$bank.s26");
-   write_file($wide_s, qq{.export fill$bank\n.segment "BSS.swapram.__vcsc_object\$fill$bank"\nfill$bank:\n    .res 1024\n});
+for (my $first = 0; $first < 256; $first += 63) {
+   my $wide_s = File::Spec->catfile($tmp, "wide_$first.s26");
+   my $last = $first + 62 < 255 ? $first + 62 : 255;
+   write_file($wide_s, join('', map {
+      qq{.export fill$_\n.segment "BSS.swapram.__vcsc_object\$fill$_"\nfill$_:\n    .res 1024\n}
+   } $first .. $last));
    push @wide_sources, $wide_s;
 }
 my $keep_asm = ".export wide_keepalive\n";
-for my $bank (0 .. 64) { $keep_asm .= ".import fill$bank\n"; }
+for my $bank (0 .. 255) { $keep_asm .= ".import fill$bank\n"; }
 $keep_asm .= ".segment \"CODE.bank0.__vcsc_function\$wide_keepalive\"\nwide_keepalive:\n    rts\n";
-for my $bank (0 .. 64) {
-   $keep_asm .= "    .word fill$bank\n    .byte ^fill$bank\n";
+for my $bank (0 .. 255) {
+   $keep_asm .= "    .word fill$bank\n    .byte ^fill$bank, .swapram_bank(fill$bank)\n";
 }
 write_file($wide_keep, $keep_asm);
 push @wide_sources, $wide_keep;
@@ -141,10 +150,34 @@ require_ok('wide swapram allocation link', $vcsc, '-I', $vcs,
 my $wide_text = slurp($wide_map);
 $wide_text =~ /^\s*BSS\.swapram\.__vcsc_object\$fill64 logical=\$10000 swapram-bank=64 swapram-offset=\$0000 size=\$0400$/m
    or die "swapram allocation did not cross the 64K logical boundary\n$wide_text";
-$wide_text =~ /^\s*swapram\s+used=66560 bytes .* objects=66560 bytes hardware-stack=0 bytes$/m
-   or die "swapram usage accounting did not include all 65K of allocated objects\n$wide_text";
-$wide_text =~ /^\s*\$[0-9A-Fa-f]{4}\s+wide_keepalive\b/m
+$wide_text =~ /^\s*swapram\s+used=262144 bytes .* objects=262144 bytes hardware-stack=0 bytes$/m
+   or die "swapram usage accounting did not include all 256K of allocated objects\n$wide_text";
+$wide_text =~ /^\s*CODE\.bank0\.__vcsc_function\$wide_keepalive load=\$([0-9A-Fa-f]{4})\b/m
    or die "wide swapram keepalive code was discarded\n$wide_text";
+my $keep_offset = hex($1) - 0x1000;
+my $wide_bytes = slurp($wide_bin);
+my %placements = $wide_text =~ /BSS\.swapram\.__vcsc_object\$fill(\d+) logical=\$([0-9A-Fa-f]+) /g;
+for my $object (0 .. 255) {
+   my $logical = hex($placements{$object} // die "missing swapram object $object\n");
+   my $bank = $logical / 1024;
+   substr($wide_bytes, $keep_offset + 1 + 4 * $object, 4)
+      eq pack('vCC', $logical & 0xFFFF, $logical >> 16, $bank)
+      or die "incorrect logical bytes or selector for swapram object $object, bank $bank\n";
+}
+
+my $invalid_selector = File::Spec->catfile($tmp, 'invalid_selector.s26');
+write_file($invalid_selector, <<'ASM');
+.segment "CODE.bank3.__vcsc_function$main"
+.export main
+main:
+    lda #.swapram_bank(main)
+    rts
+ASM
+my $mapper_only = File::Spec->catfile($tmp, 'mapper_only.c26');
+write_file($mapper_only, qq{instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)\n});
+require_fail('selector on ROM symbol', 'requires a swapram symbol',
+             $vcsc, '-I', $vcs, '--no-sym', '--no-list', '--no-cfg',
+             '-o', File::Spec->catfile($tmp, 'invalid_selector.bin'), $mapper_only, $invalid_selector);
 
 my @invalid = (
    [ 'bank_size_without_swapram',

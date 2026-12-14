@@ -25,6 +25,7 @@
 #define O26_RTYPE_HIGH 0x40
 #define O26_RTYPE_BANK (O26_RTYPE_LOW | O26_RTYPE_HIGH)
 #define O26_RTYPE_WORD 0x80
+#define O26_RTYPE_SWAPRAM_BANK (O26_RTYPE_WORD | O26_RTYPE_LOW)
 #define O26_RTYPE_AUX  0x10
 #define O26_RTYPE_INDIRECT_JMP 0x08
 #define O26_RTYPE_BANK_TARGET  0x09 /* impossible indirect-JSR marker; inline cross-bank call target */
@@ -240,6 +241,7 @@ typedef struct {
    uint16_t run_addr;
    uint32_t swapram_logical;
    uint8_t is_swapram;
+   uint8_t swapram_bank;
    /* Final full-window cartridge placement chosen before ordinary address
       allocation.  These fields are linker-private; they are not serialized in
       o26 files. */

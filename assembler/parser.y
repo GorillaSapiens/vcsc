@@ -90,6 +90,7 @@ static void append_stmt(stmt_t *stmt)
 %token REG_A REG_X REG_Y
 %token DEFAULT_ASSIGN
 %token SET_DIRECTIVE
+%token SWAPRAM_BANK
 %token SHL SHR LE GE EQ NE LOG_AND LOG_OR
 %token EOL
 
@@ -473,6 +474,11 @@ primary
      {
         $$ = expr_make_ident($1);
         free_if($1);
+     }
+   | SWAPRAM_BANK '(' IDENT ')'
+     {
+        $$ = expr_make_unary(EXPR_UOP_SWAPRAM_BANK, expr_make_ident($3));
+        free_if($3);
      }
    | CHARCONST
      {

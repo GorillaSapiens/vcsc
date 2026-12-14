@@ -5673,6 +5673,7 @@ static void set_layout_runtime_address(const linker_config_t *cfg,
    }
    lay->is_swapram = 0;
    lay->swapram_logical = 0;
+   lay->swapram_bank = 0;
    if (mem->swapram) {
       uint32_t offset;
       uint32_t bank;
@@ -5691,6 +5692,7 @@ static void set_layout_runtime_address(const linker_config_t *cfg,
       }
       lay->is_swapram = 1;
       lay->swapram_logical = offset;
+      lay->swapram_bank = (uint8_t)bank;
       lay->run_addr = (uint16_t)(offset % mem->bank_size);
       return;
    }
@@ -6896,6 +6898,7 @@ static uint16_t replica_reloc_word(const o26_segment_t *segment,
                            (segment->data[reloc->offset + 1] << 8));
       case O26_RTYPE_LOW:
       case O26_RTYPE_BANK:
+      case O26_RTYPE_SWAPRAM_BANK:
          return (uint16_t)(segment->data[reloc->offset] |
                            ((reloc->has_aux_low ? reloc->aux_low : 0) << 8));
       case O26_RTYPE_HIGH:
@@ -6916,6 +6919,7 @@ static void replica_set_reloc_word(o26_segment_t *segment, reloc_t *reloc,
          break;
       case O26_RTYPE_LOW:
       case O26_RTYPE_BANK:
+      case O26_RTYPE_SWAPRAM_BANK:
          segment->data[reloc->offset] = (uint8_t)(value & 0xffu);
          reloc->aux_low = (uint8_t)(value >> 8);
          reloc->has_aux_low = 1;
@@ -7663,6 +7667,7 @@ static uint16_t bank_placement_current_word(const o26_segment_t *segment,
          break;
       case O26_RTYPE_LOW:
       case O26_RTYPE_BANK:
+      case O26_RTYPE_SWAPRAM_BANK:
          if (reloc->offset < segment->length)
             return (uint16_t)(segment->data[reloc->offset] |
                               ((reloc->has_aux_low ? reloc->aux_low : 0) << 8));
@@ -10310,6 +10315,7 @@ static const char *relocation_width_name(uint8_t type)
       case O26_RTYPE_LOW:  return "low-byte";
       case O26_RTYPE_HIGH: return "high-byte";
       case O26_RTYPE_BANK: return "third-byte";
+      case O26_RTYPE_SWAPRAM_BANK: return "swapram-bank";
       case O26_RTYPE_WORD: return "word";
       default:             return "unknown-width";
    }
@@ -11390,7 +11396,8 @@ static void apply_segment_relocs(const input_set_t *in,
 
          case O26_RTYPE_LOW:
          case O26_RTYPE_BANK:
-            current_word = (uint16_t)(seg->data[r->offset] | ((r->has_aux_low ? r->aux_low : 0) << 8));
+         case O26_RTYPE_SWAPRAM_BANK:
+             current_word = (uint16_t)(seg->data[r->offset] | ((r->has_aux_low ? r->aux_low : 0) << 8));
             break;
 
          case O26_RTYPE_HIGH:
@@ -11427,9 +11434,17 @@ static void apply_segment_relocs(const input_set_t *in,
                         ? target.wide_address : resolved_address) >> 8) & 0xFFu), who);
             break;
          case O26_RTYPE_BANK:
-            patch_u8(seg->data, seg->length, r->offset,
-                     (uint8_t)((target.wide_address >> 16) & 0xFFu), who);
-            break;
+             patch_u8(seg->data, seg->length, r->offset,
+                      (uint8_t)((target.wide_address >> 16) & 0xFFu), who);
+             break;
+          case O26_RTYPE_SWAPRAM_BANK:
+             if (!target.owner_layout || !target.owner_layout->is_swapram) {
+                fprintf(stderr, "vcsc-ld: .swapram_bank in %s requires a swapram symbol\n", who);
+                exit(1);
+             }
+             patch_u8(seg->data, seg->length, r->offset,
+                      target.owner_layout->swapram_bank, who);
+             break;
          case O26_RTYPE_WORD:
             patch_u16(seg->data, seg->length, r->offset, resolved_address, who);
             if (relocation_is_bank_target(r)) {
@@ -11484,7 +11499,8 @@ static void validate_data_only_relocation_segment(input_set_t *in,
             break;
          case O26_RTYPE_LOW:
          case O26_RTYPE_BANK:
-            current_word = (uint16_t)(seg->data[r->offset] |
+         case O26_RTYPE_SWAPRAM_BANK:
+             current_word = (uint16_t)(seg->data[r->offset] |
                                       ((r->has_aux_low ? r->aux_low : 0) << 8));
             break;
          case O26_RTYPE_HIGH:

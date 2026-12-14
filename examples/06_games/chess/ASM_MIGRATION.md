@@ -1384,6 +1384,17 @@ bounds on restart. Focused checks pass **4/4** plus the timed CPU oracle,
 and iteration passes **1006/1006**. The byte-identical ROM inherits full
 chess validation. Evidence: `iteration-c26-396/`.
 
+### Follow-up 397: full-width swapram bank selection
+
+`swapram_bank(object)` now links to one immediate byte using the allocator's
+final bank assignment, with no runtime shifts. The allocation fixture checks
+all 256 selectors and the existing logical addresses on 3E; an isolated 3EX
+build and a custom 96-byte bank fixture also pass. Against `074e700b`, the
+production ROM, routine layouts, bank usage, 126 RIOT bytes and all nine stack
+metrics match. Focused checks pass **6/6** and iteration passes **1006/1006**.
+This is a toolchain prerequisite, not a block conversion. `ai_time_read`
+still needs symbolic mapped-window access. Evidence: `swapram-selector-397/`.
+
 ### Current validation policy
 
 Per the user's updated policy, retain focused checks and

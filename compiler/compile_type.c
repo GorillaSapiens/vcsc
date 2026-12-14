@@ -1758,24 +1758,6 @@ bool mem_decl_is_swapram(const ASTNode *mem_decl) {
    return false;
 }
 
-//! @brief Return one swapram declaration's physical bank size.
-bool mem_decl_swapram_bank_size(const ASTNode *mem_decl, unsigned int *bank_size) {
-   const ASTNode *flags;
-   unsigned long long value = 0;
-
-   if (!mem_decl_is_swapram(mem_decl) || mem_decl->count < 2) {
-      return false;
-   }
-   flags = mem_decl->children[1];
-   if (!parse_flag_u64(flags, "$bank_size:", &value) || value == 0 || value > 0xFFFFull) {
-      return false;
-   }
-   if (bank_size) {
-      *bank_size = (unsigned int)value;
-   }
-   return true;
-}
-
 //! @brief Return the read/write alias starts for one split-address mem declaration.
 bool mem_decl_split_addresses(const ASTNode *mem_decl, unsigned int *read_start, unsigned int *write_start) {
    const ASTNode *flags;
@@ -1998,4 +1980,3 @@ int expr_value_size(ASTNode *expr, Context *ctx) {
    rhs_size = (expr->count >= 2) ? expr_value_size(expr->children[1], ctx) : 0;
    return lhs_size > rhs_size ? lhs_size : rhs_size;
 }
-
