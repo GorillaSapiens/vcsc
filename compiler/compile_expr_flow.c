@@ -2970,11 +2970,13 @@ bool compile_direct_u8_goto_pair(Context *ctx, ASTNode *first, const char *first
           !expr_is_integer_constant_expr(expr[i]->children[1], &constant[i]) ||
           constant[i] < 0 || constant[i] > 255 ||
           type_is_bcd_integer(expr_value_type(expr[i]->children[1], ctx))) return false;
-      lhs[i] = classify_direct_byte_operand(ctx, expr[i]->children[0], false);
-      if (!direct_byte_operand_is_plain_uint8(&lhs[i]) ||
-          (!lhs[i].direct_memory && !lhs[i].local_scratch) ||
-          lhs[i].lv.is_absolute_ref || lhs[i].lv.is_ref || lhs[i].lv.is_swapram ||
-          lhs[i].lv.is_bitfield || lhs[i].lv.indirect || lhs[i].lv.needs_runtime_address)
+       lhs[i] = classify_direct_byte_operand(ctx, expr[i]->children[0], false);
+       if (!lhs[i].valid) classify_direct_u8_byte_slice(ctx, expr[i]->children[0], &lhs[i]);
+       if (!direct_byte_operand_is_plain_uint8(&lhs[i]) ||
+           (!lhs[i].direct_memory && !lhs[i].local_scratch) ||
+           lhs[i].lv.is_absolute_ref || lhs[i].lv.is_ref || lhs[i].lv.is_swapram ||
+           lhs[i].lv.is_bitfield || lhs[i].lv.is_address_view ||
+           lhs[i].lv.indirect || lhs[i].lv.needs_runtime_address)
          return false;
    }
    if (!direct_byte_operand_same_storage(&lhs[0], &lhs[1])) return false;

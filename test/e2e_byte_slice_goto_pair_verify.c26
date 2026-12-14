@@ -1,0 +1,57 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+// expectasmordered: .proc shared
+// expectasmordered: lda score
+// expectasmordered: cmp #$2a
+// expectasmordered: bcc @user_outside
+// expectasmordered: cmp #$31
+// expectasmordered: bcc @user_inside
+// expectasmordered: .proc distinct
+// expectasmordered: lda score
+// expectasmordered: cmp #$2a
+// expectasmordered: lda score + 1
+// expectasmordered: cmp #$31
+include "machine_6502.c26"
+
+uint16_t score;
+uint8_t result;
+uint8_t failures;
+
+void shared(void) {
+   if ((uint8_t)score < 42) { goto outside; }
+   if ((uint8_t)score < 49) { goto inside; }
+   outside:;
+   result := 0;
+   return;
+   inside:;
+   result := 1;
+}
+
+void distinct(void) {
+   if ((uint8_t)score < 42) { goto outside; }
+   if ((uint8_t)(score >> 8) < 49) { goto inside; }
+   outside:;
+   result := 0;
+   return;
+   inside:;
+   result := 1;
+}
+
+void main(void) {
+   score := (uint16_t)48 << 8;
+   do {
+      shared();
+      if (result != (((uint8_t)score >= 42) && ((uint8_t)score < 49))) { failures |= 1; }
+      distinct();
+      if (result != ((uint8_t)score >= 42)) { failures |= 2; }
+      score++;
+   } while ((uint8_t)score);
+   score := ((uint16_t)49 << 8) + 42;
+   distinct();
+   if (result) { failures |= 4; }
+   $X := failures;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

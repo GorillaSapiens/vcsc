@@ -285,5 +285,24 @@ int main(int argc,char**argv){
         Machine::check(m.ram[9][471]==3&&state("startup_phase")==1&&state("ai_ply")==ply,
                        "saving a fallback preserves the completed depth and search state");
     }
+    // Finish an iteration at different depths and across the whole score
+    // window around the mate band. Check retention before any restart.
+    for(unsigned depth:{1u,5u,6u})for(unsigned pending:{14u,255u})
+    for(unsigned hi:{116u,117u,118u,139u})for(unsigned lo=0;lo<256;++lo){
+        state("ai_stop")=0;state("ai_ply")=0;state("startup_phase")=5;
+        state("ui_pending")=uint8_t(pending);state("ui_promotion")=37;
+        state("ai_depth")=uint8_t(depth);set_score("offset",int((hi<<8)|lo));
+        m.ram[9][469]=12;m.ram[9][470]=17;m.ram[9][471]=0;
+        call("ai_control",2);
+        const bool valid=pending!=255;
+        const unsigned score=(hi<<8)|lo;
+        const bool deepen=valid&&depth<6&&(score<29994||score>30000);
+        Machine::check(retained()==(valid?SearchMove{pending,37}:SearchMove{12,17})&&
+                       m.ram[9][471]==(valid?depth:0),"only a validated iteration publishes its move and completed depth");
+        Machine::check(state("ai_depth")==depth+unsigned(deepen)&&state("startup_phase")==unsigned(deepen?2:5),
+                       "iteration deepens unless capped or the exact mate band was reached");
+        if(deepen)Machine::check(score_at("operand")==-30001&&score_at("write_port")==30001,
+                                  "a deeper iteration restarts with fresh search bounds");
+    }
     std::puts("Timed CPU: exact six budgets, exhaustive geometry, gated saturating clock, independent completed iterations, interrupted-tree retention and legal fallback: ok");
 }

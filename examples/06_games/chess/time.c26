@@ -113,37 +113,42 @@ inline void ai_fallback(void) {
    done:;
 }
 inline void ai_iteration(void) {
-   // ASM-MIGRATION: problematic (time.c26:ai_iteration:5). Coupled sweep-034 with block 6 overflows bank2.
-   asm {
-      lda.z ui_dirty_next
-      bne @user_complete
-      lda.z ui_pending
-      cmp #255
-      beq @user_complete
-      ldx #2
-      lda.z ui_pending
-      jsr ai_time_write
-      inx
-      lda.z ui_promotion
-      jsr ai_time_write
-      inx
-      lda.z ai_depth
-      jsr ai_time_write
-      ; Six plies fit the existing seven-slot stack. A proven mate can finish
-      ; early; otherwise deepen until time expires or the allocated limit is met.
-      lda.z ai_depth
-      cmp #6
-      beq @user_complete
-      lda.z offset + 1
-      cmp #117
-      bne @deepen
-      lda.z offset
-      cmp #42
-      bcc @deepen
-      cmp #49
-      bcc @user_complete
-      @deepen:
+   // C26-MIGRATION: time.c26:ai_iteration:5; retain a completed iteration before deciding whether to deepen (sweep-396).
+   if (ai_stop) {
+      goto complete;
    }
+   if (ui_pending == 255) {
+      goto complete;
+   }
+   $X := 2;
+   $A := ui_pending;
+   ai_time_write();
+   uint8_t destination_slot;
+   destination_slot := $X;
+   destination_slot += 1;
+   $X := destination_slot;
+   $A := ui_promotion;
+   ai_time_write();
+   uint8_t depth_slot;
+   depth_slot := $X;
+   depth_slot += 1;
+   $X := depth_slot;
+   $A := ai_depth;
+   ai_time_write();
+   // Six plies fit the seven-slot stack. Scores 29994..30000 are proven mates.
+   if (ai_depth == 6) {
+      goto complete;
+   }
+   if ((uint8_t)(offset >> 8) != 117) {
+      goto deepen;
+   }
+   if ((uint8_t)offset < 42) {
+      goto deepen;
+   }
+   if ((uint8_t)offset < 49) {
+      goto complete;
+   }
+   deepen:;
    ai_depth++;
    ai_new_node();
    // C26-MIGRATION: time.c26:ai_iteration:6; reset the alpha and beta bounds for the deeper iteration (sweep-294).

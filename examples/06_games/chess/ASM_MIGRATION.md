@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**145 accepted conversions, 31 pending, zero unvisited**. Hover blocks 8/9
+**146 accepted conversions, 30 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **145 C26 markers** (all accepted) and
-**31 retained assembly markers**,
+inventory now has **146 C26 markers** (all accepted) and
+**30 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1371,6 +1371,18 @@ retained move is never overwritten and that only the root can fill an empty
 slot. Focused checks pass **5/5** plus the timed CPU oracle, and iteration
 passes **1005/1005**. The byte-identical ROM inherits full chess validation.
 Evidence: `fallback-c26-395/`.
+
+### Follow-up 396: completed search iterations
+
+Conversion **146** replaces the remaining assembly in `ai_iteration` with
+C26. The compiler reuses one low-byte load across the adjacent mate-band
+guards, but keeps separate loads for different bytes of the same word.
+Against `74b3dba2`, the ROM, routine layouts, bank usage, 126 RIOT bytes and
+all nine stack metrics match. The timed CPU oracle checks 6,144 cases covering
+completed-move retention, the exact mate band, the depth cap and fresh
+bounds on restart. Focused checks pass **4/4** plus the timed CPU oracle,
+and iteration passes **1006/1006**. The byte-identical ROM inherits full
+chess validation. Evidence: `iteration-c26-396/`.
 
 ### Current validation policy
 
