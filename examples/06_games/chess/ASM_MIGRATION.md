@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**147 accepted conversions, 29 pending, zero unvisited**. Hover blocks 8/9
+**148 accepted conversions, 28 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **147 C26 markers** (all accepted) and
-**29 retained assembly markers**,
+inventory now has **148 C26 markers** (all accepted) and
+**28 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1423,6 +1423,21 @@ other banks, 126 RIOT bytes, and all nine stack metrics are unchanged.
 Focused checks pass **5/5** plus the timed CPU oracle. After a source-only
 indentation fix, iteration passes **1006/1006** and the full chess suite
 passes **18/18**. Evidence: `time-read-399/`.
+
+### Follow-up 400: fixed-ROM timing writer
+
+Conversion **148** replaces `ai_time_write` with C26 and leaves `time.c26`
+assembly-free. The compiler uses the captured A and X for one mapped store
+only when the declared alignment, mapper geometry, and in-object index range
+rule out a page-cross dummy read. The work object's existing alignment moves
+into C26. Reloading an unchanged accumulator and setting carry after the ROM
+selector store lowers to `CMP #0`, preserving the return ABI.
+
+Against `2dad0220`, the writer shrinks from 18 to 16 bytes and from 31 to
+27 cycles in all 5,120 writer ABI cases. Fixed bank 7 uses two fewer bytes;
+other banks, 126 RIOT bytes, and all nine stack metrics match. Focused checks
+pass **7/7** plus the timed CPU oracle, iteration passes **1007/1007**, and
+the full chess suite passes **18/18**. Evidence: `time-write-400/`.
 
 ### Current validation policy
 

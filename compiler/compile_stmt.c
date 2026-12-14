@@ -6760,7 +6760,7 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
     if (!entry || entry->size != 1 || entry->is_global ||
          entry->is_absolute_ref || entry->is_ref ||
          entry->is_swapram || entry->is_register_x) return 0;
-     if (!strcmp(reg, "$A") && compile_mapped_u8_read_in_x(ctx, initializer)) {
+     if (!strcmp(reg, "$A") && compile_mapped_u8_access_in_x(ctx, initializer, false)) {
         emit_statement_source_marker(load);
         return 2;
      }
@@ -7038,6 +7038,68 @@ static int compile_captured_ay_pointer_store(ASTNode *list, int start, Context *
    formatted = assembler_address_expr(symbol, buffer, sizeof(buffer));
    emit(&es_code, "    sta (%s),y\n", formatted);
    return 5;
+}
+
+//! @brief Use two private snapshots still live in A/X for a proven mapped store.
+static int compile_captured_ax_mapped_store(ASTNode *list, int start, Context *ctx) {
+   const char *value, *index, *source;
+   ASTNode *store;
+   ContextEntry *entry;
+   bool lowered;
+   if (ctx->register_x_active || start + 4 >= list->count ||
+       !(value = private_byte_capture(list, start, start + 4, ctx, "$A")) ||
+       !(index = private_byte_capture(list, start + 2, start + 4, ctx, "$X")) ||
+       dual_index_mentions(list->children[start], index) ||
+       dual_index_mentions(list->children[start + 1], index) ||
+       dual_index_mentions(list->children[start + 2], value) ||
+       dual_index_mentions(list->children[start + 3], value)) return 0;
+   store = (ASTNode *)unwrap_expr_node(list->children[start + 4]);
+   if (!store || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !(source = expr_bare_identifier_name(store->children[2])) || strcmp(source, value) ||
+       dual_index_mentions(store->children[1], value)) return 0;
+   entry = ctx_lookup(ctx, index);
+   entry->is_register_x = true;
+   ctx->register_x_active = true;
+   lowered = compile_mapped_u8_access_in_x(ctx, store->children[1], true);
+   entry->is_register_x = false;
+   ctx->register_x_active = false;
+   return lowered ? 5 : 0;
+}
+
+//! @brief Reload a private A snapshot and set carry after a DRA index store.
+//! The immediate index load changes N/Z but not A. CMP #0 supplies the same
+//! N/Z and carry as the explicit reload/SEC, without materializing the byte.
+static int compile_captured_a_index_store_flags(ASTNode *list, int start, Context *ctx) {
+   const char *name, *reg, *source;
+   ASTNode *load, *store, *reload, *carry, *rhs;
+   long long immediate, flag;
+   if (ctx->register_x_active || start + 5 >= list->count ||
+       !(name = private_byte_capture(list, start, start + 5, ctx, "$A"))) return 0;
+   load = list->children[start + 2];
+   store = (ASTNode *)unwrap_expr_node(list->children[start + 3]);
+   reload = list->children[start + 4];
+   carry = list->children[start + 5];
+   if (!immediate_index_register_load(load, &reg, &immediate) || !store ||
+       strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !(rhs = (ASTNode *)unwrap_expr_node(store->children[2])) || rhs->kind != AST_DRA ||
+       !rhs->strval || strcmp(rhs->strval, reg) || dual_index_mentions(store->children[1], name) ||
+       !reload || strcmp(reload->name, "dra_assign") || reload->count != 2 ||
+       reload->children[0]->kind != AST_DRA || !reload->children[0]->strval ||
+       strcmp(reload->children[0]->strval, "$A") ||
+       !(source = expr_bare_identifier_name(reload->children[1])) || strcmp(source, name) ||
+       !carry || strcmp(carry->name, "dra_assign") || carry->count != 2 ||
+       carry->children[0]->kind != AST_DRA || !carry->children[0]->strval ||
+       strcmp(carry->children[0]->strval, "$C") ||
+       !expr_is_integer_constant_expr(carry->children[1], &flag) || flag != 1) return 0;
+   emit_statement_source_marker(load);
+   compile_expr(load, ctx);
+   emit_statement_source_marker(store);
+   compile_expr(store, ctx);
+   emit_statement_source_marker(reload);
+   emit(&es_code, "%s\n    cmp #0\n%s\n", EMIT_DRA_BEGIN_MARKER, EMIT_DRA_END_MARKER);
+   return 6;
 }
 
 //! @brief Return a single automatic declaration, permitting only pointee const.
@@ -8049,6 +8111,10 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
           direct_u8_chain_count = compile_captured_a_guard_store(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
+      if (!direct_u8_chain_count)
+         direct_u8_chain_count = compile_captured_ax_mapped_store(node, i, ctx);
+      if (!direct_u8_chain_count)
+         direct_u8_chain_count = compile_captured_a_index_store_flags(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_x_increment_guard(node, i, ctx);
       if (direct_u8_chain_count > 0) {

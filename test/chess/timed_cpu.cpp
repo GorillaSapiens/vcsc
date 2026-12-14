@@ -36,6 +36,18 @@ int main(int argc,char**argv){
         const unsigned flags=(incoming&0x40)|(byte&0x80)|(byte==0?2u:0u)|1u;
         Machine::check((cpu.GetP()&0xc3)==flags,"timing reader returns N/Z from A, sets carry and preserves overflow");
     }
+    for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)
+    for(unsigned incoming:{0x20u,0x61u,0xe2u,0xa3u}){
+        for(unsigned i=466;i<=472;++i)m.ram[9][i]=uint8_t(~byte);
+        cpu.SetA(uint8_t(byte));cpu.SetX(uint8_t(index));cpu.SetY(255);cpu.SetP(uint8_t(incoming));
+        call("ai_time_write",2);
+        for(unsigned i=466;i<=472;++i)
+            Machine::check(m.ram[9][i]==uint8_t(i==467+index?byte:~byte),"timing writer changes only the selected control byte");
+        Machine::check(cpu.GetA()==byte&&cpu.GetX()==index&&cpu.GetY()==2&&m.bank==2&&!m.ram_on,
+                       "timing writer preserves the transferred byte and restores the caller's ROM bank");
+        const unsigned flags=(incoming&0x40)|(byte&0x80)|(byte==0?2u:0u)|1u;
+        Machine::check((cpu.GetP()&0xc3)==flags,"timing writer returns N/Z from A, sets carry and preserves overflow");
+    }
     const unsigned seconds[]={0,15,30,45,165,195,720};
     auto remaining=[&](){return unsigned(m.ram[9][467])+(unsigned(m.ram[9][468])<<8);};
     for(unsigned level=0;level<=6;++level){

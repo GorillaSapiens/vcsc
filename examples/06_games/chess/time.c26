@@ -210,6 +210,7 @@ bank2 void ai_control(void) {
 // Register-only bridges return to ROM 2, preserving X and the transferred A.
 uint8_t swapram_bank(uint8_t *object);
 uint8_t *swapram_read_addr(uint8_t *object);
+uint8_t *swapram_write_addr(uint8_t *object);
 bank7 void ai_time_read(void) {
    // C26-MIGRATION: time.c26:ai_time_read:13; read the mapped control byte before restoring ROM 2 (sweep-399).
    CHESS_RAM_SELECT := swapram_bank(chess_work);
@@ -222,17 +223,19 @@ bank7 void ai_time_read(void) {
    $C := 1;
 }
 bank7 void ai_time_write(void) {
-   // ASM-MIGRATION: problematic (time.c26:ai_time_write:14). sweep-097 symbolic swapram control-byte write overflows bank7; carry ABI also needs proof.
-   asm {
-      tay
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      tya
-      sta CHESS_AI_WRITE,x
-      ldy #2
-      sty CHESS_ROM_SELECT
-      cmp #0
-   }
+   // C26-MIGRATION: time.c26:ai_time_write:14; write a mapped control byte and restore ROM 2 (sweep-400).
+   $Y := $A;
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   $A := $Y;
+   uint8_t control_byte;
+   control_byte := $A;
+   uint8_t control_slot;
+   control_slot := $X;
+   (*(uint8_t *)(swapram_write_addr(chess_work) + (CHESS_SEARCH_LAST_PLY_VALUE * 64 + 64 + 19) + control_slot)) := control_byte;
+   uint8_t returned_byte;
+   returned_byte := $A;
+   $Y := 2;
+   CHESS_ROM_SELECT := $Y;
+   $A := returned_byte;
+   $C := 1;
 }

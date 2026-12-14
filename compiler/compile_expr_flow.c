@@ -1621,8 +1621,8 @@ static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta) {
    return false;
 }
 
-//! @brief Read a mapped byte directly through a symbolic base and a live X.
-bool compile_mapped_u8_read_in_x(Context *ctx, ASTNode *expr) {
+//! @brief Load or store A through a symbolic mapped address and a live X.
+bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
    ASTNode *base, *address, *index, *args;
    const char *callee, *name;
    LValueRef byte, object;
@@ -1653,7 +1653,8 @@ bool compile_mapped_u8_read_in_x(Context *ctx, ASTNode *expr) {
       address = (ASTNode *)unwrap_expr_node(address->children[0]);
    }
    if (!address || strcmp(address->name, "()") || address->count != 2 ||
-       !(callee = expr_bare_identifier_name(address->children[0])) || strcmp(callee, "swapram_read_addr") ||
+       !(callee = expr_bare_identifier_name(address->children[0])) ||
+       strcmp(callee, write ? "swapram_write_addr" : "swapram_read_addr") ||
        declarator_pointer_depth(expr_value_declarator(address, ctx)) != 1 ||
        type_size_from_node(expr_value_type(address, ctx)) != 1 ||
        !(args = address->children[1]) || is_empty(args) || args->count != 1 ||
@@ -1661,8 +1662,19 @@ bool compile_mapped_u8_read_in_x(Context *ctx, ASTNode *expr) {
        !resolve_ref_argument_lvalue(ctx, args->children[0], &object) || offset >= object.size ||
        !swapram_object_symbol(ctx, &object, symbol, sizeof(symbol))) return false;
 
-   require_lvalue_readable(&byte);
-   emit(&es_code, "    lda .swapram_read_addr(%s + %lld),x\n", symbol, offset);
+   if (write) {
+      /* STA abs,X performs a dummy read. Only fold when every in-object byte
+         index stays in the base page, so a split write window cannot corrupt
+         a different byte on that read. Other placements use the pointer path. */
+      long long max_index = object.size - offset - 1;
+      if (max_index > 255) max_index = 255;
+      if (!direct_lvalue_is_page_base(&object) ||
+          !swapram_write_window_preserves_page_alignment(object.mem_region_name) ||
+          (offset & 255) + max_index > 255) return false;
+      require_lvalue_writable(&byte);
+   }
+   else require_lvalue_readable(&byte);
+   emit(&es_code, "    %s .%s(%s + %lld),x\n", write ? "sta" : "lda", callee, symbol, offset);
    return true;
 }
 

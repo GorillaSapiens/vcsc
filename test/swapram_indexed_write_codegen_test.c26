@@ -1,0 +1,31 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc contained
+// expectasmordered: sta .swapram_write_addr(record + 275),x
+// expectasmordered: .proc crossing
+// expectasmordered: lda #<.swapram_write_addr(record)
+// expectasmordered: sta (ptr0),y
+include "machine_6502.c26"
+
+mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
+align(256) noinit work uint8_t record[300];
+uint8_t *swapram_write_addr(uint8_t *object);
+
+void contained(void) {
+   uint8_t saved;
+   saved := $A;
+   uint8_t i;
+   i := $X;
+   (*(uint8_t *)(swapram_write_addr(record) + 275 + i)) := saved;
+}
+
+void crossing(void) {
+   uint8_t saved;
+   saved := $A;
+   uint8_t i;
+   i := $X;
+   (*(uint8_t *)(swapram_write_addr(record) + 200 + i)) := saved;
+}
+
+void main(void) {
+}
