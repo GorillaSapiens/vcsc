@@ -25,11 +25,11 @@ int main(int argc,char**argv){
         Machine::check(cycles-start<4100,"timed-search slice fits VBLANK");
     };
     const unsigned seconds[]={0,15,30,45,165,195,720};
+    auto remaining=[&](){return unsigned(m.ram[9][467])+(unsigned(m.ram[9][468])<<8);};
     for(unsigned level=0;level<=6;++level){
         state("ai_stop")=255;state("ai_depth")=6;
         state("ui_level")=uint8_t(level);state("ui_game")=4;state("flipped")=1;call("ai_time_begin",2);
         Machine::check(state("ai_stop")==0&&state("ai_depth")==1,"new turn clears the stop flag and starts at depth one");
-        auto remaining=[&](){return unsigned(m.ram[9][467])+(unsigned(m.ram[9][468])<<8);};
         Machine::check(remaining()==60*seconds[level],"exact independent time table");
         // Human turns, commit and terminal handling must not consume the budget.
         for(unsigned game:{0u,5u,12u,20u,68u}){state("ui_game")=uint8_t(game);call("ai_clock",2);Machine::check(remaining()==60*seconds[level],"clock runs only during computer search");}
@@ -245,5 +245,17 @@ int main(int argc,char**argv){
     for(unsigned i=0;m.ram[9][471]<1;++i){Machine::check(i<100000,"capture extension terminates");step();}
     Machine::check(retained()==search_best(b,false,0,255,1),"quiescence agrees with independent recursive capture/evasion search");
     Machine::check(retained()!=SearchMove{35,27},"entry-level search rejects the poisoned pawn");
+    // Check both views and every packed game state at the borrow and deadline
+    // boundaries, including disabled and already-expired clocks.
+    for(unsigned level:{0u,1u})for(unsigned view:{0u,1u,2u,255u})
+    for(unsigned game=0;game<256;++game)for(unsigned frames:{0u,1u,256u,257u}){
+        state("ui_level")=uint8_t(level);state("flipped")=uint8_t(view);
+        state("ui_game")=uint8_t(game);state("ai_stop")=0;
+        m.ram[9][467]=uint8_t(frames);m.ram[9][468]=uint8_t(frames>>8);
+        call("ai_clock",2);
+        const bool ticking=level&&(game&92)==4&&(game&1)!=view;
+        Machine::check(remaining()==frames-unsigned(ticking&&frames),"clock gates and byte borrows preserve the exact budget");
+        Machine::check(state("ai_stop")==unsigned(ticking&&frames<=1),"only an active exhausted clock sets the stop flag");
+    }
     std::puts("Timed CPU: exact six budgets, exhaustive geometry, gated saturating clock, independent completed iterations, interrupted-tree retention and legal fallback: ok");
 }

@@ -3244,7 +3244,7 @@ bool compile_direct_u8_update_if_adjust(ASTNode *update_stmt, ASTNode *if_stmt,
 }
 
 //! @brief Emit one exact DRA5 conditional branch for a bare/negated readable flag.
-static bool compile_dra_flag_branch_false(ASTNode *expr, const char *false_label) {
+bool compile_dra_flag_branch(ASTNode *expr, const char *label, bool branch_true) {
    ASTNode *flag;
    const char *name;
    const char *mnemonic = NULL;
@@ -3258,8 +3258,8 @@ static bool compile_dra_flag_branch_false(ASTNode *expr, const char *false_label
    flag = expr;
    if (!flag || flag->kind != AST_DRA || !(name = flag->strval)) return false;
 
-   /* compile_condition_branch_false branches when the source truth value is
-      false.  Unary ! therefore selects the branch for the flag being set. */
+   /* A true edge uses the opposite opcode from a false edge. */
+   negated ^= branch_true;
    if (!strcmp(name, "$C")) mnemonic = negated ? "bcs" : "bcc";
    else if (!strcmp(name, "$Z")) mnemonic = negated ? "beq" : "bne";
    else if (!strcmp(name, "$N")) mnemonic = negated ? "bmi" : "bpl";
@@ -3267,7 +3267,7 @@ static bool compile_dra_flag_branch_false(ASTNode *expr, const char *false_label
    else return false;
 
    emit(&es_code, "%s\n", EMIT_DRA_BEGIN_MARKER);
-   emit(&es_code, "    %s %s\n", mnemonic, false_label);
+   emit(&es_code, "    %s %s\n", mnemonic, label);
    emit(&es_code, "%s\n", EMIT_DRA_END_MARKER);
    return true;
 }
@@ -3588,7 +3588,7 @@ bool compile_signed_comparison_pair(Context *ctx, ASTNode *first, ASTNode *secon
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label) {
    expr = (ASTNode *) unwrap_expr_node(expr);
 
-   if (compile_dra_flag_branch_false(expr, false_label) ||
+   if (compile_dra_flag_branch(expr, false_label, false) ||
        compile_dra_register_compare_branch_false(expr, false_label)) {
       return true;
    }

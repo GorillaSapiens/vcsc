@@ -23,6 +23,10 @@
 // expectasmordered: @if_not_v_before:
 // expectasmordered: bvs @if_false_
 // expectasmordered: @if_not_v_body:
+// expectasmordered: beq @user_set
+// expectasmordered: bne @user_clear
+// forbidasm: jmp @user_set
+// forbidasm: jmp @user_clear
 // forbidasm: lda
 // forbidasm: cmp
 // forbidasm: php
@@ -46,4 +50,12 @@ void f(void) {
    if ($V) { asm @if_v_body:; asm nop; }
    asm @if_not_v_before:;
    if (!$V) { asm @if_not_v_body:; asm nop; }
+}
+void goto_flags(void) {
+   if ($Z) { goto set; }
+   if (!$Z) { goto clear; }
+   asm nop;
+   set:;
+   asm nop;
+   clear:;
 }

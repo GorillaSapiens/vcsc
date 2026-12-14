@@ -9,6 +9,7 @@
 #include "compile_internal.h"
 
 bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *false_label);
+bool compile_dra_flag_branch(ASTNode *expr, const char *label, bool branch_true);
 bool compile_signed_comparison_pair(Context *ctx, ASTNode *first, ASTNode *second);
 bool compile_direct_u8_incdec_branch_true(ASTNode *expr, Context *ctx, const char *label);
 bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,

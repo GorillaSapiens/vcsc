@@ -1,0 +1,59 @@
+// vcsc-cc1 -I .
+// CC0-1.0.
+// expectexit: 0
+// expectasmordered: .proc down
+// expectasmordered: sec
+// expectasmordered: sbc #$01
+// expectasmordered: .proc up
+// expectasmordered: clc
+// expectasmordered: adc #$01
+// forbidasm: down$sample
+// forbidasm: up$sample
+// expectasmordered: sta live$sample
+// expectasmordered: lda live$sample
+include "machine_6502.c26"
+
+uint8_t input;
+uint8_t output;
+uint8_t saved;
+uint8_t failures;
+
+void down(void) {
+   uint8_t sample;
+   sample := $A;
+   sample -= 1;
+   $A := sample;
+}
+void up(void) {
+   uint8_t sample;
+   sample := $A;
+   sample += 1;
+   $A := sample;
+}
+void live(void) {
+   uint8_t sample;
+   sample := $A;
+   sample -= 1;
+   $A := sample;
+   saved := sample;
+}
+void main(void) {
+   do {
+      $A := input;
+      down();
+      output := $A;
+      if (output != (uint8_t)(input - 1)) { failures |= 1; }
+      $A := input;
+      up();
+      output := $A;
+      if (output != (uint8_t)(input + 1)) { failures |= 2; }
+      $A := input;
+      live();
+      if (saved != (uint8_t)(input - 1)) { failures |= 4; }
+      input++;
+   } while (input);
+   $X := failures;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

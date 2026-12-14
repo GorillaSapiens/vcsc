@@ -2379,13 +2379,14 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
       ASTNode *then_stmt = single_branch_statement(node->children[1]);
       ASTNode *cond = (ASTNode *) unwrap_expr_node(node->children[0]);
       if (then_stmt && !strcmp(then_stmt->name, "goto_stmt") && then_stmt->count > 0 &&
-          then_stmt->children[0] && cond && cond->count == 2) {
+          then_stmt->children[0] && cond) {
+         char target[512];
+         guard_goto_target(then_stmt, ctx, target, sizeof(target));
+         if (compile_dra_flag_branch(cond, target, true)) return;
          const char *negated = negate_compare_operator(cond->name);
-         if (negated) {
-            char target[512];
+         if (cond->count == 2 && negated) {
             const char *original = cond->name;
             bool lowered;
-            guard_goto_target(then_stmt, ctx, target, sizeof(target));
             cond->name = negated;
             lowered = compile_condition_branch_false(cond, ctx, target);
             cond->name = original;
@@ -6895,6 +6896,32 @@ static int compile_captured_a_truth_guard(ASTNode *list, int start, Context *ctx
    return 3;
 }
 
+//! @brief Keep a private byte in A from a register capture through a unit update.
+static int compile_captured_a_unit_update(ASTNode *list, int start, Context *ctx) {
+   const char *name, *target, *source, *op;
+   ASTNode *update, *load, *literal;
+   bool subtract;
+   if (start + 3 >= list->count || ctx->register_x_active || ctx->pointer_low_range_known ||
+       !(name = private_byte_capture(list, start, start + 3, ctx, "$A"))) return 0;
+   update = (ASTNode *)unwrap_expr_node(list->children[start + 2]);
+   load = (ASTNode *)unwrap_expr_node(list->children[start + 3]);
+   if (!update || strcmp(update->name, "assign_expr") || update->count != 3 ||
+       !(op = update->children[0]->strval) || (strcmp(op, "+=") && strcmp(op, "-=")) ||
+       !(target = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(update->children[1]))) ||
+       strcmp(name, target) || !(literal = (ASTNode *)unwrap_expr_node(update->children[2])) ||
+       literal->kind != AST_INTEGER || literal_annotation_type(literal) ||
+       !load || strcmp(load->name, "dra_assign") || load->count != 2 ||
+       load->children[0]->kind != AST_DRA || strcmp(load->children[0]->strval, "$A") ||
+       !(source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(load->children[1]))) ||
+       strcmp(name, source)) return 0;
+   long long step;
+   if (!expr_is_integer_constant_expr(literal, &step) || step != 1) return 0;
+   subtract = !strcmp(op, "-=");
+   emit_statement_source_marker(update);
+   emit(&es_code, "    %s\n    %s #$01\n", subtract ? "sec" : "clc", subtract ? "sbc" : "adc");
+   return 4;
+}
+
 //! @brief Consume adjacent private A/Y captures in one byte-pointer store.
 //! Both registers are already live. Only a plain named zero-page byte pointer
 //! can address the store without clobbering either register; no value/address
@@ -7951,7 +7978,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          i += direct_u8_chain_count - 1;
          continue;
       }
-      direct_u8_chain_count = compile_captured_a_truth_guard(node, i, ctx);
+       direct_u8_chain_count = compile_captured_a_truth_guard(node, i, ctx);
+       if (!direct_u8_chain_count)
+          direct_u8_chain_count = compile_captured_a_unit_update(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
       if (!direct_u8_chain_count)

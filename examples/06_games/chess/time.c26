@@ -27,42 +27,50 @@ bank2 void ai_time_begin(void) {
 // Called once per frame at main's stack depth, never once per search quantum.
 // Does not borrow the live rules/evaluation buffers or history aliases.
 bank2 void ai_clock(void) {
-   // ASM-MIGRATION: problematic (time.c26:ai_clock:2). sweep-095 C26 frame-budget decrement/register calls overflow bank2.
-   asm {
-      lda.z ui_level
-      beq @done
-      lda.z ui_game
-      and #92
-      cmp #4
-      bne @done
-      lda.z ui_game
-      and #1
-      cmp.z flipped
-      beq @done
-      ldx #0
-      jsr ai_time_read
-      bne @low
-      inx
-      jsr ai_time_read
-      beq @expired
-      sec
-      sbc #1
-      jsr ai_time_write
-      dex
-      lda #0
-      @low:
-      sec
-      sbc #1
-      jsr ai_time_write
-      bne @done
-      inx
-      jsr ai_time_read
-      bne @done
-      @expired:
-      lda #1
-      sta.z ui_dirty_next
-      @done:
+   // C26-MIGRATION: time.c26:ai_clock:2; gate and saturate the turn clock (sweep-393).
+   if (!ui_level) {
+      goto done;
    }
+   if ((ui_game & 92) != 4) {
+      goto done;
+   }
+   if ((ui_game & 1) == flipped) {
+      goto done;
+   }
+   $X := 0;
+   ai_time_read();
+   if (!$Z) {
+      goto low_byte;
+   }
+   $X := 1;
+   ai_time_read();
+   if ($Z) {
+      goto expired;
+   }
+   uint8_t high;
+   high := $A;
+   high -= 1;
+   $A := high;
+   ai_time_write();
+   $A := 0;
+   $X := $A;
+   low_byte:;
+   uint8_t low;
+   low := $A;
+   low -= 1;
+   $A := low;
+   ai_time_write();
+   if (!$Z) {
+      goto done;
+   }
+   $X := 1;
+   ai_time_read();
+   if (!$Z) {
+      goto done;
+   }
+   expired:;
+   ui_dirty_next := $X;
+   done:;
 }
 inline void ai_timeout(void) {
    // ASM-MIGRATION: problematic (time.c26:ai_timeout:3). sweep-032 C26 retained-move guard overflows bank2.
