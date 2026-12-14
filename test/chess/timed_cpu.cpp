@@ -24,6 +24,18 @@ int main(int argc,char**argv){
         for(unsigned i=0;cpu.GetPC()!=0x1800;++i){Machine::check(i<5000,"bounded timed-search slice");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
         Machine::check(cycles-start<4100,"timed-search slice fits VBLANK");
     };
+    // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
+    // individual flag combinations reached by the search callers.
+    for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)
+    for(unsigned incoming:{0x20u,0x61u,0xe2u,0xa3u}){
+        m.ram[9][467+index]=uint8_t(byte);
+        cpu.SetA(uint8_t(~byte));cpu.SetX(uint8_t(index));cpu.SetY(255);cpu.SetP(uint8_t(incoming));
+        call("ai_time_read",2);
+        Machine::check(cpu.GetA()==byte&&cpu.GetX()==index&&cpu.GetY()==2&&m.bank==2&&!m.ram_on,
+                       "timing reader returns the mapped byte and restores the caller's ROM bank");
+        const unsigned flags=(incoming&0x40)|(byte&0x80)|(byte==0?2u:0u)|1u;
+        Machine::check((cpu.GetP()&0xc3)==flags,"timing reader returns N/Z from A, sets carry and preserves overflow");
+    }
     const unsigned seconds[]={0,15,30,45,165,195,720};
     auto remaining=[&](){return unsigned(m.ram[9][467])+(unsigned(m.ram[9][468])<<8);};
     for(unsigned level=0;level<=6;++level){

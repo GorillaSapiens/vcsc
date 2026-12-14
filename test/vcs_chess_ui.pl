@@ -62,7 +62,7 @@ my$map=rom("$tmp/normal/chess.map");
 # Fixed-tail proof metadata retains explicit return guards in random choice
 # (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Navigation
 # uses a 278-byte C26 worker; animate retains its shared return.
-for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',672],
+for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',672],[7,'ai_time_read',13],
    [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',45],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes

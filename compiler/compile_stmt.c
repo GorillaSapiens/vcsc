@@ -6735,8 +6735,7 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
    const ASTNode *declarator;
    const char *name, *source, *reg;
    ContextEntry *entry;
-   if (!node || !ctx || !ctx->statement_root ||
-       start + 1 >= node->count || ctx->register_x_active) return 0;
+    if (!node || !ctx || !ctx->statement_root || start + 1 >= node->count) return 0;
    decl = node->children[start];
    load = node->children[start + 1];
    if (!decl || strcmp(decl->name, "defdecl_stmt") || decl->count < 1 ||
@@ -6754,14 +6753,18 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
        type_size_from_node(item->children[1]) != 1 ||
        type_is_signed_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
        declarator_pointer_depth(declarator) || declarator_array_count(declarator) ||
-       is_empty(initializer) || dual_index_mentions(initializer, name) ||
-       !direct_u8_expr_range(ctx, initializer, NULL, NULL)) return 0;
+        is_empty(initializer) || dual_index_mentions(initializer, name)) return 0;
    if (dead_byte_register_mentions_outside(ctx->statement_root, name, decl, load))
       return 0;
    entry = ctx_lookup(ctx, name);
     if (!entry || entry->size != 1 || entry->is_global ||
-        entry->is_absolute_ref || entry->is_ref ||
-        entry->is_swapram || entry->is_register_x) return 0;
+         entry->is_absolute_ref || entry->is_ref ||
+         entry->is_swapram || entry->is_register_x) return 0;
+     if (!strcmp(reg, "$A") && compile_mapped_u8_read_in_x(ctx, initializer)) {
+        emit_statement_source_marker(load);
+        return 2;
+     }
+     if (ctx->register_x_active || !direct_u8_expr_range(ctx, initializer, NULL, NULL)) return 0;
     if (!strcmp(reg, "$A")) {
        ASTNode *value = (ASTNode *)unwrap_expr_node(initializer);
        LValueRef element;
@@ -6792,6 +6795,7 @@ static int compile_captured_x_consumer(ASTNode *list, int start, Context *ctx) {
    const char *name, *target;
    ContextEntry *entry;
    bool lowered;
+   int count = 3;
    if (!list || !ctx || ctx->statement_root != list || ctx->register_x_active ||
        start + 2 >= list->count) return 0;
    decl = list->children[start];
@@ -6830,9 +6834,16 @@ static int compile_captured_x_consumer(ASTNode *list, int start, Context *ctx) {
          lowered = compile_direct_u8_goto_test(ctx, guard->children[0], target);
       }
    }
+   if (!lowered && start + 3 < list->count && !dual_index_mentions(list->children[start + 3], name)) {
+      int consumed = compile_dead_byte_register_tail(list, start + 2, ctx);
+      if (consumed) {
+         count = 2 + consumed;
+         lowered = true;
+      }
+   }
    entry->is_register_x = false;
    ctx->register_x_active = false;
-   return lowered ? 3 : 0;
+   return lowered ? count : 0;
 }
 
 //! @brief Recognize an adjacent uninitialized automatic byte and register capture.

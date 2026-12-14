@@ -10572,6 +10572,8 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
    uint8_t boundary[65536] = {0};
    size_t at = 0, suffix = target->size, i;
    int restores = 0;
+   int restores_y = 0;
+   int mapped_read_suffix = 0;
    if (!image || delta || !source_bank ||
        !(c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg)) ||
        (uint32_t)target->image_base + target->size > image->length) return 0;
@@ -10587,19 +10589,36 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
       else if (target->size >= 7 && end[-7] == 0xa0 &&
                end[-6] == source_bank->bankcall_descriptor &&
                end[-5] == 0x84 && end[-4] == 0x3f && end[-3] == 0xc9) {
-         /* LDY #caller; STY ROM_SELECT; CMP #byte; RTS keeps A intact. */
-         suffix = target->size - 7;
-      }
+          /* LDY #caller; STY ROM_SELECT; CMP #byte; RTS keeps A intact. */
+          suffix = target->size - 7;
+          restores_y = 1;
+       }
+       else if (target->size >= 9 && end[-9] == 0xa0 &&
+                end[-8] == source_bank->bankcall_descriptor && end[-7] == 0xbd &&
+                end[-4] == 0x84 && end[-3] == 0x3f && end[-2] == 0x38) {
+          /* LDY #caller; LDA window,X; STY ROM_SELECT; SEC; RTS.
+             The read sets N/Z and neither the store nor SEC changes them. */
+          suffix = target->size - 9;
+          restores_y = 1;
+          mapped_read_suffix = 1;
+       }
    }
    /* Before placement, only use the new Y-restore proof. Leave other
       relaxations at their existing stage so their placement is unchanged. */
-   if (early && target->size - suffix != 7) return 0;
+   if (early && !restores_y) return 0;
    if (suffix < target->size) {
+      int found_mapped_read = 0;
       restores = 1;
-      for (i = 0; i < image->reloc_count; ++i)
-         if (image->relocs[i].offset >= target->image_base + suffix &&
-             image->relocs[i].offset < (uint32_t)target->image_base + target->size)
-            return 0;
+      for (i = 0; i < image->reloc_count; ++i) {
+         const reloc_t *rel = &image->relocs[i];
+         if (rel->offset < target->image_base + suffix ||
+             rel->offset >= (uint32_t)target->image_base + target->size) continue;
+         if (!mapped_read_suffix || found_mapped_read ||
+             rel->offset != target->image_base + suffix + 3 ||
+             (rel->type & ~O26_RTYPE_LAYOUT) != O26_RTYPE_SWAPRAM_READ_ADDR) return 0;
+         found_mapped_read = 1;
+      }
+      if (mapped_read_suffix && !found_mapped_read) return 0;
    }
    while (at < target->size) {
       uint8_t op = code[at];

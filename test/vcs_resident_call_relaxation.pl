@@ -219,12 +219,32 @@ print {$fixture} <<'C26';
 instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
 bank0 const uint8_t padding[1914] := {1};
 uint8_t hits;
+noinit swapram uint8_t read_cell[1];
 bank3 void restore(void) {
    asm {
+      lda #.swapram_bank(read_cell)
+      sta $3e
       ldy #0
+      lda .swapram_read_addr(read_cell),x
       sty $3f
-      cmp #0
+      sec
    }
+}
+bank3 void bypass_restore(void) {
+   asm {
+      ldy #2
+      bne @load
+      ldy #1
+      @load:
+      lda .swapram_read_addr(read_cell),x
+      sty $3f
+      sec
+   }
+}
+bank1 void wrong_or_bypassed(void) {
+   restore();
+   bypass_restore();
+   hits++;
 }
 bank0 void tight_probe(void) {
    restore();
@@ -241,5 +261,7 @@ my $tight_map = load("$tight.map");
 $tight_map =~ /CODE\.bank0\.__vcsc_function\$tight_probe load=\$[0-9A-F]+ size=\$0006\b/
    && $tight_map =~ /^\s+bank0\s+used=1920 bytes.*free=0 bytes/m
    or die "3E pinned bank must fit exactly after Y restore relaxation\n";
+$tight_map =~ /CODE\.bank1\.__vcsc_function\$wrong_or_bypassed load=\$[0-9A-F]+ size=\$000F\b/
+   or die "3E mapped read needs call records for a wrong caller or a skipped Y load\n";
 
 print "resident call relaxation passed\n";

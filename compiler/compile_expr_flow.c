@@ -1621,6 +1621,51 @@ static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta) {
    return false;
 }
 
+//! @brief Read a mapped byte directly through a symbolic base and a live X.
+bool compile_mapped_u8_read_in_x(Context *ctx, ASTNode *expr) {
+   ASTNode *base, *address, *index, *args;
+   const char *callee, *name;
+   LValueRef byte, object;
+   ContextEntry *entry;
+   char symbol[256];
+   long long offset = 0;
+
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!ctx->register_x_active || !expr || strcmp(expr->name, "lvalue") ||
+       expr->count != 2 || !is_empty(expr->children[1]) ||
+       !resolve_lvalue(ctx, expr, &byte) || byte.size != 1 || byte.deref_depth ||
+       !type_is_unsigned_integer(byte.type) || type_is_bcd_integer(byte.type) ||
+       !(base = (ASTNode *)byte.pointer_expr) || strcmp(base->name, "cast") || base->count != 2 ||
+       !(address = (ASTNode *)unwrap_expr_node(base->children[1])) ||
+       strcmp(address->name, "+") || address->count != 2) return false;
+
+   /* Match a pointer plus a byte index, not a byte sum that may wrap before
+      being promoted to pointer width. The only remaining addend is constant. */
+   index = address->children[1];
+   name = expr_bare_identifier_name(index);
+   entry = name ? ctx_lookup(ctx, name) : NULL;
+   if (!entry || !entry->is_register_x) return false;
+   address = (ASTNode *)unwrap_expr_node(address->children[0]);
+   if (address && !strcmp(address->name, "+") && address->count == 2) {
+      if (!expr_is_integer_constant_expr_in_scope(address->children[1], ctx, &offset) ||
+          offset < 0 || offset > 65535 || type_is_bcd_integer(expr_value_type(address->children[1], ctx)))
+         return false;
+      address = (ASTNode *)unwrap_expr_node(address->children[0]);
+   }
+   if (!address || strcmp(address->name, "()") || address->count != 2 ||
+       !(callee = expr_bare_identifier_name(address->children[0])) || strcmp(callee, "swapram_read_addr") ||
+       declarator_pointer_depth(expr_value_declarator(address, ctx)) != 1 ||
+       type_size_from_node(expr_value_type(address, ctx)) != 1 ||
+       !(args = address->children[1]) || is_empty(args) || args->count != 1 ||
+       !expr_bare_identifier_name(args->children[0]) ||
+       !resolve_ref_argument_lvalue(ctx, args->children[0], &object) || offset >= object.size ||
+       !swapram_object_symbol(ctx, &object, symbol, sizeof(symbol))) return false;
+
+   require_lvalue_readable(&byte);
+   emit(&es_code, "    lda .swapram_read_addr(%s + %lld),x\n", symbol, offset);
+   return true;
+}
+
 //! @brief Store one relocatable address directly into an ordinary unsigned word.
 static bool compile_direct_u16_address_assignment(Context *ctx, ASTNode *target,
                                                    ASTNode *rhs) {

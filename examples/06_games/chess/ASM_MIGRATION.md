@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**146 accepted conversions, 30 pending, zero unvisited**. Hover blocks 8/9
+**147 accepted conversions, 29 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **146 C26 markers** (all accepted) and
-**30 retained assembly markers**,
+inventory now has **147 C26 markers** (all accepted) and
+**29 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1407,6 +1407,22 @@ Iteration passes **1006/1006**, so the full chess validation still applies.
 This is a toolchain prerequisite, not a block conversion. The isolated
 `ai_time_read` trials still exceed bank capacity with ordinary pointer lowering
 and are not part of the checkpoint. Evidence: `swapram-window-398/`.
+
+### Follow-up 399: fixed-ROM timing reader
+
+Conversion **147** replaces `ai_time_read` with C26. The compiler emits one
+absolute-X read from the mapped window rather than storing a pointer or
+spilling the captured index. Loading Y before the byte read lets the ROM
+selector store and `SEC` preserve the returned N/Z flags. The linker relaxes
+the direct call only when that suffix unconditionally restores the actual
+caller; wrong-bank and bypass cases retain their call records.
+
+Against `38f1b22b`, `ai_time_read` shrinks from 16 to 13 bytes and from 26 to
+22 cycles in all 5,120 ABI cases. Fixed bank 7 uses three fewer bytes; the
+other banks, 126 RIOT bytes, and all nine stack metrics are unchanged.
+Focused checks pass **5/5** plus the timed CPU oracle. After a source-only
+indentation fix, iteration passes **1006/1006** and the full chess suite
+passes **18/18**. Evidence: `time-read-399/`.
 
 ### Current validation policy
 
