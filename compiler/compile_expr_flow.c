@@ -1034,6 +1034,7 @@ static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
    if (!expr) {
       return false;
    }
+   if (mapped_address_byte(ctx, expr, symbol, sizeof(symbol), &intrinsic, &high, &zero)) return true;
    addend = mapped_byte_addend(ctx, expr, symbol, sizeof(symbol), &intrinsic, &high, &zero);
    if (addend) return direct_u8_expr_supported(ctx, addend);
 
@@ -1379,6 +1380,11 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr || !direct_u8_expr_supported(ctx, expr)) {
       return false;
+   }
+   if (mapped_address_byte(ctx, expr, mapped_symbol, sizeof(mapped_symbol), &intrinsic, &high, &zero)) {
+      if (zero) emit(&es_code, "    lda #0\n");
+      else emit(&es_code, "    lda #%c.%s(%s)\n", high ? '>' : '<', intrinsic, mapped_symbol);
+      return true;
    }
    addend = mapped_byte_addend(ctx, expr, mapped_symbol, sizeof(mapped_symbol), &intrinsic, &high, &zero);
    if (addend) {

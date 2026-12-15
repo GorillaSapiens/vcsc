@@ -39,18 +39,11 @@ bank7 void ai_history_load(void) {
    asm jmp ai_history_read;
 }
 bank7 void ai_history_restore(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_history_restore:2). sweep-112 cannot take chess_work's C26 swapram address; replacing the tail handoff also needs stack proof.
-   asm {
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      lda #<CHESS_NODE_READ
-      sta.z startup_scratch + 1
-      lda #>CHESS_NODE_READ
-      sta.z startup_scratch + 2
-      jmp ai_history_read
-   }
+   // C26-MIGRATION: search.c26:ai_history_restore:2; restore the root history without another call frame (sweep-403).
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   source := (uint8_t)(uint16_t)swapram_read_addr(chess_work);
+   next_rank := (uint8_t)((uint16_t)swapram_read_addr(chess_work) >> 8);
+   ai_history_read();
 }
 bank7 void ai_history_read(void) {
    // ASM-MIGRATION: problematic (search.c26:ai_history_read:3). Coupled sweep-115 with blocks 5/7/8 cannot address the function-backed context byte table from C26.

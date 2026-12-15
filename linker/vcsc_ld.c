@@ -10692,6 +10692,73 @@ static int resident_call_is_void_tail(const object_file_t *obj,
    return 0;
 }
 
+//! @brief Reject alternate entries that could skip the proven pointer setup.
+static int resident_local_tail_has_interior_entry(input_set_t *in, object_file_t *owner,
+                                                   const object_layout_t *layout)
+{
+   size_t i, j, s;
+   for (i = 0; i < owner->export_count; ++i) {
+      const symbol_t *sym = &owner->exports[i];
+      if (sym->segid == layout->segid && sym->value > layout->packed_base &&
+          sym->value < (uint32_t)layout->packed_base + layout->size) return 1;
+   }
+   for (i = 0; i < owner->branch_count; ++i) {
+      const branch_t *branch = &owner->branches[i];
+      if (branch->segid == layout->segid && branch->target > layout->packed_base &&
+          branch->target < (uint32_t)layout->packed_base + layout->size) return 1;
+   }
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      o26_segment_t *segments[] = { &obj->text, &obj->data };
+      for (s = 0; s < sizeof(segments) / sizeof(segments[0]); ++s) {
+         const o26_segment_t *image = segments[s];
+         for (j = 0; j < image->reloc_count; ++j) {
+            const reloc_t *rel = &image->relocs[j];
+            uint16_t delta;
+            if (read_hazard_reloc_target(in, obj, rel, replica_reloc_word(image, rel),
+                                        &delta, NULL) == layout && delta && delta < layout->size)
+               return 1;
+         }
+      }
+   }
+   return 0;
+}
+
+//! @brief Relax a checked ordinary JSR in fixed ROM without moving its epilogue.
+static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
+{
+   size_t i, j;
+   if (!c26_topology_is_3e(cfg) && !c26_topology_is_3ex(cfg)) return;
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      o26_segment_t *image = &obj->text;
+      for (j = 0; j < image->reloc_count; ++j) {
+         reloc_t *rel = &image->relocs[j];
+         const object_layout_t *source, *target;
+         const cartridge_bank_t *bank;
+         resident_local_tail_t local;
+         uint16_t delta;
+         if ((rel->type & ~O26_RTYPE_LAYOUT) != (O26_RTYPE_WORD | O26_RTYPE_CONTROL_JSR) ||
+             !rel->offset || rel->offset + 2u >= image->length ||
+             image->data[rel->offset - 1u] != 0x20 || image->data[rel->offset + 2u] != 0x60) continue;
+         source = find_layout_for_image_offset(obj, O26_SEG_TEXT, rel->offset);
+         if (!source || rel->offset + 3u != (uint32_t)source->image_base + source->size ||
+             resident_call_is_void_tail(obj, source, rel) != 2 ||
+             jsr_has_inline_bank_target(obj, O26_SEG_TEXT, rel)) continue;
+         bank = bank_placement_layout_bank(cfg, source);
+         if (!bank || !c26_bank_directly_visible(cfg, NULL, bank)) continue;
+         target = resident_tail_operand(in, obj, rel, replica_reloc_word(image, rel), &delta);
+         if (!target || target == source || delta || target->segid != O26_SEG_TEXT ||
+             resident_tail_owner(in, target) != obj || bank_placement_layout_bank(cfg, target) != bank ||
+             resident_local_tail_has_interior_entry(in, obj, source)) continue;
+         local = (resident_local_tail_t){ source, target, rel->offset - source->image_base - 1u };
+         if (!resident_checked_local_tail(cfg, in, obj, &local, bank)) continue;
+         image->data[rel->offset - 1u] = 0x4c;
+         rel->type = (rel->type & ~O26_RTYPE_CONTROL_MASK) | O26_RTYPE_CONTROL_JMP;
+      }
+   }
+}
+
 //! @brief Retain logical lifetime edges but charge only actual emitted call frames.
 static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t *nodes,
                                   call_graph_edge_t *edges, size_t count, int linked)
@@ -15001,6 +15068,8 @@ int main(int argc, char **argv)
                                      bank_placement_mode,
                                      explain_bank_placement);
    relax_resident_calls(&cfg, &inputs, 0);
+   apply_phase_workspace_metadata(&inputs);
+   relax_same_fixed_tails(&cfg, &inputs);
    {
       uint16_t weighted_call_depth = 0;
       uint16_t call_depth = enforce_symbol_backed_call_graph(
@@ -15015,7 +15084,6 @@ int main(int argc, char **argv)
                                             &inputs, "__vcsc_startup_data"));
    }
    warn_unused_cmdline_objects(&inputs);
-   apply_phase_workspace_metadata(&inputs);
    apply_phase_use_metadata(&inputs);
    layout_objects(&cfg, &inputs, &layout);
    validate_data_only_relocations(&inputs, &cfg);

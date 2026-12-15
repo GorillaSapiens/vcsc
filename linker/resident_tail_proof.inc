@@ -17,6 +17,13 @@ typedef struct {
    resident_tail_cell_t cells[16];
 } resident_tail_state_t;
 
+/* The same-fixed case starts at the caller's entry, and follows only a
+   straight-line setup and callee. Neither can jump past the proven setup. */
+typedef struct {
+   const object_layout_t *caller, *callee;
+   unsigned int call_pc;
+} resident_local_tail_t;
+
 static resident_tail_byte_t resident_tail_unknown(void)
 {
    resident_tail_byte_t value = { 0, 255 };
@@ -47,6 +54,40 @@ static int resident_tail_store(resident_tail_state_t *state,
    state->cells[i].offset = offset;
    state->cells[i].value = value;
    return 1;
+}
+
+/* Match the ordinary BSS/ZP allocation in layout_objects. Activation storage
+   has different rules and is not needed by the local proof. */
+static const memory_region_t *resident_local_tail_ram(const linker_config_t *cfg,
+                                                     const object_layout_t *lay)
+{
+   char suffix_buf[MAX_NAME];
+   const char *suffix, *region;
+   const memory_region_t *mem;
+   if (!lay || strstr(lay->name, ACTIVATION_SEGMENT_MARKER)) return NULL;
+   suffix = segment_name_suffix(lay->name, suffix_buf, sizeof(suffix_buf));
+   if (lay->segid == O26_SEG_BSS) {
+      region = suffix && segment_name_matches_prefix(lay->name, "BSS") ? suffix :
+         rule_run_region_name(find_segment_rule(cfg, "BSS"));
+   } else if (lay->segid == O26_SEG_ZP) {
+      region = suffix && (segment_name_matches_prefix(lay->name, "ZEROPAGE") ||
+                          segment_name_matches_prefix(lay->name, "ZP") ||
+                          segment_name_matches_prefix(lay->name, "ZERO")) ? suffix :
+         rule_run_region_name(find_segment_rule(cfg, "ZEROPAGE"));
+   } else return NULL;
+   mem = region ? find_memory(cfg, region) : NULL;
+   return mem && !mem->swapram && !mem->has_write_start ? mem : NULL;
+}
+
+/* Ordinary objects allocated by one RAM cursor cannot overlap. Do not use
+   that fact for alternate regions, port aliases, or reusable allocations. */
+static int resident_tail_distinct_cells(const linker_config_t *cfg,
+                                        const object_layout_t *a, const object_layout_t *b)
+{
+   const memory_region_t *mem;
+   if (!a || !b || a == b || a->phase_overlay_eligible || b->phase_overlay_eligible) return 0;
+   mem = resident_local_tail_ram(cfg, a);
+   return mem && mem == resident_local_tail_ram(cfg, b);
 }
 
 static object_file_t *resident_tail_owner(input_set_t *in, const object_layout_t *layout)
@@ -103,7 +144,8 @@ static int resident_tail_boundary(const object_layout_t *layout,
 static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
                               object_file_t *obj, const object_layout_t *layout,
                               unsigned int pc, const cartridge_bank_t *source_bank,
-                              resident_tail_state_t state, int depth, int *budget)
+                              resident_tail_state_t state, int depth, int *budget,
+                              const resident_local_tail_t *local)
 {
    const o26_segment_t *image = object_image_segment(obj, layout->image_segid);
    const reloc_t *rel = NULL;
@@ -133,13 +175,21 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
    if (rel) {
       operand_object = resident_tail_operand(in, obj, rel,
          replica_reloc_word(image, rel), &operand_delta);
-      memory = operand_object ? bank_placement_layout_memory(cfg, operand_object) : NULL;
+      memory = local ? resident_local_tail_ram(cfg, operand_object) :
+         (operand_object ? bank_placement_layout_memory(cfg, operand_object) : NULL);
    }
-   if (op == 0x60) return state.mapping;
+   if (local && op == 0x20) {
+      if (layout != local->caller || pc != local->call_pc ||
+          operand_object != local->callee || operand_delta) return 0;
+      return resident_tail_walk(cfg, in, obj, local->callee, 0, source_bank,
+                                state, depth + 1, budget, local);
+   }
+   if (op == 0x60) return local ? layout == local->callee : state.mapping;
    if (op == 0x4c || nmos6502_is_branch(op)) {
       object_file_t *next_obj = obj;
       const object_layout_t *next_layout = layout;
       int next_pc;
+      if (local) return 0;
       if (rel) {
          if (!operand_object) return 0;
          next_layout = operand_object;
@@ -162,10 +212,10 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
       }
       if (!next_obj || next_pc < 0 ||
           !resident_tail_walk(cfg, in, next_obj, next_layout, (unsigned int)next_pc,
-             source_bank, state, depth + 1, budget)) return 0;
+             source_bank, state, depth + 1, budget, local)) return 0;
       if (op == 0x4c) return 1;
       return resident_tail_walk(cfg, in, obj, layout, pc + size,
-         source_bank, state, depth + 1, budget);
+         source_bank, state, depth + 1, budget, local);
    }
    immediate = nmos6502_addr_mode[op] == NMOS_IMM;
    write = op == 0x85 || op == 0x8d || op == 0x86 || op == 0x8e || op == 0x84 || op == 0x8c;
@@ -199,10 +249,18 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
       if (nmos6502_addr_mode[op] == NMOS_INDY) {
          resident_tail_byte_t high = resident_tail_memory(&state, operand_object, operand_delta + 1u);
          if (operand_delta + 1u >= operand_object->size || high.low < 2 || high.high > 254) return 0;
+         if (local) {
+            resident_tail_byte_t low = value;
+            /* Both the effective read and the pre-carry bus read must stay
+               in cartridge space, outside all mirrors of the RIOT stack. */
+            if (high.low < 0x10 || 256u * high.high + low.high + state.y.high >= 0x2000u) return 0;
+         }
          value = resident_tail_unknown();
       }
-      else if (nmos6502_addr_mode[op] != NMOS_ZP && nmos6502_addr_mode[op] != NMOS_ABS)
+      else if (nmos6502_addr_mode[op] != NMOS_ZP && nmos6502_addr_mode[op] != NMOS_ABS) {
+         if (local) return 0;
          value = resident_tail_unknown();
+      }
    }
    else if (size > 1 && !immediate && !write) return 0;
    if (write) {
@@ -216,6 +274,16 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
             stored.low == source_bank->bankcall_descriptor;
       }
       else {
+         if (local) {
+            /* Distinct symbols can alias a shared workspace. Keep a fact
+               only when the ordinary allocation rules exclude that alias. */
+            size_t keep = 0;
+            for (i = 0; i < state.count; ++i)
+               if (state.cells[i].object == operand_object ||
+                   resident_tail_distinct_cells(cfg, state.cells[i].object, operand_object))
+                  state.cells[keep++] = state.cells[i];
+            state.count = keep;
+         }
          if (!operand_object || !memory || memory->start < 0x80 ||
              (uint32_t)memory->start + memory->size > 0x100 ||
              operand_delta >= operand_object->size ||
@@ -227,7 +295,13 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
          state.a = value;
          break;
       case 0xa2: case 0xa6: case 0xae: state.x = value; break;
-      case 0xa0: case 0xa4: case 0xac: state.y = value; break;
+       case 0xa0: case 0xa4: case 0xac: state.y = value; break;
+       case 0xc8:
+          if (!local) return 0;
+          if (state.y.low == 255) state.y.low = state.y.high = 0;
+          else if (state.y.high == 255) state.y = resident_tail_unknown();
+          else { state.y.low++; state.y.high++; }
+          break;
       case 0xaa: state.x = state.a; break;
       case 0xa8: state.y = state.a; break;
       case 0x8a: state.a = state.x; break;
@@ -239,7 +313,8 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
          state.a.low >>= 1;
          state.a.high >>= 1;
          break;
-      case 0x69:
+       case 0x69:
+          if (local) return 0; /* Decimal mode is not tracked for local proofs. */
          if (state.carry < 0 || state.a.high + value.high + (unsigned int)state.carry > 255)
             state.a = resident_tail_unknown();
          else {
@@ -266,7 +341,7 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
       default: return 0;
    }
    return resident_tail_walk(cfg, in, obj, layout, pc + size,
-      source_bank, state, depth + 1, budget);
+      source_bank, state, depth + 1, budget, local);
 }
 
 static int resident_checked_tail(const linker_config_t *cfg, input_set_t *in,
@@ -281,5 +356,17 @@ static int resident_checked_tail(const linker_config_t *cfg, input_set_t *in,
    state.a = state.x = state.y = resident_tail_unknown();
    state.carry = -1;
    state.mapping = 1;
-   return resident_tail_walk(cfg, in, obj, target, 0, source_bank, state, 0, &budget);
+   return resident_tail_walk(cfg, in, obj, target, 0, source_bank, state, 0, &budget, NULL);
+}
+
+static int resident_checked_local_tail(const linker_config_t *cfg, input_set_t *in,
+                                        object_file_t *obj, const resident_local_tail_t *local,
+                                        const cartridge_bank_t *bank)
+{
+   resident_tail_state_t state;
+   int budget = 256;
+   memset(&state, 0, sizeof(state));
+   state.a = state.x = state.y = resident_tail_unknown();
+   state.carry = -1;
+   return resident_tail_walk(cfg, in, obj, local->caller, 0, bank, state, 0, &budget, local);
 }

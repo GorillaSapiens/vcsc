@@ -334,4 +334,87 @@ SOURCE
    ($memory{symbol($map, 'hits')} // -1) == 14 or die "$mapper return/mapping behavior";
    ($memory{symbol($map, 'argument_result')} // -1) == 73 or die "$mapper argument behavior";
 }
+my $local = "$tmp/same-fixed";
+open my $f, '>', "$local.c26" or die $!;
+print {$f} <<'SOURCE';
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+align(256) noinit swapram uint8_t mapped[96];
+uint8_t pointer_bytes[2];
+uint8_t result;
+uint8_t ram_select @[none/0x3e];
+uint8_t swapram_bank(uint8_t *object);
+uint8_t *swapram_read_addr(uint8_t *object);
+
+bank3 void reader(void) {
+   asm {
+      ldy #32
+      lda (pointer_bytes),y
+      sta.z result
+      iny
+      lda (pointer_bytes),y
+      sta.z result
+      lda #1
+      sta $3f
+   }
+}
+bank3 void stack_observer(void) {
+   asm {
+      tsx
+      stx.z result
+   }
+}
+bank3 void prepare(void) {
+   ram_select := swapram_bank(mapped);
+   pointer_bytes[0] := (uint8_t)(uint16_t)swapram_read_addr(mapped);
+   pointer_bytes[1] := (uint8_t)((uint16_t)swapram_read_addr(mapped) >> 8);
+   reader();
+}
+bank3 void unknown(void) {
+   reader();
+}
+bank3 void stack_alias(void) {
+   pointer_bytes[0] := 128;
+   pointer_bytes[1] := 5;
+   reader();
+}
+bank3 void cartridge_wrap(void) {
+   pointer_bytes[0] := 255;
+   pointer_bytes[1] := 31;
+   reader();
+}
+bank3 void observed(void) {
+   stack_observer();
+}
+bank3 void aliased_entry(void) {
+   pointer_bytes[0] := 0;
+   pointer_bytes[1] := 0x10;
+   reader();
+}
+bank3 void interior_reference(void) {
+   asm {
+      .word aliased_entry + 4
+   }
+}
+bank3 void main(void) {
+   prepare();
+   while (1) { }
+}
+SOURCE
+close $f;
+run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$local.map",
+   "$local.c26", '-o', "$local.bin");
+my $local_map = load("$local.map");
+my $local_rom = load("$local.bin");
+for my $name (qw(prepare unknown stack_alias cartridge_wrap observed aliased_entry)) {
+   $local_map =~ /CODE\.bank3\.__vcsc_function\$\Q$name\E load=\$([0-9A-F]+) size=\$([0-9A-F]+)/i
+      or die "missing same-fixed layout for $name";
+   my $at = 3 * 2048 + hex($1) - 0x1800 + hex($2) - 4;
+   my $op = $name eq 'prepare' ? 0x4c : 0x20;
+   my $target = $name eq 'observed' ? 'stack_observer' : 'reader';
+   substr($local_rom, $at, 4) eq pack('CvC', $op, symbol($local_map, $target), 0x60)
+      or die "$name has wrong same-fixed transfer";
+   my $slots = $op == 0x4c ? 0 : 1;
+   $local_map =~ /^  EDGE \Q$name\E -> \Q$target\E slots=$slots /m
+      or die "$name has wrong stack charge";
+}
 print "fixed void tails passed\n";

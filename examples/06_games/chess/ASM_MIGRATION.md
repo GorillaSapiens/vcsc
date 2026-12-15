@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**149 accepted conversions, 27 pending, zero unvisited**. Hover blocks 8/9
+**150 accepted conversions, 26 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **149 C26 markers** (all accepted) and
-**27 retained assembly markers**,
+inventory now has **150 C26 markers** (all accepted) and
+**26 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1454,6 +1454,38 @@ plus the timed CPU oracle, and iteration passes **1008/1008**. The parallel
 chess run passes 16 tests; the two fixture-build timeouts both pass a serial
 rerun on the same checkpoint with unchanged deadlines. Evidence:
 `node-map-401/`.
+
+### Follow-up 402: standalone mapped address byte projections
+
+The compiler now loads projected low and high bytes of mapped addresses
+directly for byte assignments, as well as for additions. The focused
+regression checks the aligned zero low byte, the relocated high byte and
+the nonzero low byte of an unaligned write window. Against `f31ab72f`, the
+production ROM, routine layouts, bank usage, 126 RIOT bytes and all nine
+stack metrics match. Focused checks pass **4/4** and iteration passes
+**1008/1008**. The byte-identical ROM inherits full chess validation.
+
+The isolated `ai_history_restore` trial shrinks from 18 to 16 bytes but
+replaces the tail `JMP` with `JSR`/`RTS`, adding a frame on that path despite
+unchanged global stack metrics. The chess block stays in assembly; the
+conversion tally is unchanged. Evidence: `history-restore-402/`.
+
+### Follow-up 403: root history restore without another call frame
+
+Conversion **150** replaces `ai_history_restore` with C26. The compiler
+marks the ordinary call as a tail candidate. The linker proves that the
+caller and callee share fixed ROM and that the callee's indexed reads stay
+away from the stack, using the pointer facts from the caller. It emits a
+`JMP` with a zero-slot call edge. Unknown pointers, stack aliases, cartridge
+address wrap, alternate caller entries and stack observers retain `JSR`/`RTS`.
+
+Against sweep 402, the routine shrinks from 18 to 16 bytes and the complete
+restore path from 53 to 49 cycles in all 256 cases. The test confirms both
+history bytes, ROM bank 4 restoration and no additional stack frame. Bank 7
+saves two bytes; all other banks, 126 RIOT bytes and all nine stack metrics
+match. Focused checks pass **6/6** plus the timed CPU oracle, iteration passes
+**1008/1008**, and the full chess suite passes **18/18**. Evidence:
+`history-tail-403/`.
 
 ### Current validation policy
 

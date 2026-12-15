@@ -18,12 +18,21 @@ int main(int argc,char**argv){
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     m.set_board_address(sy.at("board"));
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);uint64_t cycles=0;
-    auto call=[&](const char*n,unsigned bank){
+    auto call=[&](const char*n,unsigned bank,unsigned *min_sp=nullptr){
         m.ram_on=false;m.bank=bank;m.drawing=false;m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at(n)));
+        if(min_sp)*min_sp=cpu.GetS();
         m.timer=true;m.timer_start=m.clock;m.loaded=63;m.divisor=64;const auto start=cycles;
-        for(unsigned i=0;cpu.GetPC()!=0x1800;++i){Machine::check(i<5000,"bounded timed-search slice");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;}
+        for(unsigned i=0;cpu.GetPC()!=0x1800;++i){Machine::check(i<5000,"bounded timed-search slice");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;if(min_sp)*min_sp=std::min(*min_sp,unsigned(cpu.GetS()));}
         Machine::check(cycles-start<4100,"timed-search slice fits VBLANK");
     };
+    for(unsigned byte=0;byte<256;++byte){
+        m.ram[9][32]=uint8_t(byte);m.ram[9][33]=uint8_t(~byte);
+        unsigned min_sp=0;
+        call("ai_history_restore",4,&min_sp);
+        Machine::check(state("ui_joy")==byte&&state("ui_ep")==uint8_t(~byte)&&!m.ram_on&&m.bank==4,
+                       "root history restore reads both bytes and restores ROM 4");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff,"root history restore uses only the original return address");
+    }
     // Test byte arithmetic across its full input domain without dereferencing
     // addresses outside the seven live search slots.
     for(unsigned ply=0;ply<256;++ply)for(unsigned carry:{0u,1u}){

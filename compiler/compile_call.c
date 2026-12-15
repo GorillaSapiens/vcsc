@@ -428,6 +428,17 @@ static bool validate_specialized_ref_argument(ASTNode *expr, Context *ctx,
 
 static bool tail_call_reaches_asm(const ASTNode *node);
 
+static void emit_void_tail_marker(const char *checked) {
+   char caller_sym[256];
+   if (!function_symbol_name(current_call_graph_function, NULL, caller_sym, sizeof(caller_sym)))
+      error_unreachable("missing void-tail caller symbol");
+   emit(&es_code, ".export " VOID_TAIL_META_PREFIX "%s%s$%d\n"
+      VOID_TAIL_META_PREFIX "%s%s$%d = @void_tail_%d\n"
+      "@void_tail_%d:\n", checked, caller_sym, void_tail_counter,
+      checked, caller_sym, void_tail_counter, void_tail_counter, void_tail_counter);
+   void_tail_counter++;
+}
+
 //! @brief Lower an ordinary direct call using selective caller-owned staging.
 static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
                                        ASTNode *callee, ASTNode *args,
@@ -639,22 +650,20 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
    if (tail_call && !direct_call_uses_inline_bank_bundle(fn)) {
       /* Eligibility was proved before argument evaluation. Preserve ordinary
          call/activation edges above: caller storage remains live in the callee. */
-      emit(&es_code, "    jmp %s\n", callee_sym);
+      if (tail_call_reaches_asm(fn)) {
+         /* Do not skip a frame until the linker proves same-fixed visibility
+            and stack independence using the state at this call site. */
+         emit_void_tail_marker("checked$");
+         emit(&es_code, "    jsr %s\n", callee_sym);
+      } else emit(&es_code, "    jmp %s\n", callee_sym);
    }
    else if (direct_call_uses_inline_bank_bundle(fn)) {
       if (tail_call) {
-         char caller_sym[256];
          const char *checked = tail_call_reaches_asm(fn) ? "checked$" : "";
-         if (!function_symbol_name(current_call_graph_function, NULL, caller_sym, sizeof(caller_sym)))
-            error_unreachable("missing void-tail caller symbol");
          /* The linker, not the source region name, proves fixed visibility and
             preservation of the suspended caller's mapper state. Until then
             this remains an ordinary bankcall with its own return frame. */
-         emit(&es_code, ".export " VOID_TAIL_META_PREFIX "%s%s$%d\n"
-            VOID_TAIL_META_PREFIX "%s%s$%d = @void_tail_%d\n"
-            "@void_tail_%d:\n", checked, caller_sym, void_tail_counter,
-            checked, caller_sym, void_tail_counter, void_tail_counter, void_tail_counter);
-         void_tail_counter++;
+         emit_void_tail_marker(checked);
       }
       /* Keep the ordinary JSR relocation pointed at the callee so call-graph and
          source/destination bank analysis retain their existing meaning.  The
@@ -713,7 +722,7 @@ static bool tail_call_reaches_asm(const ASTNode *node) {
    return tail_call_reaches_asm_walk(node, 0, &budget);
 }
 
-//! @brief Lower an assembly-free void tail call without a bank bridge.
+//! @brief Lower a void tail call, deferring assembly-chain proofs to the linker.
 //! Arguments use precisely the ordinary staging/conversion/ref path, including
 //! nested-call lifetime edges; only the final transfer instruction differs.
 //! Symbolic JMP relocation and ordinary call/lifetime metadata retain final
@@ -751,7 +760,7 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    callee_region = function_single_code_region_name(fn);
    assembly_chain = tail_call_reaches_asm(fn);
    if (assembly_chain && (!caller_region || !callee_region ||
-       !strcmp(caller_region, callee_region) || !compile_cartridge_supports_bankcall() ||
+        !compile_cartridge_supports_bankcall() ||
        !fallthrough)) return false;
    if (caller_region || callee_region) {
       if (!caller_region || !callee_region) return false;
