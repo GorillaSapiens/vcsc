@@ -46,19 +46,12 @@ bank7 void ai_history_restore(void) {
    ai_history_read();
 }
 bank7 void ai_history_read(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_history_read:3). Coupled sweep-115 with blocks 5/7/8 cannot address the function-backed context byte table from C26.
-   asm {
-      ldy #32
-      lda (startup_scratch + 1),y
-      sta.z ui_joy
-      iny
-      lda (startup_scratch + 1),y
-      sta.z ui_ep
-      ai_rom4:
-      .export ai_rom4
-      lda #4
-      sta CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: search.c26:ai_history_read:3; restore adjacent history bytes before returning to ROM 4 (sweep-404).
+   ui_joy := (*(uint8_t **)&startup_scratch[1])[32];
+   ui_ep := (*(uint8_t **)&startup_scratch[1])[33];
+   asm ai_rom4:;
+   asm .export ai_rom4;
+   CHESS_ROM_SELECT := 4;
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {

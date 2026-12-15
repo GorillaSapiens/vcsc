@@ -14,6 +14,7 @@ void set_peephole_enabled(bool enabled);
 // enable/disable internal C26 source provenance markers for object/listing builds
 void set_listing_provenance_enabled(bool enabled);
 bool listing_provenance_enabled(void);
+bool compiler_default_writable_storage_is_zeropage(void);
 
 // perform compilation step
 void do_compile(FILE *out);

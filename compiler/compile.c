@@ -386,6 +386,10 @@ static bool default_writable_storage_is_zeropage(const ASTNode *program) {
    return best && !tied && mem_decl_is_zeropage(best);
 }
 
+bool compiler_default_writable_storage_is_zeropage(void) {
+   return default_writable_storage_is_zeropage(root);
+}
+
 static bool peephole_enabled = true;
 static bool listing_provenance = false;
 

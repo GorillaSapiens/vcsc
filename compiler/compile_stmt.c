@@ -792,6 +792,89 @@ static bool stmt_direct_u8_scalar_symbol(Context *ctx, ASTNode *expr,
    return true;
 }
 
+//! @brief Classify a constant byte subscript through a pointer view of named RAM.
+static bool stmt_zp_pointer_view_read(Context *ctx, ASTNode *expr, LValueRef *backing,
+                                      LValueRef *byte, char *symbol, size_t size, long long *index) {
+   ASTNode *base, *suffix, *cast, *address;
+   const ASTNode *decl, *whole;
+   ContextEntry entry;
+   int storage_size;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "lvalue") || expr->count != 2 ||
+       !(base = expr->children[0]) || strcmp(base->name, "*") || base->count != 1 ||
+       !(cast = (ASTNode *)unwrap_expr_node(base->children[0])) ||
+       strcmp(cast->name, "cast") || cast->count != 2 ||
+       !(decl = cast_expr_target_declarator(cast)) || declarator_pointer_depth(decl) != 2 ||
+       declarator_array_count(decl) ||
+       !(address = (ASTNode *)unwrap_expr_node(cast->children[1])) ||
+       strcmp(address->name, "&") || address->count != 1 ||
+       !(suffix = expr->children[1]) || strcmp(suffix->name, "[") || suffix->count != 2 ||
+       !is_empty(suffix->children[0]) ||
+       !expr_is_integer_constant_expr_in_scope(suffix->children[1], ctx, index) ||
+       type_is_bcd_integer(expr_value_type(suffix->children[1], ctx)) ||
+       *index < 0 || *index > 255 || !resolve_lvalue(ctx, expr, byte) || byte->size != 1 ||
+       !type_is_unsigned_integer(byte->type) || type_is_bcd_integer(byte->type) ||
+       !resolve_ref_argument_lvalue(ctx, address->children[0], backing) ||
+       backing->is_ref || backing->is_absolute_ref || backing->is_swapram ||
+       backing->is_address_view || backing->is_bitfield || backing->indirect || backing->needs_runtime_address ||
+       backing->object_is_const || !backing->is_global || !backing->name || backing->write_expr ||
+       !(whole = global_decl_lookup(backing->name))) return false;
+
+   /* Like a byte pointer declared in page zero, the view can use (zp),Y.
+      The complete two-byte pointer must still lie within its backing object. */
+   if (!backing->is_zeropage) {
+      MemRegionSet regions;
+      bool page_zero;
+      mem_region_set_collect(whole->children[0], &regions);
+      page_zero = regions.count == 0 && compiler_default_writable_storage_is_zeropage();
+      mem_region_set_release(&regions);
+      if (!page_zero) return false;
+   }
+   storage_size = declarator_storage_size(whole->children[1], decl_node_declarator(whole));
+   if (backing->offset < 0 || backing->offset > storage_size - 2) return false;
+   entry = (ContextEntry){ .name = backing->name, .type = backing->base_type,
+      .declarator = backing->base_declarator, .is_zeropage = backing->is_zeropage, .is_global = true };
+   return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Adjacent byte copies from a pointer view share the Y index, not the pointer value.
+static bool compile_adjacent_pointer_view_reads(ASTNode *first, ASTNode *second, Context *ctx) {
+   ASTNode *copies[] = { first, second };
+   LValueRef backing[2], byte[2], dst[2];
+   char src_symbol[2][256], dst_symbol[2][256], buffer[256];
+   long long index[2];
+   const char *address;
+   for (int i = 0; i < 2; ++i) {
+      ASTNode *copy = (ASTNode *)unwrap_expr_node(copies[i]);
+      if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+          !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+          !expr_bare_identifier_name(copy->children[1]) ||
+          !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst[i], dst_symbol[i], sizeof(dst_symbol[i])) ||
+          dst[i].is_address_view || dst[i].object_is_const || dst[i].write_expr ||
+          !stmt_zp_pointer_view_read(ctx, copy->children[2], &backing[i], &byte[i],
+                                     src_symbol[i], sizeof(src_symbol[i]), &index[i])) return false;
+   }
+   if (strcmp(src_symbol[0], src_symbol[1]) || backing[0].offset != backing[1].offset ||
+       index[1] != index[0] + 1) return false;
+   for (int i = 0; i < 2; ++i) {
+      require_lvalue_readable(&byte[i]);
+      require_lvalue_writable(&dst[i]);
+   }
+   for (int i = 0; i < 2; ++i) {
+      emit_statement_source_marker(copies[i]);
+      emit_lvalue_semantic_use(ctx, &backing[i], "read");
+      if (i == 0) emit(&es_code, "    ldy #%lld\n", index[i]);
+      else emit(&es_code, "    iny\n");
+      address = assembler_address_expr(src_symbol[i], buffer, sizeof(buffer));
+      if (backing[i].offset) emit(&es_code, "    lda (%s + %d),y\n", address, backing[i].offset);
+      else emit(&es_code, "    lda (%s),y\n", address);
+      emit_lvalue_semantic_use(ctx, &dst[i], "write");
+      address = assembler_address_expr(dst_symbol[i], buffer, sizeof(buffer));
+      emit_store_a_to_expr_address(address, dst[i].offset);
+   }
+   return true;
+}
+
 //! @brief Copy one ordinary byte to two adjacent scalar destinations with one load.
 //! Restrict this to bare, non-reference scalars: neither store can change the
 //! source except by storing its own unchanged value. Do not cross statements
@@ -8046,6 +8129,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
       int direct_u8_chain_count = 0;
 
        emit_statement_source_marker(stmt);
+
+       if (i + 1 < node->count && compile_adjacent_pointer_view_reads(stmt, node->children[i + 1], ctx)) {
+          ++i;
+          continue;
+       }
 
        if (i + 1 < node->count &&
            compile_signed_comparison_pair(ctx, stmt, node->children[i + 1])) {

@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**150 accepted conversions, 26 pending, zero unvisited**. Hover blocks 8/9
+**151 accepted conversions, 25 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **150 C26 markers** (all accepted) and
-**26 retained assembly markers**,
+inventory now has **151 C26 markers** (all accepted) and
+**25 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1486,6 +1486,20 @@ saves two bytes; all other banks, 126 RIOT bytes and all nine stack metrics
 match. Focused checks pass **6/6** plus the timed CPU oracle, iteration passes
 **1008/1008**, and the full chess suite passes **18/18**. Evidence:
 `history-tail-403/`.
+
+### Follow-up 404: search history reader
+
+Conversion **151** replaces the executable assembly in `ai_history_read`
+with C26. Adjacent byte reads through a pointer view of page-zero storage
+reuse the Y index while still reading the pointer for each access. The
+shared `ai_rom4` label and export remain at their original address, without
+adding executable assembly.
+
+Against `869f561b`, the production ROM, routine layouts, bank usage,
+126 RIOT bytes and all nine stack metrics match. Focused checks pass
+**6/6** plus the timed CPU oracle; iteration passes **1009/1009**. The
+byte-identical ROM inherits full chess validation. Evidence:
+`history-read-404/`.
 
 ### Current validation policy
 

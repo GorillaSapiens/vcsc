@@ -1,0 +1,47 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// expectasmordered: .proc copy
+// expectasmordered: ldy #32
+// expectasmordered: lda (backing + 1),y
+// expectasmordered: sta low_byte
+// expectasmordered: iny
+// expectasmordered: lda (backing + 1),y
+// expectasmordered: sta high_byte
+// expectasmordered: .proc ordinary_ram
+// expectasmordered: sta ptr0
+// expectasmnot: lda (distant + 1),y
+include "machine_6502.c26"
+
+zeropage uint8_t backing[4];
+ram uint8_t distant[4];
+uint8_t data_bytes[34];
+uint8_t low_byte;
+uint8_t high_byte;
+uint8_t result;
+
+void copy(void) {
+   low_byte := (*(uint8_t **)&backing[1])[32];
+   high_byte := (*(uint8_t **)&backing[1])[33];
+}
+
+void ordinary_ram(void) {
+   low_byte := (*(uint8_t **)&distant[1])[32];
+   high_byte := (*(uint8_t **)&distant[1])[33];
+}
+
+void main(void) {
+   (*(uint8_t **)&backing[1]) := &data_bytes[0];
+   (*(uint8_t **)&distant[1]) := &data_bytes[0];
+   data_bytes[32] := 0x3f;
+   data_bytes[33] := 0x80;
+   copy();
+   if (low_byte != 0x3f || high_byte != 0x80) { result |= 1; }
+   data_bytes[32] := 0x80;
+   data_bytes[33] := 0x3f;
+   ordinary_ram();
+   if (low_byte != 0x80 || high_byte != 0x3f) { result |= 2; }
+   $X := result;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
