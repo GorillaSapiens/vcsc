@@ -253,20 +253,11 @@ bank7 void ai_read_byte(void) {
 }
 bank7 void ai_write_byte(void) {
    ai_map_node();
-   // ASM-MIGRATION: problematic (search.c26:ai_write_byte:20). sweep-085 C26 mapped byte write overflows bank7.
-   asm {
-      lda.z startup_scratch + 2
-      clc
-      adc #4
-      sta.z startup_scratch + 2
-      lda.z ui_square
-      lsr a
-      tay
-      lda.z startup_scratch + 4
-      sta (startup_scratch + 1),y
-      lda #5
-      sta CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: search.c26:ai_write_byte:20; write the packed board byte and restore ROM 5 (sweep-413).
+   (*(uint16_t *)&startup_scratch[1]) += (uint16_t)swapram_write_addr(chess_work) - (uint16_t)swapram_read_addr(chess_work);
+   // The 64-byte slot alignment keeps the packed board indices on the same page.
+   (*(uint8_t **)&startup_scratch[1])[ui_square >> 1] := value;
+   CHESS_ROM_SELECT := 5;
 }
 bank5 void ai_put(void) {
    ai_read_byte();

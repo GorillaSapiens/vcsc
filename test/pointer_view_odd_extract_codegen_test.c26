@@ -18,11 +18,23 @@
 // expectasmordered: lda (pointer_bytes + 1),y
 // expectasmordered: ldy #$05
 // expectasmordered: rts
+// expectasmordered: .proc write_byte
+// expectasmordered: lda position
+// expectasmordered: lsr
+// expectasmordered: tay
+// expectasmordered: lda  replacement
+// expectasmordered: sta (pointer_bytes + 1),y
 // expectasmordered: .proc wide_index_fallback
 // expectasmordered: sta ptr0
+// expectasmordered: .proc wide_index_store_fallback
+// expectasmordered: sta (ptr0),y
 include "e2e_pointer_view_odd_extract_verify.c26"
 
 void wide_index_fallback(void) {
    uint8_t byte_snapshot := (*(uint8_t **)&pointer_bytes[1])[(uint16_t)position + 256];
    $A := byte_snapshot;
+}
+
+void wide_index_store_fallback(void) {
+   (*(uint8_t **)&pointer_bytes[1])[(uint16_t)position + 256] := replacement;
 }

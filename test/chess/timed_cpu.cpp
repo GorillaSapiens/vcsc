@@ -179,6 +179,22 @@ int main(int argc,char**argv){
                        m.bank==5&&!m.ram_on&&m.ram[9][address]==packed,"packed byte reader preserves its registers, flags and mapper");
         Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==60,"packed byte reader preserves its timing and return frame");
     }
+    for(unsigned square=0;square<64;++square)for(unsigned packed=0;packed<256;++packed){
+        const unsigned ply=(square+packed)%7;
+        const unsigned address=64*ply+(square>>1),scratch=sy.at("startup_scratch")-128;
+        state("ai_ply")=uint8_t(ply);state("ui_square")=uint8_t(square);
+        m.riot.at(scratch+4)=uint8_t(packed);m.ram[9][address]=uint8_t(~packed);
+        auto expected=m.ram[9];expected[address]=uint8_t(packed);
+        cpu.SetX(92);cpu.SetY(91);cpu.SetP(0xe3);m.protect_gameplay_board=true;
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_write_byte",5,&min_sp);
+        m.protect_gameplay_board=false;
+        Machine::check(m.ram[9]==expected,"packed byte writer touches only the selected slot byte");
+        Machine::check(cpu.GetA()==5&&cpu.GetX()==92&&cpu.GetY()==square/2&&(cpu.GetP()&0xc3)==(square&1)&&
+                       m.bank==5&&!m.ram_on,"packed byte writer preserves its registers, flags and mapper");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==74,"packed byte writer preserves its timing and return frame");
+    }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)

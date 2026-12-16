@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**158 accepted conversions, 18 pending, zero unvisited**. Hover blocks 8/9
+**159 accepted conversions, 17 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **158 C26 markers** (all accepted) and
-**18 retained assembly markers**,
+inventory now has **159 C26 markers** (all accepted) and
+**17 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1614,6 +1614,23 @@ metrics match. All 16,384 CPU cases take 60 cycles with unchanged registers,
 flags, mapper state and return frame. Eight focused checks, the linked
 instruction pin and **1015/1015** iteration checks pass. Full chess
 validation is inherited from the identical ROM. Evidence: `byte-read-412/`.
+
+### Follow-up 413: packed board byte writer
+
+Conversion **159** replaces `ai_write_byte` with C26, completing the marked
+conversions in `search.c26`. The compiler adjusts the symbolic slot pointer
+for the mapper's write window, then puts the ordinary byte index in Y and
+stores through the zero-page pointer view. Wider indices retain ordinary
+lowering. The 64-byte slot alignment keeps all 32 board-byte indices on
+the starting page, including the indexed store's dummy read.
+
+Against `45e0cbec`, the canonical ROM is byte-identical. The 43-byte
+routine, all routine layouts, bank usage, 126 RIOT bytes and nine stack
+metrics match. All 16,384 CPU cases take 74 cycles and change only the
+selected slot byte, preserving mapper state, registers, flags and the
+original return frame. Eight focused checks, the linked instruction pin
+and **1015/1015** iteration checks pass. Full chess validation is inherited
+from the identical ROM. Evidence: `byte-write-413/`.
 
 ### Current validation policy
 

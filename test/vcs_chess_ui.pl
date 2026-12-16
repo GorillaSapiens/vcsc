@@ -156,6 +156,10 @@ my$read_byte=mapped_symbol('ai_read_byte');
 substr($normal,7*2048+$read_byte-0x1800+23,11)eq pack('C*',0xa5,mapped_symbol('ui_square'),
    0x4a,0xa8,0xb1,$scratch+1,0xa0,5,0x84,0x3f,0x60)
    or die'packed byte reader must leave the mapped byte in A and restore ROM 5 through Y';
+my$write_byte=mapped_symbol('ai_write_byte');
+substr($normal,7*2048+$write_byte-0x1800+30,13)eq pack('C*',0xa5,mapped_symbol('ui_square'),
+   0x4a,0xa8,0xa5,$scratch+4,0x91,$scratch+1,0xa9,5,0x85,0x3f,0x60)
+   or die'packed byte writer must store through the slot pointer and restore ROM 5';
 # The mapper must see a zero Y index so the dummy read cannot hit another page.
 my$setup_write=substr($normal,7*2048+mapped_symbol('ir_setup_write')-0x1800,78);
 my$port_write=pack('C*',0xa0,0,0xa5,mapped_symbol('value'),0x91,mapped_symbol('write_port'));

@@ -976,6 +976,40 @@ static bool compile_adjacent_pointer_view_copies(ASTNode *first, ASTNode *second
    return true;
 }
 
+//! @brief Classify an index that can be used in Y without truncation or side effects.
+static bool stmt_ordinary_byte_index(Context *ctx, ASTNode *index) {
+   return expr_value_size(index, ctx) == 1 && type_is_unsigned_integer(expr_value_type(index, ctx)) &&
+      !type_is_bcd_integer(expr_value_type(index, ctx)) && can_compile_ordinary_direct_u8_expr(ctx, index);
+}
+
+//! @brief Store an ordinary byte through an indexed zero-page pointer view.
+static bool compile_pointer_view_store(ASTNode *stmt, Context *ctx) {
+   ASTNode *index;
+   LValueRef backing, target, value;
+   char ptr[256], src[256], buffer[256];
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!ctx || ctx->register_x_active || !stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
+       !stmt_zp_pointer_view_byte(ctx, stmt->children[1], &backing, &target, ptr, sizeof(ptr), &index) ||
+       !stmt_ordinary_byte_index(ctx, index) || classify_incdec_lvalue_expr(stmt->children[2], NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, stmt->children[2], &value, src, sizeof(src)) ||
+       !type_is_unsigned_integer(value.type) || value.is_address_view || value.read_expr ||
+       (!value.is_global && !value.is_static && !value.is_zeropage)) return false;
+
+   require_lvalue_readable(&value);
+   require_lvalue_writable(&target);
+   emit_statement_source_marker(stmt);
+   /* Both inputs are ordinary reads. Form Y first so the later value load
+      can go straight into A, then read the live pointer exactly once. */
+   if (!compile_direct_u8_expr_to_index_register(ctx, index, 'y'))
+      error_unreachable("validated byte store index could not be lowered");
+   emit_lvalue_semantic_use(ctx, &value, "read");
+   emit_load_a_from_expr_address(assembler_address_expr(src, buffer, sizeof(buffer)), value.offset);
+   emit_lvalue_semantic_use(ctx, &backing, "read");
+   emit(&es_code, "    sta (%s + %d),y\n", assembler_address_expr(ptr, buffer, sizeof(buffer)), backing.offset);
+   return true;
+}
+
 //! @brief Copy one ordinary byte to two adjacent scalar destinations with one load.
 //! Restrict this to bare, non-reference scalars: neither store can change the
 //! source except by storing its own unchanged value. Do not cross statements
@@ -6698,8 +6732,7 @@ static bool compile_pointer_view_a_handoff(ASTNode *list, int start, Context *ct
        !(source = expr_bare_identifier_name(handoff->children[1])) ||
        !(name = private_u8_region_initializer(list, start, start + 1, start, ctx, &init)) ||
        strcmp(name, source) || !stmt_zp_pointer_view_byte(ctx, init, &backing, &byte, ptr, sizeof(ptr), &index) ||
-       expr_value_size(index, ctx) != 1 || !type_is_unsigned_integer(expr_value_type(index, ctx)) ||
-       !can_compile_ordinary_direct_u8_expr(ctx, index)) return false;
+       !stmt_ordinary_byte_index(ctx, index)) return false;
 
    require_lvalue_readable(&byte);
    emit_statement_source_marker(list->children[start]);
@@ -8555,7 +8588,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
            compile_adjacent_pointer_view_copies(stmt, node->children[i + 1], ctx, true))) {
           ++i;
           continue;
-       }
+      }
+      if (compile_pointer_view_store(stmt, ctx)) {
+         clear_pointer_low_range_fact(ctx);
+         continue;
+      }
 
        if (i + 1 < node->count &&
            compile_signed_comparison_pair(ctx, stmt, node->children[i + 1])) {
