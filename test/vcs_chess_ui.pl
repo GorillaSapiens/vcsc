@@ -146,6 +146,12 @@ substr($normal,7*2048+$context_load-0x1800+10,16)eq pack('C3vC8vC',0xa0,11,0xbe,
    && (($fields&255)+11)<256 && (($context_load+12)>>8)==(($context_load+22)>>8)
    && $map=~/^\s+EDGE ai_context_load -> ai_rom4 slots=0\b/m
    or die'context load must keep the same-page scatter and frame-free ROM 4 tail';
+my$read_piece=mapped_symbol('ai_read_piece');
+substr($normal,7*2048+$read_piece-0x1800+23,25)eq pack('C*',0x84,$scratch+5,0xa5,mapped_symbol('ui_square'),
+   0x4a,0xa8,0xb1,$scratch+1,0xa4,$scratch+5,0x90,4,(0x4a)x4,0x29,15,
+   0x85,mapped_symbol('ui_piece'),0x85,mapped_symbol('ui_pixels')+3,0x84,0x3f,0x60)
+   && (($read_piece+35)>>8)==(($read_piece+39)>>8)
+   or die'piece reader must preserve shift carry across its mapped read and same-page branch';
 # The mapper must see a zero Y index so the dummy read cannot hit another page.
 my$setup_write=substr($normal,7*2048+mapped_symbol('ir_setup_write')-0x1800,78);
 my$port_write=pack('C*',0xa0,0,0xa5,mapped_symbol('value'),0x91,mapped_symbol('write_port'));

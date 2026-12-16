@@ -1,0 +1,43 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+zeropage uint8_t pointer_bytes[4];
+uint8_t packed_bytes[2];
+uint8_t position;
+alias saved_y pointer_bytes[3]
+uint8_t selected;
+uint8_t mirror[2];
+uint8_t result;
+
+void extract(void) {
+   saved_y := $Y;
+   uint8_t sampled := position;
+   uint8_t packed := (*(uint8_t **)&pointer_bytes[1])[sampled >> 1];
+   $Y := saved_y;
+   if (sampled & 1) {
+      packed >>= 4;
+   }
+   mirror[1] := selected := packed & 15;
+}
+
+void main(void) {
+   (*(uint8_t **)&pointer_bytes[1]) := &packed_bytes[0];
+   packed_bytes[1] := 0xc7;
+   position := 2;
+   $Y := 79;
+   extract();
+   uint8_t returned_y;
+   returned_y := $Y;
+   if (selected != 7 || mirror[1] != 7 || returned_y != 79) { result |= 1; }
+   position := 3;
+   $Y := 0;
+   extract();
+   returned_y := $Y;
+   if (selected != 12 || mirror[1] != 12 || returned_y != 0) { result |= 2; }
+   $X := result;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

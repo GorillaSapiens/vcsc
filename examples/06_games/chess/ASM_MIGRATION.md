@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**156 accepted conversions, 20 pending, zero unvisited**. Hover blocks 8/9
+**157 accepted conversions, 19 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **156 C26 markers** (all accepted) and
-**20 retained assembly markers**,
+inventory now has **157 C26 markers** (all accepted) and
+**19 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1584,6 +1584,22 @@ cartridge RAM, at 290 cycles with unchanged registers and stack. Eight
 focused checks, the linked instruction pin and **1013/1013** iteration
 checks pass. Full chess validation is inherited from the identical ROM.
 Evidence: `context-load-410/`.
+
+### Follow-up 411: packed piece reader
+
+Conversion **157** replaces `ai_read_piece` with C26. The compiler uses a
+private square snapshot for the byte index and nibble selector. The indexed
+read and symbolic Y reload preserve the shift carry until the same-page
+branch. The selected nibble stays in A for both stores, and Y restores the
+caller’s ROM selector.
+
+Against `b01903bf`, the canonical ROM is byte-identical. The 48-byte
+routine, all routine layouts, bank usage, 126 RIOT bytes and nine stack
+metrics match. All 32,768 CPU cases pass in 75 cycles for the low nibble
+or 82 for the high nibble, with unchanged registers, flags and return
+frame. Eight focused checks, the linked instruction pin and **1015/1015**
+iteration checks pass. Full chess validation is inherited from the
+identical ROM. Evidence: `piece-read-411/`.
 
 ### Current validation policy
 

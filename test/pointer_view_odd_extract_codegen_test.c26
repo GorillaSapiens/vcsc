@@ -1,0 +1,14 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc extract
+// expectasmordered: lda  position
+// expectasmordered: lsr
+// expectasmordered: tay
+// expectasmordered: lda (pointer_bytes + 1),y
+// expectasmordered: ldy pointer_bytes + 3
+// expectasmordered: bcc.same @odd_extract_low
+// expectasmordered: lsr
+// expectasmordered: and #$0f
+// expectasmordered: sta  selected
+// expectasmordered: sta  mirror + 1
+include "e2e_pointer_view_odd_extract_verify.c26"

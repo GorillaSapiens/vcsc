@@ -232,25 +232,16 @@ bank4 void ai_peek(void) {
 }
 bank7 void ai_read_piece(void) {
    ai_map_node();
-   // ASM-MIGRATION: problematic (search.c26:ai_read_piece:18). sweep-090 mapped nibble read and register ABI restoration overflow bank7.
-   asm {
-      sty.z startup_scratch + 5
-      lda.z ui_square
-      lsr a
-      tay
-      lda (startup_scratch + 1),y
-      ldy.z startup_scratch + 5
-      bcc.same @low
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      @low:
-      and #15
-      sta.z ui_piece
-      sta.z ui_pixels + 3
-      sty CHESS_ROM_SELECT
+   // C26-MIGRATION: search.c26:ai_read_piece:18; extract a packed square and restore the caller's ROM (sweep-411).
+   slot := $Y;
+   uint8_t square_snapshot := ui_square;
+   uint8_t packed_square := (*(uint8_t **)&startup_scratch[1])[square_snapshot >> 1];
+   $Y := slot;
+   if (square_snapshot & 1) {
+      packed_square >>= 4;
    }
+   ui_pixels[3] := ui_piece := packed_square & 15;
+   CHESS_ROM_SELECT := $Y;
 }
 bank7 void ai_read_byte(void) {
    ai_map_node();

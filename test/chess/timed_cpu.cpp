@@ -148,6 +148,24 @@ int main(int argc,char**argv){
         Machine::check(min_sp==0xfb&&cpu.GetS()==0xff&&cpu.GetX()==context_fields[0]&&cpu.GetY()==255&&cpu.GetA()==4&&
                        m.bank==4&&!m.ram_on&&cycles-load_start==290,"context load preserves its mapper, stack, registers and cycles");
     }
+    for(unsigned selector:{4u,5u})for(unsigned square=0;square<64;++square)for(unsigned packed=0;packed<256;++packed){
+        const unsigned ply=(square+packed)%7;
+        const unsigned address=64*ply+(square>>1);
+        state("ai_ply")=uint8_t(ply);state("ui_square")=uint8_t(square);
+        m.ram[9][address]=uint8_t(packed);
+        cpu.SetX(91);cpu.SetY(uint8_t(selector));cpu.SetP(0x61);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_read_piece",selector,&min_sp);
+        const unsigned piece=(packed>>((square&1)*4))&15;
+        const unsigned flags=(piece==0?2u:0u)|((square&1)?(packed>>3)&1:0u);
+        Machine::check(state("ui_piece")==piece&&m.riot.at(sy.at("ui_pixels")+3-128)==piece&&
+                       m.ram[9][address]==packed,"piece reader extracts the selected nibble without changing the board");
+        Machine::check(cpu.GetA()==piece&&cpu.GetX()==91&&cpu.GetY()==selector&&(cpu.GetP()&0xc3)==flags&&
+                       m.bank==selector&&!m.ram_on,"piece reader preserves its mapper, registers and flags");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==((square&1)?82u:75u),
+                       "piece reader preserves branch cycles and its original return address");
+    }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)
