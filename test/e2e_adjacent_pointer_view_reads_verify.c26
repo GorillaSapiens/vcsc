@@ -9,6 +9,13 @@
 // expectasmordered: sta high_byte
 // expectasmordered: .proc ordinary_ram
 // expectasmordered: sta ptr0
+// expectasmordered: .proc write_pair
+// expectasmordered: ldy #32
+// expectasmordered: lda  low_byte
+// expectasmordered: sta (backing + 1),y
+// expectasmordered: iny
+// expectasmordered: lda  high_byte
+// expectasmordered: sta (backing + 1),y
 // expectasmnot: lda (distant + 1),y
 include "machine_6502.c26"
 
@@ -29,6 +36,11 @@ void ordinary_ram(void) {
    high_byte := (*(uint8_t **)&distant[1])[33];
 }
 
+void write_pair(void) {
+   (*(uint8_t **)&backing[1])[32] := low_byte;
+   (*(uint8_t **)&backing[1])[33] := high_byte;
+}
+
 void main(void) {
    (*(uint8_t **)&backing[1]) := &data_bytes[0];
    (*(uint8_t **)&distant[1]) := &data_bytes[0];
@@ -40,6 +52,10 @@ void main(void) {
    data_bytes[33] := 0x3f;
    ordinary_ram();
    if (low_byte != 0x80 || high_byte != 0x3f) { result |= 2; }
+   low_byte := 0xa7;
+   high_byte := 0x51;
+   write_pair();
+   if (data_bytes[32] != 0xa7 || data_bytes[33] != 0x51) { result |= 4; }
    $X := result;
    $Y := 0;
    $A := 255;

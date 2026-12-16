@@ -80,20 +80,11 @@ bank7 void ai_child_begin(void) {
 }
 bank7 void ai_history_save(void) {
    ai_map_context();
-   // ASM-MIGRATION: problematic (search.c26:ai_history_save:6). sweep-114 mapped history stores overflow bank7; its tail handoff must also preserve stack depth.
-   asm {
-      lda.z startup_scratch + 2
-      clc
-      adc #4
-      sta.z startup_scratch + 2
-      ldy #32
-      lda.z ui_joy
-      sta (startup_scratch + 1),y
-      iny
-      lda.z ui_ep
-      sta (startup_scratch + 1),y
-      jmp ai_history_restore
-   }
+   // C26-MIGRATION: search.c26:ai_history_save:6; save the current slot's history and tail-restore the root (sweep-408).
+   (*(uint16_t *)&startup_scratch[1]) += (uint16_t)swapram_write_addr(chess_work) - (uint16_t)swapram_read_addr(chess_work);
+   (*(uint8_t **)&startup_scratch[1])[CHESS_BOARD_BYTES] := ui_joy;
+   (*(uint8_t **)&startup_scratch[1])[CHESS_BOARD_BYTES + 1] := ui_ep;
+   ai_history_restore();
 }
 bank7 void ai_context_save(void) {
    ai_map_context();

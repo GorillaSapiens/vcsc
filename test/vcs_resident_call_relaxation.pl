@@ -303,10 +303,36 @@ bank3 void unsafe_probe(void) {
 bank0 void switched_probe(void) {
    switched_suffix();
 }
+bank3 void chain_leaf(void) {
+   selector := 0;
+   asm nop;
+}
+bank3 void chain_bridge(void) {
+   hits := 42;
+   chain_leaf();
+}
+bank3 void chain_prepare(void) {
+   hits--;
+}
+bank3 void chain_probe(void) {
+   chain_prepare();
+   chain_bridge();
+}
+bank3 void stack_leaf(void) {
+   $X := $S;
+}
+bank3 void stack_bridge(void) {
+   asm jmp stack_leaf;
+}
+bank3 void stack_probe(void) {
+   stack_bridge();
+}
 bank3 void main(void) {
    fixed_probe();
    unsafe_probe();
    switched_probe();
+   chain_probe();
+   stack_probe();
 }
 C26
    close $f;
@@ -316,7 +342,9 @@ C26
    my $bin = load("$suffix.bin");
    for my $case (['fixed_probe','fixed_suffix',3,0x4c,0],
                  ['unsafe_probe','observes_stack',3,0x20,1],
-                 ['switched_probe','switched_suffix',0,0x20,1]) {
+                 ['switched_probe','switched_suffix',0,0x20,1],
+                 ['chain_probe','chain_bridge',3,0x4c,0],
+                 ['stack_probe','stack_bridge',3,0x20,1]) {
       my ($caller, $callee, $bank, $opcode, $slots) = @$case;
       $map =~ /CODE\.bank$bank\.__vcsc_function\$\Q$caller\E load=\$([0-9A-F]+) size=\$([0-9A-F]+)/
          or die "$mapper missing $caller";

@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**153 accepted conversions, 23 pending, zero unvisited**. Hover blocks 8/9
+**154 accepted conversions, 22 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **153 C26 markers** (all accepted) and
-**23 retained assembly markers**,
+inventory now has **154 C26 markers** (all accepted) and
+**22 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1535,6 +1535,22 @@ All 1,536 child-copy CPU cases take 631 cycles and preserve the mapper,
 return frame and live board. Eight focused tests, the linked instruction pin
 and **1011/1011** iteration checks pass. Full chess validation is inherited
 from the identical ROM. Evidence: `child-begin-407/`.
+
+### Follow-up 408: search history save
+
+Conversion **154** replaces `ai_history_save` with C26. The same-object
+window bias changes only the pointer's high byte for a whole-page in-place
+addition. The two stores share Y but reread the pointer for each access.
+Both history offsets stay on the slot's starting page. The linker proves
+the root restore chain independently of the save's caller state and keeps
+the zero-slot tail jump. A stack-observing chain still uses `JSR`/`RTS`.
+
+Against `f678b2a7`, the production ROM is byte-identical. The 25-byte
+routine, routine layouts, bank usage, 126 RIOT bytes and all nine stack
+metrics match. All 1,792 CPU cases take 133 cycles with unchanged frame
+and register behavior. Seven focused checks, the linked instruction pin
+and **1011/1011** iteration checks pass. Full chess validation is inherited
+from the identical ROM. Evidence: `history-save-408/`.
 
 ### Current validation policy
 

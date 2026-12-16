@@ -10776,7 +10776,8 @@ static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
          } else {
             if (resident_local_tail_has_interior_entry(in, obj, source)) continue;
             local = (resident_local_tail_t){ source, target, rel->offset - source->image_base - 1u };
-            if (!resident_checked_local_tail(cfg, in, obj, &local, bank)) continue;
+            if (!resident_checked_local_tail(cfg, in, obj, &local, bank) &&
+                !resident_checked_local_chain(cfg, in, obj, target, bank)) continue;
          }
          image->data[rel->offset - 1u] = 0x4c;
          rel->type = (rel->type & ~O26_RTYPE_CONTROL_MASK) | O26_RTYPE_CONTROL_JMP;

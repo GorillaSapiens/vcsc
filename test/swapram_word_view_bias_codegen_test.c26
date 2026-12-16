@@ -12,11 +12,25 @@
 // expectasmordered: lda #<.swapram_write_addr(record)
 // expectasmordered: .proc distinct_objects
 // expectasmordered: lda #<.swapram_read_addr(different)
+// expectasmordered: .proc shift_page
+// expectasmordered: lda  bytes + 2
+// expectasmordered: clc
+// expectasmordered: adc #$04
+// expectasmordered: sta  bytes + 2
+// expectasmordered: .proc shift_unaligned
+// expectasmordered: lda  bytes + 1
+// expectasmordered: adc #$33
+// expectasmordered: sta  bytes + 1
+// expectasmordered: lda  bytes + 2
+// expectasmordered: adc #$02
+// expectasmordered: sta  bytes + 2
 include "machine_6502.c26"
 
 mem mapped { $size:512 $bank_size:256 $read_window:0x1094 $write_window:0x12c7 $rw $swapram };
+mem paged { $size:512 $bank_size:256 $read_window:0x1000 $write_window:0x1400 $rw $swapram };
 noinit mapped uint8_t record[10];
 noinit mapped uint8_t different[10];
+noinit paged uint8_t aligned_record[10];
 zeropage uint8_t bytes[5];
 uint8_t *swapram_read_addr(uint8_t *object);
 uint8_t *swapram_write_addr(uint8_t *object);
@@ -34,6 +48,14 @@ void overlaps_high_byte(void) {
 void distinct_objects(void) {
    (*(uint16_t *)&bytes[3]) := (*(uint16_t *)&bytes[1]) + 64
       + ((uint16_t)swapram_write_addr(record) - (uint16_t)swapram_read_addr(different));
+}
+
+void shift_page(void) {
+   (*(uint16_t *)&bytes[1]) += (uint16_t)swapram_write_addr(aligned_record) - (uint16_t)swapram_read_addr(aligned_record);
+}
+
+void shift_unaligned(void) {
+   (*(uint16_t *)&bytes[1]) += (uint16_t)swapram_write_addr(record) - (uint16_t)swapram_read_addr(record);
 }
 
 void main(void) {

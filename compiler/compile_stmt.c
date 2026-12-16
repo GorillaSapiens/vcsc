@@ -872,23 +872,32 @@ static bool compile_mapped_word_view_add(ASTNode *stmt, Context *ctx) {
    LValueRef view[2], backing[2], write_object, read_object;
    char sym[2][256], buffer[256], write_sym[256], read_sym[256];
    unsigned int bias;
-   long long step;
+   long long step = 0;
+   const char *op;
+   int first_byte;
    stmt = (ASTNode *)unwrap_expr_node(stmt);
    if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
-       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
-       !(sum = (ASTNode *)unwrap_expr_node(stmt->children[2])) || strcmp(sum->name, "+") || sum->count != 2 ||
-       !(base = (ASTNode *)unwrap_expr_node(sum->children[0])) || strcmp(base->name, "+") || base->count != 2 ||
-       !(delta = (ASTNode *)unwrap_expr_node(sum->children[1])) || strcmp(delta->name, "-") || delta->count != 2 ||
-       !expr_is_integer_constant_expr_in_scope(base->children[1], ctx, &step) || step < 0 || step > 65535 ||
-       type_is_bcd_integer(expr_value_type(base->children[1], ctx)) ||
+       !(op = stmt->children[0]->strval) ||
+       !(sum = (ASTNode *)unwrap_expr_node(stmt->children[2]))) return false;
+   expr[1] = (ASTNode *)unwrap_expr_node(stmt->children[1]);
+   if (!strcmp(op, "+=")) {
+      expr[0] = expr[1];
+      delta = sum;
+   } else if (!strcmp(op, ":=")) {
+      if (strcmp(sum->name, "+") || sum->count != 2 ||
+          !(base = (ASTNode *)unwrap_expr_node(sum->children[0])) || strcmp(base->name, "+") || base->count != 2 ||
+          !expr_is_integer_constant_expr_in_scope(base->children[1], ctx, &step) || step < 0 || step > 65535 ||
+          type_is_bcd_integer(expr_value_type(base->children[1], ctx))) return false;
+      expr[0] = (ASTNode *)unwrap_expr_node(base->children[0]);
+      delta = (ASTNode *)unwrap_expr_node(sum->children[1]);
+   } else return false;
+   if (!delta || strcmp(delta->name, "-") || delta->count != 2 ||
        !stmt_mapped_word_address(ctx, delta->children[0], "swapram_write_addr", &write_object,
                                  write_sym, sizeof(write_sym)) ||
        !stmt_mapped_word_address(ctx, delta->children[1], "swapram_read_addr", &read_object,
                                  read_sym, sizeof(read_sym)) || strcmp(write_sym, read_sym) ||
        write_object.offset != read_object.offset || !swapram_window_bias(write_object.mem_region_name, &bias))
       return false;
-   expr[0] = (ASTNode *)unwrap_expr_node(base->children[0]);
-   expr[1] = (ASTNode *)unwrap_expr_node(stmt->children[1]);
    for (int i = 0; i < 2; ++i) {
       if (!stmt_zp_two_byte_view(ctx, expr[i], 1, &backing[i], sym[i], sizeof(sym[i])) ||
           !is_empty(expr[i]->children[1]) || !resolve_lvalue(ctx, expr[i], &view[i]) ||
@@ -904,52 +913,62 @@ static bool compile_mapped_word_view_add(ASTNode *stmt, Context *ctx) {
    emit_lvalue_semantic_use(ctx, &backing[1], "write");
    const char *address = assembler_address_expr(sym[0], buffer, sizeof(buffer));
    bias = (bias + (unsigned int)step) & 65535u;
-   for (int i = 0; i < 2; ++i) {
-      emit_load_a_from_expr_address(address, backing[0].offset + i);
-      if (!i) emit(&es_code, "    clc\n");
+   /* A whole-page in-place displacement neither reads nor changes the low byte. */
+   first_byte = !(bias & 255u) && backing[0].offset == backing[1].offset;
+   for (int i = first_byte; i < 2; ++i) {
+       emit_load_a_from_expr_address(address, backing[0].offset + i);
+       if (i == first_byte) emit(&es_code, "    clc\n");
       emit(&es_code, "    adc #$%02x\n", (bias >> (8*i)) & 255u);
       emit_store_a_to_expr_address(address, backing[1].offset + i);
    }
    return true;
 }
 
-//! @brief Adjacent byte copies from a pointer view share the Y index, not the pointer value.
-static bool compile_adjacent_pointer_view_reads(ASTNode *first, ASTNode *second, Context *ctx) {
+//! @brief Adjacent copies through a pointer view share Y, not the pointer value.
+static bool compile_adjacent_pointer_view_copies(ASTNode *first, ASTNode *second, Context *ctx,
+                                                 bool write) {
    ASTNode *copies[] = { first, second };
-   LValueRef backing[2], byte[2], dst[2];
-   char src_symbol[2][256], dst_symbol[2][256], buffer[256];
+   LValueRef backing[2], byte[2], scalar[2];
+   char ptr_symbol[2][256], scalar_symbol[2][256], buffer[256];
    long long index[2];
    const char *address;
    for (int i = 0; i < 2; ++i) {
       ASTNode *copy = (ASTNode *)unwrap_expr_node(copies[i]);
-      ASTNode *subscript;
+      ASTNode *subscript, *direct;
       if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
           !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
-          !expr_bare_identifier_name(copy->children[1]) ||
-          !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst[i], dst_symbol[i], sizeof(dst_symbol[i])) ||
-          dst[i].is_address_view || dst[i].object_is_const || dst[i].write_expr ||
-          !stmt_zp_pointer_view_byte(ctx, copy->children[2], &backing[i], &byte[i],
-                                     src_symbol[i], sizeof(src_symbol[i]), &subscript) ||
+          !(direct = copy->children[write ? 2 : 1]) || !expr_bare_identifier_name(direct) ||
+          !stmt_direct_u8_scalar_symbol(ctx, direct, &scalar[i], scalar_symbol[i], sizeof(scalar_symbol[i])) ||
+          scalar[i].is_address_view || scalar[i].object_is_const || scalar[i].write_expr ||
+          !stmt_zp_pointer_view_byte(ctx, copy->children[write ? 1 : 2], &backing[i], &byte[i],
+                                      ptr_symbol[i], sizeof(ptr_symbol[i]), &subscript) ||
           !expr_is_integer_constant_expr_in_scope(subscript, ctx, &index[i]) ||
           index[i] < 0 || index[i] > 255) return false;
    }
-   if (strcmp(src_symbol[0], src_symbol[1]) || backing[0].offset != backing[1].offset ||
+   if (strcmp(ptr_symbol[0], ptr_symbol[1]) || backing[0].offset != backing[1].offset ||
        index[1] != index[0] + 1) return false;
    for (int i = 0; i < 2; ++i) {
-      require_lvalue_readable(&byte[i]);
-      require_lvalue_writable(&dst[i]);
+      require_lvalue_readable(write ? &scalar[i] : &byte[i]);
+      require_lvalue_writable(write ? &byte[i] : &scalar[i]);
    }
    for (int i = 0; i < 2; ++i) {
       emit_statement_source_marker(copies[i]);
       emit_lvalue_semantic_use(ctx, &backing[i], "read");
       if (i == 0) emit(&es_code, "    ldy #%lld\n", index[i]);
       else emit(&es_code, "    iny\n");
-      address = assembler_address_expr(src_symbol[i], buffer, sizeof(buffer));
-      if (backing[i].offset) emit(&es_code, "    lda (%s + %d),y\n", address, backing[i].offset);
-      else emit(&es_code, "    lda (%s),y\n", address);
-      emit_lvalue_semantic_use(ctx, &dst[i], "write");
-      address = assembler_address_expr(dst_symbol[i], buffer, sizeof(buffer));
-      emit_store_a_to_expr_address(address, dst[i].offset);
+      if (write) {
+         emit_lvalue_semantic_use(ctx, &scalar[i], "read");
+         address = assembler_address_expr(scalar_symbol[i], buffer, sizeof(buffer));
+         emit_load_a_from_expr_address(address, scalar[i].offset);
+      }
+      address = assembler_address_expr(ptr_symbol[i], buffer, sizeof(buffer));
+      if (backing[i].offset) emit(&es_code, "    %s (%s + %d),y\n", write ? "sta" : "lda", address, backing[i].offset);
+      else emit(&es_code, "    %s (%s),y\n", write ? "sta" : "lda", address);
+      if (!write) {
+         emit_lvalue_semantic_use(ctx, &scalar[i], "write");
+         address = assembler_address_expr(scalar_symbol[i], buffer, sizeof(buffer));
+         emit_store_a_to_expr_address(address, scalar[i].offset);
+      }
    }
    return true;
 }
@@ -8299,7 +8318,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
        emit_statement_source_marker(stmt);
 
-       if (i + 1 < node->count && compile_adjacent_pointer_view_reads(stmt, node->children[i + 1], ctx)) {
+      if (i + 1 < node->count &&
+          (compile_adjacent_pointer_view_copies(stmt, node->children[i + 1], ctx, false) ||
+           compile_adjacent_pointer_view_copies(stmt, node->children[i + 1], ctx, true))) {
           ++i;
           continue;
        }

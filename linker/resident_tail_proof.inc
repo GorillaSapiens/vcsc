@@ -12,13 +12,13 @@ typedef struct {
 
 typedef struct {
    resident_tail_byte_t a, x, y;
-   int carry, mapping;
+   int carry, mapping, followed_tail;
    size_t count;
    resident_tail_cell_t cells[16];
 } resident_tail_state_t;
 
-/* The same-fixed case starts at the caller's entry, and follows only a
-   straight-line setup and callee. Neither can jump past the proven setup. */
+/* The caller-dependent proof starts at its entry and permits no jumps. A
+   null caller instead proves a chain independently from the callee entry. */
 typedef struct {
    const object_layout_t *caller, *callee;
    unsigned int call_pc;
@@ -184,12 +184,26 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
       return resident_tail_walk(cfg, in, obj, local->callee, 0, source_bank,
                                 state, depth + 1, budget, local);
    }
-   if (op == 0x60) return local ? layout == local->callee : state.mapping;
+   if (op == 0x60) {
+      if (!local) return state.mapping;
+      return local->caller ? layout == local->callee : state.followed_tail;
+   }
    if (op == 0x4c || nmos6502_is_branch(op)) {
       object_file_t *next_obj = obj;
       const object_layout_t *next_layout = layout;
       int next_pc;
-      if (local) return 0;
+      if (local) {
+         /* The caller-independent proof never consumes caller pointer facts
+            or follows branches. Each jump must be a whole-function tail in
+            the same resident window, with no interior-entry assumptions. */
+         if (local->caller || op != 0x4c || !rel ||
+             (rel->type & ~O26_RTYPE_LAYOUT) != (O26_RTYPE_WORD | O26_RTYPE_CONTROL_JMP) ||
+             !operand_object || operand_object == layout || operand_delta ||
+             pc + 4u != layout->size || image->data[at + 3u] != 0x60 ||
+             bank_placement_layout_bank(cfg, operand_object) != source_bank ||
+             resident_tail_owner(in, operand_object) != obj) return 0;
+         state.followed_tail = 1;
+      }
       if (rel) {
          if (!operand_object) return 0;
          next_layout = operand_object;
@@ -369,4 +383,19 @@ static int resident_checked_local_tail(const linker_config_t *cfg, input_set_t *
    state.a = state.x = state.y = resident_tail_unknown();
    state.carry = -1;
    return resident_tail_walk(cfg, in, obj, local->caller, 0, bank, state, 0, &budget, local);
+}
+
+/* A fully resident chain that establishes all its own memory facts may be
+   tail-entered after an opaque caller prefix. Ordinary single-routine proofs
+   keep their previous caller-side restrictions. */
+static int resident_checked_local_chain(const linker_config_t *cfg, input_set_t *in,
+                                        object_file_t *obj, const object_layout_t *target,
+                                        const cartridge_bank_t *bank)
+{
+   resident_tail_state_t state = {0};
+   const resident_local_tail_t local = { NULL, target, 0 };
+   int budget = 256;
+   state.a = state.x = state.y = resident_tail_unknown();
+   state.carry = -1;
+   return resident_tail_walk(cfg, in, obj, target, 0, bank, state, 0, &budget, &local);
 }

@@ -98,6 +98,25 @@ int main(int argc,char**argv){
         Machine::check(min_sp==0xfb&&cpu.GetS()==0xff&&cycles-start==631,
                        "child begin preserves the return frame and cycle count");
     }
+    for(unsigned ply=0;ply<=6;++ply)for(unsigned sample=0;sample<256;++sample){
+        const unsigned history=64*ply+32;
+        m.ram[9][32]=0x36;m.ram[9][33]=0xc9;
+        m.ram[9][history]=uint8_t(~sample);m.ram[9][history+1]=uint8_t(sample);
+        auto expected=m.ram[9];
+        expected[history]=uint8_t(sample);expected[history+1]=uint8_t(~sample);
+        state("ui_joy")=uint8_t(sample);state("ui_ep")=uint8_t(~sample);
+        state("ai_ply")=uint8_t(ply);
+        cpu.SetX(61);cpu.SetP(0x20);m.protect_gameplay_board=true;
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_history_save",4,&min_sp);
+        m.protect_gameplay_board=false;
+        Machine::check(m.ram[9]==expected&&state("ai_ply")==ply,"save writes only the chosen slot's history");
+        Machine::check(state("ui_joy")==expected[32]&&state("ui_ep")==expected[33]&&m.bank==4&&!m.ram_on,
+                       "save restores the root history and ROM 4");
+        Machine::check(min_sp==0xfb&&cpu.GetS()==0xff&&cpu.GetX()==61&&cpu.GetY()==33&&cpu.GetA()==4&&cycles-start==133,
+                       "history save preserves its stack, register and cycle contract");
+    }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)
