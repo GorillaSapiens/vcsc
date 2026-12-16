@@ -6725,6 +6725,40 @@ static const char *private_u8_region_initializer(ASTNode *list, int start, int e
    return name;
 }
 
+//! @brief Keep a private bounded index in X for two adjacent mapped stores.
+static bool compile_mapped_store_pair(ASTNode *list, int start, Context *ctx) {
+   ASTNode *init;
+   const char *name;
+   ContextEntry *entry;
+   int upper;
+   bool eligible;
+   if (!ctx || ctx->statement_root != list || ctx->register_x_active || start + 2 >= list->count ||
+       !(name = private_u8_region_initializer(list, start, start + 2, start, ctx, &init)) ||
+       dual_index_mentions(init, name) || !stmt_ordinary_byte_index(ctx, init) ||
+       !direct_u8_expr_range(ctx, init, NULL, &upper) || !(entry = ctx_lookup(ctx, name))) return false;
+   entry->is_register_x = true;
+   ctx->register_x_active = true;
+   eligible = compile_mapped_u8_store(ctx, list->children[start + 1], upper, false) &&
+              compile_mapped_u8_store(ctx, list->children[start + 2], upper, false);
+   entry->is_register_x = false;
+   ctx->register_x_active = false;
+   if (!eligible) return false;
+
+   emit_statement_source_marker(list->children[start]);
+   if (!compile_direct_u8_expr_to_index_register(ctx, init, 'x'))
+      error_unreachable("validated mapped-store index could not be lowered");
+   entry->is_register_x = true;
+   ctx->register_x_active = true;
+   for (int i = start + 1; i <= start + 2; ++i) {
+      emit_statement_source_marker(list->children[i]);
+      if (!compile_mapped_u8_store(ctx, list->children[i], upper, true))
+         error_unreachable("validated mapped-store pair could not be lowered");
+   }
+   entry->is_register_x = false;
+   ctx->register_x_active = false;
+   return true;
+}
+
 //! @brief Forward an indexed pointer-view read straight into an explicit A handoff.
 static bool compile_pointer_view_a_handoff(ASTNode *list, int start, Context *ctx) {
    ASTNode *init, *index, *handoff, *reg;
@@ -8561,6 +8595,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
    for (int i = start_index; i < node->count; i++) {
       ASTNode *stmt = node->children[i];
+      if (compile_mapped_store_pair(node, i, ctx)) {
+         clear_pointer_low_range_fact(ctx);
+         i += 2;
+         continue;
+      }
       if (compile_pointer_view_a_handoff(node, i, ctx)) {
          clear_pointer_low_range_fact(ctx);
          ++i;

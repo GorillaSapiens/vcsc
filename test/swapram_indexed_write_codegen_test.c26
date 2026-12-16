@@ -22,6 +22,14 @@
 // expectasmordered: bpl @for_start
 // expectasmordered: .proc fill_crossing
 // expectasmordered: sta (ptr0),y
+// expectasmordered: .proc store_pair
+// expectasmordered: and #$01
+// expectasmordered: asl
+// expectasmordered: tax
+// expectasmordered: sta .swapram_write_addr(record + 46),x
+// expectasmordered: sta .swapram_write_addr(record + 47),x
+// expectasmordered: .proc store_pair_crossing
+// expectasmordered: sta (ptr0),y
 include "machine_6502.c26"
 
 mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
@@ -70,6 +78,18 @@ void fill_crossing(void) {
    for (uint8_t i := 3; i != 255; i--) {
       (*(uint8_t *)(swapram_write_addr(record) + 254 + i)) := 255;
    }
+}
+
+void store_pair(void) {
+   uint8_t i := (marker & 1) << 1;
+   (*(uint8_t *)(swapram_write_addr(record) + 46 + i)) := bytes[0];
+   (*(uint8_t *)(swapram_write_addr(record) + 47 + i)) := bytes[1];
+}
+
+void store_pair_crossing(void) {
+   uint8_t i := (marker & 1) << 1;
+   (*(uint8_t *)(swapram_write_addr(record) + 253 + i)) := bytes[0];
+   (*(uint8_t *)(swapram_write_addr(record) + 254 + i)) := bytes[1];
 }
 
 void main(void) {

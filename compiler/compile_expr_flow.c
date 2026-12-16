@@ -1784,8 +1784,8 @@ bool compile_mapped_u8_store(Context *ctx, ASTNode *stmt, int max_x, bool genera
        (!src.indexed_x && src.lv.needs_runtime_address) ||
        src.lv.is_ref || src.lv.is_absolute_ref || src.lv.is_address_view || src.lv.is_swapram ||
        (!src.immediate && !src.register_x && !src.indexed_x && !src.direct_memory && !src.local_scratch) ||
-       (max_x >= 0 && (!src.indexed_x || src.offset != 0 ||
-          max_x >= declarator_storage_size(src.lv.base_type, src.lv.base_declarator)))) return false;
+        (src.indexed_x && (max_x < 0 || src.offset != 0 ||
+           max_x >= declarator_storage_size(src.lv.base_type, src.lv.base_declarator)))) return false;
    if (!generate) return true;
    require_lvalue_writable(&dst);
    if (!emit_load_direct_byte_operand(ctx, &src)) error_unreachable("validated mapped byte copy failed");

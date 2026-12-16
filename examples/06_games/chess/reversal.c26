@@ -11,23 +11,12 @@ bank7 void ai_reversal_clear(void) {
    CHESS_ROM_SELECT := 3;
 }
 bank7 void ai_reversal_remember(void) {
-   // ASM-MIGRATION: problematic (reversal.c26:ai_reversal_remember:2). sweep-099 symbolic swapram history stores overflow bank7.
-   asm {
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      lda.z ui_game
-      and #1
-      asl a
-      tax
-      lda.z ui_selected
-      sta CHESS_REVERSAL_WRITE,x
-      lda.z ui_cursor
-      sta CHESS_REVERSAL_WRITE + 1,x
-      lda #3
-      sta CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: reversal.c26:ai_reversal_remember:2; save the committed move for its color (sweep-416).
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   uint8_t history_pair := (ui_game & 1) << 1;
+   (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_REVERSAL_OFFSET + history_pair)) := ui_selected;
+   (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_REVERSAL_OFFSET + 1 + history_pair)) := ui_cursor;
+   CHESS_ROM_SELECT := 3;
 }
 bank7 void ai_reversal_score(void) {
    // ASM-MIGRATION: problematic (reversal.c26:ai_reversal_score:3). sweep-100 symbolic history reads/word penalty overflow bank7.

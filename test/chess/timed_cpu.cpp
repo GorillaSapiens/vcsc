@@ -252,6 +252,25 @@ int main(int argc,char**argv){
     m.ram[9]=before_reversal_clear;
     call("ai_reversal_clear",7);
     for(unsigned i=46;i<50;++i)Machine::check(m.ram[9][i]==255,"reset clears both computer-move histories");
+    const auto before_reversal_remember=m.ram[9];
+    for(unsigned game=0;game<256;++game){
+        m.ram[9]=before_reversal_remember;
+        auto expected=m.ram[9];
+        const unsigned color_offset=(game&1)*2;
+        expected[46+color_offset]=uint8_t(game^165);
+        expected[47+color_offset]=uint8_t(game^90);
+        state("ui_game")=uint8_t(game);
+        state("ui_selected")=expected[46+color_offset];state("ui_cursor")=expected[47+color_offset];
+        cpu.SetY(93);cpu.SetP(0xe3);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_reversal_remember",3,&min_sp);
+        Machine::check(m.ram[9]==expected&&m.bank==3&&!m.ram_on&&cpu.GetA()==3&&cpu.GetX()==color_offset&&cpu.GetY()==93,
+                       "reversal remember updates only the mover's history and restores ROM 3");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&(cpu.GetP()&0xc3)==0x40&&cycles-start<=45,
+                       "reversal remember preserves its flags, frame and cycle budget");
+    }
+    m.ram[9]=before_reversal_remember;
     for(unsigned black=0;black<2;++black){
         const unsigned from=black?6:57,to=black?21:42;
         state("ui_game")=uint8_t(black);state("ui_selected")=uint8_t(from);state("ui_cursor")=uint8_t(to);

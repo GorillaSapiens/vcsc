@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**160 accepted conversions, 16 pending, zero unvisited**. Hover blocks 8/9
+**161 accepted conversions, 15 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **160 C26 markers** (all accepted) and
-**16 retained assembly markers**,
+inventory now has **161 C26 markers** (all accepted) and
+**15 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1647,6 +1647,20 @@ match. The exact-ROM RAM-symbols reference test, **1015/1015** iteration
 checks and **18/18** full chess tests pass. Evidence: `reversal-clear-415/`.
 The intervening rules-search bridge trial was rejected because it changed
 the stack layout. Evidence: `rules-search-read-414/`.
+
+### Follow-up 416: remember reversal history
+
+Conversion **161** replaces `ai_reversal_remember` with C26. The compiler
+reuses a single bounded X index for the ordered source and destination
+stores. Both stores must pass the mapped-page and dummy-read checks; a
+page-crossing pair retains ordinary lowering.
+
+Against `c9696549`, the routine shrinks from 27 to 25 bytes and from 45 to
+41 cycles in all 256 focused cases. Only the mover's history pair changes;
+the mapper, registers, flags and return frame match. Bank 7 saves two
+bytes; all other banks, 126 RIOT bytes and all nine stack metrics match.
+Six focused checks, the linked instruction pin, **1015/1015** iteration
+checks and **18/18** full chess tests pass. Evidence: `reversal-remember-416/`.
 
 ### Current validation policy
 
