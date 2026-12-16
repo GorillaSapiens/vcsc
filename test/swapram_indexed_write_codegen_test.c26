@@ -5,11 +5,23 @@
 // expectasmordered: .proc crossing
 // expectasmordered: lda #<.swapram_write_addr(record)
 // expectasmordered: sta (ptr0),y
+// expectasmordered: .proc reverse_copy
+// expectasmordered: ldx #$1f
+// expectasmordered: lda bytes,x
+// expectasmordered: sta .swapram_write_addr(record + 0),x
+// expectasmordered: dex
+// expectasmordered: bpl @for_start
+// expectasmordered: sta .swapram_write_addr(record + 32)
+// expectasmordered: .proc reverse_crossing
+// expectasmordered: sta (ptr0),y
 include "machine_6502.c26"
 
 mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
 align(256) noinit work uint8_t record[300];
 uint8_t *swapram_write_addr(uint8_t *object);
+enum SampleSize { SAMPLE_BYTES := 32 };
+uint8_t bytes[SAMPLE_BYTES];
+uint8_t marker;
 
 void contained(void) {
    uint8_t saved;
@@ -25,6 +37,19 @@ void crossing(void) {
    uint8_t i;
    i := $X;
    (*(uint8_t *)(swapram_write_addr(record) + 200 + i)) := saved;
+}
+
+void reverse_copy(void) {
+   for (uint8_t i := SAMPLE_BYTES - 1; i != 255; i--) {
+      (*(uint8_t *)(swapram_write_addr(record) + i)) := bytes[i];
+   }
+   (*(uint8_t *)(swapram_write_addr(record) + SAMPLE_BYTES)) := marker;
+}
+
+void reverse_crossing(void) {
+   for (uint8_t i := SAMPLE_BYTES - 1; i != 255; i--) {
+      (*(uint8_t *)(swapram_write_addr(record) + 240 + i)) := bytes[i];
+   }
 }
 
 void main(void) {

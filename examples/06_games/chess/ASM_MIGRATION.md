@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**151 accepted conversions, 25 pending, zero unvisited**. Hover blocks 8/9
+**152 accepted conversions, 24 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **151 C26 markers** (all accepted) and
-**25 retained assembly markers**,
+inventory now has **152 C26 markers** (all accepted) and
+**24 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1500,6 +1500,25 @@ Against `869f561b`, the production ROM, routine layouts, bank usage,
 **6/6** plus the timed CPU oracle; iteration passes **1009/1009**. The
 byte-identical ROM inherits full chess validation. Evidence:
 `history-read-404/`.
+
+### Follow-up 405: root board snapshot
+
+Conversion **152** replaces `ai_root_save` with C26. The compiler lowers
+the descending byte copy to one indexed mapped store only when the source
+and destination bounds and the destination page make it safe. The linked
+loop also keeps its branch on one page. The two history fields use direct
+symbolic mapped stores after the board copy.
+
+Against `c977aaa4`, the routine shrinks from 31 to 29 bytes and from 483 to
+479 cycles. All 256 CPU cases preserve the copy order, immutable live board,
+remaining work RAM, stack and ROM 4 restoration. Bank 7 saves two bytes;
+all other banks, 126 RIOT bytes and all nine stack metrics match. Six focused
+checks pass. The initial four-worker iteration and chess runs passed 1006
+and 11 tests respectively; all ten remaining tests passed serial reruns
+with original deadlines, covering **1009/1009** iteration and **18/18** chess
+checks on the same checkpoint. Sequential baseline and candidate builds
+reproduced their exact ROMs in 45.12 and 45.86 seconds. Evidence:
+`root-save-405/`.
 
 ### Current validation policy
 

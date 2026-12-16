@@ -18,13 +18,44 @@ int main(int argc,char**argv){
     auto state=[&](const char*n)->uint8_t&{return m.riot.at(sy.at(n)-128);};
     m.set_board_address(sy.at("board"));
     mos6502 cpu(Machine::rd,Machine::wr,Machine::tick);uint64_t cycles=0;
-    auto call=[&](const char*n,unsigned bank,unsigned *min_sp=nullptr){
+    auto call=[&](const char*n,unsigned bank,unsigned *min_sp=nullptr,std::vector<unsigned>* root_writes=nullptr){
         m.ram_on=false;m.bank=bank;m.drawing=false;m.riot[127]=0x17;m.riot[126]=0xff;cpu.SetS(0xfd);cpu.SetPC(uint16_t(sy.at(n)));
         if(min_sp)*min_sp=cpu.GetS();
+        std::array<uint8_t,34> root_bytes{};
+        if(root_writes)std::copy_n(m.ram[9].begin(),root_bytes.size(),root_bytes.begin());
         m.timer=true;m.timer_start=m.clock;m.loaded=63;m.divisor=64;const auto start=cycles;
-        for(unsigned i=0;cpu.GetPC()!=0x1800;++i){Machine::check(i<5000,"bounded timed-search slice");m.writes.clear();const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;if(min_sp)*min_sp=std::min(*min_sp,unsigned(cpu.GetS()));}
+        for(unsigned i=0;cpu.GetPC()!=0x1800;++i){
+            Machine::check(i<5000,"bounded timed-search slice");m.writes.clear();
+            const auto before=cycles;cpu.Run(1,cycles,mos6502::INST_COUNT);m.clock+=cycles-before;
+            if(min_sp)*min_sp=std::min(*min_sp,unsigned(cpu.GetS()));
+            if(root_writes)for(unsigned at=0;at<root_bytes.size();++at)if(root_bytes[at]!=m.ram[9][at]){
+                root_writes->push_back(at);root_bytes[at]=m.ram[9][at];
+            }
+        }
         Machine::check(cycles-start<4100,"timed-search slice fits VBLANK");
     };
+    for(unsigned sample=0;sample<256;++sample){
+        std::array<uint8_t,32> position{};
+        for(unsigned i=0;i<position.size();++i)position[i]=uint8_t(sample+17*i);
+        std::copy(position.begin(),position.end(),m.board_data());
+        for(unsigned i=0;i<position.size();++i)m.ram[9][i]=uint8_t(~position[i]);
+        state("ui_joy")=uint8_t(sample);state("ui_ep")=uint8_t(~sample);
+        m.ram[9][32]=uint8_t(~sample);m.ram[9][33]=uint8_t(sample);
+        const auto saved=m.ram[9];
+        cpu.SetY(93);m.protect_gameplay_board=true;
+        unsigned min_sp=0;
+        std::vector<unsigned> writes;
+        call("ai_root_save",4,&min_sp,&writes);
+        m.protect_gameplay_board=false;
+        Machine::check(std::equal(position.begin(),position.end(),m.ram[9].begin())&&
+                       m.ram[9][32]==sample&&m.ram[9][33]==uint8_t(~sample),"root save copies every byte of the board and history");
+        Machine::check(std::equal(saved.begin()+34,saved.end(),m.ram[9].begin()+34),"root save leaves the remainder of work RAM alone");
+        Machine::check(writes.size()==34,"root save visits all 34 destination bytes");
+        for(unsigned i=0;i<32;++i)Machine::check(writes[i]==31-i,"root save copies the board in descending order");
+        Machine::check(writes[32]==32&&writes[33]==33,"root save copies history after the board");
+        Machine::check(min_sp==0xfd&&!m.ram_on&&m.bank==4&&cpu.GetX()==255&&cpu.GetY()==93,
+                       "root save preserves its stack, mapper and register contract");
+    }
     for(unsigned byte=0;byte<256;++byte){
         m.ram[9][32]=uint8_t(byte);m.ram[9][33]=uint8_t(~byte);
         unsigned min_sp=0;

@@ -3128,6 +3128,46 @@ static void compile_for_init(ASTNode *init, Context *ctx) {
    }
 }
 
+//! @brief Copy a bounded array backwards to a mapped window, including index zero.
+static bool compile_mapped_reverse_copy(ASTNode *node, Context *ctx, const char *label) {
+   ASTNode *init = node->children[0], *cond = (ASTNode *)unwrap_expr_node(node->children[1]);
+   ASTNode *step = (ASTNode *)unwrap_expr_node(node->children[2]);
+   ASTNode *body = single_branch_statement(node->children[3]);
+   ASTNode *items, *item;
+   const ASTNode *decl;
+   ContextEntry *entry;
+   const char *name, *tested, *changed;
+   bool inc, prefix, eligible;
+   int first, terminal;
+
+   if (ctx->register_x_active || !body || !init || strcmp(init->name, "defdecl_stmt") ||
+       init->count < 1 || !(items = init->children[0]) || items->count != 1 ||
+       !(item = items->children[0]) || item->count < 4 || !is_empty(item->children[0]) ||
+       !(decl = stmt_decl_node_declarator(item)) || !declarator_is_plain_value(decl) ||
+       !(name = declarator_name(decl)) || type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       !counted_loop_u8_constant(item->children[item->count - 1], &first) || first > 127 ||
+       !cond || strcmp(cond->name, "!=") || cond->count != 2 ||
+       !(tested = expr_bare_identifier_name(cond->children[0])) || strcmp(tested, name) ||
+       !counted_loop_u8_constant(cond->children[1], &terminal) || terminal != 255 ||
+       !step || !classify_incdec_lvalue_expr(step, &inc, &prefix) || inc ||
+       !(changed = counted_loop_incdec_name(step)) || strcmp(changed, name) ||
+       !(entry = ctx_lookup(ctx, name)) || entry->is_register_x || entry->size != 1) return false;
+
+   entry->is_register_x = true;
+   ctx->register_x_active = true;
+   eligible = compile_mapped_u8_store(ctx, body, first, false);
+   if (eligible) {
+      emit(&es_code, "    ldx #$%02x\n%s:\n", (unsigned)first, label);
+      emit_statement_source_marker(body);
+      if (!compile_mapped_u8_store(ctx, body, first, true)) error_unreachable("mapped copy lost its bounds");
+      emit(&es_code, "    dex\n    bpl %s\n", label);
+   }
+   entry->is_register_x = false;
+   ctx->register_x_active = false;
+   return eligible;
+}
+
 //! @brief Lower for stmt from AST/semantic state into generated assembly or linker-visible metadata.
 static void compile_for_stmt(ASTNode *node, Context *ctx) {
    const char *named_loop = pending_loop_label_name;
@@ -3159,6 +3199,13 @@ static void compile_for_stmt(ASTNode *node, Context *ctx) {
       free((void *) step_label);
       free((void *) end_label);
       warning("[%s:%d.%d] for label generation failed", node->file, node->line, node->column);
+      return;
+   }
+
+   if (!named_loop && compile_mapped_reverse_copy(node, ctx, start_label)) {
+      free((void *)start_label);
+      free((void *)step_label);
+      free((void *)end_label);
       return;
    }
 

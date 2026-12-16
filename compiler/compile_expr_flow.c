@@ -1692,8 +1692,11 @@ static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta) {
    return false;
 }
 
-//! @brief Load or store A through a symbolic mapped address and a live X.
-bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
+//! @brief Classify a symbolic mapped byte address before emitting any code.
+//! With X active, max_x is either a proved bound or -1 for all in-object indices.
+static bool classify_mapped_u8_address(Context *ctx, ASTNode *expr, bool write,
+                                        bool indexed, int max_x, LValueRef *byte_out,
+                                        char *operand, size_t size) {
    ASTNode *base, *address, *index, *args;
    const char *callee, *name;
    LValueRef byte, object;
@@ -1702,25 +1705,28 @@ bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
    long long offset = 0;
 
    expr = (ASTNode *)unwrap_expr_node(expr);
-   if (!ctx->register_x_active || !expr || strcmp(expr->name, "lvalue") ||
+   if (!expr || strcmp(expr->name, "lvalue") ||
        expr->count != 2 || !is_empty(expr->children[1]) ||
-       !resolve_lvalue(ctx, expr, &byte) || byte.size != 1 || byte.deref_depth ||
-       !type_is_unsigned_integer(byte.type) || type_is_bcd_integer(byte.type) ||
-       !(base = (ASTNode *)byte.pointer_expr) || strcmp(base->name, "cast") || base->count != 2 ||
-       !(address = (ASTNode *)unwrap_expr_node(base->children[1])) ||
-       strcmp(address->name, "+") || address->count != 2) return false;
+       !(base = expr->children[0]) || strcmp(base->name, "*") || base->count != 1 ||
+       !(base = (ASTNode *)unwrap_expr_node(base->children[0])) || strcmp(base->name, "cast") || base->count != 2 ||
+       !(address = (ASTNode *)unwrap_expr_node(base->children[1]))) return false;
 
    /* Match a pointer plus a byte index, not a byte sum that may wrap before
       being promoted to pointer width. The only remaining addend is constant. */
-   index = address->children[1];
-   name = expr_bare_identifier_name(index);
-   entry = name ? ctx_lookup(ctx, name) : NULL;
-   if (!entry || !entry->is_register_x) return false;
-   address = (ASTNode *)unwrap_expr_node(address->children[0]);
-   if (address && !strcmp(address->name, "+") && address->count == 2) {
-      if (!expr_is_integer_constant_expr_in_scope(address->children[1], ctx, &offset) ||
-          offset < 0 || offset > 65535 || type_is_bcd_integer(expr_value_type(address->children[1], ctx)))
+   if (indexed) {
+      if (!ctx->register_x_active || strcmp(address->name, "+") || address->count != 2) return false;
+      index = address->children[1];
+      name = expr_bare_identifier_name(index);
+      entry = name ? ctx_lookup(ctx, name) : NULL;
+      if (!entry || !entry->is_register_x) return false;
+      address = (ASTNode *)unwrap_expr_node(address->children[0]);
+   }
+   while (address && !strcmp(address->name, "+") && address->count == 2) {
+      long long part;
+      if (!expr_is_integer_constant_expr_in_scope(address->children[1], ctx, &part) ||
+          part < 0 || part > 65535 - offset || type_is_bcd_integer(expr_value_type(address->children[1], ctx)))
          return false;
+      offset += part;
       address = (ASTNode *)unwrap_expr_node(address->children[0]);
    }
    if (!address || strcmp(address->name, "()") || address->count != 2 ||
@@ -1731,21 +1737,59 @@ bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
        !(args = address->children[1]) || is_empty(args) || args->count != 1 ||
        !expr_bare_identifier_name(args->children[0]) ||
        !resolve_ref_argument_lvalue(ctx, args->children[0], &object) || offset >= object.size ||
-       !swapram_object_symbol(ctx, &object, symbol, sizeof(symbol))) return false;
+       !swapram_object_symbol(ctx, &object, symbol, sizeof(symbol)) ||
+       !resolve_lvalue(ctx, expr, &byte) || byte.pointer_expr != base || byte.size != 1 || byte.deref_depth ||
+       !type_is_unsigned_integer(byte.type) || type_is_bcd_integer(byte.type)) return false;
 
-   if (write) {
-      /* STA abs,X performs a dummy read. Only fold when every in-object byte
+   if (write && indexed) {
+      /* STA abs,X performs a dummy read. Only fold when every possible byte
          index stays in the base page, so a split write window cannot corrupt
          a different byte on that read. Other placements use the pointer path. */
       long long max_index = object.size - offset - 1;
       if (max_index > 255) max_index = 255;
+      if (max_x > max_index) return false;
+      if (max_x >= 0) max_index = max_x;
       if (!direct_lvalue_is_page_base(&object) ||
           !swapram_window_preserves_page_alignment(object.mem_region_name, true) ||
           (offset & 255) + max_index > 255) return false;
-      require_lvalue_writable(&byte);
    }
+   *byte_out = byte;
+   snprintf(operand, size, ".%s(%s + %lld)%s", callee, symbol, offset, indexed ? ",x" : "");
+   return true;
+}
+
+//! @brief Load or store A through a symbolic mapped address and a live X.
+bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
+   char operand[384];
+   LValueRef byte;
+   if (!classify_mapped_u8_address(ctx, expr, write, true, -1, &byte, operand, sizeof(operand))) return false;
+   if (write) require_lvalue_writable(&byte);
    else require_lvalue_readable(&byte);
-   emit(&es_code, "    %s .%s(%s + %lld),x\n", write ? "sta" : "lda", callee, symbol, offset);
+   emit(&es_code, "    %s %s\n", write ? "sta" : "lda", operand);
+   return true;
+}
+
+//! @brief Copy a directly addressable unsigned byte into a mapped window.
+bool compile_mapped_u8_store(Context *ctx, ASTNode *stmt, int max_x, bool generate) {
+   char operand[384];
+   LValueRef dst;
+   DirectByteOperand src;
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
+       !classify_mapped_u8_address(ctx, stmt->children[1], true, max_x >= 0, max_x,
+                                   &dst, operand, sizeof(operand)) ||
+       !classify_direct_u8_value_operand(ctx, stmt->children[2], &src) ||
+       !direct_byte_operand_is_plain_uint8(&src) || src.lv.indirect ||
+       (!src.indexed_x && src.lv.needs_runtime_address) ||
+       src.lv.is_ref || src.lv.is_absolute_ref || src.lv.is_address_view || src.lv.is_swapram ||
+       (!src.immediate && !src.register_x && !src.indexed_x && !src.direct_memory && !src.local_scratch) ||
+       (max_x >= 0 && (!src.indexed_x || src.offset != 0 ||
+          max_x >= declarator_storage_size(src.lv.base_type, src.lv.base_declarator)))) return false;
+   if (!generate) return true;
+   require_lvalue_writable(&dst);
+   if (!emit_load_direct_byte_operand(ctx, &src)) error_unreachable("validated mapped byte copy failed");
+   emit(&es_code, "    sta %s\n", operand);
    return true;
 }
 
@@ -5366,6 +5410,7 @@ void compile_expr(ASTNode *node, Context *ctx) {
    if (compile_direct_swapram_bank_store(ctx, node)) {
       return;
    }
+   if (compile_mapped_u8_store(ctx, node, -1, true)) return;
    if (compile_discarded_direct_byte_assignment_chain(ctx, node)) {
       return;
    }

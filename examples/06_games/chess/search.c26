@@ -23,6 +23,7 @@ alias ai_beta write_port
 // Rules buffers stay live across slices.
 uint8_t swapram_bank(uint8_t *object);
 uint8_t *swapram_read_addr(uint8_t *object);
+uint8_t *swapram_write_addr(uint8_t *object);
 inline void ai_map_node(void) {
    // C26-MIGRATION: search.c26:ai_map_node:1; select the work bank and address a 64-byte search slot (sweep-401).
    CHESS_RAM_SELECT := swapram_bank(chess_work);
@@ -55,25 +56,14 @@ bank7 void ai_history_read(void) {
 }
 // Copy the real position exactly once, at search entry.
 bank7 void ai_root_save(void) {
-   // ASM-MIGRATION: problematic (search.c26:ai_root_save:4). sweep-113 C26 symbolic swapram board/history copy overflows bank7.
-   asm {
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      ldx #31
-      @save:
-      lda.zx board,x
-      sta CHESS_NODE_WRITE,x
-      dex
-      bpl.same @save
-      lda.z ui_joy
-      sta CHESS_NODE_RIGHTS_WRITE
-      lda.z ui_ep
-      sta CHESS_NODE_EP_WRITE
-      lda #4
-      sta CHESS_ROM_SELECT
+   // C26-MIGRATION: search.c26:ai_root_save:4; copy the root board and history into mapped RAM (sweep-405).
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   for (uint8_t packed_byte := CHESS_BOARD_BYTES - 1; packed_byte != 255; packed_byte--) {
+      (*(uint8_t *)(swapram_write_addr(chess_work) + packed_byte)) := board[packed_byte];
    }
+   (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_BOARD_BYTES)) := ui_joy;
+   (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_BOARD_BYTES + 1)) := ui_ep;
+   CHESS_ROM_SELECT := 4;
 }
 // A child gets its own board before making the speculative move. Registers
 // transfer each byte directly between RAM banks, never through gameplay RAM.

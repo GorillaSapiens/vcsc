@@ -63,7 +63,7 @@ enum chess_geometry {
    BOARD_X :=24, BOARD_SCANLINES :=160, SQUARE_PIXELS :=16,
    SQUARE_SCANLINES :=20, PIECE_ROWS :=9,
    BACKGROUND_COLOR :=0xf8, SQUARE_COLOR :=0xd4,
-   CURSOR_SQUARE :=27
+   CURSOR_SQUARE :=27, CHESS_BOARD_BYTES :=32
 };
 
 bank2 const uint8_t starting_board[32] := {
@@ -73,7 +73,7 @@ bank2 const uint8_t starting_board[32] := {
 };
 // Board bit 3 is the side: zero is Black, one is White. Low bits select artwork.
 // Two four-bit squares per byte leave room for the startup call stack.
-uint8_t board[32];
+uint8_t board[CHESS_BOARD_BYTES];
 
 // Artwork convention: X = ink, . = transparent; leftmost bit is the left pixel.
 // Rows are stored top to bottom. Each piece row is drawn on two scanlines.
