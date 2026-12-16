@@ -166,6 +166,19 @@ int main(int argc,char**argv){
         Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==((square&1)?82u:75u),
                        "piece reader preserves branch cycles and its original return address");
     }
+    for(unsigned square=0;square<64;++square)for(unsigned packed=0;packed<256;++packed){
+        const unsigned ply=(square+packed)%7;
+        const unsigned address=64*ply+(square>>1);
+        state("ai_ply")=uint8_t(ply);state("ui_square")=uint8_t(square);
+        m.ram[9][address]=uint8_t(packed);
+        cpu.SetX(92);cpu.SetY(91);cpu.SetP(0xe3);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_read_byte",5,&min_sp);
+        Machine::check(cpu.GetA()==packed&&cpu.GetX()==92&&cpu.GetY()==5&&(cpu.GetP()&0xc3)==(square&1)&&
+                       m.bank==5&&!m.ram_on&&m.ram[9][address]==packed,"packed byte reader preserves its registers, flags and mapper");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==60,"packed byte reader preserves its timing and return frame");
+    }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)

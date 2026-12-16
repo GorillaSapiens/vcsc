@@ -6686,6 +6686,32 @@ static const char *private_u8_region_initializer(ASTNode *list, int start, int e
    return name;
 }
 
+//! @brief Forward an indexed pointer-view read straight into an explicit A handoff.
+static bool compile_pointer_view_a_handoff(ASTNode *list, int start, Context *ctx) {
+   ASTNode *init, *index, *handoff, *reg;
+   LValueRef backing, byte;
+   char ptr[256], buffer[256];
+   const char *name, *source, *operand;
+   if (!ctx || ctx->statement_root != list || ctx->register_x_active || start + 1 >= list->count ||
+       !(handoff = list->children[start + 1]) || strcmp(handoff->name, "dra_assign") || handoff->count != 2 ||
+       !(reg = handoff->children[0]) || reg->kind != AST_DRA || !reg->strval || strcmp(reg->strval, "$A") ||
+       !(source = expr_bare_identifier_name(handoff->children[1])) ||
+       !(name = private_u8_region_initializer(list, start, start + 1, start, ctx, &init)) ||
+       strcmp(name, source) || !stmt_zp_pointer_view_byte(ctx, init, &backing, &byte, ptr, sizeof(ptr), &index) ||
+       expr_value_size(index, ctx) != 1 || !type_is_unsigned_integer(expr_value_type(index, ctx)) ||
+       !can_compile_ordinary_direct_u8_expr(ctx, index)) return false;
+
+   require_lvalue_readable(&byte);
+   emit_statement_source_marker(list->children[start]);
+   if (!compile_direct_u8_expr_to_index_register(ctx, index, 'y'))
+      error_unreachable("validated pointer-view index could not be lowered");
+   emit_lvalue_semantic_use(ctx, &backing, "read");
+   operand = assembler_address_expr(ptr, buffer, sizeof(buffer));
+   emit_statement_source_marker(handoff);
+   emit(&es_code, "    lda (%s + %d),y\n", operand, backing.offset);
+   return true;
+}
+
 //! @brief Extract a packed byte using the same sampled byte for its index and odd-bit test.
 //! TAY, the indirect read and the direct Y reload preserve LSR's carry. The
 //! source snapshot cannot change even if the indirect read is observable.
@@ -8497,6 +8523,11 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
    for (int i = start_index; i < node->count; i++) {
       ASTNode *stmt = node->children[i];
+      if (compile_pointer_view_a_handoff(node, i, ctx)) {
+         clear_pointer_low_range_fact(ctx);
+         ++i;
+         continue;
+      }
       int extracted = compile_pointer_view_odd_extract(node, i, ctx);
       if (extracted) {
          clear_pointer_low_range_fact(ctx);

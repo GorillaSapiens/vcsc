@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**157 accepted conversions, 19 pending, zero unvisited**. Hover blocks 8/9
+**158 accepted conversions, 18 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **157 C26 markers** (all accepted) and
-**19 retained assembly markers**,
+inventory now has **158 C26 markers** (all accepted) and
+**18 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1600,6 +1600,20 @@ or 82 for the high nibble, with unchanged registers, flags and return
 frame. Eight focused checks, the linked instruction pin and **1015/1015**
 iteration checks pass. Full chess validation is inherited from the
 identical ROM. Evidence: `piece-read-411/`.
+
+### Follow-up 412: packed board byte reader
+
+Conversion **158** replaces `ai_read_byte` with C26. The compiler keeps the
+private pointer-view read in A through the explicit handoff when the index
+fits an unsigned byte. Wider indices retain ordinary lowering. The ROM 5
+selector is loaded and stored through Y without altering A.
+
+Against `1f442f13`, the canonical ROM is byte-identical. The 34-byte
+routine, all routine layouts, bank usage, 126 RIOT bytes and nine stack
+metrics match. All 16,384 CPU cases take 60 cycles with unchanged registers,
+flags, mapper state and return frame. Eight focused checks, the linked
+instruction pin and **1015/1015** iteration checks pass. Full chess
+validation is inherited from the identical ROM. Evidence: `byte-read-412/`.
 
 ### Current validation policy
 

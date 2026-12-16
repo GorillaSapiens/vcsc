@@ -245,15 +245,11 @@ bank7 void ai_read_piece(void) {
 }
 bank7 void ai_read_byte(void) {
    ai_map_node();
-   // ASM-MIGRATION: problematic (search.c26:ai_read_byte:19). sweep-084 C26 mapped byte read/register result overflows bank7.
-   asm {
-      lda.z ui_square
-      lsr a
-      tay
-      lda (startup_scratch + 1),y
-      ldy #5
-      sty CHESS_ROM_SELECT
-   }
+   // C26-MIGRATION: search.c26:ai_read_byte:19; return the packed byte in A while restoring ROM 5 (sweep-412).
+   uint8_t packed_board_byte := (*(uint8_t **)&startup_scratch[1])[ui_square >> 1];
+   $A := packed_board_byte;
+   $Y := 5;
+   CHESS_ROM_SELECT := $Y;
 }
 bank7 void ai_write_byte(void) {
    ai_map_node();

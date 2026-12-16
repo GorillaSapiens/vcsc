@@ -22,6 +22,12 @@ void extract(void) {
    mirror[1] := selected := packed & 15;
 }
 
+void read_byte(void) {
+   uint8_t byte_snapshot := (*(uint8_t **)&pointer_bytes[1])[position >> 1];
+   $A := byte_snapshot;
+   $Y := 5;
+}
+
 void main(void) {
    (*(uint8_t **)&pointer_bytes[1]) := &packed_bytes[0];
    packed_bytes[1] := 0xc7;
@@ -36,6 +42,11 @@ void main(void) {
    extract();
    returned_y := $Y;
    if (selected != 12 || mirror[1] != 12 || returned_y != 0) { result |= 2; }
+   uint8_t returned_byte;
+   read_byte();
+   returned_byte := $A;
+   returned_y := $Y;
+   if (returned_byte != 0xc7 || returned_y != 5) { result |= 4; }
    $X := result;
    $Y := 0;
    $A := 255;

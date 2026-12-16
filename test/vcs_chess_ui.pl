@@ -152,6 +152,10 @@ substr($normal,7*2048+$read_piece-0x1800+23,25)eq pack('C*',0x84,$scratch+5,0xa5
    0x85,mapped_symbol('ui_piece'),0x85,mapped_symbol('ui_pixels')+3,0x84,0x3f,0x60)
    && (($read_piece+35)>>8)==(($read_piece+39)>>8)
    or die'piece reader must preserve shift carry across its mapped read and same-page branch';
+my$read_byte=mapped_symbol('ai_read_byte');
+substr($normal,7*2048+$read_byte-0x1800+23,11)eq pack('C*',0xa5,mapped_symbol('ui_square'),
+   0x4a,0xa8,0xb1,$scratch+1,0xa0,5,0x84,0x3f,0x60)
+   or die'packed byte reader must leave the mapped byte in A and restore ROM 5 through Y';
 # The mapper must see a zero Y index so the dummy read cannot hit another page.
 my$setup_write=substr($normal,7*2048+mapped_symbol('ir_setup_write')-0x1800,78);
 my$port_write=pack('C*',0xa0,0,0xa5,mapped_symbol('value'),0x91,mapped_symbol('write_port'));
