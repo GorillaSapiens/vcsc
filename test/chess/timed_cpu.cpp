@@ -77,6 +77,27 @@ int main(int argc,char**argv){
         Machine::check(cpu.GetX()==42&&cpu.GetY()==35&&(cpu.GetP()&1)==((ply>>2)&1),
                        "node mapper leaves both index registers alone and preserves its carry behavior");
     }
+    for(unsigned ply=0;ply<6;++ply)for(unsigned sample=0;sample<256;++sample){
+        const unsigned parent=64*ply,child=parent+64;
+        for(unsigned i=0;i<34;++i){
+            m.ram[9][parent+i]=uint8_t(sample+17*i);
+            m.ram[9][child+i]=uint8_t(~(sample+17*i));
+        }
+        auto expected=m.ram[9];
+        std::copy_n(expected.begin()+parent,34,expected.begin()+child);
+        state("ai_ply")=uint8_t(ply);
+        cpu.SetX(73);cpu.SetP(0x20);m.protect_gameplay_board=true;
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_child_begin",4,&min_sp);
+        m.protect_gameplay_board=false;
+        Machine::check(m.ram[9]==expected&&state("ai_ply")==ply+1,
+                       "child begin copies board and history to the next slot only");
+        Machine::check(cpu.GetX()==73&&cpu.GetY()==255&&cpu.GetA()==4&&!m.ram_on&&m.bank==4,
+                       "child begin preserves its register and mapper contract");
+        Machine::check(min_sp==0xfb&&cpu.GetS()==0xff&&cycles-start==631,
+                       "child begin preserves the return frame and cycle count");
+    }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)

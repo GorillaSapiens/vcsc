@@ -10724,6 +10724,27 @@ static int resident_local_tail_has_interior_entry(input_set_t *in, object_file_t
    return 0;
 }
 
+//! @brief Recognize a complete immediate bank-select epilogue at an exported entry.
+//! No stack observer, call, or caller-side value can affect this byte sequence.
+static int resident_fixed_mapper_suffix(const object_file_t *obj,
+                                        const object_layout_t *target, uint16_t delta)
+{
+   const o26_segment_t *image = object_image_segment(obj, target->image_segid);
+   uint32_t start = target->image_base + delta;
+   size_t i;
+   if (!delta || delta + 5u != target->size || !image ||
+       !resident_tail_boundary(target, image, delta) || image->data[start] != 0xa9 ||
+       image->data[start + 2] != 0x85 || image->data[start + 3] != 0x3f ||
+       image->data[start + 4] != 0x60) return 0;
+   for (i = 0; i < image->reloc_count; ++i)
+      if (image->relocs[i].offset >= start && image->relocs[i].offset < start + 5u) return 0;
+   for (i = 0; i < obj->export_count; ++i) {
+      const symbol_t *sym = &obj->exports[i];
+      if (sym->segid == target->segid && sym->value == target->packed_base + delta) return 1;
+   }
+   return 0;
+}
+
 //! @brief Relax a checked ordinary JSR in fixed ROM without moving its epilogue.
 static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
 {
@@ -10748,11 +10769,15 @@ static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
          bank = bank_placement_layout_bank(cfg, source);
          if (!bank || !c26_bank_directly_visible(cfg, NULL, bank)) continue;
          target = resident_tail_operand(in, obj, rel, replica_reloc_word(image, rel), &delta);
-         if (!target || target == source || delta || target->segid != O26_SEG_TEXT ||
-             resident_tail_owner(in, target) != obj || bank_placement_layout_bank(cfg, target) != bank ||
-             resident_local_tail_has_interior_entry(in, obj, source)) continue;
-         local = (resident_local_tail_t){ source, target, rel->offset - source->image_base - 1u };
-         if (!resident_checked_local_tail(cfg, in, obj, &local, bank)) continue;
+         if (!target || target == source || target->segid != O26_SEG_TEXT ||
+             resident_tail_owner(in, target) != obj || bank_placement_layout_bank(cfg, target) != bank) continue;
+         if (delta) {
+            if (!resident_fixed_mapper_suffix(obj, target, delta)) continue;
+         } else {
+            if (resident_local_tail_has_interior_entry(in, obj, source)) continue;
+            local = (resident_local_tail_t){ source, target, rel->offset - source->image_base - 1u };
+            if (!resident_checked_local_tail(cfg, in, obj, &local, bank)) continue;
+         }
          image->data[rel->offset - 1u] = 0x4c;
          rel->type = (rel->type & ~O26_RTYPE_CONTROL_MASK) | O26_RTYPE_CONTROL_JMP;
       }
@@ -10768,9 +10793,10 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
       const object_file_t *owner = NULL;
       const object_layout_t *source = call_graph_find_function_layout(in, nodes[edges[i].from].name, &owner);
       const object_layout_t *target = call_graph_find_function_layout(in, nodes[edges[i].to].name, NULL);
+      uint16_t target_delta = 0;
       const o26_segment_t *image;
       int found = 0, ordinary = 0, eligible = 0;
-      if (!source || !target || !owner || !(image = object_image_segment(owner, source->image_segid))) continue;
+      if (!source || !owner || !(image = object_image_segment(owner, source->image_segid))) continue;
       /* Most logical edges have no lowered tail. Avoid resolving unrelated
          relocations, especially during conservative pre-placement sizing. */
       for (r = 0; r < owner->export_count; ++r) {
@@ -10782,6 +10808,13 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
          }
       }
       if (!eligible) continue;
+      if (!target) {
+         const symbol_t *sym;
+         target = read_hazard_export_layout((input_set_t *)in, nodes[edges[i].to].name, &sym);
+         if (!target || !sym || target->segid != O26_SEG_TEXT) continue;
+         target_delta = (uint16_t)(sym->value - target->packed_base);
+         if (!target_delta) continue;
+      }
       for (r = 0; r < image->reloc_count; ++r) {
          const reloc_t *rel = &image->relocs[r];
          uint16_t delta;
@@ -10790,10 +10823,10 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
              rel->offset >= (uint32_t)source->image_base + source->size ||
              (control != O26_RTYPE_CONTROL_JSR && control != O26_RTYPE_CONTROL_JMP)) continue;
          if (linked) {
-            if (replica_reloc_word(image, rel) != target->load_addr) continue;
+            if (replica_reloc_word(image, rel) != target->load_addr + target_delta) continue;
          }
          else if (read_hazard_reloc_target((input_set_t *)in, (object_file_t *)owner, rel,
-               replica_reloc_word(image, rel), &delta, NULL) != target || delta) continue;
+               replica_reloc_word(image, rel), &delta, NULL) != target || delta != target_delta) continue;
          if (control == O26_RTYPE_CONTROL_JMP && image->data[rel->offset - 1u] == 0x4c &&
              resident_call_is_void_tail(owner, source, rel)) found = 1;
          else ordinary = 1;

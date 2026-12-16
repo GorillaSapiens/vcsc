@@ -264,4 +264,67 @@ $tight_map =~ /CODE\.bank0\.__vcsc_function\$tight_probe load=\$[0-9A-F]+ size=\
 $tight_map =~ /CODE\.bank1\.__vcsc_function\$wrong_or_bypassed load=\$[0-9A-F]+ size=\$000F\b/
    or die "3E mapped read needs call records for a wrong caller or a skipped Y load\n";
 
+for my $mapper ('3E', '3EX') {
+   my $suffix = "$tmp/mapper-suffix-$mapper";
+   open my $f, '>', "$suffix.c26" or die $!;
+   print {$f} qq{instantiate "$mapper/mapper.c26" as mapper (VCS_${mapper}_BANKS:=4)\n};
+   print {$f} <<'C26';
+uint8_t selector @[none/0x3f];
+uint8_t hits;
+bank3 void fixed_suffix(void);
+bank3 void observes_stack(void);
+bank0 void switched_suffix(void);
+bank3 void fixed_holder(void) {
+   hits++;
+   asm fixed_suffix:;
+   asm .export fixed_suffix;
+   selector := 0;
+}
+bank3 void unsafe_holder(void) {
+   hits++;
+   asm observes_stack:;
+   asm .export observes_stack;
+   $X := $S;
+   selector := 0;
+}
+bank0 void switched_holder(void) {
+   hits++;
+   asm switched_suffix:;
+   asm .export switched_suffix;
+   selector := 0;
+}
+bank3 void fixed_probe(void) {
+   while (hits) { hits--; }
+   fixed_suffix();
+}
+bank3 void unsafe_probe(void) {
+   observes_stack();
+}
+bank0 void switched_probe(void) {
+   switched_suffix();
+}
+bank3 void main(void) {
+   fixed_probe();
+   unsafe_probe();
+   switched_probe();
+}
+C26
+   close $f;
+   run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$suffix.map",
+       "$suffix.c26", '-o', "$suffix.bin");
+   my $map = load("$suffix.map");
+   my $bin = load("$suffix.bin");
+   for my $case (['fixed_probe','fixed_suffix',3,0x4c,0],
+                 ['unsafe_probe','observes_stack',3,0x20,1],
+                 ['switched_probe','switched_suffix',0,0x20,1]) {
+      my ($caller, $callee, $bank, $opcode, $slots) = @$case;
+      $map =~ /CODE\.bank$bank\.__vcsc_function\$\Q$caller\E load=\$([0-9A-F]+) size=\$([0-9A-F]+)/
+         or die "$mapper missing $caller";
+      my $offset = $bank * 2048 + hex($1) - ($bank ? 0x1800 : 0x1000) + hex($2) - 4;
+      substr($bin, $offset, 4) eq pack('CvC', $opcode, symbol($map, $callee), 0x60)
+         && $map =~ /^\s+EDGE \Q$caller\E -> \Q$callee\E slots=$slots\b/m
+         or die "$mapper wrong transfer or frame count for $caller";
+   }
+}
+
 print "resident call relaxation passed\n";

@@ -650,7 +650,7 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
    if (tail_call && !direct_call_uses_inline_bank_bundle(fn)) {
       /* Eligibility was proved before argument evaluation. Preserve ordinary
          call/activation edges above: caller storage remains live in the callee. */
-      if (tail_call_reaches_asm(fn)) {
+       if (!function_has_body(fn) || tail_call_reaches_asm(fn)) {
          /* Do not skip a frame until the linker proves same-fixed visibility
             and stack independence using the state at this call site. */
          emit_void_tail_marker("checked$");
@@ -744,7 +744,7 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    name = expr_bare_identifier_name(expr->children[0]);
    if (!name || !strcmp(name, "main") || builtin_call_result_type_name(expr)) return false;
    fn = resolve_function_call_target(name, expr, args, ctx);
-   if (!fn || !function_has_body(fn) || function_is_inline(fn) ||
+    if (!fn || function_is_inline(fn) ||
        optimizer_inline_function_selected(fn) ||
        strcmp(type_name_from_node(function_return_type(fn)), "void") ||
        declarator_pointer_depth(function_return_declarator_from_callable(
@@ -758,7 +758,11 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    if (parameter_count != ((args && !is_empty(args)) ? args->count : 0)) return false;
    caller_region = function_single_code_region_name(current_call_graph_function);
    callee_region = function_single_code_region_name(fn);
-   assembly_chain = tail_call_reaches_asm(fn);
+    /* A prototype may name an assembler-exported entry. In the same region,
+       let the linker prove a stack-independent suffix, never a blind JMP. */
+    if (!function_has_body(fn) &&
+        (parameter_count || !caller_region || !callee_region || strcmp(caller_region, callee_region))) return false;
+    assembly_chain = !function_has_body(fn) || tail_call_reaches_asm(fn);
    if (assembly_chain && (!caller_region || !callee_region ||
         !compile_cartridge_supports_bankcall() ||
        !fallthrough)) return false;

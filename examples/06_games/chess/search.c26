@@ -24,6 +24,7 @@ alias ai_beta write_port
 uint8_t swapram_bank(uint8_t *object);
 uint8_t *swapram_read_addr(uint8_t *object);
 uint8_t *swapram_write_addr(uint8_t *object);
+bank7 void ai_rom4(void);
 inline void ai_map_node(void) {
    // C26-MIGRATION: search.c26:ai_map_node:1; select the work bank and address a 64-byte search slot (sweep-401).
    CHESS_RAM_SELECT := swapram_bank(chess_work);
@@ -65,28 +66,17 @@ bank7 void ai_root_save(void) {
    (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_BOARD_BYTES + 1)) := ui_ep;
    CHESS_ROM_SELECT := 4;
 }
-// A child gets its own board before making the speculative move. Registers
-// transfer each byte directly between RAM banks, never through gameplay RAM.
+// Copy the parent position and history between slots in the mapped work bank.
+// Each slot starts on a 64-byte boundary, so indexing 0..33 does not cross a page.
 bank7 void ai_child_begin(void) {
    ai_map_context();
-   // ASM-MIGRATION: problematic (search.c26:ai_child_begin:5). Coupled C26 context/child bridge trial sweep-115 cannot address the function-backed field table.
-   asm {
-      lda.z startup_scratch + 1
-      clc
-      adc #64
-      sta.z startup_scratch + 3
-      lda.z startup_scratch + 2
-      adc #4
-      sta.z startup_scratch + 4
-      inc.z ai_ply
-      ldy #33
-      @child_copy:
-      lda (startup_scratch + 1),y
-      sta (startup_scratch + 3),y
-      dey
-      bpl.same @child_copy
-      jmp ai_rom4
+   // C26-MIGRATION: search.c26:ai_child_begin:5; copy to the next search slot and tail-return through ROM 4 (sweep-407).
+   (*(uint16_t *)&startup_scratch[3]) := (*(uint16_t *)&startup_scratch[1]) + 64 + ((uint16_t)swapram_write_addr(chess_work) - (uint16_t)swapram_read_addr(chess_work));
+   ai_ply++;
+   for (uint8_t packed_byte := CHESS_BOARD_BYTES + 1; packed_byte != 255; packed_byte--) {
+      (*(uint8_t **)&startup_scratch[3])[packed_byte] := (*(uint8_t **)&startup_scratch[1])[packed_byte];
    }
+   ai_rom4();
 }
 bank7 void ai_history_save(void) {
    ai_map_context();

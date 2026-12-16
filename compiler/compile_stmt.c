@@ -792,10 +792,10 @@ static bool stmt_direct_u8_scalar_symbol(Context *ctx, ASTNode *expr,
    return true;
 }
 
-//! @brief Classify a constant byte subscript through a pointer view of named RAM.
-static bool stmt_zp_pointer_view_read(Context *ctx, ASTNode *expr, LValueRef *backing,
-                                      LValueRef *byte, char *symbol, size_t size, long long *index) {
-   ASTNode *base, *suffix, *cast, *address;
+//! @brief Find two directly addressable backing bytes for an explicit cast/deref.
+static bool stmt_zp_two_byte_view(Context *ctx, ASTNode *expr, int depth, LValueRef *backing,
+                                  char *symbol, size_t size) {
+   ASTNode *base, *cast, *address;
    const ASTNode *decl, *whole;
    ContextEntry entry;
    int storage_size;
@@ -804,16 +804,10 @@ static bool stmt_zp_pointer_view_read(Context *ctx, ASTNode *expr, LValueRef *ba
        !(base = expr->children[0]) || strcmp(base->name, "*") || base->count != 1 ||
        !(cast = (ASTNode *)unwrap_expr_node(base->children[0])) ||
        strcmp(cast->name, "cast") || cast->count != 2 ||
-       !(decl = cast_expr_target_declarator(cast)) || declarator_pointer_depth(decl) != 2 ||
+       !(decl = cast_expr_target_declarator(cast)) || declarator_pointer_depth(decl) != depth ||
        declarator_array_count(decl) ||
        !(address = (ASTNode *)unwrap_expr_node(cast->children[1])) ||
        strcmp(address->name, "&") || address->count != 1 ||
-       !(suffix = expr->children[1]) || strcmp(suffix->name, "[") || suffix->count != 2 ||
-       !is_empty(suffix->children[0]) ||
-       !expr_is_integer_constant_expr_in_scope(suffix->children[1], ctx, index) ||
-       type_is_bcd_integer(expr_value_type(suffix->children[1], ctx)) ||
-       *index < 0 || *index > 255 || !resolve_lvalue(ctx, expr, byte) || byte->size != 1 ||
-       !type_is_unsigned_integer(byte->type) || type_is_bcd_integer(byte->type) ||
        !resolve_ref_argument_lvalue(ctx, address->children[0], backing) ||
        backing->is_ref || backing->is_absolute_ref || backing->is_swapram ||
        backing->is_address_view || backing->is_bitfield || backing->indirect || backing->needs_runtime_address ||
@@ -833,8 +827,90 @@ static bool stmt_zp_pointer_view_read(Context *ctx, ASTNode *expr, LValueRef *ba
    storage_size = declarator_storage_size(whole->children[1], decl_node_declarator(whole));
    if (backing->offset < 0 || backing->offset > storage_size - 2) return false;
    entry = (ContextEntry){ .name = backing->name, .type = backing->base_type,
-      .declarator = backing->base_declarator, .is_zeropage = backing->is_zeropage, .is_global = true };
+       .declarator = backing->base_declarator, .is_zeropage = backing->is_zeropage, .is_global = true };
    return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Classify a byte subscript through a pointer view of named RAM.
+static bool stmt_zp_pointer_view_byte(Context *ctx, ASTNode *expr, LValueRef *backing,
+                                      LValueRef *byte, char *symbol, size_t size, ASTNode **index) {
+   ASTNode *suffix;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "lvalue") || expr->count != 2 ||
+       !(suffix = expr->children[1]) || strcmp(suffix->name, "[") || suffix->count != 2 ||
+       !is_empty(suffix->children[0]) || type_is_bcd_integer(expr_value_type(suffix->children[1], ctx)) ||
+       !resolve_lvalue(ctx, expr, byte) || byte->size != 1 ||
+       !type_is_unsigned_integer(byte->type) || type_is_bcd_integer(byte->type) ||
+       !stmt_zp_two_byte_view(ctx, expr, 2, backing, symbol, size)) return false;
+   *index = suffix->children[1];
+   return true;
+}
+
+//! @brief Recognize an explicit uint16_t cast of a mapped object address.
+static bool stmt_mapped_word_address(Context *ctx, ASTNode *expr, const char *access,
+                                     LValueRef *object, char *symbol, size_t size) {
+   ASTNode *call, *args;
+   const ASTNode *type, *decl;
+   const char *name;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   return expr && !strcmp(expr->name, "cast") && expr->count == 2 &&
+      (type = cast_expr_target_type(expr)) && type_size_from_node(type) == 2 &&
+      type_is_unsigned_integer(type) && !type_is_bcd_integer(type) &&
+      (decl = cast_expr_target_declarator(expr)) && declarator_is_plain_value(decl) &&
+      (call = (ASTNode *)unwrap_expr_node(expr->children[1])) && !strcmp(call->name, "()") &&
+      call->count == 2 && (name = expr_bare_identifier_name(call->children[0])) && !strcmp(name, access) &&
+      declarator_pointer_depth(expr_value_declarator(call, ctx)) == 1 && (args = call->children[1]) &&
+      !is_empty(args) && args->count == 1 && expr_bare_identifier_name(args->children[0]) &&
+      resolve_ref_argument_lvalue(ctx, args->children[0], object) &&
+      swapram_object_symbol(ctx, object, symbol, size);
+}
+
+//! @brief Add a constant displacement plus the same-object mapper window bias.
+//! The window values come from the authoritative mem declaration, not final placement.
+static bool compile_mapped_word_view_add(ASTNode *stmt, Context *ctx) {
+   ASTNode *sum, *base, *delta, *expr[2];
+   LValueRef view[2], backing[2], write_object, read_object;
+   char sym[2][256], buffer[256], write_sym[256], read_sym[256];
+   unsigned int bias;
+   long long step;
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
+       !(sum = (ASTNode *)unwrap_expr_node(stmt->children[2])) || strcmp(sum->name, "+") || sum->count != 2 ||
+       !(base = (ASTNode *)unwrap_expr_node(sum->children[0])) || strcmp(base->name, "+") || base->count != 2 ||
+       !(delta = (ASTNode *)unwrap_expr_node(sum->children[1])) || strcmp(delta->name, "-") || delta->count != 2 ||
+       !expr_is_integer_constant_expr_in_scope(base->children[1], ctx, &step) || step < 0 || step > 65535 ||
+       type_is_bcd_integer(expr_value_type(base->children[1], ctx)) ||
+       !stmt_mapped_word_address(ctx, delta->children[0], "swapram_write_addr", &write_object,
+                                 write_sym, sizeof(write_sym)) ||
+       !stmt_mapped_word_address(ctx, delta->children[1], "swapram_read_addr", &read_object,
+                                 read_sym, sizeof(read_sym)) || strcmp(write_sym, read_sym) ||
+       write_object.offset != read_object.offset || !swapram_window_bias(write_object.mem_region_name, &bias))
+      return false;
+   expr[0] = (ASTNode *)unwrap_expr_node(base->children[0]);
+   expr[1] = (ASTNode *)unwrap_expr_node(stmt->children[1]);
+   for (int i = 0; i < 2; ++i) {
+      if (!stmt_zp_two_byte_view(ctx, expr[i], 1, &backing[i], sym[i], sizeof(sym[i])) ||
+          !is_empty(expr[i]->children[1]) || !resolve_lvalue(ctx, expr[i], &view[i]) ||
+          view[i].size != 2 || !type_is_unsigned_integer(view[i].type) || type_is_bcd_integer(view[i].type))
+         return false;
+   }
+   /* Restrict the new path to one backing object with a non-clobbered source high byte. */
+   if (strcmp(sym[0], sym[1]) || backing[1].offset == backing[0].offset + 1) return false;
+   require_lvalue_readable(&view[0]);
+   require_lvalue_writable(&view[1]);
+   emit_statement_source_marker(stmt);
+   emit_lvalue_semantic_use(ctx, &backing[0], "read");
+   emit_lvalue_semantic_use(ctx, &backing[1], "write");
+   const char *address = assembler_address_expr(sym[0], buffer, sizeof(buffer));
+   bias = (bias + (unsigned int)step) & 65535u;
+   for (int i = 0; i < 2; ++i) {
+      emit_load_a_from_expr_address(address, backing[0].offset + i);
+      if (!i) emit(&es_code, "    clc\n");
+      emit(&es_code, "    adc #$%02x\n", (bias >> (8*i)) & 255u);
+      emit_store_a_to_expr_address(address, backing[1].offset + i);
+   }
+   return true;
 }
 
 //! @brief Adjacent byte copies from a pointer view share the Y index, not the pointer value.
@@ -846,13 +922,16 @@ static bool compile_adjacent_pointer_view_reads(ASTNode *first, ASTNode *second,
    const char *address;
    for (int i = 0; i < 2; ++i) {
       ASTNode *copy = (ASTNode *)unwrap_expr_node(copies[i]);
+      ASTNode *subscript;
       if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
           !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
           !expr_bare_identifier_name(copy->children[1]) ||
           !stmt_direct_u8_scalar_symbol(ctx, copy->children[1], &dst[i], dst_symbol[i], sizeof(dst_symbol[i])) ||
           dst[i].is_address_view || dst[i].object_is_const || dst[i].write_expr ||
-          !stmt_zp_pointer_view_read(ctx, copy->children[2], &backing[i], &byte[i],
-                                     src_symbol[i], sizeof(src_symbol[i]), &index[i])) return false;
+          !stmt_zp_pointer_view_byte(ctx, copy->children[2], &backing[i], &byte[i],
+                                     src_symbol[i], sizeof(src_symbol[i]), &subscript) ||
+          !expr_is_integer_constant_expr_in_scope(subscript, ctx, &index[i]) ||
+          index[i] < 0 || index[i] > 255) return false;
    }
    if (strcmp(src_symbol[0], src_symbol[1]) || backing[0].offset != backing[1].offset ||
        index[1] != index[0] + 1) return false;
@@ -3128,31 +3207,70 @@ static void compile_for_init(ASTNode *init, Context *ctx) {
    }
 }
 
-//! @brief Copy a bounded array backwards to a mapped window, including index zero.
-static bool compile_mapped_reverse_copy(ASTNode *node, Context *ctx, const char *label) {
+//! @brief Match a private byte counter whose descending loop ends at wraparound.
+static ContextEntry *reverse_byte_loop_counter(ASTNode *node, Context *ctx, int *first) {
    ASTNode *init = node->children[0], *cond = (ASTNode *)unwrap_expr_node(node->children[1]);
    ASTNode *step = (ASTNode *)unwrap_expr_node(node->children[2]);
-   ASTNode *body = single_branch_statement(node->children[3]);
    ASTNode *items, *item;
    const ASTNode *decl;
    ContextEntry *entry;
    const char *name, *tested, *changed;
-   bool inc, prefix, eligible;
-   int first, terminal;
+   bool inc, prefix;
+   int terminal;
 
-   if (ctx->register_x_active || !body || !init || strcmp(init->name, "defdecl_stmt") ||
+   if (!init || strcmp(init->name, "defdecl_stmt") ||
        init->count < 1 || !(items = init->children[0]) || items->count != 1 ||
        !(item = items->children[0]) || item->count < 4 || !is_empty(item->children[0]) ||
        !(decl = stmt_decl_node_declarator(item)) || !declarator_is_plain_value(decl) ||
        !(name = declarator_name(decl)) || type_size_from_node(item->children[1]) != 1 ||
        !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
-       !counted_loop_u8_constant(item->children[item->count - 1], &first) || first > 127 ||
+       !counted_loop_u8_constant(item->children[item->count - 1], first) || *first > 127 ||
        !cond || strcmp(cond->name, "!=") || cond->count != 2 ||
        !(tested = expr_bare_identifier_name(cond->children[0])) || strcmp(tested, name) ||
        !counted_loop_u8_constant(cond->children[1], &terminal) || terminal != 255 ||
        !step || !classify_incdec_lvalue_expr(step, &inc, &prefix) || inc ||
        !(changed = counted_loop_incdec_name(step)) || strcmp(changed, name) ||
-       !(entry = ctx_lookup(ctx, name)) || entry->is_register_x || entry->size != 1) return false;
+       !(entry = ctx_lookup(ctx, name)) || entry->is_register_x || entry->size != 1) return NULL;
+   return entry;
+}
+
+//! @brief Copy backwards through two byte pointer views with one live Y.
+//! Preserve each read and write, even when the views alias one another or
+//! the destination overwrites the backing pointer for a later iteration.
+static bool compile_pointer_view_reverse_copy(Context *ctx, ASTNode *body, const char *counter,
+                                              int first, const char *label) {
+   ASTNode *copy = (ASTNode *)unwrap_expr_node(body), *index;
+   LValueRef backing[2], byte[2];
+   char symbol[2][256], buffer[256];
+   const char *name, *address;
+   if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=")) return false;
+   for (int i = 0; i < 2; ++i) {
+      if (!stmt_zp_pointer_view_byte(ctx, copy->children[2-i], &backing[i], &byte[i],
+                                    symbol[i], sizeof(symbol[i]), &index) ||
+          !(name = expr_bare_identifier_name(index)) || strcmp(name, counter)) return false;
+   }
+   require_lvalue_readable(&byte[0]);
+   require_lvalue_writable(&byte[1]);
+   emit(&es_code, "    ldy #$%02x\n%s:\n", (unsigned)first, label);
+   emit_statement_source_marker(body);
+   for (int i = 0; i < 2; ++i) {
+      emit_lvalue_semantic_use(ctx, &backing[i], "read");
+      address = assembler_address_expr(symbol[i], buffer, sizeof(buffer));
+      emit(&es_code, "    %s (%s + %d),y\n", i ? "sta" : "lda", address, backing[i].offset);
+   }
+   emit(&es_code, "    dey\n    bpl.same %s\n", label);
+   return true;
+}
+
+//! @brief Copy a bounded array backwards to a mapped window, including index zero.
+static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *label) {
+   ASTNode *body = single_branch_statement(node->children[3]);
+   ContextEntry *entry;
+   bool eligible;
+   int first;
+   if (ctx->register_x_active || !body || !(entry = reverse_byte_loop_counter(node, ctx, &first))) return false;
+   if (compile_pointer_view_reverse_copy(ctx, body, entry->name, first, label)) return true;
 
    entry->is_register_x = true;
    ctx->register_x_active = true;
@@ -3202,7 +3320,7 @@ static void compile_for_stmt(ASTNode *node, Context *ctx) {
       return;
    }
 
-   if (!named_loop && compile_mapped_reverse_copy(node, ctx, start_label)) {
+   if (!named_loop && compile_reverse_byte_copy(node, ctx, start_label)) {
       free((void *)start_label);
       free((void *)step_label);
       free((void *)end_label);
@@ -8165,6 +8283,10 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
    for (int i = start_index; i < node->count; i++) {
       ASTNode *stmt = node->children[i];
+      if (compile_mapped_word_view_add(stmt, ctx)) {
+         clear_pointer_low_range_fact(ctx);
+         continue;
+      }
       int shared_guards = compile_shared_guard_returns(node, i, ctx);
       if (shared_guards) {
          i += shared_guards - 1;

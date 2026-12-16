@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**152 accepted conversions, 24 pending, zero unvisited**. Hover blocks 8/9
+**153 accepted conversions, 23 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **152 C26 markers** (all accepted) and
-**24 retained assembly markers**,
+inventory now has **153 C26 markers** (all accepted) and
+**23 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1519,6 +1519,22 @@ with original deadlines, covering **1009/1009** iteration and **18/18** chess
 checks on the same checkpoint. Sequential baseline and candidate builds
 reproduced their exact ROMs in 45.12 and 45.86 seconds. Evidence:
 `root-save-405/`.
+
+### Follow-up 407: child position copy
+
+Conversion **153** replaces `ai_child_begin` with C26. The compiler folds
+the same-object window difference and adds the slot displacement directly
+to the parent address with a two-byte carry chain. The descending Y loop
+keeps its same-page branch, and the slot alignment keeps all 34 indirect
+accesses on their starting pages. The linker checks the exported fixed-ROM
+restore suffix and preserves the zero-slot `JMP` to `ai_rom4`.
+
+Against `2f90c28f`, the canonical ROM is byte-identical. The 31-byte routine,
+all routine layouts, bank usage, 126 RIOT bytes and nine stack metrics match.
+All 1,536 child-copy CPU cases take 631 cycles and preserve the mapper,
+return frame and live board. Eight focused tests, the linked instruction pin
+and **1011/1011** iteration checks pass. Full chess validation is inherited
+from the identical ROM. Evidence: `child-begin-407/`.
 
 ### Current validation policy
 

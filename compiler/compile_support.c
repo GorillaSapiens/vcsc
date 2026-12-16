@@ -679,6 +679,18 @@ bool swapram_window_preserves_page_alignment(const char *name, bool write) {
       !(bank_size & 255u) && !(window & 255u);
 }
 
+//! @brief Difference of the declared write/read windows, modulo 65536.
+//! An object's final logical placement contributes equally to both addresses.
+bool swapram_window_bias(const char *name, unsigned int *bias) {
+   const ASTNode *decl = name ? get_memname_node(name) : NULL;
+   unsigned int read, write;
+   if (!decl || decl->count < 2 || !mem_decl_is_swapram(decl) ||
+       !mem_metadata_parse_u16_flag(decl->children[1], "$read_window:", &read) ||
+       !mem_metadata_parse_u16_flag(decl->children[1], "$write_window:", &write)) return false;
+   *bias = (write - read) & 65535u;
+   return true;
+}
+
 //! @brief Emit authoritative linker metadata for one complete C26 mem declaration.
 void emit_mem_declaration_metadata(const ASTNode *mem_decl) {
    const ASTNode *flags;

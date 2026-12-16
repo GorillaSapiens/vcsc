@@ -1,0 +1,36 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectexit: 0
+// expectasmordered: .proc copy_overlap
+// expectasmordered: ldy #$21
+// expectasmordered: lda (pointers + 1),y
+// expectasmordered: sta (pointers + 3),y
+// expectasmordered: dey
+// expectasmordered: bpl.same @for_start
+include "machine_6502.c26"
+
+zeropage uint8_t pointers[5];
+uint8_t buffer[35];
+uint8_t result;
+
+void copy_overlap(void) {
+   for (uint8_t i := 33; i != 255; i--) {
+      (*(uint8_t **)&pointers[3])[i] := (*(uint8_t **)&pointers[1])[i];
+   }
+}
+
+void main(void) {
+   for (uint8_t i := 0; i < 35; i++) {
+      buffer[i] := i;
+   }
+   (*(uint8_t **)&pointers[1]) := &buffer[0];
+   (*(uint8_t **)&pointers[3]) := &buffer[1];
+   copy_overlap();
+   for (uint8_t i := 0; i < 34; i++) {
+      if (buffer[i + 1] != i) { result := 1; }
+   }
+   $X := result;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
