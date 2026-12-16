@@ -7,8 +7,17 @@
 // expectasmordered: sta (pointers + 1),y
 // expectasmordered: dey
 // expectasmordered: bpl.same @for_start
+// expectasmordered: .proc scatter
+// expectasmordered: ldy #$02
+// expectasmordered: ldx addresses,y
+// expectasmordered: lda (pointers + 1),y
+// expectasmordered: sta $00,x
+// expectasmordered: dey
+// expectasmordered: bpl.same @for_start
 // expectasmordered: .proc signed_address_fallback
 // expectasmordered: lda #<{signed_addresses + 0}
+// expectasmordered: .proc observed_capture_fallback
+// expectasmordered: sta observed_capture_fallback$observed_address
 include "e2e_zp_table_reverse_gather_verify.c26"
 
 const int8_t signed_addresses[3] := { -1, -2, -3 };
@@ -17,4 +26,12 @@ void signed_address_fallback(void) {
    for (uint8_t i := 2; i != 255; i--) {
       (*(uint8_t **)&pointers[1])[i] := *(uint8_t *)(uint16_t)signed_addresses[i];
    }
+}
+
+void observed_capture_fallback(void) {
+   for (uint8_t i := 2; i != 255; i--) {
+      uint8_t observed_address := addresses[i];
+      *(uint8_t *)(uint16_t)observed_address := (*(uint8_t **)&pointers[1])[i];
+   }
+   result := observed_address;
 }

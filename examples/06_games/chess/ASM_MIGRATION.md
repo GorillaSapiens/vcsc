@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**155 accepted conversions, 21 pending, zero unvisited**. Hover blocks 8/9
+**156 accepted conversions, 20 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **155 C26 markers** (all accepted) and
-**21 retained assembly markers**,
+inventory now has **156 C26 markers** (all accepted) and
+**20 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1567,6 +1567,23 @@ metrics match. All 1,792 CPU cases pass at 312 cycles with unchanged frame
 and register behavior. The focused checks, linked instruction pin and
 **1013/1013** iteration checks pass. Full chess validation is inherited
 from the identical ROM. Evidence: `context-save-409/production-inferred-mode`.
+
+### Follow-up 410: search context load
+
+Conversion **156** replaces `ai_context_load` with C26. The compiler keeps
+the private destination address in X, preserving the table lookup before
+the mapped read and the descending Y order. If either local is observed
+outside the loop, lowering leaves it in storage. The table, mapped reads
+and backedge retain their page bounds, and the tail to `ai_rom4` adds no
+return frame.
+
+Against `712731a0`, the canonical ROM is byte-identical. The 26-byte
+routine, all routine layouts, bank usage, 126 RIOT bytes and all nine stack
+metrics match. All 1,792 CPU cases restore the 12 fields without writing
+cartridge RAM, at 290 cycles with unchanged registers and stack. Eight
+focused checks, the linked instruction pin and **1013/1013** iteration
+checks pass. Full chess validation is inherited from the identical ROM.
+Evidence: `context-load-410/`.
 
 ### Current validation policy
 

@@ -105,21 +105,13 @@ bank7 void ai_context_save(void) {
 }
 bank7 void ai_context_load(void) {
    ai_map_context();
-   // ASM-MIGRATION: problematic (search.c26:ai_context_load:8). Coupled sweep-115 cannot use the assembler-byte function as a C26 address table.
-   asm {
-      lda.z startup_scratch + 1
-      clc
-      adc #34
-      sta.z startup_scratch + 1
-      ldy #11
-      @load_frame:
-      ldx ai_context_fields,y
-      lda (startup_scratch + 1),y
-      sta.zx $00,x
-      dey
-      bpl.same @load_frame
-      jmp ai_rom4
+   // C26-MIGRATION: search.c26:ai_context_load:8; restore the current slot's context fields (sweep-410).
+   source += CHESS_BOARD_BYTES + 2;
+   for (uint8_t field_index := CHESS_CONTEXT_FIELDS - 1; field_index != 255; field_index--) {
+      uint8_t field_address := ai_context_fields[field_index];
+      *(uint8_t *)(uint16_t)field_address := (*(uint8_t **)&startup_scratch[1])[field_index];
    }
+   ai_rom4();
 }
 inline void ai_new_node(void) {
    ai_first_source();

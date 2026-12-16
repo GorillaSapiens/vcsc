@@ -102,6 +102,9 @@ static void stmt_fixed_scratch_finish(StmtFixedScratch *scratch) {
 }
 
 static void predeclare_local_decl_item(ASTNode *node, Context *ctx);
+static ASTNode *captured_copy_decl_item(ASTNode *decl, bool allow_const);
+static bool byte_region_mentions_outside(const ASTNode *node, const char *name,
+                                         ASTNode *list, int start, int count);
 static void compile_local_decl_item(ASTNode *node, Context *ctx);
 static bool compile_runtime_initializer_to_symbol(ASTNode *expression, Context *ctx,
       const ASTNode *type, const ASTNode *declarator,
@@ -3282,12 +3285,10 @@ static bool compile_pointer_view_reverse_copy(Context *ctx, ASTNode *body, const
    return true;
 }
 
-//! @brief Classify a byte addressed by an unsigned byte from a constant lookup table.
-static bool zp_address_table_lookup(Context *ctx, ASTNode *expr, const char *counter, int first,
-                                    LValueRef *byte, LValueRef *table, char *symbol, size_t size) {
-   ASTNode *base, *cast, *word, *lookup;
+//! @brief Recognize a byte access through a zero-extended integer address.
+static ASTNode *zp_byte_address(Context *ctx, ASTNode *expr, LValueRef *byte) {
+   ASTNode *base, *cast, *word;
    const ASTNode *type, *decl;
-   ContextEntry entry;
    expr = (ASTNode *)unwrap_expr_node(expr);
    if (!expr || strcmp(expr->name, "lvalue") || expr->count != 2 || !is_empty(expr->children[1]) ||
        !(base = expr->children[0]) || strcmp(base->name, "*") || base->count != 1 ||
@@ -3298,8 +3299,16 @@ static bool zp_address_table_lookup(Context *ctx, ASTNode *expr, const char *cou
        !(word = (ASTNode *)unwrap_expr_node(cast->children[1])) || strcmp(word->name, "cast") || word->count != 2 ||
        !(type = cast_expr_target_type(word)) || type_size_from_node(type) != 2 ||
        !type_is_unsigned_integer(type) || type_is_bcd_integer(type) ||
-       !(decl = cast_expr_target_declarator(word)) || !declarator_is_plain_value(decl) ||
-       !(lookup = (ASTNode *)unwrap_expr_node(word->children[1])) || lookup->count != 2 ||
+       !(decl = cast_expr_target_declarator(word)) || !declarator_is_plain_value(decl)) return NULL;
+   return (ASTNode *)unwrap_expr_node(word->children[1]);
+}
+
+//! @brief Match the loop's current byte in a directly named constant address table.
+static bool zp_address_table_lookup(Context *ctx, ASTNode *lookup, const char *counter, int first,
+                                    LValueRef *table, char *symbol, size_t size) {
+   ContextEntry entry;
+   lookup = (ASTNode *)unwrap_expr_node(lookup);
+   if (!lookup || lookup->count != 2 ||
        !counted_loop_x_direct_array_operand(lookup, ctx, counter) || lookup->children[1]->count != 2 ||
        !resolve_ref_argument_lvalue(ctx, lookup, table) || !table->is_global ||
        !table->object_is_const || table->is_address_view || table->base_offset || table->read_expr ||
@@ -3311,31 +3320,56 @@ static bool zp_address_table_lookup(Context *ctx, ASTNode *expr, const char *cou
    return entry_symbol_name(ctx, &entry, symbol, size);
 }
 
-//! @brief Gather table-addressed bytes in reverse order into a byte pointer view.
-//! The table byte is the complete zero-page address, not an offset into an object.
-static bool compile_zp_table_reverse_gather(Context *ctx, ASTNode *body, const char *counter,
-                                            int first, const char *label) {
-   ASTNode *copy = (ASTNode *)unwrap_expr_node(body), *index;
+//! @brief Copy between a pointer view and addresses gathered from page zero.
+//! Scatter captures the destination byte before reading the pointer view. The
+//! automatic capture has no other uses, so keep it in X without changing order.
+static bool compile_zp_table_reverse_copy(Context *ctx, ASTNode *loop, const char *counter,
+                                          int first, const char *label) {
+   ASTNode *body = loop->children[3];
+   ASTNode *copy = single_branch_statement(body), *capture = NULL, *lookup, *address, *index;
+   const ASTNode *decl;
    LValueRef backing, view, byte, table;
    char ptr_symbol[256], table_symbol[256], ptr_buffer[256], table_buffer[256];
-   const char *name, *ptr, *addresses;
+   const char *name, *captured_name = NULL, *ptr, *addresses;
+   bool scatter = !copy && body && !strcmp(body->name, "statement_list") && body->count == 2;
+   if (scatter) {
+      capture = body->children[0];
+      ASTNode *item = captured_copy_decl_item(capture, false);
+      ContextEntry *entry;
+      if (!item || !(decl = stmt_decl_node_declarator(item)) || !declarator_is_plain_value(decl) ||
+          !(captured_name = declarator_name(decl)) || !strcmp(captured_name, counter) ||
+          !(entry = ctx_lookup(ctx, captured_name)) || entry->declarator != decl || entry->is_global ||
+          type_size_from_node(item->children[1]) != 1 || !type_is_unsigned_integer(item->children[1]) ||
+          type_is_bcd_integer(item->children[1]) || !ctx->statement_root ||
+          byte_region_mentions_outside(ctx->statement_root, captured_name, loop, 3, 1) ||
+          byte_region_mentions_outside(ctx->statement_root, counter, loop, 0, 4)) return false;
+      lookup = item->children[item->count - 1];
+      copy = body->children[1];
+   }
+   copy = (ASTNode *)unwrap_expr_node(copy);
    if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
        !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
-       !stmt_zp_pointer_view_byte(ctx, copy->children[1], &backing, &view,
+       !stmt_zp_pointer_view_byte(ctx, copy->children[scatter ? 2 : 1], &backing, &view,
                                    ptr_symbol, sizeof(ptr_symbol), &index) ||
        !(name = expr_bare_identifier_name(index)) || strcmp(name, counter) ||
-       !zp_address_table_lookup(ctx, copy->children[2], counter, first,
-                                &byte, &table, table_symbol, sizeof(table_symbol))) return false;
+       !(address = zp_byte_address(ctx, copy->children[scatter ? 1 : 2], &byte)) ||
+       (scatter && (!(name = expr_bare_identifier_name(address)) || strcmp(name, captured_name)))) return false;
+   if (!scatter) lookup = address;
+   if (!zp_address_table_lookup(ctx, lookup, counter, first, &table, table_symbol, sizeof(table_symbol))) return false;
    require_lvalue_readable(&table);
-   require_lvalue_readable(&byte);
-   require_lvalue_writable(&view);
+   require_lvalue_readable(scatter ? &view : &byte);
+   require_lvalue_writable(scatter ? &byte : &view);
    emit(&es_code, "    ldy #$%02x\n%s:\n", (unsigned)first, label);
-   emit_statement_source_marker(body);
+   emit_statement_source_marker(scatter ? capture : copy);
    emit_lvalue_semantic_use(ctx, &table, "read");
    emit_lvalue_semantic_use(ctx, &backing, "read");
    ptr = assembler_address_expr(ptr_symbol, ptr_buffer, sizeof(ptr_buffer));
    addresses = assembler_address_expr(table_symbol, table_buffer, sizeof(table_buffer));
-   emit(&es_code, "    ldx %s,y\n    lda $00,x\n    sta (%s + %d),y\n", addresses, ptr, backing.offset);
+   emit(&es_code, "    ldx %s,y\n", addresses);
+   if (scatter) {
+      emit_statement_source_marker(copy);
+      emit(&es_code, "    lda (%s + %d),y\n    sta $00,x\n", ptr, backing.offset);
+   } else emit(&es_code, "    lda $00,x\n    sta (%s + %d),y\n", ptr, backing.offset);
    emit(&es_code, "    dey\n    bpl.same %s\n", label);
    return true;
 }
@@ -3346,9 +3380,10 @@ static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *l
    ContextEntry *entry;
    bool eligible;
    int first;
-   if (ctx->register_x_active || !body || !(entry = reverse_byte_loop_counter(node, ctx, &first))) return false;
+   if (ctx->register_x_active || !(entry = reverse_byte_loop_counter(node, ctx, &first))) return false;
+   if (compile_zp_table_reverse_copy(ctx, node, entry->name, first, label)) return true;
+   if (!body) return false;
    if (compile_pointer_view_reverse_copy(ctx, body, entry->name, first, label)) return true;
-   if (compile_zp_table_reverse_gather(ctx, body, entry->name, first, label)) return true;
 
    entry->is_register_x = true;
    ctx->register_x_active = true;
@@ -6356,9 +6391,6 @@ static bool compile_discarded_word_incdec(ASTNode *stmt, Context *ctx) {
    free((void *)done);
    return true;
 }
-
-//! @brief Resolve a plain local declaration (shared with captured-copy lowering).
-static ASTNode *captured_copy_decl_item(ASTNode *decl, bool allow_const);
 
 //! @brief Check for any observer of a private byte outside an adjacent AST region.
 //! Include assembly text and shadow declarations, not just expression reads.

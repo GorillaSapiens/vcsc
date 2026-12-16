@@ -15,6 +15,13 @@ void gather(void) {
    }
 }
 
+void scatter(void) {
+   for (uint8_t i := 2; i != 255; i--) {
+      uint8_t destination_byte := addresses[i];
+      *(uint8_t *)(uint16_t)destination_byte := (*(uint8_t **)&pointers[1])[i];
+   }
+}
+
 void main(void) {
    fields[0] := 0x37;
    fields[1] := 0xfd;
@@ -22,6 +29,11 @@ void main(void) {
    (*(uint8_t **)&pointers[1]) := &buffer[0];
    gather();
    if (buffer[0] != 0x82 || buffer[1] != 0x37 || buffer[2] != 0xfd) { result := 1; }
+   fields[0] := 0;
+   fields[1] := 0;
+   fields[2] := 0;
+   scatter();
+   if (fields[0] != 0x37 || fields[1] != 0xfd || fields[2] != 0x82) { result |= 2; }
    $X := result;
    $Y := 0;
    $A := 255;

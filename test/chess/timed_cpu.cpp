@@ -138,6 +138,15 @@ int main(int argc,char**argv){
         for(unsigned i=0;i<12;++i)Machine::check(m.riot.at(context_fields[i]-128)==expected[frame+i],"context save only reads the frame fields");
         Machine::check(min_sp==0xfb&&cpu.GetS()==0xff&&cpu.GetX()==context_fields[0]&&cpu.GetY()==255&&cpu.GetA()==4&&
                        m.bank==4&&!m.ram_on&&cycles-start==312,"context save preserves its mapper, stack, registers and cycles");
+        for(unsigned i=0;i<12;++i)m.riot.at(context_fields[i]-128)=uint8_t(~expected[frame+i]);
+        const auto load_start=cycles;
+        m.protect_gameplay_board=true;
+        call("ai_context_load",4,&min_sp);
+        m.protect_gameplay_board=false;
+        Machine::check(m.ram[9]==expected&&state("ai_ply")==ply,"context load never writes cartridge RAM or advances the slot");
+        for(unsigned i=0;i<12;++i)Machine::check(m.riot.at(context_fields[i]-128)==expected[frame+i],"context load restores all frame fields");
+        Machine::check(min_sp==0xfb&&cpu.GetS()==0xff&&cpu.GetX()==context_fields[0]&&cpu.GetY()==255&&cpu.GetA()==4&&
+                       m.bank==4&&!m.ram_on&&cycles-load_start==290,"context load preserves its mapper, stack, registers and cycles");
     }
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.

@@ -63,7 +63,7 @@ my$map=rom("$tmp/normal/chess.map");
 # (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Navigation
 # uses a 278-byte C26 worker; animate retains its shared return.
 for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',672],[7,'ai_time_read',13],[7,'ai_time_write',16],
-   [7,'ai_map_context',24],[7,'ai_history_restore',16],[7,'ai_root_save',29],[7,'ai_child_begin',31],[7,'ai_history_save',25],[7,'ai_context_save',33],[7,'ai_read_piece',48],[7,'ai_read_byte',34],[7,'ai_write_byte',43],
+   [7,'ai_map_context',24],[7,'ai_history_restore',16],[7,'ai_root_save',29],[7,'ai_child_begin',31],[7,'ai_history_save',25],[7,'ai_context_save',33],[7,'ai_context_load',26],[7,'ai_read_piece',48],[7,'ai_read_byte',34],[7,'ai_write_byte',43],
    [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',45],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
@@ -140,6 +140,12 @@ substr($normal,7*2048+$context-0x1800+17,16)eq pack('C3vC8vC',0xa0,11,0xbe,$fiel
    && (($fields&255)+11)<256 && (($context+19)>>8)==(($context+29)>>8)
    && $map=~/^\s+EDGE ai_context_save -> ai_rom4 slots=0\b/m
    or die'context save must keep the same-page gather and frame-free ROM 4 tail';
+my$context_load=mapped_symbol('ai_context_load');
+substr($normal,7*2048+$context_load-0x1800+10,16)eq pack('C3vC8vC',0xa0,11,0xbe,$fields,0xb1,$scratch+1,
+   0x95,0,0x88,0x10,0xf6,0x4c,mapped_symbol('ai_rom4'),0x60)
+   && (($fields&255)+11)<256 && (($context_load+12)>>8)==(($context_load+22)>>8)
+   && $map=~/^\s+EDGE ai_context_load -> ai_rom4 slots=0\b/m
+   or die'context load must keep the same-page scatter and frame-free ROM 4 tail';
 # The mapper must see a zero Y index so the dummy read cannot hit another page.
 my$setup_write=substr($normal,7*2048+mapped_symbol('ir_setup_write')-0x1800,78);
 my$port_write=pack('C*',0xa0,0,0xa5,mapped_symbol('value'),0x91,mapped_symbol('write_port'));
