@@ -1,0 +1,29 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+zeropage uint8_t pointers[3];
+zeropage uint8_t fields[3];
+const uint8_t addresses[3] := { &fields + 2, &fields, &fields + 1 };
+uint8_t buffer[3];
+uint8_t result;
+
+void gather(void) {
+   for (uint8_t i := 2; i != 255; i--) {
+      (*(uint8_t **)&pointers[1])[i] := *(uint8_t *)(uint16_t)addresses[i];
+   }
+}
+
+void main(void) {
+   fields[0] := 0x37;
+   fields[1] := 0xfd;
+   fields[2] := 0x82;
+   (*(uint8_t **)&pointers[1]) := &buffer[0];
+   gather();
+   if (buffer[0] != 0x82 || buffer[1] != 0x37 || buffer[2] != 0xfd) { result := 1; }
+   $X := result;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

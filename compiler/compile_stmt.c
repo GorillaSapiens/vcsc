@@ -3282,6 +3282,64 @@ static bool compile_pointer_view_reverse_copy(Context *ctx, ASTNode *body, const
    return true;
 }
 
+//! @brief Classify a byte addressed by an unsigned byte from a constant lookup table.
+static bool zp_address_table_lookup(Context *ctx, ASTNode *expr, const char *counter, int first,
+                                    LValueRef *byte, LValueRef *table, char *symbol, size_t size) {
+   ASTNode *base, *cast, *word, *lookup;
+   const ASTNode *type, *decl;
+   ContextEntry entry;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "lvalue") || expr->count != 2 || !is_empty(expr->children[1]) ||
+       !(base = expr->children[0]) || strcmp(base->name, "*") || base->count != 1 ||
+       !(cast = (ASTNode *)unwrap_expr_node(base->children[0])) || strcmp(cast->name, "cast") || cast->count != 2 ||
+       !(decl = cast_expr_target_declarator(cast)) || declarator_pointer_depth(decl) != 1 ||
+       declarator_array_count(decl) || !resolve_lvalue(ctx, expr, byte) || byte->size != 1 ||
+       !type_is_unsigned_integer(byte->type) || type_is_bcd_integer(byte->type) ||
+       !(word = (ASTNode *)unwrap_expr_node(cast->children[1])) || strcmp(word->name, "cast") || word->count != 2 ||
+       !(type = cast_expr_target_type(word)) || type_size_from_node(type) != 2 ||
+       !type_is_unsigned_integer(type) || type_is_bcd_integer(type) ||
+       !(decl = cast_expr_target_declarator(word)) || !declarator_is_plain_value(decl) ||
+       !(lookup = (ASTNode *)unwrap_expr_node(word->children[1])) || lookup->count != 2 ||
+       !counted_loop_x_direct_array_operand(lookup, ctx, counter) || lookup->children[1]->count != 2 ||
+       !resolve_ref_argument_lvalue(ctx, lookup, table) || !table->is_global ||
+       !table->object_is_const || table->is_address_view || table->base_offset || table->read_expr ||
+       !type_is_unsigned_integer(table->type) || declarator_array_count(table->base_declarator) != 1 ||
+       first >= declarator_storage_size(table->base_type, table->base_declarator) ||
+       !table->name || strcmp(lookup->children[0]->name, "lvalue_base")) return false;
+   entry = (ContextEntry){ .name = table->name, .type = table->base_type,
+      .declarator = table->base_declarator, .is_zeropage = table->is_zeropage, .is_global = true };
+   return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+//! @brief Gather table-addressed bytes in reverse order into a byte pointer view.
+//! The table byte is the complete zero-page address, not an offset into an object.
+static bool compile_zp_table_reverse_gather(Context *ctx, ASTNode *body, const char *counter,
+                                            int first, const char *label) {
+   ASTNode *copy = (ASTNode *)unwrap_expr_node(body), *index;
+   LValueRef backing, view, byte, table;
+   char ptr_symbol[256], table_symbol[256], ptr_buffer[256], table_buffer[256];
+   const char *name, *ptr, *addresses;
+   if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       !stmt_zp_pointer_view_byte(ctx, copy->children[1], &backing, &view,
+                                   ptr_symbol, sizeof(ptr_symbol), &index) ||
+       !(name = expr_bare_identifier_name(index)) || strcmp(name, counter) ||
+       !zp_address_table_lookup(ctx, copy->children[2], counter, first,
+                                &byte, &table, table_symbol, sizeof(table_symbol))) return false;
+   require_lvalue_readable(&table);
+   require_lvalue_readable(&byte);
+   require_lvalue_writable(&view);
+   emit(&es_code, "    ldy #$%02x\n%s:\n", (unsigned)first, label);
+   emit_statement_source_marker(body);
+   emit_lvalue_semantic_use(ctx, &table, "read");
+   emit_lvalue_semantic_use(ctx, &backing, "read");
+   ptr = assembler_address_expr(ptr_symbol, ptr_buffer, sizeof(ptr_buffer));
+   addresses = assembler_address_expr(table_symbol, table_buffer, sizeof(table_buffer));
+   emit(&es_code, "    ldx %s,y\n    lda $00,x\n    sta (%s + %d),y\n", addresses, ptr, backing.offset);
+   emit(&es_code, "    dey\n    bpl.same %s\n", label);
+   return true;
+}
+
 //! @brief Copy a bounded array backwards to a mapped window, including index zero.
 static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *label) {
    ASTNode *body = single_branch_statement(node->children[3]);
@@ -3290,6 +3348,7 @@ static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *l
    int first;
    if (ctx->register_x_active || !body || !(entry = reverse_byte_loop_counter(node, ctx, &first))) return false;
    if (compile_pointer_view_reverse_copy(ctx, body, entry->name, first, label)) return true;
+   if (compile_zp_table_reverse_gather(ctx, body, entry->name, first, label)) return true;
 
    entry->is_register_x = true;
    ctx->register_x_active = true;

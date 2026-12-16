@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**154 accepted conversions, 22 pending, zero unvisited**. Hover blocks 8/9
+**155 accepted conversions, 21 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **154 C26 markers** (all accepted) and
-**22 retained assembly markers**,
+inventory now has **155 C26 markers** (all accepted) and
+**21 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1551,6 +1551,22 @@ metrics match. All 1,792 CPU cases take 133 cycles with unchanged frame
 and register behavior. Seven focused checks, the linked instruction pin
 and **1011/1011** iteration checks pass. Full chess validation is inherited
 from the identical ROM. Evidence: `history-save-408/`.
+
+### Follow-up 409: search context save
+
+Conversion **155** replaces `ai_context_save` with C26. The compiler
+gathers zero-page bytes through a constant unsigned-byte address table,
+using one descending Y index for the table and destination. The assembler
+infers the zero-page indexed load. Both the table and the destination
+accesses stay on their starting pages, and the tail to `ai_rom4` adds no
+return frame.
+
+Against `1c00b459`, the canonical ROM is byte-identical. The 33-byte
+routine, all routine layouts, bank usage, 126 RIOT bytes and all nine stack
+metrics match. All 1,792 CPU cases pass at 312 cycles with unchanged frame
+and register behavior. The focused checks, linked instruction pin and
+**1013/1013** iteration checks pass. Full chess validation is inherited
+from the identical ROM. Evidence: `context-save-409/production-inferred-mode`.
 
 ### Current validation policy
 

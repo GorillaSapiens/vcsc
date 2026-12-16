@@ -86,27 +86,22 @@ bank7 void ai_history_save(void) {
    (*(uint8_t **)&startup_scratch[1])[CHESS_BOARD_BYTES + 1] := ui_ep;
    ai_history_restore();
 }
+enum ChessContextLayout { CHESS_CONTEXT_FIELDS := 12 };
+// C26-MIGRATION: search.c26:ai_context_fields:9; 12-byte table matches the former assembly bytes and moves to RODATA (sweep-367).
+bank7 const uint8_t ai_context_fields[CHESS_CONTEXT_FIELDS] := {
+   &ui_selected, &ui_cursor, &ui_pending, &ui_promotion,
+   &offset, &offset + 1, &operand, &operand + 1,
+   &write_port, &write_port + 1, &ui_hover, &ui_glyph
+};
 bank7 void ai_context_save(void) {
    ai_map_context();
-   // ASM-MIGRATION: problematic (search.c26:ai_context_save:7). Coupled sweep-115 cannot use the assembler-byte function as a C26 address table.
-   asm {
-      lda.z startup_scratch + 2
-      clc
-      adc #4
-      sta.z startup_scratch + 2
-      lda.z startup_scratch + 1
-      clc
-      adc #34
-      sta.z startup_scratch + 1
-      ldy #11
-      @save_frame:
-      ldx ai_context_fields,y
-      lda.zx $00,x
-      sta (startup_scratch + 1),y
-      dey
-      bpl.same @save_frame
-      jmp ai_rom4
+   // C26-MIGRATION: search.c26:ai_context_save:7; gather the context bytes into the current slot (sweep-409).
+   (*(uint16_t *)&startup_scratch[1]) += (uint16_t)swapram_write_addr(chess_work) - (uint16_t)swapram_read_addr(chess_work);
+   source += CHESS_BOARD_BYTES + 2;
+   for (uint8_t field_index := CHESS_CONTEXT_FIELDS - 1; field_index != 255; field_index--) {
+      (*(uint8_t **)&startup_scratch[1])[field_index] := *(uint8_t *)(uint16_t)ai_context_fields[field_index];
    }
+   ai_rom4();
 }
 bank7 void ai_context_load(void) {
    ai_map_context();
@@ -126,12 +121,6 @@ bank7 void ai_context_load(void) {
       jmp ai_rom4
    }
 }
-// C26-MIGRATION: search.c26:ai_context_fields:9; 12-byte table matches the former assembly bytes and moves to RODATA (sweep-367).
-bank7 const uint8_t ai_context_fields[12] := {
-   &ui_selected, &ui_cursor, &ui_pending, &ui_promotion,
-   &offset, &offset + 1, &operand, &operand + 1,
-   &write_port, &write_port + 1, &ui_hover, &ui_glyph
-};
 inline void ai_new_node(void) {
    ai_first_source();
    ui_cursor := 0;
