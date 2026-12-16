@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**159 accepted conversions, 17 pending, zero unvisited**. Hover blocks 8/9
+**160 accepted conversions, 16 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **159 C26 markers** (all accepted) and
-**17 retained assembly markers**,
+inventory now has **160 C26 markers** (all accepted) and
+**16 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1631,6 +1631,22 @@ selected slot byte, preserving mapper state, registers, flags and the
 original return frame. Eight focused checks, the linked instruction pin
 and **1015/1015** iteration checks pass. Full chess validation is inherited
 from the identical ROM. Evidence: `byte-write-413/`.
+
+### Follow-up 415: clear reversal history
+
+Conversion **160** replaces `ai_reversal_clear` with C26. The compiler
+loads the fill byte once and uses a descending indexed store only when
+the mapped destination and its dummy read stay on the same page. C26 and
+the remaining assembly share the reversal-history offset.
+
+Against `498a2d5b`, the routine shrinks from 21 to 19 bytes and from 63 to
+59 cycles in all 256 focused cases. Only the four history bytes change,
+and the routine restores ROM 3 through the original return frame. Bank 7
+saves two bytes; all other banks, 126 RIOT bytes and all nine stack metrics
+match. The exact-ROM RAM-symbols reference test, **1015/1015** iteration
+checks and **18/18** full chess tests pass. Evidence: `reversal-clear-415/`.
+The intervening rules-search bridge trial was rejected because it changed
+the stack layout. Evidence: `rules-search-read-414/`.
 
 ### Current validation policy
 

@@ -63,7 +63,7 @@ my$map=rom("$tmp/normal/chess.map");
 # (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Navigation
 # uses a 278-byte C26 worker; animate retains its shared return.
 for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',672],[7,'ai_time_read',13],[7,'ai_time_write',16],
-   [7,'ai_map_context',24],[7,'ai_history_restore',16],[7,'ai_root_save',29],[7,'ai_child_begin',31],[7,'ai_history_save',25],[7,'ai_context_save',33],[7,'ai_context_load',26],[7,'ai_read_piece',48],[7,'ai_read_byte',34],[7,'ai_write_byte',43],
+   [7,'ai_map_context',24],[7,'ai_history_restore',16],[7,'ai_root_save',29],[7,'ai_child_begin',31],[7,'ai_history_save',25],[7,'ai_context_save',33],[7,'ai_context_load',26],[7,'ai_read_piece',48],[7,'ai_read_byte',34],[7,'ai_write_byte',43],[7,'ai_reversal_clear',19],
    [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',45],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
@@ -160,6 +160,12 @@ my$write_byte=mapped_symbol('ai_write_byte');
 substr($normal,7*2048+$write_byte-0x1800+30,13)eq pack('C*',0xa5,mapped_symbol('ui_square'),
    0x4a,0xa8,0xa5,$scratch+4,0x91,$scratch+1,0xa9,5,0x85,0x3f,0x60)
    or die'packed byte writer must store through the slot pointer and restore ROM 5';
+my$reversal_clear=mapped_symbol('ai_reversal_clear');
+my$clear_fill=substr($normal,7*2048+$reversal_clear-0x1800+4,10);
+my$reversal_port=unpack('v',substr($clear_fill,5,2));
+$clear_fill eq pack('C5vC3',0xa9,255,0xa2,3,0x9d,$reversal_port,0xca,0x10,0xfa)
+   && (($reversal_port&255)+3)<256 && (($reversal_clear+8)>>8)==(($reversal_clear+14)>>8)
+   or die'reversal clear must load the fill byte once and keep the indexed stores and backedge on-page';
 # The mapper must see a zero Y index so the dummy read cannot hit another page.
 my$setup_write=substr($normal,7*2048+mapped_symbol('ir_setup_write')-0x1800,78);
 my$port_write=pack('C*',0xa0,0,0xa5,mapped_symbol('value'),0x91,mapped_symbol('write_port'));

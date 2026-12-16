@@ -236,6 +236,20 @@ int main(int argc,char**argv){
         Machine::check(bool(state("ai_stop"))==bool(level),"deadline expires on the exact final frame; random level has no clock");
         call("ai_clock",2);Machine::check(remaining()==0,"expired clock saturates");
     }
+    const auto before_reversal_clear=m.ram[9];
+    for(unsigned sample=0;sample<256;++sample){
+        for(unsigned i=0;i<m.ram[9].size();++i)m.ram[9][i]=uint8_t(sample+17*i);
+        auto expected=m.ram[9];
+        std::fill_n(expected.begin()+46,4,uint8_t(255));
+        cpu.SetY(93);cpu.SetP(0x20);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_reversal_clear",3,&min_sp);
+        Machine::check(m.ram[9]==expected&&m.bank==3&&!m.ram_on&&cpu.GetA()==3&&cpu.GetX()==255&&cpu.GetY()==93,
+                       "reversal clear only wipes both history pairs and restores ROM 3");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start<=63,"reversal clear preserves its frame and cycle budget");
+    }
+    m.ram[9]=before_reversal_clear;
     call("ai_reversal_clear",7);
     for(unsigned i=46;i<50;++i)Machine::check(m.ram[9][i]==255,"reset clears both computer-move histories");
     for(unsigned black=0;black<2;++black){

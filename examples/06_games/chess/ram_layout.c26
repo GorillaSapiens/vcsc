@@ -18,7 +18,7 @@ noinit swapram uint8_t chess_rank_7[1024];
 noinit swapram uint8_t chess_rank_8[1024];
 align(1024) noinit swapram uint8_t chess_work[472];
 // One compile-time value shared by C26 setup and assembler layout expressions.
-enum ChessSearchLayout { CHESS_SEARCH_LAST_PLY_VALUE := 6 };
+enum ChessSearchLayout { CHESS_SEARCH_LAST_PLY_VALUE := 6, CHESS_REVERSAL_OFFSET := 46 };
 // Hardware objects give C26 and inline assembly the same mapper-port symbols.
 uint8_t CHESS_RAM_SELECT @[none/0x3e];
 uint8_t CHESS_ROM_SELECT @[none/0x3f];
@@ -38,7 +38,7 @@ inline void chess_ram_symbols(void) {
       CHESS_NODE_FRAME_WRITE = CHESS_NODE_FRAME_READ + CHESS_RAM_PORT_DELTA
       ; Root frame ends at byte 45. Four otherwise unused bytes retain each
       ; color's last committed computer move, independent of human move accents.
-      CHESS_REVERSAL_READ = CHESS_NODE_READ + 46
+      CHESS_REVERSAL_READ = CHESS_NODE_READ + CHESS_REVERSAL_OFFSET
       CHESS_REVERSAL_WRITE = CHESS_REVERSAL_READ + CHESS_RAM_PORT_DELTA
       CHESS_CACHE_READ = CHESS_NODE_READ + CHESS_SEARCH_LAST_PLY * 64
       CHESS_CACHE_WRITE = CHESS_CACHE_READ + CHESS_RAM_PORT_DELTA

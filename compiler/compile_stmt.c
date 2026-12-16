@@ -3421,6 +3421,11 @@ static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *l
 
    entry->is_register_x = true;
    ctx->register_x_active = true;
+   if (compile_mapped_u8_fill(ctx, body, first, label)) {
+      entry->is_register_x = false;
+      ctx->register_x_active = false;
+      return true;
+   }
    eligible = compile_mapped_u8_store(ctx, body, first, false);
    if (eligible) {
       emit(&es_code, "    ldx #$%02x\n%s:\n", (unsigned)first, label);

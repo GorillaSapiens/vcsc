@@ -1793,6 +1793,27 @@ bool compile_mapped_u8_store(Context *ctx, ASTNode *stmt, int max_x, bool genera
    return true;
 }
 
+//! @brief Load an invariant fill byte once, then store from X down to zero.
+//! The mapped indexed-store classifier proves both bounds and dummy-read safety.
+bool compile_mapped_u8_fill(Context *ctx, ASTNode *stmt, int first, const char *label) {
+   char operand[384];
+   LValueRef dst;
+   unsigned char value;
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
+       !classify_mapped_u8_address(ctx, stmt->children[1], true, true, first,
+                                   &dst, operand, sizeof(operand)) ||
+       type_is_bcd_integer(expr_value_type(stmt->children[2], ctx)) ||
+       !eval_direct_byte_constant(stmt->children[2], dst.type, &value)) return false;
+
+   require_lvalue_writable(&dst);
+   emit_statement_source_marker(stmt);
+   emit(&es_code, "    lda #$%02x\n    ldx #$%02x\n%s:\n    sta %s\n    dex\n    bpl %s\n",
+        (unsigned)value, (unsigned)first, label, operand, label);
+   return true;
+}
+
 //! @brief Store one relocatable address directly into an ordinary unsigned word.
 static bool compile_direct_u16_address_assignment(Context *ctx, ASTNode *target,
                                                    ASTNode *rhs) {

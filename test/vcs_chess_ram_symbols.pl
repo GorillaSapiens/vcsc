@@ -19,15 +19,17 @@ for my$port ([RAM=>0x3e],[ROM=>0x3f]){
  $value{$name}=hex($1);
  $value{$name}==$address or die"$kind selector hardware address changed";
 }
-$layout=~/enum ChessSearchLayout\s*\{\s*CHESS_SEARCH_LAST_PLY_VALUE\s*:=\s*(\d+)\s*\};/
- or die'missing shared search-slot constant';
-my$last_ply=0+$1;
+$layout=~/enum ChessSearchLayout\s*\{\s*CHESS_SEARCH_LAST_PLY_VALUE\s*:=\s*(\d+)\s*,\s*CHESS_REVERSAL_OFFSET\s*:=\s*(\d+)\s*\};/
+ or die'missing shared search-slot or reversal-history constant';
+my($last_ply,$reversal_offset)=(0+$1,0+$2);
 $last_ply==6 or die'search cache must remain in the seventh search slot';
+$reversal_offset==46 or die'reversal history must follow the root frame';
 for my$statement(assembly_statements($layout)){
  next unless $statement=~/\A(CHESS_\w+) = (.+)\z/;
  my($name,$expr)=($1,$2);
   $expr=~s/\$([0-9a-f]+)/hex($1)/gei;
-  $expr=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
+   $expr=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
+   $expr=~s/\bCHESS_REVERSAL_OFFSET\b/$reversal_offset/g;
  $expr=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:die"unknown $1"/ge;
   $expr=~/\A\s*\d+(?:\s*[+*-]\s*\d+)*\s*\z/ or die"unsupported layout expression: $expr";
   $value{$name}=eval $expr;die$@ if$@;
@@ -55,7 +57,8 @@ find({no_chdir=>1,wanted=>sub{
      # C26 stores require an lvalue; assembly consumers still become literals.
      $text=~s/\bCHESS_RAM_SELECT(?=\s*:=)/chess_literal_ram_select/g;
      $text=~s/\bCHESS_ROM_SELECT(?=\s*:=)/chess_literal_rom_select/g;
-   $text=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
+    $text=~s/\bCHESS_SEARCH_LAST_PLY_VALUE\b/$last_ply/g;
+    $text=~s/\bCHESS_REVERSAL_OFFSET\b/$reversal_offset/g;
   $text=~s/\b(CHESS_\w+)\b/exists$value{$1}?$value{$1}:$1/ge;
  }
  save("$copy/$relative",$text);

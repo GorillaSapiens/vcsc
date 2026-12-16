@@ -3,21 +3,12 @@
 // discourages undoing the last computer move, but is smaller than a pawn.
 // Keep separate histories for both colors and update only at actual commit.
 bank7 void ai_reversal_clear(void) {
-   // ASM-MIGRATION: problematic (reversal.c26:ai_reversal_clear:1). sweep-098 symbolic swapram history-clear loop overflows bank7.
-   asm {
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      lda #255
-      ldx #3
-      @clear:
-      sta CHESS_REVERSAL_WRITE,x
-      dex
-      bpl @clear
-      lda #3
-      sta CHESS_ROM_SELECT
+   // C26-MIGRATION: reversal.c26:ai_reversal_clear:1; clear both colors' reversal history (sweep-415).
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   for (uint8_t history_byte := 3; history_byte != 255; history_byte--) {
+      (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_REVERSAL_OFFSET + history_byte)) := 255;
    }
+   CHESS_ROM_SELECT := 3;
 }
 bank7 void ai_reversal_remember(void) {
    // ASM-MIGRATION: problematic (reversal.c26:ai_reversal_remember:2). sweep-099 symbolic swapram history stores overflow bank7.
