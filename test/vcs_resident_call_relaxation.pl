@@ -262,7 +262,126 @@ $tight_map =~ /CODE\.bank0\.__vcsc_function\$tight_probe load=\$[0-9A-F]+ size=\
    && $tight_map =~ /^\s+bank0\s+used=1920 bytes.*free=0 bytes/m
    or die "3E pinned bank must fit exactly after Y restore relaxation\n";
 $tight_map =~ /CODE\.bank1\.__vcsc_function\$wrong_or_bypassed load=\$[0-9A-F]+ size=\$000F\b/
-   or die "3E mapped read needs call records for a wrong caller or a skipped Y load\n";
+    or die "3E mapped read needs call records for a wrong caller or a skipped Y load\n";
+
+for my $mapper ('3E', '3EX') {
+   my $base = "$tmp/ram-cell-$mapper";
+   open my $f, '>', "$base.c26" or die $!;
+   print {$f} qq{instantiate "$mapper/mapper.c26" as mapper (VCS_${mapper}_BANKS:=4)\n};
+   print {$f} <<'C26';
+uint8_t caller_rom;
+uint8_t hits;
+noinit swapram uint8_t record[64];
+bank3 void write_loop(void) {
+   asm {
+      tay
+      lda #.swapram_bank(record)
+      sta $3e
+      tya
+      @again:
+      sta .swapram_write_addr(record),x
+      dex
+      bne @again
+      ldy.z caller_rom
+      sty $3f
+   }
+}
+bank3 void overwrite_rom(void) {
+   asm {
+      sta.z caller_rom
+      ldy.z caller_rom
+      sty $3f
+   }
+}
+bank3 void observe_stack(void) {
+   asm {
+      tsx
+      ldy.z caller_rom
+      sty $3f
+   }
+}
+bank3 void skip_reload(void) {
+   asm {
+      bne @restore
+      ldy.z caller_rom
+      @restore:
+      sty $3f
+   }
+}
+bank0 void known_rom(void) {
+   caller_rom := 0;
+   $X := 3;
+   $A := 42;
+   write_loop();
+   hits++;
+}
+bank0 void known_rom_asm(void) {
+   asm {
+      lda #0
+      sta.z caller_rom
+      ldx #3
+      lda #42
+      jsr write_loop
+   }
+   hits++;
+}
+bank0 void mixed_rom(void) {
+   caller_rom := 0;
+   $X := 3;
+   $A := 42;
+   write_loop();
+   write_loop();
+   hits++;
+}
+bank0 void unknown_rom(void) {
+   write_loop();
+   hits++;
+}
+bank0 void wrong_rom(void) {
+   caller_rom := 1;
+   write_loop();
+   hits++;
+}
+bank0 void mutated_rom(void) {
+   caller_rom := 0;
+   overwrite_rom();
+   hits++;
+}
+bank0 void stack_observer(void) {
+   caller_rom := 0;
+   observe_stack();
+   hits++;
+}
+bank0 void bypassed_reload(void) {
+   caller_rom := 0;
+   skip_reload();
+   hits++;
+}
+bank3 void main(void) {
+   known_rom();
+   known_rom_asm();
+}
+C26
+   close $f;
+   run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$base.map",
+       "$base.c26", '-o', "$base.bin");
+   my $map = load("$base.map");
+   for my $pin ([known_rom=>14], [known_rom_asm=>14], [mixed_rom=>20], [unknown_rom=>9], [wrong_rom=>13],
+                [mutated_rom=>13], [stack_observer=>13], [bypassed_reload=>13]) {
+      my ($name, $bytes) = @$pin;
+      $map =~ /CODE\.bank0\.__vcsc_function\$\Q$name\E load=\$[0-9A-F]+ size=\$([0-9A-F]+)\b/
+         && hex($1) == $bytes or die "$mapper $name did not preserve the expected mapper call form\n";
+   }
+   for my $name (qw(known_rom known_rom_asm)) {
+      $map =~ /^  EDGE \Q$name\E -> write_loop slots=1 .*$/m && $& !~ /bank-bridge=yes/
+         or die "$mapper $name must count exactly one ordinary JSR frame\n";
+   }
+   $map =~ /^  EDGE mixed_rom -> write_loop slots=2 .*bank-bridge=yes$/m
+      or die "$mapper a checked site must not mask a fallback bridge on the same edge\n";
+   $map =~ /^\s*\$0003\s+__call_stack_weighted_depth\b/m &&
+      $map =~ /^\s*\$0001\s+__call_stack_bank_extra_slots\b/m
+      or die "$mapper resident JSR added a bridge to the deepest path\n";
+}
 
 for my $mapper ('3E', '3EX') {
    my $suffix = "$tmp/mapper-suffix-$mapper";

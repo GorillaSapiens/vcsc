@@ -4392,6 +4392,7 @@ static void call_graph_add_edge(call_graph_edge_t **edges, size_t *count, int fr
    (*edges)[*count].from = from;
    (*edges)[*count].to = to;
    (*edges)[*count].tail_transfer = 0;
+   (*edges)[*count].checked_direct = 0;
    (*count)++;
 }
 
@@ -4604,6 +4605,16 @@ static const char *display_function_symbol(const char *name)
 
 static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t *nodes,
                                   call_graph_edge_t *edges, size_t count, int linked);
+static void call_graph_collect_checked_jsrs(const input_set_t *in,
+                                             call_graph_node_t **nodes, size_t *node_count,
+                                             call_graph_edge_t **edges, size_t *edge_count);
+
+static int call_graph_edge_bridge(const call_graph_edge_t *edge,
+                                  const cartridge_bank_t *const *banks)
+{
+   return !edge->tail_transfer && !edge->checked_direct && banks &&
+      banks[edge->from] && banks[edge->to] && banks[edge->from] != banks[edge->to];
+}
 
 //! @brief Compute the longest active frame path in an already validated acyclic call graph.
 static int call_graph_longest_depth_visit(int v,
@@ -4647,13 +4658,11 @@ static int call_graph_longest_weighted_depth_visit(
 
    for (i = 0; i < edge_count; ++i) {
       int child_depth;
-      int bridge_depth = 0;
+       int bridge_depth;
 
       if (edges[i].from != v)
          continue;
-      if (!edges[i].tail_transfer && banks && banks[v] && banks[edges[i].to] &&
-          banks[v] != banks[edges[i].to])
-         bridge_depth = 1;
+       bridge_depth = call_graph_edge_bridge(&edges[i], banks);
       child_depth = (edges[i].tail_transfer ? 0 : 1) + bridge_depth +
          call_graph_longest_weighted_depth_visit(edges[i].to, edges,
                                                  edge_count, banks, memo);
@@ -4663,6 +4672,33 @@ static int call_graph_longest_weighted_depth_visit(
 
    memo[v] = best;
    return best;
+}
+
+typedef struct {
+   int bytes, bridges;
+} call_stack_path_t;
+
+//! @brief Count return addresses and mapper descriptors on the same path.
+static call_stack_path_t call_graph_peak_stack_visit(int v,
+                                          const call_graph_edge_t *edges, size_t edge_count,
+                                          const cartridge_bank_t *const *banks,
+                                          int descriptor_abi, call_stack_path_t *memo)
+{
+   call_stack_path_t best = {2, 0};
+   size_t i;
+   if (memo[v].bytes) return memo[v];
+   for (i = 0; i < edge_count; ++i) {
+      call_stack_path_t path;
+      int bridge;
+      if (edges[i].from != v) continue;
+      bridge = call_graph_edge_bridge(&edges[i], banks);
+      path = call_graph_peak_stack_visit(edges[i].to, edges, edge_count, banks, descriptor_abi, memo);
+      path.bytes += (edges[i].tail_transfer ? 0 : 2) + bridge * (2 + descriptor_abi);
+      path.bridges += bridge;
+      if (path.bytes > best.bytes || (path.bytes == best.bytes && path.bridges > best.bridges))
+         best = path;
+   }
+   return memo[v] = best;
 }
 
 //! @brief Return whether the selected stock startup tail-enters main.
@@ -4677,6 +4713,7 @@ static int selected_startup_tail_enters_main(const input_set_t *in)
 static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
                                                  const linker_config_t *cfg,
                                                  uint16_t *weighted_depth_out,
+                                                 call_stack_path_t *stack_out,
                                                  int tail_main)
 {
    call_graph_node_t *nodes = NULL;
@@ -4693,6 +4730,7 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
    unsigned char *component_has_cycle = NULL;
    int *depth_memo = NULL;
    int *weighted_depth_memo = NULL;
+   call_stack_path_t *stack_memo = NULL;
    const cartridge_bank_t **node_banks = NULL;
    int max_depth = 0;
    int max_weighted_depth = 0;
@@ -4703,10 +4741,12 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
 
    for (i = 0; i < in->object_count; ++i)
       call_graph_collect_from_object(&in->objects[i], &nodes, &node_count, &edges, &edge_count, 0);
+   call_graph_collect_checked_jsrs(in, &nodes, &node_count, &edges, &edge_count);
    call_graph_mark_tails(in, nodes, edges, edge_count, 0);
 
    if (weighted_depth_out)
       *weighted_depth_out = 0;
+   if (stack_out) *stack_out = (call_stack_path_t){0, 0};
    if (node_count == 0)
       goto cleanup;
 
@@ -4767,10 +4807,12 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
    /* Stack reservation is rooted only at actual language entry paths. main is
       tail-entered by startup, so its first function owns no JSR return address;
       runtime initializer roots are called and therefore retain their first slot. */
+   if (stack_out) stack_memo = (call_stack_path_t *)xcalloc(node_count, sizeof(*stack_memo));
    for (i = 0; i < node_count; ++i) {
       const char *display = display_function_symbol(nodes[i].name);
       int depth;
       int weighted_depth;
+      call_stack_path_t stack = {0, 0};
       int main_root = !strcmp(display, "main");
       int init_root = symbol_is_init_function(display);
 
@@ -4779,16 +4821,23 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
       depth = call_graph_longest_depth_visit((int)i, edges, edge_count, depth_memo);
       weighted_depth = call_graph_longest_weighted_depth_visit(
          (int)i, edges, edge_count, node_banks, weighted_depth_memo);
+      if (stack_out)
+         stack = call_graph_peak_stack_visit((int)i, edges, edge_count, node_banks,
+                                            bankcall_descriptor_abi_enabled(cfg) != 0, stack_memo);
       if (main_root && tail_main) {
          if (depth > 0)
             depth--;
          if (weighted_depth > 0)
             weighted_depth--;
+         stack.bytes -= 2;
       }
       if (depth > max_depth)
          max_depth = depth;
       if (weighted_depth > max_weighted_depth)
          max_weighted_depth = weighted_depth;
+      if (stack_out && (stack.bytes > stack_out->bytes ||
+          (stack.bytes == stack_out->bytes && stack.bridges > stack_out->bridges)))
+         *stack_out = stack;
    }
    if (weighted_depth_out)
       *weighted_depth_out = (uint16_t)max_weighted_depth;
@@ -4808,6 +4857,7 @@ cleanup:
    free(component_has_cycle);
    free(depth_memo);
    free(weighted_depth_memo);
+   free(stack_memo);
    free(node_banks);
    return (uint16_t)max_depth;
 }
@@ -5250,6 +5300,7 @@ static void enforce_declaration_use_contracts(const input_set_t *in)
 static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
                                                uint16_t depth,
                                                uint16_t weighted_depth,
+                                               call_stack_path_t stack,
                                                size_t init_count,
                                                int full_startup)
 {
@@ -5271,12 +5322,10 @@ static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
    if (!target)
       return;
 
-   /* depth/weighted_depth already count active hardware return addresses from
-      the actual startup roots: main contributes no entry slot because startup
+   /* The peak path already includes both return addresses and the descriptor
+      bytes on that path. main contributes no entry slot when startup
       tail-jumps to it, while a runtime initializer contributes its real JSR.
-      A cross-bank edge contributes one additional two-byte return address for
-      the JSR inside the common trampoline entry. Descriptor-ABI bank calls also
-      carry one source-selector byte per active cross-bank edge. The stock startup also
+      The stock startup also
       preserves its two-byte init-table cursor while an init function runs.
       Full generic startup also has a real two-byte transient stack requirement
       during table-driven initialization. callstack_extra reserves a configuration-declared
@@ -5284,9 +5333,7 @@ static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
       or separately assembled routines. */
    if (weighted_depth < depth)
       weighted_depth = depth;
-   bytes = (uint32_t)weighted_depth * 2u;
-   if (bankcall_descriptor_abi_enabled(cfg) && weighted_depth > depth)
-      bytes += (uint32_t)(weighted_depth - depth);
+   bytes = (uint32_t)stack.bytes;
    /* Full startup has a real two-byte transient hardware-stack requirement
       while copying/zeroing through generic pointers.  This replaces the old
       accidental coverage supplied by main's impossible JSR return slot. */
@@ -5310,7 +5357,7 @@ static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
    snprintf(cfg->call_stack_region, sizeof(cfg->call_stack_region), "%s", target->name);
    cfg->call_stack_depth = depth;
    cfg->call_stack_weighted_depth = weighted_depth;
-   cfg->call_stack_bank_extra_slots = (uint16_t)(weighted_depth - depth);
+   cfg->call_stack_bank_extra_slots = (uint16_t)stack.bridges;
    cfg->call_stack_extra = target->callstack_extra;
    cfg->call_stack_size = (uint16_t)bytes;
    cfg->call_stack_start = (uint16_t)(end - bytes);
@@ -8517,7 +8564,7 @@ static uint16_t bank_placement_weighted_depth(const linker_config_t *cfg,
                                               const input_set_t *in)
 {
    uint16_t weighted = 0;
-   (void)enforce_symbol_backed_call_graph(in, cfg, &weighted,
+   (void)enforce_symbol_backed_call_graph(in, cfg, &weighted, NULL,
                                           selected_startup_tail_enters_main(in));
    return weighted;
 }
@@ -10724,6 +10771,125 @@ static int resident_local_tail_has_interior_entry(input_set_t *in, object_file_t
    return 0;
 }
 
+//! @brief Resolve a low-byte relocation to an ordinary RIOT cell and offset.
+static const object_layout_t *resident_restore_cell(const linker_config_t *cfg, input_set_t *in,
+                                                    object_file_t *obj, const o26_segment_t *image,
+                                                    const reloc_t *rel, uint16_t *offset)
+{
+   const object_layout_t *cell;
+   const memory_region_t *mem;
+   if (!rel || (rel->type & ~(O26_RTYPE_LAYOUT | O26_RTYPE_AUX)) != O26_RTYPE_LOW) return NULL;
+   cell = resident_tail_operand(in, obj, rel, replica_reloc_word(image, rel), offset);
+   mem = resident_local_tail_ram(cfg, cell);
+   return mem && mem->start >= 0x80 && (uint32_t)mem->start + mem->size <= 0x100 &&
+          *offset < cell->size ? cell : NULL;
+}
+
+//! @brief Accept at most one operand relocation, with no opcode/interior relocations.
+static int resident_restore_operand(const o26_segment_t *image, uint32_t at, size_t size,
+                                    const reloc_t **rel)
+{
+   size_t i;
+   *rel = NULL;
+   for (i = 0; i < image->reloc_count; ++i) {
+      const reloc_t *r = &image->relocs[i];
+      if (r->offset < at || r->offset >= at + size) continue;
+      if (*rel || r->offset != at + 1u) return 0;
+      *rel = r;
+   }
+   return 1;
+}
+
+//! @brief Prove an ordinary call can restore the caller from a known RIOT byte.
+//! The straight-line caller prefix initializes that byte. The resident body
+//! may loop, but cannot observe the return frame, mutate the byte, call out,
+//! or return without executing the complete mapper suffix.
+static int resident_call_restores_cell(const linker_config_t *cfg, input_set_t *in,
+                                       object_file_t *obj, const object_layout_t *source,
+                                       const o26_segment_t *image, const reloc_t *call,
+                                       object_file_t *target_obj, const object_layout_t *target,
+                                       const cartridge_bank_t *bank, uint16_t delta)
+{
+   const o26_segment_t *body = object_image_segment(target_obj, target->image_segid);
+   const object_layout_t *cell;
+   const reloc_t *rel;
+   const uint8_t *code;
+   uint16_t cell_offset;
+   unsigned int pc, call_pc, suffix;
+   int a = -1, saved = -1;
+   if (delta || !bank || !bank->has_bankcall_descriptor || bank->bankcall_descriptor == 0xff ||
+       (!c26_topology_is_3e(cfg) && !c26_topology_is_3ex(cfg)) || !body ||
+       target->size < 5 || target->size > 128 ||
+       (uint32_t)target->image_base + target->size > body->length ||
+       call->offset <= source->image_base || call->offset > image->length) return 0;
+   code = body->data + target->image_base;
+   suffix = target->size - 5u;
+   if (code[suffix] != 0xa4 || code[suffix+2] != 0x84 || code[suffix+3] != 0x3f ||
+       code[suffix+4] != 0x60 ||
+       !resident_restore_operand(body, target->image_base + suffix, 5, &rel) ||
+       !(cell = resident_restore_cell(cfg, in, target_obj, body, rel, &cell_offset))) return 0;
+
+   call_pc = call->offset - source->image_base - 1u;
+   if (call_pc > 32 || image->data[call->offset-1u] != 0x20 ||
+       resident_local_tail_has_interior_entry(in, obj, source)) return 0;
+   for (pc = 0; pc < call_pc; pc += 2) {
+      unsigned int at = source->image_base + pc;
+      uint16_t write_offset;
+      if (pc + 2u > call_pc || !resident_restore_operand(image, at, 2, &rel)) return 0;
+      switch (image->data[at]) {
+         case 0xa9: if (rel) return 0; a = image->data[at+1]; break;
+         case 0xa2: case 0xa0: if (rel) return 0; break;
+         case 0x85:
+            if (resident_restore_cell(cfg, in, obj, image, rel, &write_offset) != cell ||
+                write_offset != cell_offset) return 0;
+            saved = a;
+            break;
+         default: return 0;
+      }
+   }
+   if (saved != bank->bankcall_descriptor) return 0;
+
+   for (pc = 0; pc < suffix;) {
+      uint8_t op = code[pc];
+      size_t size = nmos6502_instruction_size(op);
+      if (pc + size > suffix || !resident_restore_operand(body, target->image_base + pc, size, &rel))
+         return 0;
+      if (nmos6502_is_branch(op)) {
+         int dest = (int)pc + 2 + (int8_t)code[pc+1];
+         size_t i;
+         if (rel || dest < 0 || (unsigned int)dest > suffix ||
+             !resident_tail_boundary(target, body, (unsigned int)dest)) return 0;
+         for (i = 0; i < target_obj->branch_count; ++i) {
+            const branch_t *branch = &target_obj->branches[i];
+            if (branch->segid == target->segid && branch->source == target->packed_base + pc &&
+                branch->target != target->packed_base + (unsigned int)dest) return 0;
+         }
+      }
+      else if (op == 0x9d) {
+         const object_layout_t *ram;
+         const memory_region_t *mem;
+         uint16_t offset;
+         if (!rel || (rel->type & ~O26_RTYPE_LAYOUT) != O26_RTYPE_SWAPRAM_WRITE_ADDR ||
+             !(ram = resident_tail_operand(in, target_obj, rel, replica_reloc_word(body, rel), &offset)) ||
+             !(mem = startup_simple_layout_run_memory(cfg, ram)) || !mem->swapram ||
+             !mem->has_swapram_windows || ram->size > mem->bank_size || offset >= ram->size ||
+             mem->swapram_write_window < 0x1000 ||
+             (uint32_t)mem->swapram_write_window + mem->bank_size - ram->size + offset + 255u >= 0x2000u)
+            return 0; /* Effective and dummy-read addresses stay in cartridge space for all X. */
+      }
+      else if (op == 0xa9) {
+         if (rel && (rel->type & ~(O26_RTYPE_LAYOUT | O26_RTYPE_AUX)) != O26_RTYPE_SWAPRAM_BANK) return 0;
+      }
+      else if (op == 0x85) {
+         if (rel || code[pc+1] != 0x3e) return 0;
+      }
+      else if (rel || (op != 0xa8 && op != 0x98 && op != 0xe0 && op != 0xca && op != 0x09))
+         return 0;
+      pc += size;
+   }
+   return 1;
+}
+
 //! @brief Recognize a complete immediate bank-select epilogue at an exported entry.
 //! No stack observer, call, or caller-side value can affect this byte sequence.
 static int resident_fixed_mapper_suffix(const object_file_t *obj,
@@ -10785,6 +10951,45 @@ static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
    }
 }
 
+//! @brief Include checked ordinary assembly JSRs in the same graph as C26 calls.
+static void call_graph_collect_checked_jsrs(const input_set_t *in,
+                                             call_graph_node_t **nodes, size_t *node_count,
+                                             call_graph_edge_t **edges, size_t *edge_count)
+{
+   size_t i, s, r;
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      const o26_segment_t *segments[] = { &obj->text, &obj->data };
+      const uint8_t segids[] = { O26_SEG_TEXT, O26_SEG_DATA };
+      for (s = 0; s < sizeof(segments) / sizeof(segments[0]); ++s) {
+         const o26_segment_t *image = segments[s];
+         for (r = 0; r < image->reloc_count; ++r) {
+            const reloc_t *rel = &image->relocs[r];
+            const object_layout_t *source, *target;
+            const char *caller, *callee;
+            object_file_t *target_obj;
+            char *from_name, *to_name;
+            int from, to;
+            uint16_t delta;
+            if (!rel->checked_resident_jsr) continue;
+            source = find_layout_for_image_offset(obj, segids[s], rel->offset);
+            target = read_hazard_reloc_target((input_set_t *)in, obj, rel,
+                        rel->checked_resident_operand, &delta, NULL);
+            if (!target || delta || !(caller = call_graph_layout_function_name(source)) ||
+                !(callee = call_graph_layout_function_name(target)) ||
+                !(target_obj = resident_tail_owner((input_set_t *)in, target))) continue;
+            from_name = call_graph_object_function_name(obj, caller);
+            to_name = call_graph_object_function_name(target_obj, callee);
+            from = call_graph_find_or_add_node(nodes, node_count, from_name);
+            to = call_graph_find_or_add_node(nodes, node_count, to_name);
+            call_graph_add_edge(edges, edge_count, from, to);
+            free(from_name);
+            free(to_name);
+         }
+      }
+   }
+}
+
 //! @brief Retain logical lifetime edges but charge only actual emitted call frames.
 static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t *nodes,
                                   call_graph_edge_t *edges, size_t count, int linked)
@@ -10796,7 +11001,7 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
       const object_layout_t *target = call_graph_find_function_layout(in, nodes[edges[i].to].name, NULL);
       uint16_t target_delta = 0;
       const o26_segment_t *image;
-      int found = 0, ordinary = 0, eligible = 0;
+      int found = 0, ordinary = 0, checked = 0, unchecked = 0, eligible = 0;
       if (!source || !owner || !(image = object_image_segment(owner, source->image_segid))) continue;
       /* Most logical edges have no lowered tail. Avoid resolving unrelated
          relocations, especially during conservative pre-placement sizing. */
@@ -10808,13 +11013,13 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
             break;
          }
       }
-      if (!eligible) continue;
+      if (!eligible && !source->has_checked_resident_jsr) continue;
       if (!target) {
          const symbol_t *sym;
          target = read_hazard_export_layout((input_set_t *)in, nodes[edges[i].to].name, &sym);
          if (!target || !sym || target->segid != O26_SEG_TEXT) continue;
          target_delta = (uint16_t)(sym->value - target->packed_base);
-         if (!target_delta) continue;
+            if (!eligible || !target_delta) continue;
       }
       for (r = 0; r < image->reloc_count; ++r) {
          const reloc_t *rel = &image->relocs[r];
@@ -10823,16 +11028,34 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
          if (rel->offset <= source->image_base ||
              rel->offset >= (uint32_t)source->image_base + source->size ||
              (control != O26_RTYPE_CONTROL_JSR && control != O26_RTYPE_CONTROL_JMP)) continue;
-         if (linked) {
-            if (replica_reloc_word(image, rel) != target->load_addr + target_delta) continue;
+         if (rel->checked_resident_jsr) {
+            if (read_hazard_reloc_target((input_set_t *)in, (object_file_t *)owner, rel,
+                    rel->checked_resident_operand, &delta, NULL) != target || delta != target_delta) continue;
+         } else if (linked) {
+            /* A remaining bridge JSR points at the corridor in the linked image.
+               The following bank-target record still names its logical callee. */
+            if (jsr_has_inline_bank_target(owner, source->image_segid, rel)) {
+               size_t q;
+               for (q = 0; q < image->reloc_count; ++q) {
+                  const reloc_t *payload = &image->relocs[q];
+                  if (payload->offset == rel->offset + 2u && relocation_is_bank_target(payload) &&
+                      replica_reloc_word(image, payload) == target->load_addr + target_delta) break;
+               }
+               if (q == image->reloc_count) continue;
+            } else if (replica_reloc_word(image, rel) != target->load_addr + target_delta) continue;
          }
          else if (read_hazard_reloc_target((input_set_t *)in, (object_file_t *)owner, rel,
                replica_reloc_word(image, rel), &delta, NULL) != target || delta != target_delta) continue;
-         if (control == O26_RTYPE_CONTROL_JMP && image->data[rel->offset - 1u] == 0x4c &&
+         if (eligible && control == O26_RTYPE_CONTROL_JMP && image->data[rel->offset - 1u] == 0x4c &&
              resident_call_is_void_tail(owner, source, rel)) found = 1;
-         else ordinary = 1;
+         else {
+            ordinary = 1;
+            if (rel->checked_resident_jsr) checked = 1;
+            else unchecked = 1;
+         }
       }
       edges[i].tail_transfer = found && !ordinary;
+      edges[i].checked_direct = checked && !unchecked;
    }
 }
 
@@ -10852,7 +11075,10 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, in
             uint16_t delta;
             object_layout_t *target;
             const object_layout_t *source;
-            if (!jsr_has_inline_bank_target(obj, segids[s], call)) continue;
+            int payload;
+            if ((call->type & O26_RTYPE_CONTROL_MASK) != O26_RTYPE_CONTROL_JSR ||
+                call->checked_resident_jsr) continue;
+            payload = jsr_has_inline_bank_target(obj, segids[s], call);
             target = read_hazard_reloc_target(in, obj, call,
                         replica_reloc_word(seg, call), &delta, NULL);
             if (!target || !c26_bank_directly_visible(cfg, NULL,
@@ -10870,16 +11096,32 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, in
                         target_obj = &in->objects[oi];
                if (target_obj && !find_replica_group_by_layout(in, target_obj,
                       (uint16_t)(target - target_obj->layouts), NULL)) {
-                  int tail = resident_call_is_void_tail(obj, source, call);
+                  int cell = 0;
+                  int tail = payload ? resident_call_is_void_tail(obj, source, call) : 0;
                   if (early && tail) continue;
                   if (tail == 2 && !resident_checked_tail(cfg, in, target_obj, target,
                          bank_placement_layout_bank(cfg, source), delta)) tail = 0;
-                  if (tail != 2 && !resident_call_preserves_mapping(cfg, target_obj, target,
-                         bank_placement_layout_bank(cfg, source), delta, early)) continue;
+                  if (!payload || (tail != 2 && !resident_call_preserves_mapping(cfg, target_obj, target,
+                         bank_placement_layout_bank(cfg, source), delta, early))) {
+                     if (tail || !resident_call_restores_cell(cfg, in, obj, source, seg, call,
+                             target_obj, target, bank_placement_layout_bank(cfg, source), delta)) continue;
+                     cell = 1;
+                  }
                   object_layout_t *mutable_source = &obj->layouts[source - obj->layouts];
+                  if (!payload) {
+                     call->checked_resident_jsr = 1;
+                     call->checked_resident_operand = replica_reloc_word(seg, call);
+                     mutable_source->has_checked_resident_jsr = 1;
+                     continue;
+                  }
                   int relaxed = relax_resident_call(in, obj, mutable_source, seg, r, tail);
                   if (!relaxed && tail)
                      relaxed = relax_resident_call(in, obj, mutable_source, seg, r, 0);
+                  if (relaxed && cell) {
+                     call->checked_resident_jsr = 1;
+                     call->checked_resident_operand = replica_reloc_word(seg, call);
+                     mutable_source->has_checked_resident_jsr = 1;
+                  }
                   changed |= relaxed;
                }
             }
@@ -13560,6 +13802,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
    for (i = 0; i < in->object_count; ++i)
       call_graph_collect_from_object(&in->objects[i], &nodes, &node_count,
                                      &edges, &edge_count, 0);
+   call_graph_collect_checked_jsrs(in, &nodes, &node_count, &edges, &edge_count);
 
    fprintf(fp, "\nCALL GRAPH\n");
    call_graph_mark_tails(in, nodes, edges, edge_count, 1);
@@ -13573,7 +13816,8 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
                                             &caller_obj);
       from_bank = call_graph_function_bank(cfg, in, nodes[edges[i].from].name);
       to_bank = call_graph_function_bank(cfg, in, nodes[edges[i].to].name);
-       bridge = !edges[i].tail_transfer && from_bank && to_bank && from_bank != to_bank;
+       bridge = !edges[i].tail_transfer && !edges[i].checked_direct &&
+          from_bank && to_bank && from_bank != to_bank;
       {
          char from_display[512];
          char to_display[512];
@@ -13627,9 +13871,8 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
                int candidate;
                if (edges[j].from != current)
                   continue;
-               bridge = banks[current] && banks[edges[j].to] &&
-                        banks[current] != banks[edges[j].to];
-               candidate = 1 + bridge + memo[edges[j].to];
+               bridge = call_graph_edge_bridge(&edges[j], banks);
+               candidate = (edges[j].tail_transfer ? 0 : 1) + bridge + memo[edges[j].to];
                if (candidate != memo[current])
                   continue;
                if (chosen < 0 ||
@@ -13686,7 +13929,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
    }
    fprintf(fp,
            "  TOTAL source-bytes=$%04X hidden-bytes=$%04X total-bytes=$%04X\n",
-           (unsigned)(layout->call_stack_weighted_depth * 2u),
+           (unsigned)(layout->call_stack_size - hidden_total),
            (unsigned)hidden_total, layout->call_stack_size);
 
    for (i = 0; i < node_count; ++i)
@@ -15106,12 +15349,13 @@ int main(int argc, char **argv)
    relax_same_fixed_tails(&cfg, &inputs);
    {
       uint16_t weighted_call_depth = 0;
+      call_stack_path_t stack;
       uint16_t call_depth = enforce_symbol_backed_call_graph(
-         &inputs, &cfg, &weighted_call_depth,
+         &inputs, &cfg, &weighted_call_depth, &stack,
          selected_startup_tail_enters_main(&inputs));
       size_t init_count = count_init_functions_in_input(&inputs);
       reserve_call_stack_from_call_graph(&cfg, call_depth,
-                                         weighted_call_depth, init_count,
+                                         weighted_call_depth, stack, init_count,
                                          selected_objects_have_export(
                                             &inputs, "__vcsc_startup_full") ||
                                          selected_objects_have_export(

@@ -136,4 +136,23 @@ $map_text =~ /JSR entry=.*source=BANK0 hotspot=\$1FF9 destination=BANK1 hotspot=
 $map_text =~ /JSR entry=.*source=BANK1 hotspot=\$1FF8 destination=BANK0 hotspot=\$1FF9/
    or die "map omitted BANK1-to-BANK0 nested source call\n$map_text";
 
+# Both paths use four return slots, but only the banked path saves two
+# descriptor bytes. The deepest source path never uses either descriptor.
+write_file($src, <<'SRC');
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+uint8_t hits;
+bank3 void leaf(void) { hits++; }
+bank3 void direct3(void) { leaf(); hits++; }
+bank3 void direct2(void) { direct3(); hits++; }
+bank3 void direct1(void) { direct2(); hits++; }
+bank1 void switched(void) { hits++; }
+bank0 void bridge(void) { switched(); hits++; }
+bank3 void main(void) { direct1(); bridge(); }
+SRC
+require_ok('link paths whose descriptor and ordinary depths differ',
+           $vcsc, '-I', "$repo/libraries/vcs", '-Map', $map, '-o', $bin, $src);
+$map_text = slurp($map);
+$map_text =~ /CALL STACK\n  region=ram depth=4 bytes=\$000A physical=\$00F6-\$00FF extra=\$0000 weighted-depth=4 bank-extra-slots=2/
+   or die "descriptor bytes must follow the banked path, not the deepest source path\n$map_text";
+
 print "banked JSR call stack weighted\n";

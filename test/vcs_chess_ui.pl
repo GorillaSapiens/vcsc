@@ -186,7 +186,12 @@ my$cache_port=$reversal_port-46+6*64;
 $opening_fill eq pack('C6vC4vC7',0x98,0xe0,63,0xd0,6,0x9d,$cache_port,0xca,0xd0,0xfa,0x9d,$cache_port,
    0x09,0,0xa4,mapped_symbol('ui_glyph'),0x84,0x3f,0x60)
    && (($cache_port&255)+63)<256 && (($opening_write+10)>>8)==(($opening_write+16)>>8)
-   or die'opening writer must preserve the page-safe descending fill, final entry and caller ROM restoration';
+    or die'opening writer must preserve the page-safe descending fill, final entry and caller ROM restoration';
+my$opening_seed=mapped_symbol('ui_opening_seed');
+$map=~/CODE\.bank1\.__vcsc_function\$ui_opening_seed\s+load=\$[0-9A-Fa-f]+\s+size=\$0001\b/
+   && substr($normal,2048+$opening_seed-0x1000,1) eq chr(0x60)
+   && $map!~/^  EDGE ui_opening_seed -> ui_opening_write\b/m
+   or die'manual-analysis image must not emit the disabled opening-cache call';
 # The mapper must see a zero Y index so the dummy read cannot hit another page.
 my$setup_write=substr($normal,7*2048+mapped_symbol('ir_setup_write')-0x1800,78);
 my$port_write=pack('C*',0xa0,0,0xa5,mapped_symbol('value'),0x91,mapped_symbol('write_port'));

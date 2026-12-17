@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**163 accepted conversions, 13 pending, zero unvisited**. Hover blocks 8/9
+**164 accepted conversions, 12 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **163 C26 markers** (all accepted) and
-**13 retained assembly markers**,
+inventory now has **164 C26 markers** (all accepted) and
+**12 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1692,6 +1692,33 @@ routine change; all bank occupancy, routine layouts, 126 RIOT bytes and all
 nine stack metrics match. The canonical ROM matches the isolated trial.
 Nine focused checks, the 512-case timed CPU oracle, **1015/1015** iteration
 checks and **18/18** full chess tests passed. Evidence: `opening-write-418/`.
+
+### Follow-up 420: opening seed parity, rejected stack reserve
+
+The isolated C26 `ui_opening_seed` keeps the cache fill before the `ui_check`
+write. A checked resident-call proof removes the fallback mapper bridge
+and reproduces the complete preceding ROM byte for byte. The linker still
+charges the newly visible C26 edge as bridged, however; the RIOT reserve
+increases from 126 to 128 bytes. Keep the current assembly and exact stack
+assertions. Evidence: `opening-seed-420/`.
+
+### Follow-up 420: accept the opening seed with corrected stack accounting
+
+Conversion **164** replaces `ui_opening_seed` in the generator and generated
+source. The linker proves that the writer restores the caller's ROM from
+the initialized RIOT byte and counts the resulting direct JSR as one frame.
+It charges return addresses and mapper selector bytes on the same call path,
+keeping the bridge wherever any call site on an edge still needs it.
+
+The canonical ROM is byte-identical to `opening-write-418/production`.
+Rebuilding the retained assembly with the corrected linker gives identical
+layouts and all nine stack metrics. The older linker's reported source depth
+was four; both corrected builds report five because they count the existing
+assembly JSR. Weighted depth stays eight, with 22 hardware-stack bytes and
+126 RIOT bytes total. Cache-disabled fixtures emit only RTS. All eight
+focused checks, the timed CPU oracle, and **1015/1015** iteration checks
+passed. The unchanged production ROM inherits sweep 418's full chess result.
+Evidence: `opening-seed-420/stack-accounting/`.
 
 ### Current validation policy
 

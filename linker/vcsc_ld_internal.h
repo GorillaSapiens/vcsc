@@ -265,6 +265,7 @@ typedef struct {
    uint32_t placement_cut_weight;
    read_hazard_constraint_t *read_hazard_constraints;
    size_t read_hazard_constraint_count;
+   int has_checked_resident_jsr;
 } object_layout_t;
 
 #define BANK_PLACEMENT_NONE      0
@@ -280,6 +281,9 @@ typedef struct {
    uint8_t aux_low;
    int has_aux_low;
    int has_layout_index;
+   /* In-memory only: a checked resident JSR, and its pre-relocation operand. */
+   int checked_resident_jsr;
+   uint16_t checked_resident_operand;
 } reloc_t;
 
 //! Source-correlated statement metadata carried from assembler objects.
@@ -410,6 +414,7 @@ typedef struct {
    int from;
    int to;
    int tail_transfer;
+   int checked_direct;
 } call_graph_edge_t;
 
 typedef struct {

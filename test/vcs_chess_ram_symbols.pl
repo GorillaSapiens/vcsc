@@ -76,6 +76,17 @@ $map=~/BSS\.swapram\.__vcsc_noinit\$\.__vcsc_object\$chess_work\s+logical=\$[0-9
 !$bank{$1}&&keys(%bank)==9 or die'work/raster overlap';
 $map=~/^\s+\$([0-9a-f]+)\s+ir_draw_banks\s+\//mi or die'bank relocation table';my$address=hex$1;
 my$rom=load("$out/symbolic/vcs_chess.3e.bin");
+my%opening_symbols;
+for my$name(qw(ui_opening_seed ui_opening_write ui_glyph ui_check)){
+ $map=~/^\s+\$([0-9a-f]+)\s+\Q$name\E\s+\//mi or die"missing $name";
+ $opening_symbols{$name}=hex($1);
+}
+$map=~/CODE\.bank1\.__vcsc_function\$ui_opening_seed\s+load=\$[0-9A-Fa-f]+\s+size=\$0010\b/
+ && substr($rom,2048+($opening_symbols{ui_opening_seed}&2047),16) eq pack('C9vC5',
+    0xa9,1,0x85,$opening_symbols{ui_glyph},0xa2,63,0xa9,70,0x20,$opening_symbols{ui_opening_write},
+    0xa9,124,0x85,$opening_symbols{ui_check},0x60)
+ && $map=~/^  EDGE ui_opening_seed -> ui_opening_write slots=1 [^\n]*$/m && $& !~ /bank-bridge=yes/
+ or die'opening seed must fill through one direct frame before writing ui_check';
 substr($rom,7*2048+($address&2047),9)eq pack('C*',@high) or die'bank table lost linker relocations';
 ($address&255)<=247 or die'indexed bank table crosses a page';
 $map=~/^\s+ram\s+used=126 bytes .*objects=104 bytes hardware-stack=22 bytes/m or die'RIOT budget changed';
