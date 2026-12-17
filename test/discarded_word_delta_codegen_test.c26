@@ -18,6 +18,14 @@
 // expectasm: sbc pointer + 1
 // expectasm: sbc negated
 // expectasm: sbc negated + 1
+// expectasmordered: .proc update_member
+// expectasmordered: sec
+// expectasmordered: lda sample + 1
+// expectasmordered: sbc #$10
+// expectasmordered: sta  sample + 1
+// expectasmordered: lda sample + 2
+// expectasmordered: sbc #$00
+// expectasmordered: sta  sample + 2
 include "machine_6502.c26"
 
 uint16_t total;
@@ -27,6 +35,11 @@ uint8_t swapped[2];
 uint16_t negated;
 uint16_t amount;
 uint8_t *pointer;
+struct Sample {
+   uint8_t tag;
+   uint16_t word;
+};
+Sample sample;
 
 void update(void) {
    total += delta;
@@ -52,6 +65,10 @@ void negate_pointer_source(void) {
 
 void negate_pointer_destination(void) {
    pointer := (uint8_t *)(-negated);
+}
+
+void update_member(void) {
+   sample.word -= 16;
 }
 
 void main(void) {

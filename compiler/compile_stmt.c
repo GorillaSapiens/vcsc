@@ -6338,7 +6338,7 @@ static bool compile_discarded_u16_delta(ASTNode *stmt, Context *ctx) {
        !(rhs = (ASTNode *)unwrap_expr_node(store->children[2])) || rhs->kind != AST_INTEGER ||
        literal_annotation_type(rhs) || !expr_is_integer_constant_expr(rhs, &value) || value < 0 || value > 65535 ||
        !(lhs = (ASTNode *)unwrap_expr_node(store->children[1])) || classify_incdec_lvalue_expr(lhs, NULL, NULL) ||
-       !direct_word_update_target(ctx, lhs, expr_bare_identifier_name(lhs), &lv, symbol, sizeof(symbol))) return false;
+       !direct_word_access_target(ctx, lhs, &lv, symbol, sizeof(symbol))) return false;
    require_lvalue_readable(&lv);
    require_lvalue_writable(&lv);
    emit_lvalue_semantic_use(ctx, &lv, "read");
@@ -6725,34 +6725,51 @@ static const char *private_u8_region_initializer(ASTNode *list, int start, int e
    return name;
 }
 
-//! @brief Keep a private bounded index in X for two adjacent mapped stores.
-static bool compile_mapped_store_pair(ASTNode *list, int start, Context *ctx) {
+//! @brief Keep a private bounded index in X for two mapped stores or guards.
+static bool compile_mapped_index_pair(ASTNode *list, int start, Context *ctx) {
    ASTNode *init;
    const char *name;
    ContextEntry *entry;
    int upper;
-   bool eligible;
+   bool stores, guards = true;
+   ASTNode *jump[2];
    if (!ctx || ctx->statement_root != list || ctx->register_x_active || start + 2 >= list->count ||
        !(name = private_u8_region_initializer(list, start, start + 2, start, ctx, &init)) ||
        dual_index_mentions(init, name) || !stmt_ordinary_byte_index(ctx, init) ||
        !direct_u8_expr_range(ctx, init, NULL, &upper) || !(entry = ctx_lookup(ctx, name))) return false;
    entry->is_register_x = true;
    ctx->register_x_active = true;
-   eligible = compile_mapped_u8_store(ctx, list->children[start + 1], upper, false) &&
-              compile_mapped_u8_store(ctx, list->children[start + 2], upper, false);
+   stores = compile_mapped_u8_store(ctx, list->children[start + 1], upper, false) &&
+            compile_mapped_u8_store(ctx, list->children[start + 2], upper, false);
+   for (int i = 0; i < 2 && !stores; ++i) {
+      ASTNode *guard = list->children[start + 1 + i];
+      if (!(jump[i] = conditional_goto_arm(guard, ctx)) ||
+          !compile_mapped_u8_compare(ctx, guard->children[0], upper, NULL)) {
+         guards = false;
+         break;
+      }
+   }
    entry->is_register_x = false;
    ctx->register_x_active = false;
-   if (!eligible) return false;
+   if (!stores && !guards) return false;
 
    emit_statement_source_marker(list->children[start]);
    if (!compile_direct_u8_expr_to_index_register(ctx, init, 'x'))
-      error_unreachable("validated mapped-store index could not be lowered");
+      error_unreachable("validated mapped byte index could not be lowered");
    entry->is_register_x = true;
    ctx->register_x_active = true;
-   for (int i = start + 1; i <= start + 2; ++i) {
-      emit_statement_source_marker(list->children[i]);
-      if (!compile_mapped_u8_store(ctx, list->children[i], upper, true))
-         error_unreachable("validated mapped-store pair could not be lowered");
+   for (int i = 0; i < 2; ++i) {
+      ASTNode *stmt = list->children[start + 1 + i];
+      emit_statement_source_marker(stmt);
+      if (stores) {
+         if (!compile_mapped_u8_store(ctx, stmt, upper, true))
+            error_unreachable("validated mapped-store pair could not be lowered");
+      } else {
+         char target[512];
+         guard_goto_target(jump[i], ctx, target, sizeof(target));
+         if (!compile_mapped_u8_compare(ctx, stmt->children[0], upper, target))
+            error_unreachable("validated mapped guard pair could not be lowered");
+      }
    }
    entry->is_register_x = false;
    ctx->register_x_active = false;
@@ -8595,7 +8612,7 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
    for (int i = start_index; i < node->count; i++) {
       ASTNode *stmt = node->children[i];
-      if (compile_mapped_store_pair(node, i, ctx)) {
+      if (compile_mapped_index_pair(node, i, ctx)) {
          clear_pointer_low_range_fact(ctx);
          i += 2;
          continue;

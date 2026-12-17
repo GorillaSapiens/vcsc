@@ -4,6 +4,11 @@
 include "machine_6502.c26"
 uint16_t value;
 uint16_t input;
+struct Sample {
+   uint8_t tag;
+   uint16_t word;
+};
+Sample sample;
 void finish(uint8_t code) {
    $X := code;
    $Y := 0;
@@ -11,6 +16,12 @@ void finish(uint8_t code) {
    asm jsr $ffff;
 }
 void main(void) {
+   sample.tag := 0xa5;
+   sample.word := 0x0100;
+   sample.word -= 16;
+   if (sample.tag != 0xa5 || sample.word != 0x00f0) { finish(3); }
+   sample.word += 0xff10;
+   if (sample.tag != 0xa5 || sample.word) { finish(4); }
    input := 0;
    do {
       value := input;

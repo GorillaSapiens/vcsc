@@ -291,6 +291,34 @@ int main(int argc,char**argv){
         call("ai_reversal_score",7);
         Machine::check(state("ui_colors")==100&&!m.riot.at(sy.at("ui_colors")-127),"ordinary development is not charged a reversal penalty");
     }
+    for(unsigned color=0;color<2;++color)for(unsigned high=0;high<256;++high)
+    for(unsigned ply:{0u,1u,6u})for(unsigned matched:{0u,1u,2u}){
+        const unsigned pair=46+2*color, score=sy.at("ui_colors")-128;
+        state("ai_ply")=uint8_t(ply);state("ui_game")=uint8_t(color|0xa4);
+        state("ui_cursor")=31;state("ui_selected")=42;
+        m.ram[9][pair]=uint8_t(matched>0?31:32);
+        m.ram[9][pair+1]=uint8_t(matched>1?42:43);
+        m.ram[9][48-2*color]=31;m.ram[9][49-2*color]=42;
+        const uint8_t low=uint8_t(high^0xa5);
+        m.riot.at(score)=low;m.riot.at(score+1)=uint8_t(high);
+        const auto saved=m.ram[9];
+        const bool eligible=!ply&&high!=117&&high!=138;
+        const unsigned before=(high<<8)+low;
+        const bool penalized=eligible&&matched==2;
+        const unsigned expected=(before-(penalized?16u:0u))&65535u;
+        const unsigned flags=(penalized?((before>=16?1u:0u)|(((before^expected)&0x8000)?0x40u:0u)):
+                              (ply?0x40u:0x41u));
+        cpu.SetX(71);cpu.SetY(93);cpu.SetP(0x60);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ai_reversal_score",2,&min_sp);
+        Machine::check(m.ram[9]==saved&&m.riot.at(score)==uint8_t(expected)&&m.riot.at(score+1)==expected>>8,
+                       "reversal score changes only a matching root non-mate score, including low-byte borrow");
+        Machine::check(m.bank==2&&!m.ram_on&&cpu.GetA()==2&&cpu.GetX()==(eligible?2*color:71)&&cpu.GetY()==93&&
+                       min_sp==0xfd&&cpu.GetS()==0xff,"reversal score preserves the path-specific mapper, registers and stack");
+        const unsigned budget=ply?17:high==117?24:high==138?28:matched==0?55:matched==1?64:81;
+        Machine::check((cpu.GetP()&0xc3)==flags&&cycles-start<=budget,"reversal score preserves flags and path cycle budgets");
+    }
     call("ai_reversal_clear",7);
     // Turn-entry visibility delay is separate from the engine's frame clock.
     state("ui_pause")=30;state("ui_dirty")=12;state("ui_dirty_next")=255;state("ui_ep")=255;

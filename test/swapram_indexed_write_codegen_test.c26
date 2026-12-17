@@ -30,11 +30,25 @@
 // expectasmordered: sta .swapram_write_addr(record + 47),x
 // expectasmordered: .proc store_pair_crossing
 // expectasmordered: sta (ptr0),y
+// expectasmordered: .proc compare_pair
+// expectasmordered: tax
+// expectasmordered: lda .swapram_read_addr(record + 46),x
+// expectasmordered: cmp bytes
+// expectasmordered: bne @user_done
+// expectasmordered: lda .swapram_read_addr(record + 47),x
+// expectasmordered: cmp bytes + 1
+// expectasmordered: bne @user_done
+// expectasmordered: .proc compare_pair_crossing
+// expectasmordered: sta compare_pair_crossing$i
+// expectasmordered: lda (ptr0),y
+// expectasmordered: .proc compare_pair_out_of_bounds
+// expectasmordered: sta compare_pair_out_of_bounds$i
 include "machine_6502.c26"
 
 mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
 align(256) noinit work uint8_t record[300];
 uint8_t *swapram_write_addr(uint8_t *object);
+uint8_t *swapram_read_addr(uint8_t *object);
 enum SampleSize { SAMPLE_BYTES := 32 };
 uint8_t bytes[SAMPLE_BYTES];
 uint8_t marker;
@@ -90,6 +104,45 @@ void store_pair_crossing(void) {
    uint8_t i := (marker & 1) << 1;
    (*(uint8_t *)(swapram_write_addr(record) + 253 + i)) := bytes[0];
    (*(uint8_t *)(swapram_write_addr(record) + 254 + i)) := bytes[1];
+}
+
+void compare_pair(void) {
+   uint8_t i := (marker & 1) << 1;
+   if ((*(uint8_t *)(swapram_read_addr(record) + 46 + i)) != bytes[0]) {
+      goto done;
+   }
+   if ((*(uint8_t *)(swapram_read_addr(record) + 47 + i)) != bytes[1]) {
+      goto done;
+   }
+   marker := 0;
+   done:
+   ;
+}
+
+void compare_pair_crossing(void) {
+   uint8_t i := (marker & 1) << 1;
+   if ((*(uint8_t *)(swapram_read_addr(record) + 253 + i)) != bytes[0]) {
+      goto done;
+   }
+   if ((*(uint8_t *)(swapram_read_addr(record) + 254 + i)) != bytes[1]) {
+      goto done;
+   }
+   marker := 0;
+   done:
+   ;
+}
+
+void compare_pair_out_of_bounds(void) {
+   uint8_t i := (marker & 1) << 1;
+   if ((*(uint8_t *)(swapram_read_addr(record) + 297 + i)) != bytes[0]) {
+      goto done;
+   }
+   if ((*(uint8_t *)(swapram_read_addr(record) + 298 + i)) != bytes[1]) {
+      goto done;
+   }
+   marker := 0;
+   done:
+   ;
 }
 
 void main(void) {

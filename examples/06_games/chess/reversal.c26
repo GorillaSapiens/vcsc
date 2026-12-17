@@ -19,39 +19,26 @@ bank7 void ai_reversal_remember(void) {
    CHESS_ROM_SELECT := 3;
 }
 bank7 void ai_reversal_score(void) {
-   // ASM-MIGRATION: problematic (reversal.c26:ai_reversal_score:3). sweep-100 symbolic history reads/word penalty overflow bank7.
-   asm {
-      lda.z ai_ply
-      bne @done
-      ; Leave proven mate distances exact, including unavoidable losing mates.
-      lda.z ui_colors + 1
-      cmp #117
-      beq @done
-      cmp #138
-      beq @done
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      lda.z ui_game
-      and #1
-      asl a
-      tax
-      lda CHESS_REVERSAL_READ,x
-      cmp.z ui_cursor
-      bne @done
-      lda CHESS_REVERSAL_READ + 1,x
-      cmp.z ui_selected
-      bne @done
-      sec
-      lda.z ui_colors
-      sbc #16
-      sta.z ui_colors
-      lda.z ui_colors + 1
-      sbc #0
-      sta.z ui_colors + 1
-      @done:
-      lda #2
-      sta CHESS_ROM_SELECT
+   // C26-MIGRATION: reversal.c26:ai_reversal_score:3; apply the root-only reversal penalty (sweep-417).
+   if (ai_ply) {
+      goto restore;
    }
+   // Leave proven mate distances exact, including unavoidable losing mates.
+   if (ui_colors.bytes[1] == 117) {
+      goto restore;
+   }
+   if (ui_colors.bytes[1] == 138) {
+      goto restore;
+   }
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   uint8_t history_pair := (ui_game & 1) << 1;
+   if ((*(uint8_t *)(swapram_read_addr(chess_work) + CHESS_REVERSAL_OFFSET + history_pair)) != ui_cursor) {
+      goto restore;
+   }
+   if ((*(uint8_t *)(swapram_read_addr(chess_work) + CHESS_REVERSAL_OFFSET + 1 + history_pair)) != ui_selected) {
+      goto restore;
+   }
+   ui_colors.word -= 16;
+   restore:
+   CHESS_ROM_SELECT := 2;
 }

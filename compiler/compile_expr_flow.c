@@ -1741,16 +1741,15 @@ static bool classify_mapped_u8_address(Context *ctx, ASTNode *expr, bool write,
        !resolve_lvalue(ctx, expr, &byte) || byte.pointer_expr != base || byte.size != 1 || byte.deref_depth ||
        !type_is_unsigned_integer(byte.type) || type_is_bcd_integer(byte.type)) return false;
 
-   if (write && indexed) {
-      /* STA abs,X performs a dummy read. Only fold when every possible byte
-         index stays in the base page, so a split write window cannot corrupt
-         a different byte on that read. Other placements use the pointer path. */
+   if (indexed && (write || max_x >= 0)) {
+      /* STA abs,X and page-crossing LDA abs,X perform dummy reads. For
+         bounded window accesses, keep those reads out of other pages. */
       long long max_index = object.size - offset - 1;
       if (max_index > 255) max_index = 255;
       if (max_x > max_index) return false;
       if (max_x >= 0) max_index = max_x;
       if (!direct_lvalue_is_page_base(&object) ||
-          !swapram_window_preserves_page_alignment(object.mem_region_name, true) ||
+           !swapram_window_preserves_page_alignment(object.mem_region_name, write) ||
           (offset & 255) + max_index > 255) return false;
    }
    *byte_out = byte;
@@ -1790,6 +1789,28 @@ bool compile_mapped_u8_store(Context *ctx, ASTNode *stmt, int max_x, bool genera
    require_lvalue_writable(&dst);
    if (!emit_load_direct_byte_operand(ctx, &src)) error_unreachable("validated mapped byte copy failed");
    emit(&es_code, "    sta %s\n", operand);
+   return true;
+}
+
+//! @brief Compare a bounded mapped read to an ordinary byte using a live X.
+bool compile_mapped_u8_compare(Context *ctx, ASTNode *test, int max_x, const char *label) {
+   char operand[384];
+   LValueRef lhs;
+   DirectByteOperand rhs;
+   test = (ASTNode *)unwrap_expr_node(test);
+   if (max_x < 0 || !test || test->count != 2 || (strcmp(test->name, "==") && strcmp(test->name, "!=")) ||
+       !classify_mapped_u8_address(ctx, test->children[0], false, true, max_x,
+                                   &lhs, operand, sizeof(operand)) ||
+       !classify_direct_u8_value_operand(ctx, test->children[1], &rhs) ||
+       !direct_byte_operand_is_plain_uint8(&rhs) || !direct_byte_operand_is_alu_memory(&rhs) ||
+       rhs.indexed_x || rhs.lv.is_absolute_ref || rhs.lv.is_ref || rhs.lv.is_swapram ||
+       rhs.lv.is_address_view || rhs.lv.indirect || rhs.lv.needs_runtime_address) return false;
+   if (!label) return true;
+   require_lvalue_readable(&lhs);
+   emit(&es_code, "    lda %s\n", operand);
+   if (!emit_alu_direct_byte_operand(ctx, "cmp", &rhs))
+      error_unreachable("validated mapped compare operand failed");
+   emit(&es_code, "    %s %s\n", !strcmp(test->name, "==") ? "beq" : "bne", label);
    return true;
 }
 
