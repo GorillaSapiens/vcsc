@@ -11,22 +11,23 @@ bank1 void ui_opening_seed(void) {
    }
 }
 bank5 void ui_opening_green(void) {
-   // ASM-MIGRATION: problematic (opening.c26:ui_opening_green:2). sweep-093 C26 source loop/register calls overflow bank5.
-   asm {
-      lda #5
-      sta.z ui_glyph
-      ldx #55
-      lda #198
-      @opening_pawns:
-      jsr ui_opening_write
-      dex
-      cpx #47
-      bne @opening_pawns
-      ldx #57
-      jsr ui_opening_write
-      ldx #62
-      jsr ui_opening_write
+   // C26-MIGRATION: opening.c26:ui_opening_green:2; mark the opening pawns and knights (sweep-427).
+   ui_glyph := 5;
+   $X := 55;
+   $A := 198;
+   opening_pawns:;
+   ui_opening_write();
+   uint8_t remaining_index;
+   remaining_index := $X;
+   remaining_index--;
+   $X := remaining_index;
+   if (remaining_index != 47) {
+      goto opening_pawns;
    }
+   $X := 57;
+   ui_opening_write();
+   $X := 62;
+   ui_opening_write();
 }
 bank7 void ui_opening_write(void) {
    // C26-MIGRATION: opening.c26:ui_opening_write:3; write the cached opening colors (sweep-418).

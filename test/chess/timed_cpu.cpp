@@ -314,6 +314,22 @@ int main(int argc,char**argv){
                        "opening writer keeps the call's register and flag handoff and original return frame");
         Machine::check(cycles-start<=(fill?663u:35u),"opening writer keeps both path cycle budgets");
     }
+    for(unsigned sample=0;sample<256;++sample){
+        for(unsigned i=0;i<m.ram[9].size();++i)m.ram[9][i]=uint8_t(sample+17*i);
+        auto expected=m.ram[9];
+        for(unsigned square=48;square<56;++square)expected[384+square]=198;
+        expected[384+57]=expected[384+62]=198;
+        state("ui_glyph")=uint8_t(sample);
+        cpu.SetP(0x61);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ui_opening_green",5,&min_sp);
+        Machine::check(m.ram[9]==expected&&m.ram_bank==9&&!m.ram_on&&m.bank==5&&state("ui_glyph")==5,
+                       "opening green writes only the eight pawns and two knights in the cache");
+        Machine::check(cpu.GetA()==198&&cpu.GetX()==62&&cpu.GetY()==5&&(cpu.GetP()&0xc3)==0x40&&
+                       min_sp==0xfb&&cpu.GetS()==0xff&&cycles-start==464,
+                       "opening green keeps the direct-call frame, register handoff and cycle budget");
+    }
     m.ram[9]=before_opening_write;
     state("ui_glyph")=before_opening_glyph;
     const auto before_reversal_clear=m.ram[9];

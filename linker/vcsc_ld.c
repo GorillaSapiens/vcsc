@@ -10741,7 +10741,8 @@ static int resident_call_is_void_tail(const object_file_t *obj,
 
 //! @brief Reject alternate entries that could skip the proven pointer setup.
 static int resident_local_tail_has_interior_entry(input_set_t *in, object_file_t *owner,
-                                                   const object_layout_t *layout)
+                                                  const object_layout_t *layout,
+                                                  int allow_local_branches)
 {
    size_t i, j, s;
    for (i = 0; i < owner->export_count; ++i) {
@@ -10752,7 +10753,9 @@ static int resident_local_tail_has_interior_entry(input_set_t *in, object_file_t
    for (i = 0; i < owner->branch_count; ++i) {
       const branch_t *branch = &owner->branches[i];
       if (branch->segid == layout->segid && branch->target > layout->packed_base &&
-          branch->target < (uint32_t)layout->packed_base + layout->size) return 1;
+          branch->target < (uint32_t)layout->packed_base + layout->size &&
+          (!allow_local_branches || branch->source < layout->packed_base ||
+           branch->source >= (uint32_t)layout->packed_base + layout->size)) return 1;
    }
    for (i = 0; i < in->object_count; ++i) {
       object_file_t *obj = &in->objects[i];
@@ -10800,8 +10803,135 @@ static int resident_restore_operand(const o26_segment_t *image, uint32_t at, siz
    return 1;
 }
 
+//! @brief Prove the selector value on every entry to one candidate JSR.
+//! Join both branch paths and loop backedges. Only the candidate (assuming
+//! direct lowering) and already-proven calls to the same body preserve the
+//! cell. A remaining bank bridge kills the fact; it is not credited early.
+static int resident_restore_cell_entries(const linker_config_t *cfg, input_set_t *in,
+                                          object_file_t *obj, const object_layout_t *source,
+                                          const o26_segment_t *image, const reloc_t *candidate,
+                                          const object_layout_t *target, const object_layout_t *cell,
+                                          uint16_t cell_offset, uint8_t descriptor)
+{
+   enum { A_MATCHES = 1, CELL_MATCHES = 2, LIMIT = 128 };
+   uint8_t sizes[LIMIT] = {0}, keep_cell[LIMIT] = {0};
+   int branch_dest[LIMIT], facts[LIMIT];
+   unsigned int pc, site = candidate->offset - source->image_base - 1u;
+   int changed;
+   if (source->size == 0 || source->size > LIMIT || site >= source->size ||
+       (uint32_t)source->image_base + source->size > image->length ||
+       resident_local_tail_has_interior_entry(in, obj, source, 1)) return 0;
+   for (pc = 0; pc < source->size; pc += sizes[pc]) {
+      unsigned int at = source->image_base + pc;
+      uint8_t op = image->data[at];
+      const reloc_t *rel;
+      uint16_t offset;
+      unsigned int size = nmos6502_instruction_size(op);
+      if (pc + size > source->size || !resident_restore_operand(image, at, size, &rel)) return 0;
+      branch_dest[pc] = -1;
+      if (nmos6502_is_branch(op)) {
+         size_t i;
+         int dest = (int)pc + 2 + (int8_t)image->data[at+1];
+         if (rel || dest < 0 || dest >= source->size) return 0;
+         for (i = 0; i < obj->branch_count; ++i) {
+            const branch_t *b = &obj->branches[i];
+            if (b->segid == source->segid && b->source == source->packed_base + pc &&
+                (b->target != source->packed_base + (unsigned int)dest || b->opcode != op)) return 0;
+         }
+         branch_dest[pc] = dest;
+      }
+      else switch (op) {
+         case 0x20: {
+            uint16_t delta;
+            int payload;
+            if (!rel || (rel->type & ~O26_RTYPE_LAYOUT) != (O26_RTYPE_WORD | O26_RTYPE_CONTROL_JSR) ||
+                resident_tail_operand(in, obj, rel, replica_reloc_word(image, rel), &delta) != target || delta)
+               return 0;
+            payload = jsr_has_inline_bank_target(obj, source->image_segid, rel);
+            if (payload) size += 3;
+            if (rel != candidate && !payload && !rel->checked_resident_jsr) return 0;
+            keep_cell[pc] = rel == candidate || (!payload && rel->checked_resident_jsr);
+            break;
+         }
+         case 0x85:
+            if (resident_restore_cell(cfg, in, obj, image, rel, &offset) != cell || offset != cell_offset)
+               return 0;
+            break;
+         case 0xa9: case 0xa2: case 0xa0: case 0xca: case 0xe8: case 0xe0: case 0xc0: case 0x60:
+            if (rel) return 0;
+            break;
+         default: return 0;
+      }
+      if (pc + size > source->size || (pc + size == source->size && op != 0x60)) return 0;
+      sizes[pc] = size;
+      facts[pc] = -1;
+   }
+   if (!sizes[site] || image->data[candidate->offset-1u] != 0x20) return 0;
+   for (pc = 0; pc < source->size; pc += sizes[pc])
+      if (branch_dest[pc] >= 0 && !sizes[branch_dest[pc]]) return 0;
+   facts[0] = 0;
+   do {
+      changed = 0;
+      for (pc = 0; pc < source->size; pc += sizes[pc]) {
+         unsigned int at = source->image_base + pc;
+         int outgoing = facts[pc];
+         int successors[] = { (int)(pc + sizes[pc]), branch_dest[pc] };
+         unsigned int i;
+         if (outgoing < 0 || image->data[at] == 0x60) continue;
+         switch (image->data[at]) {
+            case 0xa9:
+               outgoing = (outgoing & CELL_MATCHES) | (image->data[at+1] == descriptor ? A_MATCHES : 0);
+               break;
+            case 0x85:
+               outgoing = (outgoing & A_MATCHES) ? A_MATCHES | CELL_MATCHES : 0;
+               break;
+            case 0x20:
+               outgoing = keep_cell[pc] ? outgoing & CELL_MATCHES : 0;
+               break;
+         }
+         for (i = 0; i < sizeof(successors) / sizeof(successors[0]); ++i) {
+            int dest = successors[i], joined;
+            if (dest < 0) continue;
+            joined = facts[dest] < 0 ? outgoing : facts[dest] & outgoing;
+            if (facts[dest] != joined) { facts[dest] = joined; changed = 1; }
+         }
+      }
+   } while (changed);
+   return facts[site] >= 0 && (facts[site] & CELL_MATCHES);
+}
+
+//! @brief Retain the straight-line proof without constraining the post-call continuation.
+static int resident_restore_cell_prefix(const linker_config_t *cfg, input_set_t *in,
+                                        object_file_t *obj, const object_layout_t *source,
+                                        const o26_segment_t *image, const reloc_t *call,
+                                        const object_layout_t *cell, uint16_t offset,
+                                        uint8_t descriptor)
+{
+   unsigned int pc, site = call->offset - source->image_base - 1u;
+   int a = -1, saved = -1;
+   if (site > 32 || image->data[call->offset - 1u] != 0x20 ||
+       resident_local_tail_has_interior_entry(in, obj, source, 0)) return 0;
+   for (pc = 0; pc < site; pc += 2u) {
+      const reloc_t *rel;
+      unsigned int at = source->image_base + pc;
+      uint16_t write_offset;
+      if (pc + 2u > site || !resident_restore_operand(image, at, 2, &rel)) return 0;
+      switch (image->data[at]) {
+         case 0xa9: if (rel) return 0; a = image->data[at+1]; break;
+         case 0xa2: case 0xa0: if (rel) return 0; break;
+         case 0x85:
+            if (resident_restore_cell(cfg, in, obj, image, rel, &write_offset) != cell ||
+                write_offset != offset) return 0;
+            saved = a;
+            break;
+         default: return 0;
+      }
+   }
+   return saved == descriptor;
+}
+
 //! @brief Prove an ordinary call can restore the caller from a known RIOT byte.
-//! The straight-line caller prefix initializes that byte. The resident body
+//! All caller paths into the call initialize that byte. The resident body
 //! may loop, but cannot observe the return frame, mutate the byte, call out,
 //! or return without executing the complete mapper suffix.
 static int resident_call_restores_cell(const linker_config_t *cfg, input_set_t *in,
@@ -10815,8 +10945,7 @@ static int resident_call_restores_cell(const linker_config_t *cfg, input_set_t *
    const reloc_t *rel;
    const uint8_t *code;
    uint16_t cell_offset;
-   unsigned int pc, call_pc, suffix;
-   int a = -1, saved = -1;
+   unsigned int pc, suffix;
    if (delta || !bank || !bank->has_bankcall_descriptor || bank->bankcall_descriptor == 0xff ||
        (!c26_topology_is_3e(cfg) && !c26_topology_is_3ex(cfg)) || !body ||
        target->size < 5 || target->size > 128 ||
@@ -10828,26 +10957,6 @@ static int resident_call_restores_cell(const linker_config_t *cfg, input_set_t *
        code[suffix+4] != 0x60 ||
        !resident_restore_operand(body, target->image_base + suffix, 5, &rel) ||
        !(cell = resident_restore_cell(cfg, in, target_obj, body, rel, &cell_offset))) return 0;
-
-   call_pc = call->offset - source->image_base - 1u;
-   if (call_pc > 32 || image->data[call->offset-1u] != 0x20 ||
-       resident_local_tail_has_interior_entry(in, obj, source)) return 0;
-   for (pc = 0; pc < call_pc; pc += 2) {
-      unsigned int at = source->image_base + pc;
-      uint16_t write_offset;
-      if (pc + 2u > call_pc || !resident_restore_operand(image, at, 2, &rel)) return 0;
-      switch (image->data[at]) {
-         case 0xa9: if (rel) return 0; a = image->data[at+1]; break;
-         case 0xa2: case 0xa0: if (rel) return 0; break;
-         case 0x85:
-            if (resident_restore_cell(cfg, in, obj, image, rel, &write_offset) != cell ||
-                write_offset != cell_offset) return 0;
-            saved = a;
-            break;
-         default: return 0;
-      }
-   }
-   if (saved != bank->bankcall_descriptor) return 0;
 
    for (pc = 0; pc < suffix;) {
       uint8_t op = code[pc];
@@ -10887,7 +10996,10 @@ static int resident_call_restores_cell(const linker_config_t *cfg, input_set_t *
          return 0;
       pc += size;
    }
-   return 1;
+   return resident_restore_cell_prefix(cfg, in, obj, source, image, call, cell,
+                                        cell_offset, bank->bankcall_descriptor) ||
+          resident_restore_cell_entries(cfg, in, obj, source, image, call, target, cell,
+                                         cell_offset, bank->bankcall_descriptor);
 }
 
 //! @brief Recognize a complete immediate bank-select epilogue at an exported entry.
@@ -10940,7 +11052,7 @@ static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
          if (delta) {
             if (!resident_fixed_mapper_suffix(obj, target, delta)) continue;
          } else {
-            if (resident_local_tail_has_interior_entry(in, obj, source)) continue;
+            if (resident_local_tail_has_interior_entry(in, obj, source, 0)) continue;
             local = (resident_local_tail_t){ source, target, rel->offset - source->image_base - 1u };
             if (!resident_checked_local_tail(cfg, in, obj, &local, bank) &&
                 !resident_checked_local_chain(cfg, in, obj, target, bank)) continue;

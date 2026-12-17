@@ -293,6 +293,17 @@ bank3 void overwrite_rom(void) {
       sty $3f
    }
 }
+bank3 void write_once(void) {
+   asm {
+      tay
+      lda #.swapram_bank(record)
+      sta $3e
+      tya
+      sta .swapram_write_addr(record),x
+      ldy.z caller_rom
+      sty $3f
+   }
+}
 bank3 void observe_stack(void) {
    asm {
       tsx
@@ -333,6 +344,49 @@ bank0 void mixed_rom(void) {
    write_loop();
    hits++;
 }
+bank0 void known_repeat(void) {
+   caller_rom := 0;
+   $X := 3;
+   $A := 42;
+   asm {
+      @again:
+      jsr write_once
+      .banktarget write_once
+      dex
+      bne @again
+      ldx #5
+      jsr write_once
+      .banktarget write_once
+   }
+}
+bank0 void changed_on_backedge(void) {
+   asm {
+      lda #0
+      sta.z caller_rom
+      ldx #3
+      @again:
+      jsr write_once
+      .banktarget write_once
+      lda #1
+      sta.z caller_rom
+      dex
+      bne @again
+   }
+}
+bank0 void conditional_second(void) {
+   asm {
+      lda #0
+      sta.z caller_rom
+      jsr write_once
+      .banktarget write_once
+      bne @second
+      lda #1
+      sta.z caller_rom
+      @second:
+      jsr write_once
+      .banktarget write_once
+   }
+}
 bank0 void unknown_rom(void) {
    write_loop();
    hits++;
@@ -360,13 +414,15 @@ bank0 void bypassed_reload(void) {
 bank3 void main(void) {
    known_rom();
    known_rom_asm();
+   known_repeat();
 }
 C26
    close $f;
    run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$base.map",
        "$base.c26", '-o', "$base.bin");
    my $map = load("$base.map");
-   for my $pin ([known_rom=>14], [known_rom_asm=>14], [mixed_rom=>20], [unknown_rom=>9], [wrong_rom=>13],
+   for my $pin ([known_rom=>14], [known_rom_asm=>14], [mixed_rom=>20], [known_repeat=>20],
+                 [changed_on_backedge=>20], [conditional_second=>20], [unknown_rom=>9], [wrong_rom=>13],
                 [mutated_rom=>13], [stack_observer=>13], [bypassed_reload=>13]) {
       my ($name, $bytes) = @$pin;
       $map =~ /CODE\.bank0\.__vcsc_function\$\Q$name\E load=\$[0-9A-F]+ size=\$([0-9A-F]+)\b/

@@ -77,7 +77,7 @@ $map=~/BSS\.swapram\.__vcsc_noinit\$\.__vcsc_object\$chess_work\s+logical=\$[0-9
 $map=~/^\s+\$([0-9a-f]+)\s+ir_draw_banks\s+\//mi or die'bank relocation table';my$address=hex$1;
 my$rom=load("$out/symbolic/vcs_chess.3e.bin");
 my%opening_symbols;
-for my$name(qw(ui_opening_seed ui_opening_write ui_glyph ui_check)){
+for my$name(qw(ui_opening_seed ui_opening_green ui_opening_write ui_glyph ui_check)){
  $map=~/^\s+\$([0-9a-f]+)\s+\Q$name\E\s+\//mi or die"missing $name";
  $opening_symbols{$name}=hex($1);
 }
@@ -86,7 +86,14 @@ $map=~/CODE\.bank1\.__vcsc_function\$ui_opening_seed\s+load=\$[0-9A-Fa-f]+\s+siz
     0xa9,1,0x85,$opening_symbols{ui_glyph},0xa2,63,0xa9,70,0x20,$opening_symbols{ui_opening_write},
     0xa9,124,0x85,$opening_symbols{ui_check},0x60)
  && $map=~/^  EDGE ui_opening_seed -> ui_opening_write slots=1 [^\n]*$/m && $& !~ /bank-bridge=yes/
- or die'opening seed must fill through one direct frame before writing ui_check';
+  or die'opening seed must fill through one direct frame before writing ui_check';
+$map=~/CODE\.bank5\.__vcsc_function\$ui_opening_green\s+load=\$[0-9A-Fa-f]+\s+size=\$001B\b/
+  && substr($rom,5*2048+($opening_symbols{ui_opening_green}&2047),27) eq pack('C9vC8vC3vC',
+     0xa9,5,0x85,$opening_symbols{ui_glyph},0xa2,55,0xa9,198,0x20,$opening_symbols{ui_opening_write},
+     0xca,0xe0,47,0xd0,0xf8,0xa2,57,0x20,$opening_symbols{ui_opening_write},
+     0xa2,62,0x20,$opening_symbols{ui_opening_write},0x60)
+  && $map=~/^  EDGE ui_opening_green -> ui_opening_write slots=1 [^\n]*$/m && $& !~ /bank-bridge=yes/
+  or die'opening green must preserve its countdown and all three direct JSR sites';
 substr($rom,7*2048+($address&2047),9)eq pack('C*',@high) or die'bank table lost linker relocations';
 ($address&255)<=247 or die'indexed bank table crosses a page';
 $map=~/^\s+ram\s+used=126 bytes .*objects=104 bytes hardware-stack=22 bytes/m or die'RIOT budget changed';

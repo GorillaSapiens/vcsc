@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**169 accepted conversions, 7 pending, zero unvisited**. Hover blocks 8/9
+**170 accepted conversions, 6 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **169 C26 markers** (all accepted) and
-**7 retained assembly markers**,
+inventory now has **170 C26 markers** (all accepted) and
+**6 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1790,6 +1790,20 @@ Layout, 126 RIOT bytes and all nine stack metrics match. Seven focused
 checks, the timed CPU oracle and **1020/1020** iteration checks passed.
 The identical ROM inherits the **18/18** chess result. Evidence:
 `build-rows-426/`.
+
+### Follow-up 427: opening cache pawn and knight entries
+
+Conversion **170** replaces `ui_opening_green` and updates the generator.
+The private X countdown lowers to `DEX/CPX/BNE`. The linker proves that the
+selector byte has the right value on every entry to each call, including
+loop backedges. A remaining bridge does not carry that proof to another
+call site.
+
+All three direct `JSR`s, the exact 27-byte routine and the full canonical
+ROM match sweep 426. Layout, 126 RIOT bytes and all nine stack metrics
+match. Six focused checks, the 256-pattern timed CPU check and **1020/1020**
+iteration checks passed. The identical ROM inherits the **18/18** chess
+result. `opening.c26` is now assembly-free. Evidence: `opening-green-427/`.
 
 ### Current validation policy
 

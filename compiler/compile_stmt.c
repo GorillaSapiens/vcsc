@@ -824,8 +824,8 @@ static bool stmt_zp_two_byte_view(Context *ctx, ASTNode *expr, int depth, LValue
       MemRegionSet regions;
       bool page_zero;
       mem_region_set_collect(whole->children[0], &regions);
-      page_zero = (regions.count == 0 && compiler_default_writable_storage_is_zeropage()) ||
-         (regions.count == 1 && mem_decl_is_zeropage(get_memname_node(regions.names[0])));
+       page_zero = (regions.count == 0 && compiler_default_writable_storage_is_zeropage()) ||
+          (regions.count == 1 && mem_decl_is_zeropage(get_memname_node(regions.names[0])));
       mem_region_set_release(&regions);
       if (!page_zero) return false;
    }
@@ -8590,7 +8590,7 @@ static int compile_indexed_shift_tail(ASTNode *list, int start, Context *ctx) {
 //! This five-statement sequence has no intervening clobber or observable local.
 //! INX performs byte wrap before CPX for every bound, including zero and 255.
 static int compile_captured_x_increment_guard(ASTNode *list, int start, Context *ctx) {
-   const char *name, *used;
+   const char *name, *used, *branch;
    ASTNode *update, *load, *source, *guard, *jump, *test;
    bool increment, prefix;
    long long bound;
@@ -8601,7 +8601,7 @@ static int compile_captured_x_increment_guard(ASTNode *list, int start, Context 
    update = (ASTNode *)unwrap_expr_node(list->children[start + 2]);
    load = list->children[start + 3];
    guard = list->children[start + 4];
-   if (!update || !classify_incdec_lvalue_expr(update, &increment, &prefix) || !increment ||
+   if (!update || !classify_incdec_lvalue_expr(update, &increment, &prefix) ||
        update->count < 2 || !is_empty(update->children[1]) ||
        !(used = counted_loop_incdec_name(update)) || strcmp(used, name) ||
        !load || strcmp(load->name, "dra_assign") || load->count != 2 ||
@@ -8611,15 +8611,18 @@ static int compile_captured_x_increment_guard(ASTNode *list, int start, Context 
        !(used = expr_bare_identifier_name(source)) || strcmp(used, name) ||
        !(jump = direct_byte_guard_goto(guard, ctx))) return 0;
    test = (ASTNode *)unwrap_expr_node(guard->children[0]);
-   if (!test || strcmp(test->name, "<") || test->count != 2 ||
+   if (!test || test->count != 2 ||
        !(used = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(test->children[0]))) ||
        strcmp(used, name) || !expr_is_integer_constant_expr(test->children[1], &bound) ||
        bound < 0 || bound > 255 || type_is_bcd_integer(expr_value_type(test->children[1], ctx))) return 0;
+   branch = !strcmp(test->name, "<") ? "bcc" : !strcmp(test->name, ">=") ? "bcs" :
+      !strcmp(test->name, "==") ? "beq" : !strcmp(test->name, "!=") ? "bne" : NULL;
+   if (!branch) return 0;
    guard_goto_target(jump, ctx, target, sizeof(target));
    emit_statement_source_marker(load);
-   emit(&es_code, "%s\n    inx\n%s\n", EMIT_DRA_BEGIN_MARKER, EMIT_DRA_END_MARKER);
+   emit(&es_code, "%s\n    %s\n%s\n", EMIT_DRA_BEGIN_MARKER, increment ? "inx" : "dex", EMIT_DRA_END_MARKER);
    emit_statement_source_marker(guard);
-   emit(&es_code, "    cpx #$%02llx\n    bcc %s\n", (unsigned long long)bound, target);
+   emit(&es_code, "    cpx #$%02llx\n    %s %s\n", (unsigned long long)bound, branch, target);
    return 5;
 }
 
