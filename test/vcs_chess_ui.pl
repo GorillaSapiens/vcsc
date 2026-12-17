@@ -147,11 +147,22 @@ substr($normal,7*2048+$context_load-0x1800+10,16)eq pack('C3vC8vC',0xa0,11,0xbe,
    && $map=~/^\s+EDGE ai_context_load -> ai_rom4 slots=0\b/m
    or die'context load must keep the same-page scatter and frame-free ROM 4 tail';
 my$read_piece=mapped_symbol('ai_read_piece');
+my$read_piece_map=substr($normal,7*2048+$read_piece-0x1800+4,19);
+my$read_page=ord substr($read_piece_map,7,1);
+$read_piece_map eq pack('C*',0xa5,mapped_symbol('ai_ply'),0x29,4,0x4a,0x4a,0x69,$read_page,
+   0x85,$scratch+2,0xa5,mapped_symbol('ai_ply'),0x4a,0x6a,0x6a,0x29,0xc0,0x85,$scratch+1)
+   or die'piece reader must keep its address in the bounded mapped range';
 substr($normal,7*2048+$read_piece-0x1800+23,25)eq pack('C*',0x84,$scratch+5,0xa5,mapped_symbol('ui_square'),
    0x4a,0xa8,0xb1,$scratch+1,0xa4,$scratch+5,0x90,4,(0x4a)x4,0x29,15,
    0x85,mapped_symbol('ui_piece'),0x85,mapped_symbol('ui_pixels')+3,0x84,0x3f,0x60)
    && (($read_piece+35)>>8)==(($read_piece+39)>>8)
    or die'piece reader must preserve shift carry across its mapped read and same-page branch';
+my$rules_search_read=mapped_symbol('ui_rules_search_read');
+substr($normal,7*2048+$rules_search_read-0x1800,10)eq pack('C7vC',0xa5,mapped_symbol('ui_pixels')+2,
+   0x85,mapped_symbol('ui_square'),0xa0,6,0x4c,$read_piece,0x60)
+   && $map=~/^\s+EDGE ui_rules_search_read -> ai_read_piece slots=0\b/m
+   && $map=~/^\s+EDGE ui_rules_fetch -> ui_rules_physical slots=0\b/m
+   or die'rules reader must retain both frame-free transfers';
 my$read_byte=mapped_symbol('ai_read_byte');
 substr($normal,7*2048+$read_byte-0x1800+23,11)eq pack('C*',0xa5,mapped_symbol('ui_square'),
    0x4a,0xa8,0xb1,$scratch+1,0xa0,5,0x84,0x3f,0x60)

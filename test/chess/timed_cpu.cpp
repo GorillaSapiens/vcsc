@@ -199,7 +199,7 @@ int main(int argc,char**argv){
                        m.ram[9][address]==packed,"piece reader extracts the selected nibble without changing the board");
         Machine::check(cpu.GetA()==piece&&cpu.GetX()==91&&cpu.GetY()==selector&&(cpu.GetP()&0xc3)==flags&&
                        m.bank==selector&&!m.ram_on,"piece reader preserves its mapper, registers and flags");
-        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==((square&1)?82u:75u),
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==((square&1)?78u:71u),
                        "piece reader preserves branch cycles and its original return address");
     }
     for(unsigned square=0;square<64;++square)for(unsigned packed=0;packed<256;++packed){
@@ -231,6 +231,27 @@ int main(int argc,char**argv){
                        m.bank==5&&!m.ram_on,"packed byte writer preserves its registers, flags and mapper");
         Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==74,"packed byte writer preserves its timing and return frame");
     }
+    const auto before_rules_search_reset=state("ui_reset");
+    for(bool dispatch:{false,true})for(unsigned square=0;square<64;++square)for(unsigned packed=0;packed<256;++packed){
+        const unsigned ply=(square+packed)%7,pixels=sy.at("ui_pixels")-128;
+        const unsigned address=64*ply+(square>>1),piece=(packed>>((square&1)*4))&15;
+        state("ai_ply")=uint8_t(ply);state("ui_square")=255;state("ui_reset")=128;
+        m.riot.at(pixels+2)=uint8_t(square);m.riot.at(pixels+3)=255;
+        m.ram[9][address]=uint8_t(packed);
+        cpu.SetX(91);cpu.SetY(0);cpu.SetP(0x61);m.protect_gameplay_board=true;
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call(dispatch?"ui_rules_physical":"ui_rules_search_read",6,&min_sp);
+        m.protect_gameplay_board=false;
+        const unsigned flags=(piece==0?2u:0u)|((square&1)?(packed>>3)&1:0u);
+        Machine::check(state("ui_square")==square&&state("ui_piece")==piece&&m.riot.at(pixels+3)==piece&&
+                       m.ram[9][address]==packed,"rules search bridge reads the selected nibble from the search slot");
+        Machine::check(cpu.GetX()==91&&cpu.GetA()==piece&&cpu.GetY()==6&&m.bank==6&&!m.ram_on&&
+                       (cpu.GetP()&0xc3)==flags,"rules search bridge restores the caller ROM and register handoff");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&cycles-start==((square&1)?89u:82u)+(dispatch?8u:0u),
+                       "rules search bridge keeps its cycle budget and original return frame");
+    }
+    state("ui_reset")=before_rules_search_reset;
     // Exercise the fixed-ROM reader's complete byte/flag ABI, not just the
     // individual flag combinations reached by the search callers.
     for(unsigned index=0;index<5;++index)for(unsigned byte=0;byte<256;++byte)

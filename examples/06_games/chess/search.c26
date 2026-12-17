@@ -231,7 +231,10 @@ bank4 void ai_peek(void) {
    ai_read_piece();
 }
 bank7 void ai_read_piece(void) {
-   ai_map_node();
+   // A packed piece read stays in the first eight 64-byte slots of the work window.
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   next_rank := ((ai_ply & 4) >> 2) + (uint8_t)((uint16_t)swapram_read_addr(chess_work) >> 8);
+   source := ((ai_ply & 3) << 6) + (uint8_t)(uint16_t)swapram_read_addr(chess_work);
    // C26-MIGRATION: search.c26:ai_read_piece:18; extract a packed square and restore the caller's ROM (sweep-411).
    slot := $Y;
    uint8_t square_snapshot := ui_square;

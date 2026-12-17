@@ -347,13 +347,15 @@ uint8_t *swapram_read_addr(uint8_t *object);
 
 bank3 void reader(void) {
    asm {
-      ldy #32
-      lda (pointer_bytes),y
-      sta.z result
-      iny
-      lda (pointer_bytes),y
-      sta.z result
-      lda #1
+       ldy #32
+       lda (pointer_bytes),y
+       sta.z result
+       bcc @finish
+       iny
+       lda (pointer_bytes),y
+       sta.z result
+       @finish:
+       lda #1
       sta $3f
    }
 }
@@ -361,6 +363,18 @@ bank3 void stack_observer(void) {
    asm {
       tsx
       stx.z result
+   }
+}
+bank3 void unsafe_branch_reader(void) {
+   asm {
+      lda.z result
+      beq @read
+      lda #1
+      sta.z pointer_bytes + 1
+      @read:
+      ldy #0
+      lda (pointer_bytes),y
+      sta.z result
    }
 }
 bank3 void prepare(void) {
@@ -371,6 +385,11 @@ bank3 void prepare(void) {
 }
 bank3 void unknown(void) {
    reader();
+}
+bank3 void mixed_branch(void) {
+   pointer_bytes[0] := 128;
+   pointer_bytes[1] := 16;
+   unsafe_branch_reader();
 }
 bank3 void stack_alias(void) {
    pointer_bytes[0] := 128;
@@ -405,12 +424,13 @@ run("$repo/driver/vcsc", '-I', "$repo/libraries/vcs", '-Map', "$local.map",
    "$local.c26", '-o', "$local.bin");
 my $local_map = load("$local.map");
 my $local_rom = load("$local.bin");
-for my $name (qw(prepare unknown stack_alias cartridge_wrap observed aliased_entry)) {
+for my $name (qw(prepare unknown mixed_branch stack_alias cartridge_wrap observed aliased_entry)) {
    $local_map =~ /CODE\.bank3\.__vcsc_function\$\Q$name\E load=\$([0-9A-F]+) size=\$([0-9A-F]+)/i
       or die "missing same-fixed layout for $name";
    my $at = 3 * 2048 + hex($1) - 0x1800 + hex($2) - 4;
    my $op = $name eq 'prepare' ? 0x4c : 0x20;
-   my $target = $name eq 'observed' ? 'stack_observer' : 'reader';
+    my $target = $name eq 'observed' ? 'stack_observer' :
+       $name eq 'mixed_branch' ? 'unsafe_branch_reader' : 'reader';
    substr($local_rom, $at, 4) eq pack('CvC', $op, symbol($local_map, $target), 0x60)
       or die "$name has wrong same-fixed transfer";
    my $slots = $op == 0x4c ? 0 : 1;

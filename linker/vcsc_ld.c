@@ -15344,9 +15344,9 @@ int main(int argc, char **argv)
    assign_automatic_bank_placements(&cfg, &inputs,
                                      bank_placement_mode,
                                      explain_bank_placement);
-   relax_resident_calls(&cfg, &inputs, 0);
    apply_phase_workspace_metadata(&inputs);
    relax_same_fixed_tails(&cfg, &inputs);
+   relax_resident_calls(&cfg, &inputs, 0);
    {
       uint16_t weighted_call_depth = 0;
       call_stack_path_t stack;

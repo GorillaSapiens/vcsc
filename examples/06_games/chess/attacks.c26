@@ -27,11 +27,9 @@ bank7 void ui_rules_physical(void) {
    }
 }
 bank7 void ui_rules_search_read(void) {
-   // ASM-MIGRATION: problematic (attacks.c26:ui_rules_search_read:2). 10 -> 10 bytes, but sweep-002 replaces tail JMP with JSR/RTS and adds a stack frame.
-   asm {
-      lda.z ui_pixels + 2
-      sta.z ui_square
-      ldy #6
-      jmp ai_read_piece
-   }
+   // C26-MIGRATION: attacks.c26:ui_rules_search_read:2; tail-read a mapped search square (sweep-424).
+   ui_square := ui_pixels[2];
+   $Y := 6;
+   ai_read_piece();
+   return;
 }

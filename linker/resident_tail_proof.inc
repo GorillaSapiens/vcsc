@@ -192,9 +192,9 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
       object_file_t *next_obj = obj;
       const object_layout_t *next_layout = layout;
       int next_pc;
-      if (local) {
-         /* The caller-independent proof never consumes caller pointer facts
-            or follows branches. Each jump must be a whole-function tail in
+      if (local && op == 0x4c) {
+         /* A caller-independent proof never consumes caller pointer facts.
+            Each jump must be a whole-function tail in
             the same resident window, with no interior-entry assumptions. */
          if (local->caller || op != 0x4c || !rel ||
              (rel->type & ~O26_RTYPE_LAYOUT) != (O26_RTYPE_WORD | O26_RTYPE_CONTROL_JMP) ||
@@ -224,6 +224,9 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
             }
          }
       }
+      if (local && op != 0x4c &&
+          ((local->caller && layout == local->caller) || next_layout != layout || next_pc <= (int)pc))
+         return 0;
       if (!next_obj || next_pc < 0 ||
           !resident_tail_walk(cfg, in, next_obj, next_layout, (unsigned int)next_pc,
              source_bank, state, depth + 1, budget, local)) return 0;
@@ -327,16 +330,23 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
          state.a.low >>= 1;
          state.a.high >>= 1;
          break;
-       case 0x69:
-          if (local) return 0; /* Decimal mode is not tracked for local proofs. */
-         if (state.carry < 0 || state.a.high + value.high + (unsigned int)state.carry > 255)
-            state.a = resident_tail_unknown();
-         else {
-            state.a.low += value.low + (unsigned int)state.carry;
-            state.a.high += value.high + (unsigned int)state.carry;
-         }
-         state.carry = -1;
-         break;
+       case 0x69: {
+          const unsigned int carry_hi = state.carry == 0 ? 0 : 1;
+          const unsigned int carry_lo = state.carry > 0 ? 1 : 0;
+          /* Within one valid decimal decade, and with no low-digit carry,
+             binary and decimal mode agree even when the incoming C is unknown. */
+          const int decimal_neutral = state.a.high <= 9 && (value.low >> 4) == (value.high >> 4) &&
+             (value.high >> 4) <= 9 && state.a.high + (value.high & 15) + carry_hi <= 9;
+          if (local && !decimal_neutral) return 0;
+          if ((!decimal_neutral && state.carry < 0) || state.a.high + value.high + carry_hi > 255)
+             state.a = resident_tail_unknown();
+          else {
+             state.a.low += value.low + carry_lo;
+             state.a.high += value.high + carry_hi;
+          }
+          state.carry = -1;
+          break;
+       }
       case 0x29:
          if (state.a.low == state.a.high && value.low == value.high)
             state.a.low = state.a.high = state.a.low & value.low;
@@ -345,8 +355,8 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
             state.a.high = value.high;
          }
          break;
-      case 0x09: case 0x49: state.a = resident_tail_unknown(); break;
-      case 0x0a: case 0x2a: case 0x6a:
+       case 0x09: case 0x49: state.a = resident_tail_unknown(); break;
+       case 0x0a: case 0x2a: case 0x6a:
          state.a = resident_tail_unknown();
          state.carry = -1;
          break;

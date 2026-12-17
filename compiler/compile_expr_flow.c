@@ -996,6 +996,20 @@ static ASTNode *mapped_byte_addend(Context *ctx, ASTNode *expr, char *symbol, si
    return NULL;
 }
 
+//! @brief Test whether a masked right shift leaves its final shifted bit clear.
+static bool masked_shift_leaves_carry_clear(Context *ctx, ASTNode *expr) {
+   ASTNode *input;
+   long long shift, mask;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   return expr && expr->count == 2 && !strcmp(expr->name, ">>") &&
+      !expr_is_integer_constant_expr(expr, NULL) &&
+      expr_is_integer_constant_expr(expr->children[1], &shift) && shift > 0 && shift < 8 &&
+      (input = (ASTNode *)unwrap_expr_node(expr->children[0])) &&
+      input->count == 2 && !strcmp(input->name, "&") &&
+      expr_is_integer_constant_expr(input->children[1], &mask) && mask >= 0 && mask <= 255 &&
+      !type_is_bcd_integer(expr_value_type(input->children[1], ctx)) && !(mask & (1 << (shift - 1)));
+}
+
 //! @brief Exclude observable/ref/runtime-address reads from new algebraic cast paths.
 static bool direct_u8_expr_is_ordinary(Context *ctx, ASTNode *expr) {
    LValueRef lv;
@@ -1389,7 +1403,10 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    addend = mapped_byte_addend(ctx, expr, mapped_symbol, sizeof(mapped_symbol), &intrinsic, &high, &zero);
    if (addend) {
       if (!compile_direct_u8_expr_to_a(ctx, addend)) return false;
-      if (!zero) emit(&es_code, "    clc\n    adc #%c.%s(%s)\n", high ? '>' : '<', intrinsic, mapped_symbol);
+      if (!zero) {
+         if (!masked_shift_leaves_carry_clear(ctx, addend)) emit(&es_code, "    clc\n");
+         emit(&es_code, "    adc #%c.%s(%s)\n", high ? '>' : '<', intrinsic, mapped_symbol);
+      }
       return true;
    }
    if (expr_is_ternary_node(expr)) {
@@ -1656,6 +1673,16 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
 
    if (expr->count == 2 && (!strcmp(expr->name, "<<") || !strcmp(expr->name, ">>")) &&
        expr_is_integer_constant_expr(expr->children[1], &value)) {
+      ASTNode *input = (ASTNode *)unwrap_expr_node(expr->children[0]);
+      long long mask;
+      if (value == 6 && !strcmp(expr->name, "<<") && input && input->count == 2 &&
+          !strcmp(input->name, "&") && expr_is_integer_constant_expr(input->children[1], &mask) && mask == 3 &&
+          !type_is_bcd_integer(expr_value_type(input->children[1], ctx)) &&
+          can_compile_ordinary_direct_u8_expr(ctx, input->children[0])) {
+         if (!compile_direct_u8_expr_to_a(ctx, input->children[0])) return false;
+         emit(&es_code, "    lsr\n    ror\n    ror\n    and #$c0\n");
+         return true;
+      }
       if (!compile_direct_u8_expr_to_a(ctx, expr->children[0])) {
          return false;
       }

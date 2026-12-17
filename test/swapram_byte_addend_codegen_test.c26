@@ -14,6 +14,17 @@
 // expectasmordered: sta high_byte
 // expectasmordered: lda #<.swapram_write_addr(aligned_object)
 // expectasmordered: sta low_byte
+// expectasmordered: .proc bounded
+// expectasmordered: and #$04
+// expectasmordered: lsr
+// expectasmordered: lsr
+// expectasmordered: adc #>.swapram_read_addr(aligned_object)
+// expectasmordered: sta high_byte
+// expectasmordered: lsr
+// expectasmordered: ror
+// expectasmordered: ror
+// expectasmordered: and #$c0
+// expectasmordered: sta low_byte
 // expectasmnot: adc #<.swapram_read_addr(aligned_object)
 include "machine_6502.c26"
 
@@ -38,6 +49,11 @@ void project(void) {
    low_byte := (uint8_t)(uint16_t)swapram_read_addr(aligned_object);
    high_byte := (uint8_t)((uint16_t)swapram_read_addr(aligned_object) >> 8);
    low_byte := (uint8_t)(uint16_t)swapram_write_addr(aligned_object);
+}
+
+void bounded(void) {
+   high_byte := ((position & 4) >> 2) + (uint8_t)((uint16_t)swapram_read_addr(aligned_object) >> 8);
+   low_byte := ((position & 3) << 6) + (uint8_t)(uint16_t)swapram_read_addr(aligned_object);
 }
 
 void main(void) {
