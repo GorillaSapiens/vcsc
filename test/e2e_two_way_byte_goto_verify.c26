@@ -1,0 +1,45 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t sample;
+uint8_t result;
+uint8_t errors;
+
+void compare_far(void) {
+   if (sample < 64) {
+      goto small;
+   }
+   else {
+      goto large;
+   }
+   // Both destinations are out of relative range. No path executes this data.
+   asm {
+      .byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+      .byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+      .byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+      .byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+      .byte 0,0,0,0,0,0,0,0
+   }
+   small:;
+   result := 1;
+   return;
+   large:;
+   result := 2;
+}
+
+void main(void) {
+   do {
+      compare_far();
+      if (result != (uint8_t)(sample < 64 ? 1 : 2)) {
+         errors := 1;
+      }
+      sample++;
+   }
+   while (sample != 0);
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

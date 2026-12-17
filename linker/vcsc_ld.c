@@ -11171,6 +11171,67 @@ static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t
    }
 }
 
+//! @brief Prove a literal Y load dominates an inline-target call site.
+//! The caller may branch, but no branch, exported symbol or relocation may
+//! enter after the load. Decode the caller to check instruction boundaries
+//! and never mistake an inline target record for an instruction.
+static int resident_prove_site_y(input_set_t *in, object_file_t *obj,
+                                 const object_layout_t *source, const o26_segment_t *image,
+                                 const reloc_t *call, uint8_t y)
+{
+   unsigned int at, pc = call->offset - 1u, end = pc + 6u;
+   size_t i, j, s;
+   if (!call->offset || pc < (uint32_t)source->image_base + 2u ||
+       end >= (uint32_t)source->image_base + source->size || end >= image->length ||
+       image->data[pc - 2u] != 0xa0 || image->data[pc - 1u] != y || image->data[pc] != 0x20 ||
+       !nmos6502_is_branch(image->data[end])) return 0;
+
+   /* Audit direct entries into the middle of LDY/JSR and its operand bundle. */
+   const uint32_t first = source->packed_base + pc - source->image_base - 1u;
+   const uint32_t last = first + 7u;
+   for (i = 0; i < obj->export_count; ++i) {
+      const symbol_t *sym = &obj->exports[i];
+      if (sym->segid == source->segid && sym->value >= first && sym->value < last) return 0;
+   }
+   for (i = 0; i < obj->branch_count; ++i) {
+      const branch_t *b = &obj->branches[i];
+      if (b->segid == source->segid && b->target >= first && b->target < last) return 0;
+   }
+   for (i = 0; i < in->object_count; ++i) {
+      object_file_t *owner = &in->objects[i];
+      const o26_segment_t *segments[] = {&owner->text, &owner->data};
+      for (s = 0; s < sizeof(segments) / sizeof(segments[0]); ++s)
+         for (j = 0; j < segments[s]->reloc_count; ++j) {
+            const reloc_t *r = &segments[s]->relocs[j];
+            uint16_t delta;
+            if (resident_tail_operand(in, owner, r, replica_reloc_word(segments[s], r), &delta) == source &&
+                (uint32_t)source->packed_base + delta >= first &&
+                (uint32_t)source->packed_base + delta < last) return 0;
+         }
+   }
+   for (at = source->image_base; at < (uint32_t)source->image_base + source->size; ) {
+      uint8_t op = image->data[at];
+      unsigned int size = nmos6502_instruction_size(op);
+      if (!size || nmos6502_is_kil(op) || at + size > (uint32_t)source->image_base + source->size) return 0;
+      if (op == 0x20 || op == 0x4c) {
+         const reloc_t *rel;
+         if (!resident_restore_operand(image, at, 3, &rel) || !rel) return 0;
+         if (op == 0x20 && jsr_has_inline_bank_target(obj, source->image_segid, rel)) size += 3;
+      }
+      else if (op == 0x6c || op == 0x40) return 0;
+      else if (nmos6502_is_branch(op)) {
+         const int dest = (int)at + 2 + (int8_t)image->data[at + 1u];
+         if (dest >= (int)pc - 1 && dest < (int)end) return 0;
+      }
+      if (at <= pc - 2u && at + size > pc - 2u) {
+         const reloc_t *rel;
+         if (at != pc - 2u || size != 2 || !resident_restore_operand(image, at, 2, &rel) || rel) return 0;
+      }
+      at += size;
+   }
+   return at == (uint32_t)source->image_base + source->size;
+}
+
 //! @brief Relax inline-target calls only when visibility and return mapping are proven.
 static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, int early)
 {
@@ -11215,8 +11276,15 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, in
                          bank_placement_layout_bank(cfg, source), delta)) tail = 0;
                   if (!payload || (tail != 2 && !resident_call_preserves_mapping(cfg, target_obj, target,
                          bank_placement_layout_bank(cfg, source), delta, early))) {
-                     if (tail || !resident_call_restores_cell(cfg, in, obj, source, seg, call,
-                             target_obj, target, bank_placement_layout_bank(cfg, source), delta)) continue;
+                      const cartridge_bank_t *bank = bank_placement_layout_bank(cfg, source);
+                      if (tail || (!resident_call_restores_cell(cfg, in, obj, source, seg, call,
+                                           target_obj, target, bank, delta) &&
+                                   (!payload || delta || !bank || !bank->has_bankcall_descriptor ||
+                                    bank->bankcall_descriptor == 0xff ||
+                                    !(c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg)) ||
+                                    !resident_prove_site_y(in, obj, source, seg, call, bank->bankcall_descriptor) ||
+                                    !resident_checked_y_restore(cfg, in, target_obj, target, bank,
+                                                                bank->bankcall_descriptor)))) continue;
                      cell = 1;
                   }
                   object_layout_t *mutable_source = &obj->layouts[source - obj->layouts];
@@ -15452,11 +15520,11 @@ int main(int argc, char **argv)
    prepare_read_hazard_constraints(&cfg, &inputs);
    /* Credit proven Y-restoring calls between pinned layouts before checking
       their bank capacity. No tentative bank assignments are needed. */
+   apply_phase_workspace_metadata(&inputs);
    relax_resident_calls(&cfg, &inputs, 1);
    assign_automatic_bank_placements(&cfg, &inputs,
                                      bank_placement_mode,
                                      explain_bank_placement);
-   apply_phase_workspace_metadata(&inputs);
    relax_same_fixed_tails(&cfg, &inputs);
    relax_resident_calls(&cfg, &inputs, 0);
    {

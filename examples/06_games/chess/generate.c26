@@ -169,62 +169,54 @@ inline void ai_generate(void) {
 // the speculative board and node side, never physical gameplay occupancy.
 inline void ai_candidate(void) {
    ui_square := ui_cursor;
-   // ASM-MIGRATION: problematic (generate.c26:ai_candidate:2). sweep-126 C26 occupancy/pawn/quiescence filtering overflows bank2.
-   asm {
-      ldy #2
-      jsr ai_read_piece
-      ; The fixed-ROM reader leaves the nibble in A. Only side bit 0 survives
-      ; the shifts and final AND #8, so no intermediate side mask is needed.
-      beq @empty
-      lda.z ui_game
-      eor.z ai_ply
-      asl a
-      asl a
-      asl a
-      eor.z ui_piece
-      and #8
-      bne @reject
-      ; Pawns cannot capture straight ahead.
-      lda.z ui_hover
-      and #224
-      cmp #32
-      bne @done
-      lda.z ui_cursor
-      eor.z ui_selected
-      and #7
-      beq @reject
-      bne @done
-      @empty:
-      lda.z ui_hover
-      and #224
-      cmp #32
-      bne @quiet_test
-      lda.z ui_cursor
-      eor.z ui_selected
-      and #7
-      beq @quiet_test
-      ; Empty pawn diagonals require an en-passant victim. Full validation checks
-      ; its exact square and ownership; do not prune a possible special move.
-      lda.z ui_ep
-      cmp #64
-      bcc @done
-      bcs @reject
-      @quiet_test:
-      lda.z ui_hover
-      and #10
-      cmp #8
-      bne @done
-      lda.z ui_hover
-      and #224
-      cmp #32
-      bne @reject
-      lda.z ui_cursor
-      cmp #8
-      bcc @done
-      cmp #56
-      bcs @done
-      @reject:
+   // C26-MIGRATION: generate.c26:ai_candidate:2; reject impossible speculative destinations (sweep-428).
+   $Y := 2;
+   ai_read_piece();
+   // The fixed reader returns the nibble's zero flag and restores ROM 2.
+   if ($Z) {
+      goto candidate_empty;
    }
+   if ((((ui_game ^ ai_ply) << 3) ^ ui_piece) & 8) {
+      goto candidate_reject;
+   }
+   // Pawns cannot capture straight ahead.
+   if ((ui_hover & 224) != 32) {
+      goto candidate_done;
+   }
+   if (!((ui_cursor ^ ui_selected) & 7)) {
+      goto candidate_reject;
+   }
+   else {
+      goto candidate_done;
+   }
+   candidate_empty:;
+   if ((ui_hover & 224) != 32) {
+      goto candidate_quiet;
+   }
+   if (!((ui_cursor ^ ui_selected) & 7)) {
+      goto candidate_quiet;
+   }
+   // The final validator checks the exact en-passant square and ownership.
+   if (ui_ep < 64) {
+      goto candidate_done;
+   }
+   else {
+      goto candidate_reject;
+   }
+   candidate_quiet:;
+   if ((ui_hover & 10) != 8) {
+      goto candidate_done;
+   }
+   if ((ui_hover & 224) != 32) {
+      goto candidate_reject;
+   }
+   if (ui_cursor < 8) {
+      goto candidate_done;
+   }
+   if (ui_cursor >= 56) {
+      goto candidate_done;
+   }
+   candidate_reject:;
    ui_valid := 70;
-   asm @done:;
+   candidate_done:;
 }

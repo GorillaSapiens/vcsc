@@ -12,7 +12,7 @@ typedef struct {
 
 typedef struct {
    resident_tail_byte_t a, x, y;
-   int carry, mapping, followed_tail;
+   int carry, mapping, followed_tail, must_restore_mapping;
    size_t count;
    resident_tail_cell_t cells[16];
 } resident_tail_state_t;
@@ -185,7 +185,7 @@ static int resident_tail_walk(const linker_config_t *cfg, input_set_t *in,
                                 state, depth + 1, budget, local);
    }
    if (op == 0x60) {
-      if (!local) return state.mapping;
+       if (!local || state.must_restore_mapping) return state.mapping;
       return local->caller ? layout == local->callee : state.followed_tail;
    }
    if (op == 0x4c || nmos6502_is_branch(op)) {
@@ -381,6 +381,22 @@ static int resident_checked_tail(const linker_config_t *cfg, input_set_t *in,
    state.carry = -1;
    state.mapping = 1;
    return resident_tail_walk(cfg, in, obj, target, 0, source_bank, state, 0, &budget, NULL);
+}
+
+/* Prove the fixed body from an independently established incoming Y, while
+   still demanding the stricter local pointer/alias checks on every path. */
+static int resident_checked_y_restore(const linker_config_t *cfg, input_set_t *in,
+                                      object_file_t *obj, const object_layout_t *target,
+                                      const cartridge_bank_t *source_bank, uint8_t y)
+{
+   resident_tail_state_t state = {0};
+   const resident_local_tail_t local = {NULL, target, 0};
+   int budget = 256;
+   state.a = state.x = resident_tail_unknown();
+   state.y.low = state.y.high = y;
+   state.carry = -1;
+   state.mapping = state.must_restore_mapping = 1;
+   return resident_tail_walk(cfg, in, obj, target, 0, source_bank, state, 0, &budget, &local);
 }
 
 static int resident_checked_local_tail(const linker_config_t *cfg, input_set_t *in,

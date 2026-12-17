@@ -272,6 +272,49 @@ for my $mapper ('3E', '3EX') {
 uint8_t caller_rom;
 uint8_t hits;
 noinit swapram uint8_t record[64];
+bank3 void restore_input_y(void) {
+   asm {
+      sty.z caller_rom
+      lda #.swapram_bank(record)
+      sta $3e
+      lda #0
+      ldy.z caller_rom
+      sty $3f
+   }
+}
+bank0 void checked_literal_y(void) {
+   asm {
+      ldy #0
+      jsr restore_input_y
+      .banktarget restore_input_y
+      beq @done
+      inc hits
+      @done:
+   }
+}
+bank0 void skipped_literal_y(void) {
+   asm {
+      ldy #1
+      bne @call
+      ldy #0
+      @call:
+      jsr restore_input_y
+      .banktarget restore_input_y
+      beq @done
+      inc hits
+      @done:
+   }
+}
+bank0 void wrong_literal_y(void) {
+   asm {
+      ldy #1
+      jsr restore_input_y
+      .banktarget restore_input_y
+      beq @done
+      inc hits
+      @done:
+   }
+}
 bank3 void write_loop(void) {
    asm {
       tay
@@ -423,7 +466,8 @@ C26
    my $map = load("$base.map");
    for my $pin ([known_rom=>14], [known_rom_asm=>14], [mixed_rom=>20], [known_repeat=>20],
                  [changed_on_backedge=>20], [conditional_second=>20], [unknown_rom=>9], [wrong_rom=>13],
-                [mutated_rom=>13], [stack_observer=>13], [bypassed_reload=>13]) {
+                [mutated_rom=>13], [stack_observer=>13], [bypassed_reload=>13],
+                [checked_literal_y=>10], [skipped_literal_y=>17], [wrong_literal_y=>13]) {
       my ($name, $bytes) = @$pin;
       $map =~ /CODE\.bank0\.__vcsc_function\$\Q$name\E load=\$[0-9A-F]+ size=\$([0-9A-F]+)\b/
          && hex($1) == $bytes or die "$mapper $name did not preserve the expected mapper call form\n";

@@ -2622,9 +2622,21 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
    }
 
    if (node && node->count > 2 && node->children[2] && !is_empty(node->children[2])) {
-      ASTNode *then_stmt = single_branch_statement(node->children[1]);
-      ASTNode *else_stmt = single_branch_statement(node->children[2]);
-      if (then_stmt && else_stmt &&
+       ASTNode *then_stmt = single_branch_statement(node->children[1]);
+       ASTNode *else_stmt = single_branch_statement(node->children[2]);
+       if (then_stmt && else_stmt &&
+           !strcmp(then_stmt->name, "goto_stmt") && then_stmt->count == 1 &&
+           !strcmp(else_stmt->name, "goto_stmt") && else_stmt->count == 1 &&
+           then_stmt->children[0]->strval && else_stmt->children[0]->strval) {
+          char yes[512], no[512];
+          guard_goto_target(then_stmt, ctx, yes, sizeof(yes));
+          guard_goto_target(else_stmt, ctx, no, sizeof(no));
+          if (compile_direct_u8_if_else_gotos(ctx, node->children[0], yes, no)) {
+             clear_pointer_low_range_fact(ctx);
+             return;
+          }
+       }
+       if (then_stmt && else_stmt &&
           compile_direct_u8_array_incdec_conditional(ctx, node->children[0],
                                                      then_stmt, else_stmt)) {
          return;

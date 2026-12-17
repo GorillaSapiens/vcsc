@@ -3195,6 +3195,42 @@ bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label)
    return compile_direct_u8_guard_test(ctx, expr, label, true);
 }
 
+//! @brief Use both outcomes of one byte test for a two-way goto.
+//! The two branches consume the same unchanged flags. The assembler can
+//! expand either branch normally when its destination is out of range.
+bool compile_direct_u8_if_else_gotos(Context *ctx, ASTNode *expr, const char *yes, const char *no) {
+   ASTNode *value = (ASTNode *)unwrap_expr_node(expr);
+   bool negated = false;
+   long long constant;
+   while (value && value->count == 1 && !strcmp(value->name, "!")) {
+      negated = !negated;
+      value = (ASTNode *)unwrap_expr_node(value->children[0]);
+   }
+   if (!value || value->count != 2 ||
+       !expr_is_integer_constant_expr(value->children[1], &constant) ||
+       constant < 0 || constant > 255 ||
+       type_is_bcd_integer(expr_value_type(value->children[1], ctx))) return false;
+   if (!strcmp(value->name, "&")) {
+      if (!can_compile_ordinary_direct_u8_expr(ctx, value)) return false;
+      if (!compile_direct_u8_expr_to_a(ctx, value))
+         error_unreachable("prevalidated masked two-way branch failed");
+      emit(&es_code, "    beq %s\n    bne %s\n", negated ? yes : no, negated ? no : yes);
+      return true;
+   }
+   if (!strcmp(value->name, "<") || !strcmp(value->name, ">=")) {
+      const bool carry_on_true = (!strcmp(value->name, ">=")) != negated;
+      DirectByteOperand lhs = classify_direct_byte_operand(ctx, value->children[0], false);
+      if (!direct_byte_operand_is_plain_uint8(&lhs) || lhs.immediate || lhs.register_x ||
+          (!lhs.direct_memory && !lhs.local_scratch) || !direct_u8_expr_is_ordinary(ctx, value->children[0]) ||
+          !compile_direct_u8_guard_test(ctx, value, NULL, true)) return false;
+      if (!compile_direct_u8_guard_test(ctx, expr, yes, true))
+         error_unreachable("prevalidated two-way compare failed");
+      emit(&es_code, "    %s %s\n", carry_on_true ? "bcc" : "bcs", no);
+      return true;
+   }
+   return false;
+}
+
 //! @brief Share A across two adjacent immediate compare/goto guards of ordinary RAM.
 //! CMP and either short or assembler-expanded branches preserve A on fallthrough.
 //! No label, statement, RHS effect or hardware/ref read can occur between guards.

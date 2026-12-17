@@ -94,6 +94,18 @@ $map=~/CODE\.bank5\.__vcsc_function\$ui_opening_green\s+load=\$[0-9A-Fa-f]+\s+si
      0xa2,62,0x20,$opening_symbols{ui_opening_write},0x60)
   && $map=~/^  EDGE ui_opening_green -> ui_opening_write slots=1 [^\n]*$/m && $& !~ /bank-bridge=yes/
   or die'opening green must preserve its countdown and all three direct JSR sites';
+my%candidate_symbols;
+for my$name(qw(ai_control ai_read_piece ui_cursor ui_square)){
+ $map=~/^\s+\$([0-9a-f]+)\s+\Q$name\E\s+\//mi or die"missing $name";
+ $candidate_symbols{$name}=hex($1);
+}
+my$control=substr($rom,2*2048+($candidate_symbols{ai_control}&2047),672);
+my$filter_call=pack('C7vC',0xa5,$candidate_symbols{ui_cursor},0x85,$candidate_symbols{ui_square},
+     0xa0,2,0x20,$candidate_symbols{ai_read_piece},0xf0);
+$map=~/CODE\.bank2\.__vcsc_function\$ai_control\s+load=\$[0-9A-Fa-f]+\s+size=\$02A0\b/
+  && index($control,$filter_call)>=0
+  && $map=~/^  EDGE ai_control -> ai_read_piece slots=1 [^\n]*$/m && $& !~ /bank-bridge=yes/
+  or die'speculative candidate must branch on the mapped reader flags through one direct frame';
 substr($rom,7*2048+($address&2047),9)eq pack('C*',@high) or die'bank table lost linker relocations';
 ($address&255)<=247 or die'indexed bank table crosses a page';
 $map=~/^\s+ram\s+used=126 bytes .*objects=104 bytes hardware-stack=22 bytes/m or die'RIOT budget changed';

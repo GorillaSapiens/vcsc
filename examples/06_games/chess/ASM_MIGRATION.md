@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**170 accepted conversions, 6 pending, zero unvisited**. Hover blocks 8/9
+**171 accepted conversions, 5 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **170 C26 markers** (all accepted) and
-**6 retained assembly markers**,
+inventory now has **171 C26 markers** (all accepted) and
+**5 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1804,6 +1804,19 @@ ROM match sweep 426. Layout, 126 RIOT bytes and all nine stack metrics
 match. Six focused checks, the 256-pattern timed CPU check and **1020/1020**
 iteration checks passed. The identical ROM inherits the **18/18** chess
 result. `opening.c26` is now assembly-free. Evidence: `opening-green-427/`.
+
+### Follow-up 428: speculative candidate filter
+
+Conversion **171** replaces `ai_candidate`'s occupancy, pawn and
+quiescence filters. Each two-way goto lowers to complementary branches
+from one test, with ordinary assembler expansion for distant targets. The
+linker checks the literal Y setup and the reader's mapped return on both
+nibble paths, preserving one direct call frame and the reader's Z flag.
+
+The 672-byte `ai_control` and canonical ROM are byte-identical to sweep
+427. Layout, 126 RIOT bytes and nine stack metrics match. Eight focused
+checks, the timed CPU oracle and **1022/1022** iteration checks passed.
+The ROM inherits the **18/18** chess result. Evidence: `candidate-filter-428/`.
 
 ### Current validation policy
 
