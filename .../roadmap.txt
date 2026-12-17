@@ -18,43 +18,25 @@ Immediate TODO
 The first unfinished item is the default main-roadmap action when the user has
 not selected another workstream.
 
-Current next action: Item 63, cooperating intro and repeated section components.
-The intro positions all five objects horizontally once. Each section owns its
-height and PF/background colours, advancing shared object progress across a
-cycle-defined handoff. No fixed eight-slot monolith or per-section object restart.
-Define and prove intro plus two sections with all-five seam continuity before
-extending this composition. Prior private schedulers are evidence, not the API.
-All-five sections/scores/edge sweeps pass; revised handoff full1326/1326.
-The runnable score previews remain even seams2..26 and RAM128/128. Preserve all
-frozen exact-pixel gates and independent returns; no mirrored sprites.
-Keep user configuration in .c26 with existing language facilities, not JSON.
+Current next action: Item 65, after the chess off-beam assembly conversions.
 
-[ ] 63. Layers: frames built from cooperating components sharing a vocabulary of
-        global variables.
+[ ] 65. Lower gotos to bare function-tail returns to RTS.
 
-        * Use an intro component to position all five objects, then repeatedly
-          instantiated section components for PF/background colours and shared
-          vertical object enable/disable progress. Components must cooperate,
-          not wrap a monolithic fixed-eight-section renderer.
-        * `.../layers.txt` records the clarified goal. Its earlier AI-written
-          draft is not an authoritative hardware specification or task order.
-        * Preserve the chosen renderer's object continuity and frame timing;
-          prove section seams with maintained, deterministic Stella tests.
-        * `position_layer.c26` remains experimental. Reusing an existing
-          certified renderer does not depend on finishing that separate probe.
-        * Section boundaries are compile-time constants, confirmed by the user.
-          All five objects must move and span them without restarting.
-        * General geometry/eight palettes must retain pointers, heights and
-          NUSIZ within 128-byte RAM and one drawing bank, without sprite mirrors.
-        * Certify score handoffs and interactive arithmetic/controls; private
-          assigned-score proofs alone do not suffice.
+        * Replace a compiler-generated unconditional JMP to a bare RTS in the
+          same function with a one-byte RTS, saving two bytes and three cycles.
+          If the target is immediately next, keep the zero-byte fallthrough.
+        * Keep conditional branches to a shared RTS. Leave inline assembly,
+          timing-pinned code, and exits with cleanup or mapper handoffs alone.
+        * Use chess's unchanged `ir_copy_read` source as a regression: the
+          linked routine should save four bytes. Check linked ROM size, timing,
+          and RAM/stack bounds across affected examples, including generated ones.
 
 [ ] 57. Add playfield/color stripes as an explicit renderer capability.
 
         * Shelved by the user. Do not resume feed-table generation or the old
           renderer-consolidation plan without an explicit decision to return.
-        * The section-colour goal is being reconsidered under item 63; the old
-          table-driven approach is an alternative, not a current prerequisite.
+        * Cooperating sections already support per-section colours. The old
+          table-driven approach is separate, not a prerequisite.
 
 [ ] 58. Add a public side-scroller/platform example.
 
