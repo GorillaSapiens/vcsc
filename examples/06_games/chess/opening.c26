@@ -34,23 +34,25 @@ bank5 void ui_opening_green(void) {
    }
 }
 bank7 void ui_opening_write(void) {
-   // ASM-MIGRATION: problematic (opening.c26:ui_opening_write:3). sweep-094 symbolic swapram cache writes overflow bank7.
-   asm {
-      tay
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      tya
-      cpx #63
-      bne @opening_one
-      @opening_fill:
-      sta CHESS_CACHE_WRITE,x
-      dex
-      bne @opening_fill
-      @opening_one:
-      sta CHESS_CACHE_WRITE,x
-      ldy.z ui_glyph
-      sty CHESS_ROM_SELECT
+   // C26-MIGRATION: opening.c26:ui_opening_write:3; write the cached opening colors (sweep-418).
+   $Y := $A;
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   $A := $Y;
+   uint8_t color;
+   color := $A;
+   uint8_t cache_index;
+   cache_index := $X;
+   // The cache overlays the final search slot.
+   // Square 63 fills the cache; all other calls update one entry.
+   if (cache_index == 63) {
+      do {
+         (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_SEARCH_LAST_PLY_VALUE * 64 + cache_index)) := color;
+      }
+      while (--cache_index);
    }
+   (*(uint8_t *)(swapram_write_addr(chess_work) + CHESS_SEARCH_LAST_PLY_VALUE * 64 + cache_index)) := color;
+   $X := cache_index;
+   $A := color;
+   $Y := ui_glyph;
+   CHESS_ROM_SELECT := $Y;
 }

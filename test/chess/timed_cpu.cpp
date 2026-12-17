@@ -236,6 +236,29 @@ int main(int argc,char**argv){
         Machine::check(bool(state("ai_stop"))==bool(level),"deadline expires on the exact final frame; random level has no clock");
         call("ai_clock",2);Machine::check(remaining()==0,"expired clock saturates");
     }
+    const auto before_opening_write=m.ram[9];
+    const auto before_opening_glyph=state("ui_glyph");
+    for(unsigned selector:{1u,5u})for(unsigned square=0;square<64;++square)
+    for(unsigned color:{0u,70u,198u,255u}){
+        for(unsigned i=0;i<m.ram[9].size();++i)m.ram[9][i]=uint8_t(i*17+square);
+        auto expected=m.ram[9];
+        const bool fill=square==63;
+        if(fill)std::fill_n(expected.begin()+384,64,uint8_t(color));
+        else expected[384+square]=uint8_t(color);
+        state("ui_glyph")=uint8_t(selector);
+        cpu.SetA(uint8_t(color));cpu.SetX(uint8_t(square));cpu.SetY(93);cpu.SetP(0x61);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ui_opening_write",7,&min_sp);
+        Machine::check(m.ram[9]==expected&&m.ram_bank==9&&!m.ram_on&&m.bank==selector,
+                       "opening writer touches only the requested cache entries and restores the caller's ROM");
+        Machine::check(cpu.GetA()==color&&cpu.GetX()==(fill?0:square)&&cpu.GetY()==selector&&
+                       (cpu.GetP()&0xc3)==(fill?0x41:0x40)&&min_sp==0xfd&&cpu.GetS()==0xff,
+                       "opening writer keeps the call's register and flag handoff and original return frame");
+        Machine::check(cycles-start<=(fill?663u:35u),"opening writer keeps both path cycle budgets");
+    }
+    m.ram[9]=before_opening_write;
+    state("ui_glyph")=before_opening_glyph;
     const auto before_reversal_clear=m.ram[9];
     for(unsigned sample=0;sample<256;++sample){
         for(unsigned i=0;i<m.ram[9].size();++i)m.ram[9][i]=uint8_t(sample+17*i);

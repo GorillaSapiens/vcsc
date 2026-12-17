@@ -7337,7 +7337,7 @@ static int compile_dead_byte_register_tail(ASTNode *node, int start, Context *ct
     if (!entry || entry->size != 1 || entry->is_global ||
          entry->is_absolute_ref || entry->is_ref ||
          entry->is_swapram || entry->is_register_x) return 0;
-     if (!strcmp(reg, "$A") && compile_mapped_u8_access_in_x(ctx, initializer, false)) {
+      if (!strcmp(reg, "$A") && compile_mapped_u8_access_in_x(ctx, initializer, false, -1, true)) {
         emit_statement_source_marker(load);
         return 2;
      }
@@ -7638,10 +7638,88 @@ static int compile_captured_ax_mapped_store(ASTNode *list, int start, Context *c
    entry = ctx_lookup(ctx, index);
    entry->is_register_x = true;
    ctx->register_x_active = true;
-   lowered = compile_mapped_u8_access_in_x(ctx, store->children[1], true);
+   lowered = compile_mapped_u8_access_in_x(ctx, store->children[1], true, -1, true);
    entry->is_register_x = false;
    ctx->register_x_active = false;
    return lowered ? 5 : 0;
+}
+
+//! @brief Match the destination of a simple assignment from one private capture.
+static ASTNode *captured_store_destination(ASTNode *stmt, const char *value) {
+   const char *source;
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
+       !(source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(stmt->children[2]))) ||
+       strcmp(source, value) || dual_index_mentions(stmt->children[1], value)) return NULL;
+   return stmt->children[1];
+}
+
+static bool captured_register_reload(ASTNode *stmt, const char *reg, const char *value) {
+   const char *source;
+   return stmt && !strcmp(stmt->name, "dra_assign") && stmt->count == 2 &&
+      stmt->children[0]->kind == AST_DRA && stmt->children[0]->strval &&
+      !strcmp(stmt->children[0]->strval, reg) &&
+      (source = expr_bare_identifier_name((ASTNode *)unwrap_expr_node(stmt->children[1]))) &&
+      !strcmp(source, value);
+}
+
+//! @brief Keep private A/X snapshots live across a guarded countdown and a final store.
+//! Only the equality arm starts the loop, so its first index is known and nonzero.
+//! The separate final store must be safe for every defined incoming index as well.
+static int compile_captured_ax_mapped_countdown(ASTNode *list, int start, Context *ctx) {
+   const char *value, *index, *counter, *loop_label, *final_label;
+   ASTNode *guard, *loop, *body, *step, *loop_dst, *final_dst;
+   ContextEntry *entry;
+   long long first;
+   bool inc, pre, eligible;
+   if (ctx->register_x_active || start + 7 >= list->count ||
+       !(value = private_byte_capture(list, start, start + 7, ctx, "$A")) ||
+       !(index = private_byte_capture(list, start + 2, start + 7, ctx, "$X")) ||
+       !strcmp(value, index) || !(entry = ctx_lookup(ctx, index)) ||
+       !captured_register_reload(list->children[start + 6], "$X", index) ||
+       !captured_register_reload(list->children[start + 7], "$A", value)) return 0;
+   guard = list->children[start + 4];
+   if (strcmp(guard->name, "if_stmt") || guard->count < 2 ||
+       (guard->count > 2 && !is_empty(guard->children[2])) ||
+       !(body = (ASTNode *)unwrap_expr_node(guard->children[0])) || strcmp(body->name, "==") ||
+       !captured_byte_literal_branch(body, index, &first) || first == 0 ||
+       !(loop = single_branch_statement(guard->children[1])) ||
+       strcmp(loop->name, "do_stmt") || loop->count != 2 ||
+       !(step = (ASTNode *)unwrap_expr_node(loop->children[1])) ||
+       !classify_incdec_lvalue_expr(step, &inc, &pre) || inc || !pre ||
+       step->count != 3 || !is_empty(step->children[1]) ||
+       !(counter = counted_loop_incdec_name(step)) || strcmp(counter, index) ||
+       !(body = single_branch_statement(loop->children[0])) ||
+       !(loop_dst = captured_store_destination(body, value)) ||
+       !(final_dst = captured_store_destination(list->children[start + 5], value))) return 0;
+
+   entry->is_register_x = true;
+   ctx->register_x_active = true;
+   eligible = compile_mapped_u8_access_in_x(ctx, loop_dst, true, (int)first, false) &&
+              compile_mapped_u8_access_in_x(ctx, final_dst, true, -1, false);
+   if (eligible) {
+      loop_label = next_label("mapped_countdown");
+      final_label = next_label("mapped_last_store");
+      emit_statement_source_marker(guard);
+      emit(&es_code, "    cpx #$%02llx\n    bne %s\n%s:\n", first, final_label, loop_label);
+      emit_statement_source_marker(body);
+      if (!compile_mapped_u8_access_in_x(ctx, loop_dst, true, (int)first, true))
+         error_unreachable("validated mapped countdown store failed");
+      emit_statement_source_marker(step);
+      emit(&es_code, "    dex\n    bne %s\n%s:\n", loop_label, final_label);
+      emit_statement_source_marker(list->children[start + 5]);
+      if (!compile_mapped_u8_access_in_x(ctx, final_dst, true, -1, true))
+         error_unreachable("validated final mapped store failed");
+      emit_statement_source_marker(list->children[start + 7]);
+      /* The retained A value still needs the N/Z of the final explicit load. */
+      emit(&es_code, "%s\n    ora #$00\n%s\n", EMIT_DRA_BEGIN_MARKER, EMIT_DRA_END_MARKER);
+      free((void *)loop_label);
+      free((void *)final_label);
+   }
+   entry->is_register_x = false;
+   ctx->register_x_active = false;
+   return eligible ? 8 : 0;
 }
 
 //! @brief Reload a private A snapshot and set carry after a DRA index store.
@@ -8717,10 +8795,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
           direct_u8_chain_count = compile_captured_unit_update(node, i, ctx);
        if (!direct_u8_chain_count)
           direct_u8_chain_count = compile_captured_a_guard_store(node, i, ctx);
-      if (!direct_u8_chain_count)
-         direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
-      if (!direct_u8_chain_count)
-         direct_u8_chain_count = compile_captured_ax_mapped_store(node, i, ctx);
+       if (!direct_u8_chain_count)
+          direct_u8_chain_count = compile_captured_ay_pointer_store(node, i, ctx);
+       if (!direct_u8_chain_count)
+          direct_u8_chain_count = compile_captured_ax_mapped_countdown(node, i, ctx);
+       if (!direct_u8_chain_count)
+          direct_u8_chain_count = compile_captured_ax_mapped_store(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_a_index_store_flags(node, i, ctx);
       if (!direct_u8_chain_count)

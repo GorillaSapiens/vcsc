@@ -1757,14 +1757,17 @@ static bool classify_mapped_u8_address(Context *ctx, ASTNode *expr, bool write,
    return true;
 }
 
-//! @brief Load or store A through a symbolic mapped address and a live X.
-bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write) {
+//! @brief Validate or emit a mapped load/store of A through a live X.
+bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write, int max_x, bool generate) {
    char operand[384];
    LValueRef byte;
-   if (!classify_mapped_u8_address(ctx, expr, write, true, -1, &byte, operand, sizeof(operand))) return false;
-   if (write) require_lvalue_writable(&byte);
-   else require_lvalue_readable(&byte);
-   emit(&es_code, "    %s %s\n", write ? "sta" : "lda", operand);
+   if (!classify_mapped_u8_address(ctx, expr, write, true, max_x, &byte, operand, sizeof(operand)))
+      return false;
+   if (generate) {
+      if (write) require_lvalue_writable(&byte);
+      else require_lvalue_readable(&byte);
+      emit(&es_code, "    %s %s\n", write ? "sta" : "lda", operand);
+   }
    return true;
 }
 

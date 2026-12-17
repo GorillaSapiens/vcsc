@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**162 accepted conversions, 14 pending, zero unvisited**. Hover blocks 8/9
+**163 accepted conversions, 13 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **162 C26 markers** (all accepted) and
-**14 retained assembly markers**,
+inventory now has **163 C26 markers** (all accepted) and
+**13 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1677,6 +1677,21 @@ usage stays at 126 bytes, and all nine stack metrics match. The canonical
 ROM matches the isolated trial. Ten focused checks, the timed CPU oracle,
 **1015/1015** iteration checks and **18/18** full chess tests passed.
 Evidence: `reversal-score-417/`.
+
+### Follow-up 418: write the opening cache
+
+Conversion **163** replaces `ui_opening_write` in the generator and generated
+source. The compiler keeps the private color and index captures in A and X
+through the optional descending fill and final store, with separate page
+proofs for the loop and the single-entry path. The caller's ROM, register
+handoff and flags are preserved.
+
+Against `728d295e`, the routine stays at 26 bytes. A single update drops
+from 35 to 33 cycles, and a full fill from 663 to 661. Only bytes inside the
+routine change; all bank occupancy, routine layouts, 126 RIOT bytes and all
+nine stack metrics match. The canonical ROM matches the isolated trial.
+Nine focused checks, the 512-case timed CPU oracle, **1015/1015** iteration
+checks and **18/18** full chess tests passed. Evidence: `opening-write-418/`.
 
 ### Current validation policy
 

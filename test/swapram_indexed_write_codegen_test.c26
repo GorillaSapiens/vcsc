@@ -43,6 +43,16 @@
 // expectasmordered: lda (ptr0),y
 // expectasmordered: .proc compare_pair_out_of_bounds
 // expectasmordered: sta compare_pair_out_of_bounds$i
+// expectasmordered: .proc fill_or_update
+// expectasmordered: cpx #$14
+// expectasmordered: bne @mapped_last_store
+// expectasmordered: sta .swapram_write_addr(record + 275),x
+// expectasmordered: dex
+// expectasmordered: bne @mapped_countdown
+// expectasmordered: sta .swapram_write_addr(record + 275),x
+// expectasmordered: ora #$00
+// expectasmordered: .proc fill_or_update_crossing
+// expectasmordered: sta (ptr0),y
 include "machine_6502.c26"
 
 mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
@@ -143,6 +153,38 @@ void compare_pair_out_of_bounds(void) {
    marker := 0;
    done:
    ;
+}
+
+void fill_or_update(void) {
+   uint8_t value;
+   value := $A;
+   uint8_t i;
+   i := $X;
+   if (i == 20) {
+      do {
+         (*(uint8_t *)(swapram_write_addr(record) + 275 + i)) := value;
+      } while (--i);
+   }
+   (*(uint8_t *)(swapram_write_addr(record) + 275 + i)) := value;
+   $X := i;
+   $A := value;
+}
+
+void fill_or_update_crossing(void) {
+   uint8_t value;
+   value := $A;
+   uint8_t i;
+   i := $X;
+   if (i == 3) {
+      do {
+         (*(uint8_t *)(swapram_write_addr(record) + 252 + i)) := value;
+      } while (--i);
+   }
+   // The loop stays on-page, but the final store's incoming X is not bounded
+   // by its start count on the single-entry path.
+   (*(uint8_t *)(swapram_write_addr(record) + 252 + i)) := value;
+   $X := i;
+   $A := value;
 }
 
 void main(void) {

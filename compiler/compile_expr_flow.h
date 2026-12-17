@@ -18,7 +18,7 @@ bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
                                             ASTNode *copy, const char *false_label);
 bool direct_u8_expr_range(Context *ctx, ASTNode *expr, int *min_out, int *max_out);
 bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr);
-bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write);
+bool compile_mapped_u8_access_in_x(Context *ctx, ASTNode *expr, bool write, int max_x, bool generate);
 bool compile_mapped_u8_store(Context *ctx, ASTNode *stmt, int max_x, bool generate);
 bool compile_mapped_u8_compare(Context *ctx, ASTNode *test, int max_x, const char *label);
 bool compile_mapped_u8_fill(Context *ctx, ASTNode *stmt, int first, const char *label);
