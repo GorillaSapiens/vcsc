@@ -7132,21 +7132,22 @@ static bool dual_index_array(Context *ctx, ASTNode *expr, const char *index,
 //!
 //! Recognize a byte-local initializer immediately followed by a nonempty,
 //! unit-stride ascending counted loop containing only `dst[x] := src[y]; y++`
-//! (or y--). Neither local escapes, and Y is dead after the loop. Prove the
+//! (or y--). An optional direct guard adjusts the seed once without clobbering Y.
+//! Neither local escapes, and Y is dead after the loop. Prove the
 //! entire shape before emitting: calls, pointers, address bindings, control
 //! transfers, extra work, and later uses retain ordinary lowering. This is not
 //! a memcpy: each read/write stays ordered, even for overlapping arrays.
 static int compile_dual_index_copy_loop(ASTNode *node, int start, Context *ctx) {
    ASTNode *decl, *list, *item, *type, *declarator, *initializer;
-   ASTNode *loop, *body, *copy, *update;
+   ASTNode *loop, *body, *copy, *update, *guard = NULL, *adjust = NULL;
    ContextEntry *x_entry = NULL;
    ContextEntry *y_entry;
    const char *y_name;
    const char *update_name;
    const char *label;
    const char *formatted;
-   int initial, limit, step;
-   bool increment, prefix;
+   int initial, limit, step, loop_at = start + 1;
+   bool increment, prefix, adjust_up = false;
    LValueRef src, dst;
    char src_symbol[256], dst_symbol[256], buffer[256];
 
@@ -7169,11 +7170,25 @@ static int compile_dual_index_copy_loop(ASTNode *node, int start, Context *ctx) 
    y_entry = ctx_lookup(ctx, y_name);
    if (!y_entry || y_entry->size != 1 || y_entry->is_global ||
        y_entry->is_absolute_ref || y_entry->is_ref || y_entry->is_swapram) return 0;
-   loop = node->children[start + 1];
+   loop = node->children[loop_at];
+   if (loop && !strcmp(loop->name, "if_stmt")) {
+       const char *adjusted;
+       if (node != ctx->statement_root || loop_at + 1 >= node->count || loop->count < 2 ||
+           (loop->count > 2 && !is_empty(loop->children[2])) ||
+           dual_index_mentions(loop->children[0], y_name) ||
+           !compile_direct_u8_guard_test(ctx, loop->children[0], NULL, false) ||
+           !(adjust = (ASTNode *)unwrap_expr_node(single_branch_statement(loop->children[1]))) ||
+           !classify_incdec_lvalue_expr(adjust, &adjust_up, NULL) || adjust->count != 3 ||
+           !is_empty(adjust->children[1]) || !(adjusted = counted_loop_incdec_name(adjust)) ||
+           strcmp(adjusted, y_name)) return 0;
+       guard = loop;
+       loop = node->children[++loop_at];
+   }
    if (!loop || strcmp(loop->name, "for_stmt") ||
        !classify_register_counted_for(loop, ctx, &x_entry, &initial, &limit, &step) ||
        step != 1 || initial >= limit || !x_entry ||
-       !strcmp(x_entry->name, y_name) || dual_index_mentions(initializer, x_entry->name))
+       !strcmp(x_entry->name, y_name) || dual_index_mentions(initializer, x_entry->name) ||
+       (guard && dual_index_mentions(guard, x_entry->name)))
       return 0;
    body = loop->children[3];
    if (!body || strcmp(body->name, "statement_list") || body->count != 2) return 0;
@@ -7187,7 +7202,7 @@ static int compile_dual_index_copy_loop(ASTNode *node, int start, Context *ctx) 
                          &dst, dst_symbol, sizeof(dst_symbol)) ||
        !dual_index_array(ctx, copy->children[2], y_name,
                          &src, src_symbol, sizeof(src_symbol))) return 0;
-   for (int i = start + 2; i < node->count; ++i) {
+   for (int i = loop_at + 1; i < node->count; ++i) {
       if (dual_index_mentions(node->children[i], y_name)) return 0;
    }
    for (int i = 0; i < start; ++i) {
@@ -7202,6 +7217,15 @@ static int compile_dual_index_copy_loop(ASTNode *node, int start, Context *ctx) 
       free((void *)label);
       return 0;
    }
+   if (guard) {
+      const char *ready = next_label("dual_index_ready");
+      emit_statement_source_marker(guard);
+      if (!compile_direct_u8_guard_test(ctx, guard->children[0], ready, false))
+         error_unreachable("validated dual-index guard could not be lowered");
+      emit_statement_source_marker(adjust);
+      emit(&es_code, "    %s\n%s:\n", adjust_up ? "iny" : "dey", ready);
+      free((void *)ready);
+   }
    emit_lvalue_semantic_use(ctx, &src, "read");
    emit_lvalue_semantic_use(ctx, &dst, "write");
    emit(&es_code, "    ldx #$%02x\n%s:\n", (unsigned)initial, label);
@@ -7214,7 +7238,7 @@ static int compile_dual_index_copy_loop(ASTNode *node, int start, Context *ctx) 
    emit(&es_code, increment ? "    iny\n" : "    dey\n");
    emit(&es_code, "    inx\n    cpx #$%02x\n    bcc %s\n", (unsigned)limit, label);
    free((void *)label);
-   return 2;
+   return loop_at - start + 1;
 }
 
 //! @brief Keep one initialized byte local in X for a proven-safe statement tail.

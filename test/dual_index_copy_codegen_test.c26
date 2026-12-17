@@ -13,12 +13,23 @@
 // expectasmordered: inx
 // expectasmordered: cpx #$09
 // expectasmordered: bcc @dual_index_copy_
+// expectasmordered: .proc copy_adjusted
+// expectasmordered: ldy level
+// expectasmordered: lda gate
+// expectasmordered: bne @dual_index_ready_
+// expectasmordered: iny
+// expectasmordered: ldx #$00
+// expectasmordered: lda artwork,y
+// expectasmordered: sta pixels,x
+// expectasmordered: bcc @dual_index_copy_
 // forbidasm: copy$offset
 // forbidasm: copy$row
+// forbidasm: copy_adjusted$read_index
 // forbidasm: __vcsc_scratch_
 include "machine_6502.c26"
 
 uint8_t level;
+uint8_t gate;
 const uint8_t artwork[63] := {1,2,3};
 uint8_t pixels[9];
 
@@ -27,6 +38,17 @@ void copy(void) {
    for (uint8_t row := 0; row < 9; row++) {
       pixels[row] := artwork[offset];
       offset++;
+   }
+}
+
+void copy_adjusted(void) {
+   uint8_t read_index := level;
+   if (!gate) {
+      read_index++;
+   }
+   for (uint8_t row := 0; row < 9; row++) {
+      pixels[row] := artwork[read_index];
+      read_index++;
    }
 }
 

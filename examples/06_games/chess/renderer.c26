@@ -41,46 +41,36 @@ inline void ir_row_index(void) {
 // The complete rank is 1024 bytes, with no instruction at the write-port edge.
 // Read-only view of the bank2 kernel JMP; extern allocates no additional bytes.
 extern const uint8_t ir_return[3];
+extern const uint8_t ir_row[256];
 bank2 void ir_copy_read(void) {
-   // ASM-MIGRATION: problematic (renderer.c26:ir_copy_read:5). sweep-065 cannot access assembler-only kernel byte array ir_row from C26.
-   asm {
-      lda.z offset + 1
-      sta.z startup_scratch + 3
-      ldy #114
-      lda.z rank
-      and #1
-      bne @tail_length
-      lda.z startup_scratch + 3
-      bne @length_ready
-      dey
-      jmp @length_ready
-      @tail_length:
-      lda.z startup_scratch + 3
-      cmp #2
-      bcc @length_ready
-      iny
-      cmp #4
-      beq @length_ready
-      dey
-      dey
-      @length_ready:
-      sty.z startup_scratch + 4
-      ldx.z offset
-      lda.z rank
-      and #1
-      bne @copy_ready
-      lda.z startup_scratch + 3
-      bne @copy_ready
-      inx
-      @copy_ready:
-      ldy #0
-      @read:
-      lda ir_row,x
-      sta ui_pixels,y
-      inx
-      iny
-      cpy #8
-      bne.same @read
+   // C26-MIGRATION: renderer.c26:ir_copy_read:5; pick row length and read its next eight bytes (sweep-421).
+   cell := (uint8_t)(offset >> 8);
+   value := 114;
+   if (!(rank & 1)) {
+      goto head_length;
+   }
+   if (cell < 2) {
+      goto length_ready;
+   }
+   if (cell != 4) {
+      goto short_row;
+   }
+   value++;
+   goto length_ready;
+   head_length:;
+   if (cell) {
+      goto length_ready;
+   }
+   short_row:;
+   value--;
+   length_ready:;
+   uint8_t read_index := (uint8_t)offset;
+   if (!(rank & 1) && !cell) {
+      read_index++;
+   }
+   for (uint8_t output_index := 0; output_index < 8; output_index++) {
+      ui_pixels[output_index] := ir_row[read_index];
+      read_index++;
    }
    source := 8;
    // C26-MIGRATION: renderer.c26:ir_copy_read:6; 133 -> 133 bytes, identical ROM (sweep-142).

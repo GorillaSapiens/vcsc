@@ -34,6 +34,42 @@ int main(int argc,char**argv){
         }
         Machine::check(cycles-start<4100,"timed-search slice fits VBLANK");
     };
+    const auto before_row_reader=m.riot;
+    for(unsigned half=0;half<2;++half)for(unsigned row=0;row<256;++row)
+    for(unsigned chunk=0;chunk<256;++chunk){
+        const unsigned tile=sy.at("ui_pixels")-128;
+        const unsigned row_base=2*2048+sy.at("ir_row")-0x1000;
+        state("rank")=uint8_t(half|4);state("offset")=uint8_t(chunk);
+        m.riot.at(sy.at("offset")-127)=uint8_t(row);
+        auto expected=m.riot;
+        expected[126]=0xff;expected[127]=0x17;
+        const bool skip_padding=!half&&!row;
+        for(unsigned i=0;i<8;++i)expected[tile+i]=m.rom.at(row_base+uint8_t(chunk+i+skip_padding));
+        expected[sy.at("cell")-128]=uint8_t(row);
+        expected[sy.at("value")-128]=uint8_t(half&&row==4?115:skip_padding||(half&&row>=2)?113:114);
+        unsigned patch_count=8;
+        if(chunk==112){
+            patch_count=2;
+            if(skip_padding) patch_count=1;
+            if(half&&row>=2){
+                patch_count=row==4?3:1;
+                expected[tile]=uint8_t(row==4?0x4c:0x48);
+                if(row==4){
+                    expected[tile+1]=uint8_t(sy.at("ir_next"));
+                    expected[tile+2]=uint8_t(sy.at("ir_next")>>8);
+                }
+            }
+        }
+        expected[sy.at("source")-128]=uint8_t(patch_count);
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ir_copy_read",2,&min_sp);
+        Machine::check(m.riot==expected,"rank reader preserves source wrap, row length, patch bytes and other RIOT state");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&m.bank==2&&!m.ram_on,
+                       "rank reader preserves its mapper and return frame");
+        Machine::check(cycles-start<=254,"rank reader fits its copy-slice cycle budget");
+    }
+    m.riot=before_row_reader;
     for(unsigned sample=0;sample<256;++sample){
         std::array<uint8_t,32> position{};
         for(unsigned i=0;i<position.size();++i)position[i]=uint8_t(sample+17*i);
