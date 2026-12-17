@@ -1,0 +1,58 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc stream
+// expectasmordered: ldy #$00
+// expectasmordered: ldx #$00
+// expectasmordered: lda bytes,x
+// expectasmordered: sta (port),y
+// expectasmordered: inc port
+// expectasmordered: inc port + 1
+// expectasmordered: inx
+// expectasmordered: cpx count
+// expectasmordered: bne @advancing_pointer_copy_
+// expectasmordered: .proc advance_page
+// expectasmordered: inc position + 1
+// expectasmordered: dec position + 1
+// expectasmordered: .proc add_then_test
+// expectasmordered: clc
+// expectasmordered: lda  position
+// expectasmordered: adc count
+// expectasmordered: sta  position
+// expectasmordered: cmp limit
+// expectasmordered: bcc @user_done
+// forbidasm: stream$i
+// forbidasm: __vcsc_scratch_
+include "machine_6502.c26"
+
+zeropage uint8_t *port;
+uint8_t bytes[256];
+uint8_t count;
+uint8_t limit;
+uint16_t position;
+
+void stream(void) {
+   uint8_t i := 0;
+   do {
+      port[0] := bytes[i];
+      port++;
+      i++;
+   }
+   while (i != count);
+}
+
+void advance_page(void) {
+   position += 256;
+   position -= 256;
+}
+
+void add_then_test(void) {
+   (*(uint8_t *)&position) += count;
+   if ((*(uint8_t *)&position) < limit) {
+      goto done;
+   }
+   (*(uint8_t *)&position) := 0;
+   done:;
+}
+
+void main(void) {
+}

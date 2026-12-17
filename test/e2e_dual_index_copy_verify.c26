@@ -6,6 +6,10 @@ uint8_t source[256];
 uint8_t output[16];
 uint8_t seed;
 uint8_t calls;
+align(256) uint8_t across[260];
+zeropage uint8_t *port;
+uint8_t count;
+uint16_t position;
 
 void fail(uint8_t code) {
    asm ldy #0;
@@ -58,6 +62,16 @@ void empty_loop(void) {
    calls := offset;
 }
 
+void stream(void) {
+   uint8_t i := 0;
+   do {
+      port[0] := source[i];
+      port++;
+      i++;
+   }
+   while (i != count);
+}
+
 void main(void) {
    // Fill all 256 bytes without depending on uint8_t index wrap to terminate.
    for (uint8_t i := 0; i < 255; i++) {
@@ -91,6 +105,30 @@ void main(void) {
    empty_loop();
    if (calls != 250 || output[9] != 66) {
       fail(5);
+   }
+   across[253] := 95;
+   across[258] := 96;
+   port := &across[254];
+   count := 4;
+   stream();
+   if (across[253] != 95 || across[254] != 0 || across[255] != 1 ||
+       across[256] != 2 || across[257] != 3 || across[258] != 96 || port != &across[258]) {
+      fail(6);
+   }
+   port := &across[1];
+   count := 0;
+   stream();
+   if (across[1] != 0 || across[129] != 128 || across[256] != 255 || port != &across[257]) {
+      fail(7);
+   }
+   position := 0xff35;
+   position += 256;
+   if (position != 0x0035) {
+      fail(8);
+   }
+   position -= 256;
+   if (position != 0xff35) {
+      fail(9);
    }
    asm lda #$ff;
    asm ldx #0;

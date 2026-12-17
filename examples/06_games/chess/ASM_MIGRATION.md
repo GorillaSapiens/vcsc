@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**165 accepted conversions, 11 pending, zero unvisited**. Hover blocks 8/9
+**166 accepted conversions, 10 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **165 C26 markers** (all accepted) and
-**11 retained assembly markers**,
+inventory now has **166 C26 markers** (all accepted) and
+**10 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1734,6 +1734,21 @@ match. All 131,072 offset/rank cases preserve output and take 2–7 fewer
 cycles. The canonical ROM matches the isolated trial. Seven focused checks,
 **1015/1015** iteration checks and **18/18** full chess tests passed.
 Evidence: `copy-row-read-421/`.
+
+### Follow-ups 422–423: physical reader trial and renderer port copy
+
+Sweep 422 retains `ui_rules_physical`: the first C26 trial spills its sampled
+bytes to RIOT and fails to lower the mapped-reader tail without a new call
+frame. Evidence: `rules-physical-422/`.
+
+Conversion **166** replaces `ir_copy`'s streaming write and offset update.
+The compiler retains the post-tested X counter and advances the live pointer
+one byte at a time, with Y kept zero for all mapped writes. A whole-page
+delta updates only the high byte, and the offset add shares A with the
+following guard. The linked 94-byte routine and full ROM match sweep 421;
+all nine stack metrics and 126 RIOT bytes match. Nine focused checks, the
+timed CPU oracle and **1016/1016** iteration checks passed. The identical ROM
+inherits sweep 421's **18/18** chess result. Evidence: `copy-port-write-423/`.
 
 ### Current validation policy
 

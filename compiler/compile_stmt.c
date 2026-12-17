@@ -5888,25 +5888,39 @@ static bool compile_byte_guard_fallthrough_copy(ASTNode *guard, ASTNode *copy, C
 //! The store is retained even for locals, preserving all aliases/observers.
 static int compile_stored_byte_goto_chain(ASTNode *list, int start, Context *ctx) {
    ASTNode *store;
-   LValueRef dst;
-   char symbol[256], buffer[256];
+   LValueRef dst, rhs;
+   char symbol[256], buffer[256], rhs_symbol[256], rhs_buffer[256];
    const char *address;
    int end;
-   bool value_nz = true;
+   bool value_nz = true, add;
    if (!ctx || !list || start + 1 >= list->count || ctx->pointer_low_range_known ||
        !(store = list->children[start]) || strcmp(store->name, "assign_expr") || store->count != 3 ||
-       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !store->children[0]->strval ||
        classify_incdec_lvalue_expr((ASTNode *)unwrap_expr_node(store->children[1]), NULL, NULL) ||
        !stmt_direct_u8_scalar_symbol(ctx, store->children[1], &dst, symbol, sizeof(symbol)) ||
        !can_compile_ordinary_direct_u8_expr(ctx, store->children[2])) return 0;
+   add = !strcmp(store->children[0]->strval, "+=");
+   if (add) {
+      if (dst.read_expr || dst.write_expr ||
+          !stmt_direct_u8_scalar_symbol(ctx, store->children[2], &rhs, rhs_symbol, sizeof(rhs_symbol)) ||
+          rhs.read_expr || rhs.is_address_view) return 0;
+   } else if (strcmp(store->children[0]->strval, ":=")) return 0;
    end = start + 1;
    while (end < list->count && stored_byte_goto_compare(list->children[end], ctx, &dst, false, NULL, false)) end++;
    if (end == start + 1) return 0;
    require_lvalue_writable(&dst);
-   if (!compile_direct_u8_expr_to_a(ctx, store->children[2]))
+   address = assembler_address_expr(symbol, buffer, sizeof(buffer));
+   if (add) {
+      require_lvalue_readable(&dst);
+      require_lvalue_readable(&rhs);
+      emit_lvalue_semantic_use(ctx, &dst, "read");
+      emit_lvalue_semantic_use(ctx, &rhs, "read");
+      emit(&es_code, "    clc\n");
+      emit_load_a_from_expr_address(address, dst.offset);
+      emit_fixed_address_op("adc", assembler_address_expr(rhs_symbol, rhs_buffer, sizeof(rhs_buffer)), rhs.offset);
+   } else if (!compile_direct_u8_expr_to_a(ctx, store->children[2]))
       error_unreachable("prevalidated stored-byte guard expression failed");
    emit_lvalue_semantic_use(ctx, &dst, "write");
-   address = assembler_address_expr(symbol, buffer, sizeof(buffer));
    emit_store_a_to_expr_address(address, dst.offset);
    for (int i = start + 1; i < end; ++i)
       if (!stored_byte_goto_compare(list->children[i], ctx, &dst, true, &value_nz, false))
@@ -6345,6 +6359,10 @@ static bool compile_discarded_u16_delta(ASTNode *stmt, Context *ctx) {
    emit_lvalue_semantic_use(ctx, &lv, "write");
    const char *address = assembler_address_expr(symbol, buffer, sizeof(buffer));
    bool add = !strcmp(op, "+=");
+   if (value == 256 && !lv.read_expr && !lv.write_expr) {
+      emit_fixed_address_op(add ? "inc" : "dec", address, lv.offset + 1);
+      return true;
+   }
    emit(&es_code, add ? "    clc\n" : "    sec\n");
    for (int byte = 0; byte < 2; ++byte) {
       int offset = lv.offset + byte;
@@ -7993,6 +8011,88 @@ static int compile_guarded_samples(ASTNode *list, int start, Context *ctx) {
    return guarded_sample(list, start, ctx, NULL, true);
 }
 
+//! @brief Stream a direct byte array through one advancing zero-page pointer.
+//! Each write uses Y=0, including when the live pointer crosses a page. Keep
+//! the post-test (not a count inferred from the bound), and read the bound
+//! after the write so aliases of the source, pointer or bound stay ordered.
+static int compile_advancing_pointer_copy(ASTNode *list, int start, Context *ctx) {
+   ASTNode *item, *loop, *body, *test, *copy, *store, *base, *subscript, *advance, *step;
+   const ASTNode *decl;
+   const char *counter, *name, *pointer, *again, *no_carry;
+   ContextEntry *entry;
+   LValueRef ptr, src, dst, bound;
+   char ptr_symbol[256], src_symbol[256], bound_symbol[256], buffer[256];
+   long long initial, zero;
+   bool increment;
+   if (!ctx || ctx->statement_root != list || ctx->register_x_active || pending_loop_label_name ||
+       start + 1 >= list->count ||
+       !(item = captured_copy_decl_item(list->children[start], false)) ||
+       !(decl = stmt_decl_node_declarator(item)) || !declarator_is_plain_value(decl) ||
+       !(counter = declarator_name(decl)) || type_size_from_node(item->children[1]) != 1 ||
+       !type_is_unsigned_integer(item->children[1]) || type_is_bcd_integer(item->children[1]) ||
+       !expr_is_integer_constant_expr(item->children[item->count - 1], &initial) ||
+       initial < 0 || initial > 255 || !(entry = ctx_lookup(ctx, counter)) ||
+       entry->declarator != decl || entry->is_global || entry->is_register_x ||
+       byte_region_mentions_outside(list, counter, list, start, 2)) return 0;
+   loop = list->children[start + 1];
+   if (!loop || strcmp(loop->name, "do_stmt") || loop->count != 2 ||
+       !(body = loop->children[0]) || strcmp(body->name, "statement_list") || body->count != 3 ||
+       !(test = (ASTNode *)unwrap_expr_node(loop->children[1])) || strcmp(test->name, "!=") ||
+       test->count != 2 || !(name = expr_bare_identifier_name(test->children[0])) ||
+       strcmp(name, counter) || dual_index_mentions(test->children[1], counter) ||
+       !stmt_direct_u8_scalar_symbol(ctx, test->children[1], &bound, bound_symbol, sizeof(bound_symbol)) ||
+       bound.read_expr || bound.is_address_view) return 0;
+   copy = (ASTNode *)unwrap_expr_node(body->children[0]);
+   advance = (ASTNode *)unwrap_expr_node(body->children[1]);
+   step = (ASTNode *)unwrap_expr_node(body->children[2]);
+   if (!copy || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       !dual_index_array(ctx, copy->children[2], counter, &src, src_symbol, sizeof(src_symbol)) || src.read_expr ||
+       !(store = (ASTNode *)unwrap_expr_node(copy->children[1])) || strcmp(store->name, "lvalue") ||
+       store->count != 2 || !(base = store->children[0]) || strcmp(base->name, "lvalue_base") ||
+       base->count != 1 || base->children[0]->kind != AST_IDENTIFIER ||
+       !(pointer = base->children[0]->strval) || !strcmp(pointer, counter) ||
+       !(subscript = store->children[1]) || strcmp(subscript->name, "[") || subscript->count != 2 ||
+       !is_empty(subscript->children[0]) || !expr_is_integer_constant_expr(subscript->children[1], &zero) || zero ||
+       !classify_incdec_lvalue_expr(advance, &increment, NULL) || !increment ||
+       advance->count != 3 || !is_empty(advance->children[1]) ||
+       !(name = counted_loop_incdec_name(advance)) || strcmp(name, pointer) ||
+       !plain_global_pointer_storage(ctx, advance, pointer, &ptr, ptr_symbol, sizeof(ptr_symbol)) ||
+       !ptr.is_zeropage || ptr.read_expr || ptr.write_expr ||
+       !type_is_unsigned_integer(ptr.type) || type_is_bcd_integer(ptr.type) ||
+       declarator_first_element_size(ptr.type, ptr.declarator) != 1 ||
+       !resolve_lvalue(ctx, store, &dst) || dst.size != 1 || dst.is_bitfield ||
+       !classify_incdec_lvalue_expr(step, &increment, NULL) || !increment ||
+       step->count != 3 || !is_empty(step->children[1]) ||
+       !(name = counted_loop_incdec_name(step)) || strcmp(name, counter)) return 0;
+
+   require_lvalue_readable(&src);
+   require_lvalue_readable(&ptr);
+   require_lvalue_writable(&ptr);
+   require_lvalue_writable(&dst);
+   require_lvalue_readable(&bound);
+   again = next_label("advancing_pointer_copy");
+   no_carry = next_label("advancing_pointer_copy_low");
+   emit_statement_source_marker(loop);
+   emit(&es_code, "    ldy #$00\n    ldx #$%02llx\n%s:\n", initial, again);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   if (src.base_offset)
+      emit(&es_code, "    lda %s + %d,x\n", assembler_address_expr(src_symbol, buffer, sizeof(buffer)), src.base_offset);
+   else emit(&es_code, "    lda %s,x\n", assembler_address_expr(src_symbol, buffer, sizeof(buffer)));
+   emit_lvalue_semantic_use(ctx, &ptr, "read");
+   emit_lvalue_semantic_use(ctx, &ptr, "write");
+   const char *address = assembler_address_expr(ptr_symbol, buffer, sizeof(buffer));
+   emit(&es_code, "    sta (%s),y\n    inc %s\n    bne %s\n    inc %s + 1\n%s:\n    inx\n",
+        address, address, no_carry, address, no_carry);
+   emit_lvalue_semantic_use(ctx, &bound, "read");
+   emit_fixed_address_op("cpx", assembler_address_expr(bound_symbol, buffer, sizeof(buffer)), bound.offset);
+   emit(&es_code, "    bne %s\n", again);
+   free((void *)again);
+   free((void *)no_carry);
+   clear_pointer_low_range_fact(ctx);
+   return 2;
+}
+
 //! @brief Keep a captured Y and a post-tested byte-copy counter in Y/X.
 //! Recognize only adjacent private capture, dead typed pointer alias, byte
 //! counter and do/while. The alias must snapshot an ordinary proven-zero-page
@@ -8809,7 +8909,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
          i += direct_u8_chain_count - 1;
          continue;
       }
-      direct_u8_chain_count = compile_captured_y_pointer_copy_loop(node, i, ctx);
+       direct_u8_chain_count = compile_advancing_pointer_copy(node, i, ctx);
+       if (!direct_u8_chain_count)
+          direct_u8_chain_count = compile_captured_y_pointer_copy_loop(node, i, ctx);
       if (direct_u8_chain_count) {
          i += direct_u8_chain_count - 1;
          continue;

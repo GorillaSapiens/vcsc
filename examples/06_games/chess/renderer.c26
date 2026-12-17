@@ -116,34 +116,22 @@ bank7 void ir_copy(void) {
       write_port++;
    }
    select_rank();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_copy:11). sweeps-152/154 loop and byte-offset trials still exceed bank7; original assembly retained.
-   asm {
-      ldy #0
-      ldx #0
-      ; Port writes use Y=0, including chunks straddling a page boundary.
-      @write:
-      lda ui_pixels,x
-      sta (write_port),y
-      inc.z write_port
-      bne.same @carry
-      inc.z write_port + 1
-      @carry:
-      inx
-      cpx.z startup_scratch + 1
-      bne.same @write
-      clc
-      lda.z offset
-      adc.z startup_scratch + 1
-      sta.z offset
-      cmp.z startup_scratch + 4
-      bcc.same @done
-      lda #0
-      sta.z offset
-      inc.z offset + 1
-      @done:
-      lda #4
-      sta CHESS_ROM_SELECT
+   // C26-MIGRATION: renderer.c26:ir_copy:11; write the copied chunk and advance its row offset (sweep-423).
+   uint8_t copy_index := 0;
+   do {
+      write_port[0] := ui_pixels[copy_index];
+      write_port++;
+      copy_index++;
    }
+   while (copy_index != source);
+   (*(uint8_t *)&offset) += source;
+   if ((*(uint8_t *)&offset) < value) {
+      goto advance_done;
+   }
+   (*(uint8_t *)&offset) := 0;
+   offset += 256;
+   advance_done:;
+   CHESS_ROM_SELECT := 4;
 }
 bank2 void ir_setup(void) {
    next_rank := 0;
