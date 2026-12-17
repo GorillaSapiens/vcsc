@@ -234,6 +234,7 @@ bool compile_direct_u8_goto_test(Context *ctx, ASTNode *expr, const char *label)
 bool compile_direct_u8_goto_pair(Context *ctx, ASTNode *first, const char *first_label,
                                   ASTNode *second, const char *second_label);
 bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment);
+bool compile_y_split_address(Context *ctx, ASTNode *assignment, ASTNode *x_addend);
 bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
                                             ASTNode *copy, const char *false_label);
 void compile_expr(ASTNode *node, Context *ctx);

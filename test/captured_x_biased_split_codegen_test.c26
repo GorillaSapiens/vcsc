@@ -1,0 +1,43 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc paint
+// expectasmordered: txa
+// expectasmordered: clc
+// expectasmordered: adc bias
+// expectasmordered: tay
+// expectasmordered: clc
+// expectasmordered: lda port_lo,y
+// expectasmordered: adc displacement
+// expectasmordered: sta  port
+// expectasmordered: lda port_hi,y
+// expectasmordered: adc #0
+// expectasmordered: sta  port + 1
+// expectasmordered: ldy #0
+// expectasmordered: lda pixels,x
+// expectasmordered: sta (port),y
+// forbidasm: paint$physical_row
+// forbidasm: paint$biased_row
+// forbidasm: paint$pixel_row
+include "machine_6502.c26"
+
+const uint8_t port_lo[16] := {254,255};
+const uint8_t port_hi[16] := {0,1};
+uint8_t pixels[16];
+uint8_t bias;
+uint8_t displacement;
+zeropage uint8_t *port;
+
+void paint(void) {
+   uint8_t physical_row;
+   physical_row := $X;
+   uint8_t biased_row := physical_row + bias;
+   port := (uint8_t *)((uint16_t)port_lo[biased_row] +
+      ((uint16_t)port_hi[biased_row] << 8) + displacement);
+   uint8_t pixel_row;
+   pixel_row := $X;
+   port[0] := pixels[pixel_row];
+}
+
+void main(void) {
+   paint();
+}

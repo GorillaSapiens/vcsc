@@ -2461,17 +2461,23 @@ static void guard_goto_target(ASTNode *jump, Context *ctx, char *label, size_t s
    format_context_local_label(ctx, base, label, size);
 }
 
-//! @brief Resolve a directly stored two-byte global pointer, excluding views and refs.
-static bool plain_global_pointer_storage(Context *ctx, ASTNode *expr, const char *name, LValueRef *lv,
-                                         char *symbol, size_t size) {
+//! @brief Admit a directly stored two-byte global pointer, excluding views and refs.
+static bool plain_global_pointer_lvalue(Context *ctx, const char *name, const LValueRef *lv,
+                                        char *symbol, size_t size) {
    if (!(name && ctx &&
-      resolve_lvalue(ctx, expr, lv) && lv->is_global && lv->name && !strcmp(name, lv->name) &&
+       lv->is_global && lv->name && !strcmp(name, lv->name) &&
       lv->size == 2 && !lv->offset && !lv->is_absolute_ref && !lv->is_ref && !lv->is_swapram &&
       !lv->is_bitfield && !lv->is_address_view && !lv->indirect && !lv->needs_runtime_address &&
       declarator_pointer_depth(lv->declarator) == 1 && !declarator_array_count(lv->declarator))) return false;
    ContextEntry entry = { .name = lv->name, .type = lv->type, .declarator = lv->declarator,
       .is_global = lv->is_global, .is_static = lv->is_static, .is_zeropage = lv->is_zeropage, .size = lv->size };
    return entry_symbol_name(ctx, &entry, symbol, size);
+}
+
+static bool plain_global_pointer_storage(Context *ctx, ASTNode *expr, const char *name, LValueRef *lv,
+                                         char *symbol, size_t size) {
+   return name && ctx && resolve_lvalue(ctx, expr, lv) &&
+      plain_global_pointer_lvalue(ctx, name, lv, symbol, size);
 }
 
 //! @brief Test the stored pointer value, not the pointee. OR its bytes without a spill.
@@ -7504,6 +7510,66 @@ static const char *private_byte_capture(ASTNode *list, int start, int end,
    return name;
 }
 
+//! @brief Keep a biased X capture in Y for the two reads forming a split address.
+static int compile_captured_x_biased_split(ASTNode *list, int start, Context *ctx) {
+   ASTNode *sum;
+   const char *capture, *seed, *lhs;
+   ContextEntry *entry;
+   bool ok;
+   if (!ctx || ctx->register_x_active || start + 3 >= list->count ||
+       !(capture = private_byte_capture(list, start, start + 3, ctx, "$X")) ||
+       !(seed = private_u8_region_initializer(list, start, start + 3, start + 2, ctx, &sum)) ||
+       !strcmp(seed, capture) || !sum || strcmp(sum->name, "+") || sum->count != 2 ||
+       classify_incdec_lvalue_expr(sum->children[0], NULL, NULL) ||
+       !(lhs = expr_bare_identifier_name(sum->children[0])) || strcmp(lhs, capture) ||
+       dual_index_mentions(sum->children[1], capture) || dual_index_mentions(sum->children[1], seed) ||
+       dual_index_mentions(list->children[start + 3], capture) ||
+       !(entry = ctx_lookup(ctx, seed)) || entry->is_register_x) return 0;
+   /* Use the direct-index classifier with only this private seed registered;
+      the split emitter itself uses Y and preserves the physical X. */
+   entry->is_register_x = ctx->register_x_active = true;
+   ok = compile_y_split_address(ctx, list->children[start + 3], sum->children[1]);
+   entry->is_register_x = ctx->register_x_active = false;
+   return ok ? 4 : 0;
+}
+
+//! @brief Write an X-indexed array byte through a zero-page pointer with Y=0.
+static int compile_captured_x_pointer_store(ASTNode *list, int start, Context *ctx) {
+   ASTNode *store, *lhs, *base, *subscript;
+   const char *capture, *pointer;
+   LValueRef src, ptr, dst;
+   char src_sym[256], ptr_sym[256], buf[256];
+   long long index;
+   if (!ctx || ctx->register_x_active || ctx->pointer_low_range_known || start + 2 >= list->count ||
+       !(capture = private_byte_capture(list, start, start + 2, ctx, "$X")) ||
+       !(store = list->children[start + 2]) || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !dual_index_array(ctx, store->children[2], capture, &src, src_sym, sizeof(src_sym)) || src.read_expr ||
+       !(lhs = (ASTNode *)unwrap_expr_node(store->children[1])) || strcmp(lhs->name, "lvalue") || lhs->count != 2 ||
+       !(base = lhs->children[0]) || strcmp(base->name, "lvalue_base") || base->count != 1 ||
+       !(pointer = expr_bare_identifier_name(base->children[0])) || !strcmp(pointer, capture) ||
+       !(subscript = lhs->children[1]) || strcmp(subscript->name, "[") || subscript->count != 2 ||
+       !is_empty(subscript->children[0]) || !expr_is_integer_constant_expr(subscript->children[1], &index) || index ||
+       !resolve_ref_argument_lvalue(ctx, base->children[0], &ptr) ||
+       !plain_global_pointer_lvalue(ctx, pointer, &ptr, ptr_sym, sizeof(ptr_sym)) ||
+       !ptr.is_zeropage || ptr.read_expr || !type_is_unsigned_integer(ptr.type) || type_is_bcd_integer(ptr.type) ||
+       declarator_first_element_size(ptr.type, ptr.declarator) != 1 ||
+       !resolve_lvalue(ctx, lhs, &dst) || dst.size != 1 || dst.is_bitfield) return 0;
+   require_lvalue_readable(&src);
+   require_lvalue_readable(&ptr);
+   require_lvalue_writable(&dst);
+   emit_statement_source_marker(store);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_lvalue_semantic_use(ctx, &ptr, "read");
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   const char *table = assembler_address_expr(src_sym, buf, sizeof(buf));
+   emit(&es_code, "    ldy #0\n");
+   if (src.base_offset) emit(&es_code, "    lda %s + %d,x\n", table, src.base_offset);
+   else emit(&es_code, "    lda %s,x\n", table);
+   emit(&es_code, "    sta (%s),y\n", assembler_address_expr(ptr_sym, buf, sizeof(buf)));
+   return 3;
+}
+
 //! @brief Classify a private byte's equality test against one literal byte.
 static const char *captured_byte_literal_branch(ASTNode *test, const char *name,
                                                 long long *constant) {
@@ -8898,7 +8964,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
           continue;
        }
 
-       direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
+        direct_u8_chain_count = compile_captured_x_biased_split(node, i, ctx);
+        if (!direct_u8_chain_count) direct_u8_chain_count = compile_captured_x_pointer_store(node, i, ctx);
+        if (!direct_u8_chain_count) direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
       if (direct_u8_chain_count > 0) {
          i += direct_u8_chain_count - 1;
          continue;

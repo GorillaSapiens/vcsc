@@ -4713,11 +4713,21 @@ static ASTNode *split_address_word_cast(ASTNode *expr) {
 //! Read-only ordinary tables and a fixed ordinary addend permit moving its read
 //! before the high-table read. A distinct writable destination cannot alias ROM.
 //! LDA/STA preserve the low ADC carry until ADC #0 computes the upper byte.
-bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment) {
+static void load_split_indexed_byte(Context *ctx, const DirectByteOperand *op, bool use_y) {
+   if (use_y) {
+      char buffer[256];
+      const char *symbol = assembler_address_expr(op->expr, buffer, sizeof(buffer));
+      emit_lvalue_semantic_use(ctx, &op->lv, "read");
+      if (op->offset) emit(&es_code, "    lda %s + %d,y\n", symbol, op->offset);
+      else emit(&es_code, "    lda %s,y\n", symbol);
+   } else emit_load_direct_byte_operand(ctx, op);
+}
+
+static bool compile_split_address(Context *ctx, ASTNode *assignment, ASTNode *x_addend) {
    ASTNode *cast, *sum, *pair, *low_expr, *shift, *high_expr;
    const ASTNode *cast_type;
    const ASTNode *cast_decl;
-   DirectByteOperand low, high, addend;
+   DirectByteOperand low, high, addend, bias;
    LValueRef dst;
    ContextEntry entry;
    long long bits;
@@ -4773,7 +4783,13 @@ bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment) {
        !direct_byte_operand_is_plain_uint8(&addend) || addend.indexed_x || addend.register_x ||
        (!addend.immediate && !addend.direct_memory && !addend.local_scratch) ||
        addend.lv.is_absolute_ref || addend.lv.is_ref || addend.lv.is_swapram ||
-       addend.lv.indirect || addend.lv.needs_runtime_address)) return false;
+        addend.lv.indirect || addend.lv.needs_runtime_address)) return false;
+   if (x_addend &&
+       (!classify_direct_u8_value_operand(ctx, x_addend, &bias) ||
+        !direct_byte_operand_is_plain_uint8(&bias) || bias.indexed_x || bias.register_x ||
+        (!bias.immediate && !bias.direct_memory && !bias.local_scratch) ||
+        bias.lv.is_ref || bias.lv.is_absolute_ref || bias.lv.is_swapram ||
+        bias.lv.is_address_view || bias.lv.indirect || bias.lv.needs_runtime_address)) return false;
    if (dst.is_static || dst.is_zeropage || dst.is_global) {
       entry = (ContextEntry){ .name = dst.name, .type = dst.type,
          .declarator = dst.declarator, .is_static = dst.is_static,
@@ -4785,12 +4801,18 @@ bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment) {
    require_lvalue_readable(&low.lv);
    require_lvalue_readable(&high.lv);
    if (pointer_store && !addend.immediate) require_lvalue_readable(&addend.lv);
+   if (x_addend) {
+      if (!bias.immediate) require_lvalue_readable(&bias.lv);
+      emit(&es_code, "    txa\n    clc\n");
+      emit_alu_direct_byte_operand(ctx, "adc", &bias);
+      emit(&es_code, "    tay\n");
+   }
    emit_lvalue_semantic_use(ctx, &dst, "write");
    if (pointer_store) emit(&es_code, "    clc\n");
-   emit_load_direct_byte_operand(ctx, &low);
+   load_split_indexed_byte(ctx, &low, x_addend != NULL);
    if (pointer_store) emit_alu_direct_byte_operand(ctx, "adc", &addend);
    emit_store_a_to_expr_address(symbol, dst.offset);
-   emit_load_direct_byte_operand(ctx, &high);
+   load_split_indexed_byte(ctx, &high, x_addend != NULL);
    if (pointer_store) emit(&es_code, "    adc #0\n");
    emit_store_a_to_expr_address(symbol, dst.offset + 1);
    if (ctx->pointer_low_range_name && !strcmp(ctx->pointer_low_range_name, dst.name)) {
@@ -4798,6 +4820,14 @@ bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment) {
       ctx->pointer_low_range_name = NULL;
    }
    return true;
+}
+
+bool compile_direct_indexed_split_address(Context *ctx, ASTNode *assignment) {
+   return compile_split_address(ctx, assignment, NULL);
+}
+
+bool compile_y_split_address(Context *ctx, ASTNode *assignment, ASTNode *x_addend) {
+   return compile_split_address(ctx, assignment, x_addend);
 }
 
 //! @brief Lower a discarded one-byte increment/decrement without result scratch.

@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**167 accepted conversions, 9 pending, zero unvisited**. Hover blocks 8/9
+**168 accepted conversions, 8 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **167 C26 markers** (all accepted) and
-**9 retained assembly markers**,
+inventory now has **168 C26 markers** (all accepted) and
+**8 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1764,6 +1764,18 @@ preserves its register and flag handoff. Seven focused checks, the timed
 CPU oracle and **1016/1016** iteration checks passed. The full chess retry
 passed **18/18** with unchanged timeouts after the first run timed out on
 four jobs. Evidence: `rules-search-proof-424/`.
+
+### Follow-up 425: renderer glyph and ink ports
+
+Conversion **168** replaces `ir_store`'s two split-table address calculations
+and glyph write. The compiler keeps the biased row in Y for the address
+loads and the physical row in X. The glyph store uses Y=0 with the complete
+write-port pointer, including when the address addition crosses a page.
+
+The 107-byte `ui_store` and full canonical ROM are byte-identical to sweep
+424. Layout, 126 RIOT bytes and all nine stack metrics match. Seven focused
+checks, the timed CPU oracle and **1018/1018** iteration checks passed. The
+unchanged ROM inherits the **18/18** chess result. Evidence: `renderer-store-425/`.
 
 ### Current validation policy
 

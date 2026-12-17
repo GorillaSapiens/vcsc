@@ -546,38 +546,23 @@ inline void ir_store(void) {
    ui_colors.bytes[4] := 0;
    ui_colors.bytes[5] := 4;
    select_rank();
-   // ASM-MIGRATION: problematic (renderer.c26:ir_store:29). Isolated sweeps-195/198 need Y-indexed split addresses, X-row forwarding and direct zero-index port stores; original assembly retained.
-   asm {
-      ldx #0
-      @user_ir_store_row:
-      ; Keep Y zero: a page-crossing store's dummy read is itself a write on 3E.
-      txa
-      clc
-      adc.z ui_colors + 4
-      tay
-      clc
-      lda ir_lo,y
-      adc.z ui_colors + 2
-      sta.z write_port
-      lda ir_hi,y
-      adc #0
-      sta.z write_port + 1
-      ldy #0
-      lda ui_pixels,x
-      sta (write_port),y
-      txa
-      clc
-      adc.z ui_colors + 4
-      tay
-      clc
-      lda ir_lo,y
-      adc.z ui_colors + 3
-      sta.z write_port
-      lda ir_hi,y
-      adc #0
-      sta.z write_port + 1
-      ldy #0
-   }
+   // C26-MIGRATION: renderer.c26:ir_store:29; write one glyph row and prepare its ink port (sweep-425).
+   $X := 0;
+   ir_store_row:;
+   uint8_t glyph_row;
+   glyph_row := $X;
+   uint8_t glyph_slot := glyph_row + ui_colors.bytes[4];
+   write_port := (uint8_t *)((uint16_t)ir_lo[glyph_slot] +
+      ((uint16_t)ir_hi[glyph_slot] << 8) + ui_colors.bytes[2]);
+   uint8_t pixel_row;
+   pixel_row := $X;
+   write_port[0] := ui_pixels[pixel_row];
+   uint8_t ink_row;
+   ink_row := $X;
+   uint8_t ink_slot := ink_row + ui_colors.bytes[4];
+   write_port := (uint8_t *)((uint16_t)ir_lo[ink_slot] +
+      ((uint16_t)ir_hi[ink_slot] << 8) + ui_colors.bytes[3]);
+   $Y := 0;
    // Whole-glyph blink phases supply one ink; only king status splits rows.
    ui_king_ink();
    // C26-MIGRATION: renderer.c26:ir_store:30; 11 -> 11 bytes, symbolic relocation and off-beam branch timing allowed (sweep-206).

@@ -1,0 +1,49 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+const uint8_t port_lo[4] := {254, 12, 125, 255};
+const uint8_t port_hi[4] := {0x60, 0x61, 0x62, 0x63};
+uint8_t pixels[256];
+uint8_t bias;
+uint8_t displacement;
+zeropage uint8_t *port;
+uint8_t preserved_x;
+uint8_t errors;
+
+void paint(void) {
+   uint8_t physical_row;
+   physical_row := $X;
+   uint8_t biased_row := physical_row + bias;
+   port := (uint8_t *)((uint16_t)port_lo[biased_row] +
+      ((uint16_t)port_hi[biased_row] << 8) + displacement);
+   uint8_t pixel_row;
+   pixel_row := $X;
+   port[0] := pixels[pixel_row];
+   preserved_x := $X;
+}
+
+void main(void) {
+   errors := 0;
+   pixels[2] := 145;
+   bias := 1;
+   displacement := 2;
+   $X := 2;
+   paint();
+   if ((uint16_t)port != 0x6401 || *(uint8_t *)0x6401 != 145 || preserved_x != 2) {
+      errors |= 1;
+   }
+   pixels[255] := 206;
+   bias := 2;
+   displacement := 4;
+   $X := 255;
+   paint();
+   if ((uint16_t)port != 0x6110 || *(uint8_t *)0x6110 != 206 || preserved_x != 255) {
+      errors |= 2;
+   }
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
