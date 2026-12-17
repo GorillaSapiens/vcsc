@@ -311,34 +311,33 @@ bank5 void ui_build_rows(void) {
       goto glyph_ready;
    }
    ui_king_art();
-   // ASM-MIGRATION: problematic (renderer.c26:ui_build_rows:22). Isolated sweeps-164/165 identify Y/read/alignment/store lowering fixes; both still exceed bank5.
-   asm {
-      @user_glyph_ready:
-      tya
-      clc
-      adc.z startup_scratch + 3
-      tay
-      lda (operand),y
-      sta.z startup_scratch + 4
-      @user_align_row:
-      lda.z startup_scratch + 5
-      and #3
-      cmp #1
-      beq.same @left
-      cmp #2
-      beq.same @store
-      lsr.z startup_scratch + 4
-      jmp @store
-      @left:
-      asl.z startup_scratch + 4
-      @store:
-      ldx.z startup_scratch + 3
-      lda.z startup_scratch + 4
-      sta.zx ui_pixels,x
-      inc.z startup_scratch + 3
-      lda.z startup_scratch + 3
-      and #1
-      bne @user_build_row
+   // C26-MIGRATION: renderer.c26:ui_build_rows:22; read, align and store a glyph row (sweep-426).
+   glyph_ready:;
+   uint8_t art_row;
+   art_row := $Y;
+   art_row += cell;
+   value := (*(const uint8_t **)&operand.word)[art_row];
+   align_row:;
+   uint8_t alignment := slot & 3;
+   if (alignment == 1) {
+      goto left_row;
+   }
+   if (alignment == 2) {
+      goto store_row;
+   }
+   value := value >> 1;
+   goto store_row;
+   left_row:;
+   value := value << 1;
+   store_row:;
+   $X := cell;
+   uint8_t pixel_row;
+   pixel_row := $X;
+   ui_pixels[pixel_row] := value;
+   cell++;
+   uint8_t row_parity := cell & 1;
+   if (row_parity != 0) {
+      goto build_row;
    }
 }
 bank3 void ui_prepare_group(void) {

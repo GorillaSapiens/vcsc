@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**168 accepted conversions, 8 pending, zero unvisited**. Hover blocks 8/9
+**169 accepted conversions, 7 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **168 C26 markers** (all accepted) and
-**8 retained assembly markers**,
+inventory now has **169 C26 markers** (all accepted) and
+**7 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1776,6 +1776,20 @@ The 107-byte `ui_store` and full canonical ROM are byte-identical to sweep
 424. Layout, 126 RIOT bytes and all nine stack metrics match. Seven focused
 checks, the timed CPU oracle and **1018/1018** iteration checks passed. The
 unchanged ROM inherits the **18/18** chess result. Evidence: `renderer-store-425/`.
+
+### Follow-up 426: build and align glyph rows
+
+Conversion **169** replaces the artwork read, alignment and row store in
+`ui_build_rows`. A private Y snapshot supplies the biased artwork index
+through a proven page-zero pointer view. A separate private X snapshot
+selects the destination byte. The in-place shifts and masked loop guard
+preserve the existing row alignment and control flow.
+
+The 125-byte routine and canonical ROM are byte-identical to sweep 425.
+Layout, 126 RIOT bytes and all nine stack metrics match. Seven focused
+checks, the timed CPU oracle and **1020/1020** iteration checks passed.
+The identical ROM inherits the **18/18** chess result. Evidence:
+`build-rows-426/`.
 
 ### Current validation policy
 

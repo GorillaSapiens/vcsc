@@ -1,0 +1,45 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+zeropage uint16_t artwork;
+uint8_t bias;
+uint8_t ink;
+uint8_t pixels[8];
+const uint8_t glyph[9] := {11, 22, 33, 44, 55, 66, 77, 88, 99};
+uint8_t errors;
+
+void copy_row(void) {
+   uint8_t read_row;
+   read_row := $Y;
+   read_row += bias;
+   ink := (*(const uint8_t **)&artwork)[read_row];
+   uint8_t write_row;
+   write_row := $X;
+   pixels[write_row] := ink;
+}
+
+void main(void) {
+   artwork := (uint16_t)&glyph[0];
+   pixels[0] := 255;
+   pixels[4] := 254;
+   bias := 7;
+   $Y := 250;
+   $X := 2;
+   copy_row();
+   if (ink != 22 || pixels[2] != 22 || pixels[0] != 255 || pixels[4] != 254) {
+      errors |= 1;
+   }
+   bias := 2;
+   $Y := 6;
+   $X := 7;
+   copy_row();
+   if (ink != 99 || pixels[7] != 99 || pixels[2] != 22) {
+      errors |= 2;
+   }
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

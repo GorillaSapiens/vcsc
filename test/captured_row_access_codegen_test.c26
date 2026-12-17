@@ -1,0 +1,34 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc copy_row
+// expectasmordered: tya
+// expectasmordered: clc
+// expectasmordered: adc bias
+// expectasmordered: tay
+// expectasmordered: lda (artwork + 0),y
+// expectasmordered: sta  ink
+// expectasmordered: lda  ink
+// expectasmordered: sta pixels,x
+// forbidasm: copy_row$read_row
+// forbidasm: copy_row$write_row
+include "machine_6502.c26"
+
+mem page_zero { $start:0x0080 $size:0x0020 $rw };
+page_zero uint16_t artwork;
+uint8_t bias;
+uint8_t ink;
+uint8_t pixels[8];
+
+void copy_row(void) {
+   uint8_t read_row;
+   read_row := $Y;
+   read_row += bias;
+   ink := (*(const uint8_t **)&artwork)[read_row];
+   uint8_t write_row;
+   write_row := $X;
+   pixels[write_row] := ink;
+}
+
+void main(void) {
+   copy_row();
+}

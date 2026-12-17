@@ -27,6 +27,7 @@
 #include "compile_type.h"
 #include "emit.h"
 #include "enumname.h"
+#include "memname.h"
 #include "messages.h"
 #include "pair.h"
 #include "set.h"
@@ -823,7 +824,8 @@ static bool stmt_zp_two_byte_view(Context *ctx, ASTNode *expr, int depth, LValue
       MemRegionSet regions;
       bool page_zero;
       mem_region_set_collect(whole->children[0], &regions);
-      page_zero = regions.count == 0 && compiler_default_writable_storage_is_zeropage();
+      page_zero = (regions.count == 0 && compiler_default_writable_storage_is_zeropage()) ||
+         (regions.count == 1 && mem_decl_is_zeropage(get_memname_node(regions.names[0])));
       mem_region_set_release(&regions);
       if (!page_zero) return false;
    }
@@ -7570,6 +7572,74 @@ static int compile_captured_x_pointer_store(ASTNode *list, int start, Context *c
    return 3;
 }
 
+//! @brief Add a direct byte to a captured Y and read through a named RAM pointer view.
+static int compile_captured_y_biased_load(ASTNode *list, int start, Context *ctx) {
+   ASTNode *add, *store, *index, *load;
+   LValueRef bias, backing, byte, dst;
+   char bias_sym[256], ptr_sym[256], dst_sym[256], buf[256];
+   const char *capture, *name;
+   if (!ctx || ctx->register_x_active || ctx->pointer_low_range_known || start + 3 >= list->count ||
+       !(capture = private_byte_capture(list, start, start + 3, ctx, "$Y")) ||
+       !(add = list->children[start + 2]) || strcmp(add->name, "assign_expr") || add->count != 3 ||
+       !add->children[0]->strval || strcmp(add->children[0]->strval, "+=") ||
+       classify_incdec_lvalue_expr(add->children[1], NULL, NULL) ||
+       !(name = expr_bare_identifier_name(add->children[1])) || strcmp(name, capture) ||
+       classify_incdec_lvalue_expr(add->children[2], NULL, NULL) ||
+       !stmt_direct_u8_scalar_symbol(ctx, add->children[2], &bias, bias_sym, sizeof(bias_sym)) ||
+       bias.is_address_view || bias.read_expr || !type_is_unsigned_integer(bias.type) ||
+       dual_index_mentions(add->children[2], capture) ||
+       !(store = list->children[start + 3]) || strcmp(store->name, "assign_expr") || store->count != 3 ||
+       !store->children[0]->strval || strcmp(store->children[0]->strval, ":=") ||
+       !stmt_direct_u8_scalar_symbol(ctx, store->children[1], &dst, dst_sym, sizeof(dst_sym)) ||
+       dst.is_address_view || dst.write_expr || dual_index_mentions(store->children[1], capture) ||
+       !(load = (ASTNode *)unwrap_expr_node(store->children[2])) ||
+       !stmt_zp_pointer_view_byte(ctx, load, &backing, &byte, ptr_sym, sizeof(ptr_sym), &index) ||
+       !(name = expr_bare_identifier_name(index)) || strcmp(name, capture) ||
+       classify_incdec_lvalue_expr(index, NULL, NULL) || dual_index_mentions(load->children[0], capture)) return 0;
+   require_lvalue_readable(&bias);
+   require_lvalue_readable(&backing);
+   require_lvalue_readable(&byte);
+   require_lvalue_writable(&dst);
+   emit_statement_source_marker(add);
+   emit_lvalue_semantic_use(ctx, &bias, "read");
+   emit(&es_code, "    tya\n    clc\n");
+   emit_fixed_address_op("adc", assembler_address_expr(bias_sym, buf, sizeof(buf)), bias.offset);
+   emit(&es_code, "    tay\n");
+   emit_statement_source_marker(store);
+   emit_lvalue_semantic_use(ctx, &backing, "read");
+   emit(&es_code, "    lda (%s + %d),y\n", assembler_address_expr(ptr_sym, buf, sizeof(buf)), backing.offset);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   emit_store_a_to_expr_address(assembler_address_expr(dst_sym, buf, sizeof(buf)), dst.offset);
+   return 4;
+}
+
+//! @brief Consume one private X capture as the destination index of a byte copy.
+static int compile_captured_x_array_store(ASTNode *list, int start, Context *ctx) {
+   ASTNode *copy;
+   LValueRef src, dst;
+   char src_sym[256], dst_sym[256], buf[256];
+   const char *name, *array;
+   if (!ctx || ctx->register_x_active || ctx->pointer_low_range_known || start + 2 >= list->count ||
+       !(name = private_byte_capture(list, start, start + 2, ctx, "$X")) ||
+       !(copy = list->children[start + 2]) || strcmp(copy->name, "assign_expr") || copy->count != 3 ||
+       !copy->children[0]->strval || strcmp(copy->children[0]->strval, ":=") ||
+       classify_incdec_lvalue_expr(copy->children[2], NULL, NULL) ||
+       dual_index_mentions(copy->children[2], name) ||
+       !stmt_direct_u8_scalar_symbol(ctx, copy->children[2], &src, src_sym, sizeof(src_sym)) ||
+       src.is_address_view || src.read_expr ||
+       !dual_index_array(ctx, copy->children[1], name, &dst, dst_sym, sizeof(dst_sym)) || dst.write_expr) return 0;
+   require_lvalue_readable(&src);
+   require_lvalue_writable(&dst);
+   emit_statement_source_marker(copy);
+   emit_lvalue_semantic_use(ctx, &src, "read");
+   emit_load_a_from_expr_address(assembler_address_expr(src_sym, buf, sizeof(buf)), src.offset);
+   emit_lvalue_semantic_use(ctx, &dst, "write");
+   array = assembler_address_expr(dst_sym, buf, sizeof(buf));
+   if (dst.base_offset) emit(&es_code, "    sta %s + %d,x\n", array, dst.base_offset);
+   else emit(&es_code, "    sta %s,x\n", array);
+   return 3;
+}
+
 //! @brief Classify a private byte's equality test against one literal byte.
 static const char *captured_byte_literal_branch(ASTNode *test, const char *name,
                                                 long long *constant) {
@@ -8966,6 +9036,8 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
 
         direct_u8_chain_count = compile_captured_x_biased_split(node, i, ctx);
         if (!direct_u8_chain_count) direct_u8_chain_count = compile_captured_x_pointer_store(node, i, ctx);
+        if (!direct_u8_chain_count) direct_u8_chain_count = compile_captured_x_array_store(node, i, ctx);
+        if (!direct_u8_chain_count) direct_u8_chain_count = compile_captured_y_biased_load(node, i, ctx);
         if (!direct_u8_chain_count) direct_u8_chain_count = compile_captured_x_consumer(node, i, ctx);
       if (direct_u8_chain_count > 0) {
          i += direct_u8_chain_count - 1;
