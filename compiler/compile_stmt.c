@@ -2651,7 +2651,7 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
           then_stmt->children[0] && cond) {
          char target[512];
          guard_goto_target(then_stmt, ctx, target, sizeof(target));
-         if (compile_dra_flag_branch(cond, target, true)) return;
+         if (compile_condition_branch_true(cond, ctx, target)) return;
          const char *negated = negate_compare_operator(cond->name);
          if (cond->count == 2 && negated) {
             const char *original = cond->name;

@@ -3674,32 +3674,56 @@ bool compile_dra_flag_branch(ASTNode *expr, const char *label, bool branch_true)
    return true;
 }
 
+static bool compile_dra_register_compare_branch(ASTNode *expr, Context *ctx,
+                                                const char *label, bool branch_true);
+
+//! @brief Emit a condition as a direct branch to its true edge when supported.
+bool compile_condition_branch_true(ASTNode *expr, Context *ctx, const char *label) {
+   expr = (ASTNode *) unwrap_expr_node(expr);
+   if (!expr || !label) return false;
+   if (compile_dra_flag_branch(expr, label, true)) return true;
+   if (compile_dra_register_compare_branch(expr, ctx, label, true)) return true;
+   if (compile_direct_u8_guard_test(ctx, expr, label, true)) return true;
+   return false;
+}
+
 //! @brief Emit one exact DRA register-vs-byte compare branch.
-static bool compile_dra_register_compare_branch_false(ASTNode *expr, const char *false_label) {
+static bool compile_dra_register_compare_branch(ASTNode *expr, Context *ctx, const char *label, bool branch_true) {
    ASTNode *left;
    ASTNode *right;
    const char *reg;
    const char *mnemonic;
    const char *branch;
    long long value;
+   DirectByteOperand operand = {0};
+   char buffer[256];
+   bool immediate;
 
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr || expr->count != 2 || !expr->name) return false;
    left = (ASTNode *) unwrap_expr_node(expr->children[0]);
    right = (ASTNode *) unwrap_expr_node(expr->children[1]);
    if (!left || left->kind != AST_DRA || !(reg = left->strval) ||
-       (strcmp(reg, "$X") && strcmp(reg, "$Y")) ||
-       !expr_is_integer_constant_expr(right, &value) || value < 0 || value > 0xff) return false;
-   mnemonic = !strcmp(reg, "$X") ? "cpx" : "cpy";
-   if (!strcmp(expr->name, ">=")) branch = "bcc";
-   else if (!strcmp(expr->name, "<")) branch = "bcs";
-   else if (!strcmp(expr->name, "==")) branch = "bne";
-   else if (!strcmp(expr->name, "!=")) branch = "beq";
+       (strcmp(reg, "$A") && strcmp(reg, "$X") && strcmp(reg, "$Y"))) return false;
+   mnemonic = !strcmp(reg, "$A") ? "cmp" : (!strcmp(reg, "$X") ? "cpx" : "cpy");
+   immediate = expr_is_integer_constant_expr(right, &value) && value >= 0 && value <= 0xff;
+   if (!immediate) {
+      operand = classify_direct_byte_operand(ctx, right, false);
+      if (!direct_byte_operand_is_plain_uint8(&operand) || !operand.direct_memory) return false;
+   }
+   if (!strcmp(expr->name, ">=")) branch = branch_true ? "bcs" : "bcc";
+   else if (!strcmp(expr->name, "<")) branch = branch_true ? "bcc" : "bcs";
+   else if (!strcmp(expr->name, "==")) branch = branch_true ? "beq" : "bne";
+   else if (!strcmp(expr->name, "!=")) branch = branch_true ? "bne" : "beq";
    else return false;
 
    emit(&es_code, "%s\n", EMIT_DRA_BEGIN_MARKER);
-   emit(&es_code, "    %s #$%02llx\n", mnemonic, value & 0xff);
-   emit(&es_code, "    %s %s\n", branch, false_label);
+   if (immediate) emit(&es_code, "    %s #$%02llx\n", mnemonic, value & 0xff);
+   else {
+      emit_lvalue_semantic_use(ctx, &operand.lv, "read");
+      emit_fixed_address_op(mnemonic, assembler_address_expr(operand.expr, buffer, sizeof(buffer)), operand.offset);
+   }
+   emit(&es_code, "    %s %s\n", branch, label);
    emit(&es_code, "%s\n", EMIT_DRA_END_MARKER);
    return true;
 }
@@ -3991,7 +4015,7 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    expr = (ASTNode *) unwrap_expr_node(expr);
 
    if (compile_dra_flag_branch(expr, false_label, false) ||
-       compile_dra_register_compare_branch_false(expr, false_label)) {
+       compile_dra_register_compare_branch(expr, ctx, false_label, false)) {
       return true;
    }
 
@@ -5417,7 +5441,80 @@ static bool compile_dra_register_load(ASTNode *node, Context *ctx) {
       }
    }
 
-   if (!resolve_ref_argument_lvalue(ctx, src, &lv) || !dra_direct_byte_lvalue(&lv)) {
+   if ((!strcmp(reg, "$X") || !strcmp(reg, "$Y")) && src && src->count == 2) {
+      ASTNode *left = (ASTNode *) unwrap_expr_node(src->children[0]);
+      ASTNode *right = (ASTNode *) unwrap_expr_node(src->children[1]);
+      long long one;
+      if (left && left->kind == AST_DRA && left->strval && !strcmp(left->strval, reg) &&
+          expr_is_integer_constant_expr(right, &one) && one == 1 &&
+          (!strcmp(src->name, "+") || !strcmp(src->name, "-"))) {
+         bool add = !strcmp(src->name, "+");
+         const char *mnemonic = !strcmp(reg, "$X") ? (add ? "inx" : "dex") : (add ? "iny" : "dey");
+         emit_dra_begin();
+         emit(&es_code, "    %s\n", mnemonic);
+         emit_dra_end();
+         return true;
+      }
+   }
+
+   if (!strcmp(reg, "$A") && src && src->count == 2) {
+      ASTNode *left = (ASTNode *) unwrap_expr_node(src->children[0]);
+      ASTNode *right = (ASTNode *) unwrap_expr_node(src->children[1]);
+      const char *op = src->name;
+      if (left && left->kind == AST_DRA && left->strval && !strcmp(left->strval, "$A")) {
+         if (!strcmp(op, ">>") && expr_is_integer_constant_expr(right, &value) &&
+             value >= 1 && value <= 7) {
+            emit_dra_begin();
+            for (int i = 0; i < value; ++i) emit(&es_code, "    lsr\n");
+            emit_dra_end();
+            return true;
+         }
+         if ((!strcmp(op, "&") || !strcmp(op, "|") || !strcmp(op, "^") ||
+              !strcmp(op, "+") || !strcmp(op, "-"))) {
+            DirectByteOperand operand = {0};
+            const char *mnemonic = !strcmp(op, "&") ? "and" : !strcmp(op, "|") ? "ora" :
+               !strcmp(op, "^") ? "eor" : !strcmp(op, "+") ? "adc" : "sbc";
+            bool immediate = expr_is_integer_constant_expr(right, &value) && value >= 0 && value <= 0xff;
+            if (!immediate) {
+               operand = classify_direct_byte_operand(ctx, right, false);
+               if (!direct_byte_operand_is_plain_uint8(&operand) || !operand.direct_memory) return false;
+            }
+            emit_dra_begin();
+            if (!strcmp(op, "+")) emit(&es_code, "    clc\n");
+            else if (!strcmp(op, "-")) emit(&es_code, "    sec\n");
+            if (immediate) emit(&es_code, "    %s #$%02llx\n", mnemonic, value & 0xff);
+            else {
+               char buffer[256];
+               emit_lvalue_semantic_use(ctx, &operand.lv, "read");
+               emit_fixed_address_op(mnemonic, assembler_address_expr(operand.expr, buffer, sizeof(buffer)), operand.offset);
+            }
+            emit_dra_end();
+            return true;
+         }
+      }
+   }
+
+   if (!resolve_ref_argument_lvalue(ctx, src, &lv)) {
+      error_user("[%s:%d.%d] %s direct load requires a directly addressable one-byte non-bitfield object or absolute ref",
+                 node->file, node->line, node->column, reg);
+   }
+   if (!strcmp(reg, "$A") && lv.needs_runtime_address && !lv.indirect &&
+       !lv.pointer_expr && lv.deref_depth == 0 && lv.size == 1) {
+      ContextEntry entry = { .name = lv.name, .type = lv.type, .declarator = lv.declarator,
+         .is_static = lv.is_static, .is_zeropage = lv.is_zeropage, .is_global = lv.is_global };
+      char symbol[256];
+      if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) {
+         error_user("internal error: X-indexed DRA load lost its array symbol");
+      }
+      require_lvalue_readable(&lv);
+      emit_lvalue_semantic_use(ctx, &lv, "read");
+      emit_dra_begin();
+      if (lv.offset) emit(&es_code, "    lda %s + %d,x\n", symbol, lv.offset);
+      else emit(&es_code, "    lda %s,x\n", symbol);
+      emit_dra_end();
+      return true;
+   }
+   if (!dra_direct_byte_lvalue(&lv)) {
       error_user("[%s:%d.%d] %s direct load requires a directly addressable one-byte non-bitfield object or absolute ref",
                  node->file, node->line, node->column, reg);
    }

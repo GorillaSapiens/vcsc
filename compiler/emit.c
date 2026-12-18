@@ -131,6 +131,11 @@ static bool operand_is_accumulator(const char *operand) {
    return operand && !strcmp(operand, "a");
 }
 
+//! @brief Return whether an operand is a compiler-owned inline-function local.
+static bool operand_is_inline_local(const char *operand) {
+   return operand && !strncmp(operand, "__inline$", 9);
+}
+
 static char *trim_in_place(char *s);
 static bool target_is_immediately_following_label(PeepholeLine *lines, int count, int index, const char *target);
 static void log_rewrite(const char *kind, int index, const PeepholeLine *line, int saved);
@@ -1127,6 +1132,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
    char *decimal_state = NULL;
    char *interrupt_state = NULL;
    char *overflow_state = NULL;
+   char *last_inline_store = NULL;
    char **mem_values = (char **) calloc((size_t) COMPILER_ZP_OPERAND_COUNT, sizeof(char *));
    int changed = 0;
 
@@ -1161,6 +1167,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
          continue;
       }
 
@@ -1170,11 +1177,53 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
          continue;
       }
 
       if (!line->is_instruction)
          continue;
+
+      if (!line->is_dra && !strcmp(line->mnemonic, "lda") &&
+          operand_is_inline_local(line->operand) &&
+          same_text(last_inline_store, line->operand) &&
+          load_nz_flags_are_dead_after(lines, count, i)) {
+         line->keep = false;
+         stats->pass_removed++;
+         stats->pass_saved += line->size;
+         stats->total_saved += line->size;
+         stats->pass_dup_load++;
+         log_rewrite("dup_lda", i, line, line->size);
+         changed = 1;
+         continue;
+      }
+
+      if (line->is_dra) {
+         clear_state(&last_inline_store);
+      }
+      else if (!strcmp(line->mnemonic, "sta") && operand_is_inline_local(line->operand)) {
+         clear_state(&last_inline_store);
+         set_reg_state(&last_inline_store, line->operand);
+      }
+      else if (!strcmp(line->mnemonic, "lda")) {
+         clear_state(&last_inline_store);
+         if (operand_is_inline_local(line->operand))
+            set_reg_state(&last_inline_store, line->operand);
+      }
+      else if (strcmp(line->mnemonic, "cmp") && strcmp(line->mnemonic, "cpx") &&
+               strcmp(line->mnemonic, "cpy") && strcmp(line->mnemonic, "bit") &&
+               !is_branch_mnemonic(line->mnemonic) &&
+               strcmp(line->mnemonic, "clc") && strcmp(line->mnemonic, "sec") &&
+               strcmp(line->mnemonic, "cld") && strcmp(line->mnemonic, "sed") &&
+               strcmp(line->mnemonic, "cli") && strcmp(line->mnemonic, "sei") &&
+               strcmp(line->mnemonic, "clv") && strcmp(line->mnemonic, "nop") &&
+               strcmp(line->mnemonic, "php") && strcmp(line->mnemonic, "pha") &&
+               strcmp(line->mnemonic, "txs") && strcmp(line->mnemonic, "tax") &&
+               strcmp(line->mnemonic, "tay") && strcmp(line->mnemonic, "inx") &&
+               strcmp(line->mnemonic, "dex") && strcmp(line->mnemonic, "iny") &&
+               strcmp(line->mnemonic, "dey")) {
+         clear_state(&last_inline_store);
+      }
 
       if (remove_jmp_after_rts(lines, count, i, stats, &changed) ||
           invert_branch_over_jump(lines, count, i, stats, &changed) ||
@@ -1184,6 +1233,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
          continue;
       }
 
@@ -1368,6 +1418,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
       else if (!strcmp(line->mnemonic, "bit")) {
          clear_state(&flags_value);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
       }
       else if (mnemonic_unknown_a_result(line->mnemonic)) {
          clear_state(&reg_a);
@@ -1375,6 +1426,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          if (!strcmp(line->mnemonic, "adc") || !strcmp(line->mnemonic, "sbc")) {
             clear_state(&carry_state);
             clear_state(&overflow_state);
+      clear_state(&last_inline_store);
          }
       }
       else if (mnemonic_modifies_memory(line->mnemonic)) {
@@ -1397,6 +1449,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
       }
       else if (!strcmp(line->mnemonic, "tax")) {
          set_reg_state(&reg_x, reg_a);
@@ -1432,6 +1485,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
       }
       else if (!strcmp(line->mnemonic, "jmp")) {
          reset_peephole_state(&reg_a, &reg_x, &reg_y, &flags_value, mem_values);
@@ -1439,6 +1493,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
       }
       else if (is_branch_mnemonic(line->mnemonic) ||
                !strcmp(line->mnemonic, "pha") ||
@@ -1460,6 +1515,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
          clear_state(&decimal_state);
          clear_state(&interrupt_state);
          clear_state(&overflow_state);
+      clear_state(&last_inline_store);
       }
    }
 
@@ -1468,6 +1524,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
    clear_state(&decimal_state);
    clear_state(&interrupt_state);
    clear_state(&overflow_state);
+      clear_state(&last_inline_store);
    free(mem_values);
    return changed;
 }

@@ -99,10 +99,10 @@ for my$name(qw(ai_control ai_read_piece ui_cursor ui_square)){
  $map=~/^\s+\$([0-9a-f]+)\s+\Q$name\E\s+\//mi or die"missing $name";
  $candidate_symbols{$name}=hex($1);
 }
-my$control=substr($rom,2*2048+($candidate_symbols{ai_control}&2047),672);
+my$control=substr($rom,2*2048+($candidate_symbols{ai_control}&2047),667);
 my$filter_call=pack('C7vC',0xa5,$candidate_symbols{ui_cursor},0x85,$candidate_symbols{ui_square},
      0xa0,2,0x20,$candidate_symbols{ai_read_piece},0xf0);
-$map=~/CODE\.bank2\.__vcsc_function\$ai_control\s+load=\$[0-9A-Fa-f]+\s+size=\$02A0\b/
+$map=~/CODE\.bank2\.__vcsc_function\$ai_control\s+load=\$[0-9A-Fa-f]+\s+size=\$029B\b/
   && index($control,$filter_call)>=0
   && $map=~/^  EDGE ai_control -> ai_read_piece slots=1 [^\n]*$/m && $& !~ /bank-bridge=yes/
   or die'speculative candidate must branch on the mapped reader flags through one direct frame';

@@ -102,6 +102,16 @@ static bool dra_suffix_is_direct(const ASTNode *suffix) {
    return index && index->kind == AST_INTEGER;
 }
 
+static bool dra_lvalue_is_x_indexed_shape(const ASTNode *node) {
+   const ASTNode *suffix;
+   const ASTNode *index;
+   if (!node || strcmp(node->name, "lvalue") || node->count != 2) return false;
+   suffix = node->children[1];
+   if (!suffix || strcmp(suffix->name, "[") || suffix->count != 2) return false;
+   index = dra_unwrap_expr(suffix->children[1]);
+   return index && dra_is_leaf(index) && !strcmp(dra_name(index), "$X");
+}
+
 static bool dra_lvalue_is_direct_shape(const ASTNode *node) {
    const ASTNode *base;
    if (!node || strcmp(node->name, "lvalue") || node->count != 2) return false;
@@ -153,11 +163,28 @@ static void dra_validate_assignment(const ASTNode *node) {
          dra_error(dst, "$S supports only the native assignment from", "$X");
       }
       if (src && src->kind == AST_INTEGER) return;
+      if (!strcmp(dst_name, "$A") && dra_lvalue_is_x_indexed_shape(src)) return;
       if (dra_lvalue_is_direct_shape(src)) return;
       if (!strcmp(dst_name, "$A") && src && !strcmp(src->name, "&") && src->count == 2 &&
           dra_lvalue_is_direct_shape(src->children[0]) &&
           dra_unwrap_expr(src->children[1]) &&
           dra_unwrap_expr(src->children[1])->kind == AST_INTEGER) return;
+      if ((!strcmp(dst_name, "$X") || !strcmp(dst_name, "$Y")) && src &&
+          src->count == 2 && dra_is_leaf(src->children[0]) &&
+          !strcmp(dra_name(src->children[0]), dst_name)) {
+         const ASTNode *rhs = dra_unwrap_expr(src->children[1]);
+         const char *op = src->name;
+         if (rhs && rhs->kind == AST_INTEGER &&
+             (!strcmp(op, "+") || !strcmp(op, "-"))) return;
+      }
+      if (!strcmp(dst_name, "$A") && src && src->count == 2 &&
+          dra_is_leaf(src->children[0]) && !strcmp(dra_name(src->children[0]), "$A")) {
+         const ASTNode *rhs = dra_unwrap_expr(src->children[1]);
+         const char *op = src->name;
+         if (rhs && (rhs->kind == AST_INTEGER || dra_lvalue_is_direct_shape(rhs)) &&
+             (!strcmp(op, "&") || !strcmp(op, "|") || !strcmp(op, "^") ||
+              !strcmp(op, "+") || !strcmp(op, "-") || !strcmp(op, ">>"))) return;
+      }
       dra_error(dst, "direct-register load requires an immediate byte or directly addressable object for", dst_name);
    }
 
@@ -222,8 +249,8 @@ static bool dra_register_compare_supported(const ASTNode *node) {
    reg = node->children[0];
    literal = dra_unwrap_expr(node->children[1]);
    if (!dra_is_leaf(reg) || !(name = dra_name(reg)) ||
-       (strcmp(name, "$X") && strcmp(name, "$Y"))) return false;
-   return literal && literal->kind == AST_INTEGER;
+       (strcmp(name, "$A") && strcmp(name, "$X") && strcmp(name, "$Y"))) return false;
+   return literal && (literal->kind == AST_INTEGER || dra_lvalue_is_direct_shape(literal));
 }
 
 static void dra_validate_condition(const ASTNode *condition) {
@@ -250,6 +277,15 @@ static void dra_validate_node(const ASTNode *node) {
    const char *src_name;
 
    if (!node) return;
+
+   /* A live X index is a physical register use, not a general DRA value. */
+   if (!strcmp(node->name, "[") && node->count == 2) {
+      const ASTNode *index = dra_unwrap_expr(node->children[1]);
+      if (index && dra_is_leaf(index) && !strcmp(dra_name(index), "$X")) {
+         dra_validate_node(node->children[0]);
+         return;
+      }
+   }
 
    if (!strcmp(node->name, "dra_assign")) {
       dra_validate_assignment(node);
@@ -325,6 +361,14 @@ static void dra_reject_unimplemented_codegen_node(const ASTNode *node) {
    const ASTNode *pseudo;
 
    if (!node) return;
+
+   if (!strcmp(node->name, "[") && node->count == 2) {
+      const ASTNode *index = dra_unwrap_expr(node->children[1]);
+      if (index && dra_is_leaf(index) && !strcmp(dra_name(index), "$X")) {
+         dra_reject_unimplemented_codegen_node(node->children[0]);
+         return;
+      }
+   }
 
    /* DRA5 owns simple C/Z/N/V truth tests in statement-condition positions.
       Deliberately skip only the condition subtree here; nested statements are

@@ -1,0 +1,42 @@
+// vcsc-cc1 -I .
+// Direct A-register ALU keeps the accumulator across C26 operations.
+// expectasm: and #$0f
+// expectasm: ora value
+// expectasm: eor #$01
+// expectasm: clc
+// expectasm: adc #$01
+// expectasm: sec
+// expectasm: sbc value
+// expectasm: lsr
+// expectasm: cmp #$04
+// expectasm: cmp value
+// expectasm: lda table,x
+// expectasm: inx
+// expectasm: dey
+include "machine_6502.c26"
+
+uint8_t value;
+uint8_t table[4];
+
+void update(void) {
+   $A := value;
+   $A := $A & 15;
+   $A := $A | value;
+   $A := $A ^ 1;
+   $A := $A + 1;
+   $A := $A - value;
+   $A := $A >> 2;
+   if ($A >= 4) {
+      value := 1;
+   }
+   if ($A < value) {
+      value := 2;
+   }
+   $X := 0;
+   $A := table[$X];
+   $X := $X + 1;
+   $Y := $Y - 1;
+}
+
+void main(void) {
+}

@@ -62,7 +62,7 @@ my$map=rom("$tmp/normal/chess.map");
 # Fixed-tail proof metadata retains explicit return guards in random choice
 # (68 -> 69); the fully C26 rules fetch shrinks 229 -> 221. Navigation
 # uses a 278-byte C26 worker; animate retains its shared return.
-for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',672],[7,'ai_time_read',13],[7,'ai_time_write',16],
+for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',667],[7,'ai_time_read',13],[7,'ai_time_write',16],
    [7,'ai_map_context',24],[7,'ai_history_restore',16],[7,'ai_root_save',29],[7,'ai_child_begin',31],[7,'ai_history_save',25],[7,'ai_context_save',33],[7,'ai_context_load',26],[7,'ai_read_piece',48],[7,'ai_read_byte',34],[7,'ai_write_byte',43],[7,'ai_reversal_clear',19],[7,'ai_reversal_remember',25],[7,'ai_reversal_score',56],[7,'ui_opening_write',26],
    [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',45],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
@@ -91,8 +91,8 @@ $map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[
    or die'C26 UI tick must retain its verified 541-byte size (594-byte assembly baseline)';
 # The C26 two-square rights loop adds 25 bytes to the former 508-byte handoff.
 # Keep an exact footprint assertion; frame/stack/native oracles remain independent.
-$map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$0215\b/
-    or die'C26 move handoff with rights loop must retain its verified 533-byte footprint';
+$map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$0213\b/
+    or die'C26 move handoff with rights loop must retain its verified 531-byte footprint';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$0146\b/
    or die'mobility scan using the parked cursor must retain its verified 326-byte footprint';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/
