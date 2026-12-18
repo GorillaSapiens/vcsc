@@ -1302,6 +1302,43 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
    }
 }
 
+//! @brief Give an explicitly zero-page exported name the placement of its bare label target.
+//! Ordinary equates (including address arithmetic and compile-time metadata)
+//! stay absolute. Only immutable, directly named local storage participates.
+static void resolve_zp_export_aliases(asm_context_t *ctx)
+{
+   const stmt_t *export_stmt;
+   if (!ctx->object_mode_o26) return;
+   for (export_stmt = ctx->prog->head; export_stmt; export_stmt = export_stmt->next) {
+      const expr_list_node_t *arg;
+      if (!export_stmt->active || export_stmt->kind != STMT_DIR || !export_stmt->u.dir ||
+          (strcmp(export_stmt->u.dir->name, ".zpexport") && strcmp(export_stmt->u.dir->name, ".exportzp")))
+         continue;
+      for (arg = export_stmt->u.dir->exprs; arg; arg = arg->next) {
+         const stmt_t *definition;
+         symbol_t *alias;
+         if (!arg->expr || arg->expr->kind != EXPR_IDENT ||
+             !(alias = symtab_find(&ctx->symbols, arg->expr->u.ident)) ||
+             !alias->defined || alias->segment_id != O26_SEG_ABS) continue;
+         for (definition = ctx->prog->head; definition; definition = definition->next) {
+            const expr_t *rhs;
+            const symbol_t *target;
+            if (!const_stmt_deferred_resolution_applies(definition) ||
+                definition->u.cnst.assign_kind == CONST_ASSIGN_DEFAULT ||
+                strcmp(definition->u.cnst.name, arg->expr->u.ident) ||
+                find_declared_symbol(&ctx->symbols, ctx->prog, definition, definition->u.cnst.name) != alias ||
+                !(rhs = definition->u.cnst.expr) || rhs->kind != EXPR_IDENT) continue;
+            target = find_scoped_relax_symbol(&ctx->symbols, definition->scope, definition->file, rhs->u.ident);
+            if (target && target != alias && target->defined && target->segment_name &&
+                (target->segment_id == O26_SEG_ZP ||
+                 (target->segment_id == O26_SEG_BSS && segment_addrsize_is_zp(ctx, target->segment_name))))
+               symtab_set_value_segment_named(alias, target->value, target->segment_id, target->segment_name);
+            break;
+         }
+      }
+   }
+}
+
 //! @brief Compute constants and update assembler pass and relaxation engine state once prerequisite pass data is available.
 static int resolve_constants(asm_context_t *ctx)
 {
@@ -1707,6 +1744,7 @@ int asm_pass1(asm_context_t *ctx, int pass_index)
    snapshot_segment_used_sizes(ctx);
    publish_segment_symbols(ctx);
    resolve_constants(ctx);
+   resolve_zp_export_aliases(ctx);
    gather_imports(ctx);
    validate_imports(ctx);
    (void)pass_index;

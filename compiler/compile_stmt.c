@@ -3428,6 +3428,9 @@ static bool compile_zp_table_reverse_copy(Context *ctx, ASTNode *loop, const cha
    return true;
 }
 
+static bool compile_reverse_mapped_exchange(ASTNode *loop, Context *ctx, ContextEntry *entry,
+                                             int first, const char *label);
+
 //! @brief Copy a bounded array backwards to a mapped window, including index zero.
 static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *label) {
    ASTNode *body = single_branch_statement(node->children[3]);
@@ -3435,6 +3438,7 @@ static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *l
    bool eligible;
    int first;
    if (ctx->register_x_active || !(entry = reverse_byte_loop_counter(node, ctx, &first))) return false;
+   if (compile_reverse_mapped_exchange(node, ctx, entry, first, label)) return true;
    if (compile_zp_table_reverse_copy(ctx, node, entry->name, first, label)) return true;
    if (!body) return false;
    if (compile_pointer_view_reverse_copy(ctx, body, entry->name, first, label)) return true;
@@ -3446,11 +3450,12 @@ static bool compile_reverse_byte_copy(ASTNode *node, Context *ctx, const char *l
       ctx->register_x_active = false;
       return true;
    }
-   eligible = compile_mapped_u8_store(ctx, body, first, false);
+   eligible = compile_mapped_u8_store(ctx, body, first, false) || compile_mapped_u8_load(ctx, body, first, false);
    if (eligible) {
       emit(&es_code, "    ldx #$%02x\n%s:\n", (unsigned)first, label);
       emit_statement_source_marker(body);
-      if (!compile_mapped_u8_store(ctx, body, first, true)) error_unreachable("mapped copy lost its bounds");
+       if (!compile_mapped_u8_store(ctx, body, first, true) && !compile_mapped_u8_load(ctx, body, first, true))
+          error_unreachable("mapped copy lost its bounds");
       emit(&es_code, "    dex\n    bpl %s\n", label);
    }
    entry->is_register_x = false;
@@ -7854,6 +7859,62 @@ static bool captured_register_reload(ASTNode *stmt, const char *reg, const char 
       !strcmp(source, value);
 }
 
+//! @brief Exchange a bounded reverse span with mapped RAM, without materializing the two snapshots.
+static bool compile_reverse_mapped_exchange(ASTNode *loop, Context *ctx, ContextEntry *entry,
+                                             int first, const char *label) {
+   ASTNode *body = loop->children[3], *old_read, *mapped_read, *mapped_write, *new_write;
+   const char *old_name, *new_name;
+   LValueRef src, dst;
+   char symbol[256];
+   bool ok;
+   if (!ctx->statement_root || !body || strcmp(body->name, "statement_list") || body->count != 4 ||
+       !(old_name = private_u8_region_initializer(body, 0, 3, 0, ctx, &old_read)) ||
+       !(new_name = private_u8_region_initializer(body, 0, 3, 1, ctx, &mapped_read)) ||
+       !strcmp(old_name, new_name) || !strcmp(old_name, entry->name) || !strcmp(new_name, entry->name) ||
+       byte_region_mentions_outside(ctx->statement_root, old_name, loop, 3, 1) ||
+       byte_region_mentions_outside(ctx->statement_root, new_name, loop, 3, 1) ||
+       !(mapped_write = captured_store_destination(body->children[2], old_name)) ||
+       !(new_write = captured_store_destination(body->children[3], new_name)) ||
+       !dual_index_array(ctx, old_read, entry->name, &src, symbol, sizeof(symbol)) ||
+       !dual_index_array(ctx, new_write, entry->name, &dst, symbol, sizeof(symbol)) ||
+       strcmp(src.name, dst.name) || src.base_offset != dst.base_offset ||
+       dual_index_mentions(mapped_read, old_name) || dual_index_mentions(mapped_read, new_name) ||
+       dual_index_mentions(mapped_write, new_name)) return false;
+   entry->is_register_x = ctx->register_x_active = true;
+   ok = compile_mapped_u8_exchange(ctx, old_read, mapped_read, mapped_write, first, false);
+   if (ok) {
+      emit(&es_code, "    ldx #$%02x\n%s:\n", (unsigned)first, label);
+      emit_statement_source_marker(body->children[0]);
+      if (!compile_mapped_u8_exchange(ctx, old_read, mapped_read, mapped_write, first, true))
+         error_unreachable("validated indexed exchange could not be emitted");
+      emit(&es_code, "    dex\n    bpl %s\n", label);
+   }
+   entry->is_register_x = ctx->register_x_active = false;
+   return ok;
+}
+
+//! @brief The final explicit Y reload admits a scalar exchange with the old byte left in Y.
+static int compile_mapped_exchange_with_y(ASTNode *list, int start, Context *ctx) {
+   ASTNode *old_read, *load, *store;
+   const char *name;
+   if (!ctx || ctx->statement_root != list || ctx->register_x_active || ctx->pointer_low_range_known ||
+       start + 3 >= list->count ||
+       !(name = private_u8_region_initializer(list, start, start + 3, start, ctx, &old_read)) ||
+       !(load = (ASTNode *)unwrap_expr_node(list->children[start + 1])) ||
+       strcmp(load->name, "assign_expr") || load->count != 3 ||
+       !load->children[0]->strval || strcmp(load->children[0]->strval, ":=") ||
+       classify_incdec_lvalue_expr(load->children[1], NULL, NULL) ||
+       !stmt_same_direct_u8_lvalue(ctx, old_read, load->children[1], NULL) ||
+       dual_index_mentions(load, name) ||
+       !(store = captured_store_destination(list->children[start + 2], name)) ||
+       !captured_register_reload(list->children[start + 3], "$Y", name) ||
+       !compile_mapped_u8_exchange(ctx, old_read, load->children[2], store, -1, false)) return 0;
+   emit_statement_source_marker(list->children[start]);
+   if (!compile_mapped_u8_exchange(ctx, old_read, load->children[2], store, -1, true))
+      error_unreachable("validated scalar exchange could not be emitted");
+   return 4;
+}
+
 //! @brief Keep private A/X snapshots live across a guarded countdown and a final store.
 //! Only the equality arm starts the loop, so its first index is known and nonzero.
 //! The separate final store must be safe for every defined incoming index as well.
@@ -9081,7 +9142,9 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
        if (!direct_u8_chain_count)
           direct_u8_chain_count = compile_captured_ax_mapped_countdown(node, i, ctx);
        if (!direct_u8_chain_count)
-          direct_u8_chain_count = compile_captured_ax_mapped_store(node, i, ctx);
+           direct_u8_chain_count = compile_captured_ax_mapped_store(node, i, ctx);
+        if (!direct_u8_chain_count)
+           direct_u8_chain_count = compile_mapped_exchange_with_y(node, i, ctx);
       if (!direct_u8_chain_count)
          direct_u8_chain_count = compile_captured_a_index_store_flags(node, i, ctx);
       if (!direct_u8_chain_count)

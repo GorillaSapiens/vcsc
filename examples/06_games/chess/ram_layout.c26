@@ -24,6 +24,10 @@ uint8_t CHESS_RAM_SELECT @[none/0x3e];
 uint8_t CHESS_ROM_SELECT @[none/0x3f];
 inline void chess_ram_symbols(void) {
    asm {
+      ui_rules_buffers = ui_colors
+      .zpexport ui_rules_buffers
+      ui_rules_squares = ui_cursor
+      .zpexport ui_rules_squares
       CHESS_RAM_READ = $1000
       CHESS_RAM_WRITE = $1400
       CHESS_RAM_PORT_DELTA = CHESS_RAM_WRITE - CHESS_RAM_READ

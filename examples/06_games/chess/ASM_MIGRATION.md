@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**171 accepted conversions, 5 pending, zero unvisited**. Hover blocks 8/9
+**172 accepted conversions, 4 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **171 C26 markers** (all accepted) and
-**5 retained assembly markers**,
+inventory now has **172 C26 markers** (all accepted) and
+**4 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1817,6 +1817,21 @@ The 672-byte `ai_control` and canonical ROM are byte-identical to sweep
 427. Layout, 126 RIOT bytes and nine stack metrics match. Eight focused
 checks, the timed CPU oracle and **1022/1022** iteration checks passed.
 The ROM inherits the **18/18** chess result. Evidence: `candidate-filter-428/`.
+
+### Follow-up 429: suspended mobility context
+
+Conversion **172** replaces the context exchange in `ui_mobility_swap` with
+bounded C26 buffer views. The linker owns the mapper addresses, and explicit
+zero-page exports of bare label aliases retain their relocatable placement.
+The two contiguous ranges and both alias addresses remain pinned by the build.
+
+The 78-byte routine, all layouts, 126 RIOT bytes and nine stack metrics match
+sweep 428. The 38 differing ROM bytes are all inside `ui_mobility_swap`. The
+768-case CPU oracle matches registers, flags, stack and data, and measures
+37/304/318 cycles instead of 41/308/322. Eight focused checks,
+**760/760** compiler, **208/208** chess and **55/55** e2e iteration checks
+passed. The changed ROM passes **18/18** chess checks. Evidence:
+`mobility-context-429/`.
 
 ### Current validation policy
 

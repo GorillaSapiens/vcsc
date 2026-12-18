@@ -50,8 +50,12 @@ sub compile{
  save("$out/chess.map",$map);
  my@buffers=map{$map=~/^\s+\$([0-9a-fA-F]+)\s+\Q$_\E\s+\//m or die"rules buffer $_";hex$1}qw(ui_colors ui_pixels);
  $buffers[1]==$buffers[0]+6 or die'noncontiguous mobility rules buffers';
- my@controls=map{$map=~/^\s+\$([0-9a-fA-F]+)\s+\Q$_\E\s+\//m or die"mobility control $_";hex$1}qw(ui_cursor ui_selected);
- $controls[1]==$controls[0]+1 or die'noncontiguous mobility source/cursor';
+  my@controls=map{$map=~/^\s+\$([0-9a-fA-F]+)\s+\Q$_\E\s+\//m or die"mobility control $_";hex$1}qw(ui_cursor ui_selected);
+  $controls[1]==$controls[0]+1 or die'noncontiguous mobility source/cursor';
+  for my$view ([ui_rules_buffers=>$buffers[0]],[ui_rules_squares=>$controls[0]]){
+   my($name,$address)=@$view;
+   $map=~/^\s+\$([0-9a-fA-F]+)\s+\Q$name\E\s+\//m && hex($1)==$address or die"bad mobility view $name";
+  }
 }
 run($^X,"$here/make_kernel.pl","$generated/kernel.c26");compile();
 (-s "$out/vcs_chess.3e.bin")==16384 or die'16K ROM size';

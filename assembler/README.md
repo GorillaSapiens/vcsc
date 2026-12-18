@@ -462,6 +462,11 @@ This is a textual alias, not a second rich-opcode table. It is useful for privat
 
 `NAME = expr` defines an immutable absolute equate.  Defining the same symbol again is an error.
 
+In o26 output, explicitly exporting a bare-label alias with `.zpexport` (or
+`.exportzp`) instead preserves the target's placement when the target is a
+local label in zero-page storage. This form allocates no bytes. Arithmetic
+equates remain absolute.
+
 `NAME ?= expr` defines an immutable absolute equate only when `NAME` is not already defined at that point in the source.  If `NAME` already has a value, the statement is ignored.
 
 `.set NAME = expr` creates or updates a mutable assembler-time variable.  The right-hand side is evaluated immediately, using the current values of symbols at that source location.  `.set` can update a symbol previously created by `.set`, but it cannot update labels, ordinary equates, default equates that took effect, generated segment symbols, or other immutable symbols.

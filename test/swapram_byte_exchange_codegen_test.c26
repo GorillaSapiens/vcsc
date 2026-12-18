@@ -1,0 +1,60 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc exchange_pair
+// expectasmordered: ldx #$01
+// expectasmordered: lda squares,x
+// expectasmordered: ldy .swapram_read_addr(record + 32),x
+// expectasmordered: sta .swapram_write_addr(record + 32),x
+// expectasmordered: tya
+// expectasmordered: sta squares,x
+// expectasmordered: dex
+// expectasmordered: bpl @for_start
+// expectasmordered: .proc exchange_phase
+// expectasmordered: ldy phase
+// expectasmordered: lda .swapram_read_addr(record + 34)
+// expectasmordered: sta phase
+// expectasmordered: sty .swapram_write_addr(record + 34)
+// expectasmordered: .proc exchange_crossing
+// expectasmordered: sta (ptr0),y
+// forbidasm: exchange_pair$old_square
+// forbidasm: exchange_pair$new_square
+// forbidasm: exchange_phase$old_phase
+include "machine_6502.c26"
+
+mem work { $size:1024 $bank_size:512 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
+align(256) noinit work uint8_t record[300];
+uint8_t *swapram_read_addr(uint8_t *object);
+uint8_t *swapram_write_addr(uint8_t *object);
+uint8_t squares[2];
+uint8_t phase;
+
+void exchange_pair(void) {
+   for (uint8_t i := 1; i != 255; i--) {
+      uint8_t old_square := squares[i];
+      uint8_t new_square := (*(const uint8_t *)(swapram_read_addr(record) + 32 + i));
+      (*(uint8_t *)(swapram_write_addr(record) + 32 + i)) := old_square;
+      squares[i] := new_square;
+   }
+}
+
+void exchange_phase(void) {
+   uint8_t old_phase := phase;
+   phase := (*(const uint8_t *)(swapram_read_addr(record) + 34));
+   (*(uint8_t *)(swapram_write_addr(record) + 34)) := old_phase;
+   $Y := old_phase;
+}
+
+void exchange_crossing(void) {
+   for (uint8_t i := 1; i != 255; i--) {
+      uint8_t old_square := squares[i];
+      uint8_t new_square := (*(const uint8_t *)(swapram_read_addr(record) + 255 + i));
+      (*(uint8_t *)(swapram_write_addr(record) + 255 + i)) := old_square;
+      squares[i] := new_square;
+   }
+}
+
+void main(void) {
+   exchange_pair();
+   exchange_phase();
+   exchange_crossing();
+}

@@ -20,53 +20,51 @@ bank5 void ui_terminal_finish(void) {
 // The suspended human rules context follows the seven 64-byte search slots.
 // The last slot holds one exact availability color per source square.
 // Search reuses the first 45 cache bytes; every new human turn refills them.
+alias MOBILITY_CACHE (CHESS_SEARCH_LAST_PLY_VALUE * 64)
+alias MOBILITY_BUFFERS (MOBILITY_CACHE + 64)
+alias MOBILITY_SQUARES (MOBILITY_BUFFERS + 16)
+alias MOBILITY_PHASE (MOBILITY_SQUARES + 2)
+// Zero-byte view of the adjacent color and pixel buffers, checked by build.pl.
+extern ram uint8_t ui_rules_buffers[16];
+extern ram uint8_t ui_rules_squares[2];
 bank7 void ui_mobility_swap(void) {
-   // ASM-MIGRATION: problematic (mobility.c26:ui_mobility_swap:1). sweep-101 symbolic swapram buffer/phase exchange with X/Y restoration overflows bank7.
-   asm {
-      lda #>chess_work
-      lsr a
-      lsr a
-      sta CHESS_RAM_SELECT
-      ; Cursor 64 is the source-complete command, never a playable square.
-      ldx.z ui_cursor
-      cpx #64
-      bne @exchange
-      ldx.z ui_selected
-      lda.z ui_valid
-      sta CHESS_CACHE_WRITE,x
-      jmp @restore_rom
-      @exchange:
-      ldx #15
-      bit.z ui_reset
-      bvs @save
-      ; build.pl asserts that the sixteen rules-buffer bytes are contiguous.
-      @load:
-      lda CHESS_CONTEXT_READ,x
-      sta.zx ui_colors,x
-      dex
-      bpl @load
-      jmp @squares_begin
-      @save:
-      lda.zx ui_colors,x
-      sta CHESS_CONTEXT_WRITE,x
-      dex
-      bpl @save
-      @squares_begin:
-      ldx #1
-      @squares:
-      lda.zx ui_cursor,x
-      ldy CHESS_CONTEXT_SQUARES_READ,x
-      sta CHESS_CONTEXT_SQUARES_WRITE,x
-      tya
-      sta.zx ui_cursor,x
-      dex
-      bpl @squares
-      ldy.z ui_valid
-      lda CHESS_CONTEXT_PHASE_READ
-      sta.z ui_valid
-      sty CHESS_CONTEXT_PHASE_WRITE
-      @restore_rom:
-      lda #0
-      sta CHESS_ROM_SELECT
+   // C26-MIGRATION: mobility.c26:ui_mobility_swap:1; exchange the suspended rules context (sweep-429).
+   CHESS_RAM_SELECT := swapram_bank(chess_work);
+   $X := ui_cursor;
+   uint8_t command;
+   command := $X;
+   if (command != 64) {
+      goto mobility_exchange;
    }
+   $X := ui_selected;
+   $A := ui_valid;
+   uint8_t cached_color;
+   cached_color := $A;
+   uint8_t cache_square;
+   cache_square := $X;
+   (*(uint8_t *)(swapram_write_addr(chess_work) + MOBILITY_CACHE + cache_square)) := cached_color;
+   goto mobility_restore;
+   mobility_exchange:;
+   if (!(ui_reset & 64)) {
+      for (uint8_t buffer_index := 15; buffer_index != 255; buffer_index--) {
+         ui_rules_buffers[buffer_index] := (*(const uint8_t *)(swapram_read_addr(chess_work) + MOBILITY_BUFFERS + buffer_index));
+      }
+   }
+   else {
+      for (uint8_t buffer_index := 15; buffer_index != 255; buffer_index--) {
+         (*(uint8_t *)(swapram_write_addr(chess_work) + MOBILITY_BUFFERS + buffer_index)) := ui_rules_buffers[buffer_index];
+      }
+   }
+   for (uint8_t square_index := 1; square_index != 255; square_index--) {
+      uint8_t old_square := ui_rules_squares[square_index];
+      uint8_t next_square := (*(const uint8_t *)(swapram_read_addr(chess_work) + MOBILITY_SQUARES + square_index));
+      (*(uint8_t *)(swapram_write_addr(chess_work) + MOBILITY_SQUARES + square_index)) := old_square;
+      ui_rules_squares[square_index] := next_square;
+   }
+   uint8_t old_phase := ui_valid;
+   ui_valid := (*(const uint8_t *)(swapram_read_addr(chess_work) + MOBILITY_PHASE));
+   (*(uint8_t *)(swapram_write_addr(chess_work) + MOBILITY_PHASE)) := old_phase;
+   $Y := old_phase;
+   mobility_restore:;
+   CHESS_ROM_SELECT := 0;
 }

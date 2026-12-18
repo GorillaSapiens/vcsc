@@ -1822,6 +1822,78 @@ bool compile_mapped_u8_store(Context *ctx, ASTNode *stmt, int max_x, bool genera
    return true;
 }
 
+//! @brief Read one symbolic mapped byte into direct scalar or X-indexed RAM.
+bool compile_mapped_u8_load(Context *ctx, ASTNode *stmt, int max_x, bool generate) {
+   char operand[384], buffer[256];
+   LValueRef src;
+   DirectByteOperand dst;
+   stmt = (ASTNode *)unwrap_expr_node(stmt);
+   if (!stmt || strcmp(stmt->name, "assign_expr") || stmt->count != 3 ||
+       !stmt->children[0]->strval || strcmp(stmt->children[0]->strval, ":=") ||
+       classify_incdec_lvalue_expr(stmt->children[1], NULL, NULL) ||
+       !classify_mapped_u8_address(ctx, stmt->children[2], false, max_x >= 0, max_x,
+                                   &src, operand, sizeof(operand)) ||
+       !classify_direct_u8_value_operand(ctx, stmt->children[1], &dst) ||
+       !direct_byte_operand_is_plain_uint8(&dst) || dst.lv.indirect ||
+       dst.lv.is_ref || dst.lv.is_absolute_ref || dst.lv.is_address_view || dst.lv.is_swapram ||
+       dst.lv.write_expr || dst.register_x || dst.immediate ||
+       (!dst.indexed_x && (dst.lv.needs_runtime_address || (!dst.direct_memory && !dst.local_scratch))) ||
+       (dst.indexed_x && (max_x < 0 || dst.offset != 0 ||
+          max_x >= declarator_storage_size(dst.lv.base_type, dst.lv.base_declarator)))) return false;
+   if (!generate) return true;
+   require_lvalue_readable(&src);
+   require_lvalue_writable(&dst.lv);
+   emit(&es_code, "    lda %s\n", operand);
+   emit_lvalue_semantic_use(ctx, &dst.lv, "write");
+   if (dst.indexed_x) emit(&es_code, "    sta %s,x\n", assembler_address_expr(dst.expr, buffer, sizeof(buffer)));
+   else if (!emit_store_a_to_direct_byte_lvalue(ctx, &dst.lv))
+      error_unreachable("validated mapped byte destination failed");
+   return true;
+}
+
+//! @brief Keep both bytes of a symbolic mapped exchange in A/Y.
+//! The indexed form writes the outgoing value first; the scalar form leaves
+//! the outgoing value in Y after updating ordinary RAM first.
+bool compile_mapped_u8_exchange(Context *ctx, ASTNode *ordinary, ASTNode *read, ASTNode *write,
+                                int max_x, bool generate) {
+   char read_operand[384], write_operand[384], buffer[256];
+   LValueRef src, dst;
+   DirectByteOperand cell;
+   const char *address;
+   bool indexed = max_x >= 0;
+   if (classify_incdec_lvalue_expr(ordinary, NULL, NULL) ||
+       !classify_mapped_u8_address(ctx, read, false, indexed, max_x, &src, read_operand, sizeof(read_operand)) ||
+       !classify_mapped_u8_address(ctx, write, true, indexed, max_x, &dst, write_operand, sizeof(write_operand)) ||
+       !classify_direct_u8_value_operand(ctx, ordinary, &cell) ||
+       !direct_byte_operand_is_plain_uint8(&cell) || !cell.symbol_backed ||
+       cell.lv.indirect || cell.lv.is_ref || cell.lv.is_absolute_ref || cell.lv.is_address_view ||
+       cell.lv.is_swapram || cell.lv.read_expr || cell.lv.write_expr ||
+       (indexed ? (!cell.indexed_x || cell.offset || max_x >=
+                    declarator_storage_size(cell.lv.base_type, cell.lv.base_declarator)) :
+                  (!cell.direct_memory || cell.lv.needs_runtime_address))) return false;
+   if (!generate) return true;
+   require_lvalue_readable(&src);
+   require_lvalue_writable(&dst);
+   require_lvalue_readable(&cell.lv);
+   require_lvalue_writable(&cell.lv);
+   address = assembler_address_expr(cell.expr, buffer, sizeof(buffer));
+   emit_lvalue_semantic_use(ctx, &cell.lv, "read");
+   if (indexed) {
+      emit(&es_code, "    lda %s,x\n    ldy %s\n    sta %s\n    tya\n",
+           address, read_operand, write_operand);
+      emit_lvalue_semantic_use(ctx, &cell.lv, "write");
+      emit(&es_code, "    sta %s,x\n", address);
+   }
+   else {
+      emit_fixed_address_op("ldy", address, cell.offset);
+      emit(&es_code, "    lda %s\n", read_operand);
+      emit_lvalue_semantic_use(ctx, &cell.lv, "write");
+      emit_fixed_address_op("sta", address, cell.offset);
+      emit(&es_code, "    sty %s\n", write_operand);
+   }
+   return true;
+}
+
 //! @brief Compare a bounded mapped read to an ordinary byte using a live X.
 bool compile_mapped_u8_compare(Context *ctx, ASTNode *test, int max_x, const char *label) {
    char operand[384];
@@ -5548,7 +5620,7 @@ void compile_expr(ASTNode *node, Context *ctx) {
    if (compile_direct_swapram_bank_store(ctx, node)) {
       return;
    }
-   if (compile_mapped_u8_store(ctx, node, -1, true)) return;
+   if (compile_mapped_u8_store(ctx, node, -1, true) || compile_mapped_u8_load(ctx, node, -1, true)) return;
    if (compile_discarded_direct_byte_assignment_chain(ctx, node)) {
       return;
    }

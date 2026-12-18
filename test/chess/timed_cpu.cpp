@@ -70,6 +70,51 @@ int main(int argc,char**argv){
         Machine::check(cycles-start<=254,"rank reader fits its copy-slice cycle budget");
     }
     m.riot=before_row_reader;
+    const auto before_mobility_riot=m.riot;
+    const auto before_mobility_work=m.ram[9];
+    constexpr std::array<unsigned,3> mobility_cycle_limits{{41,308,322}};
+    for(unsigned mode=0;mode<3;++mode)for(unsigned sample=0;sample<256;++sample){
+        constexpr unsigned cache=384,buffers=448,squares=464,phase=466;
+        const unsigned native_buffers=sy.at("ui_colors")-128;
+        for(unsigned i=0;i<m.ram[9].size();++i)m.ram[9][i]=uint8_t(sample+i*17);
+        for(unsigned i=0;i<16;++i)m.riot.at(native_buffers+i)=uint8_t(231+sample+i*31);
+        state("ui_cursor")=uint8_t(mode==0?64:sample==64?0:sample);
+        state("ui_selected")=uint8_t(sample&63);
+        state("ui_valid")=uint8_t(sample^0x5a);
+        state("ui_reset")=uint8_t((sample&0xbf)|(mode==2?64:0));
+        auto expected_work=m.ram[9];
+        auto expected_riot=m.riot;
+        expected_riot[126]=0xff;expected_riot[127]=0x17;
+        const unsigned old_cursor=state("ui_cursor"),old_selected=state("ui_selected"),old_phase=state("ui_valid");
+        if(mode==0){
+            expected_work[cache+old_selected]=uint8_t(old_phase);
+        } else {
+            for(unsigned i=0;i<16;++i){
+                if(mode==2)expected_work[buffers+i]=m.riot.at(native_buffers+i);
+                else expected_riot.at(native_buffers+i)=m.ram[9][buffers+i];
+            }
+            for(const auto& field:std::array<std::pair<const char*,unsigned>,3>{{
+                  {"ui_cursor",squares},{"ui_selected",squares+1},{"ui_valid",phase}}}){
+                expected_work[field.second]=state(field.first);
+                expected_riot.at(sy.at(field.first)-128)=m.ram[9][field.second];
+            }
+        }
+        cpu.SetP(0x61);cpu.SetX(229);cpu.SetY(97);m.protect_gameplay_board=true;
+        unsigned min_sp=0;
+        const auto start=cycles;
+        call("ui_mobility_swap",0,&min_sp);
+        m.protect_gameplay_board=false;
+        Machine::check(m.riot==expected_riot&&m.ram[9]==expected_work,
+                       "mobility transfer only changes the intended buffers, context, or cache byte");
+        Machine::check(cpu.GetA()==0&&cpu.GetX()==(mode==0?old_selected:255)&&cpu.GetY()==(mode==0?97:old_phase)&&
+                       (cpu.GetP()&0xc3)==(2u|(old_cursor>=64?1u:0u)|(mode==1?0u:64u)),
+                       "mobility transfer preserves its register and flag handoff");
+        Machine::check(min_sp==0xfd&&cpu.GetS()==0xff&&m.ram_bank==9&&!m.ram_on&&m.bank==0,
+                       "mobility transfer keeps its mapper and return frame");
+        Machine::check(cycles-start<=mobility_cycle_limits[mode],"mobility transfer keeps the preceding path budget");
+    }
+    m.riot=before_mobility_riot;
+    m.ram[9]=before_mobility_work;
     for(unsigned sample=0;sample<256;++sample){
         std::array<uint8_t,32> position{};
         for(unsigned i=0;i<position.size();++i)position[i]=uint8_t(sample+17*i);

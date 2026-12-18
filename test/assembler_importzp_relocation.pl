@@ -74,7 +74,10 @@ my $bin=File::Spec->catfile($tmp,'importzp.bin');
 my $mapfile=File::Spec->catfile($tmp,'importzp.map');
 
 write_file($def,<<'ASM');
+.zpexport zp_alias
+zp_alias = zpbase
 .segment "ZEROPAGE"
+.res 7
 .zpexport zpbase
 zpbase:
    .res 16
@@ -86,6 +89,7 @@ ASM
 
 write_file($use,<<'ASM');
 .zpimport zpbase
+.zpimport zp_alias
 .import target
 .segment "CODE"
 .export main
@@ -93,7 +97,7 @@ write_file($use,<<'ASM');
 __sbpmeta$F$main = 0
 .proc main
    lda zpbase+2
-   lda zpbase+3,x
+   lda zp_alias+3,x
    ldx zpbase+4,y
    lda (zpbase+6),y
    lda #<{target+8}
@@ -111,6 +115,7 @@ my $map=slurp($mapfile);
 my $main=map_symbol($map,'main');
 my $target=map_symbol($map,'target');
 my $zp=map_symbol($map,'zpbase');
+$zp != 0 && map_symbol($map,'zp_alias') == $zp or die "exported alias lost its backing placement\n";
 my $image=slurp($bin);
 my $rom_start=0x2000;
 my $off=$main-$rom_start;
