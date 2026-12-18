@@ -106,7 +106,8 @@ for my$j(@interactive_jobs){
    -s$interactive_bin{$n}==4096 or die "$n interactive example is not 4K\n";
    my$im=read_file($imap);
    $interactive_map{$n}=$im;
-   $im =~ /^  [Rr][Oo][Mm]\s+used=3890 bytes .* free=198 bytes/m
+   # Tail-jump lowering replaces JMP-to-RTS with one-byte RTS (-2 bytes).
+   $im =~ /^  [Rr][Oo][Mm]\s+used=3886 bytes .* free=202 bytes/m
       or die "$n interactive example ROM footprint changed\n";
    $im =~ /^  ram\s+used=124 bytes .* free=4 bytes/m
       or die "$n interactive example RAM footprint changed\n";
