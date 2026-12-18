@@ -28,9 +28,9 @@ iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 inventory now has **176 C26 markers** (all accepted) and
 **no retained assembly markers**,
 preserving all 176 original block IDs.
-This completes the visitation
-sweep, not conversion of every block. Rejected candidates remain isolated and
-their original production assembly is retained with a reason. Through block 35,
+This completes the sweep: every original block ID is now C26, with no retained
+assembly marker in production. Historical rejected candidates remain isolated
+for reference only. Through block 35,
 the conversions removed 289 executable instructions and thirty labels, plus one zero-byte equate.
 The historical checkpoints below retain their original per-batch scope.
 

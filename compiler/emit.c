@@ -37,7 +37,7 @@ typedef struct {
 static const char *const peephole_rewrite_kind_names[] = {
    "branch_jmp_invert", "branch_next", "const_alu", "dead_load", "dup_lda", "dup_ldx", "dup_ldy",
    "dup_sta", "dup_status", "dup_stx", "dup_sty", "dup_tax", "dup_tay",
-   "dup_txa", "dup_tya", "jmp_after_rts", "jump_next", "never_branch", "shared_rts", NULL
+   "dup_txa", "dup_tya", "jmp_after_rts", "jmp_to_rts", "jump_next", "never_branch", "shared_rts", NULL
 };
 
 typedef struct {
@@ -54,6 +54,7 @@ typedef struct {
    int pass_dead_load;
    int pass_never_branch;
    int pass_jmp_after_rts;
+   int pass_jmp_to_rts;
    int pass_jump_next;
    int pass_branch_next;
    int pass_branch_jmp_invert;
@@ -1122,6 +1123,56 @@ static bool remove_jmp_after_rts(PeepholeLine *lines, int count, int index,
    return false;
 }
 
+//! @brief Rewrite a generated JMP to a bare same-procedure RTS as RTS.
+//! Only size-relax-safe procedures qualify; inline assembly, DRA branches,
+//! timing-pinned code and targets with any cleanup or mapper handoff are left
+//! untouched. Conditional branches to the shared RTS remain branches.
+static bool rewrite_jmp_to_rts(PeepholeLine *lines, int count, int index,
+                               PeepholeStats *stats, int *changed) {
+   PeepholeLine *line = &lines[index];
+   int proc_start = index;
+   int proc_end = index;
+   int label_index = -1;
+   if (!line->keep || !line->is_generated || line->is_inline_asm || line->is_dra ||
+       !line->size_relax_safe || !line->is_instruction || strcmp(line->mnemonic, "jmp") ||
+       !line->operand || !*line->operand ||
+       target_is_immediately_following_label(lines, count, index, line->operand)) return false;
+   while (proc_start >= 0 && !line_starts_procedure(&lines[proc_start])) proc_start--;
+   if (proc_start < 0) return false;
+   while (proc_end < count &&
+          !(lines[proc_end].is_directive && !strcmp(lines[proc_end].trim, ".endproc"))) proc_end++;
+   if (proc_end >= count) return false;
+   for (int j = proc_start + 1; j < proc_end; j++) {
+      if (lines[j].keep && lines[j].is_label_only && lines[j].label &&
+          !strcmp(lines[j].label, line->operand)) {
+         label_index = j;
+         break;
+      }
+   }
+   if (label_index < 0) return false;
+   for (int j = label_index + 1; j < proc_end; j++) {
+      if (!lines[j].keep || lines[j].is_blank_or_comment) continue;
+      if (lines[j].is_label_only) continue;
+      if (!lines[j].is_instruction || lines[j].is_inline_asm || lines[j].is_dra ||
+          !lines[j].size_relax_safe || strcmp(lines[j].mnemonic, "rts")) return false;
+      free(line->text);
+      line->text = strdup("    rts");
+      line->trim = trim_in_place(line->text);
+      free(line->mnemonic);
+      line->mnemonic = strdup("rts");
+      free(line->operand);
+      line->operand = strdup("");
+      line->size = 1;
+      stats->pass_saved += 2;
+      stats->total_saved += 2;
+      stats->pass_jmp_to_rts++;
+      log_rewrite("jmp_to_rts", index, line, 2);
+      *changed = 1;
+      return true;
+   }
+   return false;
+}
+
 //! @brief Run the peephole pass stage of the compiler tool pipeline.
 static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stats) {
    char *reg_a = NULL;
@@ -1147,6 +1198,7 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
    stats->pass_dead_load = 0;
    stats->pass_never_branch = 0;
    stats->pass_jmp_after_rts = 0;
+   stats->pass_jmp_to_rts = 0;
    stats->pass_jump_next = 0;
    stats->pass_branch_next = 0;
    stats->pass_branch_jmp_invert = 0;
@@ -1227,7 +1279,8 @@ static int run_peephole_pass(PeepholeLine *lines, int count, PeepholeStats *stat
 
       if (remove_jmp_after_rts(lines, count, i, stats, &changed) ||
           invert_branch_over_jump(lines, count, i, stats, &changed) ||
-          share_conditional_rts(lines, count, i, stats, &changed)) {
+          share_conditional_rts(lines, count, i, stats, &changed) ||
+          rewrite_jmp_to_rts(lines, count, i, stats, &changed)) {
          reset_peephole_state(&reg_a, &reg_x, &reg_y, &flags_value, mem_values);
          clear_state(&carry_state);
          clear_state(&decimal_state);
@@ -1554,7 +1607,7 @@ static void print_peephole_stats(int pass_index, const char *phase, PeepholeLine
    if (!get_xray(XRAY_PEEPHOLE))
       return;
 
-   message("%03d %-10s bytes=%d insns=%d removed=%d saved=%d total_saved=%d dup_load=%d dup_store=%d dup_transfer=%d dup_status=%d const_alu=%d dead_load=%d never_branch=%d jump_next=%d branch_next=%d branch_jmp_invert=%d shared_rts=%d jmp_after_rts=%d",
+   message("%03d %-10s bytes=%d insns=%d removed=%d saved=%d total_saved=%d dup_load=%d dup_store=%d dup_transfer=%d dup_status=%d const_alu=%d dead_load=%d never_branch=%d jump_next=%d branch_next=%d branch_jmp_invert=%d shared_rts=%d jmp_after_rts=%d jmp_to_rts=%d",
          pass_index,
          phase,
          count_instruction_bytes(lines, count),
@@ -1573,7 +1626,8 @@ static void print_peephole_stats(int pass_index, const char *phase, PeepholeLine
          stats->pass_branch_next,
          stats->pass_branch_jmp_invert,
          stats->pass_shared_rts,
-         stats->pass_jmp_after_rts);
+         stats->pass_jmp_after_rts,
+         stats->pass_jmp_to_rts);
 }
 
 //! @brief Emit peephole optimize for compiler assembly emitter diagnostics or output files.

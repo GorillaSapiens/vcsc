@@ -16,7 +16,8 @@
 // expectasmordered: lsr
 // expectasmordered: bcc @u8_indexed_if_false_
 // expectasmordered: dec xs,x
-// expectasmordered: jmp @u8_indexed_if_end_
+// expectasmordered: rts
+// forbidasm: jmp @u8_indexed_if_end_
 // expectasmordered: inc xs,x
 // forbidasm: __vcsc_scratch_
 // forbidasm: sta ptr0

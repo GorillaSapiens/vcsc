@@ -64,7 +64,7 @@ my$map=rom("$tmp/normal/chess.map");
 # uses a 278-byte C26 worker; animate retains its shared return.
 for my$pin ([5,'ai_make',369],[5,'ai_source_filter',54],[4,'ui_search_begin',101],[4,'ui_search_step',966],[2,'ai_control',667],[7,'ai_time_read',13],[7,'ai_time_write',16],
    [7,'ai_map_context',24],[7,'ai_history_restore',16],[7,'ai_root_save',29],[7,'ai_child_begin',31],[7,'ai_history_save',25],[7,'ai_context_save',33],[7,'ai_context_load',26],[7,'ai_read_piece',48],[7,'ai_read_byte',34],[7,'ai_write_byte',43],[7,'ai_reversal_clear',19],[7,'ai_reversal_remember',25],[7,'ai_reversal_score',56],[7,'ui_opening_write',26],
-   [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',78],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',45],[4,'ir_start_copy',39],[7,'startup_work',139]) {
+   [4,'select_rom',5],[7,'ir_setup_write',78],[7,'ui_store',107],[4,'ui_random',10],[1,'ai_random_choice',69],[2,'ai_random_exhausted',32],[5,'ai_put',44],[6,'ui_rules_hover',114],[6,'ui_rules_fetch',221],[6,'ui_rules_shape',346],[0,'ui_end_music',66],[3,'ui_animate',74],[3,'ui_navigate',277],[3,'ui_thinking_prepare',58],[5,'ir_start_setup',43],[4,'ir_start_copy',39],[7,'startup_work',139]) {
    my($bank,$name,$bytes)=@$pin;
    $map=~/CODE\.bank$bank\.__vcsc_function\$\Q$name\E\s+load=\$[0-9A-Fa-f]+\s+size=\$([0-9A-Fa-f]+)\b/ && hex($1)==$bytes
       or die"off-beam C26 sweep must retain $name at $bytes bytes";
@@ -78,17 +78,17 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_terminal_ready\s+load=\$[0-9A-Fa-f]+\s+s
 $map=~/CODE\.bank5\.__vcsc_function\$ui_terminal_finish\s+load=\$[0-9A-Fa-f]+\s+size=\$0017\b/
    or die'C26 terminal finish must match the same-toolchain 23-byte assembly baseline';
 # The frame loop calls the selected worker directly; the gate lives in bank 3.
-$map=~/CODE\.bank0\.__vcsc_function\$ui_computer\s+load=\$([0-9A-Fa-f]+)\s+size=\$00[Bb]4\b/
-   or die'computer worker must retain its verified 180-byte footprint';
-my$worker=substr($normal,hex($1)-0x1000,180);
+$map=~/CODE\.bank0\.__vcsc_function\$ui_computer\s+load=\$([0-9A-Fa-f]+)\s+size=\$00[Bb]2\b/
+   or die'computer worker must retain its verified 178-byte footprint';
+my$worker=substr($normal,hex($1)-0x1000,178);
 # Check the linked transfer, not just the total size or the compiler listing.
 my$handoff=pack('CvCv',0x20,mapped_symbol('ui_terminal_state'),0x4c,mapped_symbol('ui_terminal_ready'));
 index($worker,$handoff)>=0 or die'terminal handoff must JMP using the existing return address';
 $map=~/CODE\.bank3\.__vcsc_function\$ui_turn_action\s+load=\$[0-9A-Fa-f]+\s+size=\$004[Bb]\b/
    or die'turn task selector must retain its verified 75-byte footprint';
 # Repeated cursor copies now share one load (543 -> 541 bytes).
-$map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[Dd]\b/
-   or die'C26 UI tick must retain its verified 541-byte size (594-byte assembly baseline)';
+$map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$0211\b/
+   or die'C26 UI tick must retain its verified 529-byte size (594-byte assembly baseline)';
 # The C26 two-square rights loop adds 25 bytes to the former 508-byte handoff.
 # Keep an exact footprint assertion; frame/stack/native oracles remain independent.
 $map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$0213\b/

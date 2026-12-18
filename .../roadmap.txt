@@ -18,18 +18,8 @@ Immediate TODO
 The first unfinished item is the default main-roadmap action when the user has
 not selected another workstream.
 
-Current next action: Item 65, after the chess off-beam assembly conversions.
-
-[ ] 65. Lower gotos to bare function-tail returns to RTS.
-
-        * Replace a compiler-generated unconditional JMP to a bare RTS in the
-          same function with a one-byte RTS, saving two bytes and three cycles.
-          If the target is immediately next, keep the zero-byte fallthrough.
-        * Keep conditional branches to a shared RTS. Leave inline assembly,
-          timing-pinned code, and exits with cleanup or mapper handoffs alone.
-        * Use chess's unchanged `ir_copy_read` source as a regression: the
-          linked routine should save four bytes. Check linked ROM size, timing,
-          and RAM/stack bounds across affected examples, including generated ones.
+Current next action: Item 58, unless the user selects another workstream
+(item 57 remains shelved by the user).
 
 [ ] 57. Add playfield/color stripes as an explicit renderer capability.
 

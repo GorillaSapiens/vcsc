@@ -85,7 +85,7 @@ static void check_branch_range(int padding, int backward, int expected) {
    else strcat(input, "    bcc @continue\n    jmp @target\n@continue:\n");
    for (int i = 0; i < padding; ++i) strcat(input, "    nop\n");
    if (backward) strcat(input, "    bcc @continue\n    jmp @target\n@continue:\n");
-   else strcat(input, "@target:\n");
+   else strcat(input, "@target:\n    nop\n");
    strcat(input, "    rts\n.endproc\n");
    char *out = run_pass(input);
    require_true(contains(out, "bcs @target") == expected &&
@@ -140,6 +140,18 @@ int main(void) {
 
    out = run_pass(".proc dead\n    rts\n    jmp @after\n@after:\n    rts\n.endproc\n");
    require_true(!contains(out, "jmp @after"), "jmp after rts must be removed", out);
+
+   out = run_pass(".proc tail\n    jmp @done\n    nop\n@done:\n    rts\n.endproc\n");
+   require_true(!contains(out, "jmp @done") && contains(out, "    rts\n"),
+                "generated jmp to a bare same-procedure rts must become rts", out);
+
+   out = run_pass(".proc cleanup\n    jmp @done\n    nop\n@done:\n    lda #0\n    rts\n.endproc\n");
+   require_true(contains(out, "jmp @done"),
+                "jmp to a return with cleanup must remain a jump", out);
+
+   out = run_pass(".proc shared\n    beq @done\n    nop\n@done:\n    rts\n.endproc\n");
+   require_true(contains(out, "beq @done"),
+                "conditional branches to a shared rts must remain branches", out);
 
    out = run_pass("    bcc @l\n@l:\n    bcs @m\n@m:\n    beq @z\n@z:\n    bne @nz\n@nz:\n    bmi @n\n@n:\n    bpl @o\n@o:\n    bvc @p\n@p:\n    bvs @q\n@q:\n");
    require_true(!contains(out, "bcc @l") && !contains(out, "bcs @m") && !contains(out, "beq @z") && !contains(out, "bne @nz") &&
@@ -197,13 +209,13 @@ int main(void) {
    out = run_pass(".proc caller\n    bne @continue\n    jmp external\n@continue:\n    rts\n.endproc\n");
    require_true(contains(out, "jmp external") && !contains(out, "beq external"),
                 "unresolved tail-call targets must not become relative branches", out);
-   out = run_pass(".proc aligned\n    bcc @continue\n    jmp @target\n@continue:\n.align 256\n@target:\n    rts\n.endproc\n");
+   out = run_pass(".proc aligned\n    bcc @continue\n    jmp @target\n@continue:\n.align 256\n@target:\n    nop\n    rts\n.endproc\n");
    require_true(contains(out, "jmp @target") && !contains(out, "bcs @target"),
                 "alignment between branch and target invalidates the range proof", out);
    {
       char input[4096] = ".proc expanding\n    bcc @continue\n    jmp @target\n@continue:\n";
       for (int i = 0; i < 123; ++i) strcat(input, "    nop\n");
-      strcat(input, "    bne @other\n@target:\n    rts\n@other:\n    rts\n.endproc\n");
+      strcat(input, "    bne @other\n@target:\n    nop\n    rts\n@other:\n    rts\n.endproc\n");
       out = run_pass(input);
       require_true(contains(out, "jmp @target") && !contains(out, "bcs @target"),
                    "intervening branches need their five-byte expansion upper bound", out);
