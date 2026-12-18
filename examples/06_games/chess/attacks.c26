@@ -6,25 +6,17 @@ bank6 const uint8_t ui_attack_kind[16] := {4,4,4,4,2,2,2,2,3,3,3,3,3,3,3,3};
 bank6 const uint8_t ui_attack_step[16] := {9,7,249,247,8,248,1,255,239,241,246,250,6,10,15,17};
 // Tail transfer from ui_rules_fetch: no extra machine-stack frame.
 bank7 void ui_rules_physical(void) {
-   // ASM-MIGRATION: problematic (attacks.c26:ui_rules_physical:1). 23-byte baseline; C26 trial sweep-001 overflows bank7.
-   asm {
-      bit.z ui_reset
-      bpl @gameplay_board
-      bvc ui_rules_search_read
-      @gameplay_board:
-      lda.z ui_pixels + 2
-      lsr a
-      tax
-      lda board,x
-      bcc.same @low
-      lsr a
-      lsr a
-      lsr a
-      lsr a
-      @low:
-      and #15
-      sta.z ui_pixels + 3
+   // C26-MIGRATION: attacks.c26:ui_rules_physical:1; read a packed physical or search-board square (sweep-430).
+   if ((ui_reset & 128) && !(ui_reset & 64)) {
+      ui_rules_search_read();
+      return;
    }
+   uint8_t square_snapshot := ui_pixels[2];
+   uint8_t packed_square := board[square_snapshot >> 1];
+   if (square_snapshot & 1) {
+      packed_square >>= 4;
+   }
+   ui_pixels[3] := packed_square & 15;
 }
 bank7 void ui_rules_search_read(void) {
    // C26-MIGRATION: attacks.c26:ui_rules_search_read:2; tail-read a mapped search square (sweep-424).

@@ -696,10 +696,18 @@ static bool tail_call_contains_asm(const ASTNode *node) {
    return false;
 }
 
+//! @brief Compiler intrinsics are lowered directly and never inspect the stack.
+static bool tail_call_intrinsic_name(const char *name) {
+   return name && (!strcmp(name, "swapram_bank") ||
+                   !strcmp(name, "swapram_read_addr") ||
+                   !strcmp(name, "swapram_write_addr"));
+}
+
 //! @brief A wrapper around stack-sensitive assembly is also a tail-call barrier.
 //! Unknown bodies and indirect calls cannot establish stack independence. Bound
 //! the walk so cycles/deep graphs conservatively fall back to ordinary calls.
-static bool tail_call_reaches_asm_walk(const ASTNode *node, int depth, int *budget) {
+static bool tail_call_reaches_asm_walk(const ASTNode *node, int depth, int *budget,
+                                       bool ignore_intrinsics) {
    if (!node) return false;
    if (depth > INLINE_EXPANSION_MAX_DEPTH || --*budget < 0) return true;
    if (node->kind == AST_ASM || !strcmp(node->name, "asm_stmt")) return true;
@@ -709,17 +717,24 @@ static bool tail_call_reaches_asm_walk(const ASTNode *node, int depth, int *budg
       const ASTNode *fn;
       if (builtin_call_result_type_name(node)) return false;
       name = node->count ? expr_bare_identifier_name(node->children[0]) : NULL;
+      if (ignore_intrinsics && tail_call_intrinsic_name(name)) return false;
       fn = name ? resolve_function_designator_target(name) : NULL;
-      if (!fn || !function_has_body(fn) || tail_call_reaches_asm_walk(fn, depth + 1, budget)) return true;
+      if (!fn || !function_has_body(fn) ||
+          tail_call_reaches_asm_walk(fn, depth + 1, budget, ignore_intrinsics)) return true;
    }
    for (int i = 0; i < node->count; ++i)
-      if (tail_call_reaches_asm_walk(node->children[i], depth, budget)) return true;
+      if (tail_call_reaches_asm_walk(node->children[i], depth, budget, ignore_intrinsics)) return true;
    return false;
 }
 
 static bool tail_call_reaches_asm(const ASTNode *node) {
    int budget = 4096;
-   return tail_call_reaches_asm_walk(node, 0, &budget);
+   return tail_call_reaches_asm_walk(node, 0, &budget, false);
+}
+
+static bool tail_call_reaches_unsafe_asm(const ASTNode *node) {
+   int budget = 4096;
+   return tail_call_reaches_asm_walk(node, 0, &budget, true);
 }
 
 //! @brief Lower a void tail call, deferring assembly-chain proofs to the linker.
@@ -776,6 +791,47 @@ bool compile_void_tail_call(ASTNode *expr, Context *ctx, bool fallthrough) {
    declarator = function_declarator_node(fn);
    return compile_direct_symbol_call(ctx, NULL, (ASTNode *)unwrap_expr_node(expr->children[0]),
        args, fn, declarator, function_return_type(fn), 0, true, fallthrough);
+}
+
+//! @brief Prove a zero-argument void call may transfer by a same-region branch.
+//! A direct conditional branch leaves the caller's return address untouched,
+//! so the callee's own RTS returns to the original caller exactly like JMP.
+bool compile_void_tail_branch_target(ASTNode *expr, Context *ctx,
+                                     char *symbol, size_t symbol_size) {
+   const ASTNode *fn, *params;
+   ASTNode *args;
+   const char *name, *caller_region, *callee_region;
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "()") || expr->count < 1 || !ctx ||
+       !ctx->return_label || strcmp(ctx->return_label, "@fini") ||
+       !ctx->name || !strcmp(ctx->name, "main") || set_get(ctx->vars, "$$") ||
+       !current_call_graph_function ||
+       tail_call_contains_asm(current_call_graph_function)) return false;
+   args = expr->count > 1 ? expr->children[1] : NULL;
+   if (args && !is_empty(args) && args->count != 0) return false;
+   name = expr_bare_identifier_name(expr->children[0]);
+   if (!name || !strcmp(name, "main") || builtin_call_result_type_name(expr)) return false;
+   fn = resolve_function_call_target(name, expr, args, ctx);
+   if (!fn || !function_has_body(fn) || function_is_inline(fn) ||
+       optimizer_inline_function_selected(fn) ||
+       strcmp(type_name_from_node(function_return_type(fn)), "void") ||
+       declarator_pointer_depth(function_return_declarator_from_callable(
+          function_declarator_node(fn))) != 0) return false;
+   params = declarator_parameter_list(function_declarator_node(fn));
+   if (params && !is_empty(params))
+      for (int i = 0; i < params->count; ++i)
+         if (parameter_type(params->children[i]) && !parameter_is_void(params->children[i]))
+            return false;
+   caller_region = function_single_code_region_name(current_call_graph_function);
+   callee_region = function_single_code_region_name(fn);
+   if (caller_region || callee_region) {
+      if (!caller_region || !callee_region || strcmp(caller_region, callee_region)) return false;
+   }
+   else if (compile_cartridge_supports_bankcall()) return false;
+   if (tail_call_reaches_unsafe_asm(fn)) return false;
+   if (!function_symbol_name(fn, name, symbol, symbol_size)) return false;
+   emit_semantic_use_metadata("call", symbol, ctx->activation_owner, expr);
+   return true;
 }
 
 //! @brief Lower call expression to slot from AST/semantic state into generated assembly or linker-visible metadata.

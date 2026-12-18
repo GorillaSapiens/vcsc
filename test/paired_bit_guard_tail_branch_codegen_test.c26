@@ -1,0 +1,51 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc paired_tail
+// expectasmordered: bit flags
+// expectasmordered: bpl @bit_pair_skip_
+// expectasmordered: bvc bypass_leaf
+// forbidasm: jmp bypass_leaf
+// forbidasm: jsr bypass_leaf
+// expectasmordered: .proc bare_fallthrough
+// expectasmordered: bit flags
+// expectasmordered: bpl @if_false_
+// expectasmordered: bvs @if_false_
+// expectasmordered: jsr bare_leaf
+// forbidasm: bvc bare_leaf
+
+include "machine_6502.c26"
+
+uint8_t flags;
+uint8_t always;
+
+void bypass_leaf(void) {
+   always := 1;
+}
+
+void paired_tail(void) {
+   if ((flags & 128) && !(flags & 64)) {
+      bypass_leaf();
+      return;
+   }
+   always := 2;
+}
+
+void bare_leaf(void) {
+   always := 3;
+}
+
+void bare_fallthrough(void) {
+   if ((flags & 128) && !(flags & 64)) {
+      bare_leaf();
+   }
+   always := 4;
+}
+
+void main(void) {
+   flags := 128;
+   paired_tail();
+   flags := 64;
+   paired_tail();
+   flags := 128;
+   bare_fallthrough();
+}

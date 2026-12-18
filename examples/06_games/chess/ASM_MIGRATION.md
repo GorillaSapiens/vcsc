@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**172 accepted conversions, 4 pending, zero unvisited**. Hover blocks 8/9
+**173 accepted conversions, 3 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **172 C26 markers** (all accepted) and
-**4 retained assembly markers**,
+inventory now has **173 C26 markers** (all accepted) and
+**3 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1832,6 +1832,21 @@ sweep 428. The 38 differing ROM bytes are all inside `ui_mobility_swap`. The
 **760/760** compiler, **208/208** chess and **55/55** e2e iteration checks
 passed. The changed ROM passes **18/18** chess checks. Evidence:
 `mobility-context-429/`.
+
+### Follow-up 430: physical rules dispatch
+
+Conversion **173** replaces the physical-board dispatch in `ui_rules_physical`.
+A paired shared-`BIT` guard now branches its second flag directly to a
+same-region void tail, while the ordinary single-guard path keeps its explicit
+local transfer. The proof rejects arguments, non-void or inline callees and
+targets reaching raw assembly; it adds no call-graph edge or linker marker.
+
+The unchanged 23-byte routine and canonical ROM match sweep 429. Bank 7 keeps
+1711 used and 209 free bytes; 126 RIOT bytes and all nine stack metrics match.
+The focused paired-guard test passes, as do **761/761** compiler, **208/208**
+chess and **55/55** e2e iteration checks. The identical ROM inherits the
+**18/18** chess result. `attacks.c26` is now assembly-free. Evidence:
+`rules-physical-430/`.
 
 ### Current validation policy
 

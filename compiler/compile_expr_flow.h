@@ -15,6 +15,7 @@ bool compile_signed_comparison_pair(Context *ctx, ASTNode *first, ASTNode *secon
 bool compile_direct_u8_incdec_branch_true(ASTNode *expr, Context *ctx, const char *label);
 bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
                                    const char *label, bool branch_true);
+bool compile_shared_bit_nv_guard_test(Context *ctx, ASTNode *expr, const char *label);
 bool compile_direct_u8_compare_chain_copy(Context *ctx, ASTNode *cond,
                                             ASTNode *copy, const char *false_label);
 bool direct_u8_expr_range(Context *ctx, ASTNode *expr, int *min_out, int *max_out);

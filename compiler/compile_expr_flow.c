@@ -3128,6 +3128,53 @@ static bool compile_direct_u8_or_chain_branch_false(ASTNode *expr, Context *ctx,
 //! @brief Prove/emit bounded byte guards without materializing their truth value.
 //! A NULL label is a side-effect-free proof pass. Hardware reads remain ordered
 //! and short-circuited; only the ordinary-RAM chain lowerer may reuse a load.
+static bool compile_shared_bit_nv_test(Context *ctx, ASTNode *expr, const char *label, bool branch_true);
+
+bool compile_shared_bit_nv_guard_test(Context *ctx, ASTNode *expr, const char *label) {
+   if (!expr || expr->count != 2 || strcmp(expr->name, "&&")) return false;
+   return compile_shared_bit_nv_test(ctx, expr, label, true);
+}
+
+//! @brief Branch on both N and V from one BIT of an ordinary byte.
+static bool compile_shared_bit_nv_test(Context *ctx, ASTNode *expr, const char *label, bool branch_true) {
+   DirectByteOperand operands[2];
+   long long masks[2];
+   bool inverted[2] = {false, false};
+   const char *pass[2], *fail[2];
+   char buffer[256];
+   for (int i = 0; i < 2; ++i) {
+      ASTNode *part = (ASTNode *)unwrap_expr_node(expr->children[i]);
+      if (part && part->count == 1 && !strcmp(part->name, "!")) {
+         inverted[i] = true;
+         part = (ASTNode *)unwrap_expr_node(part->children[0]);
+      }
+      if (!part || part->count != 2 || strcmp(part->name, "&") ||
+          !expr_is_integer_constant_expr(part->children[1], &masks[i]) ||
+          (masks[i] != 64 && masks[i] != 128) ||
+          type_is_bcd_integer(expr_value_type(part->children[1], ctx))) return false;
+      operands[i] = classify_direct_byte_operand(ctx, part->children[0], false);
+      const DirectByteOperand *op = &operands[i];
+      if (!direct_byte_operand_is_plain_uint8(op) || !op->direct_memory || !op->symbol_backed ||
+          op->lv.is_absolute_ref || op->lv.is_ref || op->lv.is_swapram || op->lv.is_address_view ||
+          op->lv.pointer_expr || op->lv.read_expr) return false;
+      pass[i] = masks[i] == 64 ? (inverted[i] ? "bvc" : "bvs") : (inverted[i] ? "bpl" : "bmi");
+      fail[i] = masks[i] == 64 ? (inverted[i] ? "bvs" : "bvc") : (inverted[i] ? "bmi" : "bpl");
+   }
+   if (masks[0] == masks[1] || !direct_byte_operand_same_storage(&operands[0], &operands[1])) return false;
+   if (!label) return true;
+   require_lvalue_readable(&operands[0].lv);
+   emit_lvalue_semantic_use(ctx, &operands[0].lv, "read");
+   emit_fixed_address_op("bit", assembler_address_expr(operands[0].expr, buffer, sizeof(buffer)), operands[0].offset);
+   if (!branch_true) emit(&es_code, "    %s %s\n    %s %s\n", fail[0], label, fail[1], label);
+   else {
+      const char *skip = next_label("bit_pair_skip");
+      if (!skip) error_unreachable("unable to allocate bit guard label");
+      emit(&es_code, "    %s %s\n    %s %s\n%s:\n", fail[0], skip, pass[1], label, skip);
+      free((void *)skip);
+   }
+   return true;
+}
+
 bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
                                    const char *label, bool branch_true) {
    DirectByteOperand lhs, rhs;
@@ -3142,6 +3189,7 @@ bool compile_direct_u8_guard_test(Context *ctx, ASTNode *expr,
    if (expr->count == 1 && !strcmp(expr->name, "!"))
       return compile_direct_u8_guard_test(ctx, expr->children[0], label, !branch_true);
    if (expr->count == 2 && !strcmp(expr->name, "&&")) {
+      if (compile_shared_bit_nv_test(ctx, expr, label, branch_true)) return true;
       if (!compile_direct_u8_guard_test(ctx, expr->children[0], NULL, false) ||
           !compile_direct_u8_guard_test(ctx, expr->children[1], NULL, false)) return false;
       if (!label) return true;
@@ -3974,6 +4022,7 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    }
 
    if (expr->count == 2 && !strcmp(expr->name, "&&")) {
+      if (compile_shared_bit_nv_test(ctx, expr, false_label, false)) return true;
       if (compile_direct_u8_compare_chain_branch_false(expr, ctx, false_label)) return true;
       if (!compile_condition_branch_false(expr->children[0], ctx, false_label)) {
          return false;

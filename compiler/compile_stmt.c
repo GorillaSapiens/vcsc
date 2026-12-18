@@ -2576,6 +2576,27 @@ static const char *negate_compare_operator(const char *op) {
    return NULL;
 }
 
+//! @brief Find a single void call followed by an explicit return from an if arm.
+static ASTNode *conditional_tail_call_expr(ASTNode *block) {
+   ASTNode *call, *last;
+   if (!block || is_empty(block) || strcmp(block->name, "statement_list")) return NULL;
+   if (block->count != 2) return NULL;
+   call = block->children[0];
+   last = block->children[1];
+   if (!last || strcmp(last->name, "return_stmt") ||
+       (last->count && !is_empty(last->children[0]))) return NULL;
+   return call ? (ASTNode *)unwrap_expr_node(call) : NULL;
+}
+
+//! @brief Whether a single shared BIT flag pair guards an early tail transfer.
+//! This branch pair already shares one memory read; branching the second flag
+//! directly to the callee avoids rebuilding a local transfer around the pair.
+static bool shared_bit_guard_tail_test(Context *ctx, ASTNode *cond, const char *label) {
+   cond = (ASTNode *)unwrap_expr_node(cond);
+   if (!cond || cond->count != 2 || strcmp(cond->name, "&&")) return false;
+   return compile_shared_bit_nv_guard_test(ctx, cond, label);
+}
+
 static void compile_if_stmt(ASTNode *node, Context *ctx) {
    ASTNode *bound_cond = node && node->count > 0 ? node->children[0] : NULL;
    bool bound_truth = false;
@@ -2588,6 +2609,16 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
          compile_statement_list(selected, ctx);
       }
       return;
+   }
+   if (node && node->count > 1 &&
+       (node->count == 2 || !node->children[2] || is_empty(node->children[2]))) {
+      ASTNode *tail_call = conditional_tail_call_expr(node->children[1]);
+      char target[512];
+      if (tail_call &&
+          shared_bit_guard_tail_test(ctx, node->children[0], NULL) &&
+          compile_void_tail_branch_target(tail_call, ctx, target, sizeof(target)) &&
+          shared_bit_guard_tail_test(ctx, node->children[0], target))
+         return;
    }
    ASTNode *guard_jump = direct_byte_guard_goto(node, ctx);
    if (guard_jump) {
@@ -6845,36 +6876,58 @@ static bool compile_pointer_view_a_handoff(ASTNode *list, int start, Context *ct
 }
 
 //! @brief Extract a packed byte using the same sampled byte for its index and odd-bit test.
-//! TAY, the indirect read and the direct Y reload preserve LSR's carry. The
-//! source snapshot cannot change even if the indirect read is observable.
+//! Index transfers, direct or indirect reads and the optional Y reload
+//! preserve LSR's carry even if the read can observe the sampled storage.
 static int compile_pointer_view_odd_extract(ASTNode *list, int start, Context *ctx) {
-   ASTNode *sample, *load, *index, *reload, *guard, *test, *shift, *result;
+   ASTNode *sample, *load, *index, *reload = NULL, *guard, *test, *shift, *result;
    LValueRef from, backing, byte, y, out[2];
    char src[256], ptr[256], ysym[256], dst[2][256], buffer[256];
    const char *sample_name, *packed_name, *name, *join, *operand;
    long long one, bits, mask;
-   int count = 0;
-   if (!ctx || ctx->statement_root != list || ctx->register_x_active || start + 4 >= list->count ||
-       !(sample_name = private_u8_region_initializer(list, start, start + 4, start, ctx, &sample)) ||
-       !(packed_name = private_u8_region_initializer(list, start, start + 4, start + 1, ctx, &load)) ||
-       !strcmp(sample_name, packed_name) || !expr_bare_identifier_name(sample) ||
+   int count = 0, end;
+   bool pointer;
+   if (!ctx || ctx->statement_root != list || ctx->register_x_active || start + 3 >= list->count) return 0;
+   end = start + 3 + !strcmp(list->children[start + 2]->name, "dra_assign");
+   if (end >= list->count ||
+       !(sample_name = private_u8_region_initializer(list, start, end, start, ctx, &sample)) ||
+       !(packed_name = private_u8_region_initializer(list, start, end, start + 1, ctx, &load)) ||
+       !strcmp(sample_name, packed_name) ||
+       classify_incdec_lvalue_expr(sample, NULL, NULL) ||
        !stmt_direct_u8_scalar_symbol(ctx, sample, &from, src, sizeof(src)) || from.is_address_view ||
        from.read_expr || !type_is_unsigned_integer(from.type) ||
-       !strcmp(from.name, sample_name) || !strcmp(from.name, packed_name) ||
-       !stmt_zp_pointer_view_byte(ctx, load, &backing, &byte, ptr, sizeof(ptr), &index)) return 0;
+       !strcmp(from.name, sample_name) || !strcmp(from.name, packed_name)) return 0;
+   pointer = stmt_zp_pointer_view_byte(ctx, load, &backing, &byte, ptr, sizeof(ptr), &index);
+   if (!pointer) {
+      ASTNode *subscript;
+      if (end != start + 3 || !load || strcmp(load->name, "lvalue") || load->count != 2 ||
+          !(subscript = load->children[1]) || strcmp(subscript->name, "[") || subscript->count != 2 ||
+          !is_empty(subscript->children[0]) || !resolve_ref_argument_lvalue(ctx, load, &byte) ||
+          !byte.name || !byte.is_global || byte.size != 1 || byte.base_offset || byte.is_bitfield ||
+          byte.is_ref || byte.is_absolute_ref || byte.is_swapram || byte.is_address_view || byte.read_expr ||
+          declarator_array_count(byte.base_declarator) <= 0 ||
+          declarator_first_element_size(byte.base_type, byte.base_declarator) != 1 ||
+          !type_is_unsigned_integer(byte.type) || type_is_bcd_integer(byte.type)) return 0;
+      ContextEntry array = { .name = byte.name, .type = byte.base_type,
+         .declarator = byte.base_declarator, .is_global = true, .is_zeropage = byte.is_zeropage };
+      if (!entry_symbol_name(ctx, &array, ptr, sizeof(ptr))) return 0;
+      index = subscript->children[1];
+   }
    index = (ASTNode *)unwrap_expr_node(index);
    if (!index || strcmp(index->name, ">>") || index->count != 2 ||
        !(name = expr_bare_identifier_name(index->children[0])) || strcmp(name, sample_name) ||
        !expr_is_integer_constant_expr(index->children[1], &one) || one != 1 ||
        type_is_bcd_integer(expr_value_type(index->children[1], ctx))) return 0;
-   reload = list->children[start + 2];
-   if (!reload || strcmp(reload->name, "dra_assign") || reload->count != 2 ||
+   if (pointer) {
+      if (end != start + 4) return 0;
+      reload = list->children[start + 2];
+      if (!reload || strcmp(reload->name, "dra_assign") || reload->count != 2 ||
        reload->children[0]->kind != AST_DRA || strcmp(reload->children[0]->strval, "$Y") ||
        classify_incdec_lvalue_expr(reload->children[1], NULL, NULL) ||
        !stmt_direct_u8_scalar_symbol(ctx, reload->children[1], &y, ysym, sizeof(ysym)) ||
        !strcmp(y.name, sample_name) || !strcmp(y.name, packed_name) ||
-       !type_is_unsigned_integer(y.type) || y.is_address_view || y.read_expr) return 0;
-   guard = list->children[start + 3];
+          !type_is_unsigned_integer(y.type) || y.is_address_view || y.read_expr) return 0;
+   }
+   guard = list->children[end - 1];
    if (!guard || strcmp(guard->name, "if_stmt") || guard->count < 2 ||
        (guard->count > 2 && !is_empty(guard->children[2]))) return 0;
    test = (ASTNode *)unwrap_expr_node(guard->children[0]);
@@ -6888,7 +6941,7 @@ static int compile_pointer_view_odd_extract(ASTNode *list, int start, Context *c
        !(name = expr_bare_identifier_name(shift->children[1])) || strcmp(name, packed_name) ||
        !expr_is_integer_constant_expr(shift->children[2], &bits) || bits < 1 || bits > 7 ||
        type_is_bcd_integer(expr_value_type(shift->children[2], ctx))) return 0;
-   result = (ASTNode *)unwrap_expr_node(list->children[start + 4]);
+   result = (ASTNode *)unwrap_expr_node(list->children[end]);
    while (result && !strcmp(result->name, "assign_expr") && result->count == 3) {
       if (count >= 2 || !result->children[0]->strval || strcmp(result->children[0]->strval, ":=") ||
           classify_incdec_lvalue_expr(result->children[1], NULL, NULL) ||
@@ -6905,7 +6958,7 @@ static int compile_pointer_view_odd_extract(ASTNode *list, int start, Context *c
 
    require_lvalue_readable(&from);
    require_lvalue_readable(&byte);
-   require_lvalue_readable(&y);
+   if (pointer) require_lvalue_readable(&y);
    for (int i = 0; i < count; ++i) require_lvalue_writable(&out[i]);
    join = next_label("odd_extract_low");
    if (!join) return 0;
@@ -6913,23 +6966,28 @@ static int compile_pointer_view_odd_extract(ASTNode *list, int start, Context *c
    emit_lvalue_semantic_use(ctx, &from, "read");
    emit_load_a_from_expr_address(assembler_address_expr(src, buffer, sizeof(buffer)), from.offset);
    emit_statement_source_marker(list->children[start + 1]);
-   emit_lvalue_semantic_use(ctx, &backing, "read");
    operand = assembler_address_expr(ptr, buffer, sizeof(buffer));
-   emit(&es_code, "    lsr\n    tay\n    lda (%s + %d),y\n", operand, backing.offset);
-   emit_statement_source_marker(reload);
-   emit_lvalue_semantic_use(ctx, &y, "read");
-   emit_fixed_address_op("ldy", assembler_address_expr(ysym, buffer, sizeof(buffer)), y.offset);
+   if (pointer) {
+      emit_lvalue_semantic_use(ctx, &backing, "read");
+      emit(&es_code, "    lsr\n    tay\n    lda (%s + %d),y\n", operand, backing.offset);
+      emit_statement_source_marker(reload);
+      emit_lvalue_semantic_use(ctx, &y, "read");
+      emit_fixed_address_op("ldy", assembler_address_expr(ysym, buffer, sizeof(buffer)), y.offset);
+   } else {
+      emit_lvalue_semantic_use(ctx, &byte, "read");
+      emit(&es_code, "    lsr\n    tax\n    lda %s,x\n", operand);
+   }
    emit_statement_source_marker(guard);
    emit(&es_code, "    bcc.same %s\n", join);
    for (int i = 0; i < bits; ++i) emit(&es_code, "    lsr\n");
-   emit_statement_source_marker(list->children[start + 4]);
+   emit_statement_source_marker(list->children[end]);
    emit(&es_code, "%s:\n    and #$%02llx\n", join, mask);
    for (int i = count - 1; i >= 0; --i) {
       emit_lvalue_semantic_use(ctx, &out[i], "write");
       emit_store_a_to_expr_address(assembler_address_expr(dst[i], buffer, sizeof(buffer)), out[i].offset);
    }
    free((void *)join);
-   return 5;
+   return end - start + 1;
 }
 
 //! @brief Lower a suffix of one statement list.
