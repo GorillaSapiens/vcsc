@@ -23,6 +23,7 @@ bank5 void ai_add(void) {
 }
 bank5 void ai_evaluate(void) {
    while (1) {
+      next_unit:;
       // C26-MIGRATION: evaluate.c26:ai_evaluate:2; sample the remaining work budget once (sweep-255).
       uint8_t ticks := INTIM;
       if (ticks >= 128) {
@@ -37,137 +38,135 @@ bank5 void ai_evaluate(void) {
       if (ui_pixels[1] != 64) {
          ui_square := ui_pixels[1];
          ai_get();
-         // ASM-MIGRATION: problematic (evaluate.c26:ai_evaluate:3). sweep-028 material/position/development rewrite overflows bank5.
-         asm {
-            lda.z ui_piece
-            and #7
-            beq @empty
-            tax
-            lda ai_worth_lo,x
-            sta.z ui_colors
-            lda ai_worth_hi,x
-            sta.z ui_colors + 1
-            lda.z ui_piece
-            and #7
-            beq @no_center
-            cmp #6
-            beq @no_center
-            cmp #2
-            beq @no_center
-            cmp #5
-            beq @no_center
-            tax
-            lda ai_position_shift,x
-            tax
-            lda.z ui_square
-            cmp #32
-            bcc @center_row
-            eor #56
-            @center_row:
-            tay
-            lda ai_center,y
-            cpx #0
-            beq @position_ready
-            @position_shift:
-            asl a
-            dex
-            bne @position_shift
-            @position_ready:
-            clc
-            adc.z ui_colors
-            sta.z ui_colors
-            lda.z ui_piece
-            and #7
-            cmp #1
-            bne @no_center
-            ; Pawn progress is mirrored by owner, independent of viewpoint.
-            lda.z ui_piece
-            and #8
-            beq @black_pawn
-            lda.z ui_square
-            eor #56
-            jmp @pawn_progress
-            @black_pawn:
-            lda.z ui_square
-            @pawn_progress:
-            and #56
-            lsr a
-            lsr a
-            clc
-            adc.z ui_colors
-            sta.z ui_colors
-            @no_center:
-            ; Development is a position feature, not a per-move reward:
-            ; shuffling an already developed piece cannot earn it again.
-            ; Normalize Black's/White's home ranks to the same coordinates.
-            lda.z ui_square
-            sta.z startup_scratch + 4
-            lda.z ui_piece
-            and #8
-            beq @home_normalized
-            lda.z startup_scratch + 4
-            eor #56
-            sta.z startup_scratch + 4
-            @home_normalized:
-            lda.z ui_piece
-            and #7
-            cmp #3
-            beq @knight_development
-            cmp #4
-            beq @bishop_development
-            cmp #6
-            bne @development_done
-            ; Castled king squares, not simply leaving the king's home.
-            lda.z startup_scratch + 4
-            cmp #2
-            beq @developed
-            cmp #6
-            beq @developed
-            bne @development_done
-            @knight_development:
-            lda #1
-            bne @minor_home
-            @bishop_development:
-            lda #2
-            @minor_home:
-            eor.z startup_scratch + 4
-            beq @development_done
-            cmp #7
-            beq @development_done
-            @developed:
-            lda #24
-            clc
-            adc.z ui_colors
-            sta.z ui_colors
-            ; All per-piece low-byte contributions remain below 256, so
-            ; material, placement and development need one signed add.
-            @development_done:
+         // C26-MIGRATION: evaluate.c26:ai_evaluate:3; material, center and development in C26 (sweep-433).
+         $A := ui_piece & 7;
+         $X := $A;
+         if ($Z) {
+            goto t_piece_done;
          }
+         $A := ai_worth_lo[$X];
+         ui_colors.bytes[0] := $A;
+         $A := ai_worth_hi[$X];
+         ui_colors.bytes[1] := $A;
+         $A := ui_piece & 7;
+         if ($Z) {
+            goto t_no_center;
+         }
+         if ($A == 6) {
+            goto t_no_center;
+         }
+         if ($A == 2) {
+            goto t_no_center;
+         }
+         if ($A == 5) {
+            goto t_no_center;
+         }
+         $X := $A;
+         $A := ai_position_shift[$X];
+         $X := $A;
+         $A := ui_square;
+         if ($A >= 32) {
+            $A := $A ^ 56;
+         }
+         $Y := $A;
+         $A := ai_center[$Y];
+         if ($X == 0) {
+            goto t_position_ready;
+         }
+         t_position_shift:;
+         $A := $A << 1;
+         $X := $X - 1;
+         if (!$Z) {
+            goto t_position_shift;
+         }
+         t_position_ready:;
+         $A := $A + ui_colors.bytes[0];
+         ui_colors.bytes[0] := $A;
+         $A := ui_piece & 7;
+         if ($A != 1) {
+            goto t_no_center;
+         }
+         $A := ui_piece & 8;
+         if ($Z) {
+            goto t_black_pawn;
+         }
+         $A := ui_square;
+         $A := $A ^ 56;
+         goto t_pawn_progress;
+         t_black_pawn:;
+         $A := ui_square;
+         t_pawn_progress:;
+         $A := $A & 56;
+         $A := $A >> 1;
+         $A := $A >> 1;
+         $A := $A + ui_colors.bytes[0];
+         ui_colors.bytes[0] := $A;
+         t_no_center:
+         startup_scratch[4] := ui_square;
+         $A := ui_piece & 8;
+         if ($Z) {
+            goto t_home_normalized;
+         }
+         $A := startup_scratch[4];
+         $A := $A ^ 56;
+         startup_scratch[4] := $A;
+         t_home_normalized:;
+         $A := ui_piece & 7;
+         if ($A == 3) {
+            goto t_knight_development;
+         }
+         if ($A == 4) {
+            goto t_bishop_development;
+         }
+         if ($A != 6) {
+            goto t_development_done;
+         }
+         $A := startup_scratch[4];
+         if ($A == 2) {
+            goto t_developed;
+         }
+         if ($A == 6) {
+            goto t_developed;
+         }
+         goto t_development_done;
+         t_knight_development:;
+         $A := 1;
+         goto t_minor_home;
+         t_bishop_development:;
+         $A := 2;
+         t_minor_home:;
+         $A := $A ^ startup_scratch[4];
+         if ($Z) {
+            goto t_development_done;
+         }
+         if ($A == 7) {
+            goto t_development_done;
+         }
+         t_developed:;
+         $A := 24;
+         $A := $A + ui_colors.bytes[0];
+         ui_colors.bytes[0] := $A;
+         t_development_done:
          ai_add();
-         asm @empty:;
+         t_piece_done:
          ui_pixels[1]++;
-         asm jmp @next_unit;
+         goto next_unit;
       }
       if (ui_hover & 2) {
          // C26-MIGRATION: evaluate.c26:ai_evaluate:4; deduct the in-check penalty (sweep-259).
          ai_score -= 20;
       }
-      // Search capture and recapture even on the first rated pass:
-      // stopping after QxN alone misvalues a pawn-defended knight.
-      // Two exchange plies remain within the absolute six-ply cap.
       ai_phase := 5;
       // C26-MIGRATION: evaluate.c26:ai_evaluate:5; bound the exchange extension (sweep-257).
       if (ai_ply >= 6) {
-         goto evaluated;
+         return;
       }
       uint8_t horizon := ai_depth + 2;
       if (ai_ply >= horizon) {
-         goto evaluated;
+         return;
       }
       ai_phase := 11;
-      evaluated:
       return;
-      asm @next_unit:;
    }
 }
 bank5 void ai_leaf(void) {

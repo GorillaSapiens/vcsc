@@ -5393,6 +5393,20 @@ static void emit_dra_end(void) {
    emit(&es_code, "%s\n", EMIT_DRA_END_MARKER);
 }
 
+//! @brief Find the X/Y register used by an indexed array lvalue, if any.
+static const char *dra_index_register(const ASTNode *node) {
+   if (!node) return NULL;
+   if (!strcmp(node->name, "[") && node->count == 2) {
+      const ASTNode *index = (const ASTNode *) unwrap_expr_node(node->children[1]);
+      if (index && index->kind == AST_DRA && index->strval) return index->strval;
+   }
+   for (int i = 0; i < node->count; ++i) {
+      const char *found = dra_index_register(node->children[i]);
+      if (found) return found;
+   }
+   return NULL;
+}
+
 //! @brief Lower DRA2/DRA3 direct register loads exactly to LDA/LDX/LDY.
 static bool compile_dra_register_load(ASTNode *node, Context *ctx) {
    ASTNode *src;
@@ -5462,10 +5476,11 @@ static bool compile_dra_register_load(ASTNode *node, Context *ctx) {
       ASTNode *right = (ASTNode *) unwrap_expr_node(src->children[1]);
       const char *op = src->name;
       if (left && left->kind == AST_DRA && left->strval && !strcmp(left->strval, "$A")) {
-         if (!strcmp(op, ">>") && expr_is_integer_constant_expr(right, &value) &&
-             value >= 1 && value <= 7) {
+         if ((!strcmp(op, ">>") || !strcmp(op, "<<")) &&
+             expr_is_integer_constant_expr(right, &value) && value >= 1 && value <= 7) {
+            bool left_shift = !strcmp(op, "<<");
             emit_dra_begin();
-            for (int i = 0; i < value; ++i) emit(&es_code, "    lsr\n");
+            for (int i = 0; i < value; ++i) emit(&es_code, left_shift ? "    asl\n" : "    lsr\n");
             emit_dra_end();
             return true;
          }
@@ -5508,9 +5523,14 @@ static bool compile_dra_register_load(ASTNode *node, Context *ctx) {
       }
       require_lvalue_readable(&lv);
       emit_lvalue_semantic_use(ctx, &lv, "read");
+      const char *index = dra_index_register(src);
+      if (!index || (strcmp(index, "$X") && strcmp(index, "$Y"))) {
+         error_user("internal error: X/Y-indexed DRA load lost its index register");
+      }
+      char suffix = index[1] == 'Y' ? 'y' : 'x';
       emit_dra_begin();
-      if (lv.offset) emit(&es_code, "    lda %s + %d,x\n", symbol, lv.offset);
-      else emit(&es_code, "    lda %s,x\n", symbol);
+      if (lv.offset) emit(&es_code, "    lda %s + %d,%c\n", symbol, lv.offset, suffix);
+      else emit(&es_code, "    lda %s,%c\n", symbol, suffix);
       emit_dra_end();
       return true;
    }

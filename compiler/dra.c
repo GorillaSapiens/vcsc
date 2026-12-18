@@ -109,7 +109,8 @@ static bool dra_lvalue_is_x_indexed_shape(const ASTNode *node) {
    suffix = node->children[1];
    if (!suffix || strcmp(suffix->name, "[") || suffix->count != 2) return false;
    index = dra_unwrap_expr(suffix->children[1]);
-   return index && dra_is_leaf(index) && !strcmp(dra_name(index), "$X");
+   return index && dra_is_leaf(index) &&
+      (!strcmp(dra_name(index), "$X") || !strcmp(dra_name(index), "$Y"));
 }
 
 static bool dra_lvalue_is_direct_shape(const ASTNode *node) {
@@ -183,7 +184,7 @@ static void dra_validate_assignment(const ASTNode *node) {
          const char *op = src->name;
          if (rhs && (rhs->kind == AST_INTEGER || dra_lvalue_is_direct_shape(rhs)) &&
              (!strcmp(op, "&") || !strcmp(op, "|") || !strcmp(op, "^") ||
-              !strcmp(op, "+") || !strcmp(op, "-") || !strcmp(op, ">>"))) return;
+              !strcmp(op, "+") || !strcmp(op, "-") || !strcmp(op, ">>") || !strcmp(op, "<<"))) return;
       }
       dra_error(dst, "direct-register load requires an immediate byte or directly addressable object for", dst_name);
    }
@@ -281,7 +282,8 @@ static void dra_validate_node(const ASTNode *node) {
    /* A live X index is a physical register use, not a general DRA value. */
    if (!strcmp(node->name, "[") && node->count == 2) {
       const ASTNode *index = dra_unwrap_expr(node->children[1]);
-      if (index && dra_is_leaf(index) && !strcmp(dra_name(index), "$X")) {
+      if (index && dra_is_leaf(index) &&
+          (!strcmp(dra_name(index), "$X") || !strcmp(dra_name(index), "$Y"))) {
          dra_validate_node(node->children[0]);
          return;
       }
@@ -364,7 +366,8 @@ static void dra_reject_unimplemented_codegen_node(const ASTNode *node) {
 
    if (!strcmp(node->name, "[") && node->count == 2) {
       const ASTNode *index = dra_unwrap_expr(node->children[1]);
-      if (index && dra_is_leaf(index) && !strcmp(dra_name(index), "$X")) {
+      if (index && dra_is_leaf(index) &&
+          (!strcmp(dra_name(index), "$X") || !strcmp(dra_name(index), "$Y"))) {
          dra_reject_unimplemented_codegen_node(node->children[0]);
          return;
       }

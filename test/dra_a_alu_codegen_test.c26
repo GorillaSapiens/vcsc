@@ -11,6 +11,8 @@
 // expectasm: cmp #$04
 // expectasm: cmp value
 // expectasm: lda table,x
+// expectasm: asl
+// expectasm: lda table,y
 // expectasm: inx
 // expectasm: dey
 include "machine_6502.c26"
@@ -36,6 +38,9 @@ void update(void) {
    $A := table[$X];
    $X := $X + 1;
    $Y := $Y - 1;
+   $A := $A << 2;
+   $Y := 0;
+   $A := table[$Y];
 }
 
 void main(void) {

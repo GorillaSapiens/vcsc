@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**175 accepted conversions, 1 pending, zero unvisited**. Hover blocks 8/9
+**176 accepted conversions, 0 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **175 C26 markers** (all accepted) and
-**1 retained assembly marker**,
+inventory now has **176 C26 markers** (all accepted) and
+**no retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1881,6 +1881,20 @@ all nine stack metrics are unchanged. Focused compiler checks and
 The changed ROM passes **18/18** chess checks, including the timed geometry
 oracle. `generate.c26` is now assembly-free and the reviewed allowlist covers
 58 sources. Evidence: `ai-generate-432/`.
+
+### Follow-up 433: leaf evaluation
+
+Conversion **176** replaces the final assembly block in `ai_evaluate`. The
+material, center and development sequence now uses direct A-register loads
+from X/Y-indexed arrays, A-register shifts, and the existing byte ALU and
+compare lowering without materializing intermediate bytes.
+
+The routine grows from 250 to 257 bytes. Bank 5 rises from 1865 to 1872 used
+bytes, leaving 48 free; 126 RIOT bytes and all nine stack metrics are unchanged.
+The focused compiler check passes, as do **763/763** compiler, **208/208**
+chess and **55/55** e2e iteration checks. The changed ROM passes **18/18**
+chess checks. `evaluate.c26` is now assembly-free and the reviewed allowlist
+covers 57 sources. Evidence: `ai-evaluate-433/`.
 
 ### Current validation policy
 
