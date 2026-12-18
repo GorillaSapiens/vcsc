@@ -2619,6 +2619,18 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
           compile_void_tail_branch_target(tail_call, ctx, target, sizeof(target)) &&
           shared_bit_guard_tail_test(ctx, node->children[0], target))
          return;
+      if (tail_call &&
+          compile_direct_u8_guard_test(ctx, node->children[0], NULL, false) &&
+          compile_void_tail_branch_target(tail_call, ctx, target, sizeof(target))) {
+         const char *skip = next_label("tail_guard_skip");
+         if (!skip) error_unreachable("unable to allocate tail guard label");
+         if (!compile_direct_u8_guard_test(ctx, node->children[0], skip, false))
+            error_unreachable("prevalidated tail guard changed shape");
+         emit(&es_code, "    jmp %s\n", target);
+         emit(&es_code, "%s:\n", skip);
+         free((void *)skip);
+         return;
+      }
    }
    ASTNode *guard_jump = direct_byte_guard_goto(node, ctx);
    if (guard_jump) {

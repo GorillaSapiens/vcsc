@@ -93,8 +93,8 @@ $map=~/CODE\.bank3\.__vcsc_function\$ui_tick\s+load=\$[0-9A-Fa-f]+\s+size=\$021[
 # Keep an exact footprint assertion; frame/stack/native oracles remain independent.
 $map=~/CODE\.bank3\.__vcsc_function\$ui_apply_move\s+load=\$[0-9A-Fa-f]+\s+size=\$0215\b/
     or die'C26 move handoff with rights loop must retain its verified 533-byte footprint';
-$map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$0154\b/
-   or die'mobility scan using the parked cursor must retain its verified 341-byte footprint';
+$map=~/CODE\.bank0\.__vcsc_function\$ui_mobility\s+load=\$[0-9A-Fa-f]+\s+size=\$0146\b/
+   or die'mobility scan using the parked cursor must retain its verified 326-byte footprint';
 $map=~/CODE\.bank2\.__vcsc_function\$ui_label_color\s+load=\$[0-9A-Fa-f]+\s+size=\$0013\b/
  or die'C26 label selection must match the original 19-byte assembly';
 $map=~/CODE\.bank0\.__vcsc_function\$ui_level_patch\s+load=\$[0-9A-Fa-f]+\s+size=\$002D\b/

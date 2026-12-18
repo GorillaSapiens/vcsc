@@ -1,0 +1,51 @@
+// CC0-1.0.
+// vcsc-cc1 -I .
+// expectasmordered: .proc guarded_tail
+// expectasmordered: bit flags
+// expectasmordered: bpl @tail_guard_skip_
+// expectasmordered: jmp clean_leaf
+// forbidasm: jsr clean_leaf
+// expectasmordered: .proc guarded_raw
+// expectasmordered: bit flags
+// expectasmordered: bpl @if_false_
+// expectasmordered: jsr asm_leaf
+// expectasmordered: rts
+// forbidasm: jmp asm_leaf
+
+include "machine_6502.c26"
+
+uint8_t flags;
+uint8_t always;
+
+void clean_leaf(void) {
+   always := 1;
+}
+
+void guarded_tail(void) {
+   if (flags & 128) {
+      clean_leaf();
+      return;
+   }
+   always := 2;
+}
+
+void asm_leaf(void) {
+   asm {
+      nop
+   }
+   always := 3;
+}
+
+void guarded_raw(void) {
+   if (flags & 128) {
+      asm_leaf();
+      return;
+   }
+   always := 4;
+}
+
+void main(void) {
+   flags := 128;
+   guarded_tail();
+   guarded_raw();
+}

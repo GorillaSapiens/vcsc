@@ -166,14 +166,10 @@ bank0 void ui_mobility(void) {
    if (ui_ep >= 64 && ui_ep != 255) {
       return;
    }
-   // Explicit assembly handoff: preserve the bounded stack and 329-byte entry
-   // without asking the compiler to tail-call an opaque assembly routine.
-   // ASM-MIGRATION: problematic (computer.c26:ui_mobility:6). sweep-009 grows ui_mobility 329 -> 330 bytes and adds a call frame.
-   asm {
-      bit.z ui_check
-      bpl.same @mobility_probe
-      jmp ui_status_scan
-      @mobility_probe:
+   // C26-MIGRATION: computer.c26:ui_mobility:6; tail probe the status scan (sweep-431).
+   if (ui_check & 128) {
+      ui_status_scan();
+      return;
    }
    // Switch/difficulty interrupts share the search's parked-cursor handoff.
    if (!(ui_game & 4)) {
@@ -191,11 +187,11 @@ bank0 void ui_mobility(void) {
    ui_reset |= 192;
    if (ui_game & 64) {
       ui_terminal_state();
-      asm jmp @user_mobility_done;
+      goto mobility_done;
    }
    while (1) {
       if (INTIM < 32 || (INTIM & 128)) {
-         asm jmp @user_mobility_done;
+         goto mobility_done;
       }
       // 255 parks an owned source for one frame. Its validator starts in
       // the next slice, rather than sharing a budget with ownership setup.
@@ -234,7 +230,7 @@ bank0 void ui_mobility(void) {
          ui_rules_step();
       }
       if (ui_valid < 64) {
-         asm jmp @user_mobility_done;
+         goto mobility_done;
       }
       // C26-MIGRATION: computer.c26:ui_mobility:10; record source mobility and advance to the next target (sweep-300).
       if (ui_valid != 198) {

@@ -707,7 +707,7 @@ static bool tail_call_intrinsic_name(const char *name) {
 //! Unknown bodies and indirect calls cannot establish stack independence. Bound
 //! the walk so cycles/deep graphs conservatively fall back to ordinary calls.
 static bool tail_call_reaches_asm_walk(const ASTNode *node, int depth, int *budget,
-                                       bool ignore_intrinsics) {
+                                       bool ignore_intrinsics, Set *functions) {
    if (!node) return false;
    if (depth > INLINE_EXPANSION_MAX_DEPTH || --*budget < 0) return true;
    if (node->kind == AST_ASM || !strcmp(node->name, "asm_stmt")) return true;
@@ -719,22 +719,33 @@ static bool tail_call_reaches_asm_walk(const ASTNode *node, int depth, int *budg
       name = node->count ? expr_bare_identifier_name(node->children[0]) : NULL;
       if (ignore_intrinsics && tail_call_intrinsic_name(name)) return false;
       fn = name ? resolve_function_designator_target(name) : NULL;
+      /* A function body contributes the same answer every time it is reached.
+         Without this memo, a large acyclic call graph can exhaust the budget
+         and report a false assembly barrier. */
+      if (name && set_get(functions, name)) return false;
+      if (name) set_add(functions, name, fn);
       if (!fn || !function_has_body(fn) ||
-          tail_call_reaches_asm_walk(fn, depth + 1, budget, ignore_intrinsics)) return true;
+          tail_call_reaches_asm_walk(fn, depth + 1, budget, ignore_intrinsics, functions)) return true;
    }
    for (int i = 0; i < node->count; ++i)
-      if (tail_call_reaches_asm_walk(node->children[i], depth, budget, ignore_intrinsics)) return true;
+      if (tail_call_reaches_asm_walk(node->children[i], depth, budget, ignore_intrinsics, functions)) return true;
    return false;
 }
 
 static bool tail_call_reaches_asm(const ASTNode *node) {
-   int budget = 4096;
-   return tail_call_reaches_asm_walk(node, 0, &budget, false);
+   int budget = 1 << 20;
+   Set *functions = new_set();
+   bool reached = tail_call_reaches_asm_walk(node, 0, &budget, false, functions);
+   del_set(functions);
+   return reached;
 }
 
 static bool tail_call_reaches_unsafe_asm(const ASTNode *node) {
-   int budget = 4096;
-   return tail_call_reaches_asm_walk(node, 0, &budget, true);
+   int budget = 1 << 20;
+   Set *functions = new_set();
+   bool reached = tail_call_reaches_asm_walk(node, 0, &budget, true, functions);
+   del_set(functions);
+   return reached;
 }
 
 //! @brief Lower a void tail call, deferring assembly-chain proofs to the linker.

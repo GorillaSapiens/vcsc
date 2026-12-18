@@ -12,7 +12,7 @@
 ## Current outcome
 
 All **176 counted original off-beam blocks have been tried**:
-**173 accepted conversions, 3 pending, zero unvisited**. Hover blocks 8/9
+**174 accepted conversions, 2 pending, zero unvisited**. Hover blocks 8/9
 are accepted as conversions 57–58 after follow-up 233's short gate and broader
 chess validation completed successfully. Follow-up 234's block 11 is accepted
 as conversion 59 after its broader run completed **16/16**, exit **0**.
@@ -25,8 +25,8 @@ Follow-up 241 accepts rules destination block 16 as conversion 63 after
 Follow-up 242 accepts rules block 17 as conversion 64 after **973/973**
 iteration checks with the same ROM. Follow-up 244 accepts block 18 as conversion
 65 after **975/975** iteration checks, also with identical bytes. The source
-inventory now has **173 C26 markers** (all accepted) and
-**3 retained assembly markers**,
+inventory now has **174 C26 markers** (all accepted) and
+**2 retained assembly markers**,
 preserving all 176 original block IDs.
 This completes the visitation
 sweep, not conversion of every block. Rejected candidates remain isolated and
@@ -1847,6 +1847,22 @@ The focused paired-guard test passes, as do **761/761** compiler, **208/208**
 chess and **55/55** e2e iteration checks. The identical ROM inherits the
 **18/18** chess result. `attacks.c26` is now assembly-free. Evidence:
 `rules-physical-430/`.
+
+### Follow-up 431: mobility status dispatch
+
+Conversion **174** replaces `ui_mobility`'s status probe and its three remaining
+local assembly handoffs. `computer.c26` is now assembly-free. The shared tail
+proof memoizes visited functions so a large acyclic call graph cannot exhaust
+its budget and report a false assembly barrier. A single byte guard with a void
+call and return now transfers directly to the same-region tail; targets with
+raw assembly retain the ordinary checked call path.
+
+The routine shrinks from 340 to 326 bytes. Bank 0 drops 14 bytes, while 126 RIOT
+bytes and all nine stack metrics remain unchanged. The exact 326-byte pin and
+the 59-source assembly allowlist were tightened to the verified layout.
+Focused compiler checks pass, as do **762/762** compiler, **208/208** chess and
+**55/55** e2e iteration checks. The changed ROM passes **18/18** chess checks.
+Evidence: `ui-mobility-431/`.
 
 ### Current validation policy
 
