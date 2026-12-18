@@ -18,25 +18,7 @@ Immediate TODO
 The first unfinished item is the default main-roadmap action when the user has
 not selected another workstream.
 
-Current next action: Item 58, unless the user selects another workstream
-(item 57 remains shelved by the user).
-
-[ ] 57. Add playfield/color stripes as an explicit renderer capability.
-
-        * Shelved by the user. Do not resume feed-table generation or the old
-          renderer-consolidation plan without an explicit decision to return.
-        * Cooperating sections already support per-section colours. The old
-          table-driven approach is separate, not a prerequisite.
-
-[ ] 58. Add a public side-scroller/platform example.
-
-        * Demonstrate animated player sprites, horizontal world scrolling,
-          platform/playfield collision, jumping/gravity, and camera/world-state
-          separation.
-        * Include at least one collectible, hazard, or goal and use original assets.
-        * Stay inside a documented RAM/ROM/frame budget.
-        * Add deterministic emulator-backed tests for scrolling, collision,
-          animation, and completion/reset behavior.
+Current next action: Item 60, unless the user selects another workstream.
 
 [ ] 60. Elide the storage of a const scalar nothing takes the address of.
 

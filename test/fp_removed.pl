@@ -37,8 +37,10 @@ for my $path (
 }
 
 my $linker = slurp(File::Spec->catfile($repo, 'linker', 'vcsc_ld.c'));
-$linker =~ /bytes\s*=\s*\(uint32_t\)weighted_depth\s*\*\s*2u/
-   or die "linker no longer reserves two hardware-stack bytes per weighted call depth\n";
+$linker =~ /bytes\s*=\s*\(uint32_t\)stack\.bytes/
+   or die "linker no longer derives hardware-stack bytes from the peak call path\n";
+$linker =~ /if\s*\(full_startup\)\s*bytes\s*\+=\s*2u/
+   or die "linker does not reserve full startup's transient two-byte requirement\n";
 $linker =~ /if\s*\(weighted_depth\s*<\s*depth\)\s*weighted_depth\s*=\s*depth/s
    or die "linker can reserve fewer hardware-stack slots than the ordinary call depth\n";
 $linker =~ /if\s*\(init_count\s*>\s*0\)\s*bytes\s*\+=\s*2u/s

@@ -1,4 +1,4 @@
-2026-12-16 18:44:51 MST, Close stale sections roadmap item
+2026-12-16 18:44:51 PDT, Close stale sections roadmap item
 
 The cooperating layers work was delivered as cooperating sections. Remove
 the stale item 63 from the active roadmap; see 2026-11-13.txt for the core
@@ -6,7 +6,7 @@ sections sign-off and libraries/vcs/layers/README.md for the current API and
 limits. The next roadmap task after chess off-beam assembly conversions is
 item 65, the example C26 tail-goto audit. Table-driven stripes remain shelved.
 
-2026-12-16 18:49:11 MST, Prefer compiler lowering for tail gotos
+2026-12-16 18:49:11 PDT, Prefer compiler lowering for tail gotos
 
 Replace the example rewrite audit in item 65 with a compiler optimization
 for generated JMPs to a bare same-function RTS. Use unchanged examples to

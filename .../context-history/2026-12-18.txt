@@ -1,0 +1,13 @@
+2026-12-18 12:02:30 PDT, Item 57 closed: stripes marked completed
+
+Item 57, playfield/color stripes as an explicit renderer capability, was marked
+completed by the user and removed from the active roadmap. Cooperating sections
+already support per-section colours; the old table-driven stripes approach stays
+retired.
+
+2026-12-18 12:04:31 PDT, Item 58 closed: cinder run example
+
+Item 58, the public side-scroller/platform example, is the cinder run example
+(examples/06_games/cinder_run, with shared sources in examples/_common). Marked
+completed by the user and removed from the active roadmap. Item 60 is now the
+first unfinished item.
