@@ -4736,6 +4736,7 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
    int max_weighted_depth = 0;
    call_stack_path_t main_stack = {0, 0};
    call_stack_path_t init_stack = {0, 0};
+   bool init_seen = false;
    int stack_top = 0;
    int index_counter = 0;
    int component_count = 0;
@@ -4820,6 +4821,8 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
 
       if (!main_root && !init_root)
          continue;
+      if (init_root)
+         init_seen = true;
       depth = call_graph_longest_depth_visit((int)i, edges, edge_count, depth_memo);
       weighted_depth = call_graph_longest_weighted_depth_visit(
          (int)i, edges, edge_count, node_banks, weighted_depth_memo);
@@ -4851,7 +4854,7 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
          Reserve the largest phase, not the sum of all three. The stock
          startup keeps its init-table cursor while an init function runs. */
       *stack_out = main_stack;
-      if (init_stack.bytes + 2u > (uint32_t)stack_out->bytes) {
+      if (init_seen && init_stack.bytes + 2u > (uint32_t)stack_out->bytes) {
          stack_out->bytes = init_stack.bytes + 2;
          stack_out->bridges = init_stack.bridges;
       }
