@@ -109,7 +109,7 @@ for my$j(@interactive_jobs){
    # Tail-jump lowering replaces JMP-to-RTS with one-byte RTS (-2 bytes).
    $im =~ /^  [Rr][Oo][Mm]\s+used=3886 bytes .* free=202 bytes/m
       or die "$n interactive example ROM footprint changed\n";
-   $im =~ /^  ram\s+used=124 bytes .* free=4 bytes/m
+   $im =~ /^  ram\s+used=122 bytes .* free=6 bytes/m
       or die "$n interactive example RAM footprint changed\n";
    $interactive_source{$n} =~ /instantiate "six_glyph_component\.c26" as score \(mutable_color:=1\)/
       or die "$n interactive example lost mutable score color\n";
