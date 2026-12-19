@@ -1,0 +1,25 @@
+// vcsc-cc1 -I .
+// Signed byte guards branch directly from the sign and unsigned value.
+// expectasmordered: lda value
+// expectasmordered: bmi @user_signed_true
+// expectasmordered: cmp #$2c
+// expectasmordered: bcc @user_signed_true
+// expectasmordered: cmp #$0a
+// expectasmordered: bcc @if_false_
+include "machine_6502.c26"
+
+uint8_t value;
+
+void update(void) {
+   if ((int8_t)value < 44) {
+      goto signed_true;
+   }
+   value := 1;
+   signed_true:;
+   if ((int8_t)value >= 10) {
+      value := 2;
+   }
+}
+
+void main(void) {
+}

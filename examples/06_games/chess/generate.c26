@@ -12,11 +12,7 @@ bank2 const uint8_t ai_jump_candidates[26] := {
 inline void ai_generate(void) {
    // C26-MIGRATION: generate.c26:ai_generate:1; timer-bounded geometry search in C26 (sweep-432).
    t_next:;
-   $A := INTIM;
-   if ($N) {
-      goto t_done;
-   }
-   if ($A < 44) {
+   if ((int8_t)INTIM < 44) {
       goto t_done;
    }
    if (ui_cursor == 64) {

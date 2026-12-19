@@ -3677,12 +3677,97 @@ bool compile_dra_flag_branch(ASTNode *expr, const char *label, bool branch_true)
 static bool compile_dra_register_compare_branch(ASTNode *expr, Context *ctx,
                                                 const char *label, bool branch_true);
 
+//! @brief Classify an explicit int8_t cast of one raw direct byte.
+static bool classify_direct_signed_u8_cast_operand(Context *ctx, ASTNode *expr,
+                                                   DirectByteOperand *out) {
+   const ASTNode *target_type;
+   const ASTNode *target_decl;
+   const ASTNode *source_type;
+   const ASTNode *source_decl;
+   ASTNode *source;
+   DirectByteOperand op;
+
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!expr || strcmp(expr->name, "cast") || expr->count < 2 || !out) return false;
+   target_type = cast_expr_target_type(expr);
+   target_decl = cast_expr_target_declarator(expr);
+   if (!target_type || type_size_from_node(target_type) != 1 ||
+       !type_is_signed_integer(target_type) || type_is_bcd_integer(target_type) ||
+       (target_decl && declarator_pointer_depth(target_decl) != 0)) return false;
+   source = (ASTNode *)unwrap_expr_node(expr->children[1]);
+   source_type = expr_value_type(source, ctx);
+   source_decl = expr_value_declarator(source, ctx);
+   if (!source_type || type_size_from_node(source_type) != 1 ||
+       type_is_bcd_integer(source_type) ||
+       (source_decl && declarator_pointer_depth(source_decl) != 0)) return false;
+   op = classify_direct_raw_byte_operand(ctx, source);
+   if (!op.valid) return false;
+   *out = op;
+   return true;
+}
+
+//! @brief Branch on `(int8_t)byte <op> constant` using the byte's sign and value.
+//! Constants are restricted to 0..127, where a negative byte is always ordered
+//! below the constant and a non-negative byte follows the unsigned comparison.
+static bool compile_direct_signed_u8_compare(Context *ctx, ASTNode *expr,
+                                             const char *label, bool branch_true) {
+   DirectByteOperand op;
+   long long constant;
+   const char *skip = NULL;
+   bool needs_skip = false;
+
+   expr = (ASTNode *)unwrap_expr_node(expr);
+   if (!ctx || !expr || expr->count != 2 || !expr->name || !label) return false;
+   if (!expr_is_integer_constant_expr(expr->children[1], &constant) ||
+       constant < 0 || constant > 127 ||
+       type_is_bcd_integer(expr_value_type(expr->children[1], ctx))) return false;
+   if (!classify_direct_signed_u8_cast_operand(ctx, expr->children[0], &op)) return false;
+   if (!strcmp(expr->name, "<"))
+      needs_skip = !branch_true;
+   else if (!strcmp(expr->name, ">="))
+      needs_skip = branch_true;
+   else if (!strcmp(expr->name, "=="))
+      needs_skip = branch_true;
+   else if (!strcmp(expr->name, "!="))
+      needs_skip = !branch_true;
+   else return false;
+
+   if (needs_skip) {
+      skip = next_label("signed_u8_skip");
+      if (!skip) return false;
+   }
+   emit_load_direct_byte_operand(ctx, &op);
+   if (!strcmp(expr->name, "<"))
+      emit(&es_code, "    bmi %s\n", branch_true ? label : skip);
+   else if (!strcmp(expr->name, ">="))
+      emit(&es_code, "    bmi %s\n", branch_true ? skip : label);
+   else if (!strcmp(expr->name, "=="))
+      emit(&es_code, "    bmi %s\n", branch_true ? skip : label);
+   else
+      emit(&es_code, "    bmi %s\n", branch_true ? label : skip);
+   emit(&es_code, "    cmp #$%02llx\n", constant);
+   if (!strcmp(expr->name, "<"))
+      emit(&es_code, "    %s %s\n", branch_true ? "bcc" : "bcs", label);
+   else if (!strcmp(expr->name, ">="))
+      emit(&es_code, "    %s %s\n", branch_true ? "bcs" : "bcc", label);
+   else if (!strcmp(expr->name, "=="))
+      emit(&es_code, "    %s %s\n", branch_true ? "beq" : "bne", label);
+   else
+      emit(&es_code, "    %s %s\n", branch_true ? "bne" : "beq", label);
+   if (needs_skip) {
+      emit(&es_code, "%s:\n", skip);
+      free((void *)skip);
+   }
+   return true;
+}
+
 //! @brief Emit a condition as a direct branch to its true edge when supported.
 bool compile_condition_branch_true(ASTNode *expr, Context *ctx, const char *label) {
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr || !label) return false;
    if (compile_dra_flag_branch(expr, label, true)) return true;
    if (compile_dra_register_compare_branch(expr, ctx, label, true)) return true;
+   if (compile_direct_signed_u8_compare(ctx, expr, label, true)) return true;
    if (compile_direct_u8_guard_test(ctx, expr, label, true)) return true;
    return false;
 }
@@ -4015,7 +4100,8 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
    expr = (ASTNode *) unwrap_expr_node(expr);
 
    if (compile_dra_flag_branch(expr, false_label, false) ||
-       compile_dra_register_compare_branch(expr, ctx, false_label, false)) {
+       compile_dra_register_compare_branch(expr, ctx, false_label, false) ||
+       compile_direct_signed_u8_compare(ctx, expr, false_label, false)) {
       return true;
    }
 
