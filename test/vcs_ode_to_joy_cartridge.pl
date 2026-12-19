@@ -96,11 +96,11 @@ index($rom,$score)>=0 or die "ROM does not contain the expected 128-byte score t
 my $map_text=read_file($map);
 $map_text =~ /^\s+\$([0-9A-Fa-f]{4})\s+__reset\s+/m or die "map is missing __reset\n";
 hex($1)==$reset or die sprintf("RESET vector %04x disagrees with map __reset %04x\n",$reset,hex($1));
-$map_text =~ /ram\s+start=\$0080\s+size=\$007A\s+type=rw/
+$map_text =~ /ram\s+start=\$0080\s+size=\$007C\s+type=rw/
    or die "map does not expose the call-graph-sized RIOT RAM arena\n";
-$map_text =~ /region=ram\s+depth=2\s+bytes=\$0006\s+physical=\$00FA-\$00FF/
-   or die "map does not report the expected two-source-call plus full-startup hardware-stack reserve\n";
-$map_text =~ /__stack_top\s+\$00F9/
+$map_text =~ /region=ram\s+depth=2\s+bytes=\$0004\s+physical=\$00FC-\$00FF/
+   or die "map does not report the expected two-source-call hardware-stack reserve\n";
+$map_text =~ /__stack_top\s+\$00FB/
    or die "map does not stop ordinary allocation below the computed stack reserve\n";
 $map_text =~ /BSS\.__vcsc_object\$music_index\s+run=\$0084\s+size=\$0001/
    or die "zero-initialized music_index is not the first one-byte player-state object after startup workspace\n";

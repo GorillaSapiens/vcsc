@@ -4734,6 +4734,8 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
    const cartridge_bank_t **node_banks = NULL;
    int max_depth = 0;
    int max_weighted_depth = 0;
+   call_stack_path_t main_stack = {0, 0};
+   call_stack_path_t init_stack = {0, 0};
    int stack_top = 0;
    int index_counter = 0;
    int component_count = 0;
@@ -4835,9 +4837,24 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
          max_depth = depth;
       if (weighted_depth > max_weighted_depth)
          max_weighted_depth = weighted_depth;
-      if (stack_out && (stack.bytes > stack_out->bytes ||
-          (stack.bytes == stack_out->bytes && stack.bridges > stack_out->bridges)))
-         *stack_out = stack;
+      if (stack_out && main_root &&
+          (stack.bytes > main_stack.bytes ||
+           (stack.bytes == main_stack.bytes && stack.bridges > main_stack.bridges)))
+         main_stack = stack;
+      if (stack_out && init_root &&
+          (stack.bytes > init_stack.bytes ||
+           (stack.bytes == init_stack.bytes && stack.bridges > init_stack.bridges)))
+         init_stack = stack;
+   }
+   if (stack_out) {
+      /* Startup, init functions and the main loop occupy disjoint phases.
+         Reserve the largest phase, not the sum of all three. The stock
+         startup keeps its init-table cursor while an init function runs. */
+      *stack_out = main_stack;
+      if (init_stack.bytes + 2u > (uint32_t)stack_out->bytes) {
+         stack_out->bytes = init_stack.bytes + 2;
+         stack_out->bridges = init_stack.bridges;
+      }
    }
    if (weighted_depth_out)
       *weighted_depth_out = (uint16_t)max_weighted_depth;
@@ -5334,13 +5351,15 @@ static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
    if (weighted_depth < depth)
       weighted_depth = depth;
    bytes = (uint32_t)stack.bytes;
-   /* Full startup has a real two-byte transient hardware-stack requirement
-      while copying/zeroing through generic pointers.  This replaces the old
-      accidental coverage supplied by main's impossible JSR return slot. */
-   if (full_startup)
-      bytes += 2u;
-   if (init_count > 0)
-      bytes += 2u;
+   /* Full generic startup's transient two-byte stack use is a separate phase
+      from the main loop. The init-table cursor is already included in the
+      init-phase peak by enforce_symbol_backed_call_graph(). */
+   if (full_startup && bytes < 2u)
+      bytes = 2u;
+   /* A runtime initializer always has its JSR return plus the startup's
+      init-table cursor, even when the initializer is not a call-graph root. */
+   if (init_count > 0 && bytes < 4u)
+      bytes = 4u;
    bytes += target->callstack_extra;
    end = (uint32_t)target->start + (uint32_t)target->size;
    if (end > 0x10000u) {
