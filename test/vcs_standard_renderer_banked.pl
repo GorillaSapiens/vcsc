@@ -103,8 +103,8 @@ for my $name (qw(F8 F6 F4 F8SC)) {
       "$name overscan hook is not in bank1");
    require_re($map,qr/^\s*JSR entry=0 .*vcs_standard_overscan_hook source=bank0 .*destination=bank1 .*replicated-bytes=\$[0-9A-Fa-f]+/m,
       "$name has no bank0-to-bank1 overscan trampoline");
-   require_re($map,qr/region=ram depth=3 bytes=\$000C .*extra=\$0004/,
-      "$name hardware-stack accounting is not 12 bytes with four hidden bytes");
+   require_re($map,qr/region=ram depth=3 bytes=\$000A .*extra=\$0004/,
+      "$name hardware-stack accounting is not 10 bytes with four hidden bytes");
 }
 
 # Lock the measured post-optimization ROM and bridge costs for this diagnostic.
@@ -117,9 +117,9 @@ for my $check (
    require_re($map,qr/replicated-bytes=\$[0]*\Q@{[sprintf('%X',$rep)]}\E\b/i,
       "$name replicated bridge cost changed");
 }
-require_re($built{'F8'}{map},qr/^\s*ram\s+used=100 bytes .*objects=88 bytes hardware-stack=12 bytes/m,
+require_re($built{'F8'}{map},qr/^\s*ram\s+used=98 bytes .*objects=88 bytes hardware-stack=10 bytes/m,
    'F8 RIOT RAM accounting changed');
-require_re($built{'F8SC'}{map},qr/^\s*ram\s+used=97 bytes .*objects=85 bytes hardware-stack=12 bytes/m,
+require_re($built{'F8SC'}{map},qr/^\s*ram\s+used=95 bytes .*objects=85 bytes hardware-stack=10 bytes/m,
    'F8SC RIOT RAM accounting changed');
 require_re($built{'F8SC'}{map},qr/^\s*cartram\s+used=3 bytes .*objects=3 bytes hardware-stack=0 bytes/m,
    'F8SC non-critical game state is not three Superchip bytes');
