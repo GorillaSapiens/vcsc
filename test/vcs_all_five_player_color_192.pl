@@ -61,7 +61,7 @@ my$public_map_text=read_file($public_map);
 $public_map_text =~ /^  rom\s+used=3405 bytes .* free=683 bytes/m
    or die "public example ROM footprint changed
 ";
-$public_map_text =~ /^  ram\s+used=97 bytes .* free=31 bytes/m
+$public_map_text =~ /^  ram\s+used=95 bytes .* free=33 bytes/m
    or die "public example RAM footprint changed
 ";
 
