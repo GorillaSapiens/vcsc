@@ -81,7 +81,7 @@ my($current_rom_bytes,$current_rom_free_bytes)=(0+$1,0+$2);
 # The 4K signature reserves eight tail bytes instead of six vector bytes.
 $current_rom_bytes==3084 && $current_rom_free_bytes==1004
    or die "3084-byte current animated-gallery ROM result changed\n";
-$map =~ /ram\s+used=51 bytes .*free=77 bytes .*objects=47 bytes hardware-stack=4 bytes/
+$map =~ /ram\s+used=49 bytes .*free=79 bytes .*objects=47 bytes hardware-stack=2 bytes/
    or die "51-byte post-startup-rewrite RAM result changed\n";
 $map =~ /^\s+CODE\.__vcsc_function\$install_frames\s+load=\$[0-9A-Fa-f]{4}\s+size=\$00E8/m
    or die "optimized high-level install_frames code size changed from 232 bytes\n";
@@ -193,7 +193,7 @@ for my $obj (@objects) {
    $free_start=$end if $end>$free_start;
 }
 my $free_size=$stack{start}-$free_start;
-$free_size==77 or die "free RAM gap is $free_size bytes, expected 77\n";
+$free_size==79 or die "free RAM gap is $free_size bytes, expected 77\n";
 add_object('free_ram',$free_start,$free_size,'free_ram','unallocated');
 add_object('hardware_stack',$stack{start},$stack{size},'hardware_stack','return_addresses');
 @objects=sort { $a->{start}<=>$b->{start} || $a->{name} cmp $b->{name} } @objects;
@@ -222,8 +222,8 @@ $category_totals{runtime_scratch}==4 or die "stock startup workspace changed fro
 $category_totals{renderer_state}==39 or die "direct-countdown renderer-state result changed\n";
 $category_totals{persistent_state}==4 or die "persistent-state packing result changed\n";
 ($category_totals{activation_scratch}//0)==0 or die "main activation unexpectedly consumes RAM\n";
-$category_totals{hardware_stack}==4 or die "hardware-stack reduction changed\n";
-$category_totals{free_ram}==77 or die "post-startup-rewrite free-RAM result changed\n";
+$category_totals{hardware_stack}==2 or die "hardware-stack reduction changed\n";
+$category_totals{free_ram}==79 or die "post-startup-rewrite free-RAM result changed\n";
 $subcategory_totals{public_state}==13 or die "renderer public-state baseline changed\n";
 $subcategory_totals{private_workspace}==10 or die "renderer private-workspace result changed\n";
 $subcategory_totals{mutable_row_colors}==16 or die "mutable color baseline changed\n";

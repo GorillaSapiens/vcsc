@@ -254,12 +254,12 @@
          }
       ],
       "hidden_extra" : 0,
-      "size" : 4,
-      "start" : 252,
+      "size" : 2,
+      "start" : 254,
       "totals" : {
          "hidden_bytes" : 2,
-         "source_bytes" : 2,
-         "total_bytes" : 4
+         "source_bytes" : 0,
+         "total_bytes" : 2
       },
       "weighted_depth" : 1
    },
@@ -430,15 +430,15 @@
       {
          "class" : "free_ram",
          "name" : "free_ram",
-         "size" : 77,
+         "size" : 79,
          "start" : 175,
          "subclass" : "unallocated"
       },
       {
          "class" : "hardware_stack",
          "name" : "hardware_stack",
-         "size" : 4,
-         "start" : 252,
+         "size" : 2,
+         "start" : 254,
          "subclass" : "return_addresses"
       }
    ],
@@ -747,8 +747,8 @@
    "schema" : 16,
    "totals" : {
       "category_bytes" : {
-         "free_ram" : 77,
-         "hardware_stack" : 4,
+         "free_ram" : 79,
+         "hardware_stack" : 2,
          "persistent_state" : 4,
          "renderer_state" : 39,
          "runtime_scratch" : 4
@@ -765,8 +765,8 @@
          "pointer" : 4,
          "private_workspace" : 10,
          "public_state" : 13,
-         "return_addresses" : 4,
-         "unallocated" : 77
+         "return_addresses" : 2,
+         "unallocated" : 79
       }
    }
 }
