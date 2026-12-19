@@ -141,6 +141,9 @@ int main(void) {
    out = run_pass(".proc dead\n    rts\n    jmp @after\n@after:\n    rts\n.endproc\n");
    require_true(!contains(out, "jmp @after"), "jmp after rts must be removed", out);
 
+   out = run_pass(".proc deadjmp\n    jmp @a\n    jmp @b\n@a:\n    nop\n@b:\n    rts\n.endproc\n");
+   require_true(!contains(out, "jmp @b"), "jmp after unconditional jmp must be removed", out);
+
    out = run_pass(".proc tail\n    jmp @done\n    nop\n@done:\n    rts\n.endproc\n");
    require_true(!contains(out, "jmp @done") && contains(out, "    rts\n"),
                 "generated jmp to a bare same-procedure rts must become rts", out);

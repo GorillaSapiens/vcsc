@@ -1,0 +1,23 @@
+// vcsc-cc1 -I .
+// Guarded loop exits branch directly to the loop boundary.
+// expectasmordered: beq @while_end_
+// expectasmordered: beq @while_start_
+// forbidasm: jmp @while_end_
+include "machine_6502.c26"
+
+uint8_t value;
+
+void update(void) {
+   while (value) {
+      if (value == 1) {
+         break;
+      }
+      if (value == 2) {
+         continue;
+      }
+      value--;
+   }
+}
+
+void main(void) {
+}

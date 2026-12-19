@@ -2612,6 +2612,14 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
    }
    if (node && node->count > 1 &&
        (node->count == 2 || !node->children[2] || is_empty(node->children[2]))) {
+      ASTNode *single = single_branch_statement(node->children[1]);
+      if (single && (!strcmp(single->name, "break_stmt") ||
+                     !strcmp(single->name, "continue_stmt"))) {
+         const char *target = !strcmp(single->name, "break_stmt")
+            ? current_break_label() : current_continue_label();
+         if (target && compile_condition_branch_true(node->children[0], ctx, target))
+            return;
+      }
       ASTNode *tail_call = conditional_tail_call_expr(node->children[1]);
       char target[512];
       if (tail_call &&

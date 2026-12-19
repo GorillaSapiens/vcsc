@@ -1095,7 +1095,7 @@ static bool mnemonic_modifies_memory(const char *mnemonic) {
    return string_in_list(mnemonic, modifies_memory);
 }
 
-//! @brief Drop a JMP that can only follow an RTS.
+//! @brief Drop a JMP that can only follow an unconditional RTS or JMP.
 static bool remove_jmp_after_rts(PeepholeLine *lines, int count, int index,
                                 PeepholeStats *stats, int *changed) {
    PeepholeLine *line = &lines[index];
@@ -1108,7 +1108,8 @@ static bool remove_jmp_after_rts(PeepholeLine *lines, int count, int index,
       PeepholeLine *prev = &lines[i];
       if (!prev->keep || prev->is_blank_or_comment) continue;
       if (prev->is_label_only) return false;
-      if (!prev->is_instruction || !prev->is_generated || strcmp(prev->mnemonic, "rts")) {
+      if (!prev->is_instruction || !prev->is_generated ||
+          (strcmp(prev->mnemonic, "rts") && strcmp(prev->mnemonic, "jmp"))) {
          return false;
       }
       line->keep = false;
