@@ -1419,8 +1419,17 @@ static bool link_inputs_have_3ex_topology(const strvec_t *inputs)
 //! @brief Return whether generated code references one of the swapram mover entry points.
 static bool link_inputs_need_swapram_helpers(const strvec_t *inputs)
 {
-   return link_inputs_contain_literal(inputs, "swapram_read") ||
-          link_inputs_contain_literal(inputs, "swapram_write") ||
+   /* Intrinsics such as swapram_read_addr() lower directly and do not use the
+      helper entry points. Require the actual helper symbols so an unused
+      helper object is not injected into otherwise self-managed swap-RAM code. */
+   return link_inputs_contain_literal(inputs, "swapram_read1") ||
+          link_inputs_contain_literal(inputs, "swapram_read2") ||
+          link_inputs_contain_literal(inputs, "swapram_read3") ||
+          link_inputs_contain_literal(inputs, "swapram_read4") ||
+          link_inputs_contain_literal(inputs, "swapram_write1") ||
+          link_inputs_contain_literal(inputs, "swapram_write2") ||
+          link_inputs_contain_literal(inputs, "swapram_write3") ||
+          link_inputs_contain_literal(inputs, "swapram_write4") ||
           link_inputs_contain_literal(inputs, "swapram_zero");
 }
 
