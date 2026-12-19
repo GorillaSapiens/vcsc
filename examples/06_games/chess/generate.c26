@@ -157,7 +157,6 @@ inline void ai_generate(void) {
    goto t_next;
    t_ray_found:
    ui_cursor := $A;
-   goto t_done;
    t_done:;
 }
 // Cheap occupancy rejection before the full king-safety validator. This uses
