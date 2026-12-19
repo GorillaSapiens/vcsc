@@ -180,14 +180,14 @@ alias physics_probe game_workspace[7]
 
 // Separate from the terrain generator: spawns must not change revisited ledges.
 bank3 void next_enemy_random(void) {
-   asm {
-      lda.a enemy_random
-      lsr
-      bcc.same @random_even
-      eor #$b8
-      @random_even:
-      sta.a enemy_random
+   $A := enemy_random;
+   $A := $A >> 1;
+   if (!$C) {
+      goto t_random_even;
    }
+   $A := $A ^ 0xb8;
+   t_random_even:;
+   enemy_random := $A;
 }
 
 bank3 void retire_hazard(void) {
