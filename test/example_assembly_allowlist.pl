@@ -61,6 +61,9 @@ find({no_chdir=>1,wanted=>sub {
    return unless -f $_ && /\.c26\z/;
    my $full=$File::Find::name;
    my $rel=File::Spec->abs2rel($full,$repo); $rel =~ s{\\}{/}g;
+   # BEF guard output is generated at build time and verified by the
+   # replicated-byte and wrong-mapper raster regressions.
+   return if $rel =~ m{^examples/07_diagnostics/bankswitching/bef/\.bef-build/};
     my @asm=assembly_statements(slurp($full));
    return unless @asm;
    $actual{$rel}={count=>scalar(@asm),digest=>sha256_hex(join("\n",@asm)."\n")};

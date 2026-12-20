@@ -42,7 +42,10 @@ my $examples=File::Spec->catdir($repo,'examples');
 my @direct;
 find({no_chdir=>1,wanted=>sub {
    return unless -f $_ && /\.(?:c26|s26)\z/;
-   my $p=$File::Find::name; my $t=read_file($p);
+   my $p=$File::Find::name;
+   # The generated BEF reset raster is exercised by the mapper mismatch test.
+   return if $p =~ m{/bankswitching/bef/\.bef-build/};
+   my $t=read_file($p);
    # Catch source assignments and hand-written assembly stores to VSYNC ($00).
    # Deliberately ignore indexed $00,x/$00,y clear loops: those are bulk TIA
    # initialization, not frame generators.
@@ -68,6 +71,8 @@ join("\n",@direct) eq join("\n",sort @expected)
 # scheduler must otherwise remain the library scheduler, including load timing.
 {
    my $shared=assembly_legacy_view(read_file("$repo/libraries/vcs/frame_ntsc.c26"));
+   # Chess pins this helper directly rather than defining the library opt-in.
+   $shared=~s/^#ifdef VCS_NTSC_DEADLINE_BANK\nVCS_NTSC_DEADLINE_BANK\n#endif\n//mg;
    $shared=~s/static void vcs_ntsc_finish_deadline/bank7 void vcs_ntsc_finish_deadline/g or die 'chess deadline pin';
    $shared=~s/WSYNC := ([02]);/asm lda #$1;WSYNC := \$A;/g;
    my $expected="// This file is covered under CC0-1.0. See examples/LICENSE.txt.\n".$shared;
