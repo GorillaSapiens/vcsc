@@ -39,10 +39,9 @@ for the next reset. `make play` runs Stella at `STELLA_SPEED=1000` by default.
 Before startup or the call matrix, BEF diagnostics read a fixed, unique ROM
 marker through every selector. Superchip builds also verify the split RAM
 ports at the verified home bank before initialization. On a mismatch, the
-replicated reset code draws a compact white `FAIL` on the usual dark-red
-background without another bank switch. The normal result keeps the shared
-banner, fonts and mapper label; injected-failure builds show `poison` instead
-of the mapper label. The fallback requires the emulator to fetch the replicated
+replicated reset code draws the standard banner, white `FAIL` and the ROM's
+mapper label on the usual dark-red background without another bank switch.
+The fallback requires the emulator to fetch the replicated
 reset vectors and boot code; a decoder that prevents reset or rejects the
 image cannot be guaranteed to display anything.
 
@@ -74,8 +73,9 @@ byte until their mapper-specific conversion, without weakening their ordered
 call matrices.
 
 The source is parameterized so one editable cartridge produces six mapper
-diagnostics—F8, F6, F4, F8SC, F6SC, and F4SC—plus a seventh deliberately
-poisoned F8SC image which renders the known FAIL result. The SC diagnostics also
+diagnostics—F8, F6, F4, F8SC, F6SC, and F4SC—plus `f864/poisoned.bin`, a
+deliberately failed F8SC image and the only one that displays `poison` instead
+of its mapper label. The SC diagnostics also
 certify hostile initial RAM, mixed BSS/DATA startup, bank-switch persistence,
 and reinitialization after console reset without adding more cartridges. The `01_f864`
 diagnostic executes its complete ordered C-call matrix internally.

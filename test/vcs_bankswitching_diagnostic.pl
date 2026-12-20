@@ -81,7 +81,7 @@ sub profiles {
 sub build_matrix_rom {
    my($driver,$vcs,$source,$tmp,$profile,$simulator,$poisoned)=@_;
    my($mapper,$banks,$profile_name,$sc)=@$profile;
-   my $stem=lc($mapper).'_matrix';
+   my $stem=$poisoned ? 'poisoned' : lc($mapper).'_matrix';
    my $bin=File::Spec->catfile($tmp,"$stem.bin");
    my $map_path=File::Spec->catfile($tmp,"$stem.map");
    my @defs=("-DMAPPER_BANKS=$banks");
@@ -330,8 +330,20 @@ sub run_stella_certification {
                   result=>'fail',cart=>$mapper,attempts=>1);
    }
    if ($selected->('efsc_ordered_fail')) {
-      my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,[EFSC=>16],1);
-      $run_one->(label=>'efsc_ordered_fail',mapper=>'EFSC',start=>0,rom=>$rom,result=>'fail',cart=>'poison');
+       # Change only the result of the ordered matrix, in an isolated copy.
+       # No failure-build option or alternate label belongs to the BEF example.
+       my $work=copy_bef_example($repo,File::Spec->catdir($stella_tmp,'efsc-failure-fixture'));
+       my $matrix_path=File::Spec->catfile($work,'matrix.c26');
+       my $matrix=read_file($matrix_path);
+       ($matrix =~ s/^   draw_result\(\);$/   failure := 1;\n   draw_result();/mg)==1
+          or die "expected one BEF result handoff in matrix.c26\n";
+       open(my $fh,'>',$matrix_path) or die "write $matrix_path: $!\n";
+       print {$fh} $matrix;
+       close($fh) or die "close $matrix_path: $!\n";
+       require_ok('build EFSC matrix failure fixture','make','--no-print-directory','-C',$work,
+          "ROOT=$repo",'efsc_diagnostic.bin');
+       my ($rom)=bef_matrix_paths($work,[EFSC=>16]);
+       $run_one->(label=>'efsc_ordered_fail',mapper=>'EFSC',start=>0,rom=>$rom,result=>'fail',cart=>'EFSC');
    }
    if ($selected->('poisoned_failure')) {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];

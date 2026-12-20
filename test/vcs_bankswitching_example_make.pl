@@ -35,9 +35,7 @@ my $work=File::Spec->catdir($tmp,'bankswitching-example');
 make_path($work);
 copy(File::Spec->catfile($src,'..','splash.c26'),File::Spec->catfile($tmp,'splash.c26'))
    or die "copy splash.c26: $!\n";
-copy(File::Spec->catfile($src,'..','poison_font.c26'),File::Spec->catfile($tmp,'poison_font.c26'))
-   or die "copy poison_font.c26: $!\n";
-for my $name (qw(Makefile bankswitching_diagnostic.c26 status_font.c26 cart_type_font.c26)) {
+for my $name (qw(Makefile bankswitching_diagnostic.c26 status_font.c26 cart_type_font.c26 poison_font.c26)) {
    copy(File::Spec->catfile($src,$name),File::Spec->catfile($work,$name))
       or die "copy $name: $!\n";
 }
@@ -57,8 +55,12 @@ $stderr !~ /(?:^|\n)\/bin\/sh: .*: not found(?:\n|$)/
 for my $stem (qw(f8 f6 f4 f8sc f6sc f4sc poisoned)) {
    -s File::Spec->catfile($work,"$stem.bin")
       or die "missing $stem.bin\n";
-   -s File::Spec->catfile($work,"$stem.map")
-      or die "missing $stem.map\n";
+   my $map_path=File::Spec->catfile($work,"$stem.map");
+   open(my $map,'<',$map_path) or die "read $map_path: $!\n";
+   my $has_poison=slurp_fh($map) =~ /^\s+\$[0-9A-F]+\s+poison_glyphs\s/m ? 1 : 0;
+   close($map);
+   $has_poison == ($stem eq 'poisoned' ? 1 : 0)
+      or die "only poisoned.bin should link the poison label font ($stem.bin)\n";
 }
 my @bins=glob(File::Spec->catfile($work,'*.bin'));
 @bins==7 or die "diagnostic example emitted ".scalar(@bins)." binaries instead of seven\n";

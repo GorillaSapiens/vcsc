@@ -83,8 +83,7 @@ uint8_t diagnostic_superchip_index;
 include "status_font.c26"
 include "cart_type_font.c26"
 #ifdef POISONED_RESULT
-alias DIAGNOSTIC_POISON_BANK bank0
-include "../poison_font.c26"
+include "poison_font.c26"
 #endif
 
 inline void load_status_pass(void) {

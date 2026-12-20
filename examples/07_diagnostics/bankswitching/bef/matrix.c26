@@ -40,9 +40,6 @@ bank0 void main(void) {
    }
 #endif
 
-#ifdef POISONED_RESULT
-   failure := 1;
-#endif
    call_count := 0;
    nested_count := 0;
    source_seen := 0xFF;

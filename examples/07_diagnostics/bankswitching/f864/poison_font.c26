@@ -5,7 +5,7 @@
 
 alias POISON_GLYPHS_GLYPH(a,b,c,d,e,f,g,h) h,g,f,e,d,c,b,a
 
-DIAGNOSTIC_POISON_BANK page const uint8_t poison_glyphs[40] := {
+bank0 page const uint8_t poison_glyphs[40] := {
    // 0x70 p
    POISON_GLYPHS_GLYPH(
       0b........,

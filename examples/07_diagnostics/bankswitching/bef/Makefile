@@ -14,8 +14,7 @@ TARGETS := $(addprefix $(BUILD_DIR)/,$(addsuffix _diagnostic.bin,$(VARIANTS)))
 VCSC_BUILD_DEPS := $(VCSC) $(ROOT)/compiler/vcsc-cc1 $(ROOT)/assembler/vcsc-as \
 	$(ROOT)/linker/vcsc-ld $(ROOT)/libraries/runtime/libvcsc.l26 \
 	$(wildcard $(VCS_DIR)/*.c26)
-SOURCES := bef_diagnostic.c26 display.c26 matrix.c26 status_font.c26 cart_type_font.c26 \
-	../poison_font.c26 Makefile
+SOURCES := bef_diagnostic.c26 display.c26 matrix.c26 status_font.c26 cart_type_font.c26 Makefile
 ROW_STARTS_16 := 0
 ROW_STARTS_32 := 0 16
 ROW_STARTS_64 := 0 16 32 48
