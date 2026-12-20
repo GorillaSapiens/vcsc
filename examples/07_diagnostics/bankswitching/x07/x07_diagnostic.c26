@@ -1,0 +1,108 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// X07 ordered bank-call matrix and bank-dependent TIA mirror diagnostic.
+include "X07/mapper.c26"
+
+// These helpers contain cycle delays with literal TIA addresses. Keep the
+// display in bank 0; the explicit mirror probes below run in banks 14 and 15.
+alias VCS_NTSC_DEADLINE_BANK bank0
+alias DIAGNOSTIC_SPLASH_BANK bank0
+include "frame_ntsc.c26"
+include "../splash.c26"
+instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
+instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
+include "status_font.c26"
+include "cart_type_font.c26"
+
+uint8_t failure;
+uint8_t signature;
+uint8_t source_seen;
+uint16_t call_count;
+uint8_t nested_count;
+uint8_t stack_before;
+uint8_t stack_after;
+uint8_t tia_probes;
+
+// One source body, two linked copies. WSYNC and the input/playfield access
+// use the $00 mirror in bank 14 and the $40 mirror in bank 15.
+bank14 bank15 void tia_probe(void) {
+   WSYNC := 0;
+   PF0 := INPT4;
+   PF0 := 0;
+   tia_probes++;
+}
+
+include "matrix.inc"
+
+inline void load_pass(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := (uint16_t)&status_glyphs[16];
+   status_result_pointers[2] := (uint16_t)&status_glyphs[32];
+   status_result_pointers[3] := (uint16_t)&status_glyphs[48];
+   status_result_pointers[4] := (uint16_t)&status_glyphs[48];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+}
+
+inline void load_fail(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := (uint16_t)&status_glyphs[64];
+   status_result_pointers[2] := (uint16_t)&status_glyphs[80];
+   status_result_pointers[3] := (uint16_t)&status_glyphs[96];
+   status_result_pointers[4] := (uint16_t)&status_glyphs[112];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+}
+
+bank0 void draw_result(void) {
+   status_result_init();
+   cart_type_init();
+   while (1) {
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      status_result_vblank();
+      cart_type_vblank();
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
+      status_result_color := 0x0E;
+      // " X07  ": the standard six-slot layout for a three-letter label.
+      cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+      cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[8];
+      cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[16];
+      cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[24];
+      cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
+      cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
+      COLUBK := failure ? 0x20 : 0xC4;
+      COLUP0 := 0x0E;
+      COLUP1 := 0x0E;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
+      status_result_draw();
+      vcs_ntsc_component_handoff();
+      cart_type_draw();
+      vcs_ntsc_wait_visible_tail_scanlines(81);
+      diagnostic_splash_begin_overscan();
+      status_result_overscan();
+      cart_type_overscan();
+      vcs_ntsc_end_overscan();
+   }
+}
+
+bank0 void main(void) {
+   VBLANK := 2;
+   run_matrix();
+   if (call_count != 256 || nested_count != 16 || tia_probes != 2) {
+      failure := 1;
+   }
+   draw_result();
+}

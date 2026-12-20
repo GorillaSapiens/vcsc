@@ -329,7 +329,7 @@ sub run_stella_certification {
       $run_one->(label=>$wrong_label,mapper=>$wrong,start=>0,rom=>$rom,
                   result=>'fail',cart=>$mapper,attempts=>1);
    }
-   if ($selected->('efsc_ordered_fail')) {
+    if ($selected->('efsc_ordered_fail')) {
        # Change only the result of the ordered matrix, in an isolated copy.
        # No failure-build option or alternate label belongs to the BEF example.
        my $work=copy_bef_example($repo,File::Spec->catdir($stella_tmp,'efsc-failure-fixture'));
@@ -344,7 +344,37 @@ sub run_stella_certification {
           "ROOT=$repo",'efsc_diagnostic.bin');
        my ($rom)=bef_matrix_paths($work,[EFSC=>16]);
        $run_one->(label=>'efsc_ordered_fail',mapper=>'EFSC',start=>0,rom=>$rom,result=>'fail',cart=>'EFSC');
-   }
+    }
+    my $x07_example=File::Spec->catdir($repo,qw(examples 07_diagnostics bankswitching x07));
+    my @x07_runs=grep { $selected->($_->{label}) }
+       ({label=>'x07_ordered_pass',mapper=>'AUTO'},
+        map { {label=>"x07_forced_start_$_",mapper=>'X07',start=>$_} } (14,15));
+    if (@x07_runs) {
+       my $build=File::Spec->catdir($stella_tmp,'x07');
+       my $rom=File::Spec->catfile($build,'x07_diagnostic.bin');
+       require_ok('build public X07 diagnostic','make','--no-print-directory','-C',$x07_example,"BUILD_DIR=$build");
+       for my $run (@x07_runs) {
+          $run_one->(%$run,cart=>'X07',rom=>$rom);
+       }
+    }
+    if ($selected->('x07_ordered_fail')) {
+       # Break a bank-call result in a private generated matrix. The public
+       # source and its result renderer are identical to the normal build.
+       my $build=File::Spec->catdir($stella_tmp,'x07-failure-fixture');
+       my $matrix_path=File::Spec->catfile($build,'.x07-build','matrix.inc');
+       require_ok('generate X07 failure fixture','make','--no-print-directory','-C',$x07_example,
+          "BUILD_DIR=$build",'-B',$matrix_path);
+       my $matrix=read_file($matrix_path);
+       ($matrix =~ s/\breturn 0x5A0F;/return 0x5B0F;/g)==1
+          or die "missing unique X07 bank-15 return in matrix.inc\n";
+       open(my $fh,'>',$matrix_path) or die "write $matrix_path: $!\n";
+       print {$fh} $matrix;
+       close($fh) or die "close $matrix_path: $!\n";
+       my $rom=File::Spec->catfile($build,'x07_diagnostic.bin');
+       unlink($rom) or die "remove old $rom: $!\n" if -e $rom;
+       require_ok('build X07 failure fixture','make','--no-print-directory','-C',$x07_example,"BUILD_DIR=$build");
+       $run_one->(label=>'x07_ordered_fail',mapper=>'X07',start=>15,rom=>$rom,result=>'fail',cart=>'X07');
+    }
    if ($selected->('poisoned_failure')) {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];
       my($rom)=build_matrix_rom($driver,$vcs,$source,$stella_tmp,$profile,0,1);

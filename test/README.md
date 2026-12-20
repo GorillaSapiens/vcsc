@@ -24,8 +24,12 @@ The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
 `FC\0\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
 uses a four-character detection tag.
 
-`vcs_x07.pl` builds a 64 KiB X07 image, runs all 256 ordered C calls from
-every physical startup bank, and checks both below-window selector decoders.
+`vcs_x07.pl` builds `examples/07_diagnostics/bankswitching/x07/x07_diagnostic.bin`
+through the public Makefile in an isolated directory. It runs all 256 ordered
+C calls from every physical startup bank, checks the two named TIA mirror
+probes, and tests both below-window selector decoders. The Stella certification
+also checks autodetected and forced-start PASS frames and an isolated matrix
+failure that retains the `X07` label.
 
 `vcs_unbanked_signatures.pl` builds the public 2K/4K profiles and checks their
 actual tail bytes, reserved ROM bounds, RESET vector and IRQ/BRK vector. The

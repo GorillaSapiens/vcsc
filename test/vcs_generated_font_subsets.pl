@@ -113,6 +113,7 @@ my @cases=(
    [qw(3f 3f_diagnostic.c26)],
    [qw(3e 3e_diagnostic.c26)],
    [qw(dpc dpc_diagnostic.c26)],
+   [qw(x07 x07_diagnostic.c26)],
 );
 
 for my $case (@cases) {
@@ -133,8 +134,11 @@ for my $case (@cases) {
    my ($dry_exit,$dry_sig,$dry_out,$dry_err)=run_capture(
       'make','-n','-C',$srcdir,'all','PERL=/definitely/missing/perl');
    die "$dir ordinary make dry-run failed: $dry_err" if $dry_exit || $dry_sig;
-   index($dry_out,'/definitely/missing/perl') < 0
-      or die "$dir ordinary build unexpectedly requires Perl\n";
+   # X07 generates its C call matrix, not its font data, in an ordinary build.
+   my @perl_commands=grep { m{/definitely/missing/perl} } split /\n/,$dry_out;
+   @perl_commands=grep { !m{/definitely/missing/perl\s+make_matrix\.pl\s+>} } @perl_commands
+      if $dir eq 'x07';
+   !@perl_commands or die "$dir ordinary build unexpectedly requires Perl\n";
 
    my $text=slurp(File::Spec->catfile($srcdir,$source));
    $text !~ /Exact glyph subsets copied from the canonical ASCII fonts/

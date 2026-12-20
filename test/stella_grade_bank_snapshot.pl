@@ -120,7 +120,7 @@ my $expect=lc($ARGV[1]);
 $expect eq 'pass' || $expect eq 'fail'
    or die "result must be pass or fail\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|poison)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -236,7 +236,8 @@ my %small=(
    3=>[qw(00111110 01100011 00000011 00011110 00000011 00000011 01100011 00111110)],
    4=>[qw(00000110 00011110 00110110 01100110 01000110 01111111 00000110 00000110)],
    K=>[qw(01100011 01100110 01111100 01110000 01111100 01100110 01100011 01100011)],
-   6=>[qw(00111110 01100011 01100000 01111110 01100011 01100011 01100011 00111110)],
+    6=>[qw(00111110 01100011 01100000 01111110 01100011 01100011 01100011 00111110)],
+    7=>[qw(00111111 01100001 00000011 00000110 00011100 00110000 00110000 00110000)],
    8=>[qw(00111110 01100011 01100011 00111110 01100011 01100011 01100011 00111110)],
    S=>[qw(00111110 01100011 01100000 00111110 00000011 00000011 01100011 00111110)],
    C=>[qw(00111110 01100011 01100000 01100000 01100000 01100000 01100011 00111110)],
@@ -248,7 +249,8 @@ my %small=(
    O=>[qw(00111110 01100011 01100011 01100011 01100011 01100011 01100011 00111110)],
    L=>[qw(01100000 01100000 01100000 01100000 01100000 01100000 01100000 01111111)],
    W=>[qw(01100011 01100011 01100011 01100011 01101011 01111111 01110111 01100011)],
-   D=>[qw(01111110 01100011 01100011 01100011 01100011 01100011 01100011 01111110)],
+    D=>[qw(01111110 01100011 01100011 01100011 01100011 01100011 01100011 01111110)],
+    X=>[qw(01100011 01100011 00111110 00011100 00011100 00111110 01100011 01100011)],
    0=>[qw(00111110 01100011 01100111 01101111 01111011 01110011 01100011 00111110)],
    2=>[qw(00111110 01100011 00000011 00000011 00111110 01100000 01100000 01111111)],
    p=>[qw(00000000 00000000 01111110 01100011 01100011 01111110 01100000 01100000)],
@@ -333,7 +335,7 @@ sub grade_line {
    # glyph slots. Three-letter labels deliberately use one leading and two
    # trailing blank slots, so their visible pixels sit half a glyph left while
    # the six-slot field itself remains centered.
-   $expected_cx -= 4*$xs if ($cart eq 'DPC' || $cart eq 'FA2') && $name =~ /^cart type/;
+   $expected_cx -= 4*$xs if ($cart eq 'DPC' || $cart eq 'FA2' || $cart eq 'X07') && $name =~ /^cart type/;
    abs($cx-$expected_cx) <= 2*$xs
       or die "$name is not horizontally centered: bbox=$minx-$maxx image_width=$width\n";
    return ($minx,$miny,$maxx,$maxy,$xs,$ys);
@@ -355,6 +357,9 @@ elsif ($cart eq 'DPC') {
 elsif ($cart eq 'FA2') {
    $cart_text=' FA2  ';
 }
+elsif ($cart eq 'X07') {
+   $cart_text=' X07  ';
+}
 elsif ($cart =~ /SC$/ || $cart eq 'OMNI') {
    $cart_text=' '.$cart.' ';
 }
@@ -373,13 +378,12 @@ my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected)
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
 
-if ($expect eq 'fail' && $cart =~ /^(?:BF|DF|EF)(?:SC)?$/) {
-   # These are the normal BEF screen's positions in a native Stella capture.
-   # The reset-only kernel is independent, so match its placement as well as
-   # its glyph shapes. The capture harness supplies the pinned user palette.
+if ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07)$/) {
+   # Match standard FAIL positioning and colors, including the normal raster
+   # when the BEF reset-only kernel must paint it independently.
    $height == 228 && $top == 16 && $ub[1] == 97 && $lb[1] == 114 &&
-      $ub[0] == 52*$scale && $lb[0] == ($cart =~ /SC$/ ? 65 : 73)*$scale
-      or die "BEF reset FAIL screen does not match the normal layout\n";
+      $ub[0] == 52*$scale && $lb[0] == ($cart eq 'X07' || $cart =~ /SC$/ ? 65 : 73)*$scale
+      or die "$cart FAIL screen does not match the standard layout\n";
    for my $y (0..$height-1) {
       for my $x (0..$width-1) {
          my $blank=$y<13 || $y>=205 ||
@@ -387,7 +391,7 @@ if ($expect eq 'fail' && $cart =~ /^(?:BF|DF|EF)(?:SC)?$/) {
          my $want=$white_at{"$x,$y"} || $logo_expected{"$x,$y"} ? '232 232 230' :
                   $blank ? '0 0 0' : '102 27 0';
          join(' ',$rgb_at->($x,$y)) eq $want
-            or die "BEF reset FAIL color mismatch at $x,$y\n";
+            or die "$cart FAIL color mismatch at $x,$y\n";
       }
    }
 }

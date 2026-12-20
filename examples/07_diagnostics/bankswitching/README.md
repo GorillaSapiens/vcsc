@@ -45,6 +45,14 @@ The fallback requires the emulator to fetch the replicated
 reset vectors and boot code; a decoder that prevents reset or rejects the
 image cannot be guaranteed to display anything.
 
+The [`x07/`](x07/) diagnostic builds `x07_diagnostic.bin` with `make` and runs
+it in Stella with `make play`. It checks all 256 ordered C calls, including
+same-bank calls, with source and destination signatures, 16-bit returns,
+nested calls, and stack balance. A replicated C routine exercises the
+bank-dependent TIA bindings in banks 14 and 15. The standard banner and
+`X07` label stay in bank 0 for both PASS and FAIL. Run with X07 autodetection
+or select X07 explicitly; other mapper selections are not supported.
+
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay
 finishes the last complete pixel row; a calibrated TIM64T preload of 33 accounts
