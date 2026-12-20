@@ -29,6 +29,12 @@ my %mapper_for=(
    'fe'     => 'FE',
    '3f'     => '3F',
    '3f_max' => '3F',
+   'ef'     => 'EF',
+   'df'     => 'DF',
+   'bf'     => 'BF',
+   'efsc'   => 'EFSC',
+   'dfsc'   => 'DFSC',
+   'bfsc'   => 'BFSC',
 );
 
 for my $dir (sort keys %mapper_for) {

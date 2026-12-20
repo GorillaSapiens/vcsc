@@ -1,0 +1,5 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// BF PASS/FAIL diagnostic: cross-bank calls into low, middle and final banks.
+include "BF/mapper.c26"
+include "../bef_display.c26"
+include "../bef_probe_64.c26"

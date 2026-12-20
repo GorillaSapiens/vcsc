@@ -25,6 +25,11 @@ in addition to ordinary callers, and is popped within each row. Graphics and pla
 are cleared on exit. Mapper call matrices, RAM tests, and mapper layouts are
 unchanged.
 
+The `bf/`, `df/`, and `ef/` diagnostics, with matching `bfsc/`, `dfsc/`, and
+`efsc/` Superchip variants, call banks 1, 2, and the final bank and display
+`pass` or `FAIL`. They are selector-family smoke diagnostics rather than the
+complete ordered call-matrix family.
+
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay
 finishes the last complete pixel row; a calibrated TIM64T preload of 33 accounts

@@ -1,0 +1,69 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Shared PASS/FAIL display for the BF/DF/EF diagnostic family.
+#ifndef SIMULATOR_TEST
+include "frame_ntsc.c26"
+include "fonts/default_decimal.c26"
+include "fonts/default_decimal.c26"
+include "../splash.c26"
+instantiate "six_glyph_big_wide_component.c26" as status_result
+include "../bef_status_font.c26"
+
+uint8_t failure;
+
+inline void load_pass(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := (uint16_t)&status_glyphs[16];
+   status_result_pointers[2] := (uint16_t)&status_glyphs[32];
+   status_result_pointers[3] := (uint16_t)&status_glyphs[48];
+   status_result_pointers[4] := (uint16_t)&status_glyphs[48];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+}
+
+inline void load_fail(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := (uint16_t)&status_glyphs[64];
+   status_result_pointers[2] := (uint16_t)&status_glyphs[80];
+   status_result_pointers[3] := (uint16_t)&status_glyphs[96];
+   status_result_pointers[4] := (uint16_t)&status_glyphs[112];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+}
+
+bank15 void draw_result(void) {
+   status_result_score := 0;
+   status_result_init();
+   while (1) {
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      status_result_vblank();
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
+      status_result_color := 0x0E;
+      COLUBK := failure ? 0x20 : 0xC4;
+      COLUP0 := 0x0E;
+      COLUP1 := 0x0E;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
+      status_result_draw();
+      vcs_ntsc_component_handoff();
+      vcs_ntsc_wait_scanlines(81);
+      vcs_ntsc_begin_overscan();
+      status_result_overscan();
+      vcs_ntsc_end_overscan();
+   }
+}
+#else
+uint8_t failure;
+#endif
