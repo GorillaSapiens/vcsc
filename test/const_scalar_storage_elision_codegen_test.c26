@@ -1,0 +1,24 @@
+// vcsc-cc1 -I .
+// Folded reads need no backing byte; addressed or asm-named objects keep it.
+// expectasm: lda #$07
+// expectasm: addressed:
+// expectasm: asm_named:
+// forbidasm: folded:
+// forbidasm: unused:
+include "machine_6502.c26"
+
+static const uint8_t folded := 7;
+static const uint8_t addressed := 9;
+static const uint8_t unused := 11;
+static const uint8_t asm_named := 13;
+uint8_t out;
+
+uint8_t read_ptr(const uint8_t *p) {
+   return *p;
+}
+
+void main(void) {
+   out := folded;
+   out := read_ptr(&addressed);
+   asm lda asm_named;
+}

@@ -286,6 +286,7 @@ static void compile(ASTNode *program) {
       }
    }
 
+   flush_pending_const_scalars();
    for (int i = 0; i < program->count; i++) {
       ASTNode *node = program->children[i];
       if (!node->handled) {

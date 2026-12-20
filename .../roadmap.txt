@@ -18,17 +18,7 @@ Immediate TODO
 The first unfinished item is the default main-roadmap action when the user has
 not selected another workstream.
 
-Current next action: Item 60, unless the user selects another workstream.
-
-[ ] 60. Elide the storage of a const scalar nothing takes the address of.
-
-        The READ side of const-scalar folding is done and shipped on this branch;
-        this is the half left.  Worth 1-2 bytes per scalar, so MEASURE before
-        starting: folding the read kept finding larger wins, and this ceiling is
-        small.  Blocked by `.export` plus ABI metadata, by the per-access semantic
-        use record, by inline assembly naming the linker symbol directly, and by
-        ~40 read sites with no single choke point.  The gate: a `static`, non-exported
-        const whose address is never taken and that no inline assembly names.
+Current next action: Item 61, unless the user selects another workstream.
 
 [ ] 61. A const scalar as an array EXTENT, e.g. `uint8_t a[K]`.
 

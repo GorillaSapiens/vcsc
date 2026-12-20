@@ -28,6 +28,7 @@ void enforce_template_hygiene(ASTNode *program);
 void check_struct_union_undefined(ASTNode *program);
 void crosscheck_struct_union_nesting(ASTNode *program);
 void calculate_struct_union_sizes(ASTNode *program);
+void flush_pending_const_scalars(void);
 
 // Record a struct or union's size the moment its declaration closes.  A field's type
 // must already be declared -- there are no forward references -- so the size is

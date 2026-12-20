@@ -1293,6 +1293,104 @@ void predeclare_top_level_objects(ASTNode *program) {
    }
 }
 
+// Deferred const-scalar storage: the object is emitted normally, then unlinked
+// only if no generated code, data or inline assembly ever names its symbol.
+typedef struct PendingConstScalar {
+   char *symbol;
+   EmitPiece *previous;
+   EmitPiece *last;
+} PendingConstScalar;
+
+static PendingConstScalar *pending_const_scalars;
+static int pending_const_scalar_count;
+
+//! @brief Return whether a character can continue an assembler identifier.
+static bool const_symbol_char(char c) {
+   return c && (isalnum((unsigned char)c) || c == '_' || c == '$' || c == '?' || c == '@');
+}
+
+//! @brief Count whole-token occurrences of one symbol in emitted text.
+static int const_symbol_count(const char *text, const char *symbol) {
+   size_t len;
+   int count = 0;
+   const char *at = text;
+   if (!text || !symbol || !*symbol) return 0;
+   len = strlen(symbol);
+   while ((at = strstr(at, symbol)) != NULL) {
+      if ((at == text || !const_symbol_char(at[-1])) &&
+          !const_symbol_char(at[len])) count++;
+      at += len;
+   }
+   return count;
+}
+
+//! @brief Count a symbol across one sink.
+static int const_symbol_count_sink(const EmitSink *sink, const char *symbol) {
+   int count = 0;
+   for (const EmitPiece *piece = sink ? sink->head : NULL; piece; piece = piece->next)
+      count += const_symbol_count(piece->txt, symbol);
+   return count;
+}
+
+//! @brief Count a symbol between two emitted pieces, inclusive.
+static int const_symbol_count_range(EmitPiece *previous, EmitPiece *last, const char *symbol) {
+   int count = 0;
+   for (EmitPiece *piece = previous ? previous->next : es_rodata.head; piece; piece = piece->next) {
+      count += const_symbol_count(piece->txt, symbol);
+      if (piece == last) break;
+   }
+   return count;
+}
+
+//! @brief Record one emitted const-scalar range for a possible unlink.
+static void remember_pending_const_scalar(const char *symbol, EmitPiece *previous, EmitPiece *last) {
+   PendingConstScalar *grown = (PendingConstScalar *) realloc(pending_const_scalars,
+      (size_t)(pending_const_scalar_count + 1) * sizeof(*pending_const_scalars));
+   if (!grown) error_unreachable("out of memory recording const scalar storage");
+   pending_const_scalars = grown;
+   pending_const_scalars[pending_const_scalar_count].symbol = strdup(symbol);
+   pending_const_scalars[pending_const_scalar_count].previous = previous;
+   pending_const_scalars[pending_const_scalar_count].last = last;
+   pending_const_scalar_count++;
+}
+
+//! @brief Remove one emitted piece range while preserving any later pieces.
+static void unlink_emitted_range(EmitSink *sink, EmitPiece *previous, EmitPiece *last) {
+   EmitPiece *after;
+   if (!sink || !last) return;
+   after = last->next;
+   if (previous) previous->next = after;
+   else sink->head = after;
+   if (sink->tail == last) sink->tail = previous;
+}
+
+//! @brief Drop const-scalar storage that has no surviving symbol reference.
+void flush_pending_const_scalars(void) {
+   bool *keep = pending_const_scalar_count
+      ? (bool *) calloc((size_t) pending_const_scalar_count, sizeof(*keep)) : NULL;
+   for (int i = 0; i < pending_const_scalar_count; i++) {
+      const char *symbol = pending_const_scalars[i].symbol;
+      int own = const_symbol_count_range(pending_const_scalars[i].previous,
+                                         pending_const_scalars[i].last, symbol);
+      keep[i] = const_symbol_count_sink(&es_code, symbol) ||
+                const_symbol_count_sink(&es_data, symbol) ||
+                const_symbol_count_sink(&es_zpdata, symbol) ||
+                const_symbol_count_sink(&es_zp, symbol) ||
+                const_symbol_count_sink(&es_bss, symbol) ||
+                const_symbol_count_sink(&es_rodata, symbol) > own;
+   }
+   for (int i = pending_const_scalar_count - 1; i >= 0; i--) {
+      if (!keep[i])
+         unlink_emitted_range(&es_rodata, pending_const_scalars[i].previous,
+                              pending_const_scalars[i].last);
+      free(pending_const_scalars[i].symbol);
+   }
+   free(keep);
+   free(pending_const_scalars);
+   pending_const_scalars = NULL;
+   pending_const_scalar_count = 0;
+}
+
 //! @brief Lower global decl item from AST/semantic state into generated assembly or linker-visible metadata.
 void compile_global_decl_item(ASTNode *node) {
    ASTNode *modifiers  = node->children[0];
@@ -1564,6 +1662,11 @@ void compile_global_decl_item(ASTNode *node) {
                const_scalar_value_record(name, link_time_bytes, size);
             }
          }
+         bool defer_storage = link_time_bytes && is_const && is_static &&
+            !is_zeropage && region_count == 0 && !is_absolute_binding && !is_noinit &&
+            declarator_array_count(declarator) == 0 &&
+            declarator_pointer_depth(declarator) == 0 &&
+            !declaration_has_use_contract(modifiers);
          free(link_time_bytes);
          if (is_zeropage) {
             char segbuf[256];
@@ -1592,10 +1695,15 @@ void compile_global_decl_item(ASTNode *node) {
          else {
             EmitSink *es = is_const ? &es_rodata : &es_data;
             const char *base = is_const ? "RODATA" : "DATA";
+            EmitPiece *previous = NULL;
+            EmitPiece *last = NULL;
             emit_data_object_segment(es, base, symname, is_page, object_alignment, size);
+            if (defer_storage) previous = es->tail;
             emit(es, "%s:\n", symname);
             emit_sink_append(es, &init_es);
+            if (defer_storage) last = es->tail;
             restore_object_segment(es, base);
+            if (defer_storage) remember_pending_const_scalar(symname, previous, last);
          }
          return;
       }

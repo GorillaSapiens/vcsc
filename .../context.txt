@@ -92,8 +92,8 @@ Open workstreams
 
 2. **Main roadmap**
    `.../roadmap.txt` contains only unfinished main items. The chess off-beam
-   assembly conversions and item 65's tail-goto lowering are complete.
-   Table-driven stripes remain shelved.
+   assembly conversions, item 60's const-storage elision, and item 65's
+   tail-goto lowering are complete. Table-driven stripes remain shelved.
    Active workstream: `.../roadmap.txt`.
 
 3. **Bankswitching**
