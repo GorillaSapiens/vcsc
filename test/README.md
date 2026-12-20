@@ -39,10 +39,10 @@ and require a last-byte mismatch in an isolated fixture to display FAIL
 with the `EFF` label.
 
 `vcsc_disassembler_large_4k.pl` builds the eight public BF/BFSC, DF/DFSC,
-EF/EFSC, EFF and X07 diagnostic ROMs, checks their inferred mappers, and
-reassembles each byte for byte. It also checks both X07 selector decoders,
-the untagged `--mapper x07` override, and that an EFF SDA read is not
-constant-folded to a ROM byte.
+EF/EFSC, EFF and X07 diagnostic ROMs. It checks the mapper, reset bank, and
+byte-exact reassembly both normally and with `--ignore-signature`. It also
+checks both X07 selectors behind a deliberately wrong mapper tag, the untagged
+`--mapper x07` override, and both possible outcomes of an EFF SDA read.
 
 `vcs_unbanked_signatures.pl` builds the public 2K/4K profiles and checks their
 actual tail bytes, reserved ROM bounds, RESET vector and IRQ/BRK vector. The

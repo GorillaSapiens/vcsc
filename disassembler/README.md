@@ -89,6 +89,19 @@ errors rather than guesses.
 metadata. `--verbose` adds detailed evidence counts without changing the emitted
 bytes. Run `vcsc-disas --help` for the authoritative current option list.
 
+Use `--ignore-signature` to test automatic inference from the RESET vectors
+without mapper tags or static byte-pattern detector priors. It traces the
+size-compatible mapper hypotheses, including BF, DF, EF, EFF, and X07,
+without altering the input bytes. Mapper-specific behavior must be reachable:
+for example, EFF needs evidence of both ROM switching and EEPROM port traffic.
+If the remaining evidence cannot distinguish the hypotheses, the output may
+be `unknown/raw`; this is not the same as forcing a mapper with `--mapper`.
+
+```sh
+./disassembler/vcsc-disas --ignore-signature -o test.s26 test.bin
+./disassembler/roundtrip.pl --ignore-signature roms/ reconstructed/
+```
+
 ## What the generated source preserves
 
 For supported ordinary Atari layouts, generated source separates physical ROM
@@ -113,7 +126,9 @@ images are recognized by their distinctive 10240- or 10495-byte layout: two
 form carrying an additional 255-byte RNG table.
 
 For BF, DF, EF and their Superchip variants, EFF, and X07, automatic detection
-uses a matching final-bank tag and ROM size. Use `--mapper` on untagged dumps.
+uses a matching final-bank tag and ROM size. On untagged dumps use
+`--ignore-signature` to attempt RESET-based inference, or `--mapper` to
+specify the hardware explicitly.
 Analysis follows the 4 KiB bank switches, including both X07 decoders. EFF
 shares EF's ROM selectors, but its SDA sample is treated as runtime input,
 not a known ROM constant. The disassembler does not emulate EFF's EEPROM or

@@ -54,34 +54,53 @@ write_rom("$in/x07_selectors.bin",$x07);
 
 # Reading an EF selector returns the byte from the selected bank. Then the
 # EFF SDA read must leave both branch outcomes feasible even though the two
-# adjacent physical sample bytes are $00 and $01.
+# adjacent physical sample bytes are $00 and $01. Clock and data writes make
+# the EEPROM interface distinguishable from plain EF without the EFFB tag.
 my $eff="\xff" x (16*4096);
 substr($eff,4096+0xffc,2,pack('v',0xf100));
 substr($eff,-8,4,'EFFB');
 substr($eff,4096+0x100,4,pack('C*',0xad,0xe2,0xff,0x02));
 substr($eff,2*4096+0xfe2,1,"\x00");
 # BEQ skips a JAM only when the selected ROM byte is known to be zero.
-substr($eff,2*4096+0x103,18,pack('C*',0xf0,0x01,0x02,0xad,0xf4,0x1f,
-   0xf0,0x05,0xa9,0x26,0x4c,0x0d,0xf1,0xa9,0x53,0x4c,0x12,0xf1));
+substr($eff,2*4096+0x103,24,pack('C*',0xf0,0x01,0x02,0x8d,0xf0,0x1f,0x8d,0xf2,0x1f,
+   0xad,0xf4,0x1f,0xf0,0x05,0xa9,0x26,0x4c,0x13,0xf1,0xa9,0x53,0x4c,0x18,0xf1));
 substr($eff,2*4096+0xff4,2,"\x00\x01");
 write_rom("$in/eff_sda.bin",$eff);
 
 run_ok($^X,"$repo/disassembler/roundtrip.pl",$in,$out);
+# Offer a misleading but size-valid declaration. Do not alter the RESET
+# vector or the selector code: the execution-based answer should not change.
+my $misleading=$x07;
+substr($misleading,-8,4,'EFFB');
+write_rom("$in/x07_misleading.bin",$misleading);
+my $trace="$tmp/reset-trace";
+run_ok($^X,"$repo/disassembler/roundtrip.pl",'--ignore-signature',$in,$trace);
+
 my %reset=(BF=>1,BFSC=>1,DF=>15,DFSC=>15,EF=>1,EFSC=>1,EFF=>1,X07=>0);
-for my $name (sort keys %reset) {
-   my $source=slurp("$out/".lc($name)."_diagnostic.s26");
-   $source =~ /^; mapper: \Q$name\E \([^\n]*\b[1-9]\d* decoded hotspot access/m
-      or die "$name diagnostic lacks mapper identification or decoded selectors\n";
-   $source =~ /^; reset\/power-on bank: $reset{$name} \(mapper default\)/m
-      or die "$name diagnostic has the wrong power-on bank\n";
+for my $dir ($out,$trace) {
+   for my $name (sort keys %reset) {
+      my $source=slurp("$dir/".lc($name)."_diagnostic.s26");
+      $source =~ /^; mapper: \Q$name\E \([^\n]*\b[1-9]\d* decoded hotspot access/m
+         or die "$name diagnostic lacks mapper identification or decoded selectors in $dir\n";
+      $source =~ /^; reset\/power-on bank: $reset{$name} \(mapper default\)/m
+         or die "$name diagnostic has the wrong power-on bank in $dir\n";
+      next unless $dir eq $trace;
+      $source =~ /^; mapper inference: ROM signature priors disabled; tracing from RESET$/m &&
+      $source =~ /^; mapper hypotheses enumerated before selection: (?:[2-9]|[1-9]\d+) \[/m &&
+      $source !~ /(?:explicit VCSC mapper tail signature|established mapper detector signature) (?:is )?present/
+         or die "$name diagnostic did not compare mapper hypotheses independently of ROM signatures\n";
+   }
+   my $x07_source=slurp("$dir/x07_selectors.s26");
+   $x07_source =~ /^; mapper: X07 \(/m && $x07_source =~ /^\s+lda\s+#\$35\b/im
+      or die "X07 did not decode through both lower-window selector paths in $dir\n";
+   my $eff_source=slurp("$dir/eff_sda.s26");
+   $eff_source =~ /^; mapper: EFF \(/m && $eff_source =~ /^\s+lda\s+#\$26\b/im &&
+      $eff_source =~ /^\s+lda\s+#\$53\b/im
+      or die "EFF did not decode both SDA branch outcomes in $dir\n";
 }
-my $x07_source=slurp("$out/x07_selectors.s26");
-$x07_source =~ /^; mapper: X07 \(/m && $x07_source =~ /^\s+lda\s+#\$35\b/im
-   or die "X07 did not decode through both lower-window selector paths\n";
-my $eff_source=slurp("$out/eff_sda.s26");
-$eff_source =~ /^; mapper: EFF \(/m && $eff_source =~ /^\s+lda\s+#\$26\b/im &&
-   $eff_source =~ /^\s+lda\s+#\$53\b/im
-   or die "EFF did not decode both SDA branch outcomes\n";
+my $misleading_source=slurp("$trace/x07_misleading.s26");
+$misleading_source =~ /^; mapper: X07 \(/m && $misleading_source =~ /^\s+lda\s+#\$35\b/im
+   or die "the misleading EFF tag overrode X07 RESET tracing\n";
 
 # Remove the identifying tag: the CLI must still select the same hardware.
 substr($x07,-8,4,"\xff" x 4);

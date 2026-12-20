@@ -211,6 +211,7 @@ typedef struct {
    size_t state_space_bank_changes;
    size_t state_space_cart_ram_accesses;
    size_t state_space_switch_saves;
+   unsigned eff_ports;
    size_t bank_account_size;
    size_t bank_account_count;
    size_t bank_account_required;
@@ -236,6 +237,7 @@ typedef struct {
    size_t physical_size;
    size_t analysis_size;
    int enumerated_before_selection;
+   int ignore_signature;
    mapper_hypothesis_t hypotheses[MAPPER_HYPOTHESIS_MAX];
 } mapper_refinement_t;
 
@@ -485,6 +487,7 @@ typedef struct {
    bank_t *banks;
    size_t reset_bank;
    int mapper_overridden;
+   int ignore_signature;
    int superchip_override;
    int reset_bank_overridden;
    const char *video_override;
@@ -654,6 +657,7 @@ typedef struct {
    int output_explicit;
    unsigned container_override_games;
    int mapper_override_set;
+   int ignore_signature;
    mapper_t mapper_override;
    int superchip_override;
    int reset_bank_override;
@@ -906,6 +910,7 @@ static void usage(const char *argv0)
       "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07\n"
       "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
       "       --reset-bank <n>     force power-on/reset physical bank\n"
+      "       --ignore-signature  infer from RESET flow without mapper signature priors\n"
       "       --origin <b:addr>    force logical origin for a bank (repeatable)\n"
       "       --entry <b:addr>     add executable entry point (repeatable)\n"
       "       --code <b:a-b>       force a linear code range (repeatable)\n"
@@ -941,7 +946,7 @@ static int parse_args(int argc, char **argv, options_t *opt)
    enum {
       OPT_CONTAINER = 256, OPT_MAPPER, OPT_RESET_BANK, OPT_ORIGIN, OPT_ENTRY,
       OPT_CODE, OPT_DATA, OPT_TABLE, OPT_POINTER, OPT_VIDEO, OPT_CONTROLLER0, OPT_CONTROLLER1,
-      OPT_VERBOSE
+      OPT_VERBOSE, OPT_IGNORE_SIGNATURE
    };
    int ch;
    int option_index = 0;
@@ -951,6 +956,7 @@ static int parse_args(int argc, char **argv, options_t *opt)
       { "output", required_argument, NULL, 'o' },
       { "container", required_argument, NULL, OPT_CONTAINER },
       { "mapper", required_argument, NULL, OPT_MAPPER },
+      { "ignore-signature", no_argument, NULL, OPT_IGNORE_SIGNATURE },
       { "reset-bank", required_argument, NULL, OPT_RESET_BANK },
       { "origin", required_argument, NULL, OPT_ORIGIN },
       { "entry", required_argument, NULL, OPT_ENTRY },
@@ -1013,6 +1019,9 @@ static int parse_args(int argc, char **argv, options_t *opt)
             return 0;
          }
          opt->mapper_override_set = 1;
+         break;
+      case OPT_IGNORE_SIGNATURE:
+         opt->ignore_signature = 1;
          break;
       case OPT_RESET_BANK: {
          char *endp;
@@ -2784,9 +2793,17 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
       a->mapper_overridden = 1;
       a->superchip_override = opt->superchip_override;
    }
+   else if (opt->ignore_signature) {
+      /* A2/A3 will select a model. Do not seed that selection with one of
+       * the legacy byte-pattern guesses. */
+      a->mapper = MAP_RAW;
+      a->bank_size = rom_size;
+      a->bank_count = 1u;
+   }
    else {
       a->mapper = infer_mapper(rom, rom_size, &a->bank_size, &a->bank_count);
    }
+   a->ignore_signature = opt->ignore_signature;
    a->wd_bad_dump = a->mapper == MAP_WDSW;
    a->doubled_2k_dump = a->mapper == MAP_2K && is_doubled_2k_dump(rom, rom_size);
    a->doubled_4k_dump = a->mapper == MAP_4K && is_doubled_4k_dump(rom, rom_size);
@@ -4225,7 +4242,7 @@ static int superchip_tail_signature(const analysis_t *a)
 {
    const uint8_t *p;
    size_t large = large_4k_index(a->mapper);
-   if (a->rom_size < 8u) return 0;
+   if (a->ignore_signature || a->rom_size < 8u) return 0;
    p = a->rom + a->rom_size - 8u;
    if (large < LARGE_4K_COUNT)
       return large_4k_mappers[large].sc_tag && memcmp(p, large_4k_mappers[large].sc_tag, 4u) == 0;
@@ -4267,7 +4284,13 @@ static int superchip_active(const analysis_t *a)
    /* Deliberate VCSC metadata is an explicit hardware declaration. */
    if (superchip_tail_signature(a)) return 1;
    /* For these mappers the plain tag declares the absence of an overlay. */
-   if (large_4k_index(a->mapper) < LARGE_4K_COUNT) return 0;
+   if (large_4k_index(a->mapper) < LARGE_4K_COUNT) {
+      /* The trace-only mode cannot rely on the tag. Require direction-correct
+       * activity at a matching offset, not just two arbitrary cartridge reads. */
+      return a->ignore_signature && (a->mapper == MAP_BF || a->mapper == MAP_DF ||
+                                    a->mapper == MAP_EF) &&
+             a->superchip_exec_conflicts == 0 && superchip_paired_offsets(a) != 0u;
+   }
 
    /* Only established control flow contributes contradictions, so these cannot
     * be manufactured by a speculative interpretation of detached data.  Code
@@ -5413,7 +5436,8 @@ static void recognize_vcsc_vector_bridges(analysis_t *a)
    size_t bi;
 
    if (a->bank_count < 2u ||
-       !mapper_tail_signature_matches(a->rom, a->rom_size, a->mapper))
+        a->ignore_signature ||
+        !mapper_tail_signature_matches(a->rom, a->rom_size, a->mapper))
       return;
 
    for (bi = 0u; bi < a->bank_count; ++bi) {
@@ -5565,6 +5589,7 @@ typedef struct {
    size_t viable_bank_changes;
    size_t viable_cart_ram_accesses;
    size_t viable_switch_saves;
+   unsigned viable_eff_ports;
    uint8_t *bank_evidence;
    size_t bank_evidence_count;
 } spec_context_t;
@@ -6608,6 +6633,10 @@ typedef enum {
 #define SPEC_MAPPER_EVIDENCE_BANK_CHANGE   0x04u
 #define SPEC_MAPPER_EVIDENCE_CART_RAM      0x08u
 #define SPEC_MAPPER_EVIDENCE_SWITCH_SAVE   0x10u
+#define SPEC_MAPPER_EVIDENCE_EFF_SCL       0x20u
+#define SPEC_MAPPER_EVIDENCE_EFF_SDA       0x40u
+#define SPEC_MAPPER_EVIDENCE_EFF_SAMPLE    0x80u
+#define SPEC_MAPPER_EVIDENCE_EFF_PORTS     0xe0u
 
 typedef struct {
    size_t to;
@@ -6969,6 +6998,7 @@ static void spec_mark_viable_mapper_evidence(const spec_fp_t *fp,
       if (e & SPEC_MAPPER_EVIDENCE_BANK_CHANGE) ++ctx->viable_bank_changes;
       if (e & SPEC_MAPPER_EVIDENCE_CART_RAM) ++ctx->viable_cart_ram_accesses;
       if (e & SPEC_MAPPER_EVIDENCE_SWITCH_SAVE) ++ctx->viable_switch_saves;
+      ctx->viable_eff_ports |= e & SPEC_MAPPER_EVIDENCE_EFF_PORTS;
    }
 }
 
@@ -7233,6 +7263,10 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
          uint16_t selector_effective;
          switched = 1;
          switched_specific = mapper_has_precise_selector_edges(a->mapper);
+         if (a->mapper == MAP_X07 &&
+             resolve_effective_address(&item.state, mode, operand, &selector_effective))
+            switched_specific = (selector_effective & 0x180fu) == 0x080du &&
+               (successor_bank != bi || mode == AM_ABSOLUTE);
          /* JANE overlaps ordinary F6 at $1FF8/$1FF9.  Those two addresses
           * cannot prove JANE merely because the JANE hypothesis interprets
           * them that way; only JANE's exclusive $1FF0/$1FF1 selectors are
@@ -7272,7 +7306,8 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
           (e0_switched == 1 && mode == AM_ABSOLUTE &&
            e0_successor_config != mapper_config) ||
           (e7_switched && e7_specific) ||
-          (cm_changed && is_probably_cm(a->rom, a->rom_size)) ||
+          (cm_changed && (a->ignore_signature ? cm_mapping_changed :
+                          is_probably_cm(a->rom, a->rom_size))) ||
           (threef_switched && (threef_explicit_ref || threee_ram_ref)))
          fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_SPECIFIC;
       if ((switched && successor_bank != bi) ||
@@ -7295,9 +7330,17 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
          }
          else if (resolve_effective_address(&item.state, mode, operand, &effective)) {
             unsigned access = opcode_memory_access(opcode);
+            uint16_t bus = (uint16_t)(effective & 0x1fffu);
             spec_hw_class_t hc = speculative_hardware_access(
                effective, access);
             int read_source = 1;
+            if (a->mapper == MAP_EFF) {
+               if ((access & ACCESS_WRITE) && bus >= 0x1ff0u && bus <= 0x1ff3u)
+                  fp.states[si].mapper_evidence |= bus < 0x1ff2u ?
+                     SPEC_MAPPER_EVIDENCE_EFF_SCL : SPEC_MAPPER_EVIDENCE_EFF_SDA;
+               if ((access & ACCESS_READ) && bus == 0x1ff4u)
+                  fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_EFF_SAMPLE;
+            }
             if (hc == SPEC_HW_INVALID && !ctx->hypothesis_viability) {
                ctx->hit_invalid_hardware = 1;
                fp.states[si].kind = SPEC_NODE_DEAD;
@@ -7673,8 +7716,9 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                    * self-prove FE unless raw-image evidence independently
                    * establishes the family.  A switch-save remains separate,
                    * stronger execution evidence below. */
-                  if (is_probably_fe(a->rom, a->rom_size) ||
-                      mapper_tail_signature_matches(a->rom, a->rom_size, MAP_FE))
+                   if (!a->ignore_signature &&
+                       (is_probably_fe(a->rom, a->rom_size) ||
+                        mapper_tail_signature_matches(a->rom, a->rom_size, MAP_FE)))
                      fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_SPECIFIC;
                   if (ctx->counted) ++ctx->mapper_switches;
                   if (opcode_is_cpu_halt(a->rom[b->file_offset + to]) &&
@@ -9215,7 +9259,9 @@ drain_work:
          unsigned access = opcode_memory_access(opcode);
          uint16_t effective;
          if ((a->mapper == MAP_4K || a->mapper == MAP_F8 ||
-              a->mapper == MAP_F6 || a->mapper == MAP_F4) &&
+              a->mapper == MAP_F6 || a->mapper == MAP_F4 ||
+              (a->ignore_signature && (a->mapper == MAP_BF || a->mapper == MAP_DF ||
+                                       a->mapper == MAP_EF))) &&
              resolve_effective_address(&input_state, mode, operand, &effective)) {
             uint16_t bus = (uint16_t)(effective & 0x1fffu);
             if (opcode_is_write_only(opcode) &&
@@ -10144,6 +10190,7 @@ drain_work:
  * does not secretly turn on a stronger helper for the same mapper/bytes. */
 static int sampled_concrete_presentation_safe(const analysis_t *a)
 {
+   if (a->ignore_signature) return 0;
    switch (a->mapper) {
    case MAP_1K:
    case MAP_2K:
@@ -10451,10 +10498,12 @@ static int mapper_hypothesis_add_cart(mapper_refinement_t *detail,
    h->bank_size = bank_size;
    h->bank_count = bank_count;
    h->forced = forced;
-   h->detector_signature = mapper_detector_signature(analysis_rom, analysis_size,
-                                                     mapper);
-   h->explicit_signature =
-      mapper_tail_signature_matches(analysis_rom, analysis_size, mapper);
+   if (!detail->ignore_signature) {
+      h->detector_signature = mapper_detector_signature(analysis_rom, analysis_size,
+                                                        mapper);
+      h->explicit_signature =
+         mapper_tail_signature_matches(analysis_rom, analysis_size, mapper);
+   }
    ++detail->cart_hypothesis_count;
    return 1;
 }
@@ -10516,6 +10565,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
    detail->physical_size = physical_size;
    detail->analysis_size = analysis_size;
    detail->enumerated_before_selection = 1;
+   detail->ignore_signature = opt->ignore_signature;
    detail->winner_kind = MAPPER_HYPOTHESIS_CART;
 
    if (opt->container_override_games != 0u) {
@@ -10541,7 +10591,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
    /* A size-matched cartridge declaration supplies the layout, not a guess
     * at a collection of independently selectable games. Still execute the
     * hypothesis to validate RESET and control flow. */
-   {
+   if (!opt->ignore_signature) {
       mapper_t declared = signed_large_4k_mapper(analysis_rom, analysis_size);
       if (declared != MAP_RAW)
          return mapper_hypothesis_add_cart(detail, declared, analysis_rom,
@@ -10569,6 +10619,11 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
                                       analysis_size, 0))
          return 0;
    }
+   if (opt->ignore_signature)
+      for (i = 0u; i < LARGE_4K_COUNT; ++i)
+         if (!mapper_hypothesis_add_cart(detail, large_4k_mappers[i].mapper,
+                                         analysis_rom, analysis_size, 0))
+            return 0;
    /* RAW is the conservative structural fallback for unsupported/degenerate
     * unique views.  It is not a positive mapper claim; it keeps the exact-byte
     * failure path alive so zero-code inputs still fail for the right reason. */
@@ -10795,6 +10850,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    memset(&probe_opt, 0, sizeof(probe_opt));
    probe_opt.mapper_override_set = 1;
    probe_opt.mapper_override = h->mapper;
+   probe_opt.ignore_signature = parent_opt && parent_opt->ignore_signature;
    probe_opt.superchip_override = parent_opt ? parent_opt->superchip_override : -1;
    probe_opt.reset_bank_override = -1;
 
@@ -10953,6 +11009,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
             h->state_space_bank_changes += vctx.viable_bank_changes;
             h->state_space_cart_ram_accesses += vctx.viable_cart_ram_accesses;
             h->state_space_switch_saves += vctx.viable_switch_saves;
+            h->eff_ports |= vctx.viable_eff_ports;
             h->hotspots += (int)vctx.viable_mapper_accesses;
             h->cross_bank_switches += vctx.viable_bank_changes;
             h->switch_avoided_halts += vctx.viable_switch_saves;
@@ -10975,6 +11032,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
 
 static int explore_nin1_hypothesis_state_space(const uint8_t *physical_rom,
                                                size_t physical_size,
+                                               int ignore_signature,
                                                mapper_hypothesis_t *h)
 {
    unsigned game;
@@ -11045,6 +11103,7 @@ static int explore_nin1_hypothesis_state_space(const uint8_t *physical_rom,
       }
 
       memset(&inner_opt, 0, sizeof(inner_opt));
+      inner_opt.ignore_signature = ignore_signature;
       inner_opt.superchip_override = -1;
       inner_opt.reset_bank_override = -1;
       if (!enumerate_mapper_hypotheses(slice, h->slice_size, slice, unique,
@@ -11109,6 +11168,7 @@ static int explore_mapper_hypotheses_state_space(const uint8_t *physical_rom,
             return 0;
       }
       else if (!explore_nin1_hypothesis_state_space(physical_rom, physical_size,
+                                                    opt->ignore_signature,
                                                     h))
          return 0;
    }
@@ -11284,6 +11344,10 @@ static int mapper_has_precise_selector_edges(mapper_t mapper)
    case MAP_FA:
    case MAP_FA2:
    case MAP_F0:
+   case MAP_BF:
+   case MAP_DF:
+   case MAP_EF:
+   case MAP_EFF:
    case MAP_JANE:
    case MAP_E0:
    case MAP_E7:
@@ -11532,7 +11596,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
    /* Known ARM-assisted CDF-family images are outside the current execution
     * model.  Do not let one coincidentally executable supported hypothesis turn
     * an unsupported cartridge into a confident F4/F0/etc. declaration. */
-   if (signed_large_4k_mapper(rom, size) == MAP_RAW &&
+   if (!detail->ignore_signature && signed_large_4k_mapper(rom, size) == MAP_RAW &&
        has_unsupported_cdf_family_signature(rom, size)) {
       for (i = 0u; i < detail->hypothesis_count; ++i) {
          if (!h[i].viable) continue;
@@ -11548,7 +11612,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       return MAP_RAW;
    }
 
-   if (signed_large_4k_mapper(rom, size) == MAP_RAW &&
+   if (!detail->ignore_signature && signed_large_4k_mapper(rom, size) == MAP_RAW &&
        has_unsupported_dpcplus_signature(rom, size)) {
       for (i = 0u; i < detail->hypothesis_count; ++i) {
          if (!h[i].viable) continue;
@@ -11562,6 +11626,30 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       detail->selection_reason = MAPPER_SELECTION_A7_UNSUPPORTED_DPCP_RAW;
       detail->refined = legacy != MAP_RAW;
       return MAP_RAW;
+   }
+
+   if (detail->ignore_signature) {
+      mapper_hypothesis_t *ef = NULL, *eff = NULL;
+      for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
+         if (h[i].mapper == MAP_EF) ef = &h[i];
+         if (h[i].mapper == MAP_EFF) eff = &h[i];
+      }
+      /* EF and EFF have identical ROM switching. Only a reachable clock
+       * write, data write and SDA read justify reporting the extension. */
+      if (eff && eff->eff_ports == SPEC_MAPPER_EVIDENCE_EFF_PORTS &&
+          eff->state_space_specific_selectors != 0u) {
+         for (i = 0u; i < detail->hypothesis_count; ++i)
+            if (h[i].viable && &h[i] != eff) {
+               h[i].viable = 0;
+               h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+            }
+         return mapper_a7_finish_unique(detail, MAPPER_SELECTION_A7_POSITIVE_EVIDENCE,
+                                        legacy);
+      }
+      if (ef && eff && eff->eff_ports != SPEC_MAPPER_EVIDENCE_EFF_PORTS) {
+         eff->viable = 0;
+         eff->reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+      }
    }
 
    survivors = mapper_a7_survivor_count(detail);
@@ -16043,6 +16131,8 @@ static void emit_mapper_hypothesis_enumeration(FILE *fp, const analysis_t *a)
 {
    const mapper_refinement_t *r = &a->mapper_refinement;
    size_t i;
+   if (a->ignore_signature)
+      fputs("; mapper inference: ROM signature priors disabled; tracing from RESET\n", fp);
    if (!r->enumerated_before_selection || r->hypothesis_count == 0u) return;
    fprintf(fp, "; mapper hypotheses enumerated before selection: %zu",
            r->hypothesis_count);
@@ -16251,11 +16341,12 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
                  mname,
                  a->mapper == MAP_RAW ? "unknown" :
                     (a->mapper == MAP_DPC || a->mapper == MAP_FA || a->mapper == MAP_FA2 || mapper_is_wd_family(a->mapper) || a->mapper == MAP_E0 ||
-                     (a->mapper == MAP_E7 && is_probably_e7(a->rom, a->rom_size)) ||
-                     (a->mapper == MAP_3E && is_probably_3e(a->rom, a->rom_size)) ||
-                     (a->mapper == MAP_FE && is_probably_fe(a->rom, a->rom_size)) ||
-                     (a->mapper == MAP_FC && is_probably_fc(a->rom, a->rom_size)) ||
-                     (a->mapper == MAP_F0 && is_probably_f0(a->rom, a->rom_size)) ||
+                     (!a->ignore_signature &&
+                      ((a->mapper == MAP_E7 && is_probably_e7(a->rom, a->rom_size)) ||
+                       (a->mapper == MAP_3E && is_probably_3e(a->rom, a->rom_size)) ||
+                       (a->mapper == MAP_FE && is_probably_fe(a->rom, a->rom_size)) ||
+                       (a->mapper == MAP_FC && is_probably_fc(a->rom, a->rom_size)) ||
+                       (a->mapper == MAP_F0 && is_probably_f0(a->rom, a->rom_size)))) ||
                      a->mapper == MAP_CV || a->mapper == MAP_JANE || a->mapper == MAP_0840 || a->mapper == MAP_UA || a->mapper == MAP_UASW || a->mapper == MAP_0FA0 || a->mapper == MAP_AR ? "high" :
                      ((a->hotspot_refs || superchip_active(a)) ? "high" : "medium")),
                  a->hotspot_refs, a->hotspot_refs == 1 ? "" : "es",
@@ -17422,7 +17513,7 @@ int main(int argc, char **argv)
    analysis_rom = rom;
    analysis_size = rom_size;
    if (duplicate_unique_size < rom_size &&
-       signed_large_4k_mapper(rom, rom_size) == MAP_RAW &&
+       (opt.ignore_signature || signed_large_4k_mapper(rom, rom_size) == MAP_RAW) &&
        opt.container_override_games == 0u &&
        !multicart_user_layout_override(&opt)) {
       analysis_size = duplicate_unique_size;

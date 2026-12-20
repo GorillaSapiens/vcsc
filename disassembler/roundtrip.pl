@@ -12,14 +12,16 @@ use Symbol qw(gensym);
 
 sub usage {
     my ($fh) = @_;
-    print {$fh} "usage: $0 [--mapper MAPPER] [--stella STELLA] [--stella-strict] INPUT_DIR OUTPUT_DIR\n";
+    print {$fh} "usage: $0 [--mapper MAPPER] [--ignore-signature] [--stella STELLA] [--stella-strict] INPUT_DIR OUTPUT_DIR\n";
 }
 
 my $mapper;
+my $ignore_signature;
 my $stella;
 my $stella_strict = 0;
 GetOptions(
     'mapper=s'       => \$mapper,
+    'ignore-signature' => \$ignore_signature,
     'stella=s'       => \$stella,
     'stella-strict!' => \$stella_strict,
 ) or do { usage(*STDERR); exit 2; };
@@ -263,6 +265,7 @@ for my $name (@files) {
         length($original) > 0 or die "$input: empty cartridge image\n";
         my @disas_args = ($disas);
         push @disas_args, ('--mapper', $mapper) if defined($mapper);
+        push @disas_args, '--ignore-signature' if $ignore_signature;
         push @disas_args, ('-o', $s26, $input);
         my ($dis_rc, $dis_sig, $dis_stdout, $dis_stderr) =
             capture_command(@disas_args);
