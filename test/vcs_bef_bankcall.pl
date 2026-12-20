@@ -54,11 +54,35 @@ make_path($tmp);
 $tmp=abs_path($tmp) // die "resolve temporary directory\n";
 require File::Spec->catfile($repo,qw(test bef_matrix_test_lib.pl));
 my $sim=File::Spec->catfile($repo,qw(simulator vcsc-sim));
+my $example=bef_example_dir($repo);
+my @make=('make','--no-print-directory','-C',$example,"BUILD_DIR=$tmp");
+system(@make)==0 or die "default BEF build failed\n";
+
+# Record the actual play commands without needing a display or human input.
+my $stella=File::Spec->catfile($tmp,'record-stella');
+open(my $launcher,'>',$stella) or die "write $stella: $!\n";
+print {$launcher} <<'SH';
+#!/bin/sh
+printf '%s\n' "$*" >> "$BEF_PLAY_LOG"
+SH
+close($launcher) && chmod(0755,$stella) or die "prepare $stella: $!\n";
+my $play_log=File::Spec->catfile($tmp,'play.log');
+unlink($play_log) or die "remove $play_log: $!\n" if -e $play_log;
+{
+   local $ENV{BEF_PLAY_LOG}=$play_log;
+   system(@make,"STELLA=$stella",'STELLA_SPEED=1234','play')==0
+      or die "BEF play failed\n";
+}
+my $play=join('',map {
+   my $bin=File::Spec->catfile($tmp,lc($_).'_diagnostic.bin');
+   "-dev.tv.jitter 0 -basedir $example -speed 1234 -userdir $example -bs $_ $bin\n";
+} sort map { $_->[0] } bef_profiles());
+read_file($play_log) eq $play or die "BEF play did not launch each variant in order\n";
 
 for my $profile (bef_profiles()) {
    my ($mapper,$banks)=@$profile;
    my $sc=$mapper =~ /SC$/;
-   my ($bin,$map_path)=build_bef_matrix_rom($repo,$tmp,$profile);
+   my ($bin,$map_path)=bef_matrix_paths($tmp,$profile);
    my $map=read_file($map_path);
    my $rom=read_file($bin);
    my $common=substr($rom,0xE00,0xF0);

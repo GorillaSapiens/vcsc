@@ -25,7 +25,10 @@ in addition to ordinary callers, and is popped within each row. Graphics and pla
 are cleared on exit. Mapper call matrices, RAM tests, and mapper layouts are
 unchanged.
 
-BF/BFSC, DF/DFSC, and EF/EFSC run all 4,096, 1,024, and 256 ordered
+The [`bef/`](bef/) example builds BF/BFSC, DF/DFSC, and EF/EFSC from one
+Makefile. Run `make` there to build all six ROMs, or `make play` to launch
+each in order after the previous Stella window closes. The cartridges run
+all 4,096, 1,024, and 256 ordered
 bank pairs respectively, including same-bank calls. The generated rows use
 ordinary C calls and check the return value, signature, caller bank, and stack
 balance at each pair. They are built in groups of 16 rows to stay below the

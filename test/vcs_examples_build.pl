@@ -209,8 +209,8 @@ for my $source (@example_sources) {
    # storage objects. Its dedicated regression owns that complete build.
     next if $source =~ m{[\/]07_diagnostics/bankswitching[\/]3ex_max[\/](?:3ex_max_diagnostic|3ex_max_swapram_[0-9][0-9])\.c26\z};
    # BEF matrices use generated translation units. vcs_bef_bankcall.pl builds
-   # all six through their public Makefiles and exercises the linked ROMs.
-   next if $source =~ m{/07_diagnostics/bankswitching/([bde]f(?:sc)?)/(?:\1_diagnostic\.c26|\.bef-build/)};
+   # all six through the public Makefile and exercises the linked ROMs.
+   next if $source =~ m{/07_diagnostics/bankswitching/bef/(?:bef_diagnostic\.c26\z|\.bef-build/)};
    my($vol,$dir,$file)=File::Spec->splitpath($source);
    my $rel=File::Spec->abs2rel($dir,$examples_root);
    push @examples,[$rel,$file];

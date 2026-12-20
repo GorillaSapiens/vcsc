@@ -1,7 +1,0 @@
-// This file is covered under CC0-1.0. See examples/LICENSE.txt.
-// DF complete ordered bank-call matrix.
-alias MAPPER_BANKS 32
-alias MAPPER_GLYPH 16
-include "DF/mapper.c26"
-include "../bef_display.c26"
-include "../bef_matrix.c26"

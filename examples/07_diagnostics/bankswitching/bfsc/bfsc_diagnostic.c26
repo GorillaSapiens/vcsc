@@ -1,8 +1,0 @@
-// This file is covered under CC0-1.0. See examples/LICENSE.txt.
-// BFSC complete ordered bank-call matrix and Superchip reset lifecycle.
-alias MAPPER_BANKS 64
-alias MAPPER_GLYPH 8
-alias SUPERCHIP_TEST 1
-include "BFSC/mapper.c26"
-include "../bef_display.c26"
-include "../bef_matrix.c26"

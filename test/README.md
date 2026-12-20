@@ -1312,6 +1312,8 @@ RAM, and require a second complete PASS before dumping memory.
 `vcs_bef_bankcall.pl` exercises the same ABI on the six BF/DF/EF profiles.
 It verifies every ordered C-call edge in the map, checks reset into `main`
 from each physical bank, and runs every pair with the real display ROM.
+It also checks that the shared `bef/Makefile` builds all six by default and
+that `make play` invokes Stella sequentially with the matching mapper and ROM.
 The Stella section of `vcs_bankswitching_diagnostic.pl` also grades autodetected
 PASS on all six profiles, deliberately injected FAIL/`poison`, and the
 self-contained reset-guard FAIL raster under representative wrong mappers.

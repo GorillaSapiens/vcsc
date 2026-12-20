@@ -1,0 +1,30 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Complete ordered call matrix for the BF, DF and EF mapper families.
+
+#if MAPPER_BANKS == 64
+alias MAPPER_GLYPH 8
+#ifdef SUPERCHIP_TEST
+include "BFSC/mapper.c26"
+#else
+include "BF/mapper.c26"
+#endif
+#elif MAPPER_BANKS == 32
+alias MAPPER_GLYPH 16
+#ifdef SUPERCHIP_TEST
+include "DFSC/mapper.c26"
+#else
+include "DF/mapper.c26"
+#endif
+#elif MAPPER_BANKS == 16
+alias MAPPER_GLYPH 24
+#ifdef SUPERCHIP_TEST
+include "EFSC/mapper.c26"
+#else
+include "EF/mapper.c26"
+#endif
+#else
+MAPPER_BANKS_must_be_16_32_or_64
+#endif
+
+include "display.c26"
+include "matrix.c26"

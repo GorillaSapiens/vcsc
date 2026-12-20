@@ -7,8 +7,8 @@ include "frame_ntsc.c26"
 include "../splash.c26"
 instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
-include "../bef_status_font.c26"
-include "../bef_cart_font.c26"
+include "status_font.c26"
+include "cart_type_font.c26"
 #ifdef POISONED_RESULT
 alias DIAGNOSTIC_POISON_BANK bank15
 include "../poison_font.c26"
