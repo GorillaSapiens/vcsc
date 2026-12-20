@@ -246,9 +246,11 @@ sub run_stella_certification {
       local $ENV{HOME}=$stella_tmp; local $ENV{SDL_AUDIODRIVER}='dummy';
       my $snapdir=File::Spec->catdir($snap_root,$label); make_path($snapdir);
       unlink glob(File::Spec->catfile($snapdir,'*.png'));
-      my $run_user=File::Spec->catdir($user_root,$label); make_path($run_user);
-       my @cmd=(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,$run_user),'-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software','-turbo','1','-audio.enabled','0',
-                 '-bs',$arg{mapper},'--capture-frames',($arg{frame} // $snap_frame),'--capture-dir',$snapdir,
+       my $run_user=File::Spec->catdir($user_root,$label); make_path($run_user);
+       my $frames=$arg{frames} // {$snap_frame => $arg{result} // 'pass'};
+       my @frames=sort {$a<=>$b} keys %$frames;
+        my @cmd=(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,$run_user),'-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software','-turbo','1','-audio.enabled','0',
+                  '-bs',$arg{mapper},'--capture-frames',join(',',@frames),'--capture-dir',$snapdir,
                 '-exitlauncher','0','-confirmexit','0',
                '-userdir',$run_user);
       push @cmd,'-startbank',$arg{start} if defined $arg{start};
@@ -261,31 +263,35 @@ sub run_stella_certification {
       }
       print STDERR "Stella $label\n" if $ENV{VCSC_STELLA_VERBOSE};
       my($graded,$last_grade_error)=(0,'');
-      # Stella writes the frame itself at a known index, so there is no F12 to
+       # Capture at known frame indices, so there is no F12 to
       # race and no settled-tail check to make.  The retry loop is kept: the
       # random_start trials boot from a bank Stella picks with -dev.bankrandom,
       # and the ROM has to reach the same correct state from any of them.  A
       # fixed capture frame does not remove that, it only makes the capture
       # itself deterministic -- measured at six consecutive random starts, the
       # frame-40 capture graded PASS every time.
-       for my $attempt (1..($arg{attempts} // 3)) {
+       ATTEMPT: for my $attempt (1..($arg{attempts} // 3)) {
          unlink glob(File::Spec->catfile($snapdir,'*.png'));
          my @key_args=$arg{reset} ? ('--reset') : ();
          require_ok("snapshot $label attempt $attempt",$perl,$keys,@key_args) if !$arg{reset};
          my @png;
-         @png=vcsc_stella_wait_snapshots(File::Spec->catfile($snapdir,'*.png'),1);
-         if (@png!=1) {
-            $last_grade_error="Stella $label produced ".scalar(@png).
-                              " snapshots on attempt $attempt\n";
-            next;
-         }
-         my($rc,$sig,$out,$err)=run_capture($perl,$grade,$png[0],$arg{result} // 'pass',$arg{cart} // $arg{mapper});
-         if ($rc==0 && !$sig && $err eq '') {
-            $graded=1;
-            last;
-         }
-         $last_grade_error="grade Stella frame $label attempt $attempt failed " .
-                           "rc=$rc sig=$sig\nstdout:\n$out\nstderr:\n$err";
+          @png=vcsc_stella_wait_snapshots(File::Spec->catfile($snapdir,'*.png'),scalar @frames);
+          if (@png!=@frames) {
+             $last_grade_error="Stella $label produced ".scalar(@png).
+                               " of ".scalar(@frames)." snapshots on attempt $attempt\n";
+             next;
+          }
+          for my $frame (@frames) {
+             my $png=File::Spec->catfile($snapdir,sprintf('frame_%08d.png',$frame));
+             my($rc,$sig,$out,$err)=run_capture($perl,$grade,$png,$frames->{$frame},$arg{cart} // $arg{mapper});
+             if ($rc || $sig || $err ne '') {
+                $last_grade_error="grade Stella $label frame $frame attempt $attempt failed " .
+                                  "rc=$rc sig=$sig\nstdout:\n$out\nstderr:\n$err";
+                next ATTEMPT;
+             }
+          }
+          $graded=1;
+          last;
       }
       terminate_child($pid);
       terminate_child($xpid);
@@ -406,9 +412,15 @@ sub run_stella_certification {
        }
        my $nvram=File::Spec->catfile($user_root,$label,'nvram','eff_diagnostic_eeprom.dat');
        unlink($nvram) or die "remove stale $nvram: $!\n" if -e $nvram;
-       # Each of the 4096 transactions occupies one frame, on real hardware too.
-       $run_one->(label=>$label,mapper=>$failed ? 'EFF' : 'AUTO',cart=>'EFF',rom=>$rom,
-          frame=>4200,result=>$failed ? 'fail' : 'pass',attempts=>1);
+        # Each of the 4096 transactions occupies one frame, on real hardware too.
+        # Sample all spinner shapes during writes and keep checking through the
+        # read sweep and the result handoff, without starting a second run.
+        my $frames=$failed ? {4098=>'fail', 4200=>'fail'} : {
+           10=>'wait:/', 25=>'wait:-', 40=>'wait:\\', 55=>'wait:|', 70=>'wait:/',
+           2049=>'wait:/', 2065=>'wait:-', 4097=>'wait:-', 4098=>'pass', 4200=>'pass',
+        };
+        $run_one->(label=>$label,mapper=>$failed ? 'EFF' : 'AUTO',cart=>'EFF',rom=>$rom,
+           frames=>$frames,attempts=>1);
        my $state=0xACE1;
        my $expected='';
        for (1..2048) {

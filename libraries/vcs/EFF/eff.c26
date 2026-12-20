@@ -52,7 +52,12 @@ bank0 static uint8_t eff_receive(void) {
    uint8_t byte := 0;
    do {
       eff_scl_high := 0;
-      byte := (byte << 1) | (eff_sda & 1);
+      // Shift in place so the compiler does not call a shift helper on
+      // every bit. A set SDA bit increments the even, shifted byte.
+      byte := byte << 1;
+      if (eff_sda & 1) {
+         byte++;
+      }
       eff_scl_low := 0;
       bits--;
    }

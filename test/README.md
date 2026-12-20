@@ -32,9 +32,11 @@ also checks autodetected and forced-start PASS frames and an isolated matrix
 failure that retains the `X07` label.
 
 The EFF cases in `vcs_bankswitching_diagnostic.pl --stella` run the public
-EEPROM diagnostic with private NVRAM. They check all 2,048 persisted LFSR
-bytes independently of the ROM's readback, and require a last-byte mismatch
-in an isolated fixture to display FAIL with the `EFF` label.
+EEPROM diagnostic with private NVRAM. They check the blue WAIT raster and
+all four spinner glyphs, including captures during writes and reads. They
+also check all 2,048 persisted LFSR bytes independently of the ROM's readback,
+and require a last-byte mismatch in an isolated fixture to display FAIL
+with the `EFF` label.
 
 `vcs_unbanked_signatures.pl` builds the public 2K/4K profiles and checks their
 actual tail bytes, reserved ROM bounds, RESET vector and IRQ/BRK vector. The

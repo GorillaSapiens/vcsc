@@ -115,17 +115,23 @@ sub decode_png_rgb {
 }
 
 @ARGV>=2 && @ARGV<=3
-   or die "usage: $0 SNAPSHOT.png pass|fail [CART]\n";
-my $expect=lc($ARGV[1]);
-$expect eq 'pass' || $expect eq 'fail'
-   or die "result must be pass or fail\n";
+   or die "usage: $0 SNAPSHOT.png pass|fail|wait:SPINNER [CART]\n";
+my ($expect,$spinner)=split /:/,lc($ARGV[1]),2;
+my $waiting=$expect eq 'wait';
+($waiting ? defined($spinner) && $spinner =~ m{\A[-/\\|]\z} :
+            !defined($spinner) && ($expect eq 'pass' || $expect eq 'fail'))
+   or die "result must be pass, fail, or wait with a spinner glyph\n";
 my $cart=$ARGV[2] // 'F8';
 $cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|EFF|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
 my @center=$rgb_at->(int($width/2),int($height/2));
-if ($expect eq 'pass') {
+if ($waiting) {
+   $cart eq 'EFF' or die "WAIT layout is only certified here for EFF\n";
+   "@center" eq '28 31 167' or die "expected blue WAIT background: center=(@center)\n";
+}
+elsif ($expect eq 'pass') {
    $center[1] > $center[0]+30 && $center[1] > $center[2]+30
       or die "expected green pass background: center=(@center)\n";
 }
@@ -223,8 +229,29 @@ my %big=(
       qw(00000000 00000000 01111100 01111100 00111000 00111000 00111000 00111000
          00111000 00111000 01111100 01111100 00000000 00000000 00000000 00000000)],
    L=>[
-      qw(00000000 00000000 11100000 11100000 11100000 11100000 11100000 11100000
-         11100000 11100000 11111111 11111111 00000000 00000000 00000000 00000000)],
+       qw(00000000 00000000 11100000 11100000 11100000 11100000 11100000 11100000
+          11100000 11100000 11111111 11111111 00000000 00000000 00000000 00000000)],
+   w=>[
+       qw(00000000 00000000 00000000 00000000 00000000 11100111 11100111 11100111
+          11111111 11111111 11100111 11000011 00000000 00000000 00000000 00000000)],
+   i=>[
+       qw(00000000 00000000 00111000 00111000 00000000 00111000 00111000 00111000
+          00111000 00111000 00111000 00111000 00000000 00000000 00000000 00000000)],
+   t=>[
+       qw(00000000 00000000 00011000 00111000 00111000 11111110 11111110 00111000
+          00111000 00111000 00111110 00011110 00000000 00000000 00000000 00000000)],
+   '/'=>[
+       qw(00000000 00000000 00000010 00000110 00001110 00011110 00111100 01111000
+          11110000 11100000 11000000 10000000 00000000 00000000 00000000 00000000)],
+   '-'=>[
+       qw(00000000 00000000 00000000 00000000 00000000 00000000 11111110 11111110
+          00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000)],
+   '\\'=>[
+       qw(00000000 00000000 10000000 11000000 11100000 11110000 01111000 00111100
+          00011110 00001110 00000110 00000010 00000000 00000000 00000000 00000000)],
+   '|'=>[
+       qw(00000000 00111000 00111000 00111000 00111000 00111000 00111000 00111000
+          00111000 00111000 00111000 00111000 00111000 00000000 00000000 00000000)],
 );
 my %small=(
    # Mirrors the maintained default_ascii.c26 glyphs used by bank labels.
@@ -346,7 +373,8 @@ sub grade_line {
 # cartridge was migrated to six_glyph_big_wide_component with lowercase
 # " pass " long ago; keeping the old DPC special case made this grader stale.
 my $compact_result=0;
-my $result_text=$expect eq 'pass' ? ($compact_result ? ' PASS ' : ' pass ') : ' FAIL ';
+my $result_text=$waiting ? "wait $spinner" :
+                $expect eq 'pass' ? ($compact_result ? ' PASS ' : ' pass ') : ' FAIL ';
 my $cart_text;
 if ($cart eq 'poison') {
    $cart_text='poison';
@@ -372,20 +400,22 @@ my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected)
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
 
-if ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)$/) {
+if ($waiting || ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)$/)) {
    # Match standard FAIL positioning and colors, including the normal raster
    # when the BEF reset-only kernel must paint it independently.
-   $height == 228 && $top == 16 && $ub[1] == 97 && $lb[1] == 114 &&
-      $ub[0] == 52*$scale && $lb[0] == ($cart =~ /(?:SC|X07|EFF)$/ ? 65 : 73)*$scale
-      or die "$cart FAIL screen does not match the standard layout\n";
+   my $upper_y=$waiting && $spinner eq '|' ? 96 : 97;
+   my $upper_x=$waiting ? 36 : 52;
+   $height == 228 && $top == 16 && $ub[1] == $upper_y && $lb[1] == 114 &&
+      $ub[0] == $upper_x*$scale && $lb[0] == ($cart =~ /(?:SC|X07|EFF)$/ ? 65 : 73)*$scale
+       or die "$cart $expect screen does not match the standard layout\n";
    for my $y (0..$height-1) {
       for my $x (0..$width-1) {
          my $blank=$y<13 || $y>=205 ||
                    ($x<8*$scale && ($y==15 || $y==94 || $y==113)); # HMOVE bars
          my $want=$white_at{"$x,$y"} || $logo_expected{"$x,$y"} ? '232 232 230' :
-                  $blank ? '0 0 0' : '102 27 0';
+                   $blank ? '0 0 0' : $waiting ? '28 31 167' : '102 27 0';
          join(' ',$rgb_at->($x,$y)) eq $want
-            or die "$cart FAIL color mismatch at $x,$y\n";
+             or die "$cart $expect color mismatch at $x,$y\n";
       }
    }
 }

@@ -21,7 +21,7 @@ $(TARGET): $(SOURCE) status_font.c26 cart_type_font.c26 ../splash.c26 Makefile $
 	$(VCSC) -I . -I $(VCS_DIR) -Map $(@:.bin=.map) $(SOURCE) -o $@
 
 fonts:
-	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) $(VCS_DIR)/fonts/big_ascii.c26 $(FONT_SUBSET_DIR)/status_font.c26 status_glyphs ' pasFAIL'
+	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) $(VCS_DIR)/fonts/big_ascii.c26 $(FONT_SUBSET_DIR)/status_font.c26 status_glyphs ' pasFAILwit/-\|'
 	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) $(VCS_DIR)/fonts/default_ascii.c26 $(FONT_SUBSET_DIR)/cart_type_font.c26 cart_type_glyphs ' EF'
 
 play: $(TARGET)

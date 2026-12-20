@@ -56,9 +56,10 @@ or select X07 explicitly; other mapper selections are not supported.
 The [`eff/`](eff/) diagnostic builds `eff_diagnostic.bin`; `make play` runs it
 in an EFF-capable Stella. **It overwrites all 2,048 bytes of the cartridge
 EEPROM.** After a write sweep it resets the `$ACE1` LFSR seed and verifies the
-same byte pattern at every address. It shows blue during the test (one byte
-per frame, about 68 seconds at real speed), then the standard PASS/FAIL
-banner with the `EFF` label.
+same byte pattern at every address. During the test (one byte per frame,
+about 68 seconds at real speed), it shows the standard banner and `EFF`
+label on blue, with the same `wait` spinner as 3E Max. It then shows the
+standard green PASS or red FAIL screen.
 
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay

@@ -13,8 +13,11 @@ include "status_font.c26"
 include "cart_type_font.c26"
 
 uint8_t failure;
+uint8_t reading;
 uint16_t test_address;
 uint16_t test_lfsr;
+uint8_t spinner_frame;
+uint8_t spinner_index;
 
 inline void next_pattern(void) {
    // Maximal 16-bit Galois LFSR: x^16 + x^14 + x^13 + x^11 + 1.
@@ -26,32 +29,43 @@ inline void next_pattern(void) {
    }
 }
 
-bank0 void run_sweep(uint8_t reading) {
+inline void begin_sweep(void) {
    test_lfsr := 0xACE1;
    test_address := 0;
-   while (test_address < 2048 && !failure) {
-      vcs_ntsc_vsync();
-      vcs_ntsc_begin_vblank();
-      // One byte per frame leaves more than the EEPROM's 5 ms program
-      // time between writes, without losing sync on a real television.
-      if (reading) {
-         if (eff_read(test_address) != (uint8_t)test_lfsr) {
-            failure := 1;
-         }
-      }
-      else {
-         eff_write(test_address, (uint8_t)test_lfsr);
-      }
-      if (eff_error) {
+}
+
+inline void step_eeprom(void) {
+   // One byte per frame leaves more than the EEPROM's 5 ms program time
+   // between writes. The transaction and readback check run in VBLANK.
+   if (reading) {
+      if (eff_read(test_address) != (uint8_t)test_lfsr) {
          failure := 1;
       }
-      test_address++;
-      next_pattern();
-      vcs_ntsc_end_vblank();
-      vcs_ntsc_wait_scanlines(192);
-      vcs_ntsc_begin_overscan();
-      vcs_ntsc_end_overscan();
    }
+   else {
+      eff_write(test_address, (uint8_t)test_lfsr);
+   }
+   if (eff_error) {
+      failure := 1;
+   }
+}
+
+inline void advance_sweep(void) {
+   test_address++;
+   next_pattern();
+   if (!reading && test_address == 2048) {
+      reading := 1;
+      begin_sweep();
+   }
+}
+
+inline void load_wait(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[128]; // w
+   status_result_pointers[1] := (uint16_t)&status_glyphs[32]; // a
+   status_result_pointers[2] := (uint16_t)&status_glyphs[144]; // i
+   status_result_pointers[3] := (uint16_t)&status_glyphs[160]; // t
+   status_result_pointers[4] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[176] + ((uint16_t)spinner_index << 4);
 }
 
 inline void load_pass(void) {
@@ -72,45 +86,19 @@ inline void load_fail(void) {
    status_result_pointers[5] := (uint16_t)&status_glyphs[0];
 }
 
-bank0 void draw_result(void) {
-   status_result_init();
-   cart_type_init();
-   while (1) {
-      vcs_ntsc_vsync();
-      vcs_ntsc_begin_vblank();
-      status_result_vblank();
-      cart_type_vblank();
-      if (failure) {
-         load_fail();
-      }
-      else {
-         load_pass();
-      }
-      status_result_color := 0x0E;
-      cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
-      cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[8];
-      cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[16];
-      cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[16];
-      cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
-      cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
-      COLUBK := failure ? 0x20 : 0xC4;
-      COLUP0 := 0x0E;
-      COLUP1 := 0x0E;
-      diagnostic_splash_begin_visible();
-      diagnostic_splash_finish_prefix();
-      status_result_draw();
-      vcs_ntsc_component_handoff();
-      cart_type_draw();
-      vcs_ntsc_wait_visible_tail_scanlines(81);
-      diagnostic_splash_begin_overscan();
-      status_result_overscan();
-      cart_type_overscan();
-      vcs_ntsc_end_overscan();
-   }
+inline void draw_visible(void) {
+   diagnostic_splash_begin_visible();
+   diagnostic_splash_finish_prefix();
+   status_result_draw();
+   vcs_ntsc_component_handoff();
+   cart_type_draw();
+   vcs_ntsc_wait_visible_tail_scanlines(81);
+   diagnostic_splash_begin_overscan();
 }
 
 bank0 void main(void) {
-   COLUBK := 0x84;
+   status_result_init();
+   cart_type_init();
    PF0 := 0;
    PF1 := 0;
    PF2 := 0;
@@ -120,7 +108,49 @@ bank0 void main(void) {
    ENAM1 := 0;
    ENABL := 0;
    CTRLPF := 0;
-   run_sweep(0);
-   run_sweep(1);
-   draw_result();
+   begin_sweep();
+   cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[8];
+   cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[16];
+   cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[16];
+   cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
+   while (1) {
+      uint8_t waiting := !failure && test_address < 2048;
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      status_result_vblank();
+      cart_type_vblank();
+      if (waiting) {
+         step_eeprom();
+         load_wait();
+         COLUBK := 0x84;
+      }
+      else {
+         if (failure) {
+            load_fail();
+            COLUBK := 0x20;
+         }
+         else {
+            load_pass();
+            COLUBK := 0xC4;
+         }
+      }
+      status_result_color := 0x0E;
+      COLUP0 := 0x0E;
+      COLUP1 := 0x0E;
+      draw_visible();
+      status_result_overscan();
+      cart_type_overscan();
+      if (waiting) {
+         advance_sweep();
+         // Match 3E Max: / - \ |, one step every 15 frames.
+         spinner_frame++;
+         if (spinner_frame == 15) {
+            spinner_frame := 0;
+            spinner_index := (spinner_index + 1) & 3;
+         }
+      }
+      vcs_ntsc_end_overscan();
+   }
 }
