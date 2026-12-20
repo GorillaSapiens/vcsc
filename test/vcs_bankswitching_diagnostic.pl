@@ -248,7 +248,7 @@ sub run_stella_certification {
       unlink glob(File::Spec->catfile($snapdir,'*.png'));
       my $run_user=File::Spec->catdir($user_root,$label); make_path($run_user);
        my @cmd=(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,$run_user),'-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0','-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0','-video','software','-turbo','1','-audio.enabled','0',
-                '-bs',$arg{mapper},'--capture-frames',$snap_frame,'--capture-dir',$snapdir,
+                 '-bs',$arg{mapper},'--capture-frames',($arg{frame} // $snap_frame),'--capture-dir',$snapdir,
                 '-exitlauncher','0','-confirmexit','0',
                '-userdir',$run_user);
       push @cmd,'-startbank',$arg{start} if defined $arg{start};
@@ -374,6 +374,48 @@ sub run_stella_certification {
        unlink($rom) or die "remove old $rom: $!\n" if -e $rom;
        require_ok('build X07 failure fixture','make','--no-print-directory','-C',$x07_example,"BUILD_DIR=$build");
        $run_one->(label=>'x07_ordered_fail',mapper=>'X07',start=>15,rom=>$rom,result=>'fail',cart=>'X07');
+    }
+    my $eff_example=File::Spec->catdir($repo,qw(examples 07_diagnostics bankswitching eff));
+    for my $failed (0,1) {
+       my $label=$failed ? 'eff_eeprom_fail' : 'eff_eeprom_pass';
+       next unless $selected->($label);
+       my $build=File::Spec->catdir($stella_tmp,$label);
+       make_path($build);
+       my @args;
+       if ($failed) {
+          # A mismatched last byte must show FAIL even after the other 2047
+          # readbacks succeed. Keep the public ROM and its label untouched.
+          my $path=File::Spec->catfile($build,'eff_failure_fixture.c26');
+          my $fixture=read_file(File::Spec->catfile($eff_example,'eff_diagnostic.c26'));
+          ($fixture =~ s/!= \(uint8_t\)test_lfsr/!= ((uint8_t)test_lfsr ^ (uint8_t)(test_address == 2047))/g)==1
+             or die "EFF readback comparison not found\n";
+          open(my $fh,'>',$path) or die "write $path: $!\n";
+          print {$fh} $fixture;
+          close($fh) or die "close $path: $!\n";
+          # Resolve ../splash.c26 through the original example include path.
+          push @args,"SOURCE=$path";
+       }
+       my $rom=File::Spec->catfile($build,'eff_diagnostic.bin');
+       require_ok('build EFF diagnostic','make','--no-print-directory','-C',$eff_example,"BUILD_DIR=$build",@args);
+       my $bytes=read_file($rom);
+       length($bytes)==65536 && substr($bytes,-8,4) eq 'EFFB'
+          or die "EFF image layout or detection signature is wrong\n";
+       for my $bank (0..15) {
+          substr($bytes,4096*$bank+0xFF4,2) eq "\x00\x01"
+             or die "EFF SDA samples missing in physical bank $bank\n";
+       }
+       my $nvram=File::Spec->catfile($user_root,$label,'nvram','eff_diagnostic_eeprom.dat');
+       unlink($nvram) or die "remove stale $nvram: $!\n" if -e $nvram;
+       # Each of the 4096 transactions occupies one frame, on real hardware too.
+       $run_one->(label=>$label,mapper=>$failed ? 'EFF' : 'AUTO',cart=>'EFF',rom=>$rom,
+          frame=>4200,result=>$failed ? 'fail' : 'pass',attempts=>1);
+       my $state=0xACE1;
+       my $expected='';
+       for (1..2048) {
+          $expected.=chr($state & 255);
+          $state=($state >> 1) ^ (($state & 1) ? 0xB400 : 0);
+       }
+       read_file($nvram) eq $expected or die "EFF saved EEPROM differs from the 2048-byte LFSR pattern\n";
     }
    if ($selected->('poisoned_failure')) {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];

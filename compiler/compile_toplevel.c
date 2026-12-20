@@ -501,6 +501,7 @@ bool compile_cartridge_supports_bankcall(void) {
           !strcmp(compiled_cartridge_signature, "EF") ||
           !strcmp(compiled_cartridge_signature, "EFEF") ||
           !strcmp(compiled_cartridge_signature, "EFSC") ||
+          !strcmp(compiled_cartridge_signature, "EFFB") ||
           !strcmp(compiled_cartridge_signature, "FA") ||
           !strcmp(compiled_cartridge_signature, "DPC") ||
           !strcmp(compiled_cartridge_signature, "FA2") ||

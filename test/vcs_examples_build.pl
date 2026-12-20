@@ -149,6 +149,7 @@ sub profile_from_source {
    return '3ex' if $text =~ /^\s*instantiate\s+"3EX\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3EX_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
    return 'fc' if $text =~ /^\s*instantiate\s+"FC\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_FC_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
    return 'f0' if $text =~ /^\s*include\s+"F0\/mapper\.c26"\s*$/m;
+   return 'eff' if $text =~ /^\s*include\s+"EFF\/mapper\.c26"\s*$/m;
    return 'dpc' if $text =~ /^\s*include\s+"DPC\/mapper\.c26"\s*$/m;
    return 'f8sc' if $text =~ /^\s*include\s+"F8SC\/mapper\.c26"\s*$/m;
    return 'f6' if $text =~ /^\s*include\s+"F6\/mapper\.c26"\s*$/m;
@@ -340,13 +341,13 @@ for my $entry (@examples) {
       : $profile eq 'fa2' ? 28672
       : ($profile eq 'f6' || $profile eq 'f6sc' || $profile eq 'jane') ? 16384
       : ($profile eq 'f4' || $profile eq 'f4sc' || $profile eq 'omni') ? 32768
-      : $profile eq 'f0' ? 65536
+      : ($profile eq 'f0' || $profile eq 'eff') ? 65536
       : 4096;
    length($rom)==$expected_size
       or die "$dir produced ".length($rom)." bytes, expected $expected_size\n";
    my %known_signature=map { $_=>1 } (
       "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "F6\0\0", "F6SC",
-      "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "FC\0\0", "F0\0\0", "DPC\0",
+       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFFB", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "FC\0\0", "F0\0\0", "DPC\0",
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC
    # appends non-CPU-addressable display/poly data after its two F8 program

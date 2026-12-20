@@ -114,6 +114,7 @@ my @cases=(
    [qw(3e 3e_diagnostic.c26)],
    [qw(dpc dpc_diagnostic.c26)],
    [qw(x07 x07_diagnostic.c26)],
+   [qw(eff eff_diagnostic.c26)],
 );
 
 for my $case (@cases) {

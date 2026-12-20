@@ -2043,6 +2043,13 @@ static int c26_topology_is_3ex(const linker_config_t *cfg)
           cart->signature[2] == 'X' && cart->signature[3] == 0;
 }
 
+//! @brief Return whether the topology is EF with the EFF EEPROM extension.
+static int c26_topology_is_eff(const linker_config_t *cfg)
+{
+   return cfg && (cfg->topology_cartridge.present_mask & 0x80u) &&
+          memcmp(cfg->topology_cartridge.signature, "EFFB", 4) == 0;
+}
+
 //! @brief Return whether the C26 topology is the 4K BF/DF/EF family.
 static int c26_topology_is_bef(const linker_config_t *cfg)
 {
@@ -2056,7 +2063,8 @@ static int c26_topology_is_bef(const linker_config_t *cfg)
           cart->signature[1] == 'F' &&
           ((cart->signature[2] == 0 && cart->signature[3] == 0) ||
            (cart->signature[2] == cart->signature[0] && cart->signature[3] == 'F') ||
-           (cart->signature[2] == 'S' && cart->signature[3] == 'C'));
+           (cart->signature[2] == 'S' && cart->signature[3] == 'C') ||
+           c26_topology_is_eff(cfg));
 }
 
 //! @brief Return whether the topology uses X07's below-window selectors.
@@ -2779,6 +2787,11 @@ static void validate_c26_topology(linker_config_t *cfg)
    threef_family = c26_topology_is_3f_family(cfg);
    fc_profile = c26_topology_is_fc(cfg);
    f0_profile = c26_topology_is_f0(cfg);
+
+   if (c26_topology_is_eff(cfg) && cfg->topology_bank_count != 16u) {
+      fprintf(stderr, "vcsc-ld: EFF requires sixteen 4K banks\n");
+      exit(1);
+   }
 
    if (c26_topology_is_x07(cfg)) {
       if (cfg->topology_bank_count != 16u) {
@@ -13617,6 +13630,15 @@ static void write_flat_binary(const char *path, const linker_config_t *cfg,
                size_t at = link_image_offset(bank->file_index, (uint16_t)logical);
                if (image->used[at])
                   byte = image->bytes[at];
+               if ((offset == 0xff4u || offset == 0xff5u) && c26_topology_is_eff(cfg)) {
+                  /* SDA selects one of two adjacent ROM bytes on a read of $1FF4. */
+                  if (image->used[at]) {
+                     fprintf(stderr, "vcsc-ld: EFF bank '%s' occupies the reserved SDA sample bytes\n",
+                             bank->name);
+                     exit(1);
+                  }
+                  byte = (uint8_t)(offset - 0xff4u);
+               }
             }
             (void)topology_signature_byte(cfg, bank->file_index,
                                           bank->image_size, offset, &byte);

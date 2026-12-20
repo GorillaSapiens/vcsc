@@ -1,0 +1,118 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+// Include after EFF/mapper.c26. Byte access to the on-cartridge 24LC16B.
+
+uint8_t eff_scl_low  @[none/0x1FF0];
+uint8_t eff_scl_high @[none/0x1FF1];
+uint8_t eff_sda_low  @[none/0x1FF2];
+uint8_t eff_sda_high @[none/0x1FF3];
+uint8_t eff_sda      @[0x1FF4/none];
+
+// Cleared on success, set on a missing acknowledgement or address >= 2048.
+// eff_read returns 0xFF on failure; check this byte to distinguish real 0xFF.
+uint8_t eff_error;
+
+inline void eff_start(void) {
+   eff_sda_high := 0;
+   eff_scl_high := 0;
+   eff_sda_low := 0;
+   eff_scl_low := 0;
+}
+
+inline void eff_stop(void) {
+   eff_sda_low := 0;
+   eff_scl_high := 0;
+   eff_sda_high := 0;
+}
+
+bank0 static uint8_t eff_send(uint8_t byte) {
+   uint8_t bits := 8;
+   uint8_t nack;
+   do {
+      if (byte & 0x80) {
+         eff_sda_high := 0;
+      }
+      else {
+         eff_sda_low := 0;
+      }
+      eff_scl_high := 0;
+      eff_scl_low := 0;
+      byte := byte << 1;
+      bits--;
+   }
+   while (bits);
+   eff_sda_high := 0;
+   eff_scl_high := 0;
+   nack := eff_sda & 1;
+   eff_scl_low := 0;
+   return nack;
+}
+
+bank0 static uint8_t eff_receive(void) {
+   uint8_t bits := 8;
+   uint8_t byte := 0;
+   do {
+      eff_scl_high := 0;
+      byte := (byte << 1) | (eff_sda & 1);
+      eff_scl_low := 0;
+      bits--;
+   }
+   while (bits);
+   // The master leaves SDA released for the ninth clock (NACK).
+   eff_scl_high := 0;
+   eff_scl_low := 0;
+   return byte;
+}
+
+bank0 static uint8_t eff_begin(uint8_t control) {
+   // A real EEPROM can NACK while a write is in progress. Poll without
+   // commandeering the RIOT timer; bound the wait if the device is absent.
+   uint8_t attempts := 64;
+   eff_scl_low := 0;
+   eff_stop();
+   do {
+      eff_start();
+      if (!eff_send(control)) {
+         return 1;
+      }
+      eff_stop();
+      attempts--;
+   }
+   while (attempts);
+   return 0;
+}
+
+bank0 uint8_t eff_read(uint16_t addr) {
+   uint8_t control := 0xA0 | ((uint8_t)(addr >> 8) << 1);
+   uint8_t byte;
+   eff_error := 1;
+   if (addr >= 2048 || !eff_begin(control)) {
+      return 0xFF;
+   }
+   if (eff_send((uint8_t)addr)) {
+      eff_stop();
+      return 0xFF;
+   }
+   eff_start();
+   if (eff_send(control | 1)) {
+      eff_stop();
+      return 0xFF;
+   }
+   byte := eff_receive();
+   eff_stop();
+   eff_error := 0;
+   return byte;
+}
+
+bank0 void eff_write(uint16_t addr, uint8_t data) {
+   uint8_t control := 0xA0 | ((uint8_t)(addr >> 8) << 1);
+   eff_error := 1;
+   if (addr >= 2048 || !eff_begin(control)) {
+      return;
+   }
+   if (!eff_send((uint8_t)addr) && !eff_send(data)) {
+      eff_error := 0;
+   }
+   // The chip programs the byte after STOP. The next API call polls until
+   // it can start its own transaction.
+   eff_stop();
+}

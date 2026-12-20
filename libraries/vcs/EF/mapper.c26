@@ -12,7 +12,11 @@ alias VCSC_BEF_ROM_SIZE $size:0x0f00
 
 cartridge {
    $bankcall
+#ifdef VCSC_USE_EFF
+   $fill:0xff $signature:EFFB
+#else
    $fill:0xff $signature:EFEF
+#endif
    $trampoline_offset:0x0f00 $trampoline_size:0x00ce
    $vector_bridge_offset:0x0fce $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

@@ -120,7 +120,7 @@ my $expect=lc($ARGV[1]);
 $expect eq 'pass' || $expect eq 'fail'
    or die "result must be pass or fail\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|poison)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|EFF|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -335,7 +335,7 @@ sub grade_line {
    # glyph slots. Three-letter labels deliberately use one leading and two
    # trailing blank slots, so their visible pixels sit half a glyph left while
    # the six-slot field itself remains centered.
-   $expected_cx -= 4*$xs if ($cart eq 'DPC' || $cart eq 'FA2' || $cart eq 'X07') && $name =~ /^cart type/;
+   $expected_cx -= 4*$xs if $cart =~ /^(?:DPC|FA2|X07|EFF)$/ && $name =~ /^cart type/;
    abs($cx-$expected_cx) <= 2*$xs
       or die "$name is not horizontally centered: bbox=$minx-$maxx image_width=$width\n";
    return ($minx,$miny,$maxx,$maxy,$xs,$ys);
@@ -351,14 +351,8 @@ my $cart_text;
 if ($cart eq 'poison') {
    $cart_text='poison';
 }
-elsif ($cart eq 'DPC') {
-   $cart_text=' DPC  ';
-}
-elsif ($cart eq 'FA2') {
-   $cart_text=' FA2  ';
-}
-elsif ($cart eq 'X07') {
-   $cart_text=' X07  ';
+elsif ($cart =~ /^(?:DPC|FA2|X07|EFF)$/) {
+   $cart_text=' '.$cart.'  ';
 }
 elsif ($cart =~ /SC$/ || $cart eq 'OMNI') {
    $cart_text=' '.$cart.' ';
@@ -378,11 +372,11 @@ my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected)
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
 
-if ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07)$/) {
+if ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)$/) {
    # Match standard FAIL positioning and colors, including the normal raster
    # when the BEF reset-only kernel must paint it independently.
    $height == 228 && $top == 16 && $ub[1] == 97 && $lb[1] == 114 &&
-      $ub[0] == 52*$scale && $lb[0] == ($cart eq 'X07' || $cart =~ /SC$/ ? 65 : 73)*$scale
+      $ub[0] == 52*$scale && $lb[0] == ($cart =~ /(?:SC|X07|EFF)$/ ? 65 : 73)*$scale
       or die "$cart FAIL screen does not match the standard layout\n";
    for my $y (0..$height-1) {
       for my $x (0..$width-1) {

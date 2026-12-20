@@ -1,0 +1,6 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+
+// EFF has the same bank and reset selectors as EF. EFFB tells the linker
+// to supply the SDA sample bytes and lets Stella detect the EEPROM mapper.
+alias VCSC_USE_EFF 1
+include "EF/mapper.c26"

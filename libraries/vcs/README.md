@@ -699,7 +699,7 @@ remain in startup physical bank 0 at `$FFFC-$FFFF`.
 
 The complete public mapper-signature catalog (including unbanked profiles) is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
-`F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`,
+`F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
 `3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
@@ -719,6 +719,16 @@ as `bit.z $00`) out of bank 15 unless those operands have been audited.
 Include `X07/mapper.c26` in each C26 translation unit that uses these
 bindings, rather than mixing X07 and stock TIA declarations in one link.
 RIOT RAM and ordinary banked calls work in all sixteen banks.
+
+`EFF/mapper.c26` uses EF's sixteen 4 KiB ROM banks and adds the `EFFB`
+signature and SDA sample bytes for Stella. After including the mapper,
+include `EFF/eff.c26` for `uint8_t eff_read(uint16_t addr)` and
+`void eff_write(uint16_t addr, uint8_t data)`, for byte addresses 0–2047.
+`eff_error` is nonzero after an invalid address or a missing EEPROM
+acknowledgement; a failed read returns `$FF`. Writes start programming at
+STOP. The next read or write waits for readiness with bounded ACK polling.
+These functions run in logical `bank0` and do not touch the RIOT timer.
+EEPROM emulation is provided by Stella; it is not modeled in `vcsc-sim`.
 
 Unmarked functions and const objects are placed automatically.  Hard source
 pins use named memory modifiers matching the profile:

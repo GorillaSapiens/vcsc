@@ -35,8 +35,8 @@ This is a source inventory, not a claim that every hardware feature or ROM size 
 
 | Status | Count | Stella names |
 | --- | ---: | --- |
-| VCSC profile | 33 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `UA`, `UASW`, `WD`, `X07` |
-| No VCSC profile | 19 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `EFF`, `ELF`, `GL`, `MDM`, `MVC`, `SB`, `TVBOY`, `WF8` |
+| VCSC profile | 34 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `UA`, `UASW`, `WD`, `X07` |
+| No VCSC profile | 18 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `SB`, `TVBOY`, `WF8` |
 | Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
 | Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
 | Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
@@ -55,6 +55,8 @@ Compatibility details that affect profile selection:
   `Cart3EX.cxx` sizes RAM from image byte `size-6` (count minus one) in 1K units.
 - **E7 is missing**: its fixed upper ROM, selectable lower ROM/RAM and separately
   banked 256-byte RAM window (`CartE7.hxx`) are not provided by VCSC's E0 profile.
+- **EFF** reuses EF's ROM selectors and adds a 2 KiB I²C EEPROM. The library's
+  byte API and EEPROM diagnostic are tested in Stella, not `vcsc-sim`.
 - **FA2 is partial**: VCSC emits clean 24K/28K payloads. Stella also handles
   wrapped images and Harmony flash persistence (`CartFA2.cxx`). **E0** is a
   supported but deliberately constrained placement model: VCSC keeps banks 6/7

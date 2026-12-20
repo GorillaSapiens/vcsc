@@ -53,6 +53,13 @@ bank-dependent TIA bindings in banks 14 and 15. The standard banner and
 `X07` label stay in bank 0 for both PASS and FAIL. Run with X07 autodetection
 or select X07 explicitly; other mapper selections are not supported.
 
+The [`eff/`](eff/) diagnostic builds `eff_diagnostic.bin`; `make play` runs it
+in an EFF-capable Stella. **It overwrites all 2,048 bytes of the cartridge
+EEPROM.** After a write sweep it resets the `$ACE1` LFSR seed and verifies the
+same byte pattern at every address. It shows blue during the test (one byte
+per frame, about 68 seconds at real speed), then the standard PASS/FAIL
+banner with the `EFF` label.
+
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay
 finishes the last complete pixel row; a calibrated TIM64T preload of 33 accounts
@@ -102,7 +109,7 @@ four-byte mapper signature at logical addresses `$xFF8-$xFFB` (eight bytes befor
 ASCII-NUL padded except where the mapper's detector requires a four-letter tag.
 The complete public catalog, including unbanked profiles, is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
-`F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
+`F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
 `3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, and `X07\0`.
 Only the final CPU-mapped bank in file order contains the signature; later DPC data-only chunks are excluded. Selector-hotspot addresses are valid storage
