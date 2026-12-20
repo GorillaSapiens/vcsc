@@ -493,10 +493,13 @@ bool compile_cartridge_supports_bankcall(void) {
           !strcmp(compiled_cartridge_signature, "F4") ||
           !strcmp(compiled_cartridge_signature, "F4SC") ||
           !strcmp(compiled_cartridge_signature, "BF") ||
+          !strcmp(compiled_cartridge_signature, "BFBF") ||
           !strcmp(compiled_cartridge_signature, "BFSC") ||
           !strcmp(compiled_cartridge_signature, "DF") ||
+          !strcmp(compiled_cartridge_signature, "DFDF") ||
           !strcmp(compiled_cartridge_signature, "DFSC") ||
           !strcmp(compiled_cartridge_signature, "EF") ||
+          !strcmp(compiled_cartridge_signature, "EFEF") ||
           !strcmp(compiled_cartridge_signature, "EFSC") ||
           !strcmp(compiled_cartridge_signature, "FA") ||
           !strcmp(compiled_cartridge_signature, "DPC") ||

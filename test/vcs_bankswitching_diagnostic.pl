@@ -321,19 +321,23 @@ sub run_stella_certification {
    for my $profile (bef_profiles()) {
       my ($mapper)=@$profile;
       my $label=lc($mapper).'_ordered_pass';
-      next unless $selected->($label);
+      my $wrong_label=lc($mapper).'_wrong_mapper';
+      my $wrong=$mapper =~ /SC$/ ? substr($mapper,0,2) : $mapper eq 'EF' ? 'F0' : 'SB';
+      next unless $selected->($label) || $selected->($wrong_label);
       my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,$profile);
-      $run_one->(label=>$label,mapper=>$mapper,start=>0,rom=>$rom);
+      $run_one->(label=>$label,mapper=>'AUTO',cart=>$mapper,start=>0,rom=>$rom);
+      $run_one->(label=>$wrong_label,mapper=>$wrong,start=>0,rom=>$rom,
+                 result=>'fail',cart=>'guard',attempts=>1);
    }
    if ($selected->('efsc_ordered_fail')) {
       my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,[EFSC=>16],1);
-      $run_one->(label=>'efsc_ordered_fail',mapper=>'EFSC',start=>0,rom=>$rom,result=>'fail');
+      $run_one->(label=>'efsc_ordered_fail',mapper=>'EFSC',start=>0,rom=>$rom,result=>'fail',cart=>'poison');
    }
    if ($selected->('poisoned_failure')) {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];
       my($rom)=build_matrix_rom($driver,$vcs,$source,$stella_tmp,$profile,0,1);
       $run_one->(label=>'poisoned_failure',mapper=>'F8SC',start=>0,reset=>1,
-                  rom=>$rom,result=>'fail',cart=>'??????');
+                  rom=>$rom,result=>'fail',cart=>'poison');
    }
    my @omni_runs=grep { $selected->($_->{label}) }
       ({label=>'omni_f4_failure_default'},
@@ -384,8 +388,8 @@ $source_text =~ /load_status_pass.*status_big_glyphs\s*\[\s*16\s*\].*status_big_
    or die "diagnostic pass pointer order is not blank\/p\/a\/s\/s\/blank\n";
 $source_text =~ /load_status_fail.*status_big_glyphs\s*\[\s*64\s*\].*status_big_glyphs\s*\[\s*80\s*\].*status_big_glyphs\s*\[\s*96\s*\].*status_big_glyphs\s*\[\s*112\s*\]/s
    or die "diagnostic FAIL pointer order is not blank\/F\/A\/I\/L\/blank\n";
-$source_text =~ /#ifdef\s+POISONED_RESULT.*status_small_glyphs\s*\[\s*56\s*\]/s
-   or die "diagnostic poison cart type is not six question marks\n";
+$source_text =~ /inline void load_cart_type\(void\) \{\s*#ifdef POISONED_RESULT\s+[^#]+&poison_glyphs\[32\]/s
+   or die "diagnostic does not load the poison label\n";
 $source_text !~ /asm\s+lda\s+#(?:<|>)\{?(?:status_(?:big|small)_glyphs|cart_type_glyphs)/
    or die "diagnostic glyph-pointer setup still uses inline asm\n";
 $source_text =~ /diagnostic_splash_begin_visible\s*\(\s*\).*diagnostic_splash_finish_prefix\s*\(\s*\).*status_result_draw\s*\(\s*\).*vcs_ntsc_component_handoff\s*\(\s*\).*cart_type_draw\s*\(\s*\).*vcs_ntsc_wait_visible_tail_scanlines\s*\(\s*81\s*\).*diagnostic_splash_begin_overscan\s*\(\s*\)/s

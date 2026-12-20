@@ -2054,6 +2054,7 @@ static int c26_topology_is_bef(const linker_config_t *cfg)
            cart->signature[0] == 'E') &&
           cart->signature[1] == 'F' &&
           ((cart->signature[2] == 0 && cart->signature[3] == 0) ||
+           (cart->signature[2] == cart->signature[0] && cart->signature[3] == 'F') ||
            (cart->signature[2] == 'S' && cart->signature[3] == 'C'));
 }
 
@@ -9719,6 +9720,11 @@ static int startup_data_is_safe(const linker_config_t *cfg, const input_set_t *i
 
    for (i = 0; i < in->object_count; ++i) {
       const object_file_t *obj = &in->objects[i];
+      /* A custom reset may explicitly tail-enter the full startup body.
+         Selecting a compact runtime would then pull both weak runtimes. */
+      for (j = 0; j < obj->undef_count; ++j)
+         if (strcmp(obj->undefs[j], "__vcsc_startup_full") == 0)
+            return 0;
       for (j = 0; j < obj->layout_count; ++j) {
          const object_layout_t *lay = &obj->layouts[j];
 

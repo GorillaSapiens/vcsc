@@ -82,6 +82,10 @@ uint8_t diagnostic_superchip_index;
 // regenerates them; ordinary example builds do not require Perl.
 include "status_font.c26"
 include "cart_type_font.c26"
+#ifdef POISONED_RESULT
+alias DIAGNOSTIC_POISON_BANK bank0
+include "../poison_font.c26"
+#endif
 
 inline void load_status_pass(void) {
    status_result_pointers[0] := (uint16_t)&status_big_glyphs[0];
@@ -105,13 +109,12 @@ inline void load_status_fail(void) {
 
 inline void load_cart_type(void) {
 #ifdef POISONED_RESULT
-   // The poison diagnostic deliberately withholds its mapper identity.
-   cart_type_pointers[0] := (uint16_t)&status_small_glyphs[56];
-   cart_type_pointers[1] := (uint16_t)&status_small_glyphs[56];
-   cart_type_pointers[2] := (uint16_t)&status_small_glyphs[56];
-   cart_type_pointers[3] := (uint16_t)&status_small_glyphs[56];
-   cart_type_pointers[4] := (uint16_t)&status_small_glyphs[56];
-   cart_type_pointers[5] := (uint16_t)&status_small_glyphs[56];
+   cart_type_pointers[0] := (uint16_t)&poison_glyphs[0];
+   cart_type_pointers[1] := (uint16_t)&poison_glyphs[8];
+   cart_type_pointers[2] := (uint16_t)&poison_glyphs[16];
+   cart_type_pointers[3] := (uint16_t)&poison_glyphs[24];
+   cart_type_pointers[4] := (uint16_t)&poison_glyphs[8];
+   cart_type_pointers[5] := (uint16_t)&poison_glyphs[32];
 #else
 #ifdef SUPERCHIP_TEST
    // blank / F / mapper-digit / S / C / blank

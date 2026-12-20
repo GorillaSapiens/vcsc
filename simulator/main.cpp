@@ -631,6 +631,8 @@ static std::string c26_signature_mapper(const std::string& signature) {
          break;
       mapper.push_back(signature[i++]);
    }
+   if (mapper == "BFBF" || mapper == "DFDF" || mapper == "EFEF")
+      mapper.resize(2);
    return mapper;
 }
 

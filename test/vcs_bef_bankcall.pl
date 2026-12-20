@@ -60,6 +60,14 @@ for my $profile (bef_profiles()) {
    my $sc=$mapper =~ /SC$/;
    my ($bin,$map_path)=build_bef_matrix_rom($repo,$tmp,$profile);
    my $map=read_file($map_path);
+   my $rom=read_file($bin);
+   my $common=substr($rom,0xE00,0xF0);
+   for my $physical (0..$banks-1) {
+      my $offset=$physical*4096;
+      substr($rom,$offset+0xE00,0xF0) eq $common &&
+      ord(substr($rom,$offset+0xEF0,1))==($physical ^ 0xA5)
+         or die "$mapper reset probe or identity differs in file bank $physical\n";
+   }
    $map =~ /^\s*common-offset=\$F00\b.*\bused=\$048\b.*\btarget-passing=inline\s+generic-jsr=\$048\s+entries=0\s+jmp=0\s+jsr=0\b/m &&
    $map !~ /^\s+JSR entry=/m or die "$mapper did not use only the fixed generic inline-target block\n";
    my %pairs;

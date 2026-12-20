@@ -33,6 +33,16 @@ o26 per-object segment limit without changing mapper corridors or coverage.
 The SC variants also verify reset-time RAM initialization and leave RAM dirty
 for the next reset. `make play` runs Stella at `STELLA_SPEED=1000` by default.
 
+Before startup or the call matrix, BEF diagnostics read a fixed, unique ROM
+marker through every selector. Superchip builds also verify the split RAM
+ports at the verified home bank before initialization. On a mismatch, the
+replicated reset code draws a compact white `FAIL` on the usual dark-red
+background without another bank switch. The normal result keeps the shared
+banner, fonts and mapper label; injected-failure builds show `poison` instead
+of the mapper label. The fallback requires the emulator to fetch the replicated
+reset vectors and boot code; a decoder that prevents reset or rejects the
+image cannot be guaranteed to display anything.
+
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay
 finishes the last complete pixel row; a calibrated TIM64T preload of 33 accounts
@@ -78,9 +88,10 @@ selector-value descriptors for lower banks and `$FF` for their fixed final bank.
 
 The public VCSC cartridge profiles also stamp the final physical bank with a
 four-byte mapper signature at logical addresses `$xFF8-$xFFB` (eight bytes before that bank ends). Short mapper names are
-ASCII-NUL padded. The complete public catalog, including unbanked profiles, is
+ASCII-NUL padded except where the mapper's detector requires a four-letter tag.
+The complete public catalog, including unbanked profiles, is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
-`F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
+`F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
 `3E\0\0`, `3EX\0`, `F0\0\0`, and `FC\0\0`.
 Only the final CPU-mapped bank in file order contains the signature; later DPC data-only chunks are excluded. Selector-hotspot addresses are valid storage

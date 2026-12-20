@@ -110,9 +110,10 @@ for my $p (@profiles) {
 
    if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|EF|DF|BF|EFSC|DFSC|BFSC|OMNI)$/) {
       my $rom=read_file($generic_bin);
-      my $want=$name . ("\0" x (4-length($name)));
+      my $tag=$name =~ /^(?:BF|DF|EF)$/ ? $name x 2 : $name;
+      my $want=$tag . ("\0" x (4-length($tag)));
       substr($rom,-8,4) eq $want
-         or die "$name final-bank signature is not NUL-padded at \$xFF8-\$xFFB\n";
+         or die "$name final-bank signature is incorrect at \$xFF8-\$xFFB\n";
       if ($banks > 1) {
          my $bank_size = int($output_size / $banks);
          for my $file_bank (0..$banks-2) {
@@ -120,7 +121,7 @@ for my $p (@profiles) {
                or die "$name signature was duplicated into file bank $file_bank\n";
          }
       }
-      $text =~ /\$signature:\Q$name\E\b/
+      $text =~ /\$signature:\Q$tag\E\b/
          or die "$name profile does not declare its cartridge signature\n";
    }
 

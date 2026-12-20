@@ -120,7 +120,7 @@ my $expect=lc($ARGV[1]);
 $expect eq 'pass' || $expect eq 'fail'
    or die "result must be pass or fail\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|\?{6})$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|poison|guard)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -148,6 +148,29 @@ for my $y (0..$height-1) {
    }
 }
 @white or die "white diagnostic text missing\n";
+
+if ($cart eq 'guard') {
+   $expect eq 'fail' or die "the guard screen must be FAIL\n";
+   my @rows=qw(111011101110100 100010100100100 110011100100100 100010100100100 100010101110111);
+   my $scale=$width/160;
+   $scale==int($scale) && $scale>=1 && $scale<=4 or die "unsupported guard scale\n";
+   my $top=$white[0][1];
+   abs($top+10-$height/2)<=16 or die "guard text is not vertically centered\n";
+   my %wanted;
+   for my $y (0..19) {
+      my $row=$rows[int($y/4)];
+      for my $x (0..(60*$scale)-1) {
+         next if substr($row,int($x/(4*$scale)),1) eq '0';
+         $wanted{(48*$scale+$x).','.($top+$y)}=1;
+      }
+   }
+   @white==keys(%wanted) or die "wrong guard white pixel count: ".scalar(@white)." vs ".keys(%wanted)."\n";
+   for my $pt (@white) {
+      $wanted{join(',',@$pt)} or die "guard FAIL glyph mismatch at @$pt\n";
+   }
+   print "Mapper guard FAIL raster matched\n";
+   exit 0;
+}
 
 # Grade the new logo independently against the PNG, then remove ONLY its
 # verified pixels from the unchanged exact result/cart glyph grading below.
@@ -251,7 +274,11 @@ my %small=(
    D=>[qw(01111110 01100011 01100011 01100011 01100011 01100011 01100011 01111110)],
    0=>[qw(00111110 01100011 01100111 01101111 01111011 01110011 01100011 00111110)],
    2=>[qw(00111110 01100011 00000011 00000011 00111110 01100000 01100000 01111111)],
-   '?'=>[qw(00111110 01100011 00000011 00000110 00011100 00000000 00011100 00011100)],
+   p=>[qw(00000000 00000000 01111110 01100011 01100011 01111110 01100000 01100000)],
+   o=>[qw(00000000 00000000 00000000 00111110 01100011 01100011 01100011 00111110)],
+   i=>[qw(00011100 00000000 00111100 00011100 00011100 00011100 00011100 00111110)],
+   s=>[qw(00000000 00000000 00111111 01100000 00111110 00000011 01100011 00111110)],
+   n=>[qw(00000000 00000000 00000000 01111110 01100011 01100011 01100011 01100011)],
 );
 
 sub expected_bitmap {
@@ -342,8 +369,8 @@ sub grade_line {
 my $compact_result=0;
 my $result_text=$expect eq 'pass' ? ($compact_result ? ' PASS ' : ' pass ') : ' FAIL ';
 my $cart_text;
-if ($cart eq '??????') {
-   $cart_text='??????';
+if ($cart eq 'poison') {
+   $cart_text='poison';
 }
 elsif ($cart eq 'DPC') {
    $cart_text=' DPC  ';

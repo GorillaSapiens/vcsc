@@ -22,6 +22,7 @@ uint8_t stack_before;
 uint8_t stack_after;
 
 include "bef_rows.c26"
+include "bef_guard.c26"
 
 bank0 void main(void) {
    failure := 0;

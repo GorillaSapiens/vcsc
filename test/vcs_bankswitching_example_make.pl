@@ -35,6 +35,8 @@ my $work=File::Spec->catdir($tmp,'bankswitching-example');
 make_path($work);
 copy(File::Spec->catfile($src,'..','splash.c26'),File::Spec->catfile($tmp,'splash.c26'))
    or die "copy splash.c26: $!\n";
+copy(File::Spec->catfile($src,'..','poison_font.c26'),File::Spec->catfile($tmp,'poison_font.c26'))
+   or die "copy poison_font.c26: $!\n";
 for my $name (qw(Makefile bankswitching_diagnostic.c26 status_font.c26 cart_type_font.c26)) {
    copy(File::Spec->catfile($src,$name),File::Spec->catfile($work,$name))
       or die "copy $name: $!\n";

@@ -4,12 +4,15 @@
 alias VCS_NTSC_DEADLINE_BANK bank15
 alias DIAGNOSTIC_SPLASH_BANK bank15
 include "frame_ntsc.c26"
-include "fonts/default_decimal.c26"
 include "../splash.c26"
-instantiate "six_glyph_big_wide_component.c26" as status_result
-instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
+instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
+instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
 include "../bef_status_font.c26"
 include "../bef_cart_font.c26"
+#ifdef POISONED_RESULT
+alias DIAGNOSTIC_POISON_BANK bank15
+include "../poison_font.c26"
+#endif
 
 uint8_t failure;
 
@@ -32,8 +35,6 @@ inline void load_fail(void) {
 }
 
 bank15 void draw_result(void) {
-   status_result_score := 0;
-   cart_type_score := 0;
    status_result_init();
    cart_type_init();
    while (1) {
@@ -48,6 +49,14 @@ bank15 void draw_result(void) {
          load_pass();
       }
       status_result_color := 0x0E;
+#ifdef POISONED_RESULT
+      cart_type_pointers[0] := (uint16_t)&poison_glyphs[0];
+      cart_type_pointers[1] := (uint16_t)&poison_glyphs[8];
+      cart_type_pointers[2] := (uint16_t)&poison_glyphs[16];
+      cart_type_pointers[3] := (uint16_t)&poison_glyphs[24];
+      cart_type_pointers[4] := (uint16_t)&poison_glyphs[8];
+      cart_type_pointers[5] := (uint16_t)&poison_glyphs[32];
+#else
       cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
 #ifdef SUPERCHIP_TEST
       cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[MAPPER_GLYPH];
@@ -61,6 +70,7 @@ bank15 void draw_result(void) {
       cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
 #endif
       cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
+#endif
       COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;

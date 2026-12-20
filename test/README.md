@@ -18,7 +18,7 @@ It runs in the full e2e suite, not the chess iteration gate. Run its parser and
 incomplete-catalog mutation checks with `perl test/mapper_hygiene.pl --self-test`.
 
 The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
-`F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `FA\0\0`,
+`F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `FA\0\0`,
 `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`,
 `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`, `F0\0\0`,
 and `FC\0\0`; short names are ASCII-NUL padded to four bytes.
@@ -1312,8 +1312,9 @@ RAM, and require a second complete PASS before dumping memory.
 `vcs_bef_bankcall.pl` exercises the same ABI on the six BF/DF/EF profiles.
 It verifies every ordered C-call edge in the map, checks reset into `main`
 from each physical bank, and runs every pair with the real display ROM.
-The Stella section of `vcs_bankswitching_diagnostic.pl` also grades the logo,
-palette, and both text lines on all six profiles and a deliberately failed EFSC.
+The Stella section of `vcs_bankswitching_diagnostic.pl` also grades autodetected
+PASS on all six profiles, deliberately injected FAIL/`poison`, and the
+self-contained reset-guard FAIL raster under representative wrong mappers.
 `vcs_bankswitching_inline_call_pages.pl` pins F8 cross-bank call sites at
 `$D0FC` and `$D0FD`. These force, respectively, an inline target word split
 across a page and a JSR whose final byte is `$xxFF`. Both cases execute from

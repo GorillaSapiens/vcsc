@@ -53,7 +53,7 @@ Directly below it, `six_glyph_component.c26` uses the checked-in generated
 `cart_type_font.c26` subset of `libraries/vcs/fonts/default_ascii.c26` to identify
 the cartridge. Ordinary
 images show centered `F8`, `F6`, or `F4`; Superchip images show `F8SC`, `F6SC`,
-or `F4SC`. The deliberately poisoned image shows `??????` instead of claiming a
+or `F4SC`. The deliberately poisoned image shows `poison` instead of claiming a
 mapper identity. The combined visible block is 19 + 11 = 30 scanlines, with 81
 blank visible lines above and below, so every result frame remains exactly 262
 NTSC scanlines.
