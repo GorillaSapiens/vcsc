@@ -43,7 +43,7 @@ my @direct;
 find({no_chdir=>1,wanted=>sub {
    return unless -f $_ && /\.(?:c26|s26)\z/;
    my $p=$File::Find::name;
-   # The generated BEF reset raster is exercised by the mapper mismatch test.
+    # Audit the BEF guard's source below, not its generated bank replicas.
    return if $p =~ m{/bankswitching/bef/\.bef-build/};
    my $t=read_file($p);
    # Catch source assignments and hand-written assembly stores to VSYNC ($00).
@@ -63,9 +63,22 @@ my @c26_frame_owners=(
 my $joystick='examples/03_controllers/joystick/joystick.c26';
 my $diagnostic='examples/07_diagnostics/field_diagnostic/vcsc_diagnostic.c26';
 my $chess_frame='examples/06_games/chess/frame.c26';
-my @expected=($blank_screen,@c26_frame_owners,$diagnostic,$chess_frame);
+my $bef_guard='examples/07_diagnostics/bankswitching/bef/guard_kernel.s26';
+my @expected=($blank_screen,@c26_frame_owners,$diagnostic,$chess_frame,$bef_guard);
 join("\n",@direct) eq join("\n",sort @expected)
-    or die "direct example VSYNC writers changed:\n".join("\n",@direct)."\n";
+     or die "direct example VSYNC writers changed:\n".join("\n",@direct)."\n";
+
+# The mapper-mismatch renderer cannot call the normal frame helpers: it runs
+# before a cartridge bank has been trusted. Stella checks the fallback raster
+# separately; here pin its two direct writes and three-WSYNC wait.
+{
+   my $guard=read_file("$repo/$bef_guard");
+   my @writes=($guard =~ /^\s*sta\s+VSYNC\s*$/mg);
+   @writes==2 &&
+      $guard =~ /^guard_frame:\s*lda #2\s+sta VBLANK\s+sta VSYNC\s+ldx #3\s+jsr guard_wait\s+lda #0\s+sta VSYNC\b/m &&
+      $guard =~ /^guard_wait:\s*sta WSYNC\s+dex\s+bne\.same guard_wait\s+rts\b/m
+      or die "$bef_guard lost its reset-only three-scanline VSYNC sequence\n";
+}
 
 # Chess needs the shared deadline helper pinned to fixed ROM. Its generated
 # scheduler must otherwise remain the library scheduler, including load timing.
