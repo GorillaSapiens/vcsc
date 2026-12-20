@@ -50,6 +50,4 @@ Current next action: Item 61, unless the user selects another workstream.
         [ ] CTY (ARM driver in bank 0; Stella models its behaviour directly).
         [ ] ELF (ARM ELF loading and bus transactions).
 
-have TJ fix stella 3EX
-
 make unwrap_expr_node usage const correct
