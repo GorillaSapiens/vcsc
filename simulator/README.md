@@ -54,6 +54,8 @@ Options added for banked diagnostics are:
   through the currently selected cartridge bank, so the mapper-entry reset bridge
   and startup initialization run exactly as they do after a console reset. A
   matching `--stop-pc` therefore stops on the second arrival.
+- `--pc-bank=N` restricts both PC triggers to instructions fetched from
+  physical/file ROM bank `N`. Use it when several banks share a link window.
 
 The trace argument is parsed with `strtoul(..., 0)`, so decimal, hex, and octal
 forms all work.

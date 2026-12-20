@@ -25,10 +25,13 @@ in addition to ordinary callers, and is popped within each row. Graphics and pla
 are cleared on exit. Mapper call matrices, RAM tests, and mapper layouts are
 unchanged.
 
-The `bf/`, `df/`, and `ef/` diagnostics, with matching `bfsc/`, `dfsc/`, and
-`efsc/` Superchip variants, call banks 1, 2, and the final bank and display
-`pass` or `FAIL`. They are selector-family smoke diagnostics rather than the
-complete ordered call-matrix family.
+BF/BFSC, DF/DFSC, and EF/EFSC run all 4,096, 1,024, and 256 ordered
+bank pairs respectively, including same-bank calls. The generated rows use
+ordinary C calls and check the return value, signature, caller bank, and stack
+balance at each pair. They are built in groups of 16 rows to stay below the
+o26 per-object segment limit without changing mapper corridors or coverage.
+The SC variants also verify reset-time RAM initialization and leave RAM dirty
+for the next reset. `make play` runs Stella at `STELLA_SPEED=1000` by default.
 
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay

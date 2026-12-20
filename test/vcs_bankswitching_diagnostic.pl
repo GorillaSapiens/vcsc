@@ -315,6 +315,20 @@ sub run_stella_certification {
          $run_one->(%$run);
       }
    }
+   require File::Spec->catfile($repo,qw(test bef_matrix_test_lib.pl));
+   # The simulator test covers every physical reset bank; here certify the
+   # production raster and full-matrix result from a non-home startup bank.
+   for my $profile (bef_profiles()) {
+      my ($mapper)=@$profile;
+      my $label=lc($mapper).'_ordered_pass';
+      next unless $selected->($label);
+      my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,$profile);
+      $run_one->(label=>$label,mapper=>$mapper,start=>0,rom=>$rom);
+   }
+   if ($selected->('efsc_ordered_fail')) {
+      my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,[EFSC=>16],1);
+      $run_one->(label=>'efsc_ordered_fail',mapper=>'EFSC',start=>0,rom=>$rom,result=>'fail');
+   }
    if ($selected->('poisoned_failure')) {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];
       my($rom)=build_matrix_rom($driver,$vcs,$source,$stella_tmp,$profile,0,1);

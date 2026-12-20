@@ -92,6 +92,8 @@ struct simulator_options_t {
    int stop_pc_set;
    uint16_t reset_on_pc;
    int reset_on_pc_set;
+   size_t pc_bank;
+   int pc_bank_set;
    uint8_t split_fill;
    int split_fill_set;
    int dump_on_stop;
@@ -143,6 +145,7 @@ static void usage(FILE *fp) {
       "  --start-bank=N       Begin in physical/file bank N (banked topology only)\n"
       "  --stop-pc=ADDR       Exit successfully before executing ADDR\n"
       "  --reset-on-pc=ADDR   Reset once before executing ADDR, preserving RAM\n"
+      "  --pc-bank=N         Qualify both PC triggers by physical/file ROM bank N\n"
       "  --split-fill=BYTE    Pre-fill split-address memory before CPU reset\n"
       "  --dump-on-stop       Dump memory as Intel HEX when --stop-pc fires\n"
       "  -h, --help           Show this help text\n"
@@ -940,6 +943,16 @@ static void parse_args(simulator_options_t *opts, int argc, char **argv) {
          }
          opts->start_bank = parsed.value;
          opts->start_bank_set = 1;
+      }
+      else if (strncmp(arg, "--pc-bank=", 10) == 0) {
+         const char *value = arg + 10;
+         parse_result_t parsed = parse_number(value);
+         if (!parsed.ok || value[parsed.pos] != '\0') {
+            fprintf(stderr, "vcsc-sim: bad PC bank '%s'\n", value);
+            exit(1);
+         }
+         opts->pc_bank = parsed.value;
+         opts->pc_bank_set = 1;
       }
       else if (strncmp(arg, "--stop-pc=", 10) == 0) {
          const char *value = arg + 10;
@@ -1987,6 +2000,12 @@ int main (int argc, char **argv) {
       return 1;
    }
 
+   if (opts.pc_bank_set && (!g_cfg_loaded || !g_cfg.cartridge_banked ||
+       opts.pc_bank >= g_cfg.bank_count || (!opts.stop_pc_set && !opts.reset_on_pc_set))) {
+      fprintf(stderr, "vcsc-sim: --pc-bank requires a PC trigger and a valid physical ROM bank\n");
+      return 1;
+   }
+
    cpu = new mos6502(read_cb, write_cb, clock_cb);
 
    g_fe_waiting_data = 0;
@@ -2003,7 +2022,9 @@ int main (int argc, char **argv) {
    int reset_on_pc_done = 0;
    while (1) {
       gpc = cpu->GetPC();
-      if (opts.reset_on_pc_set && !reset_on_pc_done && gpc == opts.reset_on_pc) {
+      if (opts.reset_on_pc_set && !reset_on_pc_done && gpc == opts.reset_on_pc &&
+          (!opts.pc_bank_set || ((gpc & 0x1000u) &&
+             g_cfg.banks[selected_bank_index_for_address(gpc)].file_index == opts.pc_bank))) {
          if (g_cfg_loaded && g_cfg.fe_mapper) {
             g_selected_bank = g_cfg.startup_bank;
             g_fe_waiting_data = 0;
@@ -2022,7 +2043,9 @@ int main (int argc, char **argv) {
          reset_on_pc_done = 1;
          continue;
       }
-      if (opts.stop_pc_set && gpc == opts.stop_pc) {
+      if (opts.stop_pc_set && gpc == opts.stop_pc &&
+          (!opts.pc_bank_set || ((gpc & 0x1000u) &&
+             g_cfg.banks[selected_bank_index_for_address(gpc)].file_index == opts.pc_bank))) {
          if (opts.dump_on_stop)
             dump_mem_as_intel_hex();
          return 0;

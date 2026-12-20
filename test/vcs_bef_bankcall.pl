@@ -1,41 +1,107 @@
 #!/usr/bin/env perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# expectstdout: BEF bankcall uses the generic inline target
+# timeout: 240
+# expectstdout: BEF ordered matrices passed
 # expectexit: 0
 use strict;
 use warnings;
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
 use File::Spec;
-use IPC::Open3;
-use Symbol qw(gensym);
 
-sub slurp_fh { my($fh)=@_; local $/; return <$fh> // ''; }
-sub capture {
-   my(@cmd)=@_; my $err=gensym; my $pid=open3(my $in,my $out,$err,@cmd); close($in);
-   my $so=slurp_fh($out); my $se=slurp_fh($err); waitpid($pid,0);
-   return ($? >> 8,$? & 127,$so,$se);
-}
 sub read_file {
-   my($path)=@_; open(my $fh,'<:raw',$path) or die "read $path: $!\n";
-   local $/; my $data=<$fh>; close($fh); return $data // '';
+   my ($path)=@_;
+   open(my $fh,'<:raw',$path) or die "read $path: $!\n";
+   local $/;
+   return <$fh>;
 }
 
-my($repo,$tmp)=@ARGV;
+sub symbol {
+   my ($map,$name)=@_;
+   $map =~ /^\s*\$([0-9A-F]{4})\s+\Q$name\E\b/m or die "missing $name\n";
+   return hex($1);
+}
+
+sub dump_at {
+   my ($label,$sim,$bin,$map,$start,$bank,$pc,@extra)=@_;
+   my @cmd=($sim,"--map=$map","--start-bank=$start","--pc-bank=$bank",
+      sprintf('--stop-pc=0x%04X',$pc),'--dump-on-stop',@extra,$bin);
+   open(my $fh,'-|',@cmd) or die "launch $label: $!\n";
+   my %mem;
+   while (my $line=<$fh>) {
+      next unless $line =~ /^:([0-9A-F]{2})([0-9A-F]{4})00([0-9A-F]+)[0-9A-F]{2}$/;
+      my ($len,$addr,$data)=(hex($1),hex($2),$3);
+      for my $i (0..$len-1) { $mem{$addr+$i}=hex(substr($data,2*$i,2)); }
+   }
+   close($fh) && %mem or die "$label didn't reach its bank-qualified checkpoint\n";
+   return \%mem;
+}
+
+sub check_bytes {
+   my ($label,$mem,$addr,@bytes)=@_;
+   for my $byte (@bytes) {
+      my $got=$mem->{$addr};
+      defined($got) && $got==$byte or die sprintf('%s: at $%04X expected %02X, got %s',
+         $label,$addr,$byte,defined($got) ? sprintf('%02X',$got) : 'no byte')."\n";
+      ++$addr;
+   }
+}
+
+my ($repo,$tmp)=@ARGV;
 $repo=abs_path($repo) // die "resolve repository\n";
-make_path($tmp); $tmp=abs_path($tmp) // die "resolve temporary directory\n";
-my $driver=File::Spec->catfile($repo,'driver','vcsc');
-my $vcs=File::Spec->catdir($repo,'libraries','vcs');
-my $source=File::Spec->catfile($repo,qw(examples 07_diagnostics bankswitching ef ef_diagnostic.c26));
-my $bin=File::Spec->catfile($tmp,'ef_bankcall.bin');
-my $map=File::Spec->catfile($tmp,'ef_bankcall.map');
-my($rc,$sig,$out,$err)=capture($driver,'-I',$vcs,'-Map',$map,$source,'-o',$bin);
-$rc==0 && !$sig or die "EF bankcall build failed rc=$rc sig=$sig\n$out$err";
-$err eq '' or die "EF bankcall build wrote stderr:\n$err";
-my $text=read_file($map);
-$text =~ /common-offset=\$F00\b.*\btarget-passing=inline\s+generic-jsr=\$048\b.*\bjsr=0\b/m
-   or die "BEF bankcall did not use only the generic inline-target block\n$text";
-$text !~ /^\s+JSR entry=/m
-   or die "BEF bankcall still emitted a legacy per-target JSR entry\n$text";
-print "BEF bankcall uses the generic inline target\n";
+make_path($tmp);
+$tmp=abs_path($tmp) // die "resolve temporary directory\n";
+require File::Spec->catfile($repo,qw(test bef_matrix_test_lib.pl));
+my $sim=File::Spec->catfile($repo,qw(simulator vcsc-sim));
+
+for my $profile (bef_profiles()) {
+   my ($mapper,$banks)=@$profile;
+   my $sc=$mapper =~ /SC$/;
+   my ($bin,$map_path)=build_bef_matrix_rom($repo,$tmp,$profile);
+   my $map=read_file($map_path);
+   $map =~ /^\s*common-offset=\$F00\b.*\bused=\$048\b.*\btarget-passing=inline\s+generic-jsr=\$048\s+entries=0\s+jmp=0\s+jsr=0\b/m &&
+   $map !~ /^\s+JSR entry=/m or die "$mapper did not use only the fixed generic inline-target block\n";
+   my %pairs;
+   while ($map =~ /^\s+EDGE source_entry(\d+) -> call_target(\d+)\b([^\n]*)/mg) {
+      my ($from,$to,$meta)=($1,$2,$3);
+      $from<$banks && $to<$banks && !$pairs{"$from,$to"}++ &&
+         (($meta =~ /\bbank-bridge=yes\b/ ? 1 : 0) == ($from != $to ? 1 : 0))
+         or die "$mapper wrong call edge $from -> $to\n";
+   }
+   keys(%pairs)==$banks*$banks or die "$mapper missing ordered call edges\n";
+   my %sym=map { $_=>symbol($map,$_) } qw(main draw_result failure current_source
+      current_destination source_seen call_count call_return nested_count stack_before stack_after);
+   for my $physical (0..$banks-1) {
+      my $label="$mapper startup $physical";
+      my $mem=dump_at($label,$sim,$bin,$map_path,$physical,$banks-1,$sym{main});
+      check_bytes($label,$mem,$sym{call_count},0,0);
+   }
+
+   my @lifecycle;
+   if ($sc) {
+      $map =~ /^\s*cartram\s+used=128 bytes\b.*\bobjects=128 bytes\b/m
+         or die "$mapper does not test all cartridge RAM\n";
+      @lifecycle=('--split-fill=0xA7',sprintf('--reset-on-pc=0x%04X',$sym{draw_result}));
+   }
+   my $mem=dump_at($mapper,$sim,$bin,$map_path,0,$banks-16,$sym{draw_result},@lifecycle);
+   check_bytes($mapper,$mem,$sym{failure},0);
+   check_bytes($mapper,$mem,$sym{call_count},($banks*$banks)&255,($banks*$banks)>>8);
+   check_bytes($mapper,$mem,$sym{call_return},0x40+$banks-1,0x5A);
+   check_bytes($mapper,$mem,$sym{current_source},$banks);
+   check_bytes($mapper,$mem,$sym{current_destination},$banks);
+   check_bytes($mapper,$mem,$sym{source_seen},$banks-1);
+   check_bytes($mapper,$mem,$sym{nested_count},1);
+   check_bytes($mapper,$mem,$sym{stack_after},$mem->{$sym{stack_before}});
+   if ($sc) {
+      for my $probe ([bss_head=>0,0xC3], [data_head=>0,0x3C], [count=>0,0x69,0x96],
+                     [bss=>0,0x69], [bss=>122,0xA6], [data_tail=>0,0x69]) {
+         my ($name,$offset,@expected)=@$probe;
+         my $read=symbol($map,"diagnostic_superchip_$name")+$offset;
+         check_bytes($mapper,$mem,$read,@expected);
+         check_bytes($mapper,$mem,$read-0x80,@expected);
+      }
+   }
+}
+
+print "BEF ordered matrices passed\n";

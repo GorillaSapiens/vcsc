@@ -1309,6 +1309,11 @@ the nested cross-bank call, hardware-stack balance, and call-result preservation
 the shared RAM with `$A7`, validate mixed BSS/DATA startup through the write
 window, execute and poison the region, perform one CPU reset while preserving
 RAM, and require a second complete PASS before dumping memory. 
+`vcs_bef_bankcall.pl` exercises the same ABI on the six BF/DF/EF profiles.
+It verifies every ordered C-call edge in the map, checks reset into `main`
+from each physical bank, and runs every pair with the real display ROM.
+The Stella section of `vcs_bankswitching_diagnostic.pl` also grades the logo,
+palette, and both text lines on all six profiles and a deliberately failed EFSC.
 `vcs_bankswitching_inline_call_pages.pl` pins F8 cross-bank call sites at
 `$D0FC` and `$D0FD`. These force, respectively, an inline target word split
 across a page and a JSR whose final byte is `$xxFF`. Both cases execute from

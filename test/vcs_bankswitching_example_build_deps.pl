@@ -29,12 +29,6 @@ my %mapper_for=(
    'fe'     => 'FE',
    '3f'     => '3F',
    '3f_max' => '3F',
-   'ef'     => 'EF',
-   'df'     => 'DF',
-   'bf'     => 'BF',
-   'efsc'   => 'EFSC',
-   'dfsc'   => 'DFSC',
-   'bfsc'   => 'BFSC',
 );
 
 for my $dir (sort keys %mapper_for) {
@@ -48,6 +42,19 @@ for my $dir (sort keys %mapper_for) {
    $mk =~ /^play:\s*\$\(TARGET\)\s*$/m
       or die "$dir play target no longer rebuilds TARGET before launch\n";
 }
+
+my $bef=slurp(File::Spec->catfile($repo,qw(examples 07_diagnostics bankswitching bef.mk)));
+for my $dir (qw(ef df bf efsc dfsc bfsc)) {
+   my $mapper=uc($dir);
+   my $mk=slurp(File::Spec->catfile($repo,qw(examples 07_diagnostics bankswitching),$dir,'Makefile'));
+   $mk =~ /^MAPPER\s*:=\s*\Q$mapper\E\s*$/m && $mk =~ /^include \.\.\/bef\.mk\s*$/m
+      or die "$dir does not use the shared matrix build for $mapper\n";
+}
+$bef =~ /^VCSC_BUILD_DEPS\s*:=.*?libraries\/runtime\/libvcsc\.l26.*?\$\(VCS_DIR\)\/\$\(MAPPER\)\/\*\.c26\s+\$\(VCS_DIR\)\/\$\(MAPPER\)\/\*\.s26/ms &&
+$bef =~ /^\$\(TARGET\):[^\n]*\$\(ROWS\)[^\n]*\\\n[^\n]*\$\(VCSC_BUILD_DEPS\)/m &&
+$bef =~ /^play:\s*\$\(TARGET\)\s*$/m && $bef =~ /^STELLA_SPEED\s*\?=\s*1000\s*$/m &&
+$bef =~ /\$\(STELLA\).*?-speed \$\(STELLA_SPEED\)/m
+   or die "shared BEF build dependencies or turbo play contract are missing\n";
 
 
 for my $dir (qw(3e_max 3f_max)) {

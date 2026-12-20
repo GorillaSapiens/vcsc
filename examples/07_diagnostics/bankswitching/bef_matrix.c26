@@ -1,0 +1,75 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+// Shared state and run loop. The generated rows contain ordinary, statically
+// bound C calls for every ordered pair, including the same-bank diagonal.
+
+#ifdef SUPERCHIP_TEST
+cartram uint8_t diagnostic_superchip_bss_head;
+cartram uint8_t diagnostic_superchip_data_head := 0x5A;
+cartram uint16_t diagnostic_superchip_count;
+cartram uint8_t diagnostic_superchip_bss[123];
+cartram uint8_t diagnostic_superchip_data_tail := 0xA5;
+uint8_t diagnostic_superchip_index;
+#endif
+
+uint8_t signature;
+uint8_t source_seen;
+uint8_t current_source;
+uint8_t current_destination;
+uint16_t call_count;
+uint16_t call_return;
+uint8_t nested_count;
+uint8_t stack_before;
+uint8_t stack_after;
+
+include "bef_rows.c26"
+
+bank0 void main(void) {
+   failure := 0;
+#ifdef SUPERCHIP_TEST
+   if (diagnostic_superchip_data_head != 0x5A || diagnostic_superchip_data_tail != 0xA5 ||
+      diagnostic_superchip_bss_head != 0 || diagnostic_superchip_count != 0) {
+      failure := 0xD1;
+   }
+   diagnostic_superchip_index := 0;
+   while (diagnostic_superchip_index < 123) {
+      if (diagnostic_superchip_bss[diagnostic_superchip_index] != 0) {
+         failure := 0xD2;
+      }
+      diagnostic_superchip_index := diagnostic_superchip_index + 1;
+   }
+#endif
+
+#ifdef POISONED_RESULT
+   failure := 1;
+#endif
+   call_count := 0;
+   nested_count := 0;
+   source_seen := 0xFF;
+   current_source := 0;
+   while (current_source < MAPPER_BANKS) {
+      source_seen := 0xFF;
+      current_destination := 0;
+      signature := 0;
+      dispatch_source();
+      if (source_seen != current_source || current_destination != MAPPER_BANKS) {
+         failure := 0xB0;
+      }
+      current_source := current_source + 1;
+   }
+   if (call_count != MAPPER_BANKS * MAPPER_BANKS || nested_count != 1) {
+      failure := 0xFE;
+   }
+#ifdef SUPERCHIP_TEST
+   if (diagnostic_superchip_count != MAPPER_BANKS * MAPPER_BANKS) {
+      failure := 0xD3;
+   }
+   // Leave both storage classes dirty so a CPU RESET must initialize them again.
+   diagnostic_superchip_bss_head := 0xC3;
+   diagnostic_superchip_data_head := 0x3C;
+   diagnostic_superchip_count := 0x9669;
+   diagnostic_superchip_bss[0] := 0x69;
+   diagnostic_superchip_bss[122] := 0xA6;
+   diagnostic_superchip_data_tail := 0x69;
+#endif
+   draw_result();
+}

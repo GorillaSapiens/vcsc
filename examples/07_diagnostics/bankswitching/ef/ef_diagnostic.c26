@@ -1,5 +1,7 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
-// EF PASS/FAIL diagnostic: cross-bank calls into low, middle and final banks.
+// EF complete ordered bank-call matrix.
+alias MAPPER_BANKS 16
+alias MAPPER_GLYPH 24
 include "EF/mapper.c26"
 include "../bef_display.c26"
-include "../bef_probe_16.c26"
+include "../bef_matrix.c26"
