@@ -217,9 +217,8 @@ struct RawLineMemoryOracle {
    std::vector<RawLineMemoryRule> rules;
 };
 
-// Verify that a TIA register is written at the same CPU-cycle phases on one
-// selected frame-relative scanline. This catches horizontal renderer jitter
-// that a frame-length-only oracle cannot see.
+// Verify a TIA register's CPU-cycle phases on a selected frame-relative
+// scanline. Either learn the first frame's pattern or require a single phase.
 struct StableTiaWritePhase {
    uint16_t address = 0;
    uint64_t line = 0;
@@ -845,7 +844,8 @@ int main(int argc, char **argv) {
          argv[0]);
       std::fprintf(stderr,
           "  --require-safe-visible-boundaries rejects coloured overscan fragments in addition to ordinary checks.\n"
-          "  --report-visible-boundaries prints VBLANK phases, colours and raw periods instead of ordinary timing/audio assertions.\n");
+          "  --report-visible-boundaries prints VBLANK phases, colours and raw periods instead of ordinary timing/audio assertions.\n"
+          "  --expect-tia-write-phase ADDR LINE CYCLE checks an exact frame-relative line and cycle.\n");
       return 2;
    }
 
@@ -1150,6 +1150,23 @@ int main(int argc, char **argv) {
          StableTiaWritePhase rule;
          rule.address = static_cast<uint16_t>(address);
          rule.line = static_cast<uint64_t>(line);
+         stable_tia_write_phases.push_back(rule);
+      }
+      else if (std::strcmp(argv[i], "--expect-tia-write-phase") == 0) {
+         if (i + 3 >= argc) fail("--expect-tia-write-phase requires ADDR LINE CYCLE");
+         const auto number = [&](unsigned long max) {
+            const char *arg = argv[++i];
+            char *end = nullptr;
+            const unsigned long value = std::strtoul(arg, &end, 0);
+            if (end == arg || *end != '\0' || value > max)
+               fail("bad --expect-tia-write-phase operand");
+            return value;
+         };
+         StableTiaWritePhase rule;
+         rule.address = static_cast<uint16_t>(number(0x3f));
+         rule.line = number(10000);
+         rule.reference[number(kCyclesPerScanline - 1)] = true;
+         rule.have_reference = true;
          stable_tia_write_phases.push_back(rule);
       }
       else if (std::strcmp(argv[i], "--expect-memory") == 0) {

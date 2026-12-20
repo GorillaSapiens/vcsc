@@ -24,6 +24,8 @@
 // VDEL before returning. It never touches VSYNC, VBLANK, the RIOT timer, or
 // collision latches. A/X/Y and arithmetic flags are clobbered; hardware stack
 // depth is unchanged at lifecycle boundaries.
+// With caller_terminal_wsync, the caller completes the same contract by
+// issuing WSYNC during the cleanup scanline, after any short handoff work.
 
 // Number of stored and rendered rows per glyph. Big fonts default to sixteen.
 parameter glyph_rows := 16;
@@ -33,6 +35,9 @@ parameter initial_color := 0x0e;
 // Set to one when the application owns all six glyph pointers. This mirrors
 // six_glyph_component.c26 and suppresses the packed-BCD pointer preparation.
 parameter external_pointers := 0;
+// Leave the terminal WSYNC to a caller that needs to select the next glyph
+// bank after the last glyph read. It must not defer the WSYNC by a scanline.
+parameter caller_terminal_wsync := 0;
 
 #if TEMPLATE_external_pointers
 alias TEMPLATE_VBLANK_MAX_CYCLES_VALUE 0
@@ -392,7 +397,9 @@ require inline void TEMPLATE_draw(void) {
    GRP0 := 0;
    VDELP0 := 0;
    VDELP1 := 0;
+#if !TEMPLATE_caller_terminal_wsync
    WSYNC := 0;
+#endif
 }
 
 require inline void TEMPLATE_overscan(void) {

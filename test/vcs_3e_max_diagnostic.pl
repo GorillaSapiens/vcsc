@@ -59,7 +59,7 @@ $src =~ /bank253\s+extern\s+void\s+load_wait\(void\)/ &&
 $src =~ /bank254\s+extern\s+void\s+load_pass\(void\)/ &&
 $src =~ /bank254\s+extern\s+void\s+load_fail\(void\)/
    or die "3E max source lost banked label/WAIT/PASS/FAIL pointer loaders\n";
-$src =~ /instantiate\s+"six_glyph_big_wide_component\.c26"\s+as\s+status_result\s*\(external_pointers\s*:=\s*1\)/
+$src =~ /instantiate\s+"six_glyph_big_wide_component\.c26"\s+as\s+status_result\s*\(external_pointers\s*:=\s*1,\s*caller_terminal_wsync\s*:=\s*1\)/
    or die "3E max status display no longer uses the standard big-wide external-pointer renderer\n";
 $src =~ /COLUBK\s*:=\s*0x84/
    or die "3E max wait display lost blank-screen blue background\n";
@@ -67,7 +67,7 @@ $src =~ /spinner_frame\+\+.*?spinner_frame\s*==\s*15.*?spinner_index\+\+/s
    or die "3E max spinner no longer advances every 15 NTSC frames\n";
 $src =~ /ram_phase\).*?torture_batch\s*:=\s*2.*?torture_batch\s*:=\s*10.*?step_3e_max_torture\(\).*?ram_phase\).*?torture_batch\s*:=\s*2.*?torture_batch\s*:=\s*8.*?step_3e_max_torture\(\)/s
    or die "3E max torture no longer uses bounded compiler-swapram/ROM VBLANK and overscan batches\n";
-$src =~ /alias DIAGNOSTIC_SPLASH_PREFIX_80 1/ &&
+$src !~ /DIAGNOSTIC_SPLASH_PREFIX_80/ &&
    $src =~ /diagnostic_splash_begin_visible\(\).*?diagnostic_splash_finish_prefix\(\).*?status_result_draw\(\).*?lda #\$fb.*?sta \$3f.*?WSYNC\s*:=\s*\$A.*?vcs_ntsc_component_handoff\(\).*?cart_type_draw\(\).*?vcs_ntsc_wait_scanlines\(81\)/s
    or die "3E max banked-label handoff no longer preserves the 192-line visible frame\n";
 read_file($cart_font) =~ /Characters:\s*"3E max"/ or die "3E max font no longer encodes exact second line\n";
@@ -189,8 +189,12 @@ my @memory_oracle=(
    '--expect-memory',sprintf('0x%04X',$sym{ram_lfsr}),'0x32',
    '--expect-memory',sprintf('0x%04X',$sym{ram_lfsr}+1),'0x5f',
 );
+# Status and cart label HMOVE strobes must stay on the standard rows through
+# both the WAIT loop and the settled result, not just preserve total lines.
 my($timing_out,$timing_err)=require_ok('time and verify complete 3E max run',$timing,$bin,'22000',
-   '--no-audio','--raw-lines','264','--require-safe-visible-boundaries',@memory_oracle);
+   '--no-audio','--raw-lines','264','--require-safe-visible-boundaries',
+   '--expect-tia-write-phase','0x2a','121','3',
+   '--expect-tia-write-phase','0x2a','140','3',@memory_oracle);
 $timing_out eq "vcs_frame_timing ok: 21997 frames at 262 lines, 1 AUDV0 writes\n"
    or die "3E max complete WAIT/result frame timing was not exactly 262 scanlines:\n$timing_out";
 $timing_err eq '' or die "3E max frame timing wrote stderr:\n$timing_err";
