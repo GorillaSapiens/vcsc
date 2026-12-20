@@ -128,7 +128,7 @@ them reachable.  A mapper signature without the complete bridge shape does not
 promote tail bytes to code.
 
 The complete public VCSC mapper-signature catalog is `2K\0\0`, `4K\0\0`,
-`4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`,
+`4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`,
 `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`,
 `F0\0\0`, and `FC\0\0`. Short names are ASCII-NUL padded to four bytes.

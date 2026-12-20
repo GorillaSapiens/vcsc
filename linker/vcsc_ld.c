@@ -2042,6 +2042,21 @@ static int c26_topology_is_3ex(const linker_config_t *cfg)
           cart->signature[2] == 'X' && cart->signature[3] == 0;
 }
 
+//! @brief Return whether the C26 topology is the 4K BF/DF/EF family.
+static int c26_topology_is_bef(const linker_config_t *cfg)
+{
+   const topology_cartridge_t *cart;
+   if (!cfg || cfg->topology_bank_count < 1u || cfg->topology_bank_count > 256u)
+      return 0;
+   cart = &cfg->topology_cartridge;
+   return (cart->present_mask & 0x80u) &&
+          (cart->signature[0] == 'B' || cart->signature[0] == 'D' ||
+           cart->signature[0] == 'E') &&
+          cart->signature[1] == 'F' &&
+          ((cart->signature[2] == 0 && cart->signature[3] == 0) ||
+           (cart->signature[2] == 'S' && cart->signature[3] == 'C'));
+}
+
 //! @brief Return whether the C26 topology is Amiga Power Play FC.
 static int c26_topology_is_fc(const linker_config_t *cfg)
 {
@@ -3858,6 +3873,39 @@ static void validate_linker_config(linker_config_t *cfg)
       if (startup_count != 1u) {
          fprintf(stderr, "vcsc-ld: F0 bank mapping must contain exactly one startup bank\n");
          exit(1);
+      }
+   } else if (c26_topology_is_bef(cfg)) {
+      const topology_cartridge_t *cart = &cfg->topology_cartridge;
+      uint16_t base = cart->signature[0] == 'E' ? 0x1fe0u :
+                      cart->signature[0] == 'D' ? 0x1fc0u : 0x1f80u;
+      for (i = 0; i < cfg->bank_count; ++i) {
+         cartridge_bank_t *bank = &cfg->banks[i];
+         if (bank->size != 0x1000u ||
+             bank->hotspot < base || bank->hotspot >= base + cfg->topology_bank_count ||
+             !bank->has_bankcall_descriptor ||
+             bank->bankcall_descriptor != (uint8_t)bank->hotspot) {
+            fprintf(stderr, "vcsc-ld: BF/DF/EF bank '%s' has an invalid 4K window or selector\n",
+                    bank->name);
+            exit(1);
+         }
+         if (bank->startup &&
+             bank->hotspot != base + cfg->topology_bank_count - 1u) {
+            fprintf(stderr, "vcsc-ld: BF/DF/EF startup bank '%s' is not the highest selector at $F000\n",
+                    bank->name);
+            exit(1);
+         }
+         if (bank->startup) startup_count++;
+         for (j = i + 1; j < cfg->bank_count; ++j) {
+            if (str_ieq(bank->name, cfg->banks[j].name)) {
+               fprintf(stderr, "vcsc-ld: duplicate BANKS entry '%s'\n", bank->name);
+               exit(1);
+            }
+            if (bank->hotspot == cfg->banks[j].hotspot) {
+               fprintf(stderr, "vcsc-ld: duplicate bank hotspot $%04X for '%s' and '%s'\n",
+                       bank->hotspot, bank->name, cfg->banks[j].name);
+               exit(1);
+            }
+         }
       }
    } else if (c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg)) {
       size_t final_index = cfg->topology_bank_count - 1u;

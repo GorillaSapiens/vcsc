@@ -35,13 +35,13 @@ Current next action: Item 61, unless the user selects another workstream.
         rare and the index is a byte.
 
 [ ] 64. Add missing cartridge profiles from the Stella coverage audit in
-        BANKSWITCHING.md. Track the 26 missing standard-build types by whether
+        BANKSWITCHING.md. Track the 20 missing standard-build types by whether
         the cartridge design requires an ARM processor or driver.
 
-        Non-ARM profiles (21):
+        Non-ARM profiles (15):
         [ ] 3E+ (four selectable segments; distinct from 3E and 3EX).
         [ ] E7 (M Network ROM and RAM windows).
-        [ ] 03E0, 4A50, BF, BFSC, DF, DFSC, EF, EFF, EFSC.
+        [ ] 03E0, 4A50, EFF.
         [ ] MDM, SB, TVBOY, WF8, X07.
         [ ] AR, CM, DEVC, GL, MVC (device-specific cartridge layouts).
 

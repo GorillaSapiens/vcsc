@@ -1,0 +1,111 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+
+include "vcs.c26"
+
+// VCSC cartridge profile. Hardware topology and allocatable bytes are C26 metadata.
+// Names are labels only; addresses and selector properties define behavior.
+
+cartridge {
+   $bankcall
+   $fill:0xff $signature:EF
+   $trampoline_offset:0x0f00 $trampoline_size:0x00ce
+   $vector_bridge_offset:0x0fce $vector_bridge_size:0x0012
+   $vectors_offset:0x0ffa $vectors_size:0x0006
+};
+
+bank bank0 {
+   $image_size:0x1000 $file_index:15 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fef $bankcall_descriptor:0xef $startup
+};
+mem bank0 { $start:0xf000 $size:0x0f00 $ro $bank:bank0 };
+bank bank1 {
+   $image_size:0x1000 $file_index:14 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fee $bankcall_descriptor:0xee
+};
+mem bank1 { $start:0xd000 $size:0x0f00 $ro $bank:bank1 };
+bank bank2 {
+   $image_size:0x1000 $file_index:13 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fed $bankcall_descriptor:0xed
+};
+mem bank2 { $start:0xb000 $size:0x0f00 $ro $bank:bank2 };
+bank bank3 {
+   $image_size:0x1000 $file_index:12 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fec $bankcall_descriptor:0xec
+};
+mem bank3 { $start:0x9000 $size:0x0f00 $ro $bank:bank3 };
+bank bank4 {
+   $image_size:0x1000 $file_index:11 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1feb $bankcall_descriptor:0xeb
+};
+mem bank4 { $start:0x7000 $size:0x0f00 $ro $bank:bank4 };
+bank bank5 {
+   $image_size:0x1000 $file_index:10 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fea $bankcall_descriptor:0xea
+};
+mem bank5 { $start:0x5000 $size:0x0f00 $ro $bank:bank5 };
+bank bank6 {
+   $image_size:0x1000 $file_index:9 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe9 $bankcall_descriptor:0xe9
+};
+mem bank6 { $start:0x3000 $size:0x0f00 $ro $bank:bank6 };
+bank bank7 {
+   $image_size:0x1000 $file_index:8 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe8 $bankcall_descriptor:0xe8
+};
+mem bank7 { $start:0x1000 $size:0x0f00 $ro $bank:bank7 };
+bank bank8 {
+   $image_size:0x1000 $file_index:7 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe7 $bankcall_descriptor:0xe7
+};
+mem bank8 { $start:0xf000 $size:0x0f00 $ro $bank:bank8 };
+bank bank9 {
+   $image_size:0x1000 $file_index:6 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe6 $bankcall_descriptor:0xe6
+};
+mem bank9 { $start:0xd000 $size:0x0f00 $ro $bank:bank9 };
+bank bank10 {
+   $image_size:0x1000 $file_index:5 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe5 $bankcall_descriptor:0xe5
+};
+mem bank10 { $start:0xb000 $size:0x0f00 $ro $bank:bank10 };
+bank bank11 {
+   $image_size:0x1000 $file_index:4 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe4 $bankcall_descriptor:0xe4
+};
+mem bank11 { $start:0x9000 $size:0x0f00 $ro $bank:bank11 };
+bank bank12 {
+   $image_size:0x1000 $file_index:3 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe3 $bankcall_descriptor:0xe3
+};
+mem bank12 { $start:0x7000 $size:0x0f00 $ro $bank:bank12 };
+bank bank13 {
+   $image_size:0x1000 $file_index:2 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe2 $bankcall_descriptor:0xe2
+};
+mem bank13 { $start:0x5000 $size:0x0f00 $ro $bank:bank13 };
+bank bank14 {
+   $image_size:0x1000 $file_index:1 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe1 $bankcall_descriptor:0xe1
+};
+mem bank14 { $start:0x3000 $size:0x0f00 $ro $bank:bank14 };
+bank bank15 {
+   $image_size:0x1000 $file_index:0 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x1fe0 $bankcall_descriptor:0xe0
+};
+mem bank15 { $start:0x1000 $size:0x0f00 $ro $bank:bank15 };

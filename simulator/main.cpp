@@ -298,7 +298,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    cfg->superchip_mapper = str_ieq(cfg->mapper, "4KSC") ||
                            str_ieq(cfg->mapper, "F8SC") ||
                            str_ieq(cfg->mapper, "F6SC") ||
-                           str_ieq(cfg->mapper, "F4SC");
+                           str_ieq(cfg->mapper, "F4SC") ||
+                           str_ieq(cfg->mapper, "BFSC") ||
+                           str_ieq(cfg->mapper, "DFSC") ||
+                           str_ieq(cfg->mapper, "EFSC");
    cfg->e0_mapper = str_ieq(cfg->mapper, "E0");
    cfg->wd_mapper = str_ieq(cfg->mapper, "WD");
    cfg->fe_mapper = str_ieq(cfg->mapper, "FE");
@@ -320,7 +323,9 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
 
    if (cfg->cartridge_banked || cfg->cartridge_direct_multi) {
       if (!(str_ieq(cfg->mapper, "F8") || str_ieq(cfg->mapper, "F6") ||
-            str_ieq(cfg->mapper, "F4") || str_ieq(cfg->mapper, "FA") ||
+            str_ieq(cfg->mapper, "F4") || str_ieq(cfg->mapper, "BF") ||
+            str_ieq(cfg->mapper, "DF") || str_ieq(cfg->mapper, "EF") ||
+            str_ieq(cfg->mapper, "FA") ||
             str_ieq(cfg->mapper, "FA2") ||
             str_ieq(cfg->mapper, "OMNI") || str_ieq(cfg->mapper, "JANE") ||
             str_ieq(cfg->mapper, "0840") || str_ieq(cfg->mapper, "UA") ||
