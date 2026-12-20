@@ -721,6 +721,9 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
             long long addend = lv.offset + lv.ptr_adjust;
 
             if (lv.is_absolute_ref) {
+               if (vcsc_is_bankaddr(lv.read_expr) || vcsc_is_bankaddr(lv.write_expr))
+                  error_user("[%s:%d.%d] bank-dependent binding '%s' cannot be used as a pointer initializer",
+                             inner->file, inner->line, inner->column, lv.name);
                if (read_projection) {
                   address_expr = lv.read_expr;
                   if (!address_expr || !*address_expr) {
@@ -1686,4 +1689,3 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
 
    return false;
 }
-

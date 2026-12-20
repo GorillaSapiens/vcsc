@@ -1104,6 +1104,24 @@ binding is rejected. Use `&<binding` to project a usable read address and
 `@[none/none]`) is invalid. Address terms are single integer literals or
 identifiers, not arbitrary expressions.
 
+Either side of `@[read/write]` may instead have a default and named bank
+overrides. For example, this write-only binding uses `$42` in `bank15` and
+`$02` elsewhere:
+
+```vcsc
+uint8_t WSYNC @[none/default:0x02,bank15:0x42];
+```
+
+Map entries use 16-bit integer literals. All addresses on one side must use
+the same addressing width (all zero-page or all absolute), so placement
+cannot change instruction size or timing. The linker resolves each operand
+from its instruction's final switched ROM bank, including each independently
+placed replica of a function. Code without a uniquely selected source bank
+cannot use a bank-dependent operand. Named inline assembly operands retain
+their normal access checks: `sta WSYNC` works, but `lda WSYNC` is rejected.
+Use a direct memory operand, not a pointer or `ref` to the binding. This
+selection does not validate raw bus addresses or intentional bank switches.
+
 Absolute external bindings cannot have initializers or allocation/linkage
 modifiers such as `static`, `extern`, `page`, or a named `mem` region. Compatible
 redeclarations must agree on the type and both addresses; ABI metadata preserves

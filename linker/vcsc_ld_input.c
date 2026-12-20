@@ -3,6 +3,7 @@
 //! @ingroup linker
 
 #include "../host_stdio.h"
+#include "../bankaddr.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -830,7 +831,8 @@ static void collect_needed_symbols(const input_set_t *in, char ***out, size_t *c
       const o26_segment_t *segments[2] = { &obj->text, &obj->data };
       int needs_bankcall_scratch = 0;
       for (j = 0; j < obj->undef_count; ++j)
-         add_unique_string(&needed, &needed_count, obj->undefs[j]);
+         if (!vcsc_is_bankaddr(obj->undefs[j]))
+            add_unique_string(&needed, &needed_count, obj->undefs[j]);
       for (j = 0; j < 2u && !needs_bankcall_scratch; ++j) {
          size_t r;
          for (r = 0; r < segments[j]->reloc_count; ++r) {

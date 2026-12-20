@@ -1,0 +1,12 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: inline asm 'LDA' reads from write-only absolute binding 'WSYNC'
+
+include "machine_6502.c26"
+mem bank14 { $start:0xD000 $size:0x1000 $ro };
+mem bank15 { $start:0xF000 $size:0x1000 $ro };
+uint8_t WSYNC @[none/default:0x02,bank15:0x42];
+
+bank14 bank15 void foo(void) { asm lda WSYNC; }
+
+void main(void) { foo(); }

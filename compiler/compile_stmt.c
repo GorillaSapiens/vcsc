@@ -5192,6 +5192,14 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
          }
 
          replacement = inline_asm_ref_address(node, mnemonic, access, &entry, address, sizeof(address));
+         if (vcsc_is_bankaddr(replacement)) {
+            const char *end = p;
+            while (isspace((unsigned char)*end)) ++end;
+            if (start != operand_start || (*end && *end != ';') ||
+                access == INLINE_ASM_REF_ADDRESS)
+               error_user("[%s:%d.%d] bank-dependent binding '%s' requires a direct inline asm memory operand",
+                          node->file, node->line, node->column, name);
+         }
          inline_asm_append(&out, &out_len, &out_cap, replacement, strlen(replacement));
          continue;
       }

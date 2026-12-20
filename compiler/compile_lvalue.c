@@ -604,6 +604,10 @@ bool validate_ref_argument_binding(ASTNode *expr, Context *ctx,
    }
    actual_name = (lv.name && *lv.name) ? lv.name : "<unnamed>";
 
+   if (vcsc_is_bankaddr(lv.read_expr) || vcsc_is_bankaddr(lv.write_expr))
+      error_user("[%s:%d.%d] bank-dependent binding '%s' cannot bind to a ref parameter",
+                 expr->file, expr->line, expr->column, actual_name);
+
    if (lv.is_ref &&
        !pointer_access_implicit_conversion_allowed(formal_access, lv.pointer_access)) {
       error_user("[%s:%d.%d] cannot bind %s ref '%s' to %s ref parameter '%s'",
@@ -1255,6 +1259,12 @@ bool emit_prepare_lvalue_ptr(Context *ctx, const LValueRef *lv, LValueAccessMode
    }
 
    if (lv->is_absolute_ref) {
+      if (vcsc_is_bankaddr(lv->read_expr) || vcsc_is_bankaddr(lv->write_expr)) {
+         const ASTNode *site = lv->use_site;
+         error_user("[%s:%d.%d] bank-dependent binding '%s' requires a direct access, not a pointer or ref",
+                    site && site->file ? site->file : "<unknown>", site ? site->line : 0,
+                    site ? site->column : 0, lv->name ? lv->name : "<unnamed>");
+      }
       switch (mode) {
          case LVALUE_ACCESS_READ:
             abs_expr = lv->read_expr;

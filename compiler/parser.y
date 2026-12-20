@@ -17,6 +17,7 @@
 #include "typename.h"
 #include "xform.h"
 #include "xray.h"
+#include "../bankaddr.h"
 
 // this flattens out fields in structs and unions.
 // we need it here because append/prepend is problematic
@@ -43,6 +44,51 @@ static ASTNode *make_decl_addr_term(char *tok) {
       return make_empty_leaf();
    }
    return make_identifier_leaf(tok);
+}
+
+static int bank_address_case_order(const void *a, const void *b) {
+   const ASTNode *const *left = a, *const *right = b;
+   return strcmp((*left)->children[0]->strval, (*right)->children[0]->strval);
+}
+
+static unsigned bank_address_literal(const ASTNode *node) {
+   const char *text = node->strval;
+   char *end;
+   int base = 0;
+   if (text[0] == '0' && (text[1] == 'b' || text[1] == 'B')) {
+      text += 2;
+      base = 2;
+   }
+   unsigned long value = strtoul(text, &end, base);
+   if (end == text || *end || value > 0xfffful)
+      error_user("[%s:%d.%d] bank-dependent binding address must be a 16-bit integer",
+                 node->file, node->line, node->column);
+   return (unsigned)value;
+}
+
+static ASTNode *make_bank_address_term(ASTNode *fallback, ASTNode *cases) {
+   char symbol[VCSC_BANKADDR_MAX];
+   unsigned address = bank_address_literal(fallback);
+   bool zp = address < 0x100;
+   size_t used = (size_t)snprintf(symbol, sizeof(symbol), VCSC_BANKADDR_PREFIX "%c$%04X",
+                                  zp ? 'z' : 'a', address);
+   qsort(cases->children, (size_t)cases->count, sizeof(cases->children[0]), bank_address_case_order);
+   for (int i = 0; i < cases->count; ++i) {
+      const ASTNode *key = cases->children[i]->children[0];
+      const char *bank = key->strval;
+      unsigned override = bank_address_literal(cases->children[i]->children[1]);
+      if (strchr(bank, '$') || (i && !strcmp(bank, cases->children[i - 1]->children[0]->strval)))
+         error_user("[%s:%d.%d] invalid or duplicate bank-dependent binding override '%s'",
+                    key->file, key->line, key->column, bank);
+      if ((override < 0x100) != zp)
+         error_user("[%s:%d.%d] bank-dependent binding cannot mix zero-page and absolute addresses on one side",
+                    key->file, key->line, key->column);
+      if (used + strlen(bank) + 6 >= sizeof(symbol))
+         error_user("[%s:%d.%d] bank-dependent binding address map is too long",
+                    key->file, key->line, key->column);
+      used += (size_t)snprintf(symbol + used, sizeof(symbol) - used, "$%s$%04X", bank, override);
+   }
+   return make_identifier_leaf(strdup(symbol));
 }
 
 /* An array extent is a compile-time integer CONSTANT, not merely an integer
@@ -428,6 +474,7 @@ static ASTNode *make_array_extent_leaf(ASTNode *extent) {
 %type <node> decl_specifiers
 %type <node> decl_subitem
 %type <node> decl_addr_term
+%type <node> bank_address_cases bank_address_case bank_address_name
 %type <node> declarator
 %type <node> defdecl_stmt
 %type <node> direct_declarator
@@ -739,6 +786,22 @@ decl_subitem:
 decl_addr_term:
     INTEGER                                  { COVER; $$ = make_integer_leaf($1); }
   | IDENTIFIER                               { COVER; $$ = make_decl_addr_term($1); }
+  | DEFAULT ':' INTEGER ',' bank_address_cases
+                                             { COVER; $$ = make_bank_address_term(make_integer_leaf($3), $5); }
+  ;
+
+bank_address_cases:
+    bank_address_case                        { COVER; $$ = MAKE_NAMED_NODE("bank_address_cases", $1); }
+  | bank_address_cases ',' bank_address_case { COVER; $$ = append_child($1, $3); }
+  ;
+
+bank_address_case:
+    bank_address_name ':' INTEGER            { COVER; $$ = MAKE_NAMED_NODE("bank_address_case", $1, make_integer_leaf($3)); }
+  ;
+
+bank_address_name:
+    IDENTIFIER                               { COVER; $$ = make_identifier_leaf($1); }
+  | MEMNAME                                  { COVER; $$ = make_identifier_leaf($1); }
   ;
 
 decl_specifiers:

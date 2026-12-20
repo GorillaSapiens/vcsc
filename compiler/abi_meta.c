@@ -376,8 +376,8 @@ static void format_abi_address_term(char *buf, size_t buf_size, const char *text
 static void global_storage_mode(const ASTNode *node, bool is_zeropage,
                                 char *buf, size_t buf_size) {
    const ASTNode *spec = global_address_spec(node);
-   char read_expr[96];
-   char write_expr[96];
+   char read_expr[VCSC_BANKADDR_MAX];
+   char write_expr[VCSC_BANKADDR_MAX];
 
    if (!buf || buf_size == 0)
       return;
@@ -736,11 +736,11 @@ static void emit_metadata_symbol(const char *kind, const char *state, const char
 }
 
 //! @brief Emit one linker-visible absolute-binding range record for MEMORY overlap validation.
-void emit_absolute_binding_region_guard_metadata(const ASTNode *node,
+static void emit_absolute_binding_range(const ASTNode *node,
                                                  const char *name,
                                                  const char *read_expr,
                                                  const char *write_expr,
-                                                 int size) {
+                                                 int size, bool banked, const char *bank) {
    char read_buf[96];
    char write_buf[96];
    StrBuf identity;
@@ -760,6 +760,10 @@ void emit_absolute_binding_region_guard_metadata(const ASTNode *node,
    sb_init(&fingerprint);
    sb_appendf(&fingerprint, "read=%s,write=%s,size=%d",
               read_buf, write_buf, size);
+   if (bank)
+      sb_appendf(&fingerprint, ",bank=%s", bank);
+   if (banked)
+      sb_appendf(&identity, ":%s", fingerprint.buf);
 
    sb_init(&detail);
    sb_appendf(&detail,
@@ -776,6 +780,48 @@ void emit_absolute_binding_region_guard_metadata(const ASTNode *node,
    free(identity.buf);
    free(fingerprint.buf);
    free(detail.buf);
+}
+
+void emit_absolute_binding_region_guard_metadata(const ASTNode *node,
+                                                 const char *name,
+                                                 const char *read_expr,
+                                                 const char *write_expr,
+                                                 int size) {
+   const char *sides[] = {read_expr, write_expr};
+   if (!vcsc_is_bankaddr(read_expr) && !vcsc_is_bankaddr(write_expr)) {
+      emit_absolute_binding_range(node, name, read_expr, write_expr, size, false, NULL);
+      return;
+   }
+   for (int i = 0; i < 2; ++i) {
+      const char *side = sides[i];
+      const char *p, *bank = NULL;
+      size_t len = 0;
+      uint16_t addr;
+      int zp;
+      if (!side)
+         continue;
+      if (!vcsc_is_bankaddr(side)) {
+         emit_absolute_binding_range(node, name, i ? NULL : side, i ? side : NULL, size, true, NULL);
+         continue;
+      }
+      p = vcsc_bankaddr_default(side, &zp, &addr);
+      for (;;) {
+         char value[16], bank_name[VCSC_BANKADDR_MAX];
+         if (!p)
+            error_unreachable("invalid compiler-generated bank address map");
+         if (size <= 0 || (unsigned)addr + (unsigned)size > (zp ? 0x100u : 0x10000u))
+            error_user("[%s:%d.%d] bank-dependent binding '%s' crosses its address range",
+                       node->file, node->line, node->column, name);
+         snprintf(value, sizeof(value), "0x%04X", addr);
+         if (bank) snprintf(bank_name, sizeof(bank_name), "%.*s", (int)len, bank);
+         emit_absolute_binding_range(node, name, i ? NULL : value, i ? value : NULL,
+                                     size, true, bank ? bank_name : NULL);
+         if (!*p) break;
+         p = vcsc_bankaddr_override(p, &bank, &len, &addr);
+      }
+      if (!i || !read_expr || strcmp(side, read_expr))
+         emit(&es_import, "%s %s\n", zp ? ".zpimport" : ".import", side);
+   }
 }
 
 //! @brief Emit type record for abi meta diagnostics or output files.
@@ -863,7 +909,7 @@ void emit_global_abi_metadata(const ASTNode *node, const char *symname, bool is_
    const ASTNode *type;
    const ASTNode *declarator;
    const char *state = is_definition ? "definition" : "declaration";
-   char mode[256];
+   char mode[2 * VCSC_BANKADDR_MAX + 48];
 
    if (!node || node->count < 3 || !symname || !*symname)
       return;
@@ -1099,7 +1145,7 @@ void emit_global_contract_metadata(const ASTNode *node, const char *symname,
    StrBuf fp;
    StrBuf abi_detail;
    StrBuf detail;
-   char mode[256];
+   char mode[2 * VCSC_BANKADDR_MAX + 48];
 
    if (!node || node->count < 3 || !symname || !*symname)
       return;

@@ -145,6 +145,7 @@ typedef struct {
    int has_write;
    uint16_t write_start;
    uint32_t size;
+   char bank[MAX_NAME];
 } absolute_binding_range_t;
 
 //! @brief Parse one canonical absolute-binding range fingerprint emitted by vcsc-cc1.
@@ -200,6 +201,11 @@ static int parse_absolute_binding_range(const abi_record_t *rec,
             goto malformed;
          out->size = (uint32_t)n;
          have_size = 1;
+      } else if (strncmp(tok, "bank=", 5) == 0) {
+         const char *name = tok + 5;
+         if (out->bank[0] || !*name || strlen(name) >= sizeof(out->bank))
+            goto malformed;
+         strcpy(out->bank, name);
       } else {
          goto malformed;
       }
@@ -248,6 +254,16 @@ void validate_absolute_binding_memory_regions(const linker_config_t *cfg,
       absolute_binding_range_t range;
       if (!parse_absolute_binding_range(&records[i], &range))
          continue;
+
+      if (range.bank[0]) {
+         for (j = 0; j < cfg->bank_count; ++j)
+            if (!strcmp(cfg->banks[j].name, range.bank)) break;
+         if (j == cfg->bank_count) {
+            fprintf(stderr, "vcsc-ld: bank-dependent binding names unknown bank '%s': %s\n",
+                    range.bank, records[i].detail);
+            goto fail;
+         }
+      }
 
       for (j = 0; j < cfg->mem_count; ++j) {
          const memory_region_t *mem = &cfg->mem[j];

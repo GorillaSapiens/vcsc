@@ -3,6 +3,7 @@
 //! @ingroup linker
 
 #include "../host_stdio.h"
+#include "../bankaddr.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -9492,6 +9493,47 @@ static resolved_reloc_target_t resolve_reloc_target(const input_set_t *in,
       if (r->undef_index >= obj->undef_count) {
          fprintf(stderr, "vcsc-ld: bad undefined-symbol index in %s\n", obj->origin);
          exit(1);
+      }
+      if (vcsc_is_bankaddr(obj->undefs[r->undef_index])) {
+         const char *name = obj->undefs[r->undef_index];
+         const memory_region_t *mem = bank_placement_layout_memory(cfg, source_layout);
+         const char *p;
+         uint16_t addr;
+         uint32_t final;
+         int zp;
+         unsigned shape = r->type & O26_RTYPE_SHAPE_MASK;
+         if (!source_bank || !mem || mem->output_mode != MEM_OUTPUT_SWITCHED ||
+             (source_layout->load_addr != source_layout->run_addr)) {
+            fprintf(stderr, "vcsc-ld: bank-dependent address in %s requires code in a uniquely selected ROM bank\n",
+                    obj->origin);
+            exit(1);
+         }
+         p = vcsc_bankaddr_default(name, &zp, &addr);
+         while (p && *p) {
+            const char *bank;
+            size_t len;
+            uint16_t override;
+            p = vcsc_bankaddr_override(p, &bank, &len, &override);
+            if (p && strlen(source_bank->name) == len && !memcmp(source_bank->name, bank, len))
+               addr = override;
+         }
+         if (!p || (shape != O26_RTYPE_WORD && shape != O26_RTYPE_LOW) ||
+             O26_RTYPE_IS_BANK_TARGET(r->type) || (r->type & O26_RTYPE_CONTROL_MASK)) {
+            fprintf(stderr, "vcsc-ld: invalid bank-dependent address relocation '%s' in %s\n",
+                    name, obj->origin);
+            exit(1);
+         }
+         final = (uint32_t)addr + current_word;
+         if (final > 0xffff || (shape == O26_RTYPE_LOW && final > 0xff) ||
+             ((addr < 0x100) != zp)) {
+            fprintf(stderr, "vcsc-ld: bank-dependent address '%s' does not fit its addressing mode in %s\n",
+                    name, obj->origin);
+            exit(1);
+         }
+         resolved_target_set_addresses(&result, addr, final);
+         result.segid = O26_SEG_ABS;
+         result.name = name;
+         return result;
       }
       group = find_replica_group_by_symbol(in, obj->undefs[r->undef_index]);
       copy_index = source_bank ? replica_copy_index_for_bank(cfg, group, source_bank) : -1;
