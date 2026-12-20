@@ -18,6 +18,7 @@ SOURCES := bef_diagnostic.c26 display.c26 matrix.c26 status_font.c26 cart_type_f
 ROW_STARTS_16 := 0
 ROW_STARTS_32 := 0 16
 ROW_STARTS_64 := 0 16 32 48
+matrix_rows = $(addprefix $(GEN_DIR)/$(1)/bef_rows_,$(addsuffix .c26,$(ROW_STARTS_$(2))))
 
 all: $(TARGETS)
 
@@ -44,10 +45,10 @@ $(BUILD_DIR)/$(1)_diagnostic.bin: $(SOURCES) $(VCSC_BUILD_DEPS) \
 	$(wildcard $(VCS_DIR)/$(2)/*.c26 $(VCS_DIR)/$(2)/*.s26) \
 	$(if $(filter %SC,$(2)),$(VCS_DIR)/4KSC/ram.c26) \
 	$(GEN_DIR)/$(1)/bef_rows.c26 $(GEN_DIR)/$(1)/bef_guard.c26 \
-	$(addprefix $(GEN_DIR)/$(1)/bef_rows_,$(addsuffix .c26,$(ROW_STARTS_$(3))))
+	$(call matrix_rows,$(1),$(3))
 	$(VCSC) -I $(GEN_DIR)/$(1) -I $(VCS_DIR) -DMAPPER_BANKS=$(3) \
 		$(if $(filter %SC,$(2)),-DSUPERCHIP_TEST) -Xcompiler '-DVCSC_BEF_ROM_SIZE=$$$$size:$(4)' \
-		$(VCSC_FLAGS) -Map $$(@:.bin=.map) bef_diagnostic.c26 $$(filter $(GEN_DIR)/$(1)/bef_rows_%.c26,$$^) -o $$@
+		$(VCSC_FLAGS) -Map $$(@:.bin=.map) bef_diagnostic.c26 $(call matrix_rows,$(1),$(3)) -o $$@
 endef
 
 $(eval $(call diagnostic,bf,BF,64,0x0e00))

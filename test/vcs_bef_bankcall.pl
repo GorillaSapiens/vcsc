@@ -7,6 +7,7 @@
 use strict;
 use warnings;
 use Cwd qw(abs_path);
+use File::Copy qw(copy);
 use File::Path qw(make_path);
 use File::Spec;
 
@@ -54,8 +55,20 @@ make_path($tmp);
 $tmp=abs_path($tmp) // die "resolve temporary directory\n";
 require File::Spec->catfile($repo,qw(test bef_matrix_test_lib.pl));
 my $sim=File::Spec->catfile($repo,qw(simulator vcsc-sim));
-my $example=bef_example_dir($repo);
-my @make=('make','--no-print-directory','-C',$example,"BUILD_DIR=$tmp");
+my $source=bef_example_dir($repo);
+my $example=File::Spec->catdir($tmp,'bef');
+make_path($example);
+for my $name (qw(Makefile bef_diagnostic.c26 display.c26 matrix.c26
+                status_font.c26 cart_type_font.c26 make_guard.pl make_matrix.pl)) {
+   copy(File::Spec->catfile($source,$name),File::Spec->catfile($example,$name))
+      or die "copy $name: $!\n";
+}
+for my $name (qw(splash.c26 poison_font.c26)) {
+   copy(File::Spec->catfile($source,'..',$name),File::Spec->catfile($tmp,$name))
+      or die "copy $name: $!\n";
+}
+# Keep BUILD_DIR at its default, but leave the generated files in the fixture.
+my @make=('make','--no-print-directory','-C',$example,"ROOT=$repo");
 system(@make)==0 or die "default BEF build failed\n";
 
 # Record the actual play commands without needing a display or human input.
@@ -74,7 +87,7 @@ unlink($play_log) or die "remove $play_log: $!\n" if -e $play_log;
       or die "BEF play failed\n";
 }
 my $play=join('',map {
-   my $bin=File::Spec->catfile($tmp,lc($_).'_diagnostic.bin');
+   my $bin=File::Spec->catfile($example,lc($_).'_diagnostic.bin');
    "-dev.tv.jitter 0 -basedir $example -speed 1234 -userdir $example -bs $_ $bin\n";
 } sort map { $_->[0] } bef_profiles());
 read_file($play_log) eq $play or die "BEF play did not launch each variant in order\n";
@@ -82,7 +95,7 @@ read_file($play_log) eq $play or die "BEF play did not launch each variant in or
 for my $profile (bef_profiles()) {
    my ($mapper,$banks)=@$profile;
    my $sc=$mapper =~ /SC$/;
-   my ($bin,$map_path)=bef_matrix_paths($tmp,$profile);
+   my ($bin,$map_path)=bef_matrix_paths($example,$profile);
    my $map=read_file($map_path);
    my $rom=read_file($bin);
    my $common=substr($rom,0xE00,0xF0);
