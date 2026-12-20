@@ -32,7 +32,7 @@ void publish_segment_symbols(asm_context_t *ctx);
 void gather_segment_defs(asm_context_t *ctx);
 void validate_segment_defs(asm_context_t *ctx);
 int declare_symbol_or_report(asm_context_t *ctx, const char *name, const stmt_t *stmt);
-symbol_t *find_declared_symbol(symtab_t *tab, const program_ir_t *prog, const stmt_t *stmt, const char *name);
+symbol_t *find_declared_symbol(asm_context_t *ctx, const stmt_t *stmt, const char *name);
 void gather_imports(asm_context_t *ctx);
 void validate_imports(asm_context_t *ctx);
 void asm_prepare_context_state(asm_context_t *ctx);

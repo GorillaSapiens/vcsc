@@ -813,7 +813,7 @@ static int conditional_symbol_defined(asm_context_t *ctx, const stmt_t *stmt, co
    if (!ctx || !stmt || !name)
       return 0;
 
-   mut = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, name);
+   mut = find_declared_symbol(ctx, stmt, name);
    if (mut && mut->defined)
       return 1;
 
@@ -1253,7 +1253,7 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
    stmt->u.cnst.applied = 1;
 
    if (stmt->u.cnst.assign_kind == CONST_ASSIGN_DEFAULT) {
-      sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+      sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
       if (sym) {
          stmt->u.cnst.applied = 0;
          return;
@@ -1264,7 +1264,7 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
             stmt->u.cnst.applied = 0;
             return;
          }
-         sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+         sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
       }
 
       if (sym && expr_eval(stmt->u.cnst.expr, &ctx->symbols, stmt->scope, stmt->file, pc_logical, &value) == EXPR_EVAL_OK)
@@ -1273,7 +1273,7 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
    }
 
    if (stmt->u.cnst.assign_kind == CONST_ASSIGN_SET) {
-      sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+      sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
       if (sym && !sym->mutable) {
          asm_error(ctx, stmt, ".set cannot update immutable symbol '%s'", stmt->u.cnst.name);
          return;
@@ -1282,7 +1282,7 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
       if (!sym) {
          if (!declare_symbol_or_report(ctx, stmt->u.cnst.name, stmt))
             return;
-         sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+         sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
       }
 
       if (!sym)
@@ -1296,7 +1296,7 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
    }
 
    if (declare_symbol_or_report(ctx, stmt->u.cnst.name, stmt)) {
-      sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+      sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
       if (sym && expr_eval(stmt->u.cnst.expr, &ctx->symbols, stmt->scope, stmt->file, pc_logical, &value) == EXPR_EVAL_OK)
          symtab_set_value_segment(sym, value, O26_SEG_ABS);
    }
@@ -1326,7 +1326,7 @@ static void resolve_zp_export_aliases(asm_context_t *ctx)
             if (!const_stmt_deferred_resolution_applies(definition) ||
                 definition->u.cnst.assign_kind == CONST_ASSIGN_DEFAULT ||
                 strcmp(definition->u.cnst.name, arg->expr->u.ident) ||
-                find_declared_symbol(&ctx->symbols, ctx->prog, definition, definition->u.cnst.name) != alias ||
+                find_declared_symbol(ctx, definition, definition->u.cnst.name) != alias ||
                 !(rhs = definition->u.cnst.expr) || rhs->kind != EXPR_IDENT) continue;
             target = find_scoped_relax_symbol(&ctx->symbols, definition->scope, definition->file, rhs->u.ident);
             if (target && target != alias && target->defined && target->segment_name &&
@@ -1360,12 +1360,12 @@ static int resolve_constants(asm_context_t *ctx)
          if (expr_eval(stmt->u.cnst.expr, &ctx->symbols, stmt->scope, stmt->file, stmt->address, &value) != EXPR_EVAL_OK)
             continue;
 
-         sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+         sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
          if (!sym)
             continue;
 
          if (!sym->defined || sym->value != value) {
-            mut = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+            mut = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
             symtab_set_value_segment(mut, value, O26_SEG_ABS);
             changed = 1;
          }
@@ -1381,7 +1381,7 @@ static int resolve_constants(asm_context_t *ctx)
       if (!const_stmt_deferred_resolution_applies(stmt))
          continue;
 
-      sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+      sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
       if (!sym || !sym->defined) {
          eval_or_report(ctx, stmt->u.cnst.expr, &ctx->symbols, stmt->scope, stmt->file, stmt->address, &stmt->address, stmt);
       }
@@ -1448,7 +1448,7 @@ int asm_pass1(asm_context_t *ctx, int pass_index)
 
       if (stmt->label) {
          if (declare_symbol_or_report(ctx, stmt->label, stmt)) {
-            sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->label);
+            sym = find_declared_symbol(ctx, stmt, stmt->label);
             if (seg->rorg_active) {
                symtab_set_value_segment(sym, pc_logical, O26_SEG_ABS);
             } else {
@@ -1466,7 +1466,7 @@ int asm_pass1(asm_context_t *ctx, int pass_index)
          if (!proc_name) {
             asm_error(ctx, stmt, "%s expects exactly one identifier name", stmt->u.dir->name);
          } else if (declare_symbol_or_report(ctx, proc_name, stmt)) {
-            sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, proc_name);
+            sym = find_declared_symbol(ctx, stmt, proc_name);
             if (seg->rorg_active) {
                symtab_set_value_segment(sym, pc_logical, O26_SEG_ABS);
             } else {
@@ -2232,7 +2232,7 @@ static int process_set_statement_emit(asm_context_t *ctx, const stmt_t *stmt)
    if (!stmt->active)
       return 0;
 
-   sym = find_declared_symbol(&ctx->symbols, ctx->prog, stmt, stmt->u.cnst.name);
+   sym = find_declared_symbol(ctx, stmt, stmt->u.cnst.name);
    if (!sym || !sym->mutable) {
       asm_error(ctx, stmt, "internal error: missing mutable symbol '%s'", stmt->u.cnst.name);
       return -1;

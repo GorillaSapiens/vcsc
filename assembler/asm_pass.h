@@ -68,6 +68,8 @@ typedef struct asm_segment {
 typedef struct asm_context {
    program_ir_t *prog;
    symtab_t symbols;
+   symtab_t exported_names;
+   symtab_t command_line_names;
    long origin;
    ihex_image_t image;
    listing_writer_t *listing;

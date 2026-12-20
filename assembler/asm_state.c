@@ -562,55 +562,44 @@ const char *lexical_scope_decl_name(const stmt_t *stmt)
    return scope_decl_name(stmt, ".scope");
 }
 
-//! @brief Return whether exported name applies in assembler symbol, scope, and segment state.
-static int is_exported_name(const program_ir_t *prog, const char *file, const char *name)
+static char *export_name_key(const char *file, const char *name)
 {
-   const stmt_t *stmt;
-   const expr_list_node_t *node;
+   size_t size = strlen(file) + strlen(name) + 3;
+   char *key = malloc(size);
+   if (!key) {
+      fprintf(stderr, "out of memory\n");
+      exit(1);
+   }
+   snprintf(key, size, "%s::%s", file, name);
+   return key;
+}
 
-   for (stmt = prog->head; stmt; stmt = stmt->next) {
-      if (stmt->kind != STMT_DIR)
+//! @brief Index scope-affecting declarations once, including forward exports.
+static void index_global_names(asm_context_t *ctx)
+{
+   for (const stmt_t *stmt = ctx->prog->head; stmt; stmt = stmt->next) {
+      if (!stmt->file)
          continue;
-      if (!stmt->file || strcmp(stmt->file, file))
-         continue;
-      if (!directive_is_export_family(stmt->u.dir->name))
-         continue;
-
-      for (node = stmt->u.dir->exprs; node; node = node->next) {
-         const char *n;
-         if (directive_expr_is_ident(node->expr, &n) && !strcmp(n, name))
-            return 1;
+      /* Scope naming considers declarations even in inactive conditionals.
+         Active exports and their validation are handled separately. */
+      if (stmt->kind == STMT_CONST &&
+          !strcmp(stmt->file, "<command-line>") && stmt->u.cnst.name) {
+         symtab_reference(&ctx->command_line_names, stmt->u.cnst.name);
+      } else if (stmt->kind == STMT_DIR && directive_is_export_family(stmt->u.dir->name)) {
+         for (const expr_list_node_t *node = stmt->u.dir->exprs; node; node = node->next) {
+            const char *name;
+            if (directive_expr_is_ident(node->expr, &name)) {
+               char *key = export_name_key(stmt->file, name);
+               symtab_reference(&ctx->exported_names, key);
+               free(key);
+            }
+         }
       }
    }
-
-   return 0;
-}
-
-static int is_command_line_file(const char *file)
-{
-   return file && !strcmp(file, "<command-line>");
-}
-
-static int is_command_line_defined_name(const program_ir_t *prog, const char *name)
-{
-   const stmt_t *stmt;
-
-   if (!prog || !name)
-      return 0;
-
-   for (stmt = prog->head; stmt; stmt = stmt->next) {
-      if (stmt->kind == STMT_CONST &&
-          is_command_line_file(stmt->file) &&
-          stmt->u.cnst.name &&
-          !strcmp(stmt->u.cnst.name, name))
-         return 1;
-   }
-
-   return 0;
 }
 
 //! @brief Return symbol storage name data used by assembler symbol, scope, and segment state; returned pointers alias existing storage unless explicitly allocated by the function name.
-static const char *symbol_storage_name(const program_ir_t *prog, const stmt_t *stmt, const char *name, char **owned_out)
+static const char *symbol_storage_name(const asm_context_t *ctx, const stmt_t *stmt, const char *name, char **owned_out)
 {
    *owned_out = NULL;
 
@@ -619,11 +608,16 @@ static const char *symbol_storage_name(const program_ir_t *prog, const stmt_t *s
       return *owned_out;
    }
 
-   if (is_command_line_defined_name(prog, name))
+   if (symtab_find_const(&ctx->command_line_names, name))
       return name;
 
-   if (is_exported_name(prog, stmt->file, name))
-      return name;
+   if (stmt->file && ctx->exported_names.head) {
+      char *key = export_name_key(stmt->file, name);
+      int exported = symtab_find_const(&ctx->exported_names, key) != NULL;
+      free(key);
+      if (exported)
+         return name;
+   }
 
    *owned_out = make_file_scoped_name(stmt->file, name);
    return *owned_out;
@@ -715,7 +709,7 @@ static void assign_segments(asm_context_t *ctx)
 }
 
 //! @brief Compute scopes and update assembler symbol, scope, and segment state state once prerequisite pass data is available.
-static void assign_scopes(program_ir_t *prog)
+static void assign_scopes(asm_context_t *ctx)
 {
    typedef struct scope_stack {
       char *name;
@@ -729,7 +723,7 @@ static void assign_scopes(program_ir_t *prog)
    current_scope = xstrdup("__root__");
    proc_stack = NULL;
 
-   for (stmt = prog->head; stmt; stmt = stmt->next) {
+   for (stmt = ctx->prog->head; stmt; stmt = stmt->next) {
       const char *proc_name;
 
       free(stmt->scope);
@@ -739,7 +733,7 @@ static void assign_scopes(program_ir_t *prog)
          char *owned;
          const char *name_key;
 
-         name_key = symbol_storage_name(prog, stmt, stmt->label, &owned);
+         name_key = symbol_storage_name(ctx, stmt, stmt->label, &owned);
          free(current_scope);
          current_scope = xstrdup(name_key);
          free(stmt->scope);
@@ -752,7 +746,7 @@ static void assign_scopes(program_ir_t *prog)
          char *owned;
          const char *name_key;
 
-         name_key = symbol_storage_name(prog, stmt, stmt->label, &owned);
+         name_key = symbol_storage_name(ctx, stmt, stmt->label, &owned);
          free(current_scope);
          current_scope = xstrdup(name_key);
          free(stmt->scope);
@@ -777,7 +771,7 @@ static void assign_scopes(program_ir_t *prog)
          frame->next = proc_stack;
          proc_stack = frame;
 
-         name_key = symbol_storage_name(prog, stmt, proc_name, &owned);
+         name_key = symbol_storage_name(ctx, stmt, proc_name, &owned);
          current_scope = xstrdup(name_key);
          free(owned);
          continue;
@@ -939,7 +933,7 @@ int declare_symbol_or_report(asm_context_t *ctx, const char *name, const stmt_t 
    char *owned;
    const char *lookup_name;
 
-   lookup_name = symbol_storage_name(ctx->prog, stmt, name, &owned);
+   lookup_name = symbol_storage_name(ctx, stmt, name, &owned);
 
    sym = symtab_declare(&ctx->symbols, lookup_name, stmt->file, stmt->line);
    if (sym) {
@@ -959,14 +953,14 @@ int declare_symbol_or_report(asm_context_t *ctx, const char *name, const stmt_t 
 }
 
 //! @brief Find declared symbol in assembler symbol, scope, and segment state tables without transferring ownership.
-symbol_t *find_declared_symbol(symtab_t *tab, const program_ir_t *prog, const stmt_t *stmt, const char *name)
+symbol_t *find_declared_symbol(asm_context_t *ctx, const stmt_t *stmt, const char *name)
 {
    char *owned;
    symbol_t *sym;
    const char *lookup_name;
 
-   lookup_name = symbol_storage_name(prog, stmt, name, &owned);
-   sym = symtab_find(tab, lookup_name);
+   lookup_name = symbol_storage_name(ctx, stmt, name, &owned);
+   sym = symtab_find(&ctx->symbols, lookup_name);
    free(owned);
    return sym;
 }
@@ -1096,8 +1090,11 @@ static void gather_component_segment_alignments(asm_context_t *ctx)
 //! @brief Handle asm prepare context state logic for assembler symbol, scope, and segment state.
 void asm_prepare_context_state(asm_context_t *ctx)
 {
+   symtab_init(&ctx->exported_names);
+   symtab_init(&ctx->command_line_names);
+   index_global_names(ctx);
    assign_segments(ctx);
-   assign_scopes(ctx->prog);
+   assign_scopes(ctx);
    gather_segment_uses(ctx);
    ensure_default_segment(ctx);
    gather_component_segment_alignments(ctx);
@@ -1106,6 +1103,8 @@ void asm_prepare_context_state(asm_context_t *ctx)
 //! @brief Handle asm free context state logic for assembler symbol, scope, and segment state.
 void asm_free_context_state(asm_context_t *ctx)
 {
+   symtab_free(&ctx->exported_names);
+   symtab_free(&ctx->command_line_names);
    free_imports(ctx->imports);
    free_weaks(ctx->weaks);
    ctx->imports = NULL;

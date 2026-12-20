@@ -3,6 +3,7 @@
 //! @ingroup assembler
 
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "symtab.h"
@@ -11,7 +12,7 @@
 //! @brief Handle symtab init logic for symtab.
 void symtab_init(symtab_t *tab)
 {
-   tab->head = NULL;
+   *tab = (symtab_t){0};
 }
 
 //! @brief Release free storage owned by symtab.
@@ -30,33 +31,67 @@ void symtab_free(symtab_t *tab)
       sym = next;
    }
 
-   tab->head = NULL;
+   free(tab->buckets);
+   symtab_init(tab);
+}
+
+static size_t bucket_index(const char *name, size_t count)
+{
+   uint32_t hash = UINT32_C(2166136261);
+   for (; *name; ++name)
+      hash = (hash ^ (unsigned char)*name) * UINT32_C(16777619);
+   return hash & (count - 1);
+}
+
+static void symtab_insert(symtab_t *tab, symbol_t *sym)
+{
+   size_t index;
+   if (tab->count == tab->bucket_count) {
+      size_t count = tab->bucket_count ? 2 * tab->bucket_count : 16;
+      symbol_t **buckets = calloc(count, sizeof(*buckets));
+      if (!buckets) {
+         fprintf(stderr, "out of memory\n");
+         exit(1);
+      }
+      for (symbol_t *entry = tab->head; entry; entry = entry->next) {
+         index = bucket_index(entry->name, count);
+         entry->bucket_next = buckets[index];
+         buckets[index] = entry;
+      }
+      free(tab->buckets);
+      tab->buckets = buckets;
+      tab->bucket_count = count;
+   }
+   index = bucket_index(sym->name, tab->bucket_count);
+   sym->bucket_next = tab->buckets[index];
+   tab->buckets[index] = sym;
+   sym->next = tab->head;
+   tab->head = sym;
+   ++tab->count;
+}
+
+static symbol_t *find_symbol(const symtab_t *tab, const char *name)
+{
+   if (!tab->bucket_count)
+      return NULL;
+   for (symbol_t *sym = tab->buckets[bucket_index(name, tab->bucket_count)];
+        sym; sym = sym->bucket_next) {
+      if (!strcmp(sym->name, name))
+         return sym;
+   }
+   return NULL;
 }
 
 //! @brief Return symtab find data used by symtab; returned pointers alias existing storage unless explicitly allocated by the function name.
 symbol_t *symtab_find(symtab_t *tab, const char *name)
 {
-   symbol_t *sym;
-
-   for (sym = tab->head; sym; sym = sym->next) {
-      if (!strcmp(sym->name, name))
-         return sym;
-   }
-
-   return NULL;
+   return find_symbol(tab, name);
 }
 
 //! @brief Return symtab find const data used by symtab; returned pointers alias existing storage unless explicitly allocated by the function name.
 const symbol_t *symtab_find_const(const symtab_t *tab, const char *name)
 {
-   const symbol_t *sym;
-
-   for (sym = tab->head; sym; sym = sym->next) {
-      if (!strcmp(sym->name, name))
-         return sym;
-   }
-
-   return NULL;
+   return find_symbol(tab, name);
 }
 
 //! @brief Return symtab declare data used by symtab; returned pointers alias existing storage unless explicitly allocated by the function name.
@@ -82,8 +117,7 @@ symbol_t *symtab_declare(symtab_t *tab,
    sym->segment_id = 1;
    sym->def_file = xstrdup(def_file ? def_file : "<input>");
    sym->def_line = def_line;
-   sym->next = tab->head;
-   tab->head = sym;
+   symtab_insert(tab, sym);
    return sym;
 }
 
@@ -142,7 +176,6 @@ symbol_t *symtab_reference(symtab_t *tab, const char *name)
    sym->segment_id = 1;
    sym->def_file = NULL;
    sym->def_line = 0;
-   sym->next = tab->head;
-   tab->head = sym;
+   symtab_insert(tab, sym);
    return sym;
 }

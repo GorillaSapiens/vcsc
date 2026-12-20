@@ -13,11 +13,10 @@
 #include <stdarg.h>
 
 #include "o26.h"
+#include "asm_state.h"
 #include "listing.h"
 #include "util.h"
 
-symbol_t *find_declared_symbol(symtab_t *tab, const program_ir_t *prog, const stmt_t *stmt, const char *name);
-asm_segment_t *segment_find(asm_context_t *ctx, const char *name);
 
 #define O26_SEG_UNDEF 0
 #define O26_SEG_ABS   1
@@ -209,7 +208,7 @@ static int segment_name_matches(const char *name, const char *base)
 }
 
 //! @brief Handle segment name to o26 logic for assembler o26 object writer.
-static int segment_name_to_o26(const char *name)
+static int writer_segment_name_to_o26(const char *name)
 {
    if (!name || str_ieq(name, "__default__") || segment_name_matches(name, "TEXT") || segment_name_matches(name, "CODE") || segment_name_matches(name, "RODATA"))
       return O26_SEG_TEXT;
@@ -278,7 +277,7 @@ static int process_set_statement_o26(o26_writer_t *wr, const stmt_t *stmt)
    if (!wr || !stmt || stmt->kind != STMT_CONST || stmt->u.cnst.assign_kind != CONST_ASSIGN_SET)
       return 1;
 
-   sym = find_declared_symbol(&wr->ctx->symbols, wr->ctx->prog, stmt, stmt->u.cnst.name);
+   sym = find_declared_symbol(wr->ctx, stmt, stmt->u.cnst.name);
    if (!sym || !sym->mutable) {
       writer_error(wr->ctx, stmt, "internal error: missing mutable symbol '%s'", stmt->u.cnst.name);
       return 0;
@@ -428,7 +427,7 @@ static int register_layout(o26_writer_t *wr, const char *name)
    if (!seg)
       return 1;
 
-   segid = segment_name_to_o26(want);
+   segid = writer_segment_name_to_o26(want);
    needs_load_image = (segid == O26_SEG_TEXT || segid == O26_SEG_DATA) ? 1 :
       (segid == O26_SEG_ZP ? segment_needs_load_image(wr->ctx, want) : 0);
    total = wr->seg_lengths[segid] + (unsigned int)((seg->used_size < 0) ? 0 : seg->used_size);
@@ -839,7 +838,7 @@ static int analyze_expr(o26_writer_t *wr,
             return 1;
          }
          out->is_reloc = 1;
-         out->segid = segment_name_to_o26(stmt->segment);
+         out->segid = writer_segment_name_to_o26(stmt->segment);
          out->reloc_value = out->value;
          out->part = RELOC_PART_WORD;
          if (!find_layout_index(wr, stmt->segment ? stmt->segment : DEFAULT_SEGMENT_NAME,
@@ -1618,7 +1617,7 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
       return 1;
    }
 
-   segid = segment_name_to_o26(stmt->segment);
+   segid = writer_segment_name_to_o26(stmt->segment);
    if (segid == O26_SEG_BSS)
       return 1;
 
@@ -2044,7 +2043,7 @@ static long listing_stmt_byte_count(o26_writer_t *wr, const stmt_t *stmt)
          return 0;
       if (expr_eval(stmt->u.dir->exprs->expr, &wr->ctx->symbols, stmt->scope, stmt->file, stmt->address, &count) != EXPR_EVAL_OK)
          return 0;
-      segid = segment_name_to_o26(stmt->segment);
+      segid = writer_segment_name_to_o26(stmt->segment);
       if (segid == O26_SEG_ZP) {
          const o26_segment_layout_t *layout = find_layout_const(wr, stmt->segment ? stmt->segment : DEFAULT_SEGMENT_NAME);
          if (!layout || layout->image_segid != O26_SEG_DATA)
@@ -2062,7 +2061,7 @@ static long listing_stmt_byte_count(o26_writer_t *wr, const stmt_t *stmt)
          return 0;
       if (args->next && expr_eval(args->next->expr, &wr->ctx->symbols, stmt->scope, stmt->file, stmt->address, &offset) != EXPR_EVAL_OK)
          return 0;
-      segid = segment_name_to_o26(stmt->segment);
+      segid = writer_segment_name_to_o26(stmt->segment);
       if (segid == O26_SEG_ZP) {
          const o26_segment_layout_t *layout = find_layout_const(wr, stmt->segment ? stmt->segment : DEFAULT_SEGMENT_NAME);
          if (!layout || layout->image_segid != O26_SEG_DATA)
@@ -2091,7 +2090,7 @@ static int collect_listing_records(o26_writer_t *wr)
       size = listing_stmt_byte_count(wr, stmt);
       if (size <= 0 || size > 0xffff)
          continue;
-      segid = segment_name_to_o26(stmt->segment);
+      segid = writer_segment_name_to_o26(stmt->segment);
       if (segid == O26_SEG_BSS)
          continue;
       layout = find_layout_const(wr, stmt->segment ? stmt->segment : DEFAULT_SEGMENT_NAME);

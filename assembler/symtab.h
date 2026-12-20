@@ -5,6 +5,8 @@
 #ifndef SYMTAB_H
 #define SYMTAB_H
 
+#include <stddef.h>
+
 //! Assembler symbol entry with definition location and optional segment metadata.
 typedef struct symbol {
    char *name;
@@ -16,11 +18,15 @@ typedef struct symbol {
    char *def_file;
    int def_line;
    struct symbol *next;
+   struct symbol *bucket_next;
 } symbol_t;
 
-//! Simple linked-list symbol table used by assembler passes.
+//! Indexed lookup with the original linked order for deterministic traversal.
 typedef struct symtab {
    symbol_t *head;
+   symbol_t **buckets;
+   size_t bucket_count;
+   size_t count;
 } symtab_t;
 
 void symtab_init(symtab_t *tab);
