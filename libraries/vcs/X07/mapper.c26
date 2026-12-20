@@ -1,12 +1,13 @@
 // This file is covered under CC0-1.0. See libraries/LICENSE.txt.
 
+alias VCS_TIA_USE_X07_MIRROR 1
 include "vcs.c26"
 
 // X07 uses sixteen full-window 4K ROM banks. The direct selector for
 // physical bank n is $080D + 16*n. The generic trampoline uses its low
 // byte as the descriptor, and reset selects physical bank 0.
-// Keep TIA access in banks 0..13: while in bank 14 or 15, a TIA-mirrored
-// access below $0800 can select either of those two banks via address bit 6.
+// Named TIA bindings keep bank 14 or 15 selected by choosing the matching
+// mirror. Raw TIA operands (including dummy reads) still need that care.
 cartridge {
    $bankcall
    $fill:0xff $signature:X07

@@ -52,7 +52,7 @@ my $sim="$repo/simulator/vcsc-sim";
 my ($source,$bin,$map_path)=map { "$tmp/x07.$_" } qw(c26 bin map);
 
 # Exercise every ordered pair through ordinary C, including calls out of banks
-# 14 and 15. These routines use RIOT RAM only; the display stays in bank 0.
+# 14 and 15. Probe named TIA accesses in both banks; the display stays in bank 0.
 my $code=<<'C26';
 include "X07/mapper.c26"
 include "frame_ntsc.c26"
@@ -61,7 +61,17 @@ uint8_t signature;
 uint16_t count;
 uint8_t stack_before;
 uint8_t stack_after;
+uint8_t tia_probes;
 bank15 void leaf(void) { signature := 0xA5; }
+bank14 bank15 void tia_probe(void) {
+   WSYNC := 0;
+   asm {
+      lda INPT4
+      lda #0
+      sta PF0
+   }
+   tia_probes++;
+}
 C26
 for my $n (0..15) {
    $code.="bank$n uint16_t target$n(void) {\n";
@@ -70,6 +80,7 @@ for my $n (0..15) {
 }
 for my $src (0..15) {
    $code.="bank$src void source$src(void) {\n";
+   $code.="   tia_probe();\n" if $src>=14;
    $code.="   \$X := \$S;\n   stack_before := \$X;\n";
    for my $dst (0..15) {
       $code.="   signature := 255;\n   if (target$dst() != ".(0x5A00+$dst)."`uint16_t || signature != $dst) { failed := 2; }\n";
@@ -108,10 +119,18 @@ for my $bank (0..15) {
    (()=$trampoline =~ /\x1C\x00\x08/g)==2
       or die "X07 trampoline did not use read-only selectors from \$0800\n";
 }
-my %sym=map { $_=>symbol($map,$_) } qw(draw_result failed count);
+for my $bank (14,15) {
+   my $mirror=$bank==15 ? 0x40 : 0;
+   my $named_tia=pack('C*',0xA9,0,0x85,0x02+$mirror,0xA5,0x3C+$mirror,
+      0xA9,0,0x85,0x0D+$mirror);
+   index(substr($rom,4096*$bank,4096),$named_tia)>=0
+      or die "X07 bank $bank did not use the expected zero-page TIA mirror\n";
+}
+my %sym=map { $_=>symbol($map,$_) } qw(draw_result failed count tia_probes);
 for my $start (0..15) {
    my $mem=dump_at($sim,$bin,$map_path,$start,0,$sym{draw_result});
-   $mem->{$sym{failed}}==0 && $mem->{$sym{count}}==0 && $mem->{$sym{count}+1}==1
+   $mem->{$sym{failed}}==0 && $mem->{$sym{count}}==0 && $mem->{$sym{count}+1}==1 &&
+   $mem->{$sym{tia_probes}}==2
       or die "X07 matrix did not pass from physical bank $start\n";
 }
 

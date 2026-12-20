@@ -95,10 +95,12 @@ for my $p (@profiles) {
    } elsif ($name eq 'E0') {
       $build_source=File::Spec->catfile($tmp,"blank_screen_e0.c26");
       write_file($build_source, qq{include "E0/mapper.c26"\nbank7 void main(void) { while (1) { } }\n});
-   } elsif ($text =~ /alias\s+VCS_TIA_USE_40_MIRROR\s+1/) {
-      $build_source=File::Spec->catfile($tmp,"blank_screen_${stem}.c26");
-      my $blank_text=read_file($blank);
-      $blank_text =~ s/include\s+"vcs\.c26"/alias VCS_TIA_USE_40_MIRROR 1\ninclude "vcs.c26"/;
+   } elsif ($text =~ /^alias\s+(VCS_TIA_USE_(?:40|X07)_MIRROR)\s+1\s*$/m) {
+       my $mirror=$1;
+       $build_source=File::Spec->catfile($tmp,"blank_screen_${stem}.c26");
+       my $blank_text=read_file($blank);
+       $blank_text =~ s/include\s+"vcs\.c26"/alias $mirror 1\ninclude "vcs.c26"/
+          or die "blank screen no longer includes vcs.c26\n";
       open(my $fh,'>',$build_source) or die "open $build_source: $!\n";
       print $fh $blank_text; close($fh);
    }

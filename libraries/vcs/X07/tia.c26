@@ -1,0 +1,68 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+
+// A low TIA bus cycle in bank 14 or 15 selects bank 14 + address bit 6.
+// Use the ordinary mirror through bank 14 and the $40 mirror in bank 15
+// so named accesses keep the executing bank and retain zero-page timing.
+
+// Write-only TIA registers.
+uint8_t VSYNC  @[none/default:0x00,bank15:0x40];
+uint8_t VBLANK @[none/default:0x01,bank15:0x41];
+uint8_t WSYNC  @[none/default:0x02,bank15:0x42];
+uint8_t RSYNC  @[none/default:0x03,bank15:0x43];
+uint8_t NUSIZ0 @[none/default:0x04,bank15:0x44];
+uint8_t NUSIZ1 @[none/default:0x05,bank15:0x45];
+uint8_t COLUP0 @[none/default:0x06,bank15:0x46];
+uint8_t COLUP1 @[none/default:0x07,bank15:0x47];
+uint8_t COLUPF @[none/default:0x08,bank15:0x48];
+uint8_t COLUBK @[none/default:0x09,bank15:0x49];
+uint8_t CTRLPF @[none/default:0x0A,bank15:0x4A];
+uint8_t REFP0  @[none/default:0x0B,bank15:0x4B];
+uint8_t REFP1  @[none/default:0x0C,bank15:0x4C];
+uint8_t PF0    @[none/default:0x0D,bank15:0x4D];
+uint8_t PF1    @[none/default:0x0E,bank15:0x4E];
+uint8_t PF2    @[none/default:0x0F,bank15:0x4F];
+uint8_t RESP0  @[none/default:0x10,bank15:0x50];
+uint8_t RESP1  @[none/default:0x11,bank15:0x51];
+uint8_t RESM0  @[none/default:0x12,bank15:0x52];
+uint8_t RESM1  @[none/default:0x13,bank15:0x53];
+uint8_t RESBL  @[none/default:0x14,bank15:0x54];
+uint8_t AUDC0  @[none/default:0x15,bank15:0x55];
+uint8_t AUDC1  @[none/default:0x16,bank15:0x56];
+uint8_t AUDF0  @[none/default:0x17,bank15:0x57];
+uint8_t AUDF1  @[none/default:0x18,bank15:0x58];
+uint8_t AUDV0  @[none/default:0x19,bank15:0x59];
+uint8_t AUDV1  @[none/default:0x1A,bank15:0x5A];
+uint8_t GRP0   @[none/default:0x1B,bank15:0x5B];
+uint8_t GRP1   @[none/default:0x1C,bank15:0x5C];
+uint8_t ENAM0  @[none/default:0x1D,bank15:0x5D];
+uint8_t ENAM1  @[none/default:0x1E,bank15:0x5E];
+uint8_t ENABL  @[none/default:0x1F,bank15:0x5F];
+uint8_t HMP0   @[none/default:0x20,bank15:0x60];
+uint8_t HMP1   @[none/default:0x21,bank15:0x61];
+uint8_t HMM0   @[none/default:0x22,bank15:0x62];
+uint8_t HMM1   @[none/default:0x23,bank15:0x63];
+uint8_t HMBL   @[none/default:0x24,bank15:0x64];
+uint8_t VDELP0 @[none/default:0x25,bank15:0x65];
+uint8_t VDELP1 @[none/default:0x26,bank15:0x66];
+uint8_t VDELBL @[none/default:0x27,bank15:0x67];
+uint8_t RESMP0 @[none/default:0x28,bank15:0x68];
+uint8_t RESMP1 @[none/default:0x29,bank15:0x69];
+uint8_t HMOVE  @[none/default:0x2A,bank15:0x6A];
+uint8_t HMCLR  @[none/default:0x2B,bank15:0x6B];
+uint8_t CXCLR  @[none/default:0x2C,bank15:0x6C];
+
+// Read-only TIA registers.
+uint8_t CXM0P  @[default:0x30,bank15:0x70/none];
+uint8_t CXM1P  @[default:0x31,bank15:0x71/none];
+uint8_t CXP0FB @[default:0x32,bank15:0x72/none];
+uint8_t CXP1FB @[default:0x33,bank15:0x73/none];
+uint8_t CXM0FB @[default:0x34,bank15:0x74/none];
+uint8_t CXM1FB @[default:0x35,bank15:0x75/none];
+uint8_t CXBLPF @[default:0x36,bank15:0x76/none];
+uint8_t CXPPMM @[default:0x37,bank15:0x77/none];
+uint8_t INPT0  @[default:0x38,bank15:0x78/none];
+uint8_t INPT1  @[default:0x39,bank15:0x79/none];
+uint8_t INPT2  @[default:0x3A,bank15:0x7A/none];
+uint8_t INPT3  @[default:0x3B,bank15:0x7B/none];
+uint8_t INPT4  @[default:0x3C,bank15:0x7C/none];
+uint8_t INPT5  @[default:0x3D,bank15:0x7D/none];

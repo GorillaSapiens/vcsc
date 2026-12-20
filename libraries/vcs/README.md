@@ -709,8 +709,15 @@ the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
 `$080D + 16*n`. The replicated reset bridge reads `$080D` to enter bank 0.
 Compiler calls use the generic inline-target trampoline with selector base
 `$0800`. When physical bank 14 or 15 is selected, a bus access satisfying
-`(address & $1880) == 0` selects bank 14 or 15 from address bit 6. Keep
-TIA and other such accesses in banks 0–13 unless deliberately switching;
+`(address & $1880) == 0` selects bank 14 or 15 from address bit 6. The profile
+includes `X07/tia.c26`: named TIA accesses use the ordinary addresses through
+bank 14 and the `$40` mirror in bank 15. For example,
+`uint8_t WSYNC @[none/default:0x02,bank15:0x42];` preserves the bank and
+zero-page store timing. Literal addresses and dummy reads are not rewritten.
+In particular, keep helpers that contain raw low-address TIA accesses (such
+as `bit.z $00`) out of bank 15 unless those operands have been audited.
+Include `X07/mapper.c26` in each C26 translation unit that uses these
+bindings, rather than mixing X07 and stock TIA declarations in one link.
 RIOT RAM and ordinary banked calls work in all sixteen banks.
 
 Unmarked functions and const objects are placed automatically.  Hard source
