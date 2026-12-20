@@ -108,6 +108,13 @@ CPU address.
 The six-byte sequence is indivisible function layout. It may cross an ordinary
 256-byte page, but it may not be split across allocation regions or banks.
 
+Compiler-generated C calls always use this generic inline-target form when the
+selected profile declares `$bankcall`. Per-target legacy JSR trampoline entries
+are reserved for explicit assembly direct cross-bank JSRs. Any later size-based
+relaxation back to a legacy entry must be decided per bank, restricted to
+size-relax-safe call sites with a unique target, and must not change observable
+stack or cycle contracts.
+
 ## Source descriptor and trampoline instances
 
 The source descriptor is not stored at the call site. Each replicated

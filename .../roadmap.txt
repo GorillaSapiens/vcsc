@@ -50,4 +50,8 @@ Current next action: Item 61, unless the user selects another workstream.
         [ ] CTY (ARM driver in bank 0; Stella models its behaviour directly).
         [ ] ELF (ARM ELF loading and bus transactions).
 
+        Follow-up: evaluate per-bank size-based relaxation from the generic
+        `$banktarget` form to a legacy JSR entry when that is smaller, the call
+        site is size-relax-safe, and the target is unique.
+
 make unwrap_expr_node usage const correct
