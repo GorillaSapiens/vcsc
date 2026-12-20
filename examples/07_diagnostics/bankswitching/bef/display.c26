@@ -45,7 +45,7 @@ bank15 void draw_result(void) {
          load_pass();
       }
       status_result_color := 0x0E;
-       cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+      cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
 #ifdef SUPERCHIP_TEST
       cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[MAPPER_GLYPH];
       cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[32];
@@ -57,7 +57,7 @@ bank15 void draw_result(void) {
       cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[32];
       cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
 #endif
-       cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
+      cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
       COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
