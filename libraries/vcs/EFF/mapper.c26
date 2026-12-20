@@ -2,5 +2,14 @@
 
 // EFF has the same bank and reset selectors as EF. EFFB tells the linker
 // to supply the SDA sample bytes and lets Stella detect the EEPROM mapper.
-alias VCSC_USE_EFF 1
-include "EF/mapper.c26"
+include "vcs.c26"
+
+cartridge {
+   $bankcall
+   $fill:0xff $signature:EFFB
+   $trampoline_offset:0x0f00 $trampoline_size:0x00ce
+   $vector_bridge_offset:0x0fce $vector_bridge_size:0x0012
+   $vectors_offset:0x0ffa $vectors_size:0x0006
+};
+
+include "EF/banks.c26"

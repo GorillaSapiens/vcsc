@@ -368,6 +368,10 @@ private:
    bool select_simple_bank(uint16_t bus)
    {
       size_t next = bank_;
+      if (vcsc_large_4k_selector(mapper_, bus, bank_, &next)) {
+         if (next < bank_count_) bank_ = next;
+         return true;
+      }
       bool hit = false;
       if (mapper_ == kMapF8 && bus >= 0x1ff8u && bus <= 0x1ff9u) {
          next = static_cast<size_t>(bus - 0x1ff8u); hit = true;
@@ -1123,6 +1127,10 @@ extern "C" int vcsc_concrete_discover(const uint8_t *rom, size_t rom_size,
    case kMap0FA0:
    case kMapFE:
    case kMapGL:
+   case VCSC_VIDEO_MAP_BF:
+   case VCSC_VIDEO_MAP_DF:
+   case VCSC_VIDEO_MAP_EF:
+   case VCSC_VIDEO_MAP_X07:
       break;
    case kMapDPC:
       /* DPC register/data-fetcher semantics remain intentionally outside the

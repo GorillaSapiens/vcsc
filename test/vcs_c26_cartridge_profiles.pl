@@ -45,10 +45,16 @@ my @profiles=(
    ['2K',   '2K/mapper.c26',                     1, 0, 0,  2048],   ['CV',   'CV/mapper.c26',        1, 0, 0,  2048],   ['4K',   '4K/mapper.c26',              1, 0, 0,  4096],   ['4KSC', '4KSC/mapper.c26',                  1, 0, 1,  4096],   ['F8',   'F8/mapper.c26',        2, 1, 0,  8192],   ['0840', '0840/mapper.c26',                 2, 1, 0,  8192],   ['UA',   'UA/mapper.c26',                   2, 1, 0,  8192],   ['UASW', 'UASW/mapper.c26',                 2, 1, 0,  8192],   ['0FA0', '0FA0/mapper.c26',                 2, 1, 0,  8192],   ['E0',   'E0/mapper.c26',                  8, 0, 0,  8192],   ['FE',   'FE/mapper.c26',        2, 0, 0,  8192],   ['WD',   'WD/mapper.c26',        2, 1, 0,  8192],   ['3F',   '3F/mapper.c26',           4, 0, 0,  8192],   ['3E',   '3E/mapper.c26',           4, 0, 0,  8192],   ['F6',   'F6/mapper.c26',      4, 1, 0, 16384],   ['JANE', 'JANE/mapper.c26',                4, 1, 0, 16384],   ['F4',   'F4/mapper.c26',      8, 1, 0, 32768],   ['FA',   'FA/mapper.c26',        3, 1, 0, 12288],   ['FA2',  'FA2/mapper_28k.c26',                   7, 1, 0, 28672],   ['F8SC', 'F8SC/mapper.c26',    2, 1, 1,  8192],   ['F6SC', 'F6SC/mapper.c26',  4, 1, 1, 16384],   ['F4SC', 'F4SC/mapper.c26',  8, 1, 1, 32768],   ['OMNI', 'OMNI/mapper.c26',               8, 0, 0, 32768],   ['EF',   'EF/mapper.c26',     16, 1, 0,  65536],   ['DF',   'DF/mapper.c26',     32, 1, 0, 131072],   ['BF',   'BF/mapper.c26',     64, 1, 0, 262144],   ['EFSC', 'EFSC/mapper.c26',   16, 1, 1,  65536],   ['DFSC', 'DFSC/mapper.c26',   32, 1, 1, 131072],   ['BFSC', 'BFSC/mapper.c26',   64, 1, 1, 262144],);
 
 push @profiles, ['X07', 'X07/mapper.c26', 16, 1, 0, 65536];
+push @profiles, ['EFF', 'EFF/mapper.c26', 16, 1, 0, 65536];
 for my $p (@profiles) {
    my($name,$profile_name,$banks,$selector,$sc,$output_size)=@$p;
    my $profile=File::Spec->catfile($vcs,$profile_name);
    -f $profile or die "$profile_name is missing\n";   my $text=read_file($profile);
+   # A cartridge declaration can import its physical bank definitions, as
+   # EF and EFF do. Count the included declarations as part of the profile.
+   for my $layout ($text =~ /^\s*include\s+"([A-Za-z0-9]+\/banks\.c26)"\s*$/mg) {
+      $text .= "\n".read_file(File::Spec->catfile($vcs,$layout));
+   }
    $text =~ /include\s+"vcs\.c26"/ && $text =~ /\bcartridge\s*\{/ && $text =~ /\bbank\s+bank0\s*\{/s
       or die "$profile_name is not a complete inspectable C26 cartridge profile\n";
    my $bank_decls=()=$text =~ /\bbank\s+bank\d+\s*\{/g;
@@ -111,9 +117,9 @@ for my $p (@profiles) {
    -s $generic_bin==$output_size
       or die "$name C26 profile emitted ".(-s $generic_bin)." bytes, expected $output_size\n";
 
-   if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|EF|DF|BF|EFSC|DFSC|BFSC|OMNI|X07)$/) {
+   if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|EF|DF|BF|EFSC|DFSC|BFSC|EFF|OMNI|X07)$/) {
       my $rom=read_file($generic_bin);
-      my $tag=$name =~ /^(?:BF|DF|EF)$/ ? $name x 2 : $name;
+       my $tag=$name eq 'EFF' ? 'EFFB' : $name =~ /^(?:BF|DF|EF)$/ ? $name x 2 : $name;
       my $want=$tag . ("\0" x (4-length($tag)));
       substr($rom,-8,4) eq $want
          or die "$name final-bank signature is incorrect at \$xFF8-\$xFFB\n";

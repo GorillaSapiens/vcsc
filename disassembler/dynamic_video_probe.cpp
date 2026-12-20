@@ -108,6 +108,10 @@ private:
    bool select_bank(uint16_t bus)
    {
       size_t next = bank_;
+      if (vcsc_large_4k_selector(mapper_, bus, bank_, &next)) {
+         if (next < bank_count_) bank_ = next;
+         return true;
+      }
       bool hit = false;
       if ((mapper_ == kMapF8 || mapper_ == kMapDPC) &&
           bus >= 0x1ff8u && bus <= 0x1ff9u) {
@@ -385,6 +389,10 @@ extern "C" int vcsc_dynamic_video_probe(const uint8_t *rom, size_t rom_size,
    case kMapF6:
    case kMapF4:
    case kMapFA:
+   case VCSC_VIDEO_MAP_BF:
+   case VCSC_VIDEO_MAP_DF:
+   case VCSC_VIDEO_MAP_EF:
+   case VCSC_VIDEO_MAP_X07:
       break;
    default:
       return 0;

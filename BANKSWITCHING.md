@@ -16,8 +16,9 @@ shared ABI.
 
 The descriptor ABI in this document is the public ABI for `$bankcall`.
 The compiler, assembler, and linker emit the three-byte `.banktarget` field.
-F8/F8SC/F6/F6SC/F4/F4SC, FA, DPC, FA2-24/28, JANE, 0840, UA, UASW,
-0FA0, WD, 3F, 3E, 3EX, FC, F0, and E0 are fully migrated: their bank-local trampolines consume the
+F8/F8SC/F6/F6SC/F4/F4SC, BF/BFSC/DF/DFSC/EF/EFSC/EFF, X07, FA, DPC,
+FA2-24/28, JANE, 0840, UA, UASW, 0FA0, WD, 3F, 3E, 3EX, FC, F0, and E0
+use the descriptor ABI: their bank-local trampolines consume the
 destination descriptor directly and carry a baked source descriptor on the
 hardware stack.
 
@@ -32,6 +33,13 @@ On the VCSC side, coverage means a maintained ROM-building profile in
 [`libraries/vcs`](libraries/vcs/README.md) (`*/mapper*.c26`). The simulator
 uses the linked topology; its mapper-specific dispatch is in `simulator/main.cpp`.
 This is a source inventory, not a claim that every hardware feature or ROM size was tested.
+For ROM decoding and byte-exact reassembly coverage, see the separate
+[disassembler guide](disassembler/README.md).
+
+When adding a mapper, update this inventory, the library profile and diagnostic
+documentation, and the public signature catalog. Check disassembler detection
+and byte-exact reassembly independently; a raw-byte round trip does not certify
+mapper support. Document any simulator or disassembler limitations explicitly.
 
 | Status | Count | Stella names |
 | --- | ---: | --- |

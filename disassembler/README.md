@@ -53,8 +53,11 @@ generated source:
     game.bin
 ```
 
-Supported mapper overrides are `1k`, `2k`, `4k`, `f8`, `f8sc`, `f6`, `f6sc`,
-`f4`, `f4sc`, `fa`, `dpc`, `wd`, `wdsw`, `fc`, `e0`, `3f`, `3e`, `fe`, `cv`, `jane`, `0840`, `ua`, `uasw`, `0fa0`, and `ar`. `--origin BANK:ADDRESS`, `--entry BANK:ADDRESS`,
+Supported mapper overrides are `1k`, `2k`, `4k`, `4ksc`, `f8`, `f8sc`, `f6`,
+`f6sc`, `f4`, `f4sc`, `bf`, `bfsc`, `df`, `dfsc`, `ef`, `efsc`, `eff`, `x07`,
+`fa`, `fa2`, `dpc`, `wd`, `wdsw`, `fc`, `f0`, `e0`, `e7`, `3e`, `3f`, `gl`,
+`cm`, `cv`, `jane`, `0840`, `ua`, `uasw`, `0fa0`, `fe`, and `ar`.
+`--origin BANK:ADDRESS`, `--entry BANK:ADDRESS`,
 `--code BANK:START-END`, `--data BANK:START-END`, `--table BANK:START-END`, and
 `--pointer BANK:START-END` are repeatable. The bank may be omitted for a one-bank
 cartridge. Numbers accept decimal, `0x` hex, or `$` hex; quote `$` forms in a
@@ -99,11 +102,22 @@ position from runtime 6507 addresses:
 ```
 
 The disassembler currently recognizes unbanked 1K/2K/4K, the F8/F6/F4 family
-(with Superchip evidence reported as 4KSC/F8SC/F6SC/F4SC), CBS RAM Plus / FA, Harmony FA2, CommaVid CV, Parker Brothers E0, M-Network E7, Tigervision 3F/3E, JANE, 0840/EconoBanking, UA/UASW, 0FA0/Fotomania, DPC,
-Wickstead Design / WD/WDSW, Amiga Power Play / FC, and Starpath/Arcadia Supercharger / AR. Standard DPC
+(with Superchip evidence reported as 4KSC/F8SC/F6SC/F4SC), BF/BFSC, DF/DFSC,
+EF/EFSC, EFF, X07, CBS RAM Plus / FA, Harmony FA2, CommaVid CV, Parker Brothers
+E0, M-Network E7, Tigervision 3F/3E, JANE, 0840/EconoBanking, UA/UASW,
+0FA0/Fotomania, DPC, Wickstead Design / WD/WDSW, Amiga Power Play / FC,
+Dynacom/Megaboy F0, GameLine GL, CompuMate CM, and Starpath/Arcadia
+Supercharger / AR. Standard DPC
 images are recognized by their distinctive 10240- or 10495-byte layout: two
 4K F8-style program banks followed by 2K of DPC data ROM, with the 10495-byte
 form carrying an additional 255-byte RNG table.
+
+For BF, DF, EF and their Superchip variants, EFF, and X07, automatic detection
+uses a matching final-bank tag and ROM size. Use `--mapper` on untagged dumps.
+Analysis follows the 4 KiB bank switches, including both X07 decoders. EFF
+shares EF's ROM selectors, but its SDA sample is treated as runtime input,
+not a known ROM constant. The disassembler does not emulate EFF's EEPROM or
+include its saved contents in a ROM round-trip.
 
 Starpath/Arcadia Supercharger fast-load images are recognized structurally when the input size is an exact multiple of 8448 bytes. Each 8448-byte load contains 8192 bytes of page data followed by a 256-byte header. The header supplies the initial start address, control byte, page count, load ID, page-to-RAM map, and checksums. `vcsc-disas` reconstructs the Supercharger's three 2K RAM banks from those page mappings, carries prior RAM contents into nonzero concatenated multi-loads, and recursively decodes the payload from the header start address under the header's initial two-window bank configuration. Payload code is emitted as a comment-only runtime view with physical-file provenance, while every original tape/load byte is emitted raw so reassembly remains byte-exact. Invalid header or page checksums are reported but do not cause preservation bytes to be normalized or rejected. Static payload flow currently stops when a `$FFF8` configuration change cannot be resolved from the address-bus data-hold latch; analog cassette timing and the copyrighted 2K Supercharger BIOS are deliberately outside the input image and are not synthesized into output bytes.
 
@@ -128,7 +142,7 @@ them reachable.  A mapper signature without the complete bridge shape does not
 promote tail bytes to code.
 
 The complete public VCSC mapper-signature catalog is `2K\0\0`, `4K\0\0`,
-`4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`,
+`4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`,
 `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`,
 `F0\0\0`, `FC\0\0`, and `X07\0`. Short names are ASCII-NUL padded unless the mapper

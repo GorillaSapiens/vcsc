@@ -67,8 +67,48 @@ typedef enum {
    MAP_FA2 = VCSC_VIDEO_MAP_FA2,
    MAP_F0 = VCSC_VIDEO_MAP_F0,
    MAP_GL = VCSC_VIDEO_MAP_GL,
-   MAP_CM = VCSC_VIDEO_MAP_CM
+   MAP_CM = VCSC_VIDEO_MAP_CM,
+   MAP_BF = VCSC_VIDEO_MAP_BF,
+   MAP_DF = VCSC_VIDEO_MAP_DF,
+   MAP_EF = VCSC_VIDEO_MAP_EF,
+   MAP_EFF = VCSC_VIDEO_MAP_EFF,
+   MAP_X07 = VCSC_VIDEO_MAP_X07
 } mapper_t;
+
+static const struct {
+   mapper_t mapper;
+   const char *name, *cli, *tag, *sc_tag;
+   size_t banks, reset_bank;
+} large_4k_mappers[] = {
+   { MAP_BF,  "BF",  "bf",  "BFBF", "BFSC", 64u,  1u },
+   { MAP_DF,  "DF",  "df",  "DFDF", "DFSC", 32u, 15u },
+   { MAP_EF,  "EF",  "ef",  "EFEF", "EFSC", 16u,  1u },
+   { MAP_EFF, "EFF", "eff", "EFFB", NULL,   16u,  1u },
+   { MAP_X07, "X07", "x07", "X07\0", NULL,  16u,  0u }
+};
+
+#define LARGE_4K_COUNT (sizeof(large_4k_mappers) / sizeof(large_4k_mappers[0]))
+
+static size_t large_4k_index(mapper_t mapper)
+{
+   size_t i;
+   for (i = 0; i < LARGE_4K_COUNT; ++i)
+      if (large_4k_mappers[i].mapper == mapper) break;
+   return i;
+}
+
+static mapper_t signed_large_4k_mapper(const uint8_t *rom, size_t size)
+{
+   size_t i;
+   for (i = 0; i < LARGE_4K_COUNT; ++i) {
+      if (size != large_4k_mappers[i].banks * 4096u) continue;
+      if (memcmp(rom + size - 8u, large_4k_mappers[i].tag, 4u) == 0 ||
+          (large_4k_mappers[i].sc_tag &&
+           memcmp(rom + size - 8u, large_4k_mappers[i].sc_tag, 4u) == 0))
+         return large_4k_mappers[i].mapper;
+   }
+   return MAP_RAW;
+}
 
 #define MAPPER_HYPOTHESIS_MAX 32u
 
@@ -781,7 +821,18 @@ static void sha256_hex(const uint8_t *p, size_t n, char out[65])
 
 static int parse_mapper_name(const char *s, mapper_t *mapper, int *superchip)
 {
+   size_t i;
    *superchip = -1;
+   for (i = 0; i < LARGE_4K_COUNT; ++i) {
+      const char *name = large_4k_mappers[i].cli;
+      if (strcmp(s, name) == 0 ||
+          (large_4k_mappers[i].sc_tag && strncmp(s, name, 2u) == 0 &&
+           strcmp(s + 2u, "sc") == 0)) {
+         *mapper = large_4k_mappers[i].mapper;
+         *superchip = large_4k_mappers[i].sc_tag && s[2] != '\0';
+         return 1;
+      }
+   }
    if (strcmp(s, "1k") == 0) *mapper = MAP_1K;
    else if (strcmp(s, "2k") == 0) *mapper = MAP_2K;
    else if (strcmp(s, "4k") == 0) *mapper = MAP_4K;
@@ -852,7 +903,8 @@ static void usage(const char *argv0)
       "   -i, --input <file>       compatibility alias for positional input\n"
       "   -o, --output <file>      write generated VCSC assembly (.s26)\n"
       "       --container <name>   force 2IN1|4IN1|8IN1|32IN1 outer container topology\n"
-      "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|fa|dpc|wd|wdsw|fc|f0|e0|e7|3e|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
+      "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07\n"
+      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
       "       --reset-bank <n>     force power-on/reset physical bank\n"
       "       --origin <b:addr>    force logical origin for a bank (repeatable)\n"
       "       --entry <b:addr>     add executable entry point (repeatable)\n"
@@ -1326,6 +1378,12 @@ static int mapper_is_wd_family(mapper_t mapper)
 static int mapper_dimensions(mapper_t mapper, size_t rom_size,
                              size_t *bank_size, size_t *bank_count)
 {
+   size_t large = large_4k_index(mapper);
+   if (large < LARGE_4K_COUNT) {
+      *bank_size = 4096u;
+      *bank_count = large_4k_mappers[large].banks;
+      return rom_size == *bank_size * *bank_count;
+   }
    switch (mapper) {
    case MAP_RAW: *bank_size = rom_size; *bank_count = 1u; return 1;
    case MAP_1K: *bank_size = 1024u; *bank_count = 1u; return rom_size == 1024u;
@@ -1365,8 +1423,8 @@ static int mapper_dimensions(mapper_t mapper, size_t rom_size,
    case MAP_FE: *bank_size = 4096u; *bank_count = 2u; return rom_size == 8192u;
    case MAP_AR: *bank_size = rom_size; *bank_count = 1u;
       return rom_size >= 8448u && (rom_size % 8448u) == 0u;
+   default: return 0;
    }
-   return 0;
 }
 
 static int is_probably_cv(const uint8_t *rom, size_t size)
@@ -1703,7 +1761,11 @@ static size_t fe_jsr_target_bank(uint16_t target)
 static mapper_t infer_mapper(const uint8_t *rom, size_t size,
                              size_t *bank_size, size_t *bank_count)
 {
-   mapper_t mapper;
+   mapper_t mapper = signed_large_4k_mapper(rom, size);
+   if (mapper != MAP_RAW) {
+      (void)mapper_dimensions(mapper, size, bank_size, bank_count);
+      return mapper;
+   }
    if (size >= 8448u && (size % 8448u) == 0u) {
       mapper = MAP_AR;
       (void)mapper_dimensions(mapper, size, bank_size, bank_count);
@@ -1766,6 +1828,8 @@ static mapper_t infer_mapper(const uint8_t *rom, size_t size,
 
 static const char *mapper_name(mapper_t mapper)
 {
+   size_t large = large_4k_index(mapper);
+   if (large < LARGE_4K_COUNT) return large_4k_mappers[large].name;
    switch (mapper) {
    case MAP_1K: return "unbanked 1K";
    case MAP_2K: return "unbanked 2K";
@@ -1795,6 +1859,7 @@ static const char *mapper_name(mapper_t mapper)
    case MAP_FE: return "FE";
    case MAP_AR: return "AR";
    case MAP_RAW: return "unknown/raw";
+   default: break;
    }
    return "unknown/raw";
 }
@@ -2955,6 +3020,10 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
    /* CBS RAM Plus (FA) hardware powers up in physical bank 2. */
    if (a->mapper == MAP_FA) a->reset_bank = 2u;
    if (a->mapper == MAP_FA2) a->reset_bank = 0u;
+   {
+      size_t large = large_4k_index(a->mapper);
+      if (large < LARGE_4K_COUNT) a->reset_bank = large_4k_mappers[large].reset_bank;
+   }
    if (a->mapper == MAP_JANE) a->reset_bank = 1u;
    if (a->mapper == MAP_0840) a->reset_bank = 0u;
    if (a->mapper == MAP_UA || a->mapper == MAP_UASW) a->reset_bank = 0u;
@@ -3779,9 +3848,10 @@ static int cart_target_offset(const bank_t *b, uint16_t address, size_t *off)
    return *off < b->size;
 }
 
-static int selector_bank(mapper_t mapper, uint16_t address, size_t *bank)
+static int selector_bank(mapper_t mapper, uint16_t address, size_t active, size_t *bank)
 {
    uint16_t bus = (uint16_t)(address & 0x1fffu);
+   if (vcsc_large_4k_selector(mapper, bus, active, bank)) return 1;
    switch (mapper) {
    case MAP_F8:
    case MAP_DPC:
@@ -3897,13 +3967,13 @@ static int resolve_effective_address(const abstract_state_t *state,
 static int instruction_selector_bank(const analysis_t *a,
                                      const abstract_state_t *state,
                                      uint8_t opcode, address_mode_t mode,
-                                     uint16_t operand, size_t *bank)
+                                     uint16_t operand, size_t active, size_t *bank)
 {
    uint16_t effective;
    if (instruction_flow(opcode) != FLOW_NEXT) return 0;
    if (!(opcode_memory_access(opcode) & (ACCESS_READ | ACCESS_WRITE))) return 0;
    if (!resolve_effective_address(state, mode, operand, &effective)) return 0;
-   return selector_bank(a->mapper, effective, bank);
+   return selector_bank(a->mapper, effective, active, bank);
 }
 
 /* Broad partial-address decoders can be selected by an indexed access even
@@ -3911,24 +3981,25 @@ static int instruction_selector_bank(const analysis_t *a,
  * crossing VCSC's stack-based bankcall trampoline).  Ignoring that access
  * makes the hypothesis falsely bank-incomplete.  Do not guess one index:
  * enumerate all 256 hardware possibilities and let the fixed point fork the
- * distinct bank/no-switch continuations.  This is deliberately limited to
- * broad decoders; doing the same for narrow F8/F6/etc. hotspots would let an
- * arbitrary indexed ROM read manufacture mapper-specific evidence. */
+ * distinct bank/no-switch continuations. Also allow this for the large 4K
+ * mappers: their topology was declared by a tag or override, not inferred
+ * from arbitrary indexed ROM traffic. */
 static int broad_indexed_selector_possibilities(const analysis_t *a,
                                                 const abstract_state_t *state,
                                                 uint8_t opcode,
                                                 address_mode_t mode,
-                                                uint16_t operand,
-                                                uint32_t *bank_mask,
+                                                uint16_t operand, size_t active,
+                                                uint64_t *bank_mask,
                                                 int *no_selector)
 {
    unsigned i;
    int unknown_index = 0;
-   uint32_t mask = 0u;
+   uint64_t mask = 0u;
    int none = 0;
 
    if (a->mapper != MAP_0840 && a->mapper != MAP_UA &&
-       a->mapper != MAP_UASW && a->mapper != MAP_0FA0)
+       a->mapper != MAP_UASW && a->mapper != MAP_0FA0 &&
+       large_4k_index(a->mapper) == LARGE_4K_COUNT)
       return 0;
    if (instruction_flow(opcode) != FLOW_NEXT ||
        !(opcode_memory_access(opcode) & (ACCESS_READ | ACCESS_WRITE)))
@@ -3940,8 +4011,8 @@ static int broad_indexed_selector_possibilities(const analysis_t *a,
    for (i = 0u; i < 256u; ++i) {
       size_t bank;
       uint16_t effective = (uint16_t)(operand + i);
-      if (selector_bank(a->mapper, effective, &bank) && bank < a->bank_count) {
-         if (bank < 32u) mask |= (uint32_t)1u << bank;
+      if (selector_bank(a->mapper, effective, active, &bank) && bank < a->bank_count) {
+         if (bank < 64u) mask |= UINT64_C(1) << bank;
       }
       else none = 1;
    }
@@ -4153,8 +4224,11 @@ static int superchip_layout_signature(const analysis_t *a)
 static int superchip_tail_signature(const analysis_t *a)
 {
    const uint8_t *p;
+   size_t large = large_4k_index(a->mapper);
    if (a->rom_size < 8u) return 0;
    p = a->rom + a->rom_size - 8u;
+   if (large < LARGE_4K_COUNT)
+      return large_4k_mappers[large].sc_tag && memcmp(p, large_4k_mappers[large].sc_tag, 4u) == 0;
    if (a->mapper == MAP_4K) {
       /* Stella's historical 4KSC convention stores ASCII "SC" in the
        * otherwise-unused 6507 NMI vector bytes at $FFFA-$FFFB.  VCSC's
@@ -4192,6 +4266,8 @@ static int superchip_active(const analysis_t *a)
 
    /* Deliberate VCSC metadata is an explicit hardware declaration. */
    if (superchip_tail_signature(a)) return 1;
+   /* For these mappers the plain tag declares the absence of an overlay. */
+   if (large_4k_index(a->mapper) < LARGE_4K_COUNT) return 0;
 
    /* Only established control flow contributes contradictions, so these cannot
     * be manufactured by a speculative interpretation of detached data.  Code
@@ -4390,6 +4466,21 @@ static int dpc_register_address(const analysis_t *a, uint16_t address)
    return a->mapper == MAP_DPC && bus >= 0x1000u && bus <= 0x107fu;
 }
 
+static int eff_sda_address(const analysis_t *a, uint16_t address)
+{
+   return a->mapper == MAP_EFF && (address & 0x1fffu) == 0x1ff4u;
+}
+
+/* BF/DF/EF select before returning the ROM byte. X07 switches on the
+ * console bus below the cartridge window, so its selector reads are not ROM. */
+static size_t large_4k_rom_read_bank(const analysis_t *a, size_t bank, uint16_t address)
+{
+   size_t next;
+   if (is_cart_address(address) && vcsc_large_4k_selector(a->mapper, address, bank, &next))
+      return next;
+   return bank;
+}
+
 /* RIOT RAM occupies only the $80-$FF half of zero page and is mirrored into
  * the corresponding half of page one (and elsewhere through the 6507's
  * partial decode).  Keeping the abstract RAM image indexed by its canonical
@@ -4462,7 +4553,7 @@ static provenance_t state_operand_provenance(const analysis_t *a, size_t bank,
        * RAM provenance is invalidated separately by the transfer step. */
       if (ram_port == CARTRAM_PORT_WRITE_ALIAS) return PROVENANCE_NONE;
    }
-   if (dpc_register_address(a, address) || fa_ram_address(a, address))
+   if (dpc_register_address(a, address) || fa_ram_address(a, address) || eff_sda_address(a, address))
       return PROVENANCE_NONE;
    if (superchip_active(a) && bus >= 0x1080u && bus <= 0x10ffu)
       return PROVENANCE_NONE;
@@ -4473,7 +4564,7 @@ static provenance_t state_operand_provenance(const analysis_t *a, size_t bank,
       return PROVENANCE_NONE;
    if (a->mapper == MAP_GL && gl_intercepted_read(address))
       return PROVENANCE_NONE;
-   if (!mapped_rom_byte(a, bank, mapper_config, address, &value, &src_bank, &src_off))
+   if (!mapped_rom_byte(a, large_4k_rom_read_bank(a, bank, address), mapper_config, address, &value, &src_bank, &src_off))
       return PROVENANCE_NONE;
    return provenance_rom_source(a, src_bank, src_off);
 }
@@ -4504,7 +4595,7 @@ static display_provenance_t state_operand_display_provenance(
       if (ram_port == CARTRAM_PORT_WRITE_ALIAS)
          return display_provenance_none();
    }
-   if (dpc_register_address(a, address) || fa_ram_address(a, address))
+   if (dpc_register_address(a, address) || fa_ram_address(a, address) || eff_sda_address(a, address))
       return display_provenance_none();
    if (superchip_active(a) && bus >= 0x1080u && bus <= 0x10ffu)
       return display_provenance_none();
@@ -4515,7 +4606,7 @@ static display_provenance_t state_operand_display_provenance(
       return display_provenance_none();
    if (a->mapper == MAP_GL && gl_intercepted_read(address))
       return display_provenance_none();
-   if (!mapped_rom_byte(a, bank, mapper_config, address, &value, &src_bank, &src_off))
+   if (!mapped_rom_byte(a, large_4k_rom_read_bank(a, bank, address), mapper_config, address, &value, &src_bank, &src_off))
       return display_provenance_none();
    return display_provenance_single(provenance_rom_source(a, src_bank, src_off));
 }
@@ -4527,7 +4618,7 @@ static int state_read_byte(const analysis_t *a, size_t bank,
 {
    uint8_t ram_address;
    size_t off;
-   if (a->mapper == MAP_GL && gl_intercepted_read(address))
+   if ((a->mapper == MAP_GL && gl_intercepted_read(address)) || eff_sda_address(a, address))
       return 0;
    if (state_riot_ram_alias(address, &ram_address))
       return state_zp_get(state, ram_address, value);
@@ -4543,6 +4634,7 @@ static int state_read_byte(const analysis_t *a, size_t bank,
    if (mapper_is_wd_family(a->mapper) || a->mapper == MAP_FC ||
        a->mapper == MAP_E0 || a->mapper == MAP_GL || a->mapper == MAP_E7 ||
        mapper_is_three_family(a->mapper)) return 0;
+   bank = large_4k_rom_read_bank(a, bank, address);
    if (bank >= a->bank_count || !cart_target_offset(&a->banks[bank], address, &off))
       return 0;
    if (dpc_register_address(a, address) || fa_ram_address(a, address)) return 0;
@@ -5674,8 +5766,10 @@ static int speculative_direct_mapper_hardware_access(const analysis_t *a,
    /* Ordinary address-triggered bankswitchers consume either bus direction at
     * their selector.  Keep this ahead of the generic "no write sink" test so
     * a legitimate write-triggered switch is not mistaken for a store to ROM. */
-   if (selector_bank(a->mapper, effective, &selected_bank)) return 1;
+   if (selector_bank(a->mapper, effective, 0u, &selected_bank)) return 1;
    if (a->mapper == MAP_F0 && bus == 0x1ff0u) return 1;
+   if (a->mapper == MAP_EFF && bus >= 0x1ff0u && bus <= 0x1ff4u)
+      return bus != 0x1ff4u || !(access & ACCESS_WRITE);
 
    if (a->mapper == MAP_FC) {
       uint16_t next_config = 0u;
@@ -5824,6 +5918,7 @@ static int speculative_nonmapper_write_sink(const analysis_t *a,
    }
 
    if ((bus & 0x1000u) == 0u) return 0;
+   if (a->mapper == MAP_EFF && bus >= 0x1ff0u && bus <= 0x1ff3u) return 1;
 
    /* Supercharger carts execute from cartridge RAM under a separately modeled
     * load state.  Detached-island analysis does not yet carry that full state,
@@ -6155,7 +6250,7 @@ static int prove_brk_irq_rti_return(const analysis_t *a, size_t bank,
 
       /* A bank change inside the interrupt would require mapper-context
        * propagation through the local trace.  Refuse to guess. */
-      if (instruction_selector_bank(a, &state, opcode, mode, operand,
+      if (instruction_selector_bank(a, &state, opcode, mode, operand, bank,
                                     &successor_bank) && successor_bank != bank)
          return 0;
 
@@ -6389,7 +6484,7 @@ static int trace_riot_ram_code(analysis_t *a, size_t start_bank,
        * real as transitions caused by ROM code.  This is the Congo Bongo case. */
       if ((f0_instruction_transition(a, &item.state, opcode, mode, operand,
                                      item.active_bank, &next_bank) ||
-           instruction_selector_bank(a, &item.state, opcode, mode, operand,
+           instruction_selector_bank(a, &item.state, opcode, mode, operand, item.active_bank,
                                      &next_bank)) && next_bank < a->bank_count) {
          ++a->hotspot_refs;
          ++a->generated_mapper_selectors;
@@ -6911,7 +7006,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       abstract_state_t output_state;
       flow_kind_t flow;
       size_t successor_bank;
-      uint32_t broad_selector_banks = 0u;
+      uint64_t broad_selector_banks = 0u;
       int broad_selector_no_switch = 0;
       int broad_selector_ambiguous = 0;
       int switched = 0;
@@ -7121,7 +7216,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       }
       else if (flow == FLOW_NEXT &&
                broad_indexed_selector_possibilities(
-                  a, &item.state, opcode, mode, operand,
+                  a, &item.state, opcode, mode, operand, bi,
                   &broad_selector_banks, &broad_selector_no_switch)) {
          broad_selector_ambiguous = 1;
          /* Only claim that a selector definitely executed when every possible
@@ -7132,7 +7227,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       else if (flow == FLOW_NEXT &&
                ((f0_instruction_transition(a, &item.state, opcode, mode, operand,
                                            bi, &successor_bank)) ||
-                instruction_selector_bank(a, &item.state, opcode, mode, operand,
+                instruction_selector_bank(a, &item.state, opcode, mode, operand, bi,
                                           &successor_bank)) &&
                successor_bank < a->bank_count) {
          uint16_t selector_effective;
@@ -7413,8 +7508,8 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                                                  (uint16_t)(off + len)),
                                       0u, &output_state, ctx))
                   goto inconclusive;
-               for (nb = 0u; nb < a->bank_count && nb < 32u; ++nb) {
-                  if (!(broad_selector_banks & ((uint32_t)1u << nb))) continue;
+               for (nb = 0u; nb < a->bank_count && nb < 64u; ++nb) {
+                  if (!(broad_selector_banks & (UINT64_C(1) << nb))) continue;
                   if (!spec_fp_link_enqueue(a, &fp, si, nb, off + len,
                                          (uint16_t)(a->banks[nb].origin +
                                                     (uint16_t)(off + len)),
@@ -8034,7 +8129,7 @@ static int speculative_linear_jam_end(const analysis_t *a, size_t bi,
             size_t successor_bank = bi;
             if ((f0_instruction_transition(a, &state, opcode, mode, operand,
                                             bi, &successor_bank) ||
-                 instruction_selector_bank(a, &state, opcode, mode, operand,
+                 instruction_selector_bank(a, &state, opcode, mode, operand, bi,
                                            &successor_bank)) &&
                 successor_bank != bi)
                return 0;
@@ -8258,7 +8353,7 @@ static uint8_t *speculative_dead_reachability(const analysis_t *a)
              * prefilter conservative; speculative_flow() does the stateful
              * final check. */
             if (mode == AM_ABSOLUTE &&
-                selector_bank(a->mapper, operand, &successor_bank) &&
+                selector_bank(a->mapper, operand, bi, &successor_bank) &&
                 successor_bank >= a->bank_count)
                successor_bank = bi;
             if (tooff < a->banks[successor_bank].size &&
@@ -8396,6 +8491,22 @@ static int discover_speculative_islands(analysis_t *a)
       for (off = 0; off < b->size; ++off) {
          spec_context_t ctx;
          spec_result_t r;
+         /* Large linked cartridges can leave tens of thousands of erased
+          * bytes between short routines and replicated tail bridges. Do not
+          * rerun the detached-code fixed point from every byte of that fill.
+          * RESET, explicit hints and real incoming edges were traced above
+          * and are unaffected; unreferenced fill stays raw. */
+         if (large_4k_index(a->mapper) < LARGE_4K_COUNT) {
+            const uint8_t *bytes = a->rom + b->file_offset;
+            if (b->size - off >= 32u && (bytes[off] == 0xffu || bytes[off] == 0u)) {
+               size_t end = off + 1u;
+               while (end < b->size && bytes[end] == bytes[off]) ++end;
+               if (end - off >= 32u) {
+                  off = end - 1u;
+                  continue;
+               }
+            }
+         }
          if (b->roles[off] & ROLE_CODE_START) continue;
          if (rom_offset_hidden(a, off)) continue;
          if (!dead_reachable[b->file_offset + off]) continue;
@@ -8655,7 +8766,7 @@ static void mark_possible_rom_address(analysis_t *a, size_t current_bank,
 
    /* These address ranges are RAM/register overlays, not cartridge ROM. */
    if (superchip_active(a) && bus >= 0x1080u && bus <= 0x10ffu) return;
-   if (dpc_register_address(a, address) || fa_ram_address(a, address)) return;
+   if (dpc_register_address(a, address) || fa_ram_address(a, address) || eff_sda_address(a, address)) return;
    if (native_split_ram_layout(a, &ram) && split_ram_port_contains(&ram, address)) return;
    if (a->mapper == MAP_GL && gl_ram_port(mapper_config, address)) return;
    if (a->mapper == MAP_E7 && e7_ram_port(a, mapper_config, address)) return;
@@ -8702,6 +8813,7 @@ static void mark_possible_rom_address(analysis_t *a, size_t current_bank,
       return;
    }
 
+   current_bank = large_4k_rom_read_bank(a, current_bank, address);
    if (current_bank < a->bank_count &&
        cart_target_offset(&a->banks[current_bank], address, &off))
       a->banks[current_bank].roles[off] |= ROLE_POSSIBLE;
@@ -9023,6 +9135,8 @@ drain_work:
       uint16_t operand = 0;
       uint16_t canonical_pc;
       size_t successor_bank = item.bank;
+      uint64_t selector_banks = 0u;
+      int selector_no_switch = 0;
       int switched = 0;
       int wd_switched = 0;
       uint8_t wd_successor_config = (uint8_t)item.mapper_config;
@@ -9183,7 +9297,7 @@ drain_work:
                           bus >= 0x1080u && bus <= 0x10ffu;
             int dpc_reg = dpc_register_address(a, effective);
             int fa_ram = fa_ram_address(a, effective);
-            if (!sc_read && !dpc_reg && !fa_ram) {
+            if (!sc_read && !dpc_reg && !fa_ram && !eff_sda_address(a, effective)) {
                if (mapper_is_wd_family(a->mapper)) {
                   size_t dbank;
                   if (wd_map_address(a, (uint8_t)item.mapper_config, effective, &dbank, &doff)) {
@@ -9265,9 +9379,12 @@ drain_work:
                      }
                   }
                }
-               else if (cart_target_offset(b, effective, &doff)) {
-                  b->roles[doff] |= ROLE_DATA_READ;
-                  mark_label(b, doff);
+               else {
+                  size_t dbank = large_4k_rom_read_bank(a, item.bank, effective);
+                  if (cart_target_offset(&a->banks[dbank], effective, &doff)) {
+                     a->banks[dbank].roles[doff] |= ROLE_DATA_READ;
+                     mark_label(&a->banks[dbank], doff);
+                  }
                }
             }
          }
@@ -9304,12 +9421,16 @@ drain_work:
        * which physical bank supplies the following opcode fetch. */
       if ((f0_instruction_transition(a, &input_state, opcode, mode, operand,
                                      item.bank, &successor_bank) ||
-           instruction_selector_bank(a, &input_state, opcode, mode, operand,
+           instruction_selector_bank(a, &input_state, opcode, mode, operand, item.bank,
                                      &successor_bank)) &&
           successor_bank < a->bank_count) {
          switched = 1;
          ++a->hotspot_refs;
          if (successor_bank != item.bank) ++a->cross_bank_switches;
+      }
+      else if (large_4k_index(a->mapper) < LARGE_4K_COUNT) {
+         (void)broad_indexed_selector_possibilities(a, &input_state, opcode,
+            mode, operand, item.bank, &selector_banks, &selector_no_switch);
       }
       if (fc_instruction_transition(a, &input_state, opcode, mode, operand,
                                     item.mapper_config, &fc_successor_config,
@@ -9545,6 +9666,16 @@ drain_work:
                return 0;
          }
          else if (off + len < b->size) {
+            if (selector_banks) {
+               size_t nb;
+               if (selector_no_switch) selector_banks |= UINT64_C(1) << item.bank;
+               for (nb = 0; nb < a->bank_count && nb < 64u; ++nb) {
+                  if (!(selector_banks & (UINT64_C(1) << nb))) continue;
+                  if (nb != item.bank) mark_label(&a->banks[nb], off + len);
+                  if (!push_work_state(a, nb, off + len, &output_state)) return 0;
+               }
+               break;
+            }
             if (switched && successor_bank != item.bank) {
                if (opcode_is_cpu_halt(a->rom[b->file_offset + off + len]) &&
                    !opcode_is_cpu_halt(a->rom[a->banks[successor_bank].file_offset + off + len]))
@@ -10025,6 +10156,10 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
    case MAP_F4:
    case MAP_FA:
    case MAP_FA2:
+   case MAP_BF:
+   case MAP_DF:
+   case MAP_EF:
+   case MAP_X07:
       return mapper_tail_signature_matches(a->rom, a->rom_size, a->mapper);
    case MAP_CV:
    case MAP_WD:
@@ -10158,6 +10293,8 @@ static int mapper_tail_signature_matches(const uint8_t *rom, size_t size,
                                          mapper_t mapper)
 {
    const uint8_t *p;
+   if (large_4k_index(mapper) < LARGE_4K_COUNT)
+      return signed_large_4k_mapper(rom, size) == mapper;
    if (size < 8u) return 0;
    p = rom + size - 8u;
    switch (mapper) {
@@ -10399,6 +10536,16 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
       detail->legacy = opt->mapper_override;
       detail->winner = opt->mapper_override;
       return 1;
+   }
+
+   /* A size-matched cartridge declaration supplies the layout, not a guess
+    * at a collection of independently selectable games. Still execute the
+    * hypothesis to validate RESET and control flow. */
+   {
+      mapper_t declared = signed_large_4k_mapper(analysis_rom, analysis_size);
+      if (declared != MAP_RAW)
+         return mapper_hypothesis_add_cart(detail, declared, analysis_rom,
+                                          analysis_size, 0);
    }
 
    /* Keep the legacy evaluator's historical order at the front so A2 is an
@@ -10706,7 +10853,8 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
     * overlay instead of hard-rejecting legal reads/writes as plain-ROM bus
     * contradictions.  An explicit caller override still wins. */
    if (probe_opt.superchip_override < 0 &&
-       (h->mapper == MAP_F8 || h->mapper == MAP_F6 || h->mapper == MAP_F4) &&
+       (h->mapper == MAP_F8 || h->mapper == MAP_F6 || h->mapper == MAP_F4 ||
+        large_4k_index(h->mapper) < LARGE_4K_COUNT) &&
        (superchip_tail_signature(&shape) || superchip_layout_signature(&shape)))
       probe_opt.superchip_override = 1;
 
@@ -11384,7 +11532,8 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
    /* Known ARM-assisted CDF-family images are outside the current execution
     * model.  Do not let one coincidentally executable supported hypothesis turn
     * an unsupported cartridge into a confident F4/F0/etc. declaration. */
-   if (has_unsupported_cdf_family_signature(rom, size)) {
+   if (signed_large_4k_mapper(rom, size) == MAP_RAW &&
+       has_unsupported_cdf_family_signature(rom, size)) {
       for (i = 0u; i < detail->hypothesis_count; ++i) {
          if (!h[i].viable) continue;
          h[i].viable = 0;
@@ -11399,7 +11548,8 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       return MAP_RAW;
    }
 
-   if (has_unsupported_dpcplus_signature(rom, size)) {
+   if (signed_large_4k_mapper(rom, size) == MAP_RAW &&
+       has_unsupported_dpcplus_signature(rom, size)) {
       for (i = 0u; i < detail->hypothesis_count; ++i) {
          if (!h[i].viable) continue;
          h[i].viable = 0;
@@ -15420,7 +15570,7 @@ static void collect_inference_evidence(const analysis_t *a,
       }
    }
    if (e->vsync_write && a->mapper != MAP_DPC && !mapper_is_wd_family(a->mapper) &&
-       a->mapper != MAP_FE) {
+       a->mapper != MAP_FE && a->mapper != MAP_EFF) {
       e->dynamic_probe_attempted = 1;
       e->dynamic_probe_available = vcsc_dynamic_video_probe(
          a->rom, a->rom_size, (int)a->mapper, a->bank_count, a->reset_bank,
@@ -16079,7 +16229,8 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
          mname = "4KSC";
       }
       else if (superchip_active(a) &&
-               (a->mapper == MAP_F8 || a->mapper == MAP_F6 || a->mapper == MAP_F4)) {
+               (a->mapper == MAP_F8 || a->mapper == MAP_F6 || a->mapper == MAP_F4 ||
+                a->mapper == MAP_BF || a->mapper == MAP_DF || a->mapper == MAP_EF)) {
          snprintf(scname, sizeof(scname), "%sSC", mname);
          mname = scname;
       }
@@ -16177,6 +16328,7 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
       }
       fprintf(fp, "; reset/power-on bank: %zu (%s)\n", a->reset_bank,
               a->reset_bank_overridden ? "override" :
+              large_4k_index(a->mapper) < LARGE_4K_COUNT ? "mapper default" :
               (a->mapper == MAP_FA ? "FA hardware default" :
                (a->mapper == MAP_FA2 ? "FA2 hardware bank 0" :
                (a->mapper == MAP_JANE ? "JANE hardware default" :
@@ -17270,6 +17422,7 @@ int main(int argc, char **argv)
    analysis_rom = rom;
    analysis_size = rom_size;
    if (duplicate_unique_size < rom_size &&
+       signed_large_4k_mapper(rom, rom_size) == MAP_RAW &&
        opt.container_override_games == 0u &&
        !multicart_user_layout_override(&opt)) {
       analysis_size = duplicate_unique_size;
