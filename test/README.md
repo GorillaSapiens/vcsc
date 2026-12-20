@@ -21,7 +21,11 @@ The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
 `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `FA\0\0`,
 `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`,
 `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`, `F0\0\0`,
-and `FC\0\0`; short names are ASCII-NUL padded to four bytes.
+`FC\0\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
+uses a four-character detection tag.
+
+`vcs_x07.pl` builds a 64 KiB X07 image, runs all 256 ordered C calls from
+every physical startup bank, and checks both below-window selector decoders.
 
 `vcs_unbanked_signatures.pl` builds the public 2K/4K profiles and checks their
 actual tail bytes, reserved ROM bounds, RESET vector and IRQ/BRK vector. The

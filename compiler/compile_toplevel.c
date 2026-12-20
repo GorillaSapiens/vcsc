@@ -509,6 +509,7 @@ bool compile_cartridge_supports_bankcall(void) {
           !strcmp(compiled_cartridge_signature, "UA") ||
           !strcmp(compiled_cartridge_signature, "UASW") ||
           !strcmp(compiled_cartridge_signature, "0FA0") ||
+          !strcmp(compiled_cartridge_signature, "X07") ||
           !strcmp(compiled_cartridge_signature, "WD") ||
           !strcmp(compiled_cartridge_signature, "3F") ||
           !strcmp(compiled_cartridge_signature, "3E") ||

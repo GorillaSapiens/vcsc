@@ -97,6 +97,7 @@ libraries	file	0644	libraries/vcs/VIDEO_STANDARDS.md	libraries/vcs/VIDEO_STANDAR
 libraries	file	0644	libraries/vcs/WD/bankcall.s26	libraries/vcs/WD/bankcall.s26
 libraries	file	0644	libraries/vcs/WD/entry.s26	libraries/vcs/WD/entry.s26
 libraries	file	0644	libraries/vcs/WD/mapper.c26	libraries/vcs/WD/mapper.c26
+libraries	file	0644	libraries/vcs/X07/mapper.c26	libraries/vcs/X07/mapper.c26
 libraries	file	0644	libraries/vcs/color_ntsc.c26	libraries/vcs/color_ntsc.c26
 libraries	file	0644	libraries/vcs/color_pal.c26	libraries/vcs/color_pal.c26
 libraries	file	0644	libraries/vcs/color_secam.c26	libraries/vcs/color_secam.c26

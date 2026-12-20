@@ -44,6 +44,7 @@ my $blank=File::Spec->catfile($repo,'examples','01_basics','blank_screen','blank
 my @profiles=(
    ['2K',   '2K/mapper.c26',                     1, 0, 0,  2048],   ['CV',   'CV/mapper.c26',        1, 0, 0,  2048],   ['4K',   '4K/mapper.c26',              1, 0, 0,  4096],   ['4KSC', '4KSC/mapper.c26',                  1, 0, 1,  4096],   ['F8',   'F8/mapper.c26',        2, 1, 0,  8192],   ['0840', '0840/mapper.c26',                 2, 1, 0,  8192],   ['UA',   'UA/mapper.c26',                   2, 1, 0,  8192],   ['UASW', 'UASW/mapper.c26',                 2, 1, 0,  8192],   ['0FA0', '0FA0/mapper.c26',                 2, 1, 0,  8192],   ['E0',   'E0/mapper.c26',                  8, 0, 0,  8192],   ['FE',   'FE/mapper.c26',        2, 0, 0,  8192],   ['WD',   'WD/mapper.c26',        2, 1, 0,  8192],   ['3F',   '3F/mapper.c26',           4, 0, 0,  8192],   ['3E',   '3E/mapper.c26',           4, 0, 0,  8192],   ['F6',   'F6/mapper.c26',      4, 1, 0, 16384],   ['JANE', 'JANE/mapper.c26',                4, 1, 0, 16384],   ['F4',   'F4/mapper.c26',      8, 1, 0, 32768],   ['FA',   'FA/mapper.c26',        3, 1, 0, 12288],   ['FA2',  'FA2/mapper_28k.c26',                   7, 1, 0, 28672],   ['F8SC', 'F8SC/mapper.c26',    2, 1, 1,  8192],   ['F6SC', 'F6SC/mapper.c26',  4, 1, 1, 16384],   ['F4SC', 'F4SC/mapper.c26',  8, 1, 1, 32768],   ['OMNI', 'OMNI/mapper.c26',               8, 0, 0, 32768],   ['EF',   'EF/mapper.c26',     16, 1, 0,  65536],   ['DF',   'DF/mapper.c26',     32, 1, 0, 131072],   ['BF',   'BF/mapper.c26',     64, 1, 0, 262144],   ['EFSC', 'EFSC/mapper.c26',   16, 1, 1,  65536],   ['DFSC', 'DFSC/mapper.c26',   32, 1, 1, 131072],   ['BFSC', 'BFSC/mapper.c26',   64, 1, 1, 262144],);
 
+push @profiles, ['X07', 'X07/mapper.c26', 16, 1, 0, 65536];
 for my $p (@profiles) {
    my($name,$profile_name,$banks,$selector,$sc,$output_size)=@$p;
    my $profile=File::Spec->catfile($vcs,$profile_name);
@@ -108,7 +109,7 @@ for my $p (@profiles) {
    -s $generic_bin==$output_size
       or die "$name C26 profile emitted ".(-s $generic_bin)." bytes, expected $output_size\n";
 
-   if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|EF|DF|BF|EFSC|DFSC|BFSC|OMNI)$/) {
+   if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|EF|DF|BF|EFSC|DFSC|BFSC|OMNI|X07)$/) {
       my $rom=read_file($generic_bin);
       my $tag=$name =~ /^(?:BF|DF|EF)$/ ? $name x 2 : $name;
       my $want=$tag . ("\0" x (4-length($tag)));
@@ -137,7 +138,7 @@ for my $p (@profiles) {
       or die "$name map does not report C26 topology\n";
    $map =~ /output-size=\$[0-9A-F]{8}/
       or die "$name map does not report topology output size\n";
-   my @file_order = $name =~ /^E0$/ ? (0..7) : $name =~ /^(?:3F|3E|FA2|JANE)$/ ? (0..$banks-1) : $name =~ /^(?:0840|UA|UASW|FE|WD)$/ ? (0,1) : reverse(0..$banks-1);
+   my @file_order = $name =~ /^E0$/ ? (0..7) : $name =~ /^(?:3F|3E|FA2|JANE|X07)$/ ? (0..$banks-1) : $name =~ /^(?:0840|UA|UASW|FE|WD)$/ ? (0,1) : reverse(0..$banks-1);
    for my $logical (0..$banks-1) {
       my $file_index=$file_order[$logical];
       $map =~ /^\s+bank\Q$logical\E\s+file-index=\Q$file_index\E\b/m

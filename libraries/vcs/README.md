@@ -702,8 +702,16 @@ The complete public mapper-signature catalog (including unbanked profiles) is
 `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
-`3E\0\0`, `3EX\0`, `F0\0\0`, and `FC\0\0`. Unbanked 2K/4K profiles reserve
+`3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
 the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
+
+`X07/mapper.c26` emits sixteen 4 KiB file banks with direct selectors
+`$080D + 16*n`. The replicated reset bridge reads `$080D` to enter bank 0.
+Compiler calls use the generic inline-target trampoline with selector base
+`$0800`. When physical bank 14 or 15 is selected, a bus access satisfying
+`(address & $1880) == 0` selects bank 14 or 15 from address bit 6. Keep
+TIA and other such accesses in banks 0–13 unless deliberately switching;
+RIOT RAM and ordinary banked calls work in all sixteen banks.
 
 Unmarked functions and const objects are placed automatically.  Hard source
 pins use named memory modifiers matching the profile:

@@ -70,6 +70,7 @@ struct simulator_config_t {
    int threee_mapper;
    int fc_mapper;
    int f0_mapper;
+   int x07_mapper;
    int dpc_mapper;
    size_t startup_bank;
 };
@@ -312,6 +313,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    cfg->threee_mapper = str_ieq(cfg->mapper, "3E") || str_ieq(cfg->mapper, "3EX");
    cfg->fc_mapper = str_ieq(cfg->mapper, "FC");
    cfg->f0_mapper = str_ieq(cfg->mapper, "F0");
+   cfg->x07_mapper = str_ieq(cfg->mapper, "X07");
    cfg->dpc_mapper = str_ieq(cfg->mapper, "DPC");
 
    for (size_t i = 0; i < cfg->bank_count; ++i)
@@ -335,7 +337,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
             str_ieq(cfg->mapper, "UASW") || str_ieq(cfg->mapper, "0FA0") ||
             cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper ||
             cfg->threef_mapper || cfg->threee_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
-            cfg->superchip_mapper)) {
+            cfg->superchip_mapper || cfg->x07_mapper)) {
          fprintf(stderr, "vcsc-sim: unsupported mapper '%s'\n", cfg->mapper);
          exit(1);
       }
@@ -359,6 +361,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
          fprintf(stderr, "vcsc-sim: F0 requires exactly sixteen physical 4K banks\n");
          exit(1);
       }
+      if (cfg->x07_mapper && cfg->bank_count != 16u) {
+         fprintf(stderr, "vcsc-sim: X07 requires exactly sixteen physical 4K banks\n");
+         exit(1);
+      }
    }
 
    for (size_t i = 0; i < cfg->bank_count; ++i) {
@@ -374,7 +380,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
          exit(1);
       }
       if ((cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
-           str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
+           cfg->x07_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' requires an explicit fileindex\n",
                  cfg->mapper, cfg->banks[i].name);
          exit(1);
@@ -1393,6 +1399,21 @@ static int bank_index_for_hotspot(uint16_t addr, size_t *bank_index) {
       return 0;
    if (g_cfg.fe_mapper || g_cfg.wd_mapper)
       return 0;
+
+   if (g_cfg.x07_mapper) {
+      if ((canonical & 0x180fu) == 0x080du) {
+         *bank_index = bank_index_for_file_index((canonical >> 4) & 15u);
+         return 1;
+      }
+      /* The TIA mirror decoder only changes the low bank bit when
+         physical bank 14 or 15 is already visible. */
+      if ((canonical & 0x1880u) == 0 &&
+          (g_cfg.banks[g_selected_bank].file_index & 14u) == 14u) {
+         *bank_index = bank_index_for_file_index(14u | ((canonical >> 6) & 1u));
+         return 1;
+      }
+      return 0;
+   }
 
    /* Parker Brothers E0 uses three groups of eight selectors in the fixed
       top 1K.  The low three selector bits choose the physical bank and the

@@ -2058,6 +2058,13 @@ static int c26_topology_is_bef(const linker_config_t *cfg)
            (cart->signature[2] == 'S' && cart->signature[3] == 'C'));
 }
 
+//! @brief Return whether the topology uses X07's below-window selectors.
+static int c26_topology_is_x07(const linker_config_t *cfg)
+{
+   return cfg && (cfg->topology_cartridge.present_mask & 0x80u) &&
+          memcmp(cfg->topology_cartridge.signature, "X07", 4) == 0;
+}
+
 //! @brief Return whether the C26 topology is Amiga Power Play FC.
 static int c26_topology_is_fc(const linker_config_t *cfg)
 {
@@ -2771,6 +2778,28 @@ static void validate_c26_topology(linker_config_t *cfg)
    threef_family = c26_topology_is_3f_family(cfg);
    fc_profile = c26_topology_is_fc(cfg);
    f0_profile = c26_topology_is_f0(cfg);
+
+   if (c26_topology_is_x07(cfg)) {
+      if (cfg->topology_bank_count != 16u) {
+         fprintf(stderr, "vcsc-ld: X07 requires sixteen 4K banks\n");
+         exit(1);
+      }
+      for (i = 0; i < 16u; ++i) {
+         const topology_bank_t *bank = c26_topology_bank_by_file_index(cfg, i);
+         uint16_t selector = (uint16_t)(0x080du + 16u*i);
+         if (!bank || bank->data_only || bank->image_size != 0x1000u ||
+             bank->image_offset != 0 || bank->map_size != 0x1000u ||
+             bank->cpu_start != 0xf000u || (bank->link_start & 0x1fffu) != 0x1000u ||
+             !bank->has_selector || bank->select_access != selector ||
+             !bank->has_bankcall_descriptor || bank->bankcall_descriptor != (uint8_t)selector ||
+             (i == 0 ? !bank->startup || bank->link_start != 0xf000u : bank->startup)) {
+            fprintf(stderr,
+                    "vcsc-ld: X07 file bank %zu must map a 4K ROM window, select at $%04X with the low-byte descriptor, and use file bank 0 at $F000 for startup\n",
+                    i, selector);
+            exit(1);
+         }
+      }
+   }
 
    for (i = 0; i < cfg->topology_bank_count; ++i) {
       topology_bank_t *bank = &cfg->topology_banks[i];
@@ -3875,6 +3904,10 @@ static void validate_linker_config(linker_config_t *cfg)
          fprintf(stderr, "vcsc-ld: F0 bank mapping must contain exactly one startup bank\n");
          exit(1);
       }
+   } else if (c26_topology_is_x07(cfg)) {
+      /* File identity, rather than the repeated logical windows, was checked
+         by validate_c26_topology. */
+      startup_count = 1u;
    } else if (c26_topology_is_bef(cfg)) {
       const topology_cartridge_t *cart = &cfg->topology_cartridge;
       uint16_t base = cart->signature[0] == 'E' ? 0x1fe0u :
@@ -11447,6 +11480,9 @@ static uint16_t generic_bankcall_selector_base(const linker_config_t *cfg)
       fprintf(stderr, "vcsc-ld: generic inline-target bank calls require a banked cartridge profile\n");
       exit(1);
    }
+
+   if (c26_topology_is_x07(cfg))
+      return 0x0800u; /* All sixteen descriptor offsets stay on this page. */
 
    if (e0) {
       static const uint16_t expected_start[8] = {

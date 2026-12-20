@@ -35,8 +35,8 @@ This is a source inventory, not a claim that every hardware feature or ROM size 
 
 | Status | Count | Stella names |
 | --- | ---: | --- |
-| VCSC profile | 32 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `UA`, `UASW`, `WD` |
-| No VCSC profile | 20 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `EFF`, `ELF`, `GL`, `MDM`, `MVC`, `SB`, `TVBOY`, `WF8`, `X07` |
+| VCSC profile | 33 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `UA`, `UASW`, `WD`, `X07` |
+| No VCSC profile | 19 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `EFF`, `ELF`, `GL`, `MDM`, `MVC`, `SB`, `TVBOY`, `WF8` |
 | Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
 | Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
 | Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
@@ -233,6 +233,7 @@ Examples of useful descriptor choices include:
 - UA/UASW: `$20` or `$40`, suitable as an offset from the mapper's selector
   base;
 - 0FA0: `$A0` or `$C0`, suitable for the canonical selector aliases;
+- X07: `$0D`, `$1D`, …, `$FD`, suitable as offsets from `$0800`;
 - WD: `1` or `2`, selecting the two relocation-safe compiler arrangements via
   raw `op1C` absolute-X reads from `$0038` (`$39` / `$3A`);
 - 3EX: lower selectable ROM bank number `$00-$FE`; `$FF` identifies the fixed
