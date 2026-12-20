@@ -120,7 +120,7 @@ my $expect=lc($ARGV[1]);
 $expect eq 'pass' || $expect eq 'fail'
    or die "result must be pass or fail\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|poison|guard)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -148,29 +148,6 @@ for my $y (0..$height-1) {
    }
 }
 @white or die "white diagnostic text missing\n";
-
-if ($cart eq 'guard') {
-   $expect eq 'fail' or die "the guard screen must be FAIL\n";
-   my @rows=qw(111011101110100 100010100100100 110011100100100 100010100100100 100010101110111);
-   my $scale=$width/160;
-   $scale==int($scale) && $scale>=1 && $scale<=4 or die "unsupported guard scale\n";
-   my $top=$white[0][1];
-   abs($top+10-$height/2)<=16 or die "guard text is not vertically centered\n";
-   my %wanted;
-   for my $y (0..19) {
-      my $row=$rows[int($y/4)];
-      for my $x (0..(60*$scale)-1) {
-         next if substr($row,int($x/(4*$scale)),1) eq '0';
-         $wanted{(48*$scale+$x).','.($top+$y)}=1;
-      }
-   }
-   @white==keys(%wanted) or die "wrong guard white pixel count: ".scalar(@white)." vs ".keys(%wanted)."\n";
-   for my $pt (@white) {
-      $wanted{join(',',@$pt)} or die "guard FAIL glyph mismatch at @$pt\n";
-   }
-   print "Mapper guard FAIL raster matched\n";
-   exit 0;
-}
 
 # Grade the new logo independently against the PNG, then remove ONLY its
 # verified pixels from the unchanged exact result/cart glyph grading below.
@@ -395,6 +372,25 @@ my $small_expected=expected_bitmap($cart_text,\%small,8);
 my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected);
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
+
+if ($expect eq 'fail' && $cart =~ /^(?:BF|DF|EF)(?:SC)?$/) {
+   # These are the normal BEF screen's positions in a native Stella capture.
+   # The reset-only kernel is independent, so match its placement as well as
+   # its glyph shapes. The capture harness supplies the pinned user palette.
+   $height == 228 && $top == 16 && $ub[1] == 97 && $lb[1] == 114 &&
+      $ub[0] == 52*$scale && $lb[0] == ($cart =~ /SC$/ ? 65 : 73)*$scale
+      or die "BEF reset FAIL screen does not match the normal layout\n";
+   for my $y (0..$height-1) {
+      for my $x (0..$width-1) {
+         my $blank=$y<13 || $y>=205 ||
+                   ($x<8*$scale && ($y==15 || $y==94 || $y==113)); # HMOVE bars
+         my $want=$white_at{"$x,$y"} || $logo_expected{"$x,$y"} ? '232 232 230' :
+                  $blank ? '0 0 0' : '102 27 0';
+         join(' ',$rgb_at->($x,$y)) eq $want
+            or die "BEF reset FAIL color mismatch at $x,$y\n";
+      }
+   }
+}
 
 print "${width}x${height} center=(@center) result=$result_text cart=$cart_text ".
       "big_bbox=$ub[0],$ub[1]-$ub[2],$ub[3] scale=$ub[4]x$ub[5] ".

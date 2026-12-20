@@ -327,7 +327,7 @@ sub run_stella_certification {
       my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,$profile);
       $run_one->(label=>$label,mapper=>'AUTO',cart=>$mapper,start=>0,rom=>$rom);
       $run_one->(label=>$wrong_label,mapper=>$wrong,start=>0,rom=>$rom,
-                 result=>'fail',cart=>'guard',attempts=>1);
+                  result=>'fail',cart=>$mapper,attempts=>1);
    }
    if ($selected->('efsc_ordered_fail')) {
       my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,[EFSC=>16],1);

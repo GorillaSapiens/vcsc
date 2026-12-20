@@ -1,0 +1,222 @@
+; This file is covered under CC0-1.0. See examples/LICENSE.txt.
+;
+; Fixed-address reset guard and self-contained three-strip FAIL renderer.
+; On rejection, all ROM reads and calls stay in the two replicated pages.
+; Scratch is RIOT RAM: no cartridge RAM or startup initialization is needed.
+
+.segmentdef "GUARD_ART", $FD00, $0100
+.segmentdef "GUARD_CODE", $FE04, $00EC
+
+VSYNC = $00
+VBLANK = $01
+WSYNC = $02
+NUSIZ0 = $04
+NUSIZ1 = $05
+COLUP0 = $06
+COLUP1 = $07
+COLUBK = $09
+REFP0 = $0B
+REFP1 = $0C
+RESP0 = $10
+RESP1 = $11
+GRP0 = $1B
+GRP1 = $1C
+HMP0 = $20
+HMP1 = $21
+VDELP0 = $25
+VDELP1 = $26
+HMOVE = $2A
+HMCLR = $2B
+
+ptrs = $80
+row = $8C
+
+.segment "GUARD_ART"
+.include "guard_pixels.inc"
+
+; Install the six pointers from one of the prepacked strips. A is the last
+; source row, X is the last entry of the selected six-byte pointer table.
+guard_prepare:
+   sta row
+   ldy #10
+@pointer:
+   lda #$FD
+   sta ptrs+1,y
+   lda guard_offsets,x
+   sta ptrs,y
+   dex
+   dey
+   dey
+   bpl.same @pointer
+   rts
+
+; Same 48-pixel positioning as the normal banner and cart-label components.
+guard_small:
+   sta WSYNC
+   bit.z $00
+   lda #$03
+   sta NUSIZ0
+   sta NUSIZ1
+   lda #$0E
+   sta COLUP0
+   sta COLUP1
+   sta HMCLR
+   lda #$80
+   sta HMP0
+   lda #$90
+   sta HMP1
+   nop
+   sta RESP0
+   sta RESP1
+   jmp guard_draw
+
+guard_wait:
+   sta WSYNC
+   dex
+   bne.same guard_wait
+   rts
+
+; TIA write mirrors $44..$6C cover all graphics/audio registers without
+; strobing WSYNC. Clear once before drawing, even after a warm reset.
+guard_clear:
+   lda #0
+   ldx #$28
+@clear:
+   sta $44,x
+   dex
+   bpl.same @clear
+   lda #$20
+   sta COLUBK
+   rts
+
+.segment "GUARD_CODE"
+   sei
+   cld
+   ldx #$ff
+   txs
+   ldx #0
+guard_select:
+   lda GUARD_SELECTOR,x
+   txa
+   eor #$a5
+   cmp $fef0
+   bne guard_rejected
+   inx
+   cpx #GUARD_BANKS
+   bne guard_select
+   ; The ascending scan ends in the verified home bank.
+.if GUARD_SC
+   ; Probe and restore one RAM byte before the runtime touches cartram.
+   ldy $f0ff
+   tya
+   eor #$ff
+   sta $f07f
+   cmp $f0ff
+   sty $f07f
+   bne guard_rejected
+.endif
+   jmp $fef1
+
+guard_rejected:
+   jsr guard_clear
+guard_frame:
+   lda #2
+   sta VBLANK
+   sta VSYNC
+   ldx #3
+   jsr guard_wait
+   lda #0
+   sta VSYNC
+   lda #10
+   ldx #5
+   jsr guard_prepare
+   ; Preparing the banner consumes two scanlines during VBLANK. The next
+   ; three strips match the normal banner, FAIL, and cart-label raster.
+   lda #0
+   ldx #34
+   jsr guard_wait
+   sta VBLANK
+   jsr guard_small
+   ldx #62
+   jsr guard_wait
+   lda #11
+   ldx #11
+   jsr guard_prepare
+   jsr guard_wide
+   ldx #1
+   jsr guard_wait
+   lda #7
+   ldx #17
+   jsr guard_prepare
+   jsr guard_small
+   ldx #82
+   jsr guard_wait
+   lda #2
+   sta VBLANK
+   ldx #40
+   jsr guard_wait
+   jmp guard_frame
+
+; Match the normal Big-wide result component's cycle-3 positioning.
+guard_wide:
+   sta WSYNC
+   bit.z $00
+   lda #$06
+   sta NUSIZ0
+   sta NUSIZ1
+   ldx #3
+@delay:
+   dex
+   bne.same @delay
+   nop
+   nop
+   sta RESP0
+   sta RESP1
+   lda #$30
+   sta HMP0
+   lda #$c0
+   sta HMP1
+
+guard_draw:
+   sta WSYNC
+   sta HMOVE
+   lda #0
+   sta GRP0
+   sta GRP1
+   sta GRP0
+   sta REFP0
+   sta REFP1
+   lda #1
+   sta VDELP0
+   sta VDELP1
+guard_row:
+   ldy row
+   lda (ptrs),y
+   sta GRP0
+   sta WSYNC
+   lda (ptrs+2),y
+   sta GRP1
+   lda (ptrs+4),y
+   sta GRP0
+   lda (ptrs+6),y
+   pha
+   lda (ptrs+8),y
+   tax
+   lda (ptrs+10),y
+   tay
+   pla
+   ; Match the common delayed-player kernel's writes at cycles 45/48/51/54.
+   sta GRP1
+   stx GRP0
+   sty GRP1
+   sta GRP0
+   dec row
+   bpl.same guard_row
+   lda #0
+   sta GRP0
+   sta GRP1
+   sta GRP0
+   sta VDELP0
+   sta VDELP1
+   sta WSYNC
+   rts

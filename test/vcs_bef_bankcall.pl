@@ -59,7 +59,7 @@ my $source=bef_example_dir($repo);
 my $example=File::Spec->catdir($tmp,'bef');
 make_path($example);
 for my $name (qw(Makefile bef_diagnostic.c26 display.c26 matrix.c26
-                status_font.c26 cart_type_font.c26 make_guard.pl make_matrix.pl)) {
+                 status_font.c26 cart_type_font.c26 guard_kernel.s26 make_guard.pl make_matrix.pl)) {
    copy(File::Spec->catfile($source,$name),File::Spec->catfile($example,$name))
       or die "copy $name: $!\n";
 }
@@ -98,12 +98,12 @@ for my $profile (bef_profiles()) {
    my ($bin,$map_path)=bef_matrix_paths($example,$profile);
    my $map=read_file($map_path);
    my $rom=read_file($bin);
-   my $common=substr($rom,0xE00,0xF0);
+   my $common=substr($rom,0xD00,0x1F0);
    for my $physical (0..$banks-1) {
       my $offset=$physical*4096;
-      substr($rom,$offset+0xE00,0xF0) eq $common &&
+      substr($rom,$offset+0xD00,0x1F0) eq $common &&
       ord(substr($rom,$offset+0xEF0,1))==($physical ^ 0xA5)
-         or die "$mapper reset probe or identity differs in file bank $physical\n";
+         or die "$mapper reset guard or identity differs in file bank $physical\n";
    }
    $map =~ /^\s*common-offset=\$F00\b.*\bused=\$048\b.*\btarget-passing=inline\s+generic-jsr=\$048\s+entries=0\s+jmp=0\s+jsr=0\b/m &&
    $map !~ /^\s+JSR entry=/m or die "$mapper did not use only the fixed generic inline-target block\n";

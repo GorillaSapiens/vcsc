@@ -1320,7 +1320,9 @@ It also checks that the shared `bef/Makefile` builds all six by default and
 that `make play` invokes Stella sequentially with the matching mapper and ROM.
 The Stella section of `vcs_bankswitching_diagnostic.pl` also grades autodetected
 PASS on all six profiles, deliberately injected FAIL/`poison`, and the
-self-contained reset-guard FAIL raster under representative wrong mappers.
+self-contained reset-guard FAIL under representative wrong mappers. The
+guard must show the same banner and FAIL font as the normal display, plus
+the ROM's mapper label (e.g. `EFSC` when forced to run as `EF`).
 `vcs_bankswitching_inline_call_pages.pl` pins F8 cross-bank call sites at
 `$D0FC` and `$D0FD`. These force, respectively, an inline target word split
 across a page and a JSR whose final byte is `$xxFF`. Both cases execute from

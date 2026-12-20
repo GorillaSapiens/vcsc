@@ -1,6 +1,7 @@
 # This file is covered under CC0-1.0. See examples/LICENSE.txt.
 ROOT ?= ../../../..
 VCSC ?= $(ROOT)/driver/vcsc
+VCSC_AS ?= $(ROOT)/assembler/vcsc-as
 VCS_DIR ?= $(ROOT)/libraries/vcs
 PERL ?= perl
 STELLA ?= stella
@@ -27,6 +28,7 @@ $(TARGETS): ../splash.c26
 # One private generated-source directory per ROM, so parallel builds cannot
 # read another variant's guard, row bodies or mapper declarations.
 # Arguments: output stem, mapper, bank count, ordinary ROM allocation size.
+# Ordinary ROM ends at physical offset $D00, before the replicated guard.
 define diagnostic
 $(GEN_DIR)/$(1)/bef_rows.c26: make_matrix.pl Makefile
 	mkdir -p $$(@D)
@@ -38,9 +40,9 @@ $(GEN_DIR)/$(1)/bef_rows_%.c26: make_matrix.pl Makefile
 	$(PERL) $$< $(3) $$* $(2) > $$@.tmp
 	mv $$@.tmp $$@
 
-$(GEN_DIR)/$(1)/bef_guard.c26: make_guard.pl Makefile
+$(GEN_DIR)/$(1)/bef_guard.c26: make_guard.pl guard_kernel.s26 ../splash.c26 status_font.c26 cart_type_font.c26 $(VCSC_AS) Makefile
 	mkdir -p $$(@D)
-	$(PERL) $$< $(3) $(2) > $$@.tmp
+	$(PERL) $$< $(3) $(2) $(VCSC_AS) > $$@.tmp
 	mv $$@.tmp $$@
 
 $(BUILD_DIR)/$(1)_diagnostic.bin: $(SOURCES) $(VCSC_BUILD_DEPS) \
@@ -53,12 +55,12 @@ $(BUILD_DIR)/$(1)_diagnostic.bin: $(SOURCES) $(VCSC_BUILD_DEPS) \
 		$(VCSC_FLAGS) -Map $$(@:.bin=.map) bef_diagnostic.c26 $(call matrix_rows,$(1),$(3)) -o $$@
 endef
 
-$(eval $(call diagnostic,bf,BF,64,0x0e00))
-$(eval $(call diagnostic,bfsc,BFSC,64,0x0d00))
-$(eval $(call diagnostic,df,DF,32,0x0e00))
-$(eval $(call diagnostic,dfsc,DFSC,32,0x0d00))
-$(eval $(call diagnostic,ef,EF,16,0x0e00))
-$(eval $(call diagnostic,efsc,EFSC,16,0x0d00))
+$(eval $(call diagnostic,bf,BF,64,0x0d00))
+$(eval $(call diagnostic,bfsc,BFSC,64,0x0c00))
+$(eval $(call diagnostic,df,DF,32,0x0d00))
+$(eval $(call diagnostic,dfsc,DFSC,32,0x0c00))
+$(eval $(call diagnostic,ef,EF,16,0x0d00))
+$(eval $(call diagnostic,efsc,EFSC,16,0x0c00))
 
 clean:
 	rm -f $(TARGETS) $(foreach ext,map hex sym lst cfg,$(TARGETS:.bin=.$(ext)))
