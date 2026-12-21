@@ -3821,7 +3821,7 @@ static bool direct_compare_operand(Context *ctx, ASTNode *expr, int size,
    ASTNode *value = unwrap_fixed_binary_casts(expr, ctx, size);
    if (!ctx || !value || classify_incdec_lvalue_expr(value, NULL, NULL) ||
        !resolve_lvalue(ctx, value, &lv) || !lv.name ||
-       lv.size != size || type_is_bcd_integer(lv.type) ||
+        lv.size != size || declarator_array_count(lv.declarator) > 0 || type_is_bcd_integer(lv.type) ||
        (!type_is_unsigned_integer(lv.type) && !type_is_signed_integer(lv.type) &&
         declarator_pointer_depth(lv.declarator) == 0) ||
        lv.is_ref || lv.is_absolute_ref || lv.is_swapram || lv.is_bitfield ||
@@ -3835,6 +3835,16 @@ static bool direct_compare_operand(Context *ctx, ASTNode *expr, int size,
       .offset = lv.offset, .size = lv.size };
    *out = lv;
    return entry_symbol_name(ctx, &entry, symbol, symbol_size);
+}
+
+//! @brief Lower array comparison operands as addresses, not as their stored bytes.
+static bool compile_address_compare_operand(ASTNode *expr, Context *ctx, ContextEntry *slot) {
+   const ASTNode *decl = expr_value_declarator(expr, ctx);
+   if (declarator_pointer_depth(decl) == 0 && declarator_array_count(decl) > 0) {
+      expr_match_signature(expr, ctx, NULL, &slot->declarator);
+      slot->pointer_access = expr_pointer_access(expr, ctx);
+   }
+   return compile_expr_to_slot(expr, ctx, slot);
 }
 
 //! @brief Compare two directly addressed values and leave A as 0 or 1.
@@ -4311,8 +4321,14 @@ bool compile_condition_branch_false(ASTNode *expr, Context *ctx, const char *fal
       else {
          lhs = (ContextEntry){ .name = "$lhs", .type = type, .declarator = NULL, .is_static = false, .is_zeropage = false, .is_global = false, .target_typed = true, .offset = 0, .size = size };
          rhs = (ContextEntry){ .name = "$rhs", .type = type, .declarator = NULL, .is_static = false, .is_zeropage = false, .is_global = false, .target_typed = true, .offset = size, .size = size };
-         ok = compile_expr_to_slot(lhs_expr, ctx, &lhs) &&
-              compile_expr_to_slot(rhs_expr, ctx, &rhs);
+          if (type && !strcmp(type_name_from_node(type), "*")) {
+             ok = compile_address_compare_operand(lhs_expr, ctx, &lhs) &&
+                  compile_address_compare_operand(rhs_expr, ctx, &rhs);
+          }
+          else {
+             ok = compile_expr_to_slot(lhs_expr, ctx, &lhs) &&
+                  compile_expr_to_slot(rhs_expr, ctx, &rhs);
+          }
          if (!ok) {
             compiler_scratch_deactivate(ctx, &scratch);
             compiler_scratch_release(&scratch);

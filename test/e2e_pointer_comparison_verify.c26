@@ -1,0 +1,57 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t buffer[300];
+uint8_t small_buffer[2];
+uint8_t *cursor;
+uint8_t *end;
+uint16_t steps;
+int16_t *lower;
+int16_t *upper;
+int32_t *wide_lower;
+int32_t *wide_upper;
+uint16_t low_address;
+uint16_t high_address;
+uint8_t result;
+uint8_t errors;
+
+void main(void) {
+   cursor := &buffer[0];
+   end := &buffer[260];
+   while (cursor != end && steps < 300) {
+      cursor++;
+      steps++;
+   }
+   if (steps != 260) { errors |= 1; }
+
+   cursor := 0x0310;
+   end := 0x0410;
+   result := cursor == end;
+   if (result || !(cursor < end) || !(cursor <= end) || !(end > cursor) || !(end >= cursor)) {
+      errors |= 2;
+   }
+
+   lower := 0x7f00;
+   upper := 0x8100;
+   if (!(lower < upper)) { errors |= 4; }
+
+   wide_lower := 0x7f00;
+   wide_upper := 0x8100;
+   if (!(wide_lower < wide_upper)) { errors |= 8; }
+
+   low_address := 0x0310;
+   high_address := 0x0410;
+   result := (uint8_t *)low_address == (uint8_t *)high_address;
+   if (result) { errors |= 16; }
+
+   end := &small_buffer[0];
+   if (small_buffer != end || small_buffer + 1 == end) { errors |= 32; }
+   if (!((int16_t *)0x7f00 < (int16_t *)0x8100)) { errors |= 64; }
+   if (end == 0 || 0 == end) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

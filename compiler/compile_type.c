@@ -920,6 +920,15 @@ const ASTNode *binary_integer_work_type(ASTNode *lhs_expr, ASTNode *rhs_expr, Co
 
 //! @brief Return comparison work type.
 const ASTNode *value_compare_integer_work_type(ASTNode *lhs_expr, ASTNode *rhs_expr, Context *ctx, ASTNode *origin) {
+   const ASTNode *lhs_decl;
+   const ASTNode *rhs_decl;
+
+   expr_match_signature(lhs_expr, ctx, NULL, &lhs_decl);
+   expr_match_signature(rhs_expr, ctx, NULL, &rhs_decl);
+   if (declarator_pointer_depth(lhs_decl) > 0 || declarator_pointer_depth(rhs_decl) > 0) {
+      /* Compare the machine addresses, not the pointees' integer types. */
+      return required_typename_node("*");
+   }
    return binary_integer_work_type(lhs_expr, rhs_expr, ctx, origin);
 }
 

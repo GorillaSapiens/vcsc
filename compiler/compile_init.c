@@ -530,7 +530,7 @@ static bool eval_constant_cast_expr_resolved(ASTNode *expr, InitConstValue *out,
 
    target_is_pointer = (target_decl && declarator_pointer_depth(target_decl) > 0) ||
       !strcmp(type_name_from_node(target_type), "*");
-   target_is_signed = type_is_signed_integer(target_type);
+   target_is_signed = !target_is_pointer && type_is_signed_integer(target_type);
 
    if (inner.kind == INIT_CONST_ADDRESS) {
       if (target_is_pointer) {
