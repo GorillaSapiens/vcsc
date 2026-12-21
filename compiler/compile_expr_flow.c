@@ -6393,9 +6393,10 @@ static void compile_generic_compound_assignment(ASTNode *node, Context *ctx,
       FlowFixedScratch scratch;
 
       if (scaled_pointer_assign) {
-         work_type = dst->type;
-         rhs_slot_type = expr_is_literal_node(rhs) ? work_type : (rhs_type ? rhs_type : work_type);
+         work_type = required_typename_node("*");
+         rhs_slot_type = work_type;
          work_size = dst->size;
+         rhs_work_size = work_size;
          pointer_scale = declarator_first_element_size(dst->type, dst->declarator);
          if (pointer_scale <= 0) {
             pointer_scale = 1;
@@ -6508,19 +6509,7 @@ static void compile_generic_compound_assignment(ASTNode *node, Context *ctx,
       }
 
       if (scaled_pointer_assign && pointer_scale != 1) {
-         unsigned char *factor_bytes = (unsigned char *) calloc(work_size ? work_size : 1, sizeof(unsigned char));
-         char scaled_buf[64];
-         const ASTNode *factor_type = rhs_slot_type ? rhs_slot_type : work_type;
-         if (!factor_bytes) {
-            flow_fixed_scratch_abort(ctx, &scratch);
-            return;
-         }
-         snprintf(scaled_buf, sizeof(scaled_buf), "%d", pointer_scale);
-         make_le_int(scaled_buf, factor_bytes, work_size);
-         emit_store_immediate_to_scratch(factor_offset, factor_bytes, work_size);
-         free(factor_bytes);
-         emit_runtime_binary_scratch(int_mul_helper_name(factor_type ? factor_type : work_type), scaled_rhs_offset, rhs_tmp_offset, factor_offset, work_size);
-         rhs_value_offset = int_mul_result_offset(factor_type ? factor_type : work_type, scaled_rhs_offset, work_size);
+         emit_scale_pointer_index(rhs_tmp_offset, factor_offset, scaled_rhs_offset, pointer_scale);
       }
 
       if (!strcmp(op, "+=")) {

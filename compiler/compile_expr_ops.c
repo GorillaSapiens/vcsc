@@ -1107,6 +1107,7 @@ unary_not_done:
       work_type = expr_value_type(expr, ctx);
 
       if (scaled_pointer_arith) {
+         work_type = required_typename_node("*");
          work_size = declarator_storage_size(lhs_type, lhs_decl);
          if (work_size <= 0) {
             work_size = dst->size;
@@ -1220,9 +1221,10 @@ unary_not_done:
          int value_offset = rhs_offset;
          int work_total = work_size * 2;
          int out_offset;
-         const ASTNode *rhs_slot_type = scaled_pointer_arith ? (expr_is_literal_node(rhs) ? work_type : rhs_type) : work_type;
-         ContextEntry lhs_tmp = { .name = "$lhs", .type = work_type, .declarator = lhs_decl, .is_static = false, .is_zeropage = false, .is_global = false, .target_typed = dst->target_typed, .offset = lhs_offset, .size = work_size };
-         ContextEntry rhs_tmp = { .name = "$rhs", .type = rhs_slot_type ? rhs_slot_type : work_type, .declarator = NULL, .is_static = false, .is_zeropage = false, .is_global = false, .target_typed = dst->target_typed, .offset = rhs_offset, .size = work_size };
+         ContextEntry lhs_tmp = { .name = "$lhs", .type = scaled_pointer_arith ? lhs_type : work_type,
+            .declarator = lhs_decl, .target_typed = dst->target_typed, .offset = lhs_offset, .size = work_size };
+         ContextEntry rhs_tmp = { .name = "$rhs", .type = work_type,
+            .target_typed = dst->target_typed, .offset = rhs_offset, .size = work_size };
          ExprFixedScratch scratch;
 
          if (scaled_pointer_arith && pointer_scale != 1) {
@@ -1247,19 +1249,7 @@ unary_not_done:
          }
 
          if (scaled_pointer_arith && pointer_scale != 1) {
-            unsigned char *factor_bytes = (unsigned char *) calloc(work_size ? work_size : 1, sizeof(unsigned char));
-            char scaled_buf[64];
-            const ASTNode *factor_type = rhs_slot_type ? rhs_slot_type : work_type;
-            if (!factor_bytes) {
-               expr_fixed_scratch_abort(ctx, &scratch);
-               return false;
-            }
-            snprintf(scaled_buf, sizeof(scaled_buf), "%d", pointer_scale);
-            make_le_int(scaled_buf, factor_bytes, work_size);
-            emit_store_immediate_to_scratch(factor_offset, factor_bytes, work_size);
-            free(factor_bytes);
-            emit_runtime_binary_scratch(int_mul_helper_name(factor_type ? factor_type : work_type), scaled_offset, rhs_offset, factor_offset, work_size);
-            value_offset = int_mul_result_offset(factor_type ? factor_type : work_type, scaled_offset, work_size);
+            emit_scale_pointer_index(rhs_offset, factor_offset, scaled_offset, pointer_scale);
          }
 
          if (!strcmp(expr->name, "+")) {

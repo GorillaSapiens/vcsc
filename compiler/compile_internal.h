@@ -216,6 +216,7 @@ void emit_runtime_fill_ptr1(int count, unsigned char value);
 void emit_copy_ptr0_to_ptr1(int count);
 void emit_copy_scratch_to_scratch_convert(int dst_offset, int dst_size, const ASTNode *dst_type, int src_offset, int src_size, const ASTNode *src_type);
 void emit_runtime_binary_scratch(const char *helper, int dst_offset, int lhs_offset, int rhs_offset, int size);
+void emit_scale_pointer_index(int index_offset, int factor_offset, int product_offset, int stride);
 void emit_fixed_divide_scratch(const ASTNode *type, int lhs_offset, int rhs_offset,
                                int quotient_offset, int size, bool remainder, int sign_offset);
 void emit_fixed_bitwise_scratch(const char *mnemonic, int dst_offset, int lhs_offset, int rhs_offset, int size);

@@ -855,6 +855,23 @@ int int_mul_result_offset(const ASTNode *type, int product_offset, int size) {
    return product_offset;
 }
 
+//! @brief Multiply an already widened index by its element stride at address width.
+void emit_scale_pointer_index(int index_offset, int factor_offset, int product_offset, int stride) {
+   const ASTNode *address_type = required_typename_node("*");
+   const int size = type_size_from_node(address_type);
+   unsigned char factor[4];
+   char literal[32];
+
+   if (size < 1 || size > (int) sizeof(factor)) {
+      error_unreachable("unsupported address width %d reached index scaling", size);
+   }
+   snprintf(literal, sizeof(literal), "%d", stride);
+   make_le_int(literal, factor, size);
+   emit_store_immediate_to_scratch(factor_offset, factor, size);
+   emit_runtime_binary_scratch(int_mul_helper_name(address_type), product_offset,
+                               index_offset, factor_offset, size);
+}
+
 //! @brief Return int div helper name data used by compiler lvalue lowering.
 const char *int_div_helper_name(const ASTNode *type) {
    int size = type_size_from_node(type);
@@ -1099,14 +1116,14 @@ static bool emit_prepare_lvalue_ptr_suffixes(Context *ctx, const ASTNode *suffix
          /* Fully lowered without fixed BSS scratch. */
       }
       else {
-         const ASTNode *idx_type = expr_value_type((ASTNode *) idx, ctx);
          int ptr_size = get_size("*");
          int idx_offset = 0;
          int factor_offset = idx_offset + ptr_size;
          int scaled_offset = factor_offset + ptr_size;
          int save_ptr0_offset = elem_size != 1 ? (scaled_offset + ptr_size) : (idx_offset + ptr_size);
          int total = (save_ptr0_offset - idx_offset) + ptr_size;
-         ContextEntry idx_tmp = { .name = "$idx", .type = idx_type ? idx_type : required_typename_node("int16_t"), .declarator = NULL, .is_static = false, .is_zeropage = false, .is_global = false, .offset = idx_offset, .size = ptr_size };
+         ContextEntry idx_tmp = { .name = "$idx", .type = required_typename_node("*"),
+            .offset = idx_offset, .size = ptr_size };
          LValueFixedScratch scratch;
 
          lvalue_fixed_scratch_begin(ctx, total, &scratch);
@@ -1117,19 +1134,9 @@ static bool emit_prepare_lvalue_ptr_suffixes(Context *ctx, const ASTNode *suffix
          }
          emit_load_ptr_from_scratch(0, save_ptr0_offset);
          if (elem_size != 1) {
-            unsigned char *factor_bytes = (unsigned char *) calloc(ptr_size ? ptr_size : 1, sizeof(unsigned char));
-            char factor_buf[64];
-            if (!factor_bytes) {
-               lvalue_fixed_scratch_end(ctx, &scratch);
-               return false;
-            }
-            snprintf(factor_buf, sizeof(factor_buf), "%d", elem_size);
-            make_le_int(factor_buf, factor_bytes, ptr_size);
-            emit_store_immediate_to_scratch(factor_offset, factor_bytes, ptr_size);
-            free(factor_bytes);
-            emit_runtime_binary_scratch(int_mul_helper_name(idx_type ? idx_type : required_typename_node("int16_t")), scaled_offset, idx_offset, factor_offset, ptr_size);
+            emit_scale_pointer_index(idx_offset, factor_offset, scaled_offset, elem_size);
             emit_load_ptr_from_scratch(0, save_ptr0_offset);
-            emit_add_scratch_to_ptr(0, int_mul_result_offset(idx_type ? idx_type : required_typename_node("int16_t"), scaled_offset, ptr_size), ptr_size);
+            emit_add_scratch_to_ptr(0, scaled_offset, ptr_size);
          }
          else {
             emit_add_scratch_to_ptr(0, idx_offset, ptr_size);
