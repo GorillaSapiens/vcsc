@@ -2826,7 +2826,25 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
    size_t end = (size_t)yyleng;
    for (size_t i = 0; i < (size_t)yyleng; i++) {
       unsigned char c = (unsigned char)yytext[i];
-      if (c == ';') { end = i; break; }
+      if (c == ';') {
+         /* A semicolon normally starts an assembly comment.  On a one-line
+            asm block whose remaining text ends with the closing brace, treat
+            it as a statement separator instead so `asm { lda #7; sta r }`
+            does not swallow the closing brace.  A leading semicolon remains
+            an ordinary comment. */
+         size_t next = i + 1;
+         while (next < (size_t)yyleng && isspace((unsigned char)yytext[next])) next++;
+         if (i > 0 && next < (size_t)yyleng && yytext[yyleng - 1] == '}' &&
+             !alias_buffer_is_blank(yytext)) {
+            end = i;
+            yycolumn = yylloc.first_column + lexer_column_width(yytext, i + 1);
+            yylloc.last_column = yycolumn;
+            yyless((int)(i + 1));
+            break;
+         }
+         end = i;
+         break;
+      }
       if (c == '"') {
          while (++i < (size_t)yyleng) {
             if (yytext[i] == '\\' && i + 1 < (size_t)yyleng) i++;
