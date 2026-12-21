@@ -1164,6 +1164,7 @@ static char *template_rewrite_identifier_text(const char *text) {
 /////////////////////////////
 
 #define MAX_COND_DEPTH 128
+#define MAX_COND_EXPR_DEPTH 256
 
 typedef struct CondContext {
    int parent_active;
@@ -1570,18 +1571,31 @@ static long long pp_parse_primary(const char **pp) {
    return 0;
 }
 
+/* Every nested parenthesis, builtin argument and unary operator comes back
+   through here, so this one counter bounds the whole recursive descent. */
 static long long pp_parse_unary(const char **pp) {
-   if (pp_match_op(pp, "!")) {
-      return !pp_parse_unary(pp);
-   }
-   if (pp_match_op(pp, "-")) {
-      return -pp_parse_unary(pp);
-   }
-   if (pp_match_op(pp, "+")) {
-      return pp_parse_unary(pp);
-   }
+   static int depth = 0;
+   long long value;
 
-   return pp_parse_primary(pp);
+   if (depth >= MAX_COND_EXPR_DEPTH) {
+      PP_ERROR_AT(*pp, "conditional expression nesting too deep");
+   }
+   depth++;
+   if (pp_match_op(pp, "!")) {
+      value = !pp_parse_unary(pp);
+   }
+   else if (pp_match_op(pp, "-")) {
+      value = -pp_parse_unary(pp);
+   }
+   else if (pp_match_op(pp, "+")) {
+      value = pp_parse_unary(pp);
+   }
+   else {
+      value = pp_parse_primary(pp);
+   }
+   depth--;
+
+   return value;
 }
 
 static long long pp_parse_cmp(const char **pp) {

@@ -4047,12 +4047,7 @@ void predeclare_statement_list(ASTNode *node, Context *ctx) {
    for (int i = 0; i < node->count; i++) {
       ASTNode *stmt = node->children[i];
       if (!strcmp(stmt->name, "defdecl_stmt")) {
-         ASTNode *list;
-         if (stmt->count == 3) {
-            error_user("[%s:%d.%d] function definition is not allowed inside a function body",
-                       stmt->file, stmt->line, stmt->column);
-         }
-         list = stmt->children[0];
+         ASTNode *list = stmt->children[0];
          for (int j = 0; j < list->count; j++) {
             predeclare_local_decl_item(list->children[j], ctx);
          }

@@ -20,6 +20,12 @@ enum ASTKind {
     AST_DRA
 };
 
+//! Deepest syntax tree the parser accepts, counted in nested nodes.
+//! Every pass walks the tree recursively, so an unbounded tree overflows the C
+//! stack. Loop label stacks also hold 128 entries and a nested loop costs two
+//! levels, so raise those before raising this.
+#define AST_MAX_DEPTH 256
+
 //! Variable-width AST node; child pointers are stored inline after the fixed header.
 typedef struct ASTNode {
    const char *name;
@@ -40,6 +46,7 @@ typedef struct ASTNode {
    };
    size_t string_length; // AST_STRING payload bytes, excluding the trailing NUL.
 
+   int depth; // Nested levels below this node; zero for a leaf.
    int count;
    struct ASTNode *children[];
 } ASTNode;
@@ -51,6 +58,8 @@ ASTNode *make_node(const char *name, ...);
 
 ASTNode *append_child(ASTNode *parent, ASTNode *child);
 ASTNode *append_children_from(ASTNode *parent, ASTNode *other);
+void replace_child(ASTNode *parent, int index, ASTNode *child);
+ASTNode *append_list_item(ASTNode *list, ASTNode *item);
 
 ASTNode *prepend_child(ASTNode *parent, ASTNode *child);
 ASTNode *prepend_children_from(ASTNode *parent, ASTNode *other);

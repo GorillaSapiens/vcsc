@@ -6,6 +6,12 @@ DEPFLAGS = -MMD -MP
 LDFLAGS ?=
 EXEEXT ?=
 
+# The compiler walks its syntax tree recursively. MinGW programs get 2 MB of
+# stack by default; ask for the 8 MB that Linux and macOS normally give.
+ifneq ($(filter .exe Windows_NT,$(EXEEXT) $(OS)),)
+STACK_LDFLAGS = -Wl,--stack,8388608
+endif
+
 # for debugging
 CFLAGS += -g
 
@@ -96,7 +102,7 @@ test:
 	(cd ../test; ./test.pl --compile-only)
 
 $(TARGET): version.h $(GENHDR) $(GENSRC) $(OBJ)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $(TARGET) $(OBJ)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(STACK_LDFLAGS) -o $(TARGET) $(OBJ)
 
 vcsc_cc1.o: version.h
 

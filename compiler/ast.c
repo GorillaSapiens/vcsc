@@ -9,6 +9,7 @@
 
 #include "ast.h"
 #include "lextern.h"
+#include "messages.h"
 #include "xray.h"
 
 ASTNode *root = NULL;
@@ -64,12 +65,44 @@ ASTNode *make_node(const char *name, ...) {
    return ret;
 }
 
+//! @brief Record a child's nesting in its parent and reject trees too deep to walk recursively.
+static void ast_note_child_depth(ASTNode *parent, const ASTNode *child) {
+   if (child->depth < parent->depth) {
+      return;
+   }
+   parent->depth = child->depth + 1;
+   if (parent->depth > AST_MAX_DEPTH) {
+      error_user("[%s:%d.%d] source is nested too deeply (limit is %d levels)",
+                 parent->file, parent->line, parent->column, AST_MAX_DEPTH);
+   }
+}
+
 //! @brief Add child to compiler AST builder state, growing storage or preserving uniqueness as needed.
 ASTNode *append_child(ASTNode *parent, ASTNode *child) {
    size_t newsize = sizeof(ASTNode) + sizeof(ASTNode *) * (parent->count + 1);
    parent = realloc(parent, newsize);
    parent->children[parent->count++] = child;
+   ast_note_child_depth(parent, child);
    return parent;
+}
+
+//! @brief Replace one existing child, keeping the parent's nesting depth current.
+void replace_child(ASTNode *parent, int index, ASTNode *child) {
+   parent->children[index] = child;
+   ast_note_child_depth(parent, child);
+}
+
+//! @brief Append to a comma list, moving its reported position to the item just parsed.
+ASTNode *append_list_item(ASTNode *list, ASTNode *item) {
+   list = append_child(list, item);
+   free((void *)list->file);
+   free((void *)list->template_instance);
+   free((void *)list->template_invoke_file);
+   ast_capture_template_context(list);
+   list->file = strdup(current_filename);
+   list->line = yylineno;
+   list->column = yycolumn;
+   return list;
 }
 
 // NB: this is a shallow copy
@@ -92,6 +125,7 @@ ASTNode *prepend_child(ASTNode *parent, ASTNode *child) {
    }
    parent->children[0] = child;
    parent->count++;
+   ast_note_child_depth(parent, child);
    return parent;
 }
 

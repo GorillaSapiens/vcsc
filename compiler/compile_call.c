@@ -27,9 +27,13 @@
 #include "messages.h"
 
 #define INLINE_EXPANSION_MAX_DEPTH 128
+/* Expanded bodies are lowered inside one another, so their nesting adds up on
+   the C stack even though each body alone is within AST_MAX_DEPTH. */
+#define INLINE_EXPANSION_MAX_LEVELS (2 * AST_MAX_DEPTH)
 
 static const ASTNode *inline_expansion_stack[INLINE_EXPANSION_MAX_DEPTH];
 static int inline_expansion_depth = 0;
+static int inline_expansion_levels = 0;
 static int inline_expansion_counter = 0;
 static int void_tail_counter = 0;
 
@@ -66,6 +70,12 @@ static void inline_expansion_push(const ASTNode *fn, const ASTNode *call_expr) {
                  call_expr->file, call_expr->line, call_expr->column,
                  INLINE_EXPANSION_MAX_DEPTH);
    }
+   if (inline_expansion_levels + fn->depth > INLINE_EXPANSION_MAX_LEVELS) {
+      error_user("[%s:%d.%d] inline expansion is nested too deeply (limit is %d levels in total)",
+                 call_expr->file, call_expr->line, call_expr->column,
+                 INLINE_EXPANSION_MAX_LEVELS);
+   }
+   inline_expansion_levels += fn->depth;
    inline_expansion_stack[inline_expansion_depth++] = fn;
 }
 
@@ -74,6 +84,7 @@ static void inline_expansion_pop(const ASTNode *fn) {
       error_unreachable("unbalanced inline expansion stack");
    }
    inline_expansion_depth--;
+   inline_expansion_levels -= fn->depth;
 }
 
 //! @brief Lower one source or optimizer-selected function body at the current call site.

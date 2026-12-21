@@ -743,7 +743,7 @@ decl:
     decl_specifiers decl_list                {
                                                 COVER;
                                                 for (int i = 0; i < $2->count; i++) {
-                                                   $2->children[i] = prepend_children_from($2->children[i], $1);
+                                                   replace_child($2, i, prepend_children_from($2->children[i], $1));
                                                 }
                                                 $$ = $2;
                                              }
@@ -857,7 +857,14 @@ statement:
     block                                    { COVER; $$ = $1; }
   | ASM_BLOCK_BEGIN statement_list ASM_BLOCK_END { COVER; $$ = $2; }
   | expr_stmt                                { COVER; $$ = $1; }
-  | defdecl_stmt                             { COVER; $$ = $1; }
+  | defdecl_stmt                             {
+                                                COVER;
+                                                if ($1->count == 3) {
+                                                   error_user("[%s:%d.%d] function definition is not allowed inside a function body",
+                                                              $1->file, $1->line, $1->column);
+                                                }
+                                                $$ = $1;
+                                             }
   | return_stmt                              { COVER; $$ = $1; }
   | goto_stmt                                { COVER; $$ = $1; }
   | break_stmt                               { COVER; $$ = $1; }
@@ -936,7 +943,7 @@ array_initializer:
 
 expr_list:
     named_expr                               { COVER; $$ = $1; }
-  | expr_list ',' named_expr                 { COVER; $$ = MAKE_NODE($1, $3); }
+  | expr_list ',' named_expr                 { COVER; if (!strcmp($1->name, "expr_list")) { $$ = append_list_item($1, $3); } else { $$ = MAKE_NODE($1, $3); } }
 ;
 
 named_expr:
@@ -1062,9 +1069,9 @@ postfix_lvalue:
 
 postfix_lvalue_core:
     lvalue_primary                          { COVER; $$ = $1; }
-  | postfix_lvalue_core '[' expr ']'        { COVER; $1->children[1] = MAKE_NAMED_NODE("[", $1->children[1], $3); $$ = $1; }
-  | postfix_lvalue_core '.' IDENTIFIER      { COVER; $1->children[1] = MAKE_NAMED_NODE(".", $1->children[1], make_identifier_leaf($3)); $$ = $1; }
-  | postfix_lvalue_core ARROW IDENTIFIER    { COVER; $1->children[1] = MAKE_NAMED_NODE("->", $1->children[1], make_identifier_leaf($3)); $$ = $1; }
+  | postfix_lvalue_core '[' expr ']'        { COVER; replace_child($1, 1, MAKE_NAMED_NODE("[", $1->children[1], $3)); $$ = $1; }
+  | postfix_lvalue_core '.' IDENTIFIER      { COVER; replace_child($1, 1, MAKE_NAMED_NODE(".", $1->children[1], make_identifier_leaf($3))); $$ = $1; }
+  | postfix_lvalue_core ARROW IDENTIFIER    { COVER; replace_child($1, 1, MAKE_NAMED_NODE("->", $1->children[1], make_identifier_leaf($3))); $$ = $1; }
   ;
 
 lvalue_primary:
