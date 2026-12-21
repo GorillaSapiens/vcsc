@@ -5385,6 +5385,30 @@ static bool inline_asm_defines_label(const ASTNode *node, const char *name, size
    return false;
 }
 
+//! @brief Reject a C goto whose target has neither a C label nor an inline asm label.
+static void validate_goto_targets_in(const ASTNode *node, const ASTNode *root) {
+   if (!node) return;
+   if (!strcmp(node->name, "goto_stmt") && node->count >= 1 && node->children[0] &&
+       node->children[0]->strval) {
+      const char *name = node->children[0]->strval;
+      size_t length = strlen(name);
+      char asm_name[512];
+      snprintf(asm_name, sizeof(asm_name), "user_%s", name);
+      if (!inline_c_label_use(root, "label_stmt", name, length) &&
+          !inline_asm_defines_label(root, asm_name, strlen(asm_name))) {
+         error_user("[%s:%d.%d] goto target '%s' is not defined",
+                    node->file, node->line, node->column, name);
+      }
+   }
+   for (int i = 0; i < node->count; ++i)
+      validate_goto_targets_in(node->children[i], root);
+}
+
+//! @brief Validate all C goto targets in one function body before lowering.
+void validate_function_goto_targets(ASTNode *body) {
+   validate_goto_targets_in(body, body);
+}
+
 //! @brief Give assembler-local labels inside one inline expansion a call-site prefix.
 static char *rewrite_inline_asm_local_labels(const Context *ctx, const char *line) {
    const char *p = line;

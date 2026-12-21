@@ -280,6 +280,7 @@ void compile_function_decl(ASTNode *node) {
    current_call_graph_node = call_graph_node_index_for_function(node);
 
    if (!is_empty(body) && !strcmp(body->name, "statement_list")) {
+      validate_function_goto_targets(body);
       predeclare_statement_list(body, &ctx);
    }
    if (has_return_object) {

@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: goto target 'nowhere' is not defined
+include "machine_6502.c26"
+
+void main(void) {
+   goto nowhere;
+}
