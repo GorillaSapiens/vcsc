@@ -3872,6 +3872,8 @@ static bool compile_dra_register_compare_branch(ASTNode *expr, Context *ctx, con
    DirectByteOperand operand = {0};
    char buffer[256];
    bool immediate;
+   bool strict_greater;
+   const char *skip = NULL;
 
    expr = (ASTNode *) unwrap_expr_node(expr);
    if (!expr || expr->count != 2 || !expr->name) return false;
@@ -3889,7 +3891,15 @@ static bool compile_dra_register_compare_branch(ASTNode *expr, Context *ctx, con
    else if (!strcmp(expr->name, "<")) branch = branch_true ? "bcc" : "bcs";
    else if (!strcmp(expr->name, "==")) branch = branch_true ? "beq" : "bne";
    else if (!strcmp(expr->name, "!=")) branch = branch_true ? "bne" : "beq";
+   else if (!strcmp(expr->name, ">") || !strcmp(expr->name, "<=")) branch = NULL;
    else return false;
+
+   strict_greater = (!strcmp(expr->name, ">") && branch_true) ||
+                    (!strcmp(expr->name, "<=") && !branch_true);
+   if (branch == NULL && strict_greater) {
+      skip = next_label("dra_cmp_skip");
+      if (!skip) return false;
+   }
 
    emit(&es_code, "%s\n", EMIT_DRA_BEGIN_MARKER);
    if (immediate) emit(&es_code, "    %s #$%02llx\n", mnemonic, value & 0xff);
@@ -3897,7 +3907,21 @@ static bool compile_dra_register_compare_branch(ASTNode *expr, Context *ctx, con
       emit_lvalue_semantic_use(ctx, &operand.lv, "read");
       emit_fixed_address_op(mnemonic, assembler_address_expr(operand.expr, buffer, sizeof(buffer)), operand.offset);
    }
-   emit(&es_code, "    %s %s\n", branch, label);
+   if (branch == NULL) {
+      if (strict_greater) {
+         emit(&es_code, "    beq %s\n", skip);
+         emit(&es_code, "    bcs %s\n", label);
+         emit(&es_code, "%s:\n", skip);
+         free((void *) skip);
+      }
+      else {
+         emit(&es_code, "    bcc %s\n", label);
+         emit(&es_code, "    beq %s\n", label);
+      }
+   }
+   else {
+      emit(&es_code, "    %s %s\n", branch, label);
+   }
    emit(&es_code, "%s\n", EMIT_DRA_END_MARKER);
    return true;
 }

@@ -246,7 +246,8 @@ static bool dra_register_compare_supported(const ASTNode *node) {
    node = dra_unwrap_expr(node);
    if (!node || !node->name || node->count != 2) return false;
    if (strcmp(node->name, "==") && strcmp(node->name, "!=") &&
-       strcmp(node->name, "<") && strcmp(node->name, ">=")) return false;
+       strcmp(node->name, "<") && strcmp(node->name, ">=") &&
+       strcmp(node->name, ">") && strcmp(node->name, "<=")) return false;
    reg = node->children[0];
    literal = dra_unwrap_expr(node->children[1]);
    if (!dra_is_leaf(reg) || !(name = dra_name(reg)) ||
