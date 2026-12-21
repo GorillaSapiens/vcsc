@@ -580,6 +580,7 @@ static bool classify_direct_u8_cast_operand(Context *ctx, ASTNode *expr,
 }
 
 static ASTNode *direct_single_subscript_expr(ASTNode *expr);
+static bool direct_lvalue_storage_is_zeropage(const LValueRef *lv);
 static bool direct_lvalue_base_symbol(Context *ctx, const LValueRef *lv,
                                       char *symbol, size_t symbol_size);
 static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta);
@@ -1157,7 +1158,9 @@ static bool direct_u8_expr_supported(Context *ctx, ASTNode *expr) {
          return false;
       }
       if (declarator_pointer_depth(lv.base_declarator) > 0) {
-         return declarator_first_element_size(lv.base_type, lv.base_declarator) == 1 &&
+         return !lv.is_ref && lv.base_offset == 0 &&
+                direct_lvalue_storage_is_zeropage(&lv) &&
+                declarator_first_element_size(lv.base_type, lv.base_declarator) == 1 &&
                 direct_u8_expr_supported(ctx, idx);
       }
       if (declarator_array_count(lv.base_declarator) > 0) {
@@ -1315,6 +1318,38 @@ done:
    if (min_out) *min_out = lo;
    if (max_out) *max_out = hi;
    return true;
+}
+
+//! @brief Return whether a named pointer's storage is guaranteed to lie in zero page.
+//!
+//! 6502 `(zp),Y` indirect addressing reads the two-byte pointer itself from a
+//! zero-page address.  An explicit zero-page object is safe.  Default BSS/DATA
+//! storage is safe only when the program's writable region layout proves it
+//! lands in zero page (the VCS 128-byte RIOT RAM case); generic layouts with a
+//! separate higher or tied RAM region must retain the ptr0 copy path.
+static bool direct_lvalue_storage_is_zeropage(const LValueRef *lv) {
+   const ASTNode *g;
+   const ASTNode *modifiers;
+   MemRegionSet regions;
+   bool page_zero;
+
+   if (!lv) return false;
+   if (lv->is_zeropage) return true;
+   if (!lv->is_global || !lv->name || !*lv->name || lv->is_ref ||
+       lv->is_absolute_ref || lv->is_swapram || lv->is_address_view ||
+       lv->object_is_const) {
+      return false;
+   }
+   g = global_decl_lookup(lv->name);
+   if (!g || g->count < 3 || !(modifiers = g->children[0]) ||
+       has_modifier((ASTNode *)modifiers, "extern")) {
+      return false;
+   }
+   mem_region_set_collect(modifiers, &regions);
+   page_zero = (regions.count == 0 && compiler_default_writable_storage_is_zeropage()) ||
+      (regions.count == 1 && mem_decl_is_zeropage(get_memname_node(regions.names[0])));
+   mem_region_set_release(&regions);
+   return page_zero;
 }
 
 //! @brief Return whether a directly allocated source object has a guaranteed low-byte-zero base.
@@ -1559,6 +1594,10 @@ static bool compile_direct_u8_expr_to_a_impl(Context *ctx, ASTNode *expr,
       }
       if (declarator_pointer_depth(lv.base_declarator) > 0) {
          long long index_value;
+         if (lv.is_ref || lv.base_offset != 0 ||
+             !direct_lvalue_storage_is_zeropage(&lv)) {
+            return false;
+         }
          if (expr_is_integer_constant_expr(idx, &index_value)) {
             emit(&es_code, "    ldy #%d\n", (int)(index_value & 0xff));
          }

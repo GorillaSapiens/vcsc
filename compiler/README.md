@@ -1732,8 +1732,13 @@ the byte offset and pointee contract prove the transformation. One-byte
 array and pointer subscripts can stay in A/Y; safe promoted unsigned-byte
 constant masks and shifts remain byte-sized; constant byte `<<=`/`>>=` use
 direct ASL/LSR sequences; and direct byte-array stores avoid constructing
-a general run-time lvalue. A non-coalesced automatic unsigned-byte scalar
-initializer also stores directly from A when the initializer has one of these
+a general run-time lvalue. An indexed pointer subscript uses direct `(p),Y`
+only when the pointer slot itself is proved to reside in zero page (an
+explicit zero-page object, or unqualified storage when the program's unique
+highest-priority writable region lies wholly in page zero); a pointer stored
+in ordinary RAM is loaded through `ptr0` before the indexed access. A
+non-coalesced automatic unsigned-byte scalar initializer also stores directly
+from A when the initializer has one of these
 exact direct lowerings, avoiding expression scratch entirely. Packed-BCD,
 return-coalesced, pointer-backed, and otherwise unproven initializers retain
 the general typed/scratch path. A low-byte-zero array base is used only when

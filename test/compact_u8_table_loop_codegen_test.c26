@@ -61,7 +61,7 @@ const uint8_t rows0[256] := {0};
 const uint8_t rows1[256] := {0};
 const uint8_t transition[16] := {0};
 const uint8_t palette[16] := {0};
-uint8_t *p;
+zeropage uint8_t *p;
 uint8_t sprite;
 uint8_t out[8];
 

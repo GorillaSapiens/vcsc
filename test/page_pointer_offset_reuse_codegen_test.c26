@@ -26,7 +26,7 @@ page const uint8_t colors0[256] := {0};
 page const uint8_t colors1[256] := {0};
 page const uint8_t bitmap0[256] := {0};
 page const uint8_t bitmap1[256] := {0};
-uint8_t *p;
+zeropage uint8_t *p;
 uint8_t sprite;
 uint8_t frame;
 uint8_t out[2];
