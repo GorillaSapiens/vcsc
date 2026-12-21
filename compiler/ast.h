@@ -6,6 +6,7 @@
 #define _INCLUDE_AST_H_
 
 #include <stdbool.h>
+#include <stddef.h>
 
 //! Kinds of leaves and parser-created AST nodes tracked by the compiler.
 enum ASTKind {
@@ -31,11 +32,13 @@ typedef struct ASTNode {
    const struct LocalBinding *asm_scope; // Source bindings visible to an asm statement.
    bool direct_template_source;
    bool handled;
+   bool is_char_literal;
    enum ASTKind kind;
 
    union {
       const char *strval;
    };
+   size_t string_length; // AST_STRING payload bytes, excluding the trailing NUL.
 
    int count;
    struct ASTNode *children[];
@@ -56,6 +59,7 @@ ASTNode *make_integer_leaf(const char *intval);
 ASTNode *make_integer_leaf_with_type(const char *intval, ASTNode *typename);
 ASTNode *increment_integer_leaf(ASTNode *node);
 ASTNode *make_string_leaf(const char *strval);
+ASTNode *make_char_leaf(const char *strval);
 ASTNode *make_asm_leaf(const char *strval);
 ASTNode *make_dra_leaf(const char *strval);
 ASTNode *make_identifier_leaf(const char *strval);

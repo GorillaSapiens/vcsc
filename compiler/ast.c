@@ -145,8 +145,16 @@ ASTNode *make_string_leaf(const char *strval) {
    ret->column = yycolumn;
    ret->kind = AST_STRING;
    ret->strval = strval ? strdup(strval) : NULL;
+   ret->string_length = strval ? strlen(strval) : 0;
    ret->handled = false;
    return ret;
+}
+
+//! @brief Keep the lexer distinction between a quoted character and string.
+ASTNode *make_char_leaf(const char *strval) {
+   ASTNode *node = make_string_leaf(strval);
+   node->is_char_literal = true;
+   return node;
 }
 
 //! @brief Create asm leaf for compiler AST builder. The returned storage is owned by the caller or the object that immediately records it.

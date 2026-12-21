@@ -1562,8 +1562,9 @@ initialize a byte array or decay to `int8_t *`; writing through such a pointer
 is invalid even though const-correctness is not yet fully enforced. For an
 array initializer, the translated bytes must fit in the declared extent. An
 exact fit stores all bytes without a terminator; any remaining space is
-zero-filled. Ordinary quoted strings cannot contain a bare newline; use
-`\x0A` for a line-feed byte.
+zero-filled. An embedded zero byte is part of the payload; subsequent bytes
+are retained and count toward `sizeof`. Ordinary quoted strings cannot
+contain a bare newline; use `\x0A` for a line-feed byte.
 
 `xform` exists for machines whose on-screen character codes are not the
 source character set. It translates literal text while compiling, so a

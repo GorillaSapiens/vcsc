@@ -678,14 +678,14 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
    if (expr->kind == AST_STRING) {
       long long ch_value = 0;
 
-      if (decode_char_constant_value(expr->strval, &ch_value)) {
+       if (decode_char_constant_value(expr, &ch_value)) {
          out->kind = INIT_CONST_INT;
          out->i = ch_value;
          return true;
       }
 
       out->kind = INIT_CONST_ADDRESS;
-      out->symbol = remember_string_literal(expr->strval);
+       out->symbol = remember_string_literal(expr);
       out->addend = 0;
       out->pointer_stride = 1;
       return true;
@@ -1645,7 +1645,7 @@ bool compile_initializer_to_scratch(const ASTNode *init, Context *ctx, const AST
       return true;
    }
 
-   if (uinit->kind == AST_STRING && !string_literal_is_char_constant(uinit->strval)) {
+   if (uinit->kind == AST_STRING && !uinit->is_char_literal) {
       return emit_string_initializer_to_scratch(type, declarator, base_offset, size, uinit);
    }
 
@@ -1744,7 +1744,7 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
       return false;
    }
 
-   if (uinit->kind == AST_STRING && !string_literal_is_char_constant(uinit->strval)) {
+   if (uinit->kind == AST_STRING && !uinit->is_char_literal) {
       return emit_string_initializer_bytes(buf, buf_size, base_offset, type, declarator, uinit);
    }
 

@@ -155,9 +155,9 @@ static void str_append_codepoint(char **sp, int *lp, int codepoint) {
 static void str_append_utf8(char **sp, int *lp, int codepoint) {
    char buf[16];
 
-   if (codepoint <= 0x7F) {
-      buf[0] = codepoint;
-      buf[1] = 0;
+    if (codepoint <= 0x7F) {
+       str_append(sp, lp, codepoint);
+       return;
    } else if (codepoint <= 0x7FF) {
       buf[0] = 0xC0 | ((codepoint >> 6) & 0x1F);
       buf[1] = 0x80 | (codepoint & 0x3F);
@@ -315,6 +315,7 @@ ASTNode *do_xform(ASTNode *node, const char *name) {
    }
 
    node->strval = ret;
+   node->string_length = (size_t)retlen;
    return node;
 }
 

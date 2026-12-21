@@ -184,10 +184,10 @@ int expr_sizeof_string_literal(const ASTNode *operand) {
       return 0;
    }
    const ASTNode *value = unwrap_expr_node(operand->children[0]);
-   if (!value || value->kind != AST_STRING || string_literal_is_char_constant(value->strval)) {
+   if (!value || value->kind != AST_STRING || value->is_char_literal) {
       return 0;
    }
-   return value->strval ? (int) strlen(value->strval) + 1 : 1;
+   return (int)value->string_length + 1;
 }
 
 //! @brief Return the size of a sizeof operand when that operand is a type; returns 0 when it is not a type or the type is not resolvable without a scope.
@@ -317,7 +317,7 @@ const ASTNode *expr_value_type(ASTNode *expr, Context *ctx) {
    }
 
    if (expr->kind == AST_STRING) {
-      if (string_literal_is_char_constant(expr->strval)) {
+       if (expr->is_char_literal) {
          return required_typename_node("int8_t");
       }
       return required_typename_node("*");

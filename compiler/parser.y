@@ -1108,8 +1108,8 @@ num_primary_expr:
   | INTEGER '`' TYPENAME                     { COVER; $$ = make_integer_leaf_with_type($1, make_typename_leaf($3)); }
   | ENUMNAME                                 { COVER; $$ = make_enumname_expr($1); }
   | ENUMNAME '`' TYPENAME                    { COVER; $$ = make_enumname_expr_with_type($1, make_typename_leaf($3)); }
-  | CHAR                                     { COVER; $$ = do_xform(make_string_leaf($1), NULL); }
-  | CHAR '`' XFORMNAME                       { COVER; $$ = do_xform(make_string_leaf($1), $3); }
+  | CHAR                                     { COVER; $$ = do_xform(make_char_leaf($1), NULL); }
+  | CHAR '`' XFORMNAME                       { COVER; $$ = do_xform(make_char_leaf($1), $3); }
   ;
 
 nonnum_primary_expr:
@@ -1243,8 +1243,8 @@ case_primary_expr:
 case_num_primary_expr:
     INTEGER                                                { COVER; $$ = make_integer_leaf($1); }
   | INTEGER '`' TYPENAME                                   { COVER; $$ = make_integer_leaf_with_type($1, make_typename_leaf($3)); }
-  | CHAR                                                   { COVER; $$ = do_xform(make_string_leaf($1), NULL); }
-  | CHAR '`' XFORMNAME                                     { COVER; $$ = do_xform(make_string_leaf($1), $3); }
+  | CHAR                                                   { COVER; $$ = do_xform(make_char_leaf($1), NULL); }
+  | CHAR '`' XFORMNAME                                     { COVER; $$ = do_xform(make_char_leaf($1), $3); }
   | ENUMNAME                                               { COVER; $$ = make_enumname_expr($1); }
   | ENUMNAME '`' TYPENAME                                  { COVER; $$ = make_enumname_expr_with_type($1, make_typename_leaf($3)); }
   | SIZEOF sizeof_operand                                  { COVER; $$ = MAKE_NAMED_NODE("sizeof", $2); }

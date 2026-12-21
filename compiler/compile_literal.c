@@ -18,67 +18,12 @@
 #include "messages.h"
 #include "set.h"
 
-//! @brief Parse string literal bytes into the normalized representation used by compile literal.
-static unsigned char *decode_string_literal_bytes(const char *text, int *out_len) {
-   size_t raw_len;
-   unsigned char *buf;
-
-   if (!text) {
-      text = "";
-   }
-   raw_len = strlen(text);
-   buf = (unsigned char *) malloc(raw_len + 1);
-   if (!buf) {
-      error_unreachable("out of memory");
-   }
-   if (raw_len > 0) {
-      memcpy(buf, text, raw_len);
-   }
-   buf[raw_len] = 0;
-
-   if (out_len) {
-      *out_len = (int) raw_len;
-   }
-   return buf;
-}
-
-//! @brief Return whether string literal is char constant in compile literal.
-bool string_literal_is_char_constant(const char *text) {
-   size_t len;
-
-   if (!text) {
-      return false;
-   }
-   len = strlen(text);
-   return len >= 2 && text[0] == '\'' && text[len - 1] == '\'';
-}
-
-//! @brief Parse char constant value into the normalized representation used by compile literal.
-bool decode_char_constant_value(const char *text, long long *value_out) {
-   unsigned char *bytes;
-   char *raw;
-   size_t len;
-   int count = 0;
-   bool ok = false;
-
-   if (!string_literal_is_char_constant(text) || !value_out) {
-      return false;
-   }
-   len = strlen(text);
-   raw = (char *) malloc(len > 1 ? len - 1 : 1);
-   if (!raw) {
-      error_unreachable("out of memory");
-   }
-   memcpy(raw, text + 1, len - 2);
-   raw[len - 2] = '\0';
-   bytes = decode_string_literal_bytes(raw, &count);
-   free(raw);
-   if (bytes && count == 1) {
-      *value_out = bytes[0];
-      ok = true;
-   }
-   free(bytes);
-   return ok;
+//! @brief Decode the single translated byte between a character's quotes.
+bool decode_char_constant_value(const ASTNode *literal, long long *value_out) {
+   if (!literal || !literal->is_char_literal || literal->string_length != 3 ||
+       literal->strval[0] != '\'' || literal->strval[2] != '\'' || !value_out) return false;
+   *value_out = (unsigned char)literal->strval[1];
+   return true;
 }
 
 //! @brief Emit data literal object for compile literal diagnostics or output files.
@@ -104,20 +49,26 @@ static const char *emit_data_literal_object(const unsigned char *bytes, int size
 }
 
 //! @brief Add string literal to compile literal state, growing storage or preserving uniqueness as needed.
-const char *remember_string_literal(const char *text) {
+const char *remember_string_literal(const ASTNode *literal) {
+   static const char hex[] = "0123456789abcdef";
+   const unsigned char *bytes = (const unsigned char *)(literal->strval ? literal->strval : "");
+   size_t length = literal->string_length;
    const char *existing;
    char *label;
-   unsigned char *bytes;
-   int n = 0;
-
-   if (!text) {
-      text = "";
+   /* Set takes NUL-terminated keys. Encode every payload byte, including 0. */
+   char *key = malloc(2 * length + 1);
+   if (!key) error_unreachable("out of memory");
+   for (size_t i = 0; i < length; ++i) {
+      key[2 * i] = hex[bytes[i] >> 4];
+      key[2 * i + 1] = hex[bytes[i] & 15];
    }
+   key[2 * length] = '\0';
    if (!string_literals) {
       string_literals = new_set();
    }
-   existing = (const char *) set_get(string_literals, text);
+   existing = (const char *) set_get(string_literals, key);
    if (existing) {
+      free(key);
       return existing;
    }
    label = (char *) malloc(64);
@@ -125,21 +76,9 @@ const char *remember_string_literal(const char *text) {
       error_unreachable("out of memory");
    }
    snprintf(label, 64, "__str_%d", label_counter++);
-   set_add(string_literals, strdup(text), label);
+   set_add(string_literals, key, label);
    emit(&es_rodata, "%s:\n", label);
-
-   bytes = decode_string_literal_bytes(text, &n);
-   if (n <= 0) {
-      emit(&es_rodata, "\t.byte $00\n");
-   }
-   else {
-      emit(&es_rodata, "\t.byte $%02x", (unsigned int) bytes[0]);
-      for (int i = 1; i < n; i++) {
-         emit(&es_rodata, ", $%02x", (unsigned int) bytes[i]);
-      }
-      emit(&es_rodata, ", $00\n");
-   }
-   free(bytes);
+   emit_initializer_bytes_line(&es_rodata, bytes, (int)length + 1);
    return label;
 }
 
@@ -154,7 +93,7 @@ bool pointer_initializer_uses_backing_object(const ASTNode *type, const ASTNode 
    if (declarator_pointer_depth(declarator) <= 0 && (!type || strcmp(type_name_from_node(type), "*"))) {
       return false;
    }
-   if (uexpr->kind == AST_STRING && !string_literal_is_char_constant(uexpr->strval)) {
+   if (uexpr->kind == AST_STRING && !uexpr->is_char_literal) {
       return true;
    }
    if (uexpr->count == 1 && !strcmp(uexpr->name, "&")) {
@@ -183,7 +122,7 @@ const char *emit_pointer_initializer_backing_object(const ASTNode *type, const A
    }
 
    if (uexpr->kind == AST_STRING) {
-      return remember_string_literal(uexpr->strval);
+      return remember_string_literal(uexpr);
    }
 
    if (uexpr->count == 1 && !strcmp(uexpr->name, "&")) {
@@ -273,7 +212,7 @@ static int string_array_initializer_size(const ASTNode *type, const ASTNode *dec
    int extent = declarator_storage_size(type, declarator);
    if (extent <= 0) return 0;
 
-   size_t length = literal->strval ? strlen(literal->strval) : 0;
+   size_t length = literal->string_length;
    if (length > (size_t) extent) {
       error_user("[%s:%d.%d] string initializer has %zu bytes but the array holds only %d",
                  literal->file, literal->line, literal->column, length, extent);
@@ -294,7 +233,7 @@ bool emit_string_initializer_to_scratch(const ASTNode *type, const ASTNode *decl
       return true;
    }
    if (declarator_pointer_depth(declarator) > 0 || (type && !strcmp(type_name_from_node(type), "*"))) {
-      const char *label = remember_string_literal(text);
+       const char *label = remember_string_literal(literal);
       emit_store_label_address_to_scratch(base_offset, total_size > 0 ? total_size : declarator_storage_size(type, declarator), label);
       return true;
    }

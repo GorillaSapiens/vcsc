@@ -123,7 +123,7 @@ void expr_match_signature(ASTNode *expr, Context *ctx, const ASTNode **type_out,
    type = expr_value_type(expr, ctx);
    decl = expr_value_declarator(expr, ctx);
 
-   if (expr->kind == AST_STRING && !string_literal_is_char_constant(expr->strval)) {
+   if (expr->kind == AST_STRING && !expr->is_char_literal) {
       type = required_typename_node("int8_t");
       decl = make_synthetic_pointer_declarator(1);
    }

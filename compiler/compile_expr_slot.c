@@ -653,7 +653,7 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
    if (expr->kind == AST_STRING) {
       long long ch_value = 0;
 
-      if (decode_char_constant_value(expr->strval, &ch_value)) {
+       if (decode_char_constant_value(expr, &ch_value)) {
          unsigned char *bytes = (unsigned char *) calloc(dst->size ? dst->size : 1, sizeof(unsigned char));
          if (!encode_integer_initializer_value(ch_value, bytes, dst->size, dst->type)) {
             free(bytes);
@@ -666,7 +666,7 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
          const char *label = emit_pointer_initializer_backing_object(dst ? dst->type : NULL,
                dst ? dst->declarator : NULL, expr);
          if (!label) {
-            label = remember_string_literal(expr->strval);
+             label = remember_string_literal(expr);
          }
          emit_store_label_address_to_scratch(dst->offset, dst->size, label);
       }

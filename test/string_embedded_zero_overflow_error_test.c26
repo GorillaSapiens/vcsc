@@ -1,0 +1,7 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: string initializer has 3 bytes but the array holds only 2
+include "machine_6502.c26"
+
+const int8_t short_array[2] := "a\0b";
+void main(void) {}

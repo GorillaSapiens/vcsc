@@ -1,0 +1,34 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+xform binary_text { '\u0041' 0x00, '\u0042' 0x53 };
+const int8_t padded[4] := "a\0b";
+const int8_t empty[4] := "";
+const int8_t mapped[3] := "AB"`binary_text;
+const int8_t utf8[3] := "\u0000b";
+const int8_t quoted[3] := "'b'";
+int8_t *plain := "a";
+int8_t *with_zero := "a\0b";
+int8_t *different := "a\0c";
+int8_t *duplicate := "a\x00b";
+uint8_t errors;
+
+void main(void) {
+   int8_t exact[3] := "a\0b";
+   if (padded[0] != 'a' || padded[1] != 0 || padded[2] != 'b' || padded[3] != 0) { errors |= 1; }
+   if (exact[0] != 'a' || exact[1] != 0 || exact[2] != 'b') { errors |= 2; }
+   if (sizeof("a\0b") != 4 || sizeof("\x00") != 2) { errors |= 4; }
+   if (with_zero == plain || with_zero == different || with_zero != duplicate) { errors |= 8; }
+   if (with_zero[0] != 'a' || with_zero[1] != 0 || with_zero[2] != 'b' || with_zero[3] != 0 ||
+       different[2] != 'c') { errors |= 16; }
+   if (empty[0] != 0 || empty[3] != 0) { errors |= 32; }
+   if (mapped[0] != 0 || mapped[1] != 0x53 || mapped[2] != 0 ||
+       utf8[0] != 0 || utf8[1] != 'b' || utf8[2] != 0) { errors |= 64; }
+   if ('\0' != 0 || sizeof('\0') != 1 || quoted[0] != 39 || quoted[1] != 'b' || quoted[2] != 39) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectasmordered: .segment "RODATA.__vcsc_object$empty_const"
+// expectasmordered: empty_const:
+// expectasmordered: .byte $00, $00, $00, $00
+include "machine_6502.c26"
+
+const int8_t empty_const[4] := "";
+void main(void) {}
