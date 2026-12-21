@@ -207,6 +207,9 @@ Supported beginning-of-line directives are:
 `&&`, `||`, integer comparisons, and parentheses. Undefined names evaluate to
 zero. Function-like aliases are not expanded in conditional expressions.
 Skipped branches are lexer-inert except for nested conditional directives.
+Each included file must balance its own conditional directives; `#elif`,
+`#else`, and `#endif` cannot target a conditional block opened by the
+including file.
 
 ## Compiler builtins
 

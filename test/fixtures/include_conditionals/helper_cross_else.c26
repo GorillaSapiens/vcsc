@@ -1,0 +1,4 @@
+#if 1
+uint8_t helper_local;
+#endif
+#else

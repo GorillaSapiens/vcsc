@@ -1241,6 +1241,28 @@ static void pp_require_balanced_at_eof(int saved_depth, const char *context_name
    }
 }
 
+//! @brief Return the conditional depth belonging to the enclosing source context.
+//!
+//! An included file or alias expansion begins a lexically separate conditional
+//! region.  Branch directives inside it may only close or switch conditionals
+//! opened within that region, never a conditional owned by the parent file or
+//! expansion.
+static int pp_current_cond_floor(void) {
+   int floor = -1;
+
+   if (file_stack_top >= 0 && file_stack[file_stack_top].cond_depth > floor) {
+      floor = file_stack[file_stack_top].cond_depth;
+   }
+   if (alias_stack_top >= 0 && alias_stack[alias_stack_top].cond_depth > floor) {
+      floor = alias_stack[alias_stack_top].cond_depth;
+   }
+   return floor;
+}
+
+static int pp_has_local_cond(void) {
+   return cond_stack_top >= 0 && cond_stack_top > pp_current_cond_floor();
+}
+
 static const char *pp_skip_hspace(const char *p) {
    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\f' || *p == '\v') {
       p++;
@@ -1679,7 +1701,7 @@ static void pp_handle_directive(const char *text) {
       free(name);
    }
    else if (!strcmp(keyword, "elif")) {
-      if (cond_stack_top < 0) {
+      if (!pp_has_local_cond()) {
          PP_ERROR_AT(pp_error_text, "unexpected #elif");
       }
       if (cond_stack[cond_stack_top].saw_else) {
@@ -1698,7 +1720,7 @@ static void pp_handle_directive(const char *text) {
       }
    }
    else if (!strcmp(keyword, "else")) {
-      if (cond_stack_top < 0) {
+      if (!pp_has_local_cond()) {
          PP_ERROR_AT(pp_error_text, "unexpected #else");
       }
       if (cond_stack[cond_stack_top].saw_else) {
@@ -1714,6 +1736,9 @@ static void pp_handle_directive(const char *text) {
    else if (!strcmp(keyword, "endif")) {
       if (pp_has_trailing_junk(p)) {
          PP_ERROR_AT(p, "unexpected trailing text after #endif");
+      }
+      if (!pp_has_local_cond()) {
+         PP_ERROR_AT(pp_error_text, "unexpected #endif");
       }
       pp_pop_cond();
    }

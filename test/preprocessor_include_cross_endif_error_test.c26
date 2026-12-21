@@ -1,0 +1,12 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: unexpected #endif
+include "machine_6502.c26"
+#if 1
+include "fixtures/include_conditionals/helper_cross_endif.c26"
+
+uint8_t value;
+
+void main(void) {
+   value := 1;
+}
