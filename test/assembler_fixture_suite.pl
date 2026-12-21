@@ -46,7 +46,8 @@ my @cases = (
    [ 'import_fail.s26 object', 'obj', 'import_fail.s26',    0, [] ],
    [ 'obj.s26 object',         'obj', 'obj.s26',            0, [] ],
    [ 'extended symbol namespace object', 'obj', 'extended_symbol_namespace.s26', 0, [] ],
-   [ 'selection.s26 object',   'obj', 'selection.s26',      0, [] ],
+   [ 'selection.s26 object rejects out-of-range ZP', 'obj', 'selection.s26', 1,
+      [ 'STX requires a zero-page operand' ] ],
    [ 'zp_annot.s26 object',    'obj', 'zp_annot.s26',       0, [] ],
 
    [ 'amspec.s26 rejects bad forced modes', 'hex', 'amspec.s26', 1,

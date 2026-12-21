@@ -1892,6 +1892,19 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
                   }
                   break;
 
+               case EM_ZP:
+               case EM_ZPX:
+               case EM_ZPY:
+               case EM_INDX:
+               case EM_INDY:
+                  if (value < 0 || value > 255) {
+                     writer_error(wr->ctx, stmt, "%s%s requires a zero-page operand, got $%lX",
+                                  stmt->u.insn.opcode, mode_spec_suffix(stmt->u.insn.spec),
+                                  value & 0xFFFF);
+                     return 0;
+                  }
+                  break;
+
                default:
                   break;
             }

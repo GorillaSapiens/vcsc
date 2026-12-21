@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# expectstdout: object immediate operand range is rejected
+# expectstdout: object immediate and zero-page operand ranges are rejected
 # expectexit: 0
 
 use strict;
@@ -48,4 +48,13 @@ $rc != 0 && !$sig or die "expected range failure, got rc=$rc sig=$sig\nstdout:\n
 index($err, 'LDA immediate operand out of range: 258') >= 0
    or die "stderr did not report the immediate range:\n$err";
 
-print "object immediate operand range is rejected\n";
+$src=File::Spec->catfile($tmp,'zp_range.s26');
+$obj=File::Spec->catfile($tmp,'zp_range.o26');
+write_file($src, ".segment \"CODE\"\n.proc main\n   stx \$9900,y\n.endproc\n");
+
+($rc,$sig,$out,$err)=run_capture($as,'-o',$obj,$src);
+$rc != 0 && !$sig or die "expected zero-page range failure, got rc=$rc sig=$sig\nstdout:\n$out\nstderr:\n$err";
+index($err, 'STX requires a zero-page operand') >= 0
+   or die "stderr did not report the zero-page range:\n$err";
+
+print "object immediate and zero-page operand ranges are rejected\n";
