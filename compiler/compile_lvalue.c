@@ -2414,12 +2414,27 @@ static bool resolve_lvalue_base(Context *ctx, ASTNode *base, LValueRef *out) {
       else if (!resolve_lvalue_base(ctx, base->children[0], out)) {
          return false;
       }
-      if (declarator_pointer_depth(out->declarator) <= 0) {
-         error_user("[%s:%d.%d] cannot dereference non-pointer '%s'",
-               base->file, base->line, base->column,
-               out->name ? out->name : "<unnamed>");
-      }
-      out->declarator = declarator_after_deref(out->declarator);
+       if (declarator_pointer_depth(out->declarator) <= 0) {
+          error_user("[%s:%d.%d] cannot dereference non-pointer '%s'",
+                base->file, base->line, base->column,
+                out->name ? out->name : "<unnamed>");
+       }
+       if (classify_incdec_lvalue_expr(pointer, NULL, NULL)) {
+          const ASTNode *pointee = declarator_after_deref(out->declarator);
+
+          /* Dereference the expression's old/new pointer value, not the
+           * backing slot. Ordinary inc/dec lowering owns the update. */
+          *out = (LValueRef){ .name = out->name, .use_site = out->use_site,
+             .type = out->type, .base_type = out->type,
+             .declarator = pointee, .base_declarator = pointee,
+             .size = declarator_storage_size(out->type, pointee),
+             .pointer_expr = pointer, .indirect = true, .needs_runtime_address = true,
+             .pointer_access = out->pointer_access,
+             .pointer_access_depth = declarator_pointer_depth(out->declarator) };
+          lvalue_note_pointer_dereference(out);
+          return true;
+       }
+       out->declarator = declarator_after_deref(out->declarator);
       out->size = out->declarator ? declarator_storage_size(out->type, out->declarator) : get_size(type_name_from_node(out->type));
       out->indirect = true;
       out->deref_depth++;

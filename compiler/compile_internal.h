@@ -112,7 +112,7 @@ typedef struct LValueRef {
    const ASTNode *base_type;
    const ASTNode *base_declarator;
    const ASTNode *suffixes;
-   /* A cast-pointer expression whose value supplies the lvalue address. */
+   /* A pointer expression whose value supplies the lvalue address. */
    const ASTNode *pointer_expr;
    bool is_address_view;
    const char *saved_address_symbol;

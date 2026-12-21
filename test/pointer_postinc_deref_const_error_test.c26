@@ -1,0 +1,9 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: cannot write through const pointer
+include "machine_6502.c26"
+
+const uint16_t *cursor;
+void main(void) {
+   *cursor++ := 1;
+}

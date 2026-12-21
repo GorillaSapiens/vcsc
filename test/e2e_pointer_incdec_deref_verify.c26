@@ -1,0 +1,57 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint16_t words[3] := { 10, 20, 30 };
+uint16_t *cursor;
+struct Slot {
+   uint16_t *word;
+};
+Slot slots[2];
+uint16_t **links;
+const uint16_t *input;
+writeonly uint16_t *output;
+uint8_t index;
+uint16_t value;
+uint8_t errors;
+
+void main(void) {
+   cursor := &words[0];
+   *cursor++ := 99;
+   if (cursor != &words[1] || words[0] != 99 || words[1] != 20) { errors |= 1; }
+
+   cursor := &words[0];
+   *++cursor := 77;
+   if (cursor != &words[1] || words[0] != 99 || words[1] != 77) { errors |= 2; }
+
+   cursor := &words[2];
+   value := *cursor--;
+   if (cursor != &words[1] || value != 30) { errors |= 4; }
+
+   cursor := &words[2];
+   *--cursor += 2;
+   if (cursor != &words[1] || words[1] != 79 || words[2] != 30) { errors |= 8; }
+
+   slots[0].word := &words[0];
+   slots[1].word := &words[2];
+   *slots[index++].word++ := 45;
+   if (index != 1 || slots[0].word != &words[1] || slots[1].word != &words[2] || words[0] != 45) { errors |= 16; }
+
+   links := &slots[0].word;
+   value := (**links++ += 4);
+   if ((uint16_t)links != (uint16_t)&slots[0].word + 2 || words[1] != 83 || words[2] != 30 || value != 83) { errors |= 32; }
+
+   input := &words[0];
+   output := &words[0];
+   *++output := *input++;
+   if (input != &words[1] || output != &words[1] || words[1] != 45) { errors |= 64; }
+
+   cursor := &words[0];
+   *cursor++;
+   if (cursor != &words[1]) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

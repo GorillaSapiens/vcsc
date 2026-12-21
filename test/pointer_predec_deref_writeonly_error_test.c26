@@ -1,0 +1,10 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: cannot read through writeonly pointer
+include "machine_6502.c26"
+
+writeonly uint16_t *cursor;
+uint16_t value;
+void main(void) {
+   value := *--cursor;
+}
