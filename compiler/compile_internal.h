@@ -54,6 +54,7 @@ typedef struct ContextEntry {
    bool has_split_alias_delta;
    int split_alias_delta;
    bool target_typed;
+   bool explicit_cast_operand;
    bool object_is_const;
    /* Optimizer-only readonly by-value binding.  A specialized integer value
       can be materialized directly without a callee-owned parameter object. */

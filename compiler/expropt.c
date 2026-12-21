@@ -123,10 +123,18 @@ static void handle_binary_minus(ASTNode **noderef) {
 //! @brief Handle handle unary minus logic for expropt.
 static void handle_unary_minus(ASTNode **noderef) {
    ASTNode *node = *noderef;
+   ASTNode *operand = node->children[0];
    char buf[256];
-   long long value = parse_int(node->children[0]->strval);
+   long long value = parse_int(operand->strval);
    snprintf(buf, sizeof(buf), "%lld", -value);
-   *noderef = make_integer_leaf(strdup(buf));
+   ASTNode *literal = make_integer_leaf(strdup(buf));
+   if (operand->file) {
+      free((void *) literal->file);
+      literal->file = strdup(operand->file);
+   }
+   literal->line = operand->line;
+   literal->column = operand->column;
+   *noderef = literal;
 }
 
 //! @brief Handle handle binary times logic for expropt.

@@ -602,8 +602,9 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
       slot_fixed_scratch_begin(ctx, target_size, &scratch);
       tmp = (ContextEntry){ .name = "$cast", .type = target_type, .declarator = target_decl,
                             .is_static = false, .is_zeropage = false, .is_global = false,
-                            .pointer_access = expr_pointer_access(expr, ctx),
-                            .target_typed = true, .offset = 0, .size = target_size };
+                             .pointer_access = expr_pointer_access(expr, ctx),
+                             .target_typed = true, .explicit_cast_operand = true,
+                             .offset = 0, .size = target_size };
       if (!compile_expr_to_slot(expr->children[1], ctx, &tmp)) {
          slot_fixed_scratch_abort(ctx, &scratch);
          return false;
@@ -634,6 +635,9 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
    }
 
    if (expr->kind == AST_INTEGER) {
+      if (dst->target_typed && !dst->explicit_cast_operand) {
+         require_contextual_integer_literal_range(expr, dst->type, dst->declarator);
+      }
       unsigned char *bytes = (unsigned char *) calloc(dst->size ? dst->size : 1, sizeof(unsigned char));
       if (!encode_integer_literal_text(expr->strval, bytes, dst->size, dst->type)) {
          free(bytes);

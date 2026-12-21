@@ -1021,7 +1021,9 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
             return true;
          }
          if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_INT) {
-            if (!strcmp(expr->name, "==")) result = lhs.i == rhs.i;
+             require_contextual_integer_literal_range(expr->children[0], rhs.int_type, NULL);
+             require_contextual_integer_literal_range(expr->children[1], lhs.int_type, NULL);
+             if (!strcmp(expr->name, "==")) result = lhs.i == rhs.i;
             else if (!strcmp(expr->name, "!=")) result = lhs.i != rhs.i;
             else if (!strcmp(expr->name, "<")) result = lhs.i < rhs.i;
             else if (!strcmp(expr->name, ">")) result = lhs.i > rhs.i;
@@ -1683,6 +1685,7 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
    if (!initializer_is_list(uinit)) {
       InitConstValue value = {0};
       validate_bcd_scalar_initializer(uinit, type, declarator);
+      require_contextual_integer_literal_range(uinit, type, declarator);
       if (!eval_constant_initializer_expr((ASTNode *) uinit, &value)) {
          return false;
       }

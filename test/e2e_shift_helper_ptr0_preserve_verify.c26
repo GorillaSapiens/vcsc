@@ -7,57 +7,58 @@ include "machine_6502.c26"
 mem ram { $start:0x0800 $size:0x1800 $rw $priority:2 };
 mem rom { $start:0x2000 $size:0xE000 $ro $priority:1 };
 
-int8_t lsl_s0@0x0300;
-int8_t lsl_s1@0x0301;
-int8_t lsl_s2@0x0302;
-int8_t lsl_d0@0x0303;
-int8_t lsl_d1@0x0304;
-int8_t lsl_d2@0x0305;
+// These are raw helper bytes; the called helper determines the shift semantics.
+uint8_t lsl_s0@0x0300;
+uint8_t lsl_s1@0x0301;
+uint8_t lsl_s2@0x0302;
+uint8_t lsl_d0@0x0303;
+uint8_t lsl_d1@0x0304;
+uint8_t lsl_d2@0x0305;
 
-int8_t lsr_s0@0x0310;
-int8_t lsr_s1@0x0311;
-int8_t lsr_s2@0x0312;
-int8_t lsr_d0@0x0313;
-int8_t lsr_d1@0x0314;
-int8_t lsr_d2@0x0315;
+uint8_t lsr_s0@0x0310;
+uint8_t lsr_s1@0x0311;
+uint8_t lsr_s2@0x0312;
+uint8_t lsr_d0@0x0313;
+uint8_t lsr_d1@0x0314;
+uint8_t lsr_d2@0x0315;
 
-int8_t asr_s0@0x0320;
-int8_t asr_s1@0x0321;
-int8_t asr_s2@0x0322;
-int8_t asr_d0@0x0323;
-int8_t asr_d1@0x0324;
-int8_t asr_d2@0x0325;
+uint8_t asr_s0@0x0320;
+uint8_t asr_s1@0x0321;
+uint8_t asr_s2@0x0322;
+uint8_t asr_d0@0x0323;
+uint8_t asr_d1@0x0324;
+uint8_t asr_d2@0x0325;
 
 
-int8_t lsl17_s0@0x0330;
-int8_t lsl17_s1@0x0331;
-int8_t lsl17_s2@0x0332;
-int8_t lsl17_s3@0x0333;
-int8_t lsl17_d0@0x0334;
-int8_t lsl17_d1@0x0335;
-int8_t lsl17_d2@0x0336;
-int8_t lsl17_d3@0x0337;
+uint8_t lsl17_s0@0x0330;
+uint8_t lsl17_s1@0x0331;
+uint8_t lsl17_s2@0x0332;
+uint8_t lsl17_s3@0x0333;
+uint8_t lsl17_d0@0x0334;
+uint8_t lsl17_d1@0x0335;
+uint8_t lsl17_d2@0x0336;
+uint8_t lsl17_d3@0x0337;
 
-int8_t lsl1_s0@0x0340;
-int8_t lsl1_s1@0x0341;
-int8_t lsl1_s2@0x0342;
-int8_t lsl1_d0@0x0343;
-int8_t lsl1_d1@0x0344;
-int8_t lsl1_d2@0x0345;
+uint8_t lsl1_s0@0x0340;
+uint8_t lsl1_s1@0x0341;
+uint8_t lsl1_s2@0x0342;
+uint8_t lsl1_d0@0x0343;
+uint8_t lsl1_d1@0x0344;
+uint8_t lsl1_d2@0x0345;
 
-int8_t lsr1_s0@0x0350;
-int8_t lsr1_s1@0x0351;
-int8_t lsr1_s2@0x0352;
-int8_t lsr1_d0@0x0353;
-int8_t lsr1_d1@0x0354;
-int8_t lsr1_d2@0x0355;
+uint8_t lsr1_s0@0x0350;
+uint8_t lsr1_s1@0x0351;
+uint8_t lsr1_s2@0x0352;
+uint8_t lsr1_d0@0x0353;
+uint8_t lsr1_d1@0x0354;
+uint8_t lsr1_d2@0x0355;
 
-int8_t asr1_s0@0x0360;
-int8_t asr1_s1@0x0361;
-int8_t asr1_s2@0x0362;
-int8_t asr1_d0@0x0363;
-int8_t asr1_d1@0x0364;
-int8_t asr1_d2@0x0365;
+uint8_t asr1_s0@0x0360;
+uint8_t asr1_s1@0x0361;
+uint8_t asr1_s2@0x0362;
+uint8_t asr1_d0@0x0363;
+uint8_t asr1_d1@0x0364;
+uint8_t asr1_d2@0x0365;
 
 void pass(void) {
    asm lda #$ff;

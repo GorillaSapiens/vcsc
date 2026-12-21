@@ -207,6 +207,30 @@ bool integer_value_fits_type(long long value, const ASTNode *type) {
    return (unsigned long long) value <= max_value;
 }
 
+//! @brief Reject implicit literal conversions that change the numeric value.
+void require_contextual_integer_literal_range(const ASTNode *expr, const ASTNode *type,
+                                              const ASTNode *declarator) {
+   expr = unwrap_expr_node(expr);
+   if (!expr_is_untyped_integer_literal(expr) || !expr->strval ||
+       !declarator_is_plain_value(declarator) || !type_is_promotable_integer(type) ||
+       type_is_bcd_integer(type)) {
+      return;
+   }
+   long long value = parse_int(expr->strval);
+   if (!integer_value_fits_type(value, type)) {
+      int size = type_size_from_node(type);
+      const char *digits = expr->strval[0] == '-' ? expr->strval + 1 : expr->strval;
+      unsigned long long magnitude = value < 0 ? 0ULL - (unsigned long long) value
+                                                : (unsigned long long) value;
+      if (size > 0 && size <= 4 && magnitude >= (1ULL << (size * 8))) {
+         error_user("[%s:%d.%d] integer '%s' is too big for %d bytes!",
+                    expr->file, expr->line, expr->column, digits, size);
+      }
+      error_user("[%s:%d.%d] integer literal '%s' is outside the range of '%s'; use an explicit cast to narrow it",
+                 expr->file, expr->line, expr->column, expr->strval, type_name_from_node(type));
+   }
+}
+
 //! @brief Return whether an implicit scalar conversion preserves BCD representation semantics.
 bool bcd_implicit_conversion_allowed(const ASTNode *dst_type, const ASTNode *dst_decl,
                                      const ASTNode *src_type, const ASTNode *src_decl,
@@ -989,6 +1013,17 @@ void require_no_mixed_signed_integer_binary_expr(ASTNode *expr, Context *ctx) {
 
    if (!lhs_type || !rhs_type || !type_is_promotable_integer(lhs_type) || !type_is_promotable_integer(rhs_type)) {
       return;
+   }
+
+   if (!expr_is_literal_node(rhs_expr)) {
+      require_contextual_integer_literal_range(lhs_expr, rhs_type, rhs_decl);
+   }
+   /* The oversized-divisor rule consumes the literal without converting it
+    * to the dividend type, so it has no implicit narrowing to diagnose. */
+   if (!expr_is_literal_node(lhs_expr) &&
+       ((strcmp(expr->name, "/") && strcmp(expr->name, "%")) ||
+        !classify_trivial_integer_binary_expr(expr, ctx, NULL, NULL))) {
+      require_contextual_integer_literal_range(rhs_expr, lhs_type, lhs_decl);
    }
 
    if ((expr_is_literal_node(lhs_expr) && !expr_is_literal_node(rhs_expr)) ||

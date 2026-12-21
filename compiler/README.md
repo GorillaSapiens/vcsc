@@ -369,6 +369,9 @@ Unannotated literals use `int16_t` until a typed operand or destination supplies
 a different context. Literal-only expressions are folded at compile time. When
 a literal interacts with a typed value, parameter, assignment target, return
 object, or cast, it adopts that type at the boundary.
+If an implicit conversion of an unannotated binary integer literal would change
+its numeric value, the compiler reports an error. For example, `int8_t x := 200`
+is rejected; write `int8_t x := (int8_t)200` to request narrowing explicitly.
 
 For runtime integer expressions:
 

@@ -91,7 +91,7 @@ void main(void) {
    if (kind != 0x34) {
       fail(11);
    }
-   kind := rank ? -1 : 42;
+   kind := rank ? (uint8_t)-1 : 42;
    if (kind != 42) {
       fail(12);
    }

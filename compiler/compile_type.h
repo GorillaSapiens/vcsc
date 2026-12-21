@@ -148,6 +148,8 @@ bool expr_is_integer_constant_expr(const ASTNode *expr, long long *value_out);
 bool expr_is_integer_constant_expr_in_scope(const ASTNode *expr, Context *ctx,
                                            long long *value_out);
 bool expr_is_untyped_integer_literal(const ASTNode *expr);
+void require_contextual_integer_literal_range(const ASTNode *expr, const ASTNode *type,
+                                              const ASTNode *declarator);
 bool integer_literal_is_zero_expr(const ASTNode *expr);
 bool integer_literal_fits_plain_integer_type(const ASTNode *expr, const ASTNode *formal_type, const ASTNode *formal_decl);
 
