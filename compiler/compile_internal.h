@@ -148,7 +148,7 @@ typedef struct LValueRef {
    int bit_storage_size;
 } LValueRef;
 
-void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv);
+void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv, ContextEntry *result);
 
 typedef struct AggregateMemberInfo {
    const ASTNode *type;

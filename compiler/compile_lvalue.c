@@ -1199,6 +1199,13 @@ void emit_lvalue_semantic_use(Context *ctx, const LValueRef *lv, const char *kin
                               lv->use_site);
 }
 
+//! @brief Decide whether read and write must share a computed address.
+bool lvalue_needs_update_snapshot(const LValueRef *lv, bool rhs_may_change_address) {
+   return !lv->saved_address_symbol &&
+      (lv->pointer_expr || lv->needs_runtime_address ||
+       (lv->indirect && (rhs_may_change_address || lv->is_absolute_ref)));
+}
+
 //! @brief Snapshot a computed address for a read/modify/write expression.
 bool emit_save_lvalue_address(Context *ctx, LValueRef *lv, const char *symbol, int offset) {
    if (!emit_prepare_lvalue_ptr(ctx, lv, LVALUE_ACCESS_READ)) {
@@ -1211,6 +1218,28 @@ bool emit_save_lvalue_address(Context *ctx, LValueRef *lv, const char *symbol, i
    lv->saved_address_symbol = symbol;
    lv->saved_address_offset = offset;
    return true;
+}
+
+//! @brief Rebase a computed read address onto its split write window.
+static void emit_lvalue_write_alias(const LValueRef *lv, int ptrno) {
+   /* After following a pointer, the binding (and its aliases) describes the
+    * pointer's storage, not the computed pointee. */
+   if (lv->indirect) return;
+   if (lv->has_split_alias_delta) {
+      emit_add_immediate_to_ptr(ptrno, lv->split_alias_delta);
+   }
+   else if (lv->is_absolute_ref && lv->read_expr && lv->write_expr &&
+            strcmp(lv->read_expr, lv->write_expr)) {
+      char read_buf[256], write_buf[256];
+      const char *read = assembler_address_expr(lv->read_expr, read_buf, sizeof(read_buf));
+      const char *write = assembler_address_expr(lv->write_expr, write_buf, sizeof(write_buf));
+      emit(&es_code, "    clc\n");
+      for (int i = 0; i < 2; i++) {
+         const char *high = i ? "+1" : "";
+         emit(&es_code, "    lda ptr%d%s\n    adc #%c{{%s} - {%s}}\n    sta ptr%d%s\n",
+              ptrno, high, i ? '>' : '<', write, read, ptrno, high);
+      }
+   }
 }
 
 //! @brief Emit prepare lvalue ptr for compiler lvalue lowering diagnostics or output files.
@@ -1269,6 +1298,9 @@ bool emit_prepare_lvalue_ptr(Context *ctx, const LValueRef *lv, LValueAccessMode
 
    if (lv->saved_address_symbol) {
       emit_load_ptr_from_symbol(0, lv->saved_address_symbol, lv->saved_address_offset);
+      if (mode == LVALUE_ACCESS_WRITE) {
+         emit_lvalue_write_alias(lv, 0);
+      }
       return true;
    }
 

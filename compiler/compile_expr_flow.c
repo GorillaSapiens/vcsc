@@ -5146,7 +5146,7 @@ static bool compile_discarded_byte_incdec(Context *ctx, ASTNode *expr) {
    bcd = type_is_bcd_integer(lv.type);
 
    if (lv.is_absolute_ref) {
-      if (!lv.read_expr || !lv.write_expr) {
+      if (!lv.read_expr || !lv.write_expr || lv.indirect || lv.needs_runtime_address) {
          return false;
       }
       /* A fixed split-address lvalue is still safe for this one-byte fast path:
@@ -5900,31 +5900,19 @@ void compile_expr(ASTNode *node, Context *ctx) {
    }
 
    LValueRef lv;
-   const char *op = node->children[0] ? node->children[0]->strval : NULL;
    if (!resolve_lvalue(ctx, node->children[1], &lv)) {
       error_unresolved_assignment_target(ctx, node->children[1], node);
       return;
    }
-   if ((lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address)) &&
-       op && strcmp(op, ":=")) {
-      CompilerScratchLease address;
-      require_lvalue_readable(&lv);
-      require_lvalue_writable(&lv);
-      compiler_scratch_acquire(ctx, get_size("*"), &address);
-      if (!emit_save_lvalue_address(ctx, &lv, address.symbol, 0)) {
-         compiler_scratch_release(&address);
-         error_user("[%s:%d.%d] invalid computed assignment address", node->file, node->line, node->column);
-      }
-      compile_assignment_lvalue(node, ctx, lv);
-      compiler_scratch_release(&address);
-   }
-   else {
-      compile_assignment_lvalue(node, ctx, lv);
-   }
+   compile_assignment_lvalue(node, ctx, lv, NULL);
 }
 
+static void compile_generic_compound_assignment(ASTNode *node, Context *ctx,
+                                                LValueRef lv, ContextEntry *dst,
+                                                const char *op, ASTNode *rhs, ContextEntry *result);
+
 //! @brief Lower assignment using a resolved, optionally snapshotted target.
-void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
+void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv, ContextEntry *result) {
    ContextEntry dst_store;
    ContextEntry *dst;
    const char *op = node->children[0] ? node->children[0]->strval : NULL;
@@ -6172,28 +6160,46 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
       return;
    }
 
-   if (compile_direct_bcd_array_compound(ctx, &lv, op, rhs)) {
-      return;
-   }
-   if (compile_direct_u8_array_constant_update(ctx, node->children[1], op, rhs)) {
-      return;
-   }
-   if (compile_direct_u8_array_scalar_update(ctx, node->children[1], op, rhs)) {
-      return;
-   }
-   if (compile_direct_u8_scalar_update(ctx, node->children[1], op, rhs)) {
-      return;
-   }
-   if (compile_direct_u8_constant_update(ctx, node->children[1], op, rhs)) {
-      return;
-   }
-   if (compile_direct_u8_scalar_array_update(ctx, node->children[1], op, rhs)) {
-      return;
-   }
-   if (compile_direct_pointer_u8_update(ctx, node->children[1], op, rhs)) {
+   if (!lv.saved_address_symbol &&
+       (compile_direct_bcd_array_compound(ctx, &lv, op, rhs) ||
+        compile_direct_u8_array_constant_update(ctx, node->children[1], op, rhs) ||
+        compile_direct_u8_array_scalar_update(ctx, node->children[1], op, rhs) ||
+        compile_direct_u8_scalar_update(ctx, node->children[1], op, rhs) ||
+        compile_direct_u8_constant_update(ctx, node->children[1], op, rhs) ||
+        compile_direct_u8_scalar_array_update(ctx, node->children[1], op, rhs) ||
+        compile_direct_pointer_u8_update(ctx, node->children[1], op, rhs))) {
       return;
    }
 
+   if (lvalue_needs_update_snapshot(&lv, rhs->kind != AST_INTEGER)) {
+      CompilerScratchLease address;
+      compiler_scratch_acquire(ctx, get_size("*"), &address);
+      if (!emit_save_lvalue_address(ctx, &lv, address.symbol, 0)) {
+         compiler_scratch_release(&address);
+         error_user("[%s:%d.%d] invalid computed assignment address", node->file, node->line, node->column);
+         return;
+      }
+      compile_generic_compound_assignment(node, ctx, lv, dst, op, rhs, result);
+      compiler_scratch_release(&address);
+   }
+   else {
+      compile_generic_compound_assignment(node, ctx, lv, dst, op, rhs, result);
+   }
+}
+
+//! @brief Return the converted value just stored, without a second memory read.
+static void emit_compound_assignment_result(const ContextEntry *result, const char *symbol,
+                                            int offset, int size, const ASTNode *type) {
+   if (result) {
+      emit_copy_symbol_to_symbol_convert_offset(compiler_scratch_active_symbol(), result->offset,
+                                                 result->size, result->type, symbol, offset, size, type);
+   }
+}
+
+//! @brief Apply a compound operator without recomputing a saved lvalue.
+static void compile_generic_compound_assignment(ASTNode *node, Context *ctx,
+                                                LValueRef lv, ContextEntry *dst,
+                                                const char *op, ASTNode *rhs, ContextEntry *result) {
    {
       bool copy_value = false;
 
@@ -6229,12 +6235,13 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
          }
          flow_fixed_scratch_deactivate(ctx, &scratch);
          if (!emit_copy_symbol_to_lvalue(ctx, &lv, scratch.symbol,
-                                         result_offset, value_size)) {
+                                          result_offset, value_size)) {
             flow_fixed_scratch_finish(&scratch);
             error_user("[%s:%d.%d] invalid compound assignment target",
                        node->file, node->line, node->column);
             return;
          }
+         emit_compound_assignment_result(result, scratch.symbol, result_offset, value_size, dst->type);
          flow_fixed_scratch_finish(&scratch);
          return;
       }
@@ -6267,12 +6274,13 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
                                        decimal_digits);
          flow_fixed_scratch_deactivate(ctx, &scratch);
          if (!emit_copy_symbol_to_lvalue(ctx, &lv, scratch.symbol,
-                                         result_offset, value_size)) {
+                                          result_offset, value_size)) {
             flow_fixed_scratch_finish(&scratch);
             error_user("[%s:%d.%d] invalid compound assignment target",
                        node->file, node->line, node->column);
             return;
          }
+         emit_compound_assignment_result(result, scratch.symbol, result_offset, value_size, dst->type);
          flow_fixed_scratch_finish(&scratch);
          return;
       }
@@ -6298,12 +6306,13 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
          emit_bcd_small_remainder_scratch(result_offset, 0, value_size, divisor);
          flow_fixed_scratch_deactivate(ctx, &scratch);
          if (!emit_copy_symbol_to_lvalue(ctx, &lv, scratch.symbol,
-                                         result_offset, value_size)) {
+                                          result_offset, value_size)) {
             flow_fixed_scratch_finish(&scratch);
             error_user("[%s:%d.%d] invalid compound assignment target",
                        node->file, node->line, node->column);
             return;
          }
+         emit_compound_assignment_result(result, scratch.symbol, result_offset, value_size, dst->type);
          flow_fixed_scratch_finish(&scratch);
          return;
       }
@@ -6346,12 +6355,13 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
          }
          flow_fixed_scratch_deactivate(ctx, &scratch);
          if (!emit_copy_symbol_to_lvalue(ctx, &lv, scratch.symbol,
-                                         term_a_offset, value_size)) {
+                                          term_a_offset, value_size)) {
             flow_fixed_scratch_finish(&scratch);
             error_user("[%s:%d.%d] invalid compound assignment target",
                        node->file, node->line, node->column);
             return;
          }
+         emit_compound_assignment_result(result, scratch.symbol, term_a_offset, value_size, dst->type);
          flow_fixed_scratch_finish(&scratch);
          return;
       }
@@ -6561,6 +6571,7 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
          error_user("[%s:%d.%d] invalid compound assignment target", node->file, node->line, node->column);
          return;
       }
+      emit_compound_assignment_result(result, scratch.symbol, store_offset, dst->size, dst->type);
       flow_fixed_scratch_finish(&scratch);
       return;
    }

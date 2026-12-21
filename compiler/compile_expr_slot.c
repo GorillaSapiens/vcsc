@@ -549,7 +549,7 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
       }
 
       CompilerScratchLease address;
-      bool save_address = lv.pointer_expr || (lv.is_address_view && lv.needs_runtime_address);
+      bool save_address = lvalue_needs_update_snapshot(&lv, true);
       if (save_address) {
          require_lvalue_readable(&lv);
          require_lvalue_writable(&lv);
@@ -558,7 +558,11 @@ bool compile_expr_to_slot(ASTNode *expr, Context *ctx, ContextEntry *dst) {
             compiler_scratch_release(&address);
             return false;
          }
-         compile_assignment_lvalue(expr, ctx, lv);
+         compile_assignment_lvalue(expr, ctx, lv, lv.is_bitfield ? NULL : dst);
+         if (!lv.is_bitfield) {
+            compiler_scratch_release(&address);
+            return true;
+         }
       }
       else {
          compile_expr(expr, ctx);

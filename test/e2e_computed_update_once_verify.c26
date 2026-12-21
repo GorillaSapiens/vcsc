@@ -1,0 +1,84 @@
+// vcsc-cc1 -I . -DMACHINE_6502_NO_DEFAULT_RAM -DMACHINE_6502_NO_DEFAULT_ROM
+// linkcfg: external_binding_holes.cfg
+// expectexit: 0
+include "machine_6502.c26"
+
+mem ram { $start:0x0800 $size:0x1800 $rw $priority:2 };
+mem rom { $start:0x2000 $size:0xE000 $ro $priority:1 };
+
+uint16_t words[4] := { 10, 20, 30, 40 };
+uint8_t bytes[4] := { 10, 20, 30, 40 };
+uint8_t index;
+uint8_t calls;
+uint16_t result;
+uint8_t errors;
+uint16_t *cursor;
+uint8_t read_window[4] @0x06ff;
+uint8_t write_window[4] @0x0500;
+uint8_t split_bytes[4] @[0x06ff/0x0500];
+
+uint8_t pick(void) {
+   return calls++;
+}
+
+uint16_t move_index(void) {
+   index := 1;
+   return 2;
+}
+
+uint16_t move_pointer(void) {
+   cursor := &words[1];
+   return 3;
+}
+
+uint8_t check_other_updates(void) {
+   cursor := &words[0];
+   *cursor += move_pointer();
+   if (words[0] != 20 || words[1] != 21) { return 1; }
+
+   calls := 0;
+   result := (words[pick()] *= 1);
+   if (calls != 1 || result != 20 || words[0] != 20) { return 1; }
+
+   read_window[0] := 50;
+   read_window[1] := 60;
+   index := 0;
+   split_bytes[index++]++;
+   if (index != 1 || read_window[0] != 50 || write_window[0] != 51) { return 1; }
+   result := (split_bytes[index++] += 5);
+   if (index != 2 || result != 65 || read_window[1] != 60 || write_window[1] != 65) { return 1; }
+   return 0;
+}
+
+void main(void) {
+   words[index++] += 5;
+   if (index != 1 || words[0] != 15 || words[1] != 20) { errors |= 1; }
+   bytes[pick()] += 5;
+   if (calls != 1 || bytes[0] != 15 || bytes[1] != 20) { errors |= 2; }
+
+   index := 2;
+   result := (words[index++] += 2);
+   if (index != 3 || words[2] != 32 || words[3] != 40 || result != 32) { errors |= 4; }
+
+   index := 0;
+   words[index] += move_index();
+   if (index != 1 || words[0] != 17 || words[1] != 20) { errors |= 8; }
+
+   index := 1;
+   result := words[index++]++;
+   if (index != 2 || result != 20 || words[1] != 21) { errors |= 16; }
+
+   index := 3;
+   --words[index--];
+   if (index != 2 || words[3] != 39) { errors |= 32; }
+
+   calls := 1;
+   result := --bytes[pick()];
+   if (calls != 2 || result != 19 || bytes[1] != 19 || bytes[2] != 30) { errors |= 64; }
+   if (check_other_updates()) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
