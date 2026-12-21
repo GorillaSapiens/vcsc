@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: invalid octal literal '09'
+include "machine_6502.c26"
+
+uint8_t value := 09;
+
+void main(void) {}

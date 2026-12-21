@@ -2462,8 +2462,12 @@ OCTINT    0[1-7]((_)?[0-7])*
 DECINT    [1-9]((_)?[0-9])*
 ZERO      0
 INT       {HEXINT}|{BININT}|{OCTINT}|{DECINT}|{ZERO}
+BADOCT    0[1-9]((_)?[0-9])*
 
-DECFLOAT  [0-9]((_)?[0-9])*(\.([0-9]((_)?[0-9])*)?)?([eE][+-]?[0-9]+)?
+DECLEAD   ([1-9](_?[0-9])*)|0
+DECDIGITS [0-9](_?[0-9])*
+DECEXP    [eE][+-]?[0-9]+
+DECFLOAT  {DECLEAD}(\.({DECDIGITS})?({DECEXP})?|{DECEXP})
 DOTFLOAT  \.[0-9]((_)?[0-9])*([eE][+-]?[0-9]+)?
 HEXFLOAT  0[xX][0-9a-fA-F]((_)?[0-9a-fA-F_])*(\.([0-9a-fA-F]((_)?[0-9a-fA-F])*)?)?[pP][+-]?[0-9_]+
 HOTFLOAT  0[xX]\.[0-9a-fA-F]((_)?[0-9a-fA-F])*[pP][+-]?[0-9_]+
@@ -2661,6 +2665,12 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
 {INT} {
    yylval.str = strip_underscores(yytext);
    return INTEGER;
+}
+
+   /* Keep BADOCT after INT: equal-length matches such as 07 must be integers.
+      A longer malformed match such as 078 still reaches this action. */
+{BADOCT} {
+   LEX_ERROR_HERE("invalid octal literal '%s'", yytext);
 }
 
 {FLOAT} {

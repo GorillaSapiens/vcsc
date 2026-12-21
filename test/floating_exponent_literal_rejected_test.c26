@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: floating-point literals are not supported
+include "machine_6502.c26"
+
+uint8_t value := 0e3;
+
+void main(void) {}
