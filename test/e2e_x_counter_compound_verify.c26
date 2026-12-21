@@ -1,0 +1,48 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 5
+include "machine_6502.c26"
+
+uint8_t x;
+uint8_t y := 5;
+uint8_t q;
+uint8_t a0[6] := { 0, 1, 2, 4, 8, 16 };
+const uint8_t a1[6] := { 16, 8, 4, 2, 1, 0 };
+uint8_t errors;
+
+void shifted_operand(void) {
+   for (uint8_t i := 0; i < 4; i++) { x += y << 1; }
+}
+
+void subtract_counter(void) {
+   for (uint8_t i := 0; i < 4; i++) { q -= i; }
+}
+
+void xor_offset(void) {
+   for (uint8_t i := 0; i < 4; i++) { a0[i + 1] ^= a1[i]; }
+}
+
+void xor_offset_tail(void) {
+   uint8_t i := y;
+   a0[i + 1] ^= a1[i];
+}
+
+void main(void) {
+   shifted_operand();
+   if (x != 40) { errors |= 1; }
+
+   subtract_counter();
+   if (q != 250) { errors |= 2; }
+
+   xor_offset();
+   if (a0[0] != 0 || a0[1] != 17 || a0[2] != 10 || a0[3] != 0 || a0[4] != 10 || a0[5] != 16) { errors |= 4; }
+
+   y := 3;
+   xor_offset_tail();
+   if (a0[3] != 0 || a0[4] != 8 || a0[5] != 16) { errors |= 8; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
