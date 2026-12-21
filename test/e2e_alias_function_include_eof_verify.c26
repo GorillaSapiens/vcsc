@@ -1,0 +1,14 @@
+// vcsc-cc1 -I .
+// expectexit: 12
+include "machine_6502.c26"
+include "fixtures/alias_eof/function_no_newline.c26"
+
+uint8_t value;
+
+void main(void) {
+   value := EOF_ADD_FIVE(7);
+   $X := value;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

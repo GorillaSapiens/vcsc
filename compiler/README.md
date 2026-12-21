@@ -162,7 +162,8 @@ members do not require the prefix.
 
 ### Aliases
 
-Aliases are newline-terminated lexical substitutions:
+Aliases are line-terminated lexical substitutions; a final line without a
+newline still ends at physical end of file:
 
 ```vcsc
 alias LIMIT 314
@@ -183,6 +184,8 @@ Rules worth remembering:
   side effects in that text.
 - Replacement text is the rest of the definition line after trailing comments
   are removed; a trailing semicolon becomes part of the expansion.
+- A final alias line without a trailing newline is still defined at the end of
+  the file, including just before an include returns to its parent.
 
 Aliases are untyped text substitution, not functions or templates.
 

@@ -1941,6 +1941,8 @@ static void alias_finish(void) {
    alias_count++;
 }
 
+static void alias_finish_at_eof(void);
+
 static int alias_find(const char *key) {
    for (int i = 0; i < alias_count; i++) {
       if (!strcmp(alias_entries[i].name, key)) {
@@ -2878,6 +2880,7 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
 .                         return yytext[0]; // return single-character tokens
 
 <<EOF>> {
+   alias_finish_at_eof();
    if (alias_stack_top >= 0) {
       pop_alias();
    }
@@ -2891,6 +2894,34 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
 }
 
 %%
+
+//! @brief Commit or reject a pending alias declaration at physical end of input.
+//!
+//! A final line without a newline still reaches <<EOF>> in an alias start
+//! condition.  Complete alias declarations there before an include pops its
+//! buffer; incomplete parameter/name prefixes report the same diagnostic as
+//! their newline paths.
+static void alias_finish_at_eof(void) {
+   switch (YY_START) {
+      case ALIAS_AFTER_NAME:
+      case ALIAS_AFTER_PARAMS:
+      case ALIAS_RHS:
+         alias_finish();
+         break;
+      case ALIAS_NAME:
+         LEX_RUNTIME_ERROR(NULL, "expected alias name");
+         break;
+      case ALIAS_PARAMS:
+         LEX_RUNTIME_ERROR(NULL, "expected alias parameter name or ')'");
+         break;
+      case ALIAS_PARAM_TAIL:
+         LEX_RUNTIME_ERROR(NULL, "expected ',' or ')' in alias parameter list");
+         break;
+      default:
+         return;
+   }
+   BEGIN(INITIAL);
+}
 
 /*
 int yyparse_file(const char *filename) {
