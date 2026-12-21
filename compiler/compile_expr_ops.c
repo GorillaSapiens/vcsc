@@ -898,28 +898,39 @@ unary_not_done:
       return ok;
    }
 
-   if (expr->count == 1 && !strcmp(expr->name, "~")) {
-      if (!compile_expr_to_slot(expr->children[0], ctx, dst)) {
-         return false;
-      }
-      for (int i = 0; i < dst->size; i++) {
-         emit_load_a_from_expr_address(compiler_scratch_active_symbol(), dst->offset + i);
-         emit(&es_code, "    eor #$ff\n");
-         emit_store_a_to_expr_address(compiler_scratch_active_symbol(), dst->offset + i);
-      }
-      return true;
-   }
+   if (expr->count == 1 && (!strcmp(expr->name, "~") || !strcmp(expr->name, "-"))) {
+      ASTNode *operand = (ASTNode *) unwrap_expr_node(expr->children[0]);
+      bool contextual_literal = operand->kind == AST_INTEGER && !literal_annotation_type(operand);
+      const ASTNode *type = contextual_literal ? dst->type : expr_value_type(operand, ctx);
+      int size = type_size_from_node(type);
+      ContextEntry work = *dst;
 
-   if (expr->count == 1 && !strcmp(expr->name, "-")) {
-      const ASTNode *neg_type = expr_value_type(expr, ctx);
-      if (!compile_expr_to_slot(expr->children[0], ctx, dst)) {
+      /* The low bytes are unchanged by early truncation. When widening,
+       * operate on the operand bytes first, then extend the result in place. */
+      if (!contextual_literal && size > 0 && size < dst->size && type_is_promotable_integer(type) &&
+          !type_is_bcd_integer(type) &&
+          declarator_is_plain_value(expr_value_declarator(operand, ctx))) {
+         work.size = size;
+         work.type = type;
+         work.declarator = NULL;
+      }
+      if (!compile_expr_to_slot(operand, ctx, &work)) {
          return false;
       }
-      if (!neg_type) {
-         neg_type = dst->type;
+      if (!strcmp(expr->name, "-")) {
+         emit_fixed_twos_complement_scratch(work.offset, work.size);
       }
-      (void) neg_type;
-      emit_fixed_twos_complement_scratch(dst->offset, dst->size);
+      else {
+         for (int i = 0; i < work.size; i++) {
+            emit_load_a_from_expr_address(compiler_scratch_active_symbol(), work.offset + i);
+            emit(&es_code, "    eor #$ff\n");
+            emit_store_a_to_expr_address(compiler_scratch_active_symbol(), work.offset + i);
+         }
+      }
+      if (work.size < dst->size) {
+         emit_copy_scratch_to_scratch_convert(dst->offset, dst->size, dst->type,
+                                              work.offset, work.size, work.type);
+      }
       return true;
    }
 

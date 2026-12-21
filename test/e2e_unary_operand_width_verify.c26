@@ -1,0 +1,45 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t byte_value := 15;
+uint16_t word_value := 0x1234;
+uint16_t widened;
+uint32_t wide_result;
+int8_t signed_byte := -128;
+int16_t signed_result;
+uint8_t errors;
+
+void main(void) {
+   widened := (uint16_t)~byte_value;
+   if (widened != 0x00f0) { errors |= 1; }
+
+   widened := -byte_value;
+   if (widened != 0x00f1) { errors |= 2; }
+
+   signed_result := -signed_byte;
+   if (signed_result != -128) { errors |= 4; }
+
+   signed_byte := 15;
+   signed_result := ~signed_byte;
+   if (signed_result != -16) { errors |= 8; }
+
+   wide_result := ~word_value;
+   if (wide_result != 0x0000edcb) { errors |= 16; }
+
+   widened := ~(uint16_t)byte_value;
+   if (widened != 0xfff0) { errors |= 32; }
+
+   widened := (uint16_t)~byte_value++;
+   if (widened != 0x00f0 || byte_value != 16) { errors |= 64; }
+
+   widened := -(uint16_t)byte_value;
+   if (widened != 0xfff0) { errors |= 32; }
+   wide_result := ~0xffff;
+   if (wide_result != 0xffff0000) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
