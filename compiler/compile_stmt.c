@@ -2042,9 +2042,13 @@ static bool compile_direct_u8_assignment_for_stored_nz(ASTNode *node, ASTNode *n
       .offset = dst.offset, .size = dst.size };
    if (!entry_symbol_name(ctx, &entry, symbol, sizeof(symbol))) {
       return false;
+    }
+    /* Finish preflight before emitting any of the assignment. */
+   /* A mask normally sets fresh flags, except for the sign/negate fast path. */
+   if (mask < 0 || (mask == 128 && !inverted)) {
+      if (!compile_direct_u8_expr_to_a_nz(ctx, node->children[2])) return false;
    }
-   /* Finish preflight before emitting any of the assignment. */
-   if (!compile_direct_u8_expr_to_a(ctx, node->children[2])) return false;
+   else if (!compile_direct_u8_expr_to_a(ctx, node->children[2])) return false;
    formatted = assembler_address_expr(symbol, expr_buf, sizeof(expr_buf));
    emit_lvalue_semantic_use(ctx, &dst, "write");
    emit_store_a_to_expr_address(formatted, dst.offset);

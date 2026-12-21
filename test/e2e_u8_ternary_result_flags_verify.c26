@@ -1,0 +1,75 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t g;
+uint8_t outer;
+uint8_t x;
+uint8_t observed;
+uint8_t expected;
+uint8_t errors;
+
+void equal_store(void) {
+   x := (g == 3) ? 5 : 0;
+   if (x) { observed |= 1; }
+}
+
+void bit_store(void) {
+   x := (g & 64) ? 0 : 5;
+   if (x) { observed |= 2; }
+}
+
+void clamp_store(void) {
+   x := (g < 3) ? g : 3;
+   if (x) { observed |= 4; }
+}
+
+void direct_tests(void) {
+   if ((g == 3) ? 5 : 0) { observed |= 8; }
+   if (!((g & 64) ? 0 : 5)) { observed |= 16; }
+   if ((g < 3) ? g : 3) { observed |= 32; }
+   if (outer ? ((g == 3) ? 5 : 0) : 0) { observed |= 64; }
+}
+
+void goto_test(void) {
+   x := (g == 3) ? 5 : 0;
+   if (x == 0) { goto done; }
+   observed |= 128;
+   done:;
+}
+
+void sign_store(void) {
+   x := (g & 64) ? 1 : 129;
+   if (x & 128) { x := 0 - x; }
+   if (g & 64) {
+      if (x != 1) { errors |= 128; }
+   } else {
+      if (x != 127) { errors |= 128; }
+   }
+}
+
+void check(void) {
+   observed := 0;
+   equal_store();
+   bit_store();
+   clamp_store();
+   direct_tests();
+   goto_test();
+   sign_store();
+   errors |= observed ^ expected;
+}
+
+void main(void) {
+   outer := 1;
+   g := 0;  expected := 2;   check();
+   g := 1;  expected := 38;  check();
+   g := 3;  expected := 239; check();
+   g := 64; expected := 52;  check();
+   outer := 0;
+   g := 3;  expected := 175; check();
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

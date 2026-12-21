@@ -1387,13 +1387,14 @@ bool compile_direct_u8_expr_to_index_register(Context *ctx, ASTNode *expr,
 
 static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta);
 
-//! @brief Evaluate one supported unsigned-byte expression directly into A.
 //! @brief Prove a byte expression can be lowered in A without hardware/ref accesses.
 bool can_compile_ordinary_direct_u8_expr(Context *ctx, ASTNode *expr) {
    return direct_u8_expr_is_ordinary(ctx, expr) && direct_u8_expr_supported(ctx, expr);
 }
 
-bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
+//! @brief Evaluate a supported byte, fixing its N/Z flags only when requested.
+static bool compile_direct_u8_expr_to_a_impl(Context *ctx, ASTNode *expr,
+                                             bool require_nz) {
    DirectByteOperand op;
    LValueRef lv;
    ASTNode *idx;
@@ -1414,7 +1415,7 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
    }
    addend = mapped_byte_addend(ctx, expr, mapped_symbol, sizeof(mapped_symbol), &intrinsic, &high, &zero);
    if (addend) {
-      if (!compile_direct_u8_expr_to_a(ctx, addend)) return false;
+      if (!compile_direct_u8_expr_to_a_impl(ctx, addend, zero && require_nz)) return false;
       if (!zero) {
          if (!masked_shift_leaves_carry_clear(ctx, addend)) emit(&es_code, "    clc\n");
          emit(&es_code, "    adc #%c.%s(%s)\n", high ? '>' : '<', intrinsic, mapped_symbol);
@@ -1430,9 +1431,13 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
          must select their arm before constructing runtime control flow. */
        if (optimizer_eval_context_constant_expr(test, ctx, &bound) &&
            bound.kind == INIT_CONST_INT) {
-          return compile_direct_u8_expr_to_a(ctx, bound.i ? yes : no);
+          return compile_direct_u8_expr_to_a_impl(ctx, bound.i ? yes : no, require_nz);
        }
-       if (compile_direct_u8_upper_clamp(ctx, test, yes, no)) return true;
+       if (compile_direct_u8_upper_clamp(ctx, test, yes, no)) {
+          /* On the unclamped edge, CMP left flags for A minus the limit. */
+          if (require_nz) emit(&es_code, "    ora #$00\n");
+          return true;
+       }
        /* An unsigned-byte mask is already zero on the false edge. Reuse that
           A value instead of branching around a redundant LDA #0. Keep the
           existing BIT-preserving palette path preferred when available. */
@@ -1500,12 +1505,14 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
               compile_direct_u8_expr_to_a(ctx, yes);
       } else {
          ok = compile_condition_branch_false(test, ctx, false_label) &&
-              compile_direct_u8_expr_to_a(ctx, yes);
+              compile_direct_u8_expr_to_a_impl(ctx, yes, require_nz);
          emit(&es_code, "    jmp %s\n", end_label);
          emit(&es_code, "%s:\n", false_label);
-         ok = compile_direct_u8_expr_to_a(ctx, no) && ok;
+         ok = compile_direct_u8_expr_to_a_impl(ctx, no, require_nz) && ok;
       }
       emit(&es_code, "%s:\n", end_label);
+      /* The edge that keeps the preloaded arm retains BIT/CPX's flags. */
+      if (ok && preserve && require_nz) emit(&es_code, "    ora #$00\n");
       free((void *)false_label);
       free((void *)end_label);
       return ok;
@@ -1519,7 +1526,7 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
       return emit_load_direct_byte_operand(ctx, &op);
    }
    if (direct_u8_cast_value(expr)) {
-      return compile_direct_u8_expr_to_a(ctx, direct_u8_cast_value(expr));
+      return compile_direct_u8_expr_to_a_impl(ctx, direct_u8_cast_value(expr), require_nz);
    }
 
    op = classify_direct_byte_operand(ctx, expr, false);
@@ -1695,7 +1702,7 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
          emit(&es_code, "    lsr\n    ror\n    ror\n    and #$c0\n");
          return true;
       }
-      if (!compile_direct_u8_expr_to_a(ctx, expr->children[0])) {
+      if (!compile_direct_u8_expr_to_a_impl(ctx, expr->children[0], value == 0 && require_nz)) {
          return false;
       }
       for (int i = 0; i < value; i++) {
@@ -1704,6 +1711,16 @@ bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
       return true;
    }
    return false;
+}
+
+//! @brief Evaluate a direct byte in A without promising result flags.
+bool compile_direct_u8_expr_to_a(Context *ctx, ASTNode *expr) {
+   return compile_direct_u8_expr_to_a_impl(ctx, expr, false);
+}
+
+//! @brief Evaluate a direct byte in A with N/Z matching the result on every path.
+bool compile_direct_u8_expr_to_a_nz(Context *ctx, ASTNode *expr) {
+   return compile_direct_u8_expr_to_a_impl(ctx, expr, true);
 }
 
 //! @brief Recognize the X-backed counted-loop variable as index + small constant.
@@ -2595,7 +2612,7 @@ static bool compile_direct_u8_test_branch_false(ASTNode *expr, Context *ctx,
             it has no fixed address, but the direct expression lowerer can still
             keep it entirely in A/Y.  Let that path handle the complete test
             instead of falling through to generic pointer/scratch lowering. */
-         if (!compile_direct_u8_expr_to_a(ctx, expr)) {
+         if (!compile_direct_u8_expr_to_a_nz(ctx, expr)) {
             return false;
          }
          emit(&es_code, invert ? "    bne %s\n" : "    beq %s\n", false_label);
@@ -2608,7 +2625,7 @@ static bool compile_direct_u8_test_branch_false(ASTNode *expr, Context *ctx,
    else {
       operand = classify_direct_byte_operand(ctx, expr, false);
       if (!direct_byte_operand_is_plain_uint8(&operand)) {
-         if (!compile_direct_u8_expr_to_a(ctx, expr)) {
+         if (!compile_direct_u8_expr_to_a_nz(ctx, expr)) {
             return false;
          }
          emit(&es_code, invert ? "    bne %s\n" : "    beq %s\n", false_label);
