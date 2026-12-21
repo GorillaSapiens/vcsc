@@ -1,0 +1,43 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+const uint8_t x := 5;
+uint8_t errors;
+
+static uint8_t pair(uint8_t a, uint8_t b) { return a * 10 + b; }
+static uint8_t pair_assign(uint8_t a, uint8_t b) { return a * 10 + b; }
+static uint8_t inline_value(uint8_t v) { return v + 1; }
+static void inline_ref(ref uint8_t v) { v++; }
+static uint8_t inside_shadow(uint8_t v) { return v + 1; }
+
+inline uint8_t forward_local(void) {
+   {
+      uint8_t y := 45;
+      uint8_t result := inline_value(y);
+      inline_ref(y);
+      if (y != 46) { errors |= 16; }
+      return result;
+   }
+   return 0;
+}
+
+void main(void) {
+   uint8_t n := 3;
+   uint8_t result := pair(n, n++);
+   if (result != 33 || n != 4) { errors |= 1; }
+   result := pair_assign(n, n := 5);
+   if (result != 45 || n != 5) { errors |= 4; }
+   uint8_t y := 5;
+   if (forward_local() != 46) { errors |= 2; }
+   if (y != 5) { errors |= 32; }
+   {
+      uint8_t x := 45;
+      if (inside_shadow(x) != 46) { errors |= 8; }
+   }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

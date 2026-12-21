@@ -237,6 +237,24 @@ static bool build_analysis_caller_context(const ASTNode *caller, Context *ctx) {
    return true;
 }
 
+//! @brief Check AST ownership without following source-inline expansions.
+static bool subtree_contains_node(const ASTNode *node, const ASTNode *target) {
+   if (!node) return false;
+   if (node == target) return true;
+   for (int i = 0; i < node->count; i++) {
+      if (subtree_contains_node(node->children[i], target)) return true;
+   }
+   return false;
+}
+
+/* The call census reports the ordinary activation owner. A call from inside
+   a source-inline expansion instead uses that expansion's own names and
+   storage. The owner's analysis context cannot resolve its actuals. */
+static bool callsite_uses_caller_context(const ASTNode *caller, const ASTNode *callsite) {
+   return caller && function_has_body(caller) &&
+      subtree_contains_node(caller->children[2], callsite);
+}
+
 //! @brief Resolve one actual to fixed read/write base expressions plus byte offset.
 static bool fixed_caller_actual(ASTNode *actual, const ASTNode *caller,
                                 ContextEntry *actual_entry,
@@ -340,7 +358,8 @@ void analyze_optimizer_ref_specializations(ASTNode *program) {
          args = callsite->children[1];
          declarator = function_declarator_node(fn);
          params = declarator_parameter_list(declarator);
-         if (!optimizer_inline_identity_legal(fn)) {
+         if (!optimizer_inline_identity_legal(fn) ||
+             !callsite_uses_caller_context(caller, callsite)) {
             continue;
          }
 
@@ -757,8 +776,10 @@ static bool normalize_value_constant_for_parameter(const ASTNode *parameter,
 }
 
 static bool plan_one_value_parameter(const ASTNode *program, const ASTNode *fn,
-                                     const ASTNode *caller, const ASTNode *parameter,
-                                     int parameter_index, ASTNode *actual) {
+                                      const ASTNode *caller, bool uses_caller_context,
+                                      const ASTNode *parameter, int parameter_index,
+                                      ASTNode *args, int actual_index) {
+   ASTNode *actual = args->children[actual_index];
    long long constant_value = 0;
    const char *actual_name;
    ContextEntry actual_entry;
@@ -782,6 +803,7 @@ static bool plan_one_value_parameter(const ASTNode *program, const ASTNode *fn,
    /* Storage aliasing is deliberately narrower than ref specialization.  Only
       a bare object name is accepted here: compound lvalues can be added later
       once the stability proof is subobject-aware. */
+   if (!uses_caller_context) return false;
    actual_name = expr_bare_identifier_name(actual);
    if (!actual_name || !*actual_name) return false;
 
@@ -817,15 +839,22 @@ static bool plan_one_value_parameter(const ASTNode *program, const ASTNode *fn,
       return false;
    }
 
-   /* A language-const object is intrinsically stable.  A mutable ordinary
-      caller local/parameter is also stable while the caller is suspended when
-      its address never escapes.  Mutable globals and absolute/hardware-backed
+   /* A language-const object is intrinsically stable. A mutable ordinary
+      caller local/parameter is stable while the caller is suspended when
+      its address never escapes. Mutable globals and absolute/hardware-backed
       objects remain conservative fallbacks because the callee may name/change
       them independently. */
    if (!actual_entry.object_is_const) {
       if (actual_entry.is_global || actual_entry.is_absolute_ref ||
           !caller_storage_address_unexposed(caller->children[2], actual_name)) {
          return false;
+      }
+      /* Value arguments are captured left-to-right. Aliasing delays the read
+         until the callee runs, so later actuals must preserve this value. */
+      for (int i = actual_index + 1; i < args->count; i++) {
+         if (!value_formal_storage_is_readonly_unobserved(args->children[i], actual_name)) {
+            return false;
+         }
       }
    }
    else if (actual_entry.is_absolute_ref) {
@@ -880,6 +909,7 @@ void analyze_optimizer_value_specializations(ASTNode *program) {
          params = declarator_parameter_list(function_declarator_node(fn));
          if (!optimizer_inline_identity_legal(fn)) continue;
          if (!params || is_empty(params) || !args || is_empty(args)) continue;
+         bool uses_caller_context = callsite_uses_caller_context(caller, callsite);
 
          for (int i = 0; i < params->count && actual_index < args->count; i++) {
             const ASTNode *parameter = params->children[i];
@@ -889,8 +919,8 @@ void analyze_optimizer_value_specializations(ASTNode *program) {
                bool have_existing = optimizer_value_parameter_specialization(fn, i,
                                                                                &existing);
                if (!have_existing || existing.kind == INLINE_VALUE_ADDRESS) {
-                  (void)plan_one_value_parameter(program, fn, caller, parameter, i,
-                                                 args->children[actual_index]);
+                  (void)plan_one_value_parameter(program, fn, caller, uses_caller_context,
+                                                 parameter, i, args, actual_index);
                }
             }
             actual_index++;

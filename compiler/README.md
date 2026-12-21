@@ -1391,7 +1391,9 @@ For a single fixed call site, a `ref`, `const ref`, or `writeonly ref` formal ma
 use the caller's known read/write address directly rather than allocating a RAM
 slot containing that address. A by-value formal that is explicitly `const` or
 proven readonly may likewise avoid a private copy when the caller value is a
-constant or stable storage whose by-value semantics remain unchanged. Cases with
+constant or stable storage, including across evaluation of later arguments.
+Calls inside a source-inline expansion keep the ordinary ABI for parameters
+that depend on storage bindings in the expansion. Cases with
 observable storage identity, aliasing/mutation hazards, unsupported assembly
 escapes, exported ABI identity, lifecycle/contracts, or timing/placement geometry
 retain the ordinary ABI.
