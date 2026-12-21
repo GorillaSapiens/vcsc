@@ -3808,16 +3808,17 @@ static bool compile_expr_to_return_object(ASTNode *expr, Context *ctx, ContextEn
       return false;
    }
 
-   /* A directly allocated unsigned-byte object can be copied straight into a
+   /* A CPU-addressable unsigned-byte object can be copied straight into a
       one-byte memory return slot.  Keep this deliberately narrower than the
       general direct-expression initializer path so optimizer-specialized
-      parameters/locals still flow through their existing value propagation. */
+      parameters/locals still flow through their existing value propagation.
+      Swapram's logical addresses need the ordinary helper path. */
    if (ret->size == 1 && declarator_pointer_depth(ret->declarator) == 0 &&
        type_is_unsigned_integer(ret->type) && !type_is_bcd_integer(ret->type)) {
       LValueRef src;
       if (resolve_ref_argument_lvalue(ctx, expr, &src) && src.size == 1 &&
           !src.is_bitfield && !src.indirect && !src.needs_runtime_address &&
-          !src.is_absolute_ref && !src.is_ref &&
+          !src.is_absolute_ref && !src.is_ref && !src.is_swapram &&
           (src.is_global || src.is_static || src.is_zeropage) &&
           declarator_pointer_depth(src.declarator) == 0 &&
           !type_is_signed_integer(src.type) && !type_is_bcd_integer(src.type)) {

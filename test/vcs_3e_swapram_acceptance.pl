@@ -130,6 +130,44 @@ bank3 void simulator_done(void) { while (1) { } }
 bank3 void main(void) { failure := 0; lower(); asm jmp simulator_done; }
 SRC
 
+my ($return_src)=run_program('swapram_return', <<'SRC');
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+uint8_t failure;
+uint8_t observed;
+uint8_t index;
+struct Pair { uint8_t first; uint8_t second; };
+swapram uint8_t value;
+swapram Pair pair;
+swapram uint8_t values[3];
+bank0 uint8_t return_byte(void) { return value; }
+bank0 uint8_t return_copy(void) { uint8_t copy := value; return copy; }
+bank3 uint8_t return_field(void) { return pair.second; }
+bank0 uint8_t return_indexed(void) { return values[index]; }
+bank3 void simulator_done(void) { while (1) { } }
+bank3 void main(void) {
+   value := 67;
+   pair.first := 18;
+   pair.second := 89;
+   index := 2;
+   values[index] := 123;
+
+   observed := return_byte();
+   if (observed != 67) { failure |= 1; }
+   if (return_copy() != 67) { failure |= 2; }
+   if (return_field() != 89) { failure |= 4; }
+   if (return_indexed() != 123) { failure |= 8; }
+   asm jmp simulator_done;
+}
+SRC
+my $return_asm=File::Spec->catfile($tmp,'swapram_return.s26');
+require_ok('compile swapram return source',$cc1,'-I',$vcs,'-o',$return_asm,$return_src);
+my $return_text=read_file($return_asm);
+for my $name (qw(return_byte return_field return_indexed)) {
+   my ($body)=$return_text =~ /^\.proc \Q$name\E\n(.*?)^\.endproc\b/ms;
+   defined($body) && $body =~ /\bjsr swapram_read1\b/
+      or die "$name did not read through swapram_read1\n$return_text";
+}
+
 my $init_source=<<'SRC';
 instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
 uint8_t failure;
