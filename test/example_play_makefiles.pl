@@ -69,7 +69,7 @@ find({no_chdir=>1,wanted=>sub {
    defined($play_header) or die "multi-bin example lacks play target: $rel\n";
    $play_body =~ /\bfor\s+\w+\s+in\s+.+;\s*do\b/s
       or die "multi-bin example play target is not a shell for loop: $rel\n";
-   $play_body =~ /\bstella\b/
+   $play_body =~ /(?:^|[;\n])[ \t]*(?:stella|\$\(STELLA\))(?=\s|$)/
       or die "multi-bin example play loop does not invoke Stella: $rel\n";
 }},$examples);
 

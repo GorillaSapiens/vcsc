@@ -127,3 +127,6 @@ new	cooperating_layers_score_below	-	04_renderers/cooperating_layers/score_below
 new	cinder_run	-	06_games/cinder_run	Makefile
 new	chess	-	06_games/chess	Makefile
 new	bankswitching_bef	-	07_diagnostics/bankswitching/bef	Makefile
+new	bankswitching_eff	-	07_diagnostics/bankswitching/eff	Makefile
+new	bankswitching_x07	-	07_diagnostics/bankswitching/x07	Makefile
+new	bankswitching_sb	-	07_diagnostics/bankswitching/sb	Makefile
