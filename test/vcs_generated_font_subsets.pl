@@ -114,6 +114,7 @@ my @cases=(
    [qw(3e 3e_diagnostic.c26)],
    [qw(dpc dpc_diagnostic.c26)],
    [qw(x07 x07_diagnostic.c26)],
+   [qw(sb sb_diagnostic.c26)],
    [qw(eff eff_diagnostic.c26)],
 );
 
@@ -138,7 +139,9 @@ for my $case (@cases) {
    # X07 generates its C call matrix, not its font data, in an ordinary build.
    my @perl_commands=grep { m{/definitely/missing/perl} } split /\n/,$dry_out;
    @perl_commands=grep { !m{/definitely/missing/perl\s+make_matrix\.pl\s+>} } @perl_commands
-      if $dir eq 'x07';
+       if $dir eq 'x07';
+    @perl_commands=grep { !m{/definitely/missing/perl\s+\.\./bef/make_matrix\.pl\s+} } @perl_commands
+       if $dir eq 'sb';
    !@perl_commands or die "$dir ordinary build unexpectedly requires Perl\n";
 
    my $text=slurp(File::Spec->catfile($srcdir,$source));

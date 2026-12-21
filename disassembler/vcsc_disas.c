@@ -72,7 +72,8 @@ typedef enum {
    MAP_DF = VCSC_VIDEO_MAP_DF,
    MAP_EF = VCSC_VIDEO_MAP_EF,
    MAP_EFF = VCSC_VIDEO_MAP_EFF,
-   MAP_X07 = VCSC_VIDEO_MAP_X07
+   MAP_X07 = VCSC_VIDEO_MAP_X07,
+   MAP_SB = VCSC_VIDEO_MAP_SB
 } mapper_t;
 
 static const struct {
@@ -84,7 +85,8 @@ static const struct {
    { MAP_DF,  "DF",  "df",  "DFDF", "DFSC", 32u, 15u },
    { MAP_EF,  "EF",  "ef",  "EFEF", "EFSC", 16u,  1u },
    { MAP_EFF, "EFF", "eff", "EFFB", NULL,   16u,  1u },
-   { MAP_X07, "X07", "x07", "X07\0", NULL,  16u,  0u }
+   { MAP_X07, "X07", "x07", "X07\0", NULL,  16u,  0u },
+   { MAP_SB,  "SB",  "sb",  "SB\0",  NULL,  32u, 31u }
 };
 
 #define LARGE_4K_COUNT (sizeof(large_4k_mappers) / sizeof(large_4k_mappers[0]))
@@ -101,7 +103,8 @@ static mapper_t signed_large_4k_mapper(const uint8_t *rom, size_t size)
 {
    size_t i;
    for (i = 0; i < LARGE_4K_COUNT; ++i) {
-      if (size != large_4k_mappers[i].banks * 4096u) continue;
+      if (size != large_4k_mappers[i].banks * 4096u &&
+          !(large_4k_mappers[i].mapper == MAP_SB && size == 262144u)) continue;
       if (memcmp(rom + size - 8u, large_4k_mappers[i].tag, 4u) == 0 ||
           (large_4k_mappers[i].sc_tag &&
            memcmp(rom + size - 8u, large_4k_mappers[i].sc_tag, 4u) == 0))
@@ -907,7 +910,7 @@ static void usage(const char *argv0)
       "   -i, --input <file>       compatibility alias for positional input\n"
       "   -o, --output <file>      write generated VCSC assembly (.s26)\n"
       "       --container <name>   force 2IN1|4IN1|8IN1|32IN1 outer container topology\n"
-      "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07\n"
+      "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07|sb\n"
       "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
       "       --reset-bank <n>     force power-on/reset physical bank\n"
       "       --ignore-signature  infer from RESET flow without mapper signature priors\n"
@@ -1390,7 +1393,7 @@ static int mapper_dimensions(mapper_t mapper, size_t rom_size,
    size_t large = large_4k_index(mapper);
    if (large < LARGE_4K_COUNT) {
       *bank_size = 4096u;
-      *bank_count = large_4k_mappers[large].banks;
+      *bank_count = mapper == MAP_SB && rom_size == 262144u ? 64u : large_4k_mappers[large].banks;
       return rom_size == *bank_size * *bank_count;
    }
    switch (mapper) {
@@ -3039,7 +3042,8 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
    if (a->mapper == MAP_FA2) a->reset_bank = 0u;
    {
       size_t large = large_4k_index(a->mapper);
-      if (large < LARGE_4K_COUNT) a->reset_bank = large_4k_mappers[large].reset_bank;
+      if (large < LARGE_4K_COUNT)
+         a->reset_bank = a->mapper == MAP_SB ? a->bank_count - 1u : large_4k_mappers[large].reset_bank;
    }
    if (a->mapper == MAP_JANE) a->reset_bank = 1u;
    if (a->mapper == MAP_0840) a->reset_bank = 0u;
@@ -3865,10 +3869,11 @@ static int cart_target_offset(const bank_t *b, uint16_t address, size_t *off)
    return *off < b->size;
 }
 
-static int selector_bank(mapper_t mapper, uint16_t address, size_t active, size_t *bank)
+static int selector_bank(const analysis_t *a, uint16_t address, size_t active, size_t *bank)
 {
+   mapper_t mapper = a->mapper;
    uint16_t bus = (uint16_t)(address & 0x1fffu);
-   if (vcsc_large_4k_selector(mapper, bus, active, bank)) return 1;
+   if (vcsc_large_4k_selector(mapper, bus, active, a->bank_count, bank)) return 1;
    switch (mapper) {
    case MAP_F8:
    case MAP_DPC:
@@ -3990,7 +3995,7 @@ static int instruction_selector_bank(const analysis_t *a,
    if (instruction_flow(opcode) != FLOW_NEXT) return 0;
    if (!(opcode_memory_access(opcode) & (ACCESS_READ | ACCESS_WRITE))) return 0;
    if (!resolve_effective_address(state, mode, operand, &effective)) return 0;
-   return selector_bank(a->mapper, effective, active, bank);
+   return selector_bank(a, effective, active, bank);
 }
 
 /* Broad partial-address decoders can be selected by an indexed access even
@@ -4028,7 +4033,7 @@ static int broad_indexed_selector_possibilities(const analysis_t *a,
    for (i = 0u; i < 256u; ++i) {
       size_t bank;
       uint16_t effective = (uint16_t)(operand + i);
-      if (selector_bank(a->mapper, effective, active, &bank) && bank < a->bank_count) {
+      if (selector_bank(a, effective, active, &bank) && bank < a->bank_count) {
          if (bank < 64u) mask |= UINT64_C(1) << bank;
       }
       else none = 1;
@@ -4499,7 +4504,7 @@ static int eff_sda_address(const analysis_t *a, uint16_t address)
 static size_t large_4k_rom_read_bank(const analysis_t *a, size_t bank, uint16_t address)
 {
    size_t next;
-   if (is_cart_address(address) && vcsc_large_4k_selector(a->mapper, address, bank, &next))
+   if (is_cart_address(address) && vcsc_large_4k_selector(a->mapper, address, bank, a->bank_count, &next))
       return next;
    return bank;
 }
@@ -4561,6 +4566,7 @@ static provenance_t state_operand_provenance(const analysis_t *a, size_t bank,
    uint16_t bus;
    if (mode == AM_IMMEDIATE) return immediate_source;
    if (!resolve_effective_address(state, mode, operand, &address)) return PROVENANCE_NONE;
+   address = vcsc_mapper_device_bus(a->mapper, address, a->bank_count);
    if (state_riot_ram_alias(address, &ram_address))
       return state->zp_source[ram_address];
    bus = (uint16_t)(address & 0x1fffu);
@@ -4605,6 +4611,7 @@ static display_provenance_t state_operand_display_provenance(
       return display_provenance_single(immediate_source);
    if (!resolve_effective_address(state, mode, operand, &address))
       return display_provenance_none();
+   address = vcsc_mapper_device_bus(a->mapper, address, a->bank_count);
    if (state_riot_ram_alias(address, &ram_address))
       return state_zp_get_display_source(state, ram_address);
    bus = (uint16_t)(address & 0x1fffu);
@@ -4641,6 +4648,7 @@ static int state_read_byte(const analysis_t *a, size_t bank,
 {
    uint8_t ram_address;
    size_t off;
+   address = vcsc_mapper_device_bus(a->mapper, address, a->bank_count);
    if ((a->mapper == MAP_GL && gl_intercepted_read(address)) || eff_sda_address(a, address))
       return 0;
    if (state_riot_ram_alias(address, &ram_address))
@@ -4844,6 +4852,7 @@ static void state_apply_memory_write(const analysis_t *a,
       return;
    }
 
+   address = vcsc_mapper_device_bus(a->mapper, address, a->bank_count);
    if (!state_riot_ram_alias(address, &ram_address)) {
       uint32_t write_key;
       if (cartram_provenance_key(a, mapper_config, address, 1, &write_key)) {
@@ -5791,7 +5800,7 @@ static int speculative_direct_mapper_hardware_access(const analysis_t *a,
    /* Ordinary address-triggered bankswitchers consume either bus direction at
     * their selector.  Keep this ahead of the generic "no write sink" test so
     * a legitimate write-triggered switch is not mistaken for a store to ROM. */
-   if (selector_bank(a->mapper, effective, 0u, &selected_bank)) return 1;
+   if (selector_bank(a, effective, 0u, &selected_bank)) return 1;
    if (a->mapper == MAP_F0 && bus == 0x1ff0u) return 1;
    if (a->mapper == MAP_EFF && bus >= 0x1ff0u && bus <= 0x1ff4u)
       return bus != 0x1ff4u || !(access & ACCESS_WRITE);
@@ -7267,6 +7276,16 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
              resolve_effective_address(&item.state, mode, operand, &selector_effective))
             switched_specific = (selector_effective & 0x180fu) == 0x080du &&
                (successor_bank != bi || mode == AM_ABSOLUTE);
+         /* SB shares low-space decodes with smaller mappers. An explicit
+          * read in its canonical selector block (including RESET's
+          * same-bank strobe) is evidence; incidental aliases are not. */
+         if (a->mapper == MAP_SB &&
+             resolve_effective_address(&item.state, mode, operand, &selector_effective)) {
+            uint16_t bus = (uint16_t)(selector_effective & 0x1fffu);
+            switched_specific = (opcode_memory_access(opcode) & ACCESS_READ) &&
+               bus >= 0x0800u && bus < 0x0800u + a->bank_count &&
+               (successor_bank != bi || mode == AM_ABSOLUTE);
+         }
          /* JANE overlaps ordinary F6 at $1FF8/$1FF9.  Those two addresses
           * cannot prove JANE merely because the JANE hypothesis interprets
           * them that way; only JANE's exclusive $1FF0/$1FF1 selectors are
@@ -8397,7 +8416,7 @@ static uint8_t *speculative_dead_reachability(const analysis_t *a)
              * prefilter conservative; speculative_flow() does the stateful
              * final check. */
             if (mode == AM_ABSOLUTE &&
-                selector_bank(a->mapper, operand, bi, &successor_bank) &&
+                selector_bank(a, operand, bi, &successor_bank) &&
                 successor_bank >= a->bank_count)
                successor_bank = bi;
             if (tooff < a->banks[successor_bank].size &&
@@ -10207,6 +10226,7 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
    case MAP_DF:
    case MAP_EF:
    case MAP_X07:
+   case MAP_SB:
       return mapper_tail_signature_matches(a->rom, a->rom_size, a->mapper);
    case MAP_CV:
    case MAP_WD:
@@ -10619,8 +10639,8 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
                                       analysis_size, 0))
          return 0;
    }
-   if (opt->ignore_signature)
-      for (i = 0u; i < LARGE_4K_COUNT; ++i)
+   for (i = 0u; i < LARGE_4K_COUNT; ++i)
+      if (opt->ignore_signature || large_4k_mappers[i].mapper == MAP_SB)
          if (!mapper_hypothesis_add_cart(detail, large_4k_mappers[i].mapper,
                                          analysis_rom, analysis_size, 0))
             return 0;

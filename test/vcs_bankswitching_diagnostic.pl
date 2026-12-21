@@ -381,7 +381,31 @@ sub run_stella_certification {
        require_ok('build X07 failure fixture','make','--no-print-directory','-C',$x07_example,"BUILD_DIR=$build");
        $run_one->(label=>'x07_ordered_fail',mapper=>'X07',start=>15,rom=>$rom,result=>'fail',cart=>'X07');
     }
-    my $eff_example=File::Spec->catdir($repo,qw(examples 07_diagnostics bankswitching eff));
+     my $sb_example=File::Spec->catdir($repo,qw(examples 07_diagnostics bankswitching sb));
+     for my $size (128,256) {
+        my $label="sb${size}_ordered_pass";
+        next unless $selected->($label);
+        my $build=File::Spec->catdir($stella_tmp,$label);
+        my $rom=File::Spec->catfile($build,"sb${size}_diagnostic.bin");
+        require_ok("build public SB $size KiB diagnostic",'make','--no-print-directory','-C',$sb_example,"BUILD_DIR=$build",$rom);
+        $run_one->(label=>$label,mapper=>'AUTO',cart=>'SB',rom=>$rom, attempts=>1);
+     }
+     if ($selected->('sb128_ordered_fail')) {
+        my $build=File::Spec->catdir($stella_tmp,'sb-failure-fixture');
+        make_path($build);
+        my $source=read_file(File::Spec->catfile($sb_example,'sb_diagnostic.c26'));
+        ($source =~ s/^   draw_result\(\);$/   failure := 1;\n   draw_result();/m)==1
+           or die "missing SB result handoff\n";
+        my $path=File::Spec->catfile($build,'sb_failure.c26');
+        open(my $fh,'>',$path) or die "write $path: $!\n";
+        print {$fh} $source;
+        close($fh) or die "close $path: $!\n";
+        my $rom=File::Spec->catfile($build,'sb128_diagnostic.bin');
+        require_ok('build SB failure fixture','make','--no-print-directory','-C',$sb_example,
+                   "BUILD_DIR=$build","SOURCE=$path",$rom);
+        $run_one->(label=>'sb128_ordered_fail',mapper=>'AUTO',cart=>'SB',rom=>$rom,result=>'fail',attempts=>1);
+     }
+     my $eff_example=File::Spec->catdir($repo,qw(examples 07_diagnostics bankswitching eff));
     for my $failed (0,1) {
        my $label=$failed ? 'eff_eeprom_fail' : 'eff_eeprom_pass';
        next unless $selected->($label);

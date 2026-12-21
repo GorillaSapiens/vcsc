@@ -54,13 +54,14 @@ enum {
    VCSC_VIDEO_MAP_DF,
    VCSC_VIDEO_MAP_EF,
    VCSC_VIDEO_MAP_EFF,
-   VCSC_VIDEO_MAP_X07
+   VCSC_VIDEO_MAP_X07,
+   VCSC_VIDEO_MAP_SB
 };
 
 /* Shared decoder for the large, directly selected 4K ROM mappers. The
  * caller supplies the active physical bank for X07's conditional decoder. */
 static inline int vcsc_large_4k_selector(int mapper, uint16_t bus,
-                                         size_t active, size_t *next)
+                                         size_t active, size_t count, size_t *next)
 {
    uint16_t base, end;
    bus &= 0x1fffu;
@@ -69,6 +70,10 @@ static inline int vcsc_large_4k_selector(int mapper, uint16_t bus,
    case VCSC_VIDEO_MAP_DF: base = 0x1fc0u; end = 0x1fe0u; break;
    case VCSC_VIDEO_MAP_EF:
    case VCSC_VIDEO_MAP_EFF: base = 0x1fe0u; end = 0x1ff0u; break;
+   case VCSC_VIDEO_MAP_SB:
+      if ((bus & 0x1800u) != 0x0800u) return 0;
+      *next = bus & (count - 1u);
+      return 1;
    case VCSC_VIDEO_MAP_X07:
       if ((bus & 0x180fu) == 0x080du) {
          *next = (bus >> 4) & 15u;
@@ -84,6 +89,13 @@ static inline int vcsc_large_4k_selector(int mapper, uint16_t bus,
    if (bus < base || bus >= end) return 0;
    *next = bus - base;
    return 1;
+}
+
+/* SB forwards selector accesses to the console with the address masked. */
+static inline uint16_t vcsc_mapper_device_bus(int mapper, uint16_t bus, size_t count)
+{
+   return mapper == VCSC_VIDEO_MAP_SB && (bus & 0x1800u) == 0x0800u
+          ? (uint16_t)(bus & (0x17ffu + count)) : bus;
 }
 
 int vcsc_dynamic_video_probe(const uint8_t *rom, size_t rom_size,

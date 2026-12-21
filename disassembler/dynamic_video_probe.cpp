@@ -108,7 +108,7 @@ private:
    bool select_bank(uint16_t bus)
    {
       size_t next = bank_;
-      if (vcsc_large_4k_selector(mapper_, bus, bank_, &next)) {
+      if (vcsc_large_4k_selector(mapper_, bus, bank_, bank_count_, &next)) {
          if (next < bank_count_) bank_ = next;
          return true;
       }
@@ -232,9 +232,10 @@ private:
 
    uint8_t read(uint16_t address)
    {
-      const uint16_t bus = bus_address(address);
+      uint16_t bus = bus_address(address);
       if (bus & 0x1000u) return cart_read(bus);
       (void)select_bank(bus);
+      bus = vcsc_mapper_device_bus(mapper_, bus, bank_count_);
       if (tia_selected(bus)) {
          const uint8_t reg = static_cast<uint8_t>(bus & 0x3fu);
          if (reg >= 0x08u && reg <= 0x0du) return 0x80u;
@@ -259,12 +260,13 @@ private:
 
    void write(uint16_t address, uint8_t value)
    {
-      const uint16_t bus = bus_address(address);
+      uint16_t bus = bus_address(address);
       if (bus & 0x1000u) {
          cart_write(bus, value);
          return;
       }
       (void)select_bank(bus);
+      bus = vcsc_mapper_device_bus(mapper_, bus, bank_count_);
       if (tia_selected(bus)) {
          const uint16_t reg = static_cast<uint16_t>(bus & 0x3fu);
          if (reg == 0x00u || reg == 0x02u) queue_write(reg, value);
@@ -393,6 +395,7 @@ extern "C" int vcsc_dynamic_video_probe(const uint8_t *rom, size_t rom_size,
    case VCSC_VIDEO_MAP_DF:
    case VCSC_VIDEO_MAP_EF:
    case VCSC_VIDEO_MAP_X07:
+   case VCSC_VIDEO_MAP_SB:
       break;
    default:
       return 0;

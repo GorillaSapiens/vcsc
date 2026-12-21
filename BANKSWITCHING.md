@@ -16,7 +16,7 @@ shared ABI.
 
 The descriptor ABI in this document is the public ABI for `$bankcall`.
 The compiler, assembler, and linker emit the three-byte `.banktarget` field.
-F8/F8SC/F6/F6SC/F4/F4SC, BF/BFSC/DF/DFSC/EF/EFSC/EFF, X07, FA, DPC,
+F8/F8SC/F6/F6SC/F4/F4SC, BF/BFSC/DF/DFSC/EF/EFSC/EFF, SB, X07, FA, DPC,
 FA2-24/28, JANE, 0840, UA, UASW, 0FA0, WD, 3F, 3E, 3EX, FC, F0, and E0
 use the descriptor ABI: their bank-local trampolines consume the
 destination descriptor directly and carry a baked source descriptor on the
@@ -43,8 +43,8 @@ mapper support. Document any simulator or disassembler limitations explicitly.
 
 | Status | Count | Stella names |
 | --- | ---: | --- |
-| VCSC profile | 34 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `UA`, `UASW`, `WD`, `X07` |
-| No VCSC profile | 18 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `SB`, `TVBOY`, `WF8` |
+| VCSC profile | 35 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `X07` |
+| No VCSC profile | 17 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY`, `WF8` |
 | Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
 | Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
 | Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
@@ -65,6 +65,8 @@ Compatibility details that affect profile selection:
   banked 256-byte RAM window (`CartE7.hxx`) are not provided by VCSC's E0 profile.
 - **EFF** reuses EF's ROM selectors and adds a 2 KiB I²C EEPROM. The library's
   byte API and EEPROM diagnostic are tested in Stella, not `vcsc-sim`.
+- **SB** supports both 128 KiB and 256 KiB. Stella uses SB as the fallback at
+  these sizes, not the `SB\0\0` metadata written by VCSC.
 - **FA2 is partial**: VCSC emits clean 24K/28K payloads. Stella also handles
   wrapped images and Harmony flash persistence (`CartFA2.cxx`). **E0** is a
   supported but deliberately constrained placement model: VCSC keeps banks 6/7
@@ -244,6 +246,8 @@ Examples of useful descriptor choices include:
   base;
 - 0FA0: `$A0` or `$C0`, suitable for the canonical selector aliases;
 - X07: `$0D`, `$1D`, …, `$FD`, suitable as offsets from `$0800`;
+- SB: physical file-bank index as an offset from `$0800`, using reads to
+  avoid writes to the underlying TIA;
 - WD: `1` or `2`, selecting the two relocation-safe compiler arrangements via
   raw `op1C` absolute-X reads from `$0038` (`$39` / `$3A`);
 - 3EX: lower selectable ROM bank number `$00-$FE`; `$FF` identifies the fixed

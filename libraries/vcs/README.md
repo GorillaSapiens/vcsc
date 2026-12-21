@@ -702,8 +702,17 @@ The complete public mapper-signature catalog (including unbanked profiles) is
 `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
-`3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
+`3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
 the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
+
+`SB/mapper.c26` emits thirty-two 4 KiB file banks by default (128 KiB).
+Set `VCSC_SB_BANKS=64` in every translation unit to build 256 KiB instead.
+Logical `bank0` is the final physical file bank (the power-on bank); `bank1`,
+`bank2`, and so on map to physical banks 0, 1, and so on. Any access in
+`$0800–$0FFF` selects the bank from the low five or six bits of the address,
+respectively. The descriptor ABI reads `$0800 + file_index`, avoiding writes
+to the TIA underneath the selectors. Keep ordinary TIA accesses out of that
+address range. `SB\0\0` is VCSC metadata, not a Stella detection tag.
 
 `X07/mapper.c26` emits sixteen 4 KiB file banks with direct selectors
 `$080D + 16*n`. The replicated reset bridge reads `$080D` to enter bank 0.

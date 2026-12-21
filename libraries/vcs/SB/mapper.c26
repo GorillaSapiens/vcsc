@@ -1,0 +1,412 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+
+include "vcs.c26"
+
+// SUPERbanking: final physical bank is logical bank0. Other logical banks
+// run in ascending file order. Both ROM sizes have the same selector base.
+#ifndef VCSC_SB_BANKS
+alias VCSC_SB_BANKS 32
+#endif
+
+cartridge {
+   $bankcall
+   $fill:0xff $signature:SB
+   $trampoline_offset:0x0f00 $trampoline_size:0x00e0
+   $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012
+   $vectors_offset:0x0ffa $vectors_size:0x0006
+};
+
+bank bank0 {
+#if VCSC_SB_BANKS == 32
+   $image_size:0x1000 $file_index:31 $image_offset:0x0000
+   $select_access:0x081f $bankcall_descriptor:0x1f
+#elif VCSC_SB_BANKS == 64
+   $image_size:0x1000 $file_index:63 $image_offset:0x0000
+   $select_access:0x083f $bankcall_descriptor:0x3f
+#else
+   VCSC_SB_BANKS_must_be_32_or_64
+#endif
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000 $startup
+};
+mem bank0 { $start:0xf000 $size:0x0f00 $ro $bank:bank0 $priority:2 };
+bank bank1 {
+   $image_size:0x1000 $file_index:0 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0800 $bankcall_descriptor:0x00
+};
+mem bank1 { $start:0xd000 $size:0x0f00 $ro $bank:bank1 };
+bank bank2 {
+   $image_size:0x1000 $file_index:1 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0801 $bankcall_descriptor:0x01
+};
+mem bank2 { $start:0xb000 $size:0x0f00 $ro $bank:bank2 };
+bank bank3 {
+   $image_size:0x1000 $file_index:2 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0802 $bankcall_descriptor:0x02
+};
+mem bank3 { $start:0x9000 $size:0x0f00 $ro $bank:bank3 };
+bank bank4 {
+   $image_size:0x1000 $file_index:3 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0803 $bankcall_descriptor:0x03
+};
+mem bank4 { $start:0x7000 $size:0x0f00 $ro $bank:bank4 };
+bank bank5 {
+   $image_size:0x1000 $file_index:4 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0804 $bankcall_descriptor:0x04
+};
+mem bank5 { $start:0x5000 $size:0x0f00 $ro $bank:bank5 };
+bank bank6 {
+   $image_size:0x1000 $file_index:5 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0805 $bankcall_descriptor:0x05
+};
+mem bank6 { $start:0x3000 $size:0x0f00 $ro $bank:bank6 };
+bank bank7 {
+   $image_size:0x1000 $file_index:6 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0806 $bankcall_descriptor:0x06
+};
+mem bank7 { $start:0x1000 $size:0x0f00 $ro $bank:bank7 };
+bank bank8 {
+   $image_size:0x1000 $file_index:7 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0807 $bankcall_descriptor:0x07
+};
+mem bank8 { $start:0xf000 $size:0x0f00 $ro $bank:bank8 };
+bank bank9 {
+   $image_size:0x1000 $file_index:8 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0808 $bankcall_descriptor:0x08
+};
+mem bank9 { $start:0xd000 $size:0x0f00 $ro $bank:bank9 };
+bank bank10 {
+   $image_size:0x1000 $file_index:9 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0809 $bankcall_descriptor:0x09
+};
+mem bank10 { $start:0xb000 $size:0x0f00 $ro $bank:bank10 };
+bank bank11 {
+   $image_size:0x1000 $file_index:10 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x080a $bankcall_descriptor:0x0a
+};
+mem bank11 { $start:0x9000 $size:0x0f00 $ro $bank:bank11 };
+bank bank12 {
+   $image_size:0x1000 $file_index:11 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x080b $bankcall_descriptor:0x0b
+};
+mem bank12 { $start:0x7000 $size:0x0f00 $ro $bank:bank12 };
+bank bank13 {
+   $image_size:0x1000 $file_index:12 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x080c $bankcall_descriptor:0x0c
+};
+mem bank13 { $start:0x5000 $size:0x0f00 $ro $bank:bank13 };
+bank bank14 {
+   $image_size:0x1000 $file_index:13 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x080d $bankcall_descriptor:0x0d
+};
+mem bank14 { $start:0x3000 $size:0x0f00 $ro $bank:bank14 };
+bank bank15 {
+   $image_size:0x1000 $file_index:14 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x080e $bankcall_descriptor:0x0e
+};
+mem bank15 { $start:0x1000 $size:0x0f00 $ro $bank:bank15 };
+bank bank16 {
+   $image_size:0x1000 $file_index:15 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x080f $bankcall_descriptor:0x0f
+};
+mem bank16 { $start:0xf000 $size:0x0f00 $ro $bank:bank16 };
+bank bank17 {
+   $image_size:0x1000 $file_index:16 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0810 $bankcall_descriptor:0x10
+};
+mem bank17 { $start:0xd000 $size:0x0f00 $ro $bank:bank17 };
+bank bank18 {
+   $image_size:0x1000 $file_index:17 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0811 $bankcall_descriptor:0x11
+};
+mem bank18 { $start:0xb000 $size:0x0f00 $ro $bank:bank18 };
+bank bank19 {
+   $image_size:0x1000 $file_index:18 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0812 $bankcall_descriptor:0x12
+};
+mem bank19 { $start:0x9000 $size:0x0f00 $ro $bank:bank19 };
+bank bank20 {
+   $image_size:0x1000 $file_index:19 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0813 $bankcall_descriptor:0x13
+};
+mem bank20 { $start:0x7000 $size:0x0f00 $ro $bank:bank20 };
+bank bank21 {
+   $image_size:0x1000 $file_index:20 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0814 $bankcall_descriptor:0x14
+};
+mem bank21 { $start:0x5000 $size:0x0f00 $ro $bank:bank21 };
+bank bank22 {
+   $image_size:0x1000 $file_index:21 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0815 $bankcall_descriptor:0x15
+};
+mem bank22 { $start:0x3000 $size:0x0f00 $ro $bank:bank22 };
+bank bank23 {
+   $image_size:0x1000 $file_index:22 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0816 $bankcall_descriptor:0x16
+};
+mem bank23 { $start:0x1000 $size:0x0f00 $ro $bank:bank23 };
+bank bank24 {
+   $image_size:0x1000 $file_index:23 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0817 $bankcall_descriptor:0x17
+};
+mem bank24 { $start:0xf000 $size:0x0f00 $ro $bank:bank24 };
+bank bank25 {
+   $image_size:0x1000 $file_index:24 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0818 $bankcall_descriptor:0x18
+};
+mem bank25 { $start:0xd000 $size:0x0f00 $ro $bank:bank25 };
+bank bank26 {
+   $image_size:0x1000 $file_index:25 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0819 $bankcall_descriptor:0x19
+};
+mem bank26 { $start:0xb000 $size:0x0f00 $ro $bank:bank26 };
+bank bank27 {
+   $image_size:0x1000 $file_index:26 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x081a $bankcall_descriptor:0x1a
+};
+mem bank27 { $start:0x9000 $size:0x0f00 $ro $bank:bank27 };
+bank bank28 {
+   $image_size:0x1000 $file_index:27 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x081b $bankcall_descriptor:0x1b
+};
+mem bank28 { $start:0x7000 $size:0x0f00 $ro $bank:bank28 };
+bank bank29 {
+   $image_size:0x1000 $file_index:28 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x081c $bankcall_descriptor:0x1c
+};
+mem bank29 { $start:0x5000 $size:0x0f00 $ro $bank:bank29 };
+bank bank30 {
+   $image_size:0x1000 $file_index:29 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x081d $bankcall_descriptor:0x1d
+};
+mem bank30 { $start:0x3000 $size:0x0f00 $ro $bank:bank30 };
+bank bank31 {
+   $image_size:0x1000 $file_index:30 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x081e $bankcall_descriptor:0x1e
+};
+mem bank31 { $start:0x1000 $size:0x0f00 $ro $bank:bank31 };
+
+#if VCSC_SB_BANKS == 64
+bank bank32 {
+   $image_size:0x1000 $file_index:31 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x081f $bankcall_descriptor:0x1f
+};
+mem bank32 { $start:0xf000 $size:0x0f00 $ro $bank:bank32 };
+bank bank33 {
+   $image_size:0x1000 $file_index:32 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0820 $bankcall_descriptor:0x20
+};
+mem bank33 { $start:0xd000 $size:0x0f00 $ro $bank:bank33 };
+bank bank34 {
+   $image_size:0x1000 $file_index:33 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0821 $bankcall_descriptor:0x21
+};
+mem bank34 { $start:0xb000 $size:0x0f00 $ro $bank:bank34 };
+bank bank35 {
+   $image_size:0x1000 $file_index:34 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0822 $bankcall_descriptor:0x22
+};
+mem bank35 { $start:0x9000 $size:0x0f00 $ro $bank:bank35 };
+bank bank36 {
+   $image_size:0x1000 $file_index:35 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0823 $bankcall_descriptor:0x23
+};
+mem bank36 { $start:0x7000 $size:0x0f00 $ro $bank:bank36 };
+bank bank37 {
+   $image_size:0x1000 $file_index:36 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0824 $bankcall_descriptor:0x24
+};
+mem bank37 { $start:0x5000 $size:0x0f00 $ro $bank:bank37 };
+bank bank38 {
+   $image_size:0x1000 $file_index:37 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0825 $bankcall_descriptor:0x25
+};
+mem bank38 { $start:0x3000 $size:0x0f00 $ro $bank:bank38 };
+bank bank39 {
+   $image_size:0x1000 $file_index:38 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0826 $bankcall_descriptor:0x26
+};
+mem bank39 { $start:0x1000 $size:0x0f00 $ro $bank:bank39 };
+bank bank40 {
+   $image_size:0x1000 $file_index:39 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0827 $bankcall_descriptor:0x27
+};
+mem bank40 { $start:0xf000 $size:0x0f00 $ro $bank:bank40 };
+bank bank41 {
+   $image_size:0x1000 $file_index:40 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0828 $bankcall_descriptor:0x28
+};
+mem bank41 { $start:0xd000 $size:0x0f00 $ro $bank:bank41 };
+bank bank42 {
+   $image_size:0x1000 $file_index:41 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0829 $bankcall_descriptor:0x29
+};
+mem bank42 { $start:0xb000 $size:0x0f00 $ro $bank:bank42 };
+bank bank43 {
+   $image_size:0x1000 $file_index:42 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x082a $bankcall_descriptor:0x2a
+};
+mem bank43 { $start:0x9000 $size:0x0f00 $ro $bank:bank43 };
+bank bank44 {
+   $image_size:0x1000 $file_index:43 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x082b $bankcall_descriptor:0x2b
+};
+mem bank44 { $start:0x7000 $size:0x0f00 $ro $bank:bank44 };
+bank bank45 {
+   $image_size:0x1000 $file_index:44 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x082c $bankcall_descriptor:0x2c
+};
+mem bank45 { $start:0x5000 $size:0x0f00 $ro $bank:bank45 };
+bank bank46 {
+   $image_size:0x1000 $file_index:45 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x082d $bankcall_descriptor:0x2d
+};
+mem bank46 { $start:0x3000 $size:0x0f00 $ro $bank:bank46 };
+bank bank47 {
+   $image_size:0x1000 $file_index:46 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x082e $bankcall_descriptor:0x2e
+};
+mem bank47 { $start:0x1000 $size:0x0f00 $ro $bank:bank47 };
+bank bank48 {
+   $image_size:0x1000 $file_index:47 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x082f $bankcall_descriptor:0x2f
+};
+mem bank48 { $start:0xf000 $size:0x0f00 $ro $bank:bank48 };
+bank bank49 {
+   $image_size:0x1000 $file_index:48 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0830 $bankcall_descriptor:0x30
+};
+mem bank49 { $start:0xd000 $size:0x0f00 $ro $bank:bank49 };
+bank bank50 {
+   $image_size:0x1000 $file_index:49 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0831 $bankcall_descriptor:0x31
+};
+mem bank50 { $start:0xb000 $size:0x0f00 $ro $bank:bank50 };
+bank bank51 {
+   $image_size:0x1000 $file_index:50 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0832 $bankcall_descriptor:0x32
+};
+mem bank51 { $start:0x9000 $size:0x0f00 $ro $bank:bank51 };
+bank bank52 {
+   $image_size:0x1000 $file_index:51 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0833 $bankcall_descriptor:0x33
+};
+mem bank52 { $start:0x7000 $size:0x0f00 $ro $bank:bank52 };
+bank bank53 {
+   $image_size:0x1000 $file_index:52 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0834 $bankcall_descriptor:0x34
+};
+mem bank53 { $start:0x5000 $size:0x0f00 $ro $bank:bank53 };
+bank bank54 {
+   $image_size:0x1000 $file_index:53 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0835 $bankcall_descriptor:0x35
+};
+mem bank54 { $start:0x3000 $size:0x0f00 $ro $bank:bank54 };
+bank bank55 {
+   $image_size:0x1000 $file_index:54 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0836 $bankcall_descriptor:0x36
+};
+mem bank55 { $start:0x1000 $size:0x0f00 $ro $bank:bank55 };
+bank bank56 {
+   $image_size:0x1000 $file_index:55 $image_offset:0x0000
+   $link_start:0xf000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0837 $bankcall_descriptor:0x37
+};
+mem bank56 { $start:0xf000 $size:0x0f00 $ro $bank:bank56 };
+bank bank57 {
+   $image_size:0x1000 $file_index:56 $image_offset:0x0000
+   $link_start:0xd000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0838 $bankcall_descriptor:0x38
+};
+mem bank57 { $start:0xd000 $size:0x0f00 $ro $bank:bank57 };
+bank bank58 {
+   $image_size:0x1000 $file_index:57 $image_offset:0x0000
+   $link_start:0xb000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x0839 $bankcall_descriptor:0x39
+};
+mem bank58 { $start:0xb000 $size:0x0f00 $ro $bank:bank58 };
+bank bank59 {
+   $image_size:0x1000 $file_index:58 $image_offset:0x0000
+   $link_start:0x9000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x083a $bankcall_descriptor:0x3a
+};
+mem bank59 { $start:0x9000 $size:0x0f00 $ro $bank:bank59 };
+bank bank60 {
+   $image_size:0x1000 $file_index:59 $image_offset:0x0000
+   $link_start:0x7000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x083b $bankcall_descriptor:0x3b
+};
+mem bank60 { $start:0x7000 $size:0x0f00 $ro $bank:bank60 };
+bank bank61 {
+   $image_size:0x1000 $file_index:60 $image_offset:0x0000
+   $link_start:0x5000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x083c $bankcall_descriptor:0x3c
+};
+mem bank61 { $start:0x5000 $size:0x0f00 $ro $bank:bank61 };
+bank bank62 {
+   $image_size:0x1000 $file_index:61 $image_offset:0x0000
+   $link_start:0x3000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x083d $bankcall_descriptor:0x3d
+};
+mem bank62 { $start:0x3000 $size:0x0f00 $ro $bank:bank62 };
+bank bank63 {
+   $image_size:0x1000 $file_index:62 $image_offset:0x0000
+   $link_start:0x1000 $cpu_start:0xf000 $map_size:0x1000
+   $select_access:0x083e $bankcall_descriptor:0x3e
+};
+mem bank63 { $start:0x1000 $size:0x0f00 $ro $bank:bank63 };
+#endif

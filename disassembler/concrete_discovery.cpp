@@ -368,7 +368,7 @@ private:
    bool select_simple_bank(uint16_t bus)
    {
       size_t next = bank_;
-      if (vcsc_large_4k_selector(mapper_, bus, bank_, &next)) {
+      if (vcsc_large_4k_selector(mapper_, bus, bank_, bank_count_, &next)) {
          if (next < bank_count_) bank_ = next;
          return true;
       }
@@ -828,7 +828,7 @@ private:
 
    uint8_t read(uint16_t address)
    {
-      const uint16_t bus = bus_address(address);
+      uint16_t bus = bus_address(address);
       if (bus & 0x1000u) return cart_read(bus);
 
       /* GameLine owns selected low-address read cycles that overlap normal
@@ -845,6 +845,7 @@ private:
          return 0u;
       }
       (void)select_simple_bank(bus);
+      bus = vcsc_mapper_device_bus(mapper_, bus, bank_count_);
       uint8_t value = 0u;
       if (tia_selected(bus)) {
          const uint8_t reg = static_cast<uint8_t>(bus & 0x3fu);
@@ -905,10 +906,11 @@ private:
 
    void write(uint16_t address, uint8_t value)
    {
-      const uint16_t bus = bus_address(address);
+      uint16_t bus = bus_address(address);
       if (bus & 0x1000u) { cart_write(bus, value); return; }
 
       (void)select_simple_bank(bus);
+      bus = vcsc_mapper_device_bus(mapper_, bus, bank_count_);
       three_write_selector(bus, value);
       if (tia_selected(bus)) {
          const uint16_t reg = static_cast<uint16_t>(bus & 0x3fu);
@@ -1131,6 +1133,7 @@ extern "C" int vcsc_concrete_discover(const uint8_t *rom, size_t rom_size,
    case VCSC_VIDEO_MAP_DF:
    case VCSC_VIDEO_MAP_EF:
    case VCSC_VIDEO_MAP_X07:
+   case VCSC_VIDEO_MAP_SB:
       break;
    case kMapDPC:
       /* DPC register/data-fetcher semantics remain intentionally outside the

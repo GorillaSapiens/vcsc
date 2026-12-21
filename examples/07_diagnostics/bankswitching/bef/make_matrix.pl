@@ -14,7 +14,7 @@ print <<'C26';
 C26
 
 if ($part ne 'main') {
-   defined($mapper) && $mapper =~ /^(?:BF|DF|EF)(?:SC)?$/ &&
+   defined($mapper) && $mapper =~ /^(?:(?:BF|DF|EF)(?:SC)?|SB)$/ &&
       $part =~ /^(?:0|16|32|48)$/ && $part < $banks
       or die "invalid matrix row group\n";
    print <<"C26";

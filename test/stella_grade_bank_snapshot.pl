@@ -122,7 +122,7 @@ my $waiting=$expect eq 'wait';
             !defined($spinner) && ($expect eq 'pass' || $expect eq 'fail'))
    or die "result must be pass, fail, or wait with a spinner glyph\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|EFF|poison)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|EFF|SB|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -400,10 +400,10 @@ my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected)
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
 
-if ($waiting || ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)$/)) {
+if ($waiting || $cart eq 'SB' || ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)$/)) {
    # Match standard FAIL positioning and colors, including the normal raster
    # when the BEF reset-only kernel must paint it independently.
-   my $upper_y=$waiting && $spinner eq '|' ? 96 : 97;
+   my $upper_y=$expect eq 'pass' ? 100 : $waiting && $spinner eq '|' ? 96 : 97;
    my $upper_x=$waiting ? 36 : 52;
    $height == 228 && $top == 16 && $ub[1] == $upper_y && $lb[1] == 114 &&
       $ub[0] == $upper_x*$scale && $lb[0] == ($cart =~ /(?:SC|X07|EFF)$/ ? 65 : 73)*$scale
@@ -413,7 +413,8 @@ if ($waiting || ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)
          my $blank=$y<13 || $y>=205 ||
                    ($x<8*$scale && ($y==15 || $y==94 || $y==113)); # HMOVE bars
          my $want=$white_at{"$x,$y"} || $logo_expected{"$x,$y"} ? '232 232 230' :
-                   $blank ? '0 0 0' : $waiting ? '28 31 167' : '102 27 0';
+                   $blank ? '0 0 0' : $waiting ? '28 31 167' :
+                   $expect eq 'pass' ? '31 110 30' : '102 27 0';
          join(' ',$rgb_at->($x,$y)) eq $want
              or die "$cart $expect color mismatch at $x,$y\n";
       }

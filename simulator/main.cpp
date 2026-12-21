@@ -71,6 +71,7 @@ struct simulator_config_t {
    int fc_mapper;
    int f0_mapper;
    int x07_mapper;
+   int sb_mapper;
    int dpc_mapper;
    size_t startup_bank;
 };
@@ -314,6 +315,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    cfg->fc_mapper = str_ieq(cfg->mapper, "FC");
    cfg->f0_mapper = str_ieq(cfg->mapper, "F0");
    cfg->x07_mapper = str_ieq(cfg->mapper, "X07");
+   cfg->sb_mapper = str_ieq(cfg->mapper, "SB");
    cfg->dpc_mapper = str_ieq(cfg->mapper, "DPC");
 
    for (size_t i = 0; i < cfg->bank_count; ++i)
@@ -337,7 +339,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
             str_ieq(cfg->mapper, "UASW") || str_ieq(cfg->mapper, "0FA0") ||
             cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper ||
             cfg->threef_mapper || cfg->threee_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
-            cfg->superchip_mapper || cfg->x07_mapper)) {
+            cfg->superchip_mapper || cfg->x07_mapper || cfg->sb_mapper)) {
          fprintf(stderr, "vcsc-sim: unsupported mapper '%s'\n", cfg->mapper);
          exit(1);
       }
@@ -365,6 +367,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
          fprintf(stderr, "vcsc-sim: X07 requires exactly sixteen physical 4K banks\n");
          exit(1);
       }
+      if (cfg->sb_mapper && cfg->bank_count != 32u && cfg->bank_count != 64u) {
+         fprintf(stderr, "vcsc-sim: SB requires 32 or 64 physical 4K banks\n");
+         exit(1);
+      }
    }
 
    for (size_t i = 0; i < cfg->bank_count; ++i) {
@@ -380,7 +386,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
          exit(1);
       }
       if ((cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
-           cfg->x07_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
+           cfg->x07_mapper || cfg->sb_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' requires an explicit fileindex\n",
                  cfg->mapper, cfg->banks[i].name);
          exit(1);
@@ -441,6 +447,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    }
    if (cfg->f0_mapper && cfg->banks[cfg->startup_bank].file_index != 15u) {
       fprintf(stderr, "vcsc-sim: F0 startup bank must be physical/file bank 15\n");
+      exit(1);
+   }
+   if (cfg->sb_mapper && cfg->banks[cfg->startup_bank].file_index != cfg->bank_count - 1u) {
+      fprintf(stderr, "vcsc-sim: SB startup bank must be the final physical/file bank\n");
       exit(1);
    }
 
@@ -1400,6 +1410,12 @@ static int bank_index_for_hotspot(uint16_t addr, size_t *bank_index) {
    if (g_cfg.fe_mapper || g_cfg.wd_mapper)
       return 0;
 
+   if (g_cfg.sb_mapper) {
+      if ((canonical & 0x1800u) != 0x0800u) return 0;
+      *bank_index = bank_index_for_file_index(canonical & (g_cfg.bank_count - 1u));
+      return 1;
+   }
+
    if (g_cfg.x07_mapper) {
       if ((canonical & 0x180fu) == 0x080du) {
          *bank_index = bank_index_for_file_index((canonical >> 4) & 15u);
@@ -1705,6 +1721,8 @@ void write_cb(uint16_t addr, uint8_t val) {
 
    if (bank_index_for_hotspot(addr, &selected)) {
       g_selected_bank = selected;
+      if (g_cfg.sb_mapper)
+         addr &= (uint16_t)(0x17ffu + g_cfg.bank_count);
       /* ROM-window hotspot writes target the cartridge and stop here.  A
          below-window selector such as 0840, UA, or 0FA0 overlays a console device, so the
          underlying write must still reach the ordinary memory/TIA model. */
@@ -1762,8 +1780,12 @@ uint8_t read_cb(uint16_t addr) {
       dpc_clock_random();
    if (dpc_register_address(addr) && (addr & 0x0fffu) < 0x0040u)
       value = dpc_read_register(addr);
-   else
-      value = peek_mem(addr);
+   else {
+      /* SB forwards the masked selector address to the underlying TIA. */
+      uint16_t device_addr = g_cfg.sb_mapper && (addr & 0x1800u) == 0x0800u
+                             ? (uint16_t)(addr & (0x17ffu + g_cfg.bank_count)) : addr;
+      value = peek_mem(device_addr);
+   }
    wd_note_selector_read(addr);
    if (trace_ops & TRACE_OP_READS) {
       if (cartridge_window_address(addr)) {

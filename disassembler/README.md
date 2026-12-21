@@ -54,7 +54,7 @@ generated source:
 ```
 
 Supported mapper overrides are `1k`, `2k`, `4k`, `4ksc`, `f8`, `f8sc`, `f6`,
-`f6sc`, `f4`, `f4sc`, `bf`, `bfsc`, `df`, `dfsc`, `ef`, `efsc`, `eff`, `x07`,
+`f6sc`, `f4`, `f4sc`, `bf`, `bfsc`, `df`, `dfsc`, `ef`, `efsc`, `eff`, `sb`, `x07`,
 `fa`, `fa2`, `dpc`, `wd`, `wdsw`, `fc`, `f0`, `e0`, `e7`, `3e`, `3f`, `gl`,
 `cm`, `cv`, `jane`, `0840`, `ua`, `uasw`, `0fa0`, `fe`, and `ar`.
 `--origin BANK:ADDRESS`, `--entry BANK:ADDRESS`,
@@ -91,7 +91,7 @@ bytes. Run `vcsc-disas --help` for the authoritative current option list.
 
 Use `--ignore-signature` to test automatic inference from the RESET vectors
 without mapper tags or static byte-pattern detector priors. It traces the
-size-compatible mapper hypotheses, including BF, DF, EF, EFF, and X07,
+size-compatible mapper hypotheses, including BF, DF, EF, EFF, SB, and X07,
 without altering the input bytes. Mapper-specific behavior must be reachable:
 for example, EFF needs evidence of both ROM switching and EEPROM port traffic.
 If the remaining evidence cannot distinguish the hypotheses, the output may
@@ -116,7 +116,7 @@ position from runtime 6507 addresses:
 
 The disassembler currently recognizes unbanked 1K/2K/4K, the F8/F6/F4 family
 (with Superchip evidence reported as 4KSC/F8SC/F6SC/F4SC), BF/BFSC, DF/DFSC,
-EF/EFSC, EFF, X07, CBS RAM Plus / FA, Harmony FA2, CommaVid CV, Parker Brothers
+EF/EFSC, EFF, SB, X07, CBS RAM Plus / FA, Harmony FA2, CommaVid CV, Parker Brothers
 E0, M-Network E7, Tigervision 3F/3E, JANE, 0840/EconoBanking, UA/UASW,
 0FA0/Fotomania, DPC, Wickstead Design / WD/WDSW, Amiga Power Play / FC,
 Dynacom/Megaboy F0, GameLine GL, CompuMate CM, and Starpath/Arcadia
@@ -133,6 +133,13 @@ Analysis follows the 4 KiB bank switches, including both X07 decoders. EFF
 shares EF's ROM selectors, but its SDA sample is treated as runtime input,
 not a known ROM constant. The disassembler does not emulate EFF's EEPROM or
 include its saved contents in a ROM round-trip.
+
+SB supports 128 KiB and 256 KiB images. It starts in the last physical bank
+and switches on reads or writes through the mirrors in `$0800–$0FFF`.
+`SB\0\0` declares the topology to VCSC. Without a tag (or with
+`--ignore-signature`), a viable RESET trace through the selectors can identify
+SB; mere ROM size does not establish the mapper. `--mapper sb` overrides
+inference for other untagged images.
 
 Starpath/Arcadia Supercharger fast-load images are recognized structurally when the input size is an exact multiple of 8448 bytes. Each 8448-byte load contains 8192 bytes of page data followed by a 256-byte header. The header supplies the initial start address, control byte, page count, load ID, page-to-RAM map, and checksums. `vcsc-disas` reconstructs the Supercharger's three 2K RAM banks from those page mappings, carries prior RAM contents into nonzero concatenated multi-loads, and recursively decodes the payload from the header start address under the header's initial two-window bank configuration. Payload code is emitted as a comment-only runtime view with physical-file provenance, while every original tape/load byte is emitted raw so reassembly remains byte-exact. Invalid header or page checksums are reported but do not cause preservation bytes to be normalized or rejected. Static payload flow currently stops when a `$FFF8` configuration change cannot be resolved from the address-bus data-hold latch; analog cassette timing and the copyrighted 2K Supercharger BIOS are deliberately outside the input image and are not synthesized into output bytes.
 
@@ -160,7 +167,7 @@ The complete public VCSC mapper-signature catalog is `2K\0\0`, `4K\0\0`,
 `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`,
 `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`,
-`F0\0\0`, `FC\0\0`, and `X07\0`. Short names are ASCII-NUL padded unless the mapper
+`F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`. Short names are ASCII-NUL padded unless the mapper
 uses a four-character detection tag.
 
 Exact repeated-half preservation images are reduced recursively for automatic

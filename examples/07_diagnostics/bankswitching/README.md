@@ -53,6 +53,12 @@ bank-dependent TIA bindings in banks 14 and 15. The standard banner and
 `X07` label stay in bank 0 for both PASS and FAIL. Run with X07 autodetection
 or select X07 explicitly; other mapper selections are not supported.
 
+The [`sb/`](sb/) example builds 128 KiB and 256 KiB SUPERbanking diagnostics.
+They test all 1,024 and 4,096 ordered C bank calls, including the same-bank
+diagonal, nested calls, return values, and stack balance. Both display the
+standard banner and `SB` label on PASS or FAIL. `make play` runs both in
+Stella with autodetection at `STELLA_SPEED=1000` by default.
+
 The [`eff/`](eff/) diagnostic builds `eff_diagnostic.bin`; `make play` runs it
 in an EFF-capable Stella. **It overwrites all 2,048 bytes of the cartridge
 EEPROM.** After a write sweep it resets the `$ACE1` LFSR seed and verifies the
@@ -112,7 +118,7 @@ The complete public catalog, including unbanked profiles, is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
 `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
-`3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, and `X07\0`.
+`3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`.
 Only the final CPU-mapped bank in file order contains the signature; later DPC data-only chunks are excluded. Selector-hotspot addresses are valid storage
 for these bytes because hardware switching is caused by accessing the address,
 not by the byte stored there. Where the final file bank also owns the vector

@@ -21,7 +21,7 @@ The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
 `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`, `FA\0\0`,
 `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`,
 `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3EX\0`, `F0\0\0`,
-`FC\0\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
+`FC\0\0`, `SB\0\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
 uses a four-character detection tag.
 
 `vcs_x07.pl` builds `examples/07_diagnostics/bankswitching/x07/x07_diagnostic.bin`
@@ -30,6 +30,13 @@ C calls from every physical startup bank, checks the two named TIA mirror
 probes, and tests both below-window selector decoders. The Stella certification
 also checks autodetected and forced-start PASS frames and an isolated matrix
 failure that retains the `X07` label.
+
+`vcs_sb.pl` builds both public SB diagnostics, checks every ordered C call
+and all physical startup banks in the simulator, and isolates mirrored read
+and write selectors in an untagged fixture at each size. Diagnostic and
+untagged ROMs must identify as SB and reassemble byte for byte with or without
+signature inference. Stella certification checks both autodetected PASS
+rasters and a failure that retains the `SB` label.
 
 The EFF cases in `vcs_bankswitching_diagnostic.pl --stella` run the public
 EEPROM diagnostic with private NVRAM. They check the blue WAIT raster and
