@@ -2426,7 +2426,8 @@ static bool resolve_lvalue_base(Context *ctx, ASTNode *base, LValueRef *out) {
                 out->name ? out->name : "<unnamed>");
        }
        if (classify_incdec_lvalue_expr(pointer, NULL, NULL) ||
-           (out->needs_runtime_address && out->suffixes && !is_empty(out->suffixes))) {
+           ((out->needs_runtime_address || declarator_pointer_depth(out->declarator) > 0) &&
+            out->suffixes && !is_empty(out->suffixes))) {
            const ASTNode *pointee = declarator_after_deref(out->declarator);
 
            /* Obtain the pointer value before dereferencing it. In *a[i], the
