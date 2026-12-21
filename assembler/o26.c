@@ -167,9 +167,15 @@ enum {
 static void writer_error(asm_context_t *ctx, const stmt_t *stmt, const char *fmt, ...)
 {
    va_list ap;
+   const char *filename = stmt ? stmt->file : NULL;
+   int line = stmt ? stmt->line : 0;
 
+   if (stmt && stmt->listing_file) {
+      filename = stmt->listing_file;
+      line = stmt->listing_line;
+   }
    ctx->error_count++;
-   fprintf(stderr, "%s:%d: ", stmt->file ? stmt->file : "<input>", stmt->line);
+   fprintf(stderr, "%s:%d: ", filename ? filename : "<input>", line);
    va_start(ap, fmt);
    vfprintf(stderr, fmt, ap);
    va_end(ap);
@@ -1875,6 +1881,21 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
             return 0;
          }
          value = info.value;
+
+         if (!info.is_reloc) {
+            switch (emode) {
+               case EM_IMMEDIATE:
+                  if (value < -128 || value > 255) {
+                     writer_error(wr->ctx, stmt, "%s%s immediate operand out of range: %ld",
+                                  stmt->u.insn.opcode, mode_spec_suffix(stmt->u.insn.spec), value);
+                     return 0;
+                  }
+                  break;
+
+               default:
+                  break;
+            }
+         }
 
          switch (emode) {
             case EM_IMMEDIATE:
