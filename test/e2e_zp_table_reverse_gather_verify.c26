@@ -5,7 +5,7 @@ include "machine_6502.c26"
 
 zeropage uint8_t pointers[3];
 zeropage uint8_t fields[3];
-const uint8_t addresses[3] := { &fields + 2, &fields, &fields + 1 };
+const uint8_t addresses[3] := { &fields[2], &fields[0], &fields[1] };
 uint8_t buffer[3];
 uint8_t result;
 

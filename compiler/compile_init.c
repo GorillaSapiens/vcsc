@@ -478,6 +478,27 @@ static long long arithmetic_right_shift_ll(long long value, unsigned int count) 
 #define EVAL_CONST(expr_, out_) \
    eval_constant_initializer_expr_resolved((expr_), (out_), resolver, resolver_opaque)
 
+//! @brief Offset a relocatable address by a number of pointed-to elements.
+static bool offset_constant_address(const InitConstValue *address, long long index,
+                                    bool add, InitConstValue *out) {
+   int stride = address->pointer_stride > 0 ? address->pointer_stride : 1;
+   long long delta;
+
+   if (index > LLONG_MAX / stride || index < LLONG_MIN / stride) {
+      return false;
+   }
+   delta = index * stride;
+   if (add ? (delta > 0 && address->addend > LLONG_MAX - delta) ||
+             (delta < 0 && address->addend < LLONG_MIN - delta)
+           : (delta > 0 && address->addend < LLONG_MIN + delta) ||
+             (delta < 0 && address->addend > LLONG_MAX + delta)) {
+      return false;
+   }
+   *out = *address;
+   out->addend = add ? address->addend + delta : address->addend - delta;
+   return true;
+}
+
 //! @brief Handle eval constant cast expr logic for compiler initializer lowering.
 static bool eval_constant_cast_expr_resolved(ASTNode *expr, InitConstValue *out,
                                                InitConstIdentifierResolver resolver,
@@ -514,6 +535,9 @@ static bool eval_constant_cast_expr_resolved(ASTNode *expr, InitConstValue *out,
    if (inner.kind == INIT_CONST_ADDRESS) {
       if (target_is_pointer) {
          *out = inner;
+         out->pointer_stride = declarator_pointer_depth(target_decl) > 0
+            ? declarator_storage_size(target_type, declarator_after_deref(target_decl))
+            : 1;
          return true;
       }
       return false;
@@ -595,6 +619,7 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
       out->kind = INIT_CONST_ADDRESS;
       out->symbol = remember_string_literal(expr->strval);
       out->addend = 0;
+      out->pointer_stride = 1;
       return true;
    }
 
@@ -756,6 +781,7 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
                out->kind = INIT_CONST_ADDRESS;
                out->symbol = strdup(address_expr);
                out->addend = addend;
+               out->pointer_stride = lv.size;
                return true;
             }
 
@@ -769,6 +795,7 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
             out->kind = INIT_CONST_ADDRESS;
             out->symbol = strdup(symbuf);
             out->addend = addend;
+            out->pointer_stride = lv.size;
             return true;
          }
          {
@@ -821,16 +848,10 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
       if (!strcmp(expr->name, "+") || !strcmp(expr->name, "-")) {
          bool add = !strcmp(expr->name, "+");
          if (lhs.kind == INIT_CONST_ADDRESS && rhs.kind == INIT_CONST_INT) {
-            out->kind = INIT_CONST_ADDRESS;
-            out->symbol = lhs.symbol;
-            out->addend = lhs.addend + (add ? rhs.i : -rhs.i);
-            return true;
+            return offset_constant_address(&lhs, rhs.i, add, out);
          }
          if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_ADDRESS && add) {
-            out->kind = INIT_CONST_ADDRESS;
-            out->symbol = rhs.symbol;
-            out->addend = rhs.addend + lhs.i;
-            return true;
+            return offset_constant_address(&rhs, lhs.i, true, out);
          }
          if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_INT) {
             out->kind = INIT_CONST_INT;

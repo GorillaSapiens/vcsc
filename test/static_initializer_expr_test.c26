@@ -6,7 +6,7 @@
 // expectasm: pair:
 // expectasm: 	.byte $03, $00, $04, $00
 // expectasm: ptr:
-// expectasm: 	.byte <{base+1}, >{base+1}
+// expectasm: 	.byte <{base+2}, >{base+2}
 
 type uint8_t     { $size:1 $integer:unsigned };
 type void     { $size:0 };

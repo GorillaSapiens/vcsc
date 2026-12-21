@@ -1,0 +1,34 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint16_t words[3];
+const uint8_t addresses[4] := { &words[1], &words[0] + 1, 1 + &words[0], &words[2] - 1 };
+uint16_t *next_word := &words[0] + 1;
+uint16_t *chained := (&words[0] + 1) + 1;
+uint8_t *byte_view := (uint8_t *)&words[0] + 1;
+uint8_t *pointer_slot;
+uint8_t **next_slot := &pointer_slot + 1;
+uint8_t errors;
+
+void main(void) {
+   if (addresses[0] != addresses[1] || addresses[0] != addresses[2] || addresses[0] != addresses[3]) {
+      errors |= 1;
+   }
+   if ((uint16_t)next_word != (uint16_t)&words[1]) {
+      errors |= 2;
+   }
+   if ((uint16_t)chained != (uint16_t)&words[2]) {
+      errors |= 4;
+   }
+   if ((uint16_t)byte_view != (uint16_t)&words[0] + 1) {
+      errors |= 8;
+   }
+   if ((uint16_t)next_slot != (uint16_t)&pointer_slot + 2) {
+      errors |= 16;
+   }
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

@@ -27,6 +27,7 @@ typedef struct InitConstValue {
    long long i;
    const char *symbol;
    long long addend;
+   int pointer_stride; /* Bytes per element for a symbolic address. */
    const char *int_text;
 } InitConstValue;
 
