@@ -1,0 +1,67 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+struct Nibbles {
+   uint8_t a:4;
+   uint8_t b:4;
+};
+union NibbleView {
+   Nibbles fields;
+   uint8_t byte;
+};
+struct Mixed {
+   uint8_t tag:3;
+   int16_t delta:10;
+   uint8_t code:3;
+   uint8_t tail;
+};
+union MixedView {
+   Mixed fields;
+   uint8_t bytes[3];
+};
+union FlagView {
+   uint32_t bit:1;
+   uint8_t byte;
+};
+
+NibbleView global := { { 1, 2 } };
+MixedView cross_byte := { { 5, -2, 3, 0x51 } };
+int16_t delta := -2;
+MixedView startup := { { 5, delta, 3, 0x51 } };
+FlagView flag_view := { .bit := 1 };
+uint8_t calls;
+uint8_t errors;
+
+uint8_t next(void) {
+   return ++calls;
+}
+
+void main(void) {
+   NibbleView local := { { next(), next() } };
+   if (global.byte != 0x21 || global.fields.a != 1 || global.fields.b != 2) { errors |= 1; }
+   if (local.byte != 0x21 || calls != 2) { errors |= 2; }
+
+   local.fields := { .b := next(), .a := next() };
+   if (local.byte != 0x34 || calls != 4) { errors |= 4; }
+   local.fields := { .b := 5 };
+   if (local.byte != 0x50) { errors |= 8; }
+
+   if (cross_byte.bytes[0] != 0xf5 || cross_byte.bytes[1] != 0x7f ||
+       cross_byte.bytes[2] != 0x51 || cross_byte.fields.delta != -2) { errors |= 16; }
+
+   if (startup.bytes[0] != 0xf5 || startup.bytes[1] != 0x7f ||
+       startup.bytes[2] != 0x51 || startup.fields.delta != -2) { errors |= 32; }
+
+   delta := -259;
+   startup.fields := { .tail := 0x92, .delta := delta, .tag := 2, .code := 6 };
+   if (startup.bytes[0] != 0xea || startup.bytes[1] != 0xd7 ||
+       startup.bytes[2] != 0x92 || startup.fields.delta != -259) { errors |= 64; }
+
+   if (sizeof(FlagView) != 1 || flag_view.byte != 1) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

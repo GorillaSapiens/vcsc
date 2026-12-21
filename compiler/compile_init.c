@@ -1540,6 +1540,104 @@ static const char *aggregate_initializer_target_name(const ASTNode *type) {
    return name ? name : "aggregate";
 }
 
+//! @brief Resolve a designated or positional initializer through the member layout.
+static void resolve_initializer_member(const ASTNode *type, const ASTNode *agg,
+                                       const ASTNode *item, int *field_pos,
+                                       AggregateMemberInfo *info) {
+   const ASTNode *designator = item->children[0];
+   if (!is_empty(designator)) {
+      if (!find_aggregate_member_info(type, designator->strval, info)) {
+         error_user("[%s:%d.%d] unknown initializer field '%s' for '%s'",
+                    designator->file ? designator->file : item->file,
+                    designator->line, designator->column,
+                    designator->strval ? designator->strval : "<unknown>",
+                    aggregate_initializer_target_name(type));
+      }
+      return;
+   }
+   while (agg && *field_pos < agg->count) {
+      const ASTNode *field = agg->children[(*field_pos)++];
+      if (field && field->count >= 3 &&
+          find_aggregate_member_info(type, declarator_name(field->children[2]), info)) {
+         return;
+      }
+   }
+   error_user("[%s:%d.%d] too many initializers for '%s'", item->file, item->line,
+              item->column, aggregate_initializer_target_name(type));
+}
+
+//! @brief Count field bits until the next source or destination byte boundary.
+static int bitfield_initializer_chunk_width(const AggregateMemberInfo *info, int bit) {
+   int width = info->bit_width - bit;
+   int src_left = 8 - bit % 8;
+   int dst_left = 8 - (info->bit_offset + bit) % 8;
+   if (width > src_left) width = src_left;
+   if (width > dst_left) width = dst_left;
+   return width;
+}
+
+//! @brief Evaluate once into a scalar slot, then merge its low bits into the aggregate.
+static bool compile_bitfield_initializer(const ASTNode *init, Context *ctx,
+                                        const AggregateMemberInfo *info, int offset) {
+   const char *target = compiler_scratch_active_symbol();
+   int size = declarator_storage_size(info->type, info->declarator);
+   CompilerScratchLease value;
+   bool ok;
+
+   compiler_scratch_acquire(ctx, size, &value);
+   compiler_scratch_activate(ctx, &value);
+   ok = compile_initializer_to_scratch(init, ctx, info->type, info->declarator, 0, size);
+   compiler_scratch_deactivate(ctx, &value);
+   if (ok) {
+      for (int bit = 0; bit < info->bit_width;) {
+         int width = bitfield_initializer_chunk_width(info, bit);
+         int target_bit = info->bit_offset + bit;
+         int target_byte = offset + target_bit / 8;
+         unsigned int mask = ((1U << width) - 1U) << (target_bit % 8);
+
+         if (mask != 0xff) {
+            emit_load_a_from_expr_address(target, target_byte);
+            emit(&es_code, "    and #$%02x\n", 0xffU ^ mask);
+            emit_store_a_to_expr_address(target, target_byte);
+         }
+         emit_load_a_from_expr_address(value.symbol, bit / 8);
+         for (int i = 0; i < bit % 8; i++) emit(&es_code, "    lsr a\n");
+         for (int i = 0; i < target_bit % 8; i++) emit(&es_code, "    asl a\n");
+         if (mask != 0xff) {
+            emit(&es_code, "    and #$%02x\n", mask);
+            emit_fixed_address_op("ora", target, target_byte);
+         }
+         emit_store_a_to_expr_address(target, target_byte);
+         bit += width;
+      }
+   }
+   compiler_scratch_release(&value);
+   return ok;
+}
+
+//! @brief Pack a link-time initializer without overwriting neighbouring fields.
+static bool build_bitfield_initializer(unsigned char *buf, int buf_size, int offset,
+                                       const ASTNode *init, const AggregateMemberInfo *info) {
+   int size = declarator_storage_size(info->type, info->declarator);
+   if (offset < 0 || offset > buf_size || info->storage_size > buf_size - offset) return false;
+   unsigned char *value = (unsigned char *) calloc(size, 1);
+   if (!value) error_unreachable("out of memory");
+   bool ok = build_initializer_bytes(value, size, 0, init, info->type, info->declarator, size);
+   if (ok) {
+      for (int bit = 0; bit < info->bit_width;) {
+         int width = bitfield_initializer_chunk_width(info, bit);
+         int target_bit = info->bit_offset + bit;
+         int target_byte = offset + target_bit / 8;
+         unsigned int mask = ((1U << width) - 1U) << (target_bit % 8);
+         unsigned int bits = (unsigned int) (value[bit / 8] >> (bit % 8)) << (target_bit % 8);
+         buf[target_byte] = (unsigned char) ((buf[target_byte] & ~mask) | (bits & mask));
+         bit += width;
+      }
+   }
+   free(value);
+   return ok;
+}
+
 //! @brief Lower initializer to scratch from AST/semantic state into generated assembly or linker-visible metadata.
 bool compile_initializer_to_scratch(const ASTNode *init, Context *ctx, const ASTNode *type, const ASTNode *declarator, int base_offset, int total_size) {
    const ASTNode *uinit = unwrap_expr_node((ASTNode *) init);
@@ -1613,44 +1711,18 @@ bool compile_initializer_to_scratch(const ASTNode *init, Context *ctx, const AST
          error_user("[%s:%d.%d] too many initializers for '%s'", uinit->file, uinit->line, uinit->column,
                aggregate_initializer_target_name(type));
       }
-      for (int i = 0; i < index; i++) {
-         const ASTNode *item = items[i];
-         const ASTNode *ftype = NULL;
-         const ASTNode *fdecl = NULL;
-         int offset = 0;
-         if (!item || item->count < 2) {
-            continue;
-         }
-         if (!is_empty(item->children[0])) {
-            if (!find_aggregate_member(type, item->children[0]->strval, &ftype, &fdecl, &offset)) {
-               free(items);
-               error_user("[%s:%d.%d] unknown initializer field '%s' for '%s'",
-                     item->children[0]->file ? item->children[0]->file : item->file,
-                     item->children[0]->line,
-                     item->children[0]->column,
-                     item->children[0]->strval ? item->children[0]->strval : "<unknown>",
-                     aggregate_initializer_target_name(type));
-            }
-         }
-         else {
-            for (; agg && field_pos < agg->count; field_pos++) {
-               const ASTNode *field = agg->children[field_pos];
-               if (!field || field->count < 3) {
-                  continue;
-               }
-               ftype = field->children[1];
-               fdecl = field->children[2];
-               find_aggregate_member(type, declarator_name(fdecl), NULL, NULL, &offset);
-               field_pos++;
-               break;
-            }
-            if (!ftype || !fdecl) {
-               free(items);
-               error_user("[%s:%d.%d] too many initializers for '%s'", item->file, item->line, item->column,
-                     aggregate_initializer_target_name(type));
-            }
-         }
-         ok = compile_initializer_to_scratch(item->children[1], ctx, ftype, fdecl, base_offset + offset, declarator_storage_size(ftype, fdecl));
+       for (int i = 0; i < index; i++) {
+          const ASTNode *item = items[i];
+          AggregateMemberInfo info = {0};
+          if (!item || item->count < 2) {
+             continue;
+          }
+          resolve_initializer_member(type, agg, item, &field_pos, &info);
+          int offset = base_offset + info.byte_offset;
+          ok = info.is_bitfield
+             ? compile_bitfield_initializer(item->children[1], ctx, &info, offset)
+             : compile_initializer_to_scratch(item->children[1], ctx, info.type, info.declarator,
+                                              offset, info.storage_size);
          if (!ok || is_union) {
             break;
          }
@@ -1750,44 +1822,18 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
          error_user("[%s:%d.%d] too many initializers for '%s'", uinit->file, uinit->line, uinit->column,
                aggregate_initializer_target_name(type));
       }
-      for (int i = 0; i < index; i++) {
-         const ASTNode *item = items[i];
-         const ASTNode *ftype = NULL;
-         const ASTNode *fdecl = NULL;
-         int offset = 0;
-         if (!item || item->count < 2) {
-            continue;
-         }
-         if (!is_empty(item->children[0])) {
-            if (!find_aggregate_member(type, item->children[0]->strval, &ftype, &fdecl, &offset)) {
-               free(items);
-               error_user("[%s:%d.%d] unknown initializer field '%s' for '%s'",
-                     item->children[0]->file ? item->children[0]->file : item->file,
-                     item->children[0]->line,
-                     item->children[0]->column,
-                     item->children[0]->strval ? item->children[0]->strval : "<unknown>",
-                     aggregate_initializer_target_name(type));
-            }
-         }
-         else {
-            for (; agg && field_pos < agg->count; field_pos++) {
-               const ASTNode *field = agg->children[field_pos];
-               if (!field || field->count < 3) {
-                  continue;
-               }
-               ftype = field->children[1];
-               fdecl = field->children[2];
-               find_aggregate_member(type, declarator_name(fdecl), NULL, NULL, &offset);
-               field_pos++;
-               break;
-            }
-            if (!ftype || !fdecl) {
-               free(items);
-               error_user("[%s:%d.%d] too many initializers for '%s'", item->file, item->line, item->column,
-                     aggregate_initializer_target_name(type));
-            }
-         }
-         ok = build_initializer_bytes(buf, buf_size, base_offset + offset, item->children[1], ftype, fdecl, declarator_storage_size(ftype, fdecl));
+       for (int i = 0; i < index; i++) {
+          const ASTNode *item = items[i];
+          AggregateMemberInfo info = {0};
+          if (!item || item->count < 2) {
+             continue;
+          }
+          resolve_initializer_member(type, agg, item, &field_pos, &info);
+          int offset = base_offset + info.byte_offset;
+          ok = info.is_bitfield
+             ? build_bitfield_initializer(buf, buf_size, offset, item->children[1], &info)
+             : build_initializer_bytes(buf, buf_size, offset, item->children[1], info.type,
+                                       info.declarator, info.storage_size);
          if (!ok || is_union) {
             break;
          }
