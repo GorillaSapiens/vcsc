@@ -447,6 +447,21 @@ static int scalar_storage_size(const ASTNode *type, const ASTNode *declarator, i
    return get_size(type_name_from_node(type));
 }
 
+//! @brief Return the declarator for one element of a multidimensional array.
+static const ASTNode *array_inner_declarator(const ASTNode *declarator) {
+   const ASTNode *value_decl;
+
+   if (!declarator || declarator_array_count(declarator) <= 1) {
+      return NULL;
+   }
+   value_decl = declarator_value_declarator(declarator);
+   if (!value_decl) {
+      return NULL;
+   }
+   return clone_declarator_variant(value_decl, declarator_pointer_depth(declarator),
+                                   declarator_suffix_start_index(value_decl) + 1);
+}
+
 //! @brief Handle init const truthy logic for compiler initializer lowering.
 static bool init_const_truthy(const InitConstValue *value) {
    if (!value) {
@@ -1667,6 +1682,7 @@ bool compile_initializer_to_scratch(const ASTNode *init, Context *ctx, const AST
       int index = 0;
       int elem_count = atoi(declarator->children[2]->strval);
       int elem_size = declarator_first_element_size(type, declarator);
+      const ASTNode *inner_decl = array_inner_declarator(declarator);
       bool ok = true;
       initializer_collect_items(uinit, items, &index);
       if (index > elem_count) {
@@ -1685,7 +1701,7 @@ bool compile_initializer_to_scratch(const ASTNode *init, Context *ctx, const AST
             ok = false;
             break;
          }
-         ok = compile_initializer_to_scratch(item->children[1], ctx, type, NULL, base_offset + i * elem_size, elem_size);
+         ok = compile_initializer_to_scratch(item->children[1], ctx, type, inner_decl, base_offset + i * elem_size, elem_size);
          if (!ok) {
             break;
          }
@@ -1778,6 +1794,7 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
       int index = 0;
       int elem_count = atoi(declarator->children[2]->strval);
       int elem_size = declarator_first_element_size(type, declarator);
+      const ASTNode *inner_decl = array_inner_declarator(declarator);
       bool ok = true;
       initializer_collect_items(uinit, items, &index);
       if (index > elem_count) {
@@ -1796,7 +1813,7 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
             ok = false;
             break;
          }
-         ok = build_initializer_bytes(buf, buf_size, base_offset + i * elem_size, item->children[1], type, NULL, elem_size);
+         ok = build_initializer_bytes(buf, buf_size, base_offset + i * elem_size, item->children[1], type, inner_decl, elem_size);
          if (!ok) {
             break;
          }

@@ -1,0 +1,29 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t table[2][3] := {{1,2,3},{4,5,6}};
+
+void fail(uint8_t code) {
+   asm lda #$ff;
+   $X := code;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void main(void) {
+   uint8_t local[2][3] := {{7,8,9},{10,11,12}};
+
+   if (table[0][0] != 1) { fail(1); }
+   if (table[0][2] != 3) { fail(2); }
+   if (table[1][0] != 4) { fail(3); }
+   if (table[1][2] != 6) { fail(4); }
+   if (local[0][0] != 7) { fail(5); }
+   if (local[1][1] != 11) { fail(6); }
+   if (local[1][2] != 12) { fail(7); }
+
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}
