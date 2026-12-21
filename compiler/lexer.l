@@ -31,6 +31,10 @@ static void alias_append_char(char **buf, size_t *len, size_t *cap, int c);
 static size_t asm_block_depth;
 static int asm_block_line, asm_block_column;
 static const char *asm_block_filename;
+static int asm_block_closed_line = -1;
+
+int lexer_recent_asm_block_close_line(void) { return asm_block_closed_line; }
+int lexer_asm_block_open_line(void) { return asm_block_line; }
 
 static char *canonicalize_filename(const char *filename)
 {
@@ -2822,6 +2826,7 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
    asm_block_filename = current_filename;
    asm_block_line = yylloc.first_line;
    asm_block_column = yylloc.first_column;
+   asm_block_closed_line = -1;
    /* YY_USER_ACTION handles columns, but multiline tokens need line tracking. */
    for (int i = 0; i < yyleng; i++) {
       if (yytext[i] == '\n') {
@@ -2862,6 +2867,7 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
             yycolumn = yylloc.first_column + 1;
             yylloc.last_column = yycolumn;
             asm_block_depth = 0;
+            asm_block_closed_line = yylloc.first_line;
             BEGIN(INITIAL);
             return ASM_BLOCK_END;
          }

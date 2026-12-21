@@ -395,6 +395,10 @@ void yyerror(const char *fmt, ...) {
    va_start(ap, fmt);
    yymessage("Error", fmt, ap);
    va_end(ap);
+   if (fmt && strstr(fmt, "unexpected end of file") &&
+       lexer_recent_asm_block_close_line() == yylloc.first_line) {
+      fprintf(stderr, "   asm block opened at line %d\n", lexer_asm_block_open_line());
+   }
    exit(-1);
 }
 

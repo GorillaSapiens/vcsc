@@ -1,0 +1,11 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: syntax error, unexpected end of file
+// expecterr: asm block opened at line 10
+include "machine_6502.c26"
+
+uint8_t flag;
+
+void main(void) {
+   asm { lda #7; sta flag }
+}

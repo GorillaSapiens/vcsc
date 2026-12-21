@@ -25,6 +25,10 @@ const char *lexer_current_template_invoke_file(void);
 int lexer_current_template_invoke_line(void);
 int lexer_current_template_invoke_column(void);
 
+// Return the most recent asm block opening line and closing line.
+int lexer_recent_asm_block_close_line(void);
+int lexer_asm_block_open_line(void);
+
 // extern stuff created by lex/flex
 int yylex();
 extern FILE *yyin;
