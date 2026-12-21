@@ -183,6 +183,8 @@ libraries	file	0644	libraries/vcs/renderers/all_five_sections_181/README.md	libr
 libraries	file	0644	libraries/vcs/renderers/all_five_sections_181/all_five_sections_181.c26	libraries/vcs/renderers/all_five_sections_181/all_five_sections_181.c26
 libraries	file	0644	libraries/vcs/renderers/all_five_unofficial/README.md	libraries/vcs/renderers/all_five_unofficial/README.md
 libraries	file	0644	libraries/vcs/renderers/all_five_unofficial/all_five_unofficial.c26	libraries/vcs/renderers/all_five_unofficial/all_five_unofficial.c26
+libraries	file	0644	libraries/vcs/renderers/enhanced_multisprite_asymmetric/README.md	libraries/vcs/renderers/enhanced_multisprite_asymmetric/README.md
+libraries	file	0644	libraries/vcs/renderers/enhanced_multisprite_asymmetric/enhanced_multisprite.c26	libraries/vcs/renderers/enhanced_multisprite_asymmetric/enhanced_multisprite.c26
 libraries	file	0644	libraries/vcs/renderers/multisprite/README.md	libraries/vcs/renderers/multisprite/README.md
 libraries	file	0644	libraries/vcs/renderers/multisprite/multisprite.c26	libraries/vcs/renderers/multisprite/multisprite.c26
 libraries	file	0644	libraries/vcs/renderers/player_color/README.md	libraries/vcs/renderers/player_color/README.md

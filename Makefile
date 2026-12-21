@@ -347,7 +347,11 @@ installcheck: tools
 	$(MAKE) --no-print-directory -C "$$stage/examples/06_games/tanks" clean all; \
 	test `wc -c < "$$stage/examples/06_games/tanks/tanks.bin"` -eq 4096; \
 	$(MAKE) --no-print-directory -C "$$stage/examples/07_diagnostics/bankswitching/f864" clean f8.bin; \
-	test `wc -c < "$$stage/examples/07_diagnostics/bankswitching/f864/f8.bin"` -eq 8192
+	test `wc -c < "$$stage/examples/07_diagnostics/bankswitching/f864/f8.bin"` -eq 8192; \
+	$(MAKE) --no-print-directory -C "$$stage/examples/04_renderers/enhanced_multisprite/no_score_asymmetric" clean all; \
+	for standard in ntsc pal secam; do \
+	  $(MAKE) --no-print-directory -C "$$stage/examples/05_video_standards/enhanced_multisprite_asymmetric/$$standard" clean all; \
+	done
 	rm -rf $(INSTALLCHECK_STAGING)
 
 tar:

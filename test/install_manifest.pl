@@ -44,6 +44,10 @@ helper('verify', $libs, 'libraries');
 -f File::Spec->catfile($libs, qw(libraries vcs F8 mapper.c26)) or die "F8 mapper missing from libraries manifest install\n";
 -f File::Spec->catfile($libs, qw(libraries runtime libvcsc.l26)) or die "runtime archive missing from libraries manifest install\n";
 -f File::Spec->catfile($libs, qw(libraries runtime vcsc-runtime.inc)) or die "runtime include missing from libraries manifest install\n";
+for my $file (qw(enhanced_multisprite.c26 README.md)) {
+    -f File::Spec->catfile($libs, qw(libraries vcs renderers enhanced_multisprite_asymmetric), $file)
+        or die "asymmetric renderer $file missing from libraries manifest install\n";
+}
 helper('uninstall', $libs, 'libraries');
 -d File::Spec->catdir($libs, 'libraries') and die "empty libraries tree survived uninstall\n";
 
