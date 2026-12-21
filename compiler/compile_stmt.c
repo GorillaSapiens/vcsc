@@ -2943,8 +2943,9 @@ static bool counted_loop_x_direct_array_operand(ASTNode *expr, Context *ctx,
    return true;
 }
 
-//! @brief Return whether one expression shape stays in the compact A/Y byte path.
-static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const char *counter) {
+//! @brief Prove one byte expression preserves X; shifts require direct lowering.
+static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const char *counter,
+                                         bool allow_inline_shift) {
    const ASTNode *type;
    const ASTNode *decl;
    int constant;
@@ -2959,9 +2960,9 @@ static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const cha
    if (expr_is_ternary_node(expr)) {
       /* Byte selection now joins in A. Its condition and both arms must keep
          the live X index intact; the selector disables X comparisons here. */
-      return counted_loop_x_safe_byte_expr(expr_ternary_test(expr), ctx, counter) &&
-             counted_loop_x_safe_byte_expr(expr_ternary_true(expr), ctx, counter) &&
-             counted_loop_x_safe_byte_expr(expr_ternary_false(expr), ctx, counter);
+       return counted_loop_x_safe_byte_expr(expr_ternary_test(expr), ctx, counter, allow_inline_shift) &&
+              counted_loop_x_safe_byte_expr(expr_ternary_true(expr), ctx, counter, allow_inline_shift) &&
+              counted_loop_x_safe_byte_expr(expr_ternary_false(expr), ctx, counter, allow_inline_shift);
    }
    type = expr_value_type(expr, ctx);
    decl = expr_value_declarator(expr, ctx);
@@ -2975,7 +2976,7 @@ static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const cha
       if (expr->count < 2 || is_empty(expr->children[1])) return true;
       if (strcmp(expr->children[1]->name, "[") || expr->children[1]->count < 2)
          return false;
-      return counted_loop_x_safe_byte_expr(expr->children[1]->children[1], ctx, counter);
+       return counted_loop_x_safe_byte_expr(expr->children[1]->children[1], ctx, counter, allow_inline_shift);
    }
    if (expr->count == 2 && (!strcmp(expr->name, "&") || !strcmp(expr->name, "|") ||
                             !strcmp(expr->name, "^") || !strcmp(expr->name, "+") ||
@@ -2984,30 +2985,30 @@ static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const cha
       int right_constant;
       bool lc = counted_loop_u8_constant(expr->children[0], &left_constant);
       bool rc = counted_loop_u8_constant(expr->children[1], &right_constant);
-      if (rc) return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter);
-      if (lc && strcmp(expr->name, "-"))
-         return counted_loop_x_safe_byte_expr(expr->children[1], ctx, counter);
+       if (rc) return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter, allow_inline_shift);
+       if (lc && strcmp(expr->name, "-"))
+          return counted_loop_x_safe_byte_expr(expr->children[1], ctx, counter, allow_inline_shift);
       /* A direct byte array element indexed by the live loop counter is a real
          6502 ALU memory operand (foo,X).  Permit a second safe byte expression
          to remain in A around that operand instead of forcing the loop index
          back into RAM. */
       if (counted_loop_x_direct_array_operand(expr->children[1], ctx, counter) &&
-          counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter)) {
+           counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter, allow_inline_shift)) {
          return true;
       }
       if (strcmp(expr->name, "-") &&
           counted_loop_x_direct_array_operand(expr->children[0], ctx, counter) &&
-          counted_loop_x_safe_byte_expr(expr->children[1], ctx, counter)) {
+           counted_loop_x_safe_byte_expr(expr->children[1], ctx, counter, allow_inline_shift)) {
          return true;
       }
       return false;
    }
    if (expr->count == 1 && !strcmp(expr->name, "!")) {
-      return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter);
+       return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter, allow_inline_shift);
    }
    if (expr->count == 2 && (!strcmp(expr->name, "&&") || !strcmp(expr->name, "||"))) {
-      return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter) &&
-             counted_loop_x_safe_byte_expr(expr->children[1], ctx, counter);
+       return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter, allow_inline_shift) &&
+              counted_loop_x_safe_byte_expr(expr->children[1], ctx, counter, allow_inline_shift);
    }
    if (expr->count == 2 && (!strcmp(expr->name, "==") || !strcmp(expr->name, "!=") ||
                             !strcmp(expr->name, "<") || !strcmp(expr->name, ">") ||
@@ -3015,11 +3016,12 @@ static bool counted_loop_x_safe_byte_expr(ASTNode *expr, Context *ctx, const cha
        counted_loop_u8_constant(expr->children[1], &constant)) {
       /* Direct unsigned-byte comparisons against an immediate use only A/P;
          an array[counter] lhs continues to use the live X index. */
-      return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter);
+       return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter, allow_inline_shift);
    }
    if (expr->count == 2 && (!strcmp(expr->name, "<<") || !strcmp(expr->name, ">>")) &&
        counted_loop_u8_constant(expr->children[1], &constant) && constant < 8) {
-      return counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter);
+       return allow_inline_shift &&
+              counted_loop_x_safe_byte_expr(expr->children[0], ctx, counter, true);
    }
    return false;
 }
@@ -3151,7 +3153,7 @@ static bool counted_loop_x_safe_body_range(ASTNode *body, Context *ctx,
          continue;
       }
       if (stmt && !strcmp(stmt->name, "if_stmt") && stmt->count >= 2) {
-         bool c_ok = counted_loop_x_safe_byte_expr(stmt->children[0], ctx, counter);
+          bool c_ok = counted_loop_x_safe_byte_expr(stmt->children[0], ctx, counter, true);
          bool t_ok = c_ok && counted_loop_x_safe_body_range(stmt->children[1], ctx, counter, 0);
          bool e_ok = t_ok && (stmt->count < 3 || !stmt->children[2] || is_empty(stmt->children[2]) ||
                               counted_loop_x_safe_body_range(stmt->children[2], ctx, counter, 0));
@@ -3175,18 +3177,21 @@ static bool counted_loop_x_safe_body_range(ASTNode *body, Context *ctx,
           !stmt->children[0]) {
          return false;
       }
-      target = stmt->children[1];
-      rhs = stmt->children[2];
-      if (!counted_loop_x_safe_target(target, ctx, counter) ||
-          !counted_loop_x_safe_byte_expr(rhs, ctx, counter)) {
-         return false;
-      }
-       if (strcmp(stmt->children[0]->strval, ":=") &&
+       target = stmt->children[1];
+       rhs = stmt->children[2];
+       /* A compound update can evaluate its RHS into scratch, where even a
+          constant-count runtime shift can call a helper that clobbers X. */
+       bool plain_store = !strcmp(stmt->children[0]->strval, ":=");
+       if (!counted_loop_x_safe_target(target, ctx, counter) ||
+           !counted_loop_x_safe_byte_expr(rhs, ctx, counter, plain_store)) {
+          return false;
+       }
+        if (!plain_store &&
            counter && dual_index_mentions(rhs, counter)) {
           /* Generic compound lowering may need a memory-backed RHS. */
           return false;
        }
-       if (strcmp(stmt->children[0]->strval, ":=") &&
+        if (!plain_store &&
            strcmp(stmt->children[0]->strval, "+=") &&
           strcmp(stmt->children[0]->strval, "-=") &&
           strcmp(stmt->children[0]->strval, "&=") &&
@@ -7422,7 +7427,7 @@ static int compile_register_x_local_tail(ASTNode *node, int start, Context *ctx)
    if (!name || !is_empty(modifiers) || is_empty(initializer) ||
        type_size_from_node(type) != 1 || type_is_signed_integer(type) ||
        type_is_bcd_integer(type) || declarator_pointer_depth(declarator) != 0 ||
-       !counted_loop_x_safe_byte_expr(initializer, ctx, NULL))
+        !counted_loop_x_safe_byte_expr(initializer, ctx, NULL, true))
        return 0;
    conditional_tail = conditional_x_tail(node, start + 1, ctx, name);
    if (!conditional_tail &&

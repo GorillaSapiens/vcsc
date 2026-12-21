@@ -1,0 +1,76 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 5
+include "machine_6502.c26"
+
+uint8_t a;
+uint8_t b;
+uint8_t q;
+uint8_t r;
+uint8_t n;
+uint8_t errors;
+
+void existing_counter(void) {
+   uint8_t i;
+   for (i := 0; i < 4; i++) {
+      q := (a > 3) ? a : b;
+      r += q << 1;
+      n++;
+   }
+}
+
+void declared_counter(void) {
+   for (uint8_t i := 0; i < 4; i++) {
+      q := (a > 3) ? a : b;
+      r += q << 1;
+      n++;
+   }
+}
+
+void shift_right_counter(void) {
+   for (uint8_t i := 0; i < 4; i++) {
+      q := (a > 3) ? a : b;
+      r += q >> 1;
+      n++;
+   }
+}
+
+void direct_shift_counter(void) {
+   for (uint8_t i := 0; i < 4; i++) {
+      q := (a > 3) ? a : b;
+      r := q << 1;
+      n++;
+   }
+}
+
+void main(void) {
+   a := 2;
+   b := 5;
+   existing_counter();
+   if (q != 5 || r != 40 || n != 4) { errors |= 1; }
+
+   r := 0;
+   n := 0;
+   declared_counter();
+   if (q != 5 || r != 40 || n != 4) { errors |= 2; }
+
+   a := 255;
+   r := 0;
+   n := 0;
+   declared_counter();
+   if (q != 255 || r != 248 || n != 4) { errors |= 4; }
+
+   r := 0;
+   n := 0;
+   shift_right_counter();
+   if (q != 255 || r != 252 || n != 4) { errors |= 8; }
+
+   n := 0;
+   direct_shift_counter();
+   if (q != 255 || r != 254 || n != 4) { errors |= 16; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
