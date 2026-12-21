@@ -1,0 +1,9 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: unexpected trailing text in conditional expression
+// expectstderr: 1.1 (near '+')
+alias BAD 1 +
+alias LINE #if BAD
+LINE
+uint8_t x;
+#endif

@@ -264,6 +264,9 @@ static void pp_set_error_base(const char *text) {
 
 static void pp_set_error_location(const char *p) {
    const char *near;
+   uintptr_t base;
+   uintptr_t end;
+   uintptr_t at;
 
    if (!pp_error_text) {
       lexer_set_runtime_error_location(p);
@@ -273,6 +276,17 @@ static void pp_set_error_location(const char *p) {
    near = p ? p : pp_error_text;
    while (*near && *near != '\n' && isspace((unsigned char)*near)) {
       near++;
+   }
+
+   /* Conditional aliases are evaluated from their own rhs buffers.  Only
+      apply a pointer offset when the error really points into the directive
+      text; unrelated buffers would produce garbage columns. */
+   base = (uintptr_t)pp_error_text;
+   end = base + strlen(pp_error_text);
+   at = (uintptr_t)near;
+   if (at < base || at > end) {
+      lexer_set_error_location(pp_error_filename, pp_error_line, pp_error_column, near);
+      return;
    }
 
    lexer_set_error_location(pp_error_filename,
