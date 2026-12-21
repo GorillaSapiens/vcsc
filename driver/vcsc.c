@@ -869,12 +869,16 @@ static char *quote_windows_argument(const char *arg)
    return quoted;
 }
 
-//! @brief Start one program with an exact argument vector and wait for it.
-static intptr_t spawn_argv(char *const *argv)
+//! @brief Start one program with an exact argument vector and return its exit status.
+//!
+//! _P_WAIT returns -1 both when the program cannot start and when it exits with
+//! -1, as vcsc-cc1 does after an error. Wait separately to tell them apart.
+static int spawn_argv(char *const *argv)
 {
    size_t count = 0;
    char **quoted;
-   intptr_t status;
+   intptr_t process;
+   DWORD code;
 
    while (argv[count])
       count++;
@@ -882,20 +886,26 @@ static intptr_t spawn_argv(char *const *argv)
    for (size_t i = 0; i < count; ++i)
       quoted[i] = quote_windows_argument(argv[i]);
    quoted[count] = NULL;
-   status = _spawnv(_P_WAIT, argv[0], (const char * const *)quoted);
+   process = _spawnv(_P_NOWAIT, argv[0], (const char * const *)quoted);
+   if (process == -1)
+      die("spawn failed for %s: %s", argv[0], strerror(errno));
    for (size_t i = 0; i < count; ++i)
       free(quoted[i]);
    free(quoted);
-   return status;
+
+   if (WaitForSingleObject((HANDLE)process, INFINITE) != WAIT_OBJECT_0 ||
+       !GetExitCodeProcess((HANDLE)process, &code))
+      die("wait failed for %s: Windows error %lu", argv[0], (unsigned long)GetLastError());
+   CloseHandle((HANDLE)process);
+   /* Match POSIX, where exit(-1) is reported as 255. */
+   return code > 255 ? 255 : (int)code;
 }
 #endif
 
 //! @brief Run the argument vector stage of the driver tool pipeline.
 static int run_argv(char *const *argv, bool verbose, bool dry_run)
 {
-#ifdef _WIN32
-   intptr_t status;
-#else
+#ifndef _WIN32
    pid_t pid;
    int status;
 #endif
@@ -908,10 +918,7 @@ static int run_argv(char *const *argv, bool verbose, bool dry_run)
       return 0;
 
 #ifdef _WIN32
-   status = spawn_argv(argv);
-   if (status < 0)
-      die("spawn failed for %s: %s", argv[0], strerror(errno));
-   return (int)status;
+   return spawn_argv(argv);
 #else
    pid = fork();
    if (pid < 0)
