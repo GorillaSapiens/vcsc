@@ -1,0 +1,13 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: function definition is not allowed inside a function body
+include "machine_6502.c26"
+
+void outer(void) {
+   void inner(void) {
+   }
+}
+
+void main(void) {
+   outer();
+}
