@@ -829,6 +829,67 @@ static void print_cmd(FILE *fp, char *const *argv)
    fputc('\n', fp);
 }
 
+#ifdef _WIN32
+//! @brief Quote one argument so the child's C runtime splits it back out unchanged.
+//!
+//! Windows passes one command-line string, not an argument vector, and _spawnv
+//! joins the arguments with spaces without quoting them.
+static char *quote_windows_argument(const char *arg)
+{
+   size_t length = strlen(arg);
+   char *quoted;
+   char *out;
+   size_t backslashes = 0;
+
+   if (length && !strpbrk(arg, " \t\n\v\""))
+      return xstrdup(arg);
+
+   /* Worst case: every character is escaped, plus two quotes and the NUL. */
+   quoted = xrealloc(NULL, length * 2 + 3);
+   out = quoted;
+   *out++ = '"';
+   for (; *arg; ++arg) {
+      if (*arg == '\\') {
+         backslashes++;
+      }
+      else {
+         /* Backslashes are literal except before a quote, where each doubles. */
+         if (*arg == '"') {
+            for (size_t i = 0; i < backslashes + 1; ++i)
+               *out++ = '\\';
+         }
+         backslashes = 0;
+      }
+      *out++ = *arg;
+   }
+   for (size_t i = 0; i < backslashes; ++i)
+      *out++ = '\\';
+   *out++ = '"';
+   *out = '\0';
+   return quoted;
+}
+
+//! @brief Start one program with an exact argument vector and wait for it.
+static intptr_t spawn_argv(char *const *argv)
+{
+   size_t count = 0;
+   char **quoted;
+   intptr_t status;
+
+   while (argv[count])
+      count++;
+   quoted = xrealloc(NULL, (count + 1) * sizeof(quoted[0]));
+   for (size_t i = 0; i < count; ++i)
+      quoted[i] = quote_windows_argument(argv[i]);
+   quoted[count] = NULL;
+   status = _spawnv(_P_WAIT, argv[0], (const char * const *)quoted);
+   for (size_t i = 0; i < count; ++i)
+      free(quoted[i]);
+   free(quoted);
+   return status;
+}
+#endif
+
 //! @brief Run the argument vector stage of the driver tool pipeline.
 static int run_argv(char *const *argv, bool verbose, bool dry_run)
 {
@@ -847,7 +908,7 @@ static int run_argv(char *const *argv, bool verbose, bool dry_run)
       return 0;
 
 #ifdef _WIN32
-   status = _spawnv(_P_WAIT, argv[0], (const char * const *)argv);
+   status = spawn_argv(argv);
    if (status < 0)
       die("spawn failed for %s: %s", argv[0], strerror(errno));
    return (int)status;
