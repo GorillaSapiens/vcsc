@@ -263,26 +263,32 @@ void emit_store_label_address_to_scratch(int dst_offset, int dst_size, const cha
    }
 }
 
-//! @brief Emit string initializer to scratch for compile literal diagnostics or output files.
-bool emit_string_initializer_to_scratch(const ASTNode *type, const ASTNode *declarator, int base_offset, int total_size, const char *text) {
-   int elem_count, elem_size, copy_len;
-   (void) total_size;
-   if (!text) {
-      text = "";
+//! @brief Size the transformed string payload and optional terminator for a byte array.
+static int string_array_initializer_size(const ASTNode *type, const ASTNode *declarator,
+                                         const ASTNode *literal) {
+   if (declarator_array_count(declarator) <= 0 || declarator_pointer_depth(declarator) > 0 ||
+       declarator_first_element_size(type, declarator) != 1) {
+      return 0;
    }
-   if (declarator && declarator_array_count(declarator) > 0 && declarator_pointer_depth(declarator) == 0) {
-      elem_count = atoi(declarator->children[2]->strval);
-      elem_size = declarator_first_element_size(type, declarator);
-      if (elem_size != 1 || elem_count <= 0) {
-         return false;
-      }
-      copy_len = (int) strlen(text) + 1;
-      if (copy_len > elem_count) {
-         copy_len = elem_count;
-      }
+   int extent = declarator_storage_size(type, declarator);
+   if (extent <= 0) return 0;
+
+   size_t length = literal->strval ? strlen(literal->strval) : 0;
+   if (length > (size_t) extent) {
+      error_user("[%s:%d.%d] string initializer has %zu bytes but the array holds only %d",
+                 literal->file, literal->line, literal->column, length, extent);
+   }
+   return (int) length + (length < (size_t) extent);
+}
+
+//! @brief Emit a string initializer into compiler scratch.
+bool emit_string_initializer_to_scratch(const ASTNode *type, const ASTNode *declarator,
+                                        int base_offset, int total_size, const ASTNode *literal) {
+   const char *text = literal->strval ? literal->strval : "";
+   int copy_len = string_array_initializer_size(type, declarator, literal);
+   if (copy_len > 0) {
       for (int i = 0; i < copy_len; i++) {
-         unsigned char b = (unsigned char) (i < (int) strlen(text) ? text[i] : 0);
-         emit(&es_code, "    lda #$%02x\n", (unsigned int) b);
+         emit(&es_code, "    lda #$%02x\n", (unsigned int) (unsigned char) text[i]);
          emit_store_a_to_expr_address(compiler_scratch_active_symbol(), base_offset + i);
       }
       return true;
@@ -295,39 +301,16 @@ bool emit_string_initializer_to_scratch(const ASTNode *type, const ASTNode *decl
    return false;
 }
 
-//! @brief Emit string initializer bytes for compile literal diagnostics or output files.
-bool emit_string_initializer_bytes(unsigned char *buf, int buf_size, int base_offset, const ASTNode *type, const ASTNode *declarator, int total_size, const char *text) {
-   int elem_count, elem_size, copy_len, bytes_len = 0;
-   unsigned char *bytes;
-   (void) total_size;
-   if (!buf || !text) {
+//! @brief Copy a string initializer into a zero-filled link-time buffer.
+bool emit_string_initializer_bytes(unsigned char *buf, int buf_size, int base_offset,
+                                   const ASTNode *type, const ASTNode *declarator,
+                                   const ASTNode *literal) {
+   const char *text = literal->strval ? literal->strval : "";
+   int copy_len = string_array_initializer_size(type, declarator, literal);
+   if (!buf || copy_len <= 0 || base_offset < 0 || base_offset > buf_size ||
+       copy_len > buf_size - base_offset) {
       return false;
    }
-   bytes = decode_string_literal_bytes(text, &bytes_len);
-   if (declarator && declarator_array_count(declarator) > 0 && declarator_pointer_depth(declarator) == 0) {
-      elem_count = atoi(declarator->children[2]->strval);
-      elem_size = declarator_first_element_size(type, declarator);
-      if (elem_size != 1 || elem_count <= 0) {
-         free(bytes);
-         return false;
-      }
-      copy_len = bytes_len + 1;
-      if (copy_len > elem_count) {
-         copy_len = elem_count;
-      }
-      if (base_offset < 0 || base_offset + elem_count > buf_size) {
-         free(bytes);
-         return false;
-      }
-      if (copy_len > 1) {
-         memcpy(buf + base_offset, bytes, (size_t) (copy_len - 1));
-      }
-      if (copy_len > 0) {
-         buf[base_offset + copy_len - 1] = 0;
-      }
-      free(bytes);
-      return true;
-   }
-   free(bytes);
-   return false;
+   memcpy(buf + base_offset, text, (size_t) copy_len);
+   return true;
 }

@@ -1545,8 +1545,11 @@ values := { 2, 3 }; // remaining elements are zero-filled
 Compound assignment does not accept a braced initializer.
 
 A string literal is a NUL-terminated read-only array of `int8_t`. It may
-initialize an `int8_t` array or decay to `int8_t *`; writing through such a
-pointer is invalid even though const-correctness is not yet fully enforced.
+initialize a byte array or decay to `int8_t *`; writing through such a pointer
+is invalid even though const-correctness is not yet fully enforced. For an
+array initializer, the translated bytes must fit in the declared extent. An
+exact fit stores all bytes without a terminator; any remaining space is
+zero-filled.
 
 `xform` exists for machines whose on-screen character codes are not the
 source character set. It translates literal text while compiling, so a
@@ -1557,7 +1560,7 @@ Named `xform` tables translate character and string literals at compile time:
 
 ```vcsc
 xform upper { 'a' 0x41, 'b' 0x42 };
-int8_t message[] := "abba"`upper;
+int8_t message[5] := "abba"`upper;
 ```
 
 ## Control flow

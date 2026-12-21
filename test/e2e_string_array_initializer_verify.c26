@@ -1,0 +1,26 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t exact[3] := "abc";
+int8_t padded[6] := "abc";
+int8_t empty[2] := "";
+uint8_t translated[2] := "\u00e9";
+uint8_t errors;
+
+void main(void) {
+   uint8_t local_exact[3] := "abc";
+   int8_t local_padded[6] := "abc";
+   int8_t local_empty[2] := "";
+   if (exact[0] != 'a' || exact[1] != 'b' || exact[2] != 'c') { errors |= 1; }
+   if (local_exact[0] != 'a' || local_exact[1] != 'b' || local_exact[2] != 'c') { errors |= 2; }
+   if (padded[2] != 'c' || padded[3] != 0 || padded[5] != 0 ||
+       local_padded[2] != 'c' || local_padded[3] != 0 || local_padded[5] != 0) { errors |= 4; }
+   if (empty[0] != 0 || empty[1] != 0 || local_empty[0] != 0 || local_empty[1] != 0) { errors |= 8; }
+   if (translated[0] != 0xc3 || translated[1] != 0xa9) { errors |= 16; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

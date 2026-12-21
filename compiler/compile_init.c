@@ -1648,7 +1648,7 @@ bool compile_initializer_to_scratch(const ASTNode *init, Context *ctx, const AST
    }
 
    if (uinit->kind == AST_STRING && !string_literal_is_char_constant(uinit->strval)) {
-      return emit_string_initializer_to_scratch(type, declarator, base_offset, size, uinit->strval);
+      return emit_string_initializer_to_scratch(type, declarator, base_offset, size, uinit);
    }
 
    if (!initializer_is_list(uinit)) {
@@ -1747,7 +1747,7 @@ static bool build_initializer_bytes(unsigned char *buf, int buf_size, int base_o
    }
 
    if (uinit->kind == AST_STRING && !string_literal_is_char_constant(uinit->strval)) {
-      return emit_string_initializer_bytes(buf, buf_size, base_offset, type, declarator, size, uinit->strval);
+      return emit_string_initializer_bytes(buf, buf_size, base_offset, type, declarator, uinit);
    }
 
    if (pointer_initializer_uses_backing_object(type, declarator, uinit)) {
