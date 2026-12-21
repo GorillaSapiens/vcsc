@@ -82,6 +82,28 @@ static int decode_escaped_string(const char *quoted,
    return 1;
 }
 
+//! @brief Decode a quoted string into storage sized for its full payload.
+static unsigned char *decode_allocated_string(const char *quoted, int *out_len)
+{
+   unsigned char *out;
+   int len = 0;
+
+   if (!quoted || !decode_escaped_string(quoted, NULL, 0, &len))
+      return NULL;
+
+   out = (unsigned char *)malloc(len > 0 ? (size_t)len : 1u);
+   if (!out) {
+      fprintf(stderr, "out of memory\n");
+      exit(1);
+   }
+
+   if (!decode_escaped_string(quoted, out, len, out_len)) {
+      free(out);
+      return NULL;
+   }
+   return out;
+}
+
 
 //! @brief Return whether branch opcode applies in assembler pass and relaxation engine.
 static int is_branch_opcode(const char *opcode)
@@ -2486,21 +2508,24 @@ static int directive_emit_pass2(asm_context_t *ctx,
 
    if (!strcmp(dir->name, ".byte")) {
       if (dir->string) {
-         unsigned char buf[256];
-         int len;
+         int len = 0;
+         unsigned char *buf = decode_allocated_string(dir->string, &len);
          int i;
-         if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
+         if (!buf) {
             asm_error(ctx, stmt, "malformed quoted string");
             return -1;
          }
          for (i = 0; i < len; i++) {
-            if (!emit_byte(ctx, pc, buf[i], stmt))
+            if (!emit_byte(ctx, pc, buf[i], stmt)) {
+               free(buf);
                return -1;
+            }
             if (rec_count < (int)sizeof(rec))
                rec[rec_count++] = buf[i];
             pc++;
             logical_pc++;
          }
+         free(buf);
       }
       for (node = dir->exprs; node; node = node->next) {
          if (eval_or_report(ctx, node->expr, &ctx->symbols, stmt->scope, stmt->file, logical_pc, &value, stmt))
@@ -2545,24 +2570,28 @@ static int directive_emit_pass2(asm_context_t *ctx,
    }
 
    if (!strcmp(dir->name, ".text") || !strcmp(dir->name, ".ascii")) {
-      unsigned char buf[256];
+      unsigned char *buf;
       int len;
       int i;
 
       if (dir->string) {
-         if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
+         buf = decode_allocated_string(dir->string, &len);
+         if (!buf) {
             asm_error(ctx, stmt, "malformed quoted string");
             return -1;
          }
 
          for (i = 0; i < len; i++) {
-            if (!emit_byte(ctx, pc, buf[i], stmt))
+            if (!emit_byte(ctx, pc, buf[i], stmt)) {
+               free(buf);
                return -1;
+            }
             if (rec_count < (int)sizeof(rec))
                rec[rec_count++] = buf[i];
             pc++;
             logical_pc++;
          }
+         free(buf);
       }
 
       for (node = dir->exprs; node; node = node->next) {
@@ -2582,24 +2611,28 @@ static int directive_emit_pass2(asm_context_t *ctx,
    }
 
    if (!strcmp(dir->name, ".asciiz")) {
-      unsigned char buf[256];
+      unsigned char *buf;
       int len;
       int i;
 
       if (dir->string) {
-         if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
+         buf = decode_allocated_string(dir->string, &len);
+         if (!buf) {
             asm_error(ctx, stmt, "malformed quoted string");
             return -1;
          }
 
          for (i = 0; i < len; i++) {
-            if (!emit_byte(ctx, pc, buf[i], stmt))
+            if (!emit_byte(ctx, pc, buf[i], stmt)) {
+               free(buf);
                return -1;
+            }
             if (rec_count < (int)sizeof(rec))
                rec[rec_count++] = buf[i];
             pc++;
             logical_pc++;
          }
+         free(buf);
       }
 
       for (node = dir->exprs; node; node = node->next) {

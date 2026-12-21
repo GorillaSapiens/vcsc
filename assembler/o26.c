@@ -1197,6 +1197,28 @@ static int decode_escaped_string(const char *quoted,
    return 1;
 }
 
+//! @brief Decode a quoted string into storage sized for its full payload.
+static unsigned char *decode_allocated_string(const char *quoted, int *out_len)
+{
+   unsigned char *out;
+   int len = 0;
+
+   if (!quoted || !decode_escaped_string(quoted, NULL, 0, &len))
+      return NULL;
+
+   out = (unsigned char *)malloc(len > 0 ? (size_t)len : 1u);
+   if (!out) {
+      fprintf(stderr, "out of memory\n");
+      exit(1);
+   }
+
+   if (!decode_escaped_string(quoted, out, len, out_len)) {
+      free(out);
+      return NULL;
+   }
+   return out;
+}
+
 
 #define COMPONENT_CONSTRAINT_META_PREFIX "__componentmeta$V1$"
 
@@ -1661,6 +1683,23 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
             return 1;
 
          if (!strcmp(stmt->u.dir->name, ".byte")) {
+            if (stmt->u.dir->string) {
+               int slen = 0;
+               int i;
+               unsigned char *sbuf = decode_allocated_string(stmt->u.dir->string, &slen);
+               if (!sbuf) {
+                  writer_error(wr->ctx, stmt, "malformed quoted string");
+                  return 0;
+               }
+               for (i = 0; i < slen; i++) {
+                  if (!buf_write_byte(buf, off++, sbuf[i])) {
+                     free(sbuf);
+                     writer_error(wr->ctx, stmt, "failed to write o26 string");
+                     return 0;
+                  }
+               }
+               free(sbuf);
+            }
             for (node = stmt->u.dir->exprs; node; node = node->next) {
                reloc_expr_info_t info;
                if (!analyze_expr(wr, stmt, node->expr, off, &info))
@@ -1708,18 +1747,33 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
          }
 
          if (!strcmp(stmt->u.dir->name, ".text") || !strcmp(stmt->u.dir->name, ".ascii") || !strcmp(stmt->u.dir->name, ".asciiz")) {
-            unsigned char sbuf[1024];
             int slen = 0;
             int i;
-            if (stmt->u.dir->string && !decode_escaped_string(stmt->u.dir->string, sbuf, (int)sizeof(sbuf), &slen)) {
-               writer_error(wr->ctx, stmt, "malformed quoted string");
-               return 0;
-            }
-            for (i = 0; i < slen; i++) {
-               if (!buf_write_byte(buf, off++, sbuf[i])) {
-                  writer_error(wr->ctx, stmt, "failed to write o26 string");
+            if (stmt->u.dir->string) {
+               unsigned char *sbuf = decode_allocated_string(stmt->u.dir->string, &slen);
+               if (!sbuf) {
+                  writer_error(wr->ctx, stmt, "malformed quoted string");
                   return 0;
                }
+               for (i = 0; i < slen; i++) {
+                  if (!buf_write_byte(buf, off++, sbuf[i])) {
+                     free(sbuf);
+                     writer_error(wr->ctx, stmt, "failed to write o26 string");
+                     return 0;
+                  }
+               }
+               free(sbuf);
+            }
+            for (node = stmt->u.dir->exprs; node; node = node->next) {
+               reloc_expr_info_t info;
+               if (!analyze_expr(wr, stmt, node->expr, off, &info))
+                  return 0;
+               if (!buf_write_byte(buf, off, (unsigned char)(info.value & 0xFF)) ||
+                   !maybe_add_expr_reloc(wr, stmt, buf, off, &info, 1, 0)) {
+                  writer_error(wr->ctx, stmt, "failed to write o26 data");
+                  return 0;
+               }
+               off++;
             }
             if (!strcmp(stmt->u.dir->name, ".asciiz")) {
                if (!buf_write_byte(buf, off++, 0)) {
@@ -2056,6 +2110,12 @@ static long listing_stmt_byte_count(o26_writer_t *wr, const stmt_t *stmt)
       return 0;
 
    if (!strcmp(stmt->u.dir->name, ".byte")) {
+      if (stmt->u.dir->string) {
+         int len = 0;
+         if (!decode_escaped_string(stmt->u.dir->string, NULL, 0, &len))
+            return 0;
+         count += len;
+      }
       for (node = stmt->u.dir->exprs; node; node = node->next)
          count++;
       return count;
@@ -2066,10 +2126,11 @@ static long listing_stmt_byte_count(o26_writer_t *wr, const stmt_t *stmt)
       return count;
    }
    if (!strcmp(stmt->u.dir->name, ".text") || !strcmp(stmt->u.dir->name, ".ascii") || !strcmp(stmt->u.dir->name, ".asciiz")) {
-      unsigned char sbuf[1024];
       int slen = 0;
-      if (stmt->u.dir->string && !decode_escaped_string(stmt->u.dir->string, sbuf, (int)sizeof(sbuf), &slen))
+      if (stmt->u.dir->string && !decode_escaped_string(stmt->u.dir->string, NULL, 0, &slen))
          return 0;
+      for (node = stmt->u.dir->exprs; node; node = node->next)
+         slen++;
       return slen + (!strcmp(stmt->u.dir->name, ".asciiz") ? 1 : 0);
    }
    if (!strcmp(stmt->u.dir->name, ".res")) {
