@@ -1150,18 +1150,30 @@ int integer_literal_min_size(const ASTNode *expr) {
    unsigned long long value;
    int size = 1;
    char *end = NULL;
+   const char *digits;
+   int negative;
 
    if (!expr || expr->kind != AST_INTEGER || !expr->strval) {
       return 0;
    }
 
-   value = strtoull(expr->strval, &end, 0);
-   if (end == expr->strval || (end && *end != 0)) {
+   negative = expr->strval[0] == '-';
+   digits = negative ? expr->strval + 1 : expr->strval;
+   value = strtoull(digits, &end, 0);
+   if (end == digits || (end && *end != 0)) {
       return 1;
    }
    if (value > 0xffffffffULL) {
       error_user("[%s:%d.%d] integer literal '%s' exceeds the supported 32-bit range",
                  expr->file, expr->line, expr->column, expr->strval);
+   }
+
+   if (negative) {
+      long long signed_value = parse_int(expr->strval);
+      while (size < 4 && signed_value < -(1LL << (size * 8 - 1))) {
+         size++;
+      }
+      return size;
    }
 
    while (size < 4 && value > ((1ULL << (size * 8)) - 1ULL)) {

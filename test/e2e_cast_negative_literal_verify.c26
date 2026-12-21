@@ -1,0 +1,37 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+int8_t g8;
+int16_t g16;
+int32_t g32;
+uint16_t w;
+
+void fail(uint8_t code) {
+   asm lda #$ff;
+   $X := code;
+   asm ldy #0;
+   asm jsr $ffff;
+}
+
+void main(void) {
+   g8 := -1;
+   if (g8 != (int8_t)-1) { fail(1); }
+
+   g16 := -5;
+   if (g16 != (int16_t)-5) { fail(2); }
+
+   g32 := -1;
+   if (g32 != (int32_t)-1) { fail(3); }
+
+   w := (uint16_t)-1;
+   if (w != 65535) { fail(4); }
+
+   w := (int16_t)(0 - 1);
+   if (w != 65535) { fail(5); }
+
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}
