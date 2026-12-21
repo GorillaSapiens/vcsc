@@ -2613,8 +2613,11 @@ static void compile_if_stmt(ASTNode *node, Context *ctx) {
    if (node && node->count > 1 &&
        (node->count == 2 || !node->children[2] || is_empty(node->children[2]))) {
       ASTNode *single = single_branch_statement(node->children[1]);
+      /* This shortcut only knows the innermost loop. Let the ordinary
+       * statement lowering resolve named exits (and diagnose unknown names). */
       if (single && (!strcmp(single->name, "break_stmt") ||
-                     !strcmp(single->name, "continue_stmt"))) {
+                     !strcmp(single->name, "continue_stmt")) &&
+          (single->count == 0 || !single->children[0] || is_empty(single->children[0]))) {
          const char *target = !strcmp(single->name, "break_stmt")
             ? current_break_label() : current_continue_label();
          if (target && compile_condition_branch_true(node->children[0], ctx, target))

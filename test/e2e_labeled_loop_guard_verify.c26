@@ -1,0 +1,59 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t i;
+uint8_t j;
+uint8_t count;
+uint8_t errors;
+
+void check_break(void) {
+   i := 0;
+   count := 0;
+break_outer:
+   while (i < 3) {
+      i++;
+      j := 0;
+      while (j < 3) {
+         j++;
+         if (j == 2) {
+            break break_outer;
+         }
+         count++;
+      }
+      count += 10;
+   }
+   if (i != 1 || count != 1) {
+      errors |= 1;
+   }
+}
+
+void check_continue(void) {
+   i := 0;
+   count := 0;
+continue_outer:
+   while (i < 3) {
+      i++;
+      j := 0;
+      while (j < 3) {
+         j++;
+         if (j == 2) {
+            continue continue_outer;
+         }
+         count++;
+      }
+      count += 10;
+   }
+   if (i != 3 || count != 3) {
+      errors |= 2;
+   }
+}
+
+void main(void) {
+   check_break();
+   check_continue();
+   $X := errors;
+   asm lda #$ff;
+   asm ldy #0;
+   asm jsr $ffff;
+}
