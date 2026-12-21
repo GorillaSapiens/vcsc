@@ -427,7 +427,20 @@ static DirectByteOperand classify_direct_incdec_operand(Context *ctx, ASTNode *e
 //! the complete value.  Packed BCD remains excluded by the caller because it is a
 //! representation conversion rather than a raw reinterpretation.
 static DirectByteOperand classify_direct_raw_byte_operand(Context *ctx, ASTNode *expr) {
-   return classify_direct_byte_operand_impl(ctx, expr, false, false, true);
+   DirectByteOperand out = classify_direct_byte_operand_impl(ctx, expr, false, false, true);
+
+   if (out.valid) {
+      if (out.lv.is_absolute_ref && (!out.lv.read_expr || !*out.lv.read_expr)) {
+         error_user("[%s:%d.%d] absolute external binding '%s' is write-only",
+                    expr->file, expr->line, expr->column,
+                    out.lv.name ? out.lv.name : "<unnamed>");
+         out.valid = false;
+      }
+      else {
+         require_lvalue_readable(&out.lv);
+      }
+   }
+   return out;
 }
 
 //! @brief Load a classified direct byte operand into A.

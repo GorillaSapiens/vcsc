@@ -1,0 +1,12 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: absolute external binding 'WO' is write-only
+include "machine_6502.c26"
+
+uint8_t WO @[none/0x1F00];
+
+void main(void) {
+   if ((uint8_t)WO < 5) {
+      WO := 1;
+   }
+}
