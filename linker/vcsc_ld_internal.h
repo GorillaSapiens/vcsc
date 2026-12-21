@@ -284,6 +284,9 @@ typedef struct {
    /* In-memory only: a checked resident JSR, and its pre-relocation operand. */
    int checked_resident_jsr;
    uint16_t checked_resident_operand;
+   /* In-memory only: a direct function-entry JSR and its original operand. */
+   int function_entry_jsr;
+   uint16_t function_entry_jsr_operand;
 } reloc_t;
 
 //! Source-correlated statement metadata carried from assembler objects.

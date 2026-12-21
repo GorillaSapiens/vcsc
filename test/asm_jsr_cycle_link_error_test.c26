@@ -1,0 +1,7 @@
+// vcsc-cc1 -I .
+// expectlinkfail
+// expectlinkerr: call graph cycle reaches function 'recur' with static activation storage
+include "machine_6502.c26"
+
+void recur(void) { asm jsr recur; }
+void main(void) { recur(); }

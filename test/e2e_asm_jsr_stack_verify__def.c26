@@ -1,0 +1,9 @@
+include "4K/mapper.c26"
+
+uint8_t seen;
+
+void leaf(void) {
+   uint8_t local := 50;
+   asm lda leaf$local;
+   asm sta seen;
+}

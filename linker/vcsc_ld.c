@@ -4712,7 +4712,7 @@ static const char *display_function_symbol(const char *name)
 
 static void call_graph_mark_tails(const input_set_t *in, const call_graph_node_t *nodes,
                                   call_graph_edge_t *edges, size_t count, int linked);
-static void call_graph_collect_checked_jsrs(const input_set_t *in,
+static void call_graph_collect_direct_jsrs(const input_set_t *in,
                                              call_graph_node_t **nodes, size_t *node_count,
                                              call_graph_edge_t **edges, size_t *edge_count);
 
@@ -4851,7 +4851,7 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
 
    for (i = 0; i < in->object_count; ++i)
       call_graph_collect_from_object(&in->objects[i], &nodes, &node_count, &edges, &edge_count, 0);
-   call_graph_collect_checked_jsrs(in, &nodes, &node_count, &edges, &edge_count);
+   call_graph_collect_direct_jsrs(in, &nodes, &node_count, &edges, &edge_count);
    call_graph_mark_tails(in, nodes, edges, edge_count, 0);
 
    if (weighted_depth_out)
@@ -9898,7 +9898,8 @@ static void layout_activation_segments(const linker_config_t *cfg, input_set_t *
    size_t i, j;
 
    for (i = 0; i < in->object_count; ++i)
-      call_graph_collect_from_object(&in->objects[i], &nodes, &node_count, &edges, &edge_count, 1);
+       call_graph_collect_from_object(&in->objects[i], &nodes, &node_count, &edges, &edge_count, 1);
+   call_graph_collect_direct_jsrs(in, &nodes, &node_count, &edges, &edge_count);
 
    /* First discover every activation owner and target memory region. */
    for (i = 0; i < in->object_count; ++i) {
@@ -11238,8 +11239,43 @@ static void relax_same_fixed_tails(const linker_config_t *cfg, input_set_t *in)
    }
 }
 
-//! @brief Include checked ordinary assembly JSRs in the same graph as C26 calls.
-static void call_graph_collect_checked_jsrs(const input_set_t *in,
+//! @brief Remember function-entry JSR operands before relocation rewrites them.
+static void prepare_direct_function_jsrs(const linker_config_t *cfg, input_set_t *in)
+{
+   for (size_t i = 0; i < in->object_count; ++i) {
+      object_file_t *obj = &in->objects[i];
+      o26_segment_t *segments[] = { &obj->text, &obj->data };
+      const uint8_t segids[] = { O26_SEG_TEXT, O26_SEG_DATA };
+      for (size_t s = 0; s < sizeof(segments) / sizeof(segments[0]); ++s) {
+         const o26_segment_t *image = segments[s];
+         for (size_t r = 0; r < image->reloc_count; ++r) {
+            reloc_t *rel = &image->relocs[r];
+            if (rel->checked_resident_jsr ||
+                (rel->type & ~O26_RTYPE_LAYOUT) != (O26_RTYPE_WORD | O26_RTYPE_CONTROL_JSR) ||
+                !rel->offset || rel->offset + 1u >= image->length ||
+                image->data[rel->offset - 1u] != 0x20) continue;
+            const object_layout_t *source = find_layout_for_image_offset(obj, segids[s], rel->offset);
+            if (!call_graph_layout_function_name(source) || rel->offset <= source->image_base ||
+                jsr_has_inline_bank_target(obj, segids[s], rel)) continue;
+
+            uint16_t operand = replica_reloc_word(image, rel);
+            uint16_t delta;
+            const object_layout_t *target = read_hazard_reloc_target(in, obj, rel, operand, &delta, NULL);
+            if (!call_graph_layout_function_name(target) || delta) continue;
+            if (cfg->bank_count) {
+               const cartridge_bank_t *from_bank = bank_placement_layout_bank(cfg, source);
+               const cartridge_bank_t *to_bank = bank_placement_layout_bank(cfg, target);
+               if (!from_bank || from_bank != to_bank) continue;
+            }
+            rel->function_entry_jsr = 1;
+            rel->function_entry_jsr_operand = operand;
+         }
+      }
+   }
+}
+
+//! @brief Include resolved ordinary assembly JSRs in the same graph as C26 calls.
+static void call_graph_collect_direct_jsrs(const input_set_t *in,
                                              call_graph_node_t **nodes, size_t *node_count,
                                              call_graph_edge_t **edges, size_t *edge_count)
 {
@@ -11258,10 +11294,11 @@ static void call_graph_collect_checked_jsrs(const input_set_t *in,
             char *from_name, *to_name;
             int from, to;
             uint16_t delta;
-            if (!rel->checked_resident_jsr) continue;
+            if (!rel->checked_resident_jsr && !rel->function_entry_jsr) continue;
             source = find_layout_for_image_offset(obj, segids[s], rel->offset);
             target = read_hazard_reloc_target((input_set_t *)in, obj, rel,
-                        rel->checked_resident_operand, &delta, NULL);
+                        rel->checked_resident_jsr ? rel->checked_resident_operand :
+                        rel->function_entry_jsr_operand, &delta, NULL);
             if (!target || delta || !(caller = call_graph_layout_function_name(source)) ||
                 !(callee = call_graph_layout_function_name(target)) ||
                 !(target_obj = resident_tail_owner((input_set_t *)in, target))) continue;
@@ -14169,7 +14206,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
    for (i = 0; i < in->object_count; ++i)
       call_graph_collect_from_object(&in->objects[i], &nodes, &node_count,
                                      &edges, &edge_count, 0);
-   call_graph_collect_checked_jsrs(in, &nodes, &node_count, &edges, &edge_count);
+   call_graph_collect_direct_jsrs(in, &nodes, &node_count, &edges, &edge_count);
 
    fprintf(fp, "\nCALL GRAPH\n");
    call_graph_mark_tails(in, nodes, edges, edge_count, 1);
@@ -15712,8 +15749,9 @@ int main(int argc, char **argv)
    assign_automatic_bank_placements(&cfg, &inputs,
                                      bank_placement_mode,
                                      explain_bank_placement);
-   relax_same_fixed_tails(&cfg, &inputs);
-   relax_resident_calls(&cfg, &inputs, 0);
+    relax_same_fixed_tails(&cfg, &inputs);
+    relax_resident_calls(&cfg, &inputs, 0);
+   prepare_direct_function_jsrs(&cfg, &inputs);
    {
       uint16_t weighted_call_depth = 0;
       call_stack_path_t stack;

@@ -1240,8 +1240,11 @@ A function therefore cannot be active twice.
 - Mutual recursion is rejected.
 - The compiler detects cycles wholly visible in one translation unit.
 - `vcsc-ld` detects cycles completed across `.o26` files and `.l26` members.
-- A call hidden in inline assembly or an opaque assembly object is outside that
-  analysis; such code must not re-enter a live VCSC function.
+- A symbolic assembly `JSR` from a compiler-owned function to a known function
+  entry is included when it is a direct call in flat memory or within one ROM
+  bank, or the linker has proved the resident call safe. Numeric addresses,
+  unrecognized assembly code, and indirect transfers are outside this analysis;
+  such code must not re-enter a live VCSC function.
 
 This restriction applies even to parameterless functions and functions whose
 bodies happen not to declare locals.

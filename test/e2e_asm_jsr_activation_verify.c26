@@ -1,0 +1,22 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t seen;
+uint8_t errors;
+
+void callee(void) {
+   uint8_t local := 50;
+   asm lda callee$local;
+   asm sta seen;
+}
+
+void main(void) {
+   uint8_t keep := 66;
+   asm jsr callee;
+   if (keep != 66 || seen != 50) { errors := 1; }
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

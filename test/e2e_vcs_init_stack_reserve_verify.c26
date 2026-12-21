@@ -1,7 +1,7 @@
 // vcsc-cc1 -I ../libraries/vcs
-// expectmap: ram        start=$0080 size=$007C type=rw
-// expectmap: __stack_top   $00FB
-// expectmap: region=ram depth=0 bytes=$0004 physical=$00FC-$00FF
+// expectmap: ram        start=$0080 size=$007A type=rw
+// expectmap: __stack_top   $00F9
+// expectmap: region=ram depth=2 bytes=$0006 physical=$00FA-$00FF
 // expectexit: 0
 
 include "4K/mapper.c26"
@@ -14,8 +14,10 @@ uint8_t seed := 3;
 uint8_t initialized := twice(seed);
 
 void main(void) {
+   uint8_t status := 0;
+   if (initialized != 6) { status := 1; }
    asm lda #$ff;
-   asm ldx #0;
+   asm ldx main$status;
    asm ldy #0;
    asm jsr $ffff;
 }

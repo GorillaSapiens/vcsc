@@ -1,0 +1,23 @@
+// vcsc-cc1 -I ../libraries/vcs
+// object: e2e_asm_jsr_stack_verify__def.c26
+// expectmap: region=ram depth=2 bytes=$0004 physical=$00FC-$00FF
+// expectexit: 0
+include "4K/mapper.c26"
+
+uint8_t result;
+extern uint8_t seen;
+
+void bridge(void) {
+   uint8_t keep := 66;
+   asm .import leaf;
+   asm jsr leaf;
+   if (keep != 66 || seen != 50) { result := 1; }
+}
+
+void main(void) {
+   asm jsr bridge;
+   $X := result;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
