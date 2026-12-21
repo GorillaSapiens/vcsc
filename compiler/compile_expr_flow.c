@@ -335,7 +335,19 @@ static DirectByteOperand classify_direct_byte_operand_impl(Context *ctx, ASTNode
    out.valid = true;
    out.offset = out.lv.offset;
    if (out.lv.name) {
-      ContextEntry *entry = ctx_lookup(ctx, out.lv.name);
+      const ContextEntry *entry = ctx_lookup(ctx, out.lv.name);
+      if (entry && entry->has_const_value) {
+         /* A specialized scalar has no backing storage, even at offset zero. */
+         if (!out.lv.indirect && !out.lv.needs_runtime_address && out.lv.offset == 0 &&
+             !type_is_bcd_integer(out.lv.type)) {
+            out.immediate = true;
+            out.immediate_value = entry->const_value;
+         }
+         else {
+            out.valid = false;
+         }
+         return out;
+      }
       if (entry && entry->is_register_x && !out.lv.indirect &&
           !out.lv.needs_runtime_address && out.lv.offset == 0) {
          out.register_x = true;

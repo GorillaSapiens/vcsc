@@ -1,0 +1,35 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t score := 7;
+uint8_t total := 19;
+uint8_t copied;
+uint8_t errors;
+
+static void add_points(uint8_t pts) {
+   score := score + pts;
+}
+
+static void bumpref(ref uint8_t r, uint8_t by) {
+   r := r + by;
+}
+
+static uint8_t copy_to_local(uint8_t v) {
+   uint8_t t := v;
+   return t;
+}
+
+void main(void) {
+   add_points(5);
+   if (score != 12) { errors |= 1; }
+   bumpref(total, 3);
+   if (total != 22) { errors |= 2; }
+   copied := copy_to_local(1);
+   if (copied != 1) { errors |= 4; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

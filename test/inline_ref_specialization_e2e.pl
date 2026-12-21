@@ -166,8 +166,10 @@ $map =~ /^\s*BSS\.__vcsc_activation\$fallback\s+run=\$[0-9A-Fa-f]{4}\s+size=\$00
    or die "runtime-index fallback did not retain its two-byte ref slot\n$map";
 $map =~ /^\s*BSS\.__vcsc_activation\$specialized_mixed\s+run=\$[0-9A-Fa-f]{4}\s+size=\$0003\b/m
    or die "specialized mixed-parameter function has unexpected activation size\n$map";
-$map =~ /^\s*BSS\.__vcsc_activation\$fallback_mixed\s+run=\$[0-9A-Fa-f]{4}\s+size=\$0005\b/m
-   or die "fallback mixed-parameter function should be exactly two bytes larger for its ref slot\n$map";
+# The fallback needs its two-byte ref slot and a two-byte saved target address
+# across the read/modify/write, in addition to the same three work bytes.
+$map =~ /^\s*BSS\.__vcsc_activation\$fallback_mixed\s+run=\$[0-9A-Fa-f]{4}\s+size=\$0007\b/m
+   or die "fallback mixed-parameter function has unexpected activation size\n$map";
 
 my $sym = read_file($sym_path);
 my $zp = parse_symbol($sym, 'zptarget');
