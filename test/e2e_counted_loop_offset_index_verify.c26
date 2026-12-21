@@ -1,0 +1,55 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+// timeout: 5
+include "machine_6502.c26"
+
+const uint8_t src[12] := { 20, 21, 22, 7, 24, 7, 26, 27, 28, 29, 30, 31 };
+uint8_t dst[12];
+uint8_t out[12];
+uint8_t literal_dst[12];
+uint8_t hits;
+uint8_t errors;
+
+void copy_offset(void) {
+   for (uint8_t i := 0; i < 4; i++) { dst[i] := src[i + 2]; }
+}
+
+void increment_offset(void) {
+   for (uint8_t i := 0; i < 4; i++) { out[i + 1]++; }
+}
+
+void compare_offset(void) {
+   for (uint8_t i := 0; i < 4; i++) {
+      if (src[i + 3] == 7) { hits++; }
+   }
+}
+
+void literal_offset(void) {
+   for (uint8_t i := 0; i < 4; i++) { literal_dst[i + 1] := 42; }
+}
+
+void compound_offset(void) {
+   for (uint8_t i := 0; i < 4; i++) { out[i + 1] += 1; }
+}
+
+void main(void) {
+   copy_offset();
+   if (dst[0] != 22 || dst[1] != 7 || dst[2] != 24 || dst[3] != 7 || dst[4] != 0 || dst[5] != 0) { errors |= 1; }
+
+   increment_offset();
+   if (out[0] != 0 || out[1] != 1 || out[2] != 1 || out[3] != 1 || out[4] != 1 || out[5] != 0) { errors |= 2; }
+
+   compare_offset();
+   if (hits != 2) { errors |= 4; }
+
+   literal_offset();
+   if (literal_dst[0] != 0 || literal_dst[1] != 42 || literal_dst[2] != 42 || literal_dst[3] != 42 || literal_dst[4] != 42 || literal_dst[5] != 0) { errors |= 8; }
+
+   compound_offset();
+   if (out[0] != 0 || out[1] != 2 || out[2] != 2 || out[3] != 2 || out[4] != 2 || out[5] != 0) { errors |= 16; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

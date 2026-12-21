@@ -1385,7 +1385,13 @@ bool compile_direct_u8_expr_to_index_register(Context *ctx, ASTNode *expr,
    return true;
 }
 
-static bool direct_register_x_index(Context *ctx, ASTNode *expr, int *delta);
+//! @brief Choose Y for a computed array subscript when X holds another value.
+static char direct_u8_array_index_register(Context *ctx, ASTNode *expr) {
+   int delta;
+   if (!ctx || !ctx->register_x_active ||
+       (direct_register_x_index(ctx, expr, &delta) && delta == 0)) return 'x';
+   return 'y';
+}
 
 //! @brief Prove a byte expression can be lowered in A without hardware/ref accesses.
 bool can_compile_ordinary_direct_u8_expr(Context *ctx, ASTNode *expr) {
@@ -1568,11 +1574,7 @@ static bool compile_direct_u8_expr_to_a_impl(Context *ctx, ASTNode *expr,
          /* Preserve an unrelated X-backed counted-loop counter by using Y,
             but when the subscript IS that counter, use X directly.  Copying X
             through A into Y for `array[i]` only wastes bytes and cycles. */
-         char reg = 'x';
-         if (ctx && ctx->register_x_active &&
-             !direct_register_x_index(ctx, idx, NULL)) {
-            reg = 'y';
-         }
+         char reg = direct_u8_array_index_register(ctx, idx);
          if (!compile_direct_u8_expr_to_index_register(ctx, idx, reg)) {
             return false;
          }
@@ -2059,13 +2061,14 @@ static bool compile_direct_u8_array_assignment(Context *ctx, ASTNode *target,
    {
       unsigned char value;
       if (eval_direct_byte_constant(rhs, dst.type, &value)) {
-         if (!compile_direct_u8_expr_to_index_register(ctx, index, 'x')) return false;
+         char reg = direct_u8_array_index_register(ctx, index);
+         if (!compile_direct_u8_expr_to_index_register(ctx, index, reg)) return false;
          emit(&es_code, "    lda #$%02x\n", (unsigned int)value);
          emit_lvalue_semantic_use(ctx, &dst, "write");
          if (dst.base_offset == 0)
-            emit(&es_code, "    sta %s,x\n", formatted);
+            emit(&es_code, "    sta %s,%c\n", formatted, reg);
          else
-            emit(&es_code, "    sta %s + %d,x\n", formatted, dst.base_offset);
+            emit(&es_code, "    sta %s + %d,%c\n", formatted, dst.base_offset, reg);
          return true;
       }
    }
@@ -2079,24 +2082,25 @@ static bool compile_direct_u8_array_assignment(Context *ctx, ASTNode *target,
       char src_symbol[256];
       char src_buf[256];
       const char *src_formatted;
+      char reg = direct_u8_array_index_register(ctx, index);
       if (src_index && same_direct_u8_scalar_index(ctx, index, src_index) &&
           resolve_ref_argument_lvalue(ctx, rhs, &src) && src.size == 1 &&
           !src.is_bitfield && !src.is_absolute_ref && !src.is_ref &&
           !src.object_is_const && declarator_array_count(src.base_declarator) > 0 &&
           declarator_first_element_size(src.base_type, src.base_declarator) == 1 &&
           direct_lvalue_base_symbol(ctx, &src, src_symbol, sizeof(src_symbol)) &&
-          compile_direct_u8_expr_to_index_register(ctx, index, 'x')) {
+           compile_direct_u8_expr_to_index_register(ctx, index, reg)) {
          src_formatted = assembler_address_expr(src_symbol, src_buf, sizeof(src_buf));
          emit_lvalue_semantic_use(ctx, &src, "read");
          if (src.base_offset == 0)
-            emit(&es_code, "    lda %s,x\n", src_formatted);
+            emit(&es_code, "    lda %s,%c\n", src_formatted, reg);
          else
-            emit(&es_code, "    lda %s + %d,x\n", src_formatted, src.base_offset);
+            emit(&es_code, "    lda %s + %d,%c\n", src_formatted, src.base_offset, reg);
          emit_lvalue_semantic_use(ctx, &dst, "write");
          if (dst.base_offset == 0)
-            emit(&es_code, "    sta %s,x\n", formatted);
+            emit(&es_code, "    sta %s,%c\n", formatted, reg);
          else
-            emit(&es_code, "    sta %s + %d,x\n", formatted, dst.base_offset);
+            emit(&es_code, "    sta %s + %d,%c\n", formatted, dst.base_offset, reg);
          return true;
       }
    }
@@ -2131,6 +2135,25 @@ static bool compile_direct_u8_array_assignment(Context *ctx, ASTNode *target,
       emit(&es_code, "    sta %s,y\n", formatted);
    else
       emit(&es_code, "    sta %s + %d,y\n", formatted, dst.base_offset);
+   return true;
+}
+
+//! @brief Update an ordinary byte without losing the live loop index.
+static bool emit_direct_u8_indexed_incdec(Context *ctx, ASTNode *index,
+                                         const char *base, int offset, bool increment) {
+   int delta = 0;
+   if (ctx && ctx->register_x_active) {
+      /* NMOS 6502 has no INC/DEC abs,Y. The counted-loop proof admits i
+         and i+1 here; for the latter, restore X immediately after the RMW. */
+      if (!direct_register_x_index(ctx, index, &delta) || delta > 1) return false;
+      if (delta) emit(&es_code, "    inx\n");
+   }
+   else if (!compile_direct_u8_expr_to_index_register(ctx, index, 'x')) return false;
+
+   const char *op = increment ? "inc" : "dec";
+   if (offset) emit(&es_code, "    %s %s + %d,x\n", op, base, offset);
+   else emit(&es_code, "    %s %s,x\n", op, base);
+   if (delta) emit(&es_code, "    dex\n");
    return true;
 }
 
@@ -2172,15 +2195,7 @@ static bool compile_direct_u8_array_incdec(Context *ctx, ASTNode *target, bool i
       }
    }
 
-   if (!compile_direct_u8_expr_to_index_register(ctx, index, 'x')) {
-      return false;
-   }
-   if (dst.base_offset == 0)
-      emit(&es_code, increment ? "    inc %s,x\n" : "    dec %s,x\n", formatted);
-   else
-      emit(&es_code, increment ? "    inc %s + %d,x\n" : "    dec %s + %d,x\n",
-           formatted, dst.base_offset);
-   return true;
+   return emit_direct_u8_indexed_incdec(ctx, index, formatted, dst.base_offset, increment);
 }
 
 //! @brief Describe one discarded direct byte-array ++/-- statement.
@@ -2383,15 +2398,8 @@ static bool compile_direct_u8_array_constant_update(Context *ctx, ASTNode *targe
    emit_lvalue_semantic_use(ctx, &dst, "read");
    emit_lvalue_semantic_use(ctx, &dst, "write");
    if (value == 1) {
-      if (!compile_direct_u8_expr_to_index_register(ctx, index, 'x')) {
-         return false;
-      }
-      if (dst.base_offset == 0)
-         emit(&es_code, !strcmp(op, "+=") ? "    inc %s,x\n" : "    dec %s,x\n", formatted);
-      else
-         emit(&es_code, !strcmp(op, "+=") ? "    inc %s + %d,x\n" : "    dec %s + %d,x\n",
-              formatted, dst.base_offset);
-      return true;
+       return emit_direct_u8_indexed_incdec(ctx, index, formatted, dst.base_offset,
+                                            !strcmp(op, "+="));
    }
    {
       int x_delta = 0;
@@ -4793,11 +4801,7 @@ static bool compile_direct_u8_scalar_array_update(Context *ctx, ASTNode *target,
    /* Keep an active X-backed loop counter intact when the table uses another
       runtime index.  If the table index is the counter itself, X is already
       exactly the register we want. */
-   reg = 'x';
-   if (ctx && ctx->register_x_active &&
-       !direct_register_x_index(ctx, index, NULL)) {
-      reg = 'y';
-   }
+   reg = direct_u8_array_index_register(ctx, index);
    if (!compile_direct_u8_expr_to_index_register(ctx, index, reg)) {
       return false;
    }
