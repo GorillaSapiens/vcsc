@@ -29,8 +29,9 @@ void signed_address_fallback(void) {
 }
 
 void observed_capture_fallback(void) {
+   uint8_t observed_address;
    for (uint8_t i := 2; i != 255; i--) {
-      uint8_t observed_address := addresses[i];
+      observed_address := addresses[i];
       *(uint8_t *)(uint16_t)observed_address := (*(uint8_t **)&pointers[1])[i];
    }
    result := observed_address;

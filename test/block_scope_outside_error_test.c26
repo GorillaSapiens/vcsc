@@ -1,0 +1,9 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: unknown identifier 'index'
+include "machine_6502.c26"
+
+void main(void) {
+   for (uint8_t index := 0; index < 2; index++) {}
+   $A := index;
+}

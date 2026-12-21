@@ -162,9 +162,9 @@ SHADOW
    $rc == 0 or die "a local shadowing a page const no longer compiles\n$err\n";
    my ($body) = asm_text($asm) =~ /^\.proc main\b(.*?)^\.endproc/ms;
    defined $body or die "no main procedure was emitted for the shadowing case\n";
-   $body =~ /sta\s+main\$K\b/
+   $body =~ /sta\s+main\$(?:__block\$\d+\$)?K\b/
       or die "the shadowing local is never stored, so the case is not testing what it claims\n";
-   $body =~ /lda\s+main\$K\b/
+   $body =~ /lda\s+main\$(?:__block\$\d+\$)?K\b/
       or die "a use of the shadowing local was folded to the file-scope constant;"
             . " a local declaration shadows a page const and the two must not be confused\n";
 }
@@ -240,7 +240,7 @@ ARGSHADOW
    $rc == 0 or die "passing a shadowed name by value did not compile\n$err\n";
    my ($body) = asm_text($asm) =~ /^\.proc main\b(.*?)^\.endproc/ms;
    defined $body or die "no main procedure was emitted for the shadowed argument case\n";
-   $body =~ /lda\s+main\$K\b/
+   $body =~ /lda\s+main\$(?:__block\$\d+\$)?K\b/
       or die "a shadowed argument was not read from the local; the file-scope constant"
             . " was substituted for it\n";
    $body !~ /lda\s+#\$07\b/
@@ -300,7 +300,7 @@ IDXSHADOW
    # behaviour is a runtime index, and the thing that must not happen is the FILE-SCOPE
    # constant being substituted for the shadowed name.  Asserting a folded `+ 2` here
    # would be asserting an optimization that does not exist.
-   $body =~ /ldx\s+main\$K\b/
+   $body =~ /ldx\s+main\$(?:__block\$\d+\$)?K\b/
       or die "a shadowed subscript index was not read from the local at runtime\n";
    $body !~ /sta\s+[\w\$]+\s*\+\s*7\b/
       or die "the file-scope constant's value was used as a subscript index in place of"
@@ -371,7 +371,7 @@ BINSHADOW
    $rc == 0 or die "a shadowed binary operand did not compile\n$err\n";
    my ($body) = asm_text($asm) =~ /^\.proc main\b(.*?)^\.endproc/ms;
    defined $body or die "no main procedure was emitted for the shadowed binary case\n";
-   $body =~ /adc\s+main\$K\b/
+   $body =~ /adc\s+main\$(?:__block\$\d+\$)?K\b/
       or die "a shadowed binary operand was not read from the local; the file-scope"
             . " constant was substituted for it\n";
    $body !~ /adc\s+#\$07\b/

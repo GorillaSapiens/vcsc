@@ -20,6 +20,7 @@
 #include "compile_inline_inliner.h"
 #include "compile_inline_identity.h"
 #include "compile_inline_specialize.h"
+#include "compile_scope.h"
 #include "compile_toplevel.h"
 #include "compile_support.h"
 #include "compile_type.h"
@@ -256,6 +257,7 @@ static void compile(ASTNode *program) {
    calculate_struct_union_sizes(program);
    predeclare_top_level_objects(program);
    predeclare_top_level_functions(program);
+   bind_function_local_scopes(program);
    analyze_optimizer_direct_calls(program);
    analyze_optimizer_inline_identity(program);
    {

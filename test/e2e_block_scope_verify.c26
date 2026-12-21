@@ -1,0 +1,75 @@
+// vcsc-cc1 -I . -DMACHINE_6502_NO_DEFAULT_ROM
+// expectexit: 0
+include "machine_6502.c26"
+mem rom { $start:0x8000 $size:0x8000 $ro $priority:1 };
+
+const uint8_t source := 5;
+uint8_t port @ 0x3000;
+uint8_t errors;
+
+struct Item { uint8_t source; };
+
+uint8_t ordinary(uint8_t v) { return v + 1; }
+static uint8_t specialize(uint16_t v) { return (uint8_t)(v >> 8); }
+static void bump(ref uint16_t v) { v++; }
+
+inline uint8_t nested(uint8_t n) {
+   uint8_t saved := n;
+   {
+      uint16_t n := 0x1234;
+      if (n != 0x1234 || sizeof(n) != 2) { errors |= 16; }
+   }
+   return saved + n;
+}
+
+void main(void) {
+   if (ordinary(source) != 6) { errors |= 1; }
+   {
+      if (ordinary(source) != 6) { errors |= 1; }
+      uint8_t source := 45;
+      Item item := { .source := source };
+      if (ordinary(source) != 46 || item.source != 45) { errors |= 2; }
+      {
+         uint16_t source := 0x2345;
+         bump(source);
+         if (source != 0x2346 || specialize(source) != 0x23) { errors |= 4; }
+      }
+      if (source != 45) { errors |= 2; }
+   }
+   if (ordinary(source) != 6) { errors |= 1; }
+   {
+      uint8_t source := 12;
+      if (source != 12) { errors |= 8; }
+   }
+
+   uint8_t index := 12;
+   uint8_t sum := 0;
+   for (uint8_t index := 0; index < 4; index++) { sum += index; }
+   if (index != 12 || sum != 6 || nested(7) != 14) { errors |= 16; }
+
+   port := 6;
+   {
+      uint8_t port @ 0x3001;
+      port := 10;
+      asm inc port;
+      if (port != 11) { errors |= 32; }
+   }
+   asm inc port;
+   if (port != 7) { errors |= 32; }
+
+   uint8_t selection := 1;
+   switch (selection) {
+      case 1:
+         uint8_t source := 21;
+      case 2:
+         if (source != 21) { errors |= 64; }
+         break;
+      default: errors |= 64;
+   }
+   if (source != 5) { errors |= 64; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

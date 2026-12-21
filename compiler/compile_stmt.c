@@ -20,6 +20,7 @@
 #include "compile_function.h"
 #include "compile_function_registry.h"
 #include "compile_inline_specialize.h"
+#include "compile_scope.h"
 #include "compile_internal.h"
 #include "compile_support.h"
 #include "compile_lvalue.h"
@@ -118,6 +119,7 @@ static bool compile_expr_to_return_object(ASTNode *expr, Context *ctx, ContextEn
 static void compile_if_stmt(ASTNode *node, Context *ctx);
 static void compile_while_stmt(ASTNode *node, Context *ctx);
 static void compile_for_stmt(ASTNode *node, Context *ctx);
+static bool dual_index_mentions(ASTNode *node, const char *name);
 static void compile_break_stmt(ASTNode *node, Context *ctx);
 static void compile_continue_stmt(ASTNode *node, Context *ctx);
 static void compile_do_stmt(ASTNode *node, Context *ctx);
@@ -3175,8 +3177,13 @@ static bool counted_loop_x_safe_body_range(ASTNode *body, Context *ctx,
           !counted_loop_x_safe_byte_expr(rhs, ctx, counter)) {
          return false;
       }
-      if (strcmp(stmt->children[0]->strval, ":=") &&
-          strcmp(stmt->children[0]->strval, "+=") &&
+       if (strcmp(stmt->children[0]->strval, ":=") &&
+           counter && dual_index_mentions(rhs, counter)) {
+          /* Generic compound lowering may need a memory-backed RHS. */
+          return false;
+       }
+       if (strcmp(stmt->children[0]->strval, ":=") &&
+           strcmp(stmt->children[0]->strval, "+=") &&
           strcmp(stmt->children[0]->strval, "-=") &&
           strcmp(stmt->children[0]->strval, "&=") &&
           strcmp(stmt->children[0]->strval, "|=") &&
@@ -4965,16 +4972,16 @@ static void inline_asm_note_phase_use(Context *ctx, const char *name) {
    emit_phase_use_metadata(symbol, ctx ? ctx->phase_mask : 0);
 }
 
-static bool inline_asm_lookup_absolute_ref(Context *ctx, const char *name, ContextEntry *out) {
-   ContextEntry *local;
+static bool inline_asm_lookup_absolute_ref(const ContextEntry *local, const char *name,
+                                           ContextEntry *out) {
    const ASTNode *global;
 
    if (!name || !*name || !out) {
       return false;
    }
 
-   local = ctx_lookup(ctx, name);
-   if (local && local->is_absolute_ref) {
+   if (local) {
+      if (!local->is_absolute_ref) return false;
       *out = *local;
       return true;
    }
@@ -5175,7 +5182,10 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
             continue;
          }
 
-         if (enum_value_operand && !ctx_lookup(ctx, name) && !global_decl_lookup(name)) {
+          const char *bound = asm_visible_local_name(node, name);
+          if (!bound && !strcmp(name, "$$")) bound = name;
+          ContextEntry *local = bound ? ctx_lookup(ctx, bound) : NULL;
+          if (enum_value_operand && !local && !global_decl_lookup(name)) {
             ASTNode *enumerator = get_enumname_node(name);
             long long value;
             if (enumerator && enumerator->count >= 2 &&
@@ -5187,9 +5197,9 @@ static char *rewrite_inline_asm_refs(const ASTNode *node, Context *ctx, const ch
             }
          }
 
-         inline_asm_note_phase_use(ctx, name);
+          if (!local || !local->is_absolute_ref) inline_asm_note_phase_use(ctx, name);
 
-         if (!inline_asm_lookup_absolute_ref(ctx, name, &entry)) {
+          if (!inline_asm_lookup_absolute_ref(local, name, &entry)) {
             inline_asm_append(&out, &out_len, &out_cap, start, name_len);
             continue;
          }
@@ -5410,8 +5420,6 @@ typedef struct ByteSelectState {
    int nz; /* -1 unknown, 0 zero, 1 nonzero */
    ASTNode *identity;
 } ByteSelectState;
-
-static bool dual_index_mentions(ASTNode *node, const char *name);
 
 static void byte_select_merge(Context *ctx, ByteSelectState *dst, ByteSelectState src) {
    if (!src.reached) return;

@@ -28,6 +28,7 @@ typedef struct ASTNode {
    const char *template_invoke_file;
    int template_invoke_line, template_invoke_column;
    const char *source_spelling;
+   const struct LocalBinding *asm_scope; // Source bindings visible to an asm statement.
    bool direct_template_source;
    bool handled;
    enum ASTKind kind;

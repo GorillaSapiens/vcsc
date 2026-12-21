@@ -1,0 +1,11 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: redeclaration of 'sample' in the same scope
+include "machine_6502.c26"
+
+uint8_t bad(uint8_t sample) {
+   uint8_t sample := 1;
+   return sample;
+}
+
+void main(void) {}

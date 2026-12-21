@@ -489,6 +489,13 @@ cannot be live at the same time.
 Globals, named locals, parameters, return objects, and compiler temporaries are
 all linker-resolved static storage.
 
+Local names are scoped separately from their storage. A declaration is visible
+from its declarator through the end of the enclosing block, and may shadow an
+outer name there without changing what that name means elsewhere. A `for`
+initializer declaration is visible in the condition, step, and body, but not
+after the loop. Parameters share the outermost function-body scope; declaring
+the same name twice in one scope is an error.
+
 An unqualified local still has automatic *initialization timing*: its initializer
 runs whenever control reaches the declaration. The object itself is not created
 on entry and destroyed on return. Without an initializer, its previous bytes
@@ -1642,8 +1649,8 @@ source-aware rewrites:
 
 - exact `TEMPLATE` and leading `TEMPLATE_` identifiers inside an instantiated
   source instance receive the instance prefix and ordinary UTF-8 symbol mangling;
-- absolute `ref` operands select the legal read or write address from the
-  instruction's access kind;
+- absolute `ref` operands use the binding visible at that statement and select
+  the legal read or write address from the instruction's access kind;
 - assembler-local `@labels` inside an inline-function expansion receive a
   private expansion prefix.
 

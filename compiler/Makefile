@@ -49,6 +49,7 @@ SRCSRC = \
    compile_inline_identity.c \
    compile_inline_legality.c \
    compile_inline_specialize.c \
+   compile_scope.c \
    compile_lvalue.c \
    compile_literal.c \
    compile_function_registry.c \

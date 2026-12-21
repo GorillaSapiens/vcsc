@@ -1,0 +1,13 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+void main(void) {
+   uint8_t sum := 0;
+   for (uint8_t i := 0; i < 4; i++) { sum += i; }
+   $X := 0;
+   if (sum != 6) { $X := 1; }
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
