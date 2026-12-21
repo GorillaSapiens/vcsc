@@ -12534,6 +12534,52 @@ static void image_write(link_image_t *image, size_t bank, uint16_t addr, const u
    }
 }
 
+//! @brief Rewrite retained relative-branch operands for final layout addresses.
+static void patch_relative_branch_operands(const linker_config_t *cfg,
+                                           const input_set_t *in,
+                                           link_image_t *image)
+{
+   size_t i;
+
+   for (i = 0; i < in->object_count; ++i) {
+      const object_file_t *obj = &in->objects[i];
+      size_t j;
+
+      for (j = 0; j < obj->branch_count; ++j) {
+         const branch_t *branch = &obj->branches[j];
+         const object_layout_t *source_layout =
+            find_layout_for_value(obj, branch->segid, branch->source);
+         const object_layout_t *target_layout =
+            find_layout_for_value(obj, branch->segid, branch->target);
+         uint16_t source;
+         uint16_t target;
+         int displacement;
+         size_t source_plane;
+         size_t target_plane;
+
+         if (!source_layout || !target_layout || source_layout->segid != O26_SEG_TEXT)
+            continue;
+
+         source_plane = link_image_plane_for_layout(cfg, source_layout);
+         target_plane = link_image_plane_for_layout(cfg, target_layout);
+         if (source_plane != target_plane)
+            continue;
+
+         source = object_runtime_addr_for_value(obj, branch->segid, branch->source);
+         target = object_runtime_addr_for_value(obj, branch->segid, branch->target);
+         displacement = (int)(int16_t)(target - (source + 2u));
+         if (displacement < -128 || displacement > 127) {
+            fprintf(stderr,
+                    "vcsc-ld: relative branch out of range in %s at $%04X -> $%04X\n",
+                    obj->origin, source, target);
+            exit(1);
+         }
+         image->bytes[link_image_offset(source_plane, (uint16_t)(source + 1u))] =
+            (uint8_t)displacement;
+      }
+   }
+}
+
 //! @brief Write linker-generated fixed bytes without overwriting placed material.
 static void image_write_generated(link_image_t *image, size_t bank, uint16_t addr,
                                   const uint8_t *src, size_t len,
@@ -13111,6 +13157,8 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
                      lay->load_addr, src, lay->size, obj->origin);
       }
    }
+
+   patch_relative_branch_operands(cfg, in, image);
 
    if (layout->copy_table_size > 0) {
       uint8_t *table = (uint8_t *)xmalloc(layout->copy_table_size);
