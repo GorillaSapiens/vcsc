@@ -1097,16 +1097,14 @@ static bool emit_prepare_lvalue_ptr_suffixes(Context *ctx, const ASTNode *suffix
       if (!idx || elem_size <= 0) {
          return false;
       }
-      if (declarator_pointer_depth(*decl_io) > 0) {
+      if (declarator_array_count(*decl_io) == 0) {
+         if (declarator_pointer_depth(*decl_io) <= 0) return false;
          if (pointer_value_already_loaded && *pointer_value_already_loaded) {
             *pointer_value_already_loaded = false;
          }
          else {
             emit_deref_ptr(0);
          }
-      }
-      else if (declarator_array_count(*decl_io) <= 0) {
-         return false;
       }
 
       if (idx->kind == AST_INTEGER) {
@@ -1465,7 +1463,8 @@ bool emit_prepare_lvalue_ptr(Context *ctx, const LValueRef *lv, LValueAccessMode
             emit_deref_ptr(0);
          }
       }
-      else if (lv->indirect && declarator_pointer_depth(lv->base_declarator) > 0) {
+      else if (lv->indirect && declarator_pointer_depth(lv->base_declarator) > 0 &&
+               declarator_array_count(lv->base_declarator) == 0) {
          /* A fixed pointer object already contains the address needed by its
             first []/-> suffix.  Load that value directly instead of taking
             the pointer object's address and immediately dereferencing it. */
@@ -2180,11 +2179,14 @@ static bool resolve_lvalue_suffixes(Context *ctx, const ASTNode *suffixes, LValu
       if (!idx || elem_size <= 0) {
          return false;
       }
-      if (declarator_pointer_depth(out->declarator) > 0) {
-         out->indirect = true;
-         lvalue_note_pointer_dereference(out);
+      if (declarator_array_count(out->declarator) > 0) {
          if (folded_index && !out->needs_runtime_address) {
-            out->ptr_adjust += (int) (idx_value.i * elem_size);
+            if (out->indirect) {
+               out->ptr_adjust += (int) (idx_value.i * elem_size);
+            }
+            else {
+               out->offset += (int) (idx_value.i * elem_size);
+            }
          }
          else if (ctx) {
             out->needs_runtime_address = true;
@@ -2193,14 +2195,11 @@ static bool resolve_lvalue_suffixes(Context *ctx, const ASTNode *suffixes, LValu
             return false;
          }
       }
-      else if (declarator_array_count(out->declarator) > 0) {
+      else if (declarator_pointer_depth(out->declarator) > 0) {
+         out->indirect = true;
+         lvalue_note_pointer_dereference(out);
          if (folded_index && !out->needs_runtime_address) {
-            if (out->indirect) {
-               out->ptr_adjust += (int) (idx_value.i * elem_size);
-            }
-            else {
-               out->offset += (int) (idx_value.i * elem_size);
-            }
+            out->ptr_adjust += (int) (idx_value.i * elem_size);
          }
          else if (ctx) {
             out->needs_runtime_address = true;
@@ -2426,11 +2425,14 @@ static bool resolve_lvalue_base(Context *ctx, ASTNode *base, LValueRef *out) {
                 base->file, base->line, base->column,
                 out->name ? out->name : "<unnamed>");
        }
-       if (classify_incdec_lvalue_expr(pointer, NULL, NULL)) {
-          const ASTNode *pointee = declarator_after_deref(out->declarator);
+       if (classify_incdec_lvalue_expr(pointer, NULL, NULL) ||
+           (out->needs_runtime_address && out->suffixes && !is_empty(out->suffixes))) {
+           const ASTNode *pointee = declarator_after_deref(out->declarator);
 
-          /* Dereference the expression's old/new pointer value, not the
-           * backing slot. Ordinary inc/dec lowering owns the update. */
+           /* Obtain the pointer value before dereferencing it. In *a[i], the
+            * computed suffix selects the slot that supplies that pointer;
+            * treating '*' as a deref of the base would load a[0] first.
+            * Ordinary inc/dec lowering likewise owns any old/new value. */
           *out = (LValueRef){ .name = out->name, .use_site = out->use_site,
              .type = out->type, .base_type = out->type,
              .declarator = pointee, .base_declarator = pointee,

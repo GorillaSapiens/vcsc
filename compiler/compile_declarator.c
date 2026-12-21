@@ -517,11 +517,14 @@ int declarator_array_count(const ASTNode *declarator) {
 //! @brief Handle declarator first element size logic for compiler declarator handling.
 int declarator_first_element_size(const ASTNode *type, const ASTNode *declarator) {
    const ASTNode *value_decl = declarator_value_declarator(declarator);
+   int ptr_depth = declarator_pointer_depth(declarator);
 
-   if (declarator_pointer_depth(declarator) > 0) {
-      return get_size(type_name_from_node(type));
+   if (declarator_array_count(declarator) > 0) {
+      int element_size = ptr_depth > 0 ? get_size("*") : get_size(type_name_from_node(type));
+      return element_size * declarator_array_multiplier_from(value_decl,
+                               declarator_suffix_start_index(value_decl) + 1);
    }
-   return get_size(type_name_from_node(type)) * declarator_array_multiplier_from(value_decl, declarator_suffix_start_index(value_decl) + 1);
+   return get_size(type_name_from_node(type));
 }
 
 //! @brief Return clone declarator variant data used by compiler declarator handling; returned pointers alias existing storage unless explicitly allocated by the function name.
@@ -608,11 +611,12 @@ const ASTNode *declarator_after_subscript(const ASTNode *declarator) {
    if (!value_decl) {
       return NULL;
    }
-   if (ptr_depth > 0) {
-      return clone_declarator_variant(value_decl, ptr_depth - 1, declarator_suffix_start_index(value_decl));
-   }
+   /* In T *a[N], the outermost subscript removes N, not a level of *. */
    if (declarator_array_count(value_decl) > 0) {
       return clone_declarator_variant(value_decl, ptr_depth, declarator_suffix_start_index(value_decl) + 1);
+   }
+   if (ptr_depth > 0) {
+      return clone_declarator_variant(value_decl, ptr_depth - 1, declarator_suffix_start_index(value_decl));
    }
    return NULL;
 }
