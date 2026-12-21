@@ -6533,16 +6533,9 @@ void compile_assignment_lvalue(ASTNode *node, Context *ctx, LValueRef lv) {
          emit_copy_scratch_to_scratch(lhs_tmp_offset, int_mul_result_offset(work_type, aux_offset, work_size), work_size);
       }
       else if (!strcmp(op, "/=") || !strcmp(op, "%=")) {
-         int quo_offset = aux_offset;
-         int rem_offset = aux_offset + work_size;
-         diagnose_runtime_power_of_two_divisor(node, rhs, op);
-         emit_prepare_scratch_ptr(0, lhs_tmp_offset);
-         emit_prepare_scratch_ptr(1, rhs_tmp_offset);
-         emit_prepare_scratch_ptr(2, quo_offset);
-         (void) rem_offset;
-         remember_runtime_import(int_div_helper_name(work_type));
-         emit(&es_code, "    jsr _%s\n", int_div_helper_name(work_type));
-         emit_copy_scratch_to_scratch(lhs_tmp_offset, !strcmp(op, "/=") ? quo_offset : rem_offset, work_size);
+          diagnose_runtime_power_of_two_divisor(node, rhs, op);
+          emit_fixed_divide_scratch(work_type, lhs_tmp_offset, rhs_tmp_offset, aux_offset,
+                                    work_size, !strcmp(op, "%="), store_offset);
       }
       else if (!strcmp(op, "<<=") || !strcmp(op, ">>=")) {
          helper = int_shift_helper_name(work_type, !strcmp(op, "<<="));

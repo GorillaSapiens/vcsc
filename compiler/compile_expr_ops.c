@@ -1685,15 +1685,9 @@ unary_not_done:
          emit_copy_scratch_to_scratch(lhs_offset, int_mul_result_offset(op_type, aux_offset, op_size), op_size);
       }
       else if (!strcmp(op, "/") || !strcmp(op, "%")) {
-         int rem_offset = aux_offset + op_size;
-         diagnose_runtime_power_of_two_divisor(expr, expr->children[1], op);
-         emit_prepare_scratch_ptr(0, lhs_offset);
-         emit_prepare_scratch_ptr(1, rhs_offset);
-         emit_prepare_scratch_ptr(2, aux_offset);
-         (void) rem_offset;
-         remember_runtime_import(int_div_helper_name(op_type));
-         emit(&es_code, "    jsr _%s\n", int_div_helper_name(op_type));
-         emit_copy_scratch_to_scratch(lhs_offset, !strcmp(op, "/") ? aux_offset : rem_offset, op_size);
+          diagnose_runtime_power_of_two_divisor(expr, expr->children[1], op);
+          emit_fixed_divide_scratch(op_type, lhs_offset, rhs_offset, aux_offset,
+                                    op_size, !strcmp(op, "%"), out_offset);
       }
 
       emit_copy_scratch_to_scratch_convert(out_offset, dst->size, dst->type, lhs_offset, op_size, op_type);

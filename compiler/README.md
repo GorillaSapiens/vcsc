@@ -1661,8 +1661,10 @@ One- through four-byte copies, fills, integer extension, negation, comparison,
 and bitwise operations are emitted inline. Variable shifts call width-specific
 8-, 16-, 24-, or 32-bit helpers. Multiplication and division/remainder likewise
 select fixed-width helpers that use the already-live compiler expression
-scratch for operands and results. Compile-time identities and annihilators are
-removed before helper selection: multiplication by zero or one, division by
+scratch for operands and results. Signed division uses operand magnitudes and
+restores the sign after division: the quotient truncates toward zero and the
+remainder has the sign of the dividend. Compile-time identities and annihilators
+are removed before helper selection: multiplication by zero or one, division by
 one, remainder by one, and division/remainder by a positive constant larger
 than every possible left operand value lower to evaluation plus a copy or zero.
 Operand side effects are preserved. Packed-BCD decimal-power operations,

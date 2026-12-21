@@ -870,6 +870,64 @@ const char *int_div_helper_name(const ASTNode *type) {
    return NULL;
 }
 
+//! @brief Divide in place by calling the unsigned helper on operand magnitudes.
+//! @details sign_offset borrows a byte of the caller's not-yet-written result slot.
+void emit_fixed_divide_scratch(const ASTNode *type, int lhs_offset, int rhs_offset,
+                               int quotient_offset, int size, bool remainder, int sign_offset) {
+   const char *symbol = compiler_scratch_active_symbol();
+   int result_offset = quotient_offset + (remainder ? size : 0);
+   int lhs_high = lhs_offset + size - 1;
+   int rhs_high = rhs_offset + size - 1;
+   bool is_signed = type_is_signed_integer(type);
+   const char *done = NULL;
+
+   if (is_signed) {
+      const char *nonzero = next_label("div_nonzero");
+      const char *lhs_ready = next_label("div_lhs_ready");
+      const char *divide = next_label("div_magnitudes");
+      done = next_label("div_signed_done");
+
+      /* For a zero divisor, keep the unsigned helper's all-ones quotient
+       * and original (unmodified) dividend as the remainder. */
+      emit_load_a_from_expr_address(symbol, rhs_offset);
+      for (int i = 1; i < size; i++) {
+         emit_fixed_address_op("ora", symbol, rhs_offset + i);
+      }
+      emit(&es_code, "    bne %s\n", nonzero);
+      emit_store_a_to_expr_address(symbol, sign_offset);
+      emit(&es_code, "    jmp %s\n%s:\n", divide, nonzero);
+
+      emit_load_a_from_expr_address(symbol, lhs_high);
+      if (!remainder) {
+         emit_fixed_address_op("eor", symbol, rhs_high);
+      }
+      emit_store_a_to_expr_address(symbol, sign_offset);
+      if (!remainder) {
+         emit_load_a_from_expr_address(symbol, lhs_high);
+      }
+      emit(&es_code, "    bpl %s\n", lhs_ready);
+      emit_fixed_twos_complement_scratch(lhs_offset, size);
+      emit(&es_code, "%s:\n", lhs_ready);
+      emit_load_a_from_expr_address(symbol, rhs_high);
+      emit(&es_code, "    bpl %s\n", divide);
+      emit_fixed_twos_complement_scratch(rhs_offset, size);
+      emit(&es_code, "%s:\n", divide);
+      free((void *) nonzero);
+      free((void *) lhs_ready);
+      free((void *) divide);
+   }
+
+   emit_runtime_binary_scratch(int_div_helper_name(type), quotient_offset, lhs_offset, rhs_offset, size);
+   if (is_signed) {
+      emit_load_a_from_expr_address(symbol, sign_offset);
+      emit(&es_code, "    bpl %s\n", done);
+      emit_fixed_twos_complement_scratch(result_offset, size);
+      emit(&es_code, "%s:\n", done);
+      free((void *) done);
+   }
+   emit_copy_scratch_to_scratch(lhs_offset, result_offset, size);
+}
+
 //! @brief Return the fixed-width shift helper selected for a scalar type.
 const char *int_shift_helper_name(const ASTNode *type, bool left_shift) {
    int size = type_size_from_node(type);
