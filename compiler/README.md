@@ -1426,7 +1426,8 @@ emits a performance warning. The compiler does not silently replace the
 operation because shifts and masks differ for signed negative values.
 
 `sizeof(type)` and `sizeof(expression)` produce `int16_t` and do not evaluate an
-expression operand for side effects.
+expression operand for side effects. For a string literal, `sizeof` counts the
+translated bytes plus the terminating NUL, not the size of a pointer.
 
 A simple assignment expression has the value of its right-hand side after
 conversion to the left-hand type. Chained assignments preserve and forward that

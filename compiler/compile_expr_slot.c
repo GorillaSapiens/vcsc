@@ -362,6 +362,8 @@ static int sizeof_operand_size(const ASTNode *operand, Context *ctx) {
       return 0;
    }
    if (!strcmp(operand->name, "sizeof_expr") && operand->count > 0) {
+      int literal_size = expr_sizeof_string_literal(operand);
+      if (literal_size > 0) return literal_size;
       ASTNode *value = (ASTNode *) operand->children[0];
       const char *ident = expr_bare_identifier_name(value);
       int size;

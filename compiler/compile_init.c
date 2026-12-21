@@ -695,15 +695,13 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
       return builtin_eval_constant_call(expr, out);
    }
 
-   /* `sizeof(type)` is a compile-time constant, so it folds here and then composes
-    * with the surrounding arithmetic: `sizeof(glyph) * 3` is one value, not two
-    * nested special cases.  This is what lets an array extent be written in terms of
-    * the thing it is sizing.  Only the type form folds here; `sizeof(expression)`
-    * needs the expression's type, which is a function of scope, and a constant
-    * expression is evaluated before any scope exists.  That form remains valid where
-    * it always was, and reports as not-constant where a constant is required. */
+   /* Types and string literals can provide a size even during parsing. Other
+    * expression operands need scope and are handled during lowering. */
    if (!strcmp(expr->name, "sizeof")) {
       int size = expr->count > 0 ? expr_sizeof_type_size(expr->children[0]) : 0;
+      if (size <= 0 && expr->count > 0) {
+         size = expr_sizeof_string_literal(expr->children[0]);
+      }
       if (size <= 0) {
          return false;
       }

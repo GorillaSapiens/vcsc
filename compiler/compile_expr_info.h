@@ -29,6 +29,7 @@ const char *expr_bare_identifier_name(ASTNode *expr);
 // Context when it reaches it, and is reported as not-constant where a constant is
 // required.
 int expr_sizeof_type_size(const ASTNode *operand);
+int expr_sizeof_string_literal(const ASTNode *operand);
 
 // Size of a named type read from its own declaration -- a `type X { $size:N }`,
 // a pointer, or a typedef alias resolved to one of those -- or -1 when the

@@ -178,6 +178,18 @@ static int parse_time_type_size(const char *name, int depth) {
    return -1;
 }
 
+//! @brief Return the byte count of a string literal including its terminating NUL.
+int expr_sizeof_string_literal(const ASTNode *operand) {
+   if (!operand || strcmp(operand->name, "sizeof_expr") || operand->count < 1) {
+      return 0;
+   }
+   const ASTNode *value = unwrap_expr_node(operand->children[0]);
+   if (!value || value->kind != AST_STRING || string_literal_is_char_constant(value->strval)) {
+      return 0;
+   }
+   return value->strval ? (int) strlen(value->strval) + 1 : 1;
+}
+
 //! @brief Return the size of a sizeof operand when that operand is a type; returns 0 when it is not a type or the type is not resolvable without a scope.
 int expr_sizeof_type_size(const ASTNode *operand) {
    const ASTNode *cast_type;

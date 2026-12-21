@@ -1,0 +1,22 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+int16_t literal_size := sizeof("hello");
+uint8_t extent[sizeof("hello")];
+int8_t *pointer := "hello";
+uint8_t errors;
+
+void main(void) {
+   if (sizeof("hello") != 6) { errors |= 1; }
+   if (literal_size != 6) { errors |= 2; }
+   if (sizeof("") != 1) { errors |= 4; }
+   if (sizeof("\u00e9") != 3) { errors |= 8; }
+   if (sizeof(pointer) != 2 || sizeof('h') != 1) { errors |= 16; }
+   if (sizeof(extent) != 6 || sizeof(("hello")) != 6) { errors |= 32; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
