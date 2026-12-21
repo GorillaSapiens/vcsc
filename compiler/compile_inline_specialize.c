@@ -957,6 +957,7 @@ static bool optimizer_context_constant_resolver(const char *name, InitConstValue
    memset(out, 0, sizeof(*out));
    out->kind = INIT_CONST_INT;
    out->i = entry->const_value;
+   init_const_set_integer_type(out, entry->type, entry->declarator);
    return true;
 }
 
@@ -981,6 +982,7 @@ static bool optimizer_function_constant_resolver(const char *name, InitConstValu
       memset(out, 0, sizeof(*out));
       out->kind = INIT_CONST_INT;
       out->i = spec.constant_value;
+      init_const_set_integer_type(out, parameter_type(parameter), parameter_declarator(parameter));
       return true;
    }
    return false;

@@ -1671,7 +1671,7 @@ void compile_global_decl_item(ASTNode *node) {
              * index rather than of the object itself. */
             if (declarator_array_count(declarator) == 0 &&
                 declarator_pointer_depth(declarator) == 0) {
-               const_scalar_value_record(name, link_time_bytes, size);
+                const_scalar_value_record(name, link_time_bytes, size, type);
             }
          }
          bool defer_storage = link_time_bytes && is_const && is_static &&

@@ -1,0 +1,59 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+const uint8_t K := 200;
+const int8_t NEG := -120;
+const uint16_t W := 1000;
+enum Layout { SLOT := 6 };
+uint8_t live := 200;
+int8_t live_neg := -120;
+uint16_t folded;
+uint16_t computed;
+int16_t folded_signed;
+int16_t computed_signed;
+uint8_t errors;
+
+void main(void) {
+   folded := (uint16_t)(K + K);
+   computed := (uint16_t)(live + live);
+   if (folded != 144 || computed != 144) { errors |= 1; }
+
+   folded_signed := (int16_t)(NEG + NEG);
+   computed_signed := (int16_t)(live_neg + live_neg);
+   if (folded_signed != 16 || computed_signed != 16) { errors |= 2; }
+
+   folded := (uint16_t)(K * K);
+   computed := (uint16_t)(live * live);
+   if (folded != 64 || computed != 64) { errors |= 4; }
+
+   folded := (uint16_t)~K;
+   computed := (uint16_t)~live;
+   if (folded != 55 || computed != 55) { errors |= 8; }
+
+   folded_signed := (int16_t)(NEG / 7);
+   computed_signed := (int16_t)(live_neg / 7);
+   if (folded_signed != -17 || computed_signed != -17) { errors |= 16; }
+
+   folded := (uint16_t)(K << 1);
+   computed := (uint16_t)(live << 1);
+   if (folded != 144 || computed != 144) { errors |= 32; }
+   folded_signed := (int16_t)(NEG >> 1);
+   computed_signed := (int16_t)(live_neg >> 1);
+   if (folded_signed != -60 || computed_signed != -60) { errors |= 32; }
+
+   folded := (uint16_t)(200`uint8_t + 200`uint8_t);
+   if (folded != 144) { errors |= 64; }
+   folded := (uint16_t)((uint8_t)200 + (uint8_t)200);
+   if (folded != 144) { errors |= 64; }
+
+   folded := (uint16_t)((K + K) + W);
+   if (folded != 1144) { errors |= 128; }
+   folded := SLOT * 64;
+   if (folded != 384) { errors |= 128; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}

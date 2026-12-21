@@ -62,6 +62,36 @@ typedef struct {
 static ConstLinkTimeTable *const_link_time_tables = NULL;
 static int const_link_time_table_count = 0;
 
+//! @brief Check the widths handled by the ordinary runtime integer operators.
+static const ASTNode *fixed_binary_integer_type(const ASTNode *type) {
+   if (!type_is_promotable_integer(type) || type_is_bcd_integer(type)) return NULL;
+   int size = type_size_from_node(type);
+   return size >= 1 && size <= 4 ? type : NULL;
+}
+
+//! @brief Decode the low bytes at a known binary width without host signed overflow.
+static long long fixed_binary_integer_value(unsigned long long bits, const ASTNode *type) {
+   unsigned int width = (unsigned int) type_size_from_node(type) * 8U;
+   unsigned long long modulus = 1ULL << width;
+
+   bits &= modulus - 1;
+   if (type_is_signed_integer(type) && (bits & (modulus >> 1))) {
+      return (long long) bits - (long long) modulus;
+   }
+   return (long long) bits;
+}
+
+//! @brief Preserve the declared representation of a resolved integer operand.
+void init_const_set_integer_type(InitConstValue *value, const ASTNode *type,
+                                 const ASTNode *declarator) {
+   type = declarator_is_plain_value(declarator) ? fixed_binary_integer_type(type) : NULL;
+   if (value->kind == INIT_CONST_INT && type) {
+      value->i = fixed_binary_integer_value((unsigned long long) value->i, type);
+      value->int_type = type;
+      value->int_text = NULL;
+   }
+}
+
 /** @brief A file-scope `const` scalar whose value is known when compilation finishes.
  *
  * This is the SCALAR counterpart of ConstLinkTimeTable, and it exists for a different
@@ -78,6 +108,7 @@ static int const_link_time_table_count = 0;
 typedef struct ConstScalarValue {
    char *name;
    long long value;
+   const ASTNode *int_type;
 } ConstScalarValue;
 
 static ConstScalarValue *const_scalar_values = NULL;
@@ -89,19 +120,24 @@ static int const_scalar_value_count = 0;
  * value wider than an InitConstValue's long long is left alone rather than truncated.
  * Little-endian is the encoding the emitter itself writes (see compile_type.c), so the
  * bytes are decoded exactly as they would be read back at runtime. */
-void const_scalar_value_record(const char *name, const unsigned char *bytes, int size) {
-   long long value = 0;
+void const_scalar_value_record(const char *name, const unsigned char *bytes, int size,
+                               const ASTNode *type) {
+   unsigned long long bits = 0;
+   long long value;
    int i;
 
    if (!name || !*name || !bytes || size < 1 || size > (int) sizeof(value)) {
       return;
    }
    for (i = size - 1; i >= 0; i--) {
-      value = (value << 8) | (long long) bytes[i];
+      bits = (bits << 8) | bytes[i];
    }
+   type = fixed_binary_integer_type(type);
+   value = type ? fixed_binary_integer_value(bits, type) : (long long) bits;
    for (i = 0; i < const_scalar_value_count; i++) {
       if (!strcmp(const_scalar_values[i].name, name)) {
          const_scalar_values[i].value = value;
+         const_scalar_values[i].int_type = type;
          return;
       }
    }
@@ -113,23 +149,26 @@ void const_scalar_value_record(const char *name, const unsigned char *bytes, int
    }
    const_scalar_values[const_scalar_value_count].name = strdup(name);
    const_scalar_values[const_scalar_value_count].value = value;
+   const_scalar_values[const_scalar_value_count].int_type = type;
    const_scalar_value_count++;
+}
+
+static const ConstScalarValue *const_scalar_lookup_record(const char *name) {
+   if (!name || !*name) return NULL;
+   for (int i = 0; i < const_scalar_value_count; i++) {
+      if (!strcmp(const_scalar_values[i].name, name)) {
+         return &const_scalar_values[i];
+      }
+   }
+   return NULL;
 }
 
 /** @brief Read back a recorded const scalar, or false if the name has no recorded value. */
 bool const_scalar_value_lookup(const char *name, long long *out) {
-   int i;
-
-   if (!name || !*name || !out) {
-      return false;
-   }
-   for (i = 0; i < const_scalar_value_count; i++) {
-      if (!strcmp(const_scalar_values[i].name, name)) {
-         *out = const_scalar_values[i].value;
-         return true;
-      }
-   }
-   return false;
+   const ConstScalarValue *record = const_scalar_lookup_record(name);
+   if (!record || !out) return false;
+   *out = record->value;
+   return true;
 }
 
 /** @brief Resolve a name to a recorded const scalar, honouring local shadowing.
@@ -140,7 +179,7 @@ bool const_scalar_value_lookup(const char *name, long long *out) {
  * first, and the table is only consulted when the name resolves to nothing local. */
 static bool const_scope_constant_resolver(const char *name, InitConstValue *out, void *opaque) {
    Context *ctx = (Context *) opaque;
-   long long value;
+   const ConstScalarValue *record;
 
    if (!name || !out) {
       return false;
@@ -156,14 +195,17 @@ static bool const_scope_constant_resolver(const char *name, InitConstValue *out,
       memset(out, 0, sizeof(*out));
       out->kind = INIT_CONST_INT;
       out->i = entry->const_value;
+      init_const_set_integer_type(out, entry->type, entry->declarator);
       return true;
    }
-   if (!const_scalar_value_lookup(name, &value)) {
+   record = const_scalar_lookup_record(name);
+   if (!record) {
       return false;
    }
    memset(out, 0, sizeof(*out));
    out->kind = INIT_CONST_INT;
-   out->i = value;
+   out->i = record->value;
+   out->int_type = record->int_type;
    return true;
 }
 
@@ -478,6 +520,25 @@ static long long arithmetic_right_shift_ll(long long value, unsigned int count) 
 #define EVAL_CONST(expr_, out_) \
    eval_constant_initializer_expr_resolved((expr_), (out_), resolver, resolver_opaque)
 
+//! @brief Choose the working type for two fixed-width or contextual integer operands.
+static const ASTNode *constant_binary_work_type(const InitConstValue *lhs,
+                                                const InitConstValue *rhs) {
+   if (!lhs->int_type) return rhs->int_type;
+   if (!rhs->int_type) return lhs->int_type;
+   if (type_is_signed_integer(lhs->int_type) != type_is_signed_integer(rhs->int_type)) {
+      return NULL;
+   }
+   return type_size_from_node(lhs->int_type) >= type_size_from_node(rhs->int_type)
+      ? lhs->int_type : rhs->int_type;
+}
+
+static void set_constant_integer_result(InitConstValue *out, const ASTNode *type,
+                                        unsigned long long bits) {
+   out->kind = INIT_CONST_INT;
+   out->int_type = type;
+   out->i = type ? fixed_binary_integer_value(bits, type) : (long long) bits;
+}
+
 //! @brief Offset a relocatable address by a number of pointed-to elements.
 static bool offset_constant_address(const InitConstValue *address, long long index,
                                     bool add, InitConstValue *out) {
@@ -564,6 +625,7 @@ static bool eval_constant_cast_expr_resolved(ASTNode *expr, InitConstValue *out,
 
    out->kind = INIT_CONST_INT;
    out->i = (long long) bits;
+   init_const_set_integer_type(out, target_type, target_decl);
    return true;
 }
 
@@ -601,9 +663,15 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
    }
 
    if (expr->kind == AST_INTEGER) {
+      const ASTNode *annotation = literal_annotation_type(expr);
       out->kind = INIT_CONST_INT;
       out->i = parse_int(expr->strval);
       out->int_text = expr->strval;
+      /* The parser gives enumerators an implicit enum annotation. Keep them
+       * contextual; the backing storage width does not bound enum arithmetic. */
+      if (annotation && !enum_backing_type_name(type_name_from_node(annotation))) {
+         init_const_set_integer_type(out, annotation, NULL);
+      }
       return true;
    }
 
@@ -709,9 +777,8 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
          if (!EVAL_CONST(child, &lhs)) {
             return false;
          }
-         if (lhs.kind == INIT_CONST_INT) {
-            out->kind = INIT_CONST_INT;
-            out->i = -lhs.i;
+          if (lhs.kind == INIT_CONST_INT) {
+             set_constant_integer_result(out, lhs.int_type, 0ULL - (unsigned long long) lhs.i);
             return true;
          }
          return false;
@@ -720,8 +787,7 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
          if (!EVAL_CONST(child, &lhs) || lhs.kind != INIT_CONST_INT) {
             return false;
          }
-         out->kind = INIT_CONST_INT;
-         out->i = ~lhs.i;
+          set_constant_integer_result(out, lhs.int_type, ~(unsigned long long) lhs.i);
          return true;
       }
       if (!strcmp(expr->name, "!")) {
@@ -853,37 +919,52 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
          if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_ADDRESS && add) {
             return offset_constant_address(&rhs, lhs.i, true, out);
          }
-         if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_INT) {
-            out->kind = INIT_CONST_INT;
-            out->i = add ? (lhs.i + rhs.i) : (lhs.i - rhs.i);
+          if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_INT) {
+             const ASTNode *type = constant_binary_work_type(&lhs, &rhs);
+             unsigned long long a = (unsigned long long) lhs.i;
+             unsigned long long b = (unsigned long long) rhs.i;
+             set_constant_integer_result(out, type, add ? a + b : a - b);
             return true;
          }
          return false;
       }
 
-      if (!strcmp(expr->name, "*") || !strcmp(expr->name, "/") || !strcmp(expr->name, "%")) {
-         if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_INT) {
-            if ((!strcmp(expr->name, "/") || !strcmp(expr->name, "%")) && rhs.i == 0) {
-               return false;
-            }
-            out->kind = INIT_CONST_INT;
-            if (!strcmp(expr->name, "*")) out->i = lhs.i * rhs.i;
-            else if (!strcmp(expr->name, "/")) out->i = lhs.i / rhs.i;
-            else out->i = lhs.i % rhs.i;
+       if (!strcmp(expr->name, "*") || !strcmp(expr->name, "/") || !strcmp(expr->name, "%")) {
+          if (lhs.kind == INIT_CONST_INT && rhs.kind == INIT_CONST_INT) {
+             const ASTNode *type = constant_binary_work_type(&lhs, &rhs);
+             long long a = lhs.i;
+             long long b = rhs.i;
+             if (!strcmp(expr->name, "*")) {
+                set_constant_integer_result(out, type, (unsigned long long) a * (unsigned long long) b);
+                return true;
+             }
+             if (type) {
+                a = fixed_binary_integer_value((unsigned long long) a, type);
+                b = fixed_binary_integer_value((unsigned long long) b, type);
+             }
+             if (b == 0 || (a == LLONG_MIN && b == -1)) {
+                return false;
+             }
+             set_constant_integer_result(out, type, (unsigned long long)
+                (!strcmp(expr->name, "/") ? a / b : a % b));
             return true;
          }
          return false;
       }
 
-      if (!strcmp(expr->name, "<<") || !strcmp(expr->name, ">>") ||
-          !strcmp(expr->name, "&") || !strcmp(expr->name, "|") || !strcmp(expr->name, "^")) {
-         if (lhs.kind != INIT_CONST_INT || rhs.kind != INIT_CONST_INT) {
-            return false;
-         }
-         out->kind = INIT_CONST_INT;
-         if (!strcmp(expr->name, "<<") || !strcmp(expr->name, ">>")) {
-            int lhs_bits = constant_shift_width_bits(expr->children[0]);
-            unsigned int shift_count;
+       if (!strcmp(expr->name, "<<") || !strcmp(expr->name, ">>") ||
+           !strcmp(expr->name, "&") || !strcmp(expr->name, "|") || !strcmp(expr->name, "^")) {
+          const ASTNode *type;
+          unsigned long long bits;
+
+          if (lhs.kind != INIT_CONST_INT || rhs.kind != INIT_CONST_INT) {
+             return false;
+          }
+          if (!strcmp(expr->name, "<<") || !strcmp(expr->name, ">>")) {
+             type = lhs.int_type ? lhs.int_type : rhs.int_type;
+             int lhs_bits = type ? type_size_from_node(type) * 8 : constant_shift_width_bits(expr->children[0]);
+             unsigned int shift_count;
+             long long left = type ? fixed_binary_integer_value((unsigned long long) lhs.i, type) : lhs.i;
 
             if (rhs.i < 0) {
                error_user("[%s:%d.%d] negative shift count %lld", expr->children[1]->file, expr->children[1]->line, expr->children[1]->column, rhs.i);
@@ -891,23 +972,27 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
             if (rhs.i >= lhs_bits) {
                error_user("[%s:%d.%d] shift count %lld exceeds %d-bit left operand", expr->children[1]->file, expr->children[1]->line, expr->children[1]->column, rhs.i, lhs_bits);
             }
-            shift_count = (unsigned int) rhs.i;
-            if (!strcmp(expr->name, "<<")) {
-               out->i = (long long) (((unsigned long long) lhs.i) << shift_count);
-            }
-            else {
-               const ASTNode *lhs_type = expr_value_type(expr->children[0], NULL);
-               if (lhs_type && type_is_promotable_integer(lhs_type) && !type_is_signed_integer(lhs_type)) {
-                  out->i = (long long) (((unsigned long long) lhs.i) >> shift_count);
-               }
-               else {
-                  out->i = arithmetic_right_shift_ll(lhs.i, shift_count);
-               }
-            }
-         }
-         else if (!strcmp(expr->name, "&")) out->i = lhs.i & rhs.i;
-         else if (!strcmp(expr->name, "|")) out->i = lhs.i | rhs.i;
-         else out->i = lhs.i ^ rhs.i;
+             shift_count = (unsigned int) rhs.i;
+             if (!strcmp(expr->name, "<<")) {
+                bits = (unsigned long long) left << shift_count;
+             }
+             else {
+                const ASTNode *lhs_type = type ? type : expr_value_type(expr->children[0], NULL);
+                if (lhs_type && type_is_promotable_integer(lhs_type) && !type_is_signed_integer(lhs_type)) {
+                   bits = (unsigned long long) left >> shift_count;
+                }
+                else {
+                   bits = (unsigned long long) arithmetic_right_shift_ll(left, shift_count);
+                }
+             }
+          }
+          else {
+             type = constant_binary_work_type(&lhs, &rhs);
+             if (!strcmp(expr->name, "&")) bits = (unsigned long long) lhs.i & (unsigned long long) rhs.i;
+             else if (!strcmp(expr->name, "|")) bits = (unsigned long long) lhs.i | (unsigned long long) rhs.i;
+             else bits = (unsigned long long) lhs.i ^ (unsigned long long) rhs.i;
+          }
+          set_constant_integer_result(out, type, bits);
          return true;
       }
 

@@ -25,6 +25,7 @@ typedef enum InitConstKind {
 typedef struct InitConstValue {
    InitConstKind kind;
    long long i;
+   const ASTNode *int_type; /* Fixed-width binary integer; NULL for contextual literals. */
    const char *symbol;
    long long addend;
    int pointer_stride; /* Bytes per element for a symbolic address. */

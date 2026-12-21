@@ -481,7 +481,7 @@ REGION
    defined $resolver
       or die "the scope-aware const resolver is gone\n";
    my $ctx_at = index($resolver, 'ctx_lookup');
-   my $tbl_at = index($resolver, 'const_scalar_value_lookup');
+   my $tbl_at = index($resolver, 'const_scalar_lookup_record');
    $ctx_at >= 0 && $tbl_at >= 0 && $ctx_at < $tbl_at
       or die "the const resolver consults the recorded table before the Context; a local"
             . " declaration shadows a file-scope one, and that ordering substitutes the"
