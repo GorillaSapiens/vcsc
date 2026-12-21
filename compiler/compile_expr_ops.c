@@ -1103,17 +1103,20 @@ unary_not_done:
       expr_match_signature(expr->children[0], ctx, &lhs_type, &lhs_decl);
       expr_match_signature(expr->children[1], ctx, &rhs_type, &rhs_decl);
 
-      bool scaled_pointer_arith = lhs_decl && declarator_pointer_depth(lhs_decl) > 0;
+      bool lhs_pointer = declarator_pointer_depth(lhs_decl) > 0;
+      bool rhs_pointer = declarator_pointer_depth(rhs_decl) > 0;
+      bool pointer_on_right = !lhs_pointer && rhs_pointer && !strcmp(expr->name, "+");
+      bool scaled_pointer_arith = lhs_pointer || pointer_on_right;
+      const ASTNode *pointee_type = pointer_on_right ? rhs_type : lhs_type;
+      const ASTNode *pointer_decl = pointer_on_right ? rhs_decl : lhs_decl;
       work_type = expr_value_type(expr, ctx);
 
       if (scaled_pointer_arith) {
          work_type = required_typename_node("*");
-         work_size = declarator_storage_size(lhs_type, lhs_decl);
+         work_size = declarator_storage_size(pointee_type, pointer_decl);
          if (work_size <= 0) {
             work_size = dst->size;
          }
-      }
-      else if (!strcmp(expr->name, "+") && rhs_decl && declarator_pointer_depth(rhs_decl) > 0) {
       }
       if (work_size <= 0) {
          work_size = dst->size;
@@ -1122,16 +1125,16 @@ unary_not_done:
          work_size = 1;
       }
       if (!work_type) {
-         work_type = scaled_pointer_arith ? lhs_type : dst->type;
+         work_type = dst->type;
       }
       if (scaled_pointer_arith) {
-         pointer_scale = declarator_first_element_size(lhs_type, lhs_decl);
+         pointer_scale = declarator_first_element_size(pointee_type, pointer_decl);
          if (pointer_scale <= 0) {
             pointer_scale = 1;
          }
       }
 
-      if (!strcmp(expr->name, "-") && lhs_decl && declarator_pointer_depth(lhs_decl) > 0 && rhs_decl && declarator_pointer_depth(rhs_decl) > 0) {
+      if (!strcmp(expr->name, "-") && lhs_pointer && rhs_pointer) {
          const ASTNode *pointer_type = required_typename_node("*");
          const ASTNode *difference_type = pointer_difference_type(expr);
          int ptr_size = declarator_storage_size(lhs_type, lhs_decl);
@@ -1216,14 +1219,18 @@ unary_not_done:
       {
          int lhs_offset = 0;
          int rhs_offset = work_size;
+         int base_offset = pointer_on_right ? rhs_offset : lhs_offset;
+         int index_offset = pointer_on_right ? lhs_offset : rhs_offset;
          int factor_offset = 0;
          int scaled_offset = 0;
-         int value_offset = rhs_offset;
+         int value_offset = index_offset;
          int work_total = work_size * 2;
          int out_offset;
-         ContextEntry lhs_tmp = { .name = "$lhs", .type = scaled_pointer_arith ? lhs_type : work_type,
+         ContextEntry lhs_tmp = { .name = "$lhs", .type = lhs_pointer ? lhs_type : work_type,
             .declarator = lhs_decl, .target_typed = dst->target_typed, .offset = lhs_offset, .size = work_size };
-         ContextEntry rhs_tmp = { .name = "$rhs", .type = work_type,
+         ContextEntry rhs_tmp = { .name = "$rhs", .type = pointer_on_right ? rhs_type : work_type,
+            .declarator = pointer_on_right ? rhs_decl : NULL,
+            .pointer_access = pointer_on_right ? expr_pointer_access((ASTNode *) rhs, ctx) : POINTER_ACCESS_READWRITE,
             .target_typed = dst->target_typed, .offset = rhs_offset, .size = work_size };
          ExprFixedScratch scratch;
 
@@ -1236,6 +1243,7 @@ unary_not_done:
          out_offset = work_total;
          expr_fixed_scratch_begin(ctx, work_total + dst->size, &scratch);
 
+         /* Keep left-to-right evaluation even when the pointer is on the right. */
          {
             CommonLValuePairResult pair_result = compile_common_indexed_lvalue_pair(
                ctx, expr->children[0], (ASTNode *) rhs, &lhs_tmp, &rhs_tmp);
@@ -1249,17 +1257,17 @@ unary_not_done:
          }
 
          if (scaled_pointer_arith && pointer_scale != 1) {
-            emit_scale_pointer_index(rhs_offset, factor_offset, scaled_offset, pointer_scale);
+            emit_scale_pointer_index(index_offset, factor_offset, scaled_offset, pointer_scale);
          }
 
          if (!strcmp(expr->name, "+")) {
-            emit_add_scratch_to_scratch(work_type, lhs_offset, value_offset, work_size);
+            emit_add_scratch_to_scratch(work_type, base_offset, value_offset, work_size);
          }
          else {
             emit_sub_scratch_from_scratch(work_type, lhs_offset, value_offset, work_size);
          }
 
-         emit_copy_scratch_to_scratch_convert(out_offset, dst->size, dst->type, lhs_offset, work_size, work_type);
+         emit_copy_scratch_to_scratch_convert(out_offset, dst->size, dst->type, base_offset, work_size, work_type);
          expr_fixed_scratch_deactivate(ctx, &scratch);
          emit_fixed_scratch_result(ctx, &scratch, out_offset, dst->size, dst->type, dst);
          expr_fixed_scratch_finish(&scratch);

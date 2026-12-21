@@ -1,0 +1,76 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+struct Triple {
+   uint8_t x;
+   uint8_t y;
+   uint8_t z;
+};
+uint16_t words[4];
+uint8_t bytes[300];
+Triple triples[100];
+uint16_t *word_base;
+uint16_t *word_result;
+const uint16_t *read_base;
+const uint16_t *read_result;
+uint8_t *byte_base;
+uint8_t *byte_result;
+Triple *triple_base;
+Triple *triple_result;
+uint8_t index := 2;
+int8_t negative := -1;
+uint16_t far_index := 260;
+uint8_t calls;
+uint8_t errors;
+
+uint8_t take_index(void) {
+   if (calls == 0) { calls := 1; }
+   else { calls := 255; }
+   return 2;
+}
+
+uint16_t *take_pointer(void) {
+   if (calls == 1) { calls := 2; }
+   else { calls := 255; }
+   return word_base;
+}
+
+void main(void) {
+   word_base := &words[0];
+   word_result := index + word_base;
+   if (word_result != &words[2]) { errors |= 1; }
+
+   word_base := &words[2];
+   word_result := negative + word_base;
+   if (word_result != &words[1]) { errors |= 2; }
+
+   word_result := 1 + word_base;
+   if (word_result != &words[3]) { errors |= 4; }
+
+   word_result := index + words;
+   if (word_result != &words[2]) { errors |= 8; }
+
+   byte_base := &bytes[0];
+   byte_result := far_index + byte_base;
+   if (byte_result != &bytes[260]) { errors |= 16; }
+
+   triple_base := &triples[0];
+   index := 90;
+   triple_result := index + triple_base;
+   if (triple_result != &triples[90]) { errors |= 32; }
+
+   word_base := &words[0];
+   word_result := take_index() + take_pointer();
+   if (calls != 2) { errors |= 64; }
+   if (word_result != &words[2]) { errors |= 128; }
+
+   read_base := &words[0];
+   read_result := 1 + (1 + read_base);
+   if (read_result != &words[2]) { errors |= 8; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
