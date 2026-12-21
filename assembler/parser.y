@@ -507,8 +507,15 @@ primary
 
 void yyerror(const char *s)
 {
-   if (yylloc.filename)
-      fprintf(stderr, "%s:%d: parse error: %s\n", yylloc.filename, yylloc.first_line, s);
+   const char *filename = yylloc.filename;
+   int line = yylloc.first_line;
+
+   if (lexer_listing_origin_active()) {
+      filename = lexer_listing_origin_file();
+      line = lexer_listing_origin_line();
+   }
+   if (filename)
+      fprintf(stderr, "%s:%d: parse error: %s\n", filename, line, s);
    else
-      fprintf(stderr, "line %d: parse error: %s\n", yylloc.first_line, s);
+      fprintf(stderr, "line %d: parse error: %s\n", line, s);
 }
