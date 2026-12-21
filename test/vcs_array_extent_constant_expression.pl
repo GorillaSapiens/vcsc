@@ -313,7 +313,7 @@ for my $set ([\@refused_by_parser], [\@refused_by_folder]) {
    unlink $asm;
    my ($rc, $err) = compile_cc1(<<'CASE', 'caselabel');
 include "machine_6502.c26"
-enum sizes { LOW := 2, HIGH := 5 };
+enum sizes { LOW := 1, HIGH := 4 };
 void main(void) {
    uint8_t v := 1;
    switch (v) {
@@ -330,9 +330,10 @@ CASE
       local $/;
       <$r>;
    };
-   # LOW is 2, HIGH - LOW is 3, and sizeof(uint16_t) is 2.
-   $code =~ /cmp\s+#\$02\b/ or die "a case label of LOW or sizeof(uint16_t) is not compared as 2\n";
+   # LOW is 1, HIGH - LOW is 3, and sizeof(uint16_t) is 2; keep them distinct.
+   $code =~ /cmp\s+#\$01\b/ or die "a case label of LOW is not compared as 1\n";
    $code =~ /cmp\s+#\$03\b/ or die "a case label of HIGH - LOW is not compared as 3\n";
+   $code =~ /cmp\s+#\$02\b/ or die "a case label of sizeof(uint16_t) is not compared as 2\n";
 }
 
 # --- and a struct or union is a compile-time constant like any other ----------

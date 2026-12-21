@@ -1,0 +1,14 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: multiple 'default' labels in switch
+include "machine_6502.c26"
+
+uint8_t selector;
+uint8_t result;
+
+void main(void) {
+   switch (selector) {
+      default: result := 1; break;
+      default: result := 2;
+   }
+}

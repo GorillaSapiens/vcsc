@@ -4529,6 +4529,101 @@ static void compile_goto_stmt(ASTNode *node, Context *ctx) {
    }
 }
 
+typedef struct {
+   long long low;
+   long long high;
+} SwitchCaseSpan;
+
+//! @brief Reject invalid switch labels before either lowering path emits code.
+static void validate_switch_case_labels(const ASTNode *node, const ASTNode *sections,
+                                        const ASTNode *type, Context *ctx) {
+   SwitchCaseSpan *spans;
+   int span_count = 0;
+   bool seen_default = false;
+   int section_count = sections ? sections->count : 0;
+
+   spans = (SwitchCaseSpan *)calloc((size_t)(section_count > 0 ? section_count : 1),
+                                    sizeof(*spans));
+   if (!spans) {
+      error_unreachable("out of memory");
+   }
+
+   for (int i = 0; i < section_count; ++i) {
+      ASTNode *section = sections->children[i];
+      ASTNode *case_expr = section && section->count > 0 ? section->children[0] : NULL;
+      ASTNode *low;
+      ASTNode *high;
+      InitConstValue low_value = {0};
+      InitConstValue high_value = {0};
+      bool has_high;
+      long long low_number;
+      long long high_number;
+
+      if (!case_expr || is_empty(case_expr)) {
+         ASTNode *at = case_expr ? case_expr : section;
+         if (seen_default) {
+            error_user("[%s:%d.%d] multiple 'default' labels in switch",
+                       at ? at->file : node->file, at ? at->line : node->line,
+                       at ? at->column : node->column);
+         }
+         seen_default = true;
+         continue;
+      }
+      if (strcmp(case_expr->name, "case_choice") || case_expr->count <= 0) {
+         continue;
+      }
+
+      low = case_expr->children[0];
+      high = case_expr->count > 1 ? case_expr->children[1] : NULL;
+      has_high = high && !is_empty(high);
+      if (!low || !eval_constant_initializer_expr_in_scope(low, ctx, &low_value) ||
+          low_value.kind != INIT_CONST_INT) {
+         continue;
+      }
+      if (has_high &&
+          (!eval_constant_initializer_expr_in_scope(high, ctx, &high_value) ||
+           high_value.kind != INIT_CONST_INT)) {
+         continue;
+      }
+
+      low_number = low_value.i;
+      high_number = has_high ? high_value.i : low_number;
+      if (type && type_is_promotable_integer(type)) {
+         if (!integer_value_fits_type(low_number, type)) {
+            error_user("[%s:%d.%d] case value %lld is outside the range of '%s'",
+                       case_expr->file, case_expr->line, case_expr->column,
+                       low_number, type_name_from_node(type));
+         }
+         if (has_high && !integer_value_fits_type(high_number, type)) {
+            error_user("[%s:%d.%d] case value %lld is outside the range of '%s'",
+                       case_expr->file, case_expr->line, case_expr->column,
+                       high_number, type_name_from_node(type));
+         }
+      }
+      if (high_number < low_number) {
+         long long swap = low_number;
+         low_number = high_number;
+         high_number = swap;
+      }
+
+      for (int j = 0; j < span_count; ++j) {
+         if (low_number <= spans[j].high && spans[j].low <= high_number) {
+            if (low_number == high_number) {
+               error_user("[%s:%d.%d] duplicate case value %lld in switch",
+                          case_expr->file, case_expr->line, case_expr->column,
+                          low_number);
+            }
+            error_user("[%s:%d.%d] case range overlaps a previous case in switch",
+                       case_expr->file, case_expr->line, case_expr->column);
+         }
+      }
+      spans[span_count].low = low_number;
+      spans[span_count].high = high_number;
+      span_count++;
+   }
+   free(spans);
+}
+
 //! @brief Lower the common direct-byte/constant-case switch without statement scratch.
 static bool compile_direct_u8_switch_stmt(ASTNode *node, Context *ctx,
                                           const char *named_loop) {
@@ -4689,11 +4784,13 @@ static void compile_switch_stmt(ASTNode *node, Context *ctx) {
       return;
    }
 
+   type = expr_value_type(expr, ctx);
+   validate_switch_case_labels(node, sections, type, ctx);
+
    if (compile_direct_u8_switch_stmt(node, ctx, named_loop)) {
       return;
    }
 
-   type = expr_value_type(expr, ctx);
    size = expr_value_size(expr, ctx);
    if (size <= 0) {
       size = 1;

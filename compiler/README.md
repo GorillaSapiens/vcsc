@@ -1599,6 +1599,10 @@ switch (value) {
 
 A reversed range is diagnosed and compiled with its bounds exchanged.
 
+Every case value must fit the selector's integer type. Values and inclusive
+ranges across the labels of one `switch` must be disjoint, and at most one
+`default` label is allowed.
+
 ## Inline assembly
 
 Inline assembly is the explicit escape hatch for instructions, hardware

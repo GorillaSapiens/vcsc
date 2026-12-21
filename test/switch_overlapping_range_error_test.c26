@@ -1,0 +1,15 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: case range overlaps a previous case in switch
+include "machine_6502.c26"
+
+int16_t selector;
+int16_t result;
+
+void main(void) {
+   switch (selector) {
+      case 1 to 3: result := 1; break;
+      case 3 to 5: result := 2; break;
+      default: result := 3;
+   }
+}
