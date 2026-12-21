@@ -1750,6 +1750,14 @@ int asm_pass1(asm_context_t *ctx, int pass_index)
                int count = 0;
                const expr_list_node_t *node;
 
+               if (stmt->u.dir->string) {
+                  int len = 0;
+                  if (!decode_escaped_string(stmt->u.dir->string, NULL, 0, &len)) {
+                     asm_error(ctx, stmt, "malformed quoted string");
+                     break;
+                  }
+                  count += len;
+               }
                for (node = stmt->u.dir->exprs; node; node = node->next)
                   count++;
                segment_advance(ctx, seg, stmt, count);
@@ -1770,25 +1778,31 @@ int asm_pass1(asm_context_t *ctx, int pass_index)
             if (!strcmp(stmt->u.dir->name, ".text") ||
                 !strcmp(stmt->u.dir->name, ".ascii")) {
                int len = 0;
+               const expr_list_node_t *node;
 
                if (stmt->u.dir->string && !decode_escaped_string(stmt->u.dir->string, NULL, 0, &len)) {
                   asm_error(ctx, stmt, "malformed quoted string");
                   break;
                }
+               for (node = stmt->u.dir->exprs; node; node = node->next)
+                  len++;
 
                segment_advance(ctx, seg, stmt, len);
                break;
             }
 
             if (!strcmp(stmt->u.dir->name, ".asciiz")) {
-               int len = 0;
+               int len = 1;
+               const expr_list_node_t *node;
 
                if (stmt->u.dir->string && !decode_escaped_string(stmt->u.dir->string, NULL, 0, &len)) {
                   asm_error(ctx, stmt, "malformed quoted string");
                   break;
                }
+               for (node = stmt->u.dir->exprs; node; node = node->next)
+                  len++;
 
-               segment_advance(ctx, seg, stmt, len + 1);
+               segment_advance(ctx, seg, stmt, len);
                break;
             }
 
@@ -2471,6 +2485,23 @@ static int directive_emit_pass2(asm_context_t *ctx,
    }
 
    if (!strcmp(dir->name, ".byte")) {
+      if (dir->string) {
+         unsigned char buf[256];
+         int len;
+         int i;
+         if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
+            asm_error(ctx, stmt, "malformed quoted string");
+            return -1;
+         }
+         for (i = 0; i < len; i++) {
+            if (!emit_byte(ctx, pc, buf[i], stmt))
+               return -1;
+            if (rec_count < (int)sizeof(rec))
+               rec[rec_count++] = buf[i];
+            pc++;
+            logical_pc++;
+         }
+      }
       for (node = dir->exprs; node; node = node->next) {
          if (eval_or_report(ctx, node->expr, &ctx->symbols, stmt->scope, stmt->file, logical_pc, &value, stmt))
             return -1;
@@ -2518,22 +2549,29 @@ static int directive_emit_pass2(asm_context_t *ctx,
       int len;
       int i;
 
-      if (!dir->string) {
-         if (ctx->listing)
-            listing_write_no_bytes(ctx->listing, stmt);
-         return 0;
+      if (dir->string) {
+         if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
+            asm_error(ctx, stmt, "malformed quoted string");
+            return -1;
+         }
+
+         for (i = 0; i < len; i++) {
+            if (!emit_byte(ctx, pc, buf[i], stmt))
+               return -1;
+            if (rec_count < (int)sizeof(rec))
+               rec[rec_count++] = buf[i];
+            pc++;
+            logical_pc++;
+         }
       }
 
-      if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
-         asm_error(ctx, stmt, "malformed quoted string");
-         return -1;
-      }
-
-      for (i = 0; i < len; i++) {
-         if (!emit_byte(ctx, pc, buf[i], stmt))
+      for (node = dir->exprs; node; node = node->next) {
+         if (eval_or_report(ctx, node->expr, &ctx->symbols, stmt->scope, stmt->file, logical_pc, &value, stmt))
+            return -1;
+         if (!emit_byte(ctx, pc, (unsigned char)(value & 0xFF), stmt))
             return -1;
          if (rec_count < (int)sizeof(rec))
-            rec[rec_count++] = buf[i];
+            rec[rec_count++] = (unsigned char)(value & 0xFF);
          pc++;
          logical_pc++;
       }
@@ -2548,25 +2586,29 @@ static int directive_emit_pass2(asm_context_t *ctx,
       int len;
       int i;
 
-      if (!dir->string) {
-         if (!emit_byte(ctx, pc, 0x00, stmt))
+      if (dir->string) {
+         if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
+            asm_error(ctx, stmt, "malformed quoted string");
             return -1;
-         rec[rec_count++] = 0x00;
-         if (ctx->listing)
-            listing_write_record(ctx->listing, stmt, start_pc, rec, rec_count);
-         return 0;
+         }
+
+         for (i = 0; i < len; i++) {
+            if (!emit_byte(ctx, pc, buf[i], stmt))
+               return -1;
+            if (rec_count < (int)sizeof(rec))
+               rec[rec_count++] = buf[i];
+            pc++;
+            logical_pc++;
+         }
       }
 
-      if (!decode_escaped_string(dir->string, buf, (int)sizeof(buf), &len)) {
-         asm_error(ctx, stmt, "malformed quoted string");
-         return -1;
-      }
-
-      for (i = 0; i < len; i++) {
-         if (!emit_byte(ctx, pc, buf[i], stmt))
+      for (node = dir->exprs; node; node = node->next) {
+         if (eval_or_report(ctx, node->expr, &ctx->symbols, stmt->scope, stmt->file, logical_pc, &value, stmt))
+            return -1;
+         if (!emit_byte(ctx, pc, (unsigned char)(value & 0xFF), stmt))
             return -1;
          if (rec_count < (int)sizeof(rec))
-            rec[rec_count++] = buf[i];
+            rec[rec_count++] = (unsigned char)(value & 0xFF);
          pc++;
          logical_pc++;
       }
