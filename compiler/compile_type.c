@@ -1064,7 +1064,7 @@ const ASTNode *flag_cast_target_type(ASTNode *expr, Context *ctx) {
    if (!flag_text || (strcmp(flag_text, "$signed") && strcmp(flag_text, "$unsigned"))) {
       error_user("[%s:%d.%d] invalid shortcut cast flag", expr->file, expr->line, expr->column);
    }
-   if (!operand || expr_is_literal_node(operand)) {
+   if (!operand || (expr_is_literal_node(operand) && !literal_annotation_type(operand))) {
       error_user("[%s:%d.%d] shortcut cast '%s' is only legal on already-typed ordinary fixed-width integer expressions",
                  expr->file, expr->line, expr->column, flag_text);
    }
