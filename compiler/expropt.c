@@ -238,7 +238,15 @@ static void expropt(ASTNode **noderef) {
       if (node_truthy(test, &truthy)) {
          ASTNode *selected = truthy ? iftrue : iffalse;
          expropt(&selected);
-         *noderef = selected;
+         if (is_int((ASTNode *) unwrap_expr_node(iftrue)) &&
+             is_int((ASTNode *) unwrap_expr_node(iffalse))) {
+            *noderef = selected;
+            return;
+         }
+         /* A typed arm may set the result width even when it is dead.
+            Defer selection to lowering, where both types are known. */
+         node->children[1] = test;
+         node->children[truthy ? 2 : 3] = selected;
          return;
       }
       expropt(&iftrue);

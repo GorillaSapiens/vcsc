@@ -390,8 +390,24 @@ const ASTNode *expr_value_type(ASTNode *expr, Context *ctx) {
    }
 
    if (expr_is_ternary_node(expr)) {
-      lhs_type = expr_value_type(expr_ternary_true(expr), ctx);
-      rhs_type = expr_value_type(expr_ternary_false(expr), ctx);
+      ASTNode *true_arm = expr_ternary_true(expr);
+      ASTNode *false_arm = (ASTNode *) unwrap_expr_node(expr_ternary_false(expr));
+
+      lhs_type = expr_value_type(true_arm, ctx);
+      rhs_type = expr_value_type(false_arm, ctx);
+      /* A wider typed arm must set the width before a surrounding operator
+       * consumes the result. Leave contextual literals and nonbinary values
+       * on their existing paths. */
+      if (type_is_promotable_integer(lhs_type) && type_is_promotable_integer(rhs_type) &&
+          type_size_from_node(rhs_type) > type_size_from_node(lhs_type) &&
+          type_is_signed_integer(lhs_type) == type_is_signed_integer(rhs_type) &&
+          !type_is_bcd_integer(lhs_type) && !type_is_bcd_integer(rhs_type) &&
+          declarator_is_plain_value(expr_value_declarator(true_arm, ctx)) &&
+          declarator_is_plain_value(expr_value_declarator(false_arm, ctx)) &&
+          (!expr_is_literal_node(false_arm) || literal_annotation_type(false_arm) ||
+           !strcmp(false_arm->name, "cast") || !strcmp(false_arm->name, "flag_cast"))) {
+         return rhs_type;
+      }
       return lhs_type ? lhs_type : rhs_type;
    }
 

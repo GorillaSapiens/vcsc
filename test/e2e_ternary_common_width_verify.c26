@@ -1,0 +1,63 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+uint8_t flag;
+uint8_t narrow := 255;
+uint16_t wide := 0x1234;
+uint16_t result;
+int8_t narrow_signed := -2;
+int24_t wide_signed := -70000;
+int24_t signed_result;
+uint8_t calls;
+uint8_t errors;
+
+uint8_t choose_byte(void) {
+   calls |= 1;
+   return narrow;
+}
+
+uint16_t choose_word(void) {
+   calls |= 2;
+   return wide;
+}
+
+void main(void) {
+   result := (flag ? narrow : wide) + 1;
+   if (result != 0x1235) { errors |= 1; }
+
+   flag := 1;
+   result := (flag ? narrow : wide) + 1;
+   if (result != 256) { errors |= 2; }
+
+   result := (flag ? wide : narrow) + 1;
+   if (result != 0x1235) { errors |= 4; }
+
+   flag := 0;
+   signed_result := (flag ? narrow_signed : wide_signed) - 1;
+   if (signed_result != -70001) { errors |= 8; }
+
+   if (sizeof(flag ? narrow : wide) != 2 || sizeof(flag ? narrow_signed : wide_signed) != 3) { errors |= 16; }
+
+   if ((flag ? narrow : wide) != wide) { errors |= 32; }
+
+   result := (flag ? choose_byte() : choose_word()) + 1;
+   if (result != 0x1235 || calls != 2) { errors |= 64; }
+
+   flag := 1;
+   calls := 0;
+   result := (flag ? choose_byte() : choose_word()) + 1;
+   if (result != 256 || calls != 1) { errors |= 128; }
+
+   result := (flag ? narrow : 0x1234`uint16_t) + 1;
+   if (result != 256) { errors |= 2; }
+   result := (flag ? narrow : (uint16_t)0x1234) + 1;
+   if (result != 256) { errors |= 2; }
+   result := (1 ? narrow : wide) + 1;
+   if (result != 256) { errors |= 4; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
