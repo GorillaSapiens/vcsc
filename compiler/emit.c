@@ -272,6 +272,30 @@ static char *trim_in_place(char *s) {
    return s;
 }
 
+//! @brief Find an unquoted assembly comment semicolon.
+static char *find_unquoted_semicolon(char *p) {
+   char quote = '\0';
+
+   while (*p) {
+      if (quote) {
+         if (*p == '\\' && p[1]) {
+            p += 2;
+            continue;
+         }
+         if (*p == quote)
+            quote = '\0';
+      }
+      else if (*p == '\'' || *p == '"') {
+         quote = *p;
+      }
+      else if (*p == ';') {
+         return p;
+      }
+      p++;
+   }
+   return NULL;
+}
+
 //! @brief Parse line into the normalized representation used by compiler assembly emitter.
 static void parse_line(PeepholeLine *line) {
    char *p;
@@ -341,7 +365,7 @@ static void parse_line(PeepholeLine *line) {
 
    while (*p && isspace((unsigned char) *p))
       p++;
-   comment = strchr(p, ';');
+   comment = find_unquoted_semicolon(p);
    if (comment)
       *comment = '\0';
    p = trim_in_place(p);

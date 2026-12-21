@@ -2882,6 +2882,24 @@ operator(\{\}|==|!=|<=|>=|<<|>>|\+\+|--|[-+|^&<>\*/%~]) {
    if (!text) { fprintf(stderr, "out of memory\n"); exit(1); }
    memcpy(text, yytext, end);
    text[end] = 0;
+   {
+      /* Inside an asm block, C-style conditional spellings belong to the
+         assembler's conditional language.  Keep the line in the assembly
+         stream but spell the directive the assembler understands. */
+      char *directive = text;
+      while (isspace((unsigned char)*directive)) directive++;
+      if (*directive == '#') {
+         const char *name = directive + 1;
+         size_t length = 0;
+         while (name[length] && !isspace((unsigned char)name[length])) length++;
+         if ((length == 5 && !strncmp(name, "ifdef", 5)) ||
+             (length == 6 && !strncmp(name, "ifndef", 6)) ||
+             (length == 4 && !strncmp(name, "else", 4)) ||
+             (length == 5 && !strncmp(name, "endif", 5))) {
+            *directive = '.';
+         }
+      }
+   }
    if (!alias_buffer_is_blank(text)) {
       yylval.str = template_rewrite_inline_asm_text(text);
       lexer_register_token_location(yylval.str, yylval.str, text);
