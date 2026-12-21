@@ -1,0 +1,5 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: unterminated quoted text in alias invocation
+alias FOO(x) x
+FOO("

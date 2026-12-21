@@ -2275,6 +2275,12 @@ static void alias_add_invocation_arg(char ***argv, int *argc, char *arg) {
 static int alias_read_char(void) {
    int c = input();
 
+   /* flex's input() reports end of buffer as zero, not EOF.  Alias and
+      instantiation scanners loop until EOF, so normalize it here. */
+   if (c == 0) {
+      return EOF;
+   }
+
    if (c == '\n') {
       yylineno++;
       yycolumn = 1;
