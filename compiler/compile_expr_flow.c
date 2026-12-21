@@ -4552,6 +4552,13 @@ static bool compile_direct_bcd_array_compound(Context *ctx, const LValueRef *dst
        !direct_lvalue_base_symbol(ctx, &src, src_symbol, sizeof(src_symbol))) {
       return false;
    }
+   /* Y holds the scaled byte offset. For multi-byte elements, a table larger
+      than one page can have valid indices whose offset exceeds 255; let the
+      generic 16-bit address path handle those instead of truncating it. */
+   if (size > 1 &&
+       declarator_storage_size(src.base_type, src.base_declarator) > 256) {
+      return false;
+   }
 
    if (!compile_direct_u8_expr_to_a(ctx, index)) {
       return false;

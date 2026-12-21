@@ -1,0 +1,58 @@
+// vcsc-cc1 -I .
+// expectexit: 0
+include "machine_6502.c26"
+
+bcd8_t table8[300];
+bcd16_t table16[140];
+bcd24_t table24[100];
+bcd32_t table32[80];
+uint8_t errors;
+uint16_t wide_index;
+
+void main(void) {
+   bcd8_t x8 := 0;
+   bcd16_t x16 := 0;
+   bcd24_t x24 := 0;
+   bcd32_t x32 := 0;
+   uint8_t i;
+
+   table8[256] := 42;
+   wide_index := 256;
+   x8 += table8[wide_index];
+
+   table16[128] := 42;
+   i := 128;
+   x16 += table16[i];
+
+   table24[86] := 42;
+   i := 86;
+   x24 += table24[i];
+
+   table32[64] := 42;
+   i := 64;
+   x32 += table32[i];
+
+   if (x8 != 42 || x16 != 42 || x24 != 42 || x32 != 42) { errors |= 1; }
+
+   table16[128] := 8;
+   x16 := 50;
+   i := 128;
+   x16 -= table16[i];
+
+   table24[86] := 8;
+   x24 := 50;
+   i := 86;
+   x24 -= table24[i];
+
+   table32[64] := 8;
+   x32 := 50;
+   i := 64;
+   x32 -= table32[i];
+
+   if (x16 != 42 || x24 != 42 || x32 != 42) { errors |= 2; }
+
+   $X := errors;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
