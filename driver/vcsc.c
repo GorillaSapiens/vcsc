@@ -561,15 +561,21 @@ static void make_tool_filename(char *out, size_t out_sz, const char *tool)
 }
 
 //! @brief Handle build repo tree path logic for driver pipeline.
-static void build_repo_tree_path(char *out, size_t out_sz, const char *self_path, const char *subdir, const char *tool)
+static void build_repo_tree_path(char *out, size_t out_sz, const char *self_path, const char *subdir, const char *name)
 {
    char self_dir[PATH_MAX];
    char repo_dir[PATH_MAX];
-   char filename[PATH_MAX];
    path_dirname(self_path, self_dir, sizeof(self_dir));
    path_dirname(self_dir, repo_dir, sizeof(repo_dir));
+   join_path3(out, out_sz, repo_dir, subdir, name);
+}
+
+//! @brief Build a source-tree tool path, with the host executable suffix that data files must not get.
+static void build_repo_tool_path(char *out, size_t out_sz, const char *self_path, const char *subdir, const char *tool)
+{
+   char filename[PATH_MAX];
    make_tool_filename(filename, sizeof(filename), tool);
-   join_path3(out, out_sz, repo_dir, subdir, filename);
+   build_repo_tree_path(out, out_sz, self_path, subdir, filename);
 }
 
 //! @brief Handle build installed tool path logic for driver pipeline.
@@ -620,11 +626,11 @@ static void resolve_tool_paths(const char *self_path,
    char runtime_inc_inst[PATH_MAX];
    char vcs_profile_inst[PATH_MAX];
 
-   build_repo_tree_path(cc_repo, sizeof(cc_repo), self_path, "compiler", "vcsc-cc1");
-   build_repo_tree_path(as_repo, sizeof(as_repo), self_path, "assembler", "vcsc-as");
-   build_repo_tree_path(ld_repo, sizeof(ld_repo), self_path, "linker", "vcsc-ld");
-   build_repo_tree_path(ar_repo, sizeof(ar_repo), self_path, "archiver", "vcsc-ar");
-   build_repo_tree_path(sim_repo, sizeof(sim_repo), self_path, "simulator", "vcsc-sim");
+   build_repo_tool_path(cc_repo, sizeof(cc_repo), self_path, "compiler", "vcsc-cc1");
+   build_repo_tool_path(as_repo, sizeof(as_repo), self_path, "assembler", "vcsc-as");
+   build_repo_tool_path(ld_repo, sizeof(ld_repo), self_path, "linker", "vcsc-ld");
+   build_repo_tool_path(ar_repo, sizeof(ar_repo), self_path, "archiver", "vcsc-ar");
+   build_repo_tool_path(sim_repo, sizeof(sim_repo), self_path, "simulator", "vcsc-sim");
    build_repo_tree_path(runtime_repo, sizeof(runtime_repo), self_path, "libraries/runtime", "libvcsc.l26");
    build_repo_tree_path(runtime_inc_repo, sizeof(runtime_inc_repo), self_path, "libraries/runtime", "vcsc-runtime.inc");
    build_repo_tree_path(vcs_profile_repo, sizeof(vcs_profile_repo), self_path, "libraries/vcs", "4K/mapper.c26");
