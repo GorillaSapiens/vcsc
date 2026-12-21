@@ -1,0 +1,7 @@
+// vcsc-cc1 -I .
+// expectasm: .byte $61, $0a, $62, $00
+include "machine_6502.c26"
+
+const int8_t message[4] := "a\x0Ab";
+
+void main(void) {}

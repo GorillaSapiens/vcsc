@@ -2481,7 +2481,7 @@ CHAR      \'({ANY_CHAR}|{ESC_CHAR}|{HEX_CHAR}|{UNI_CHAR})\'
 
 FLAG      \$[A-Za-z0-9_]+(:[A-Za-z0-9_]+)?
 
-ANY_STR   [^\"\\]
+ANY_STR   [^\n\"\\]
 ESC_STR   \\.
 STRING    \"({ANY_STR}|{ESC_STR})*\"
 
