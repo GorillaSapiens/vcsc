@@ -3861,7 +3861,7 @@ static void compile_break_stmt(ASTNode *node, Context *ctx) {
    if (node->count > 0 && node->children[0] && !is_empty(node->children[0])) {
       target = lookup_named_break_label(node->children[0]->strval);
       if (!target) {
-         warning("[%s:%d.%d] labeled break target '%s' not found", node->file, node->line, node->column, node->children[0]->strval);
+         error_user("[%s:%d.%d] labeled break target '%s' not found", node->file, node->line, node->column, node->children[0]->strval);
          return;
       }
    }

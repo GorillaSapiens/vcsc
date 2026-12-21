@@ -1,0 +1,8 @@
+// vcsc-cc1 -I .
+// expectfail
+// expecterr: labeled break target 'nosuch' not found
+include "machine_6502.c26"
+
+void main(void) {
+   break nosuch;
+}
