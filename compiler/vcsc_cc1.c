@@ -115,9 +115,47 @@ static void opt_ignore(char *unused) {
    (void) unused;
 }
 
+//! @brief Return whether an include path is absolute on POSIX or Windows syntax.
+static int include_path_is_absolute(const char *path) {
+   if (!path || !*path) {
+      return 0;
+   }
+   if (path[0] == '/' || path[0] == '\\') {
+      return 1;
+   }
+   return ((path[0] >= 'A' && path[0] <= 'Z') ||
+           (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':';
+}
+
 //! @brief Find includes in main tables without transferring ownership.
 const char *search_includes(const char *filename) {
    static char *ret = NULL;
+
+   /* A relative include first searches next to the including source file.
+      This prevents a same-named file in the process working directory from
+      shadowing the include shipped with the current source. */
+   if (filename && *filename && current_filename && *current_filename &&
+       current_filename[0] != '<' && !include_path_is_absolute(filename)) {
+      const char *last_sep = NULL;
+
+      for (const char *p = current_filename; *p; p++) {
+         if (*p == '/' || *p == '\\') {
+            last_sep = p;
+         }
+      }
+      if (last_sep) {
+         size_t dir_len = (size_t) (last_sep - current_filename);
+         size_t file_len = strlen(filename);
+         ret = (char *) realloc(ret, dir_len + 1 + file_len + 1);
+         memcpy(ret, current_filename, dir_len);
+         ret[dir_len] = '/';
+         memcpy(ret + dir_len + 1, filename, file_len + 1);
+         if (access(ret, F_OK) == 0) {
+            debug("mapping %s -> %s", filename, ret);
+            return ret;
+         }
+      }
+   }
 
    if (access(filename, F_OK) == 0) {
       return filename;

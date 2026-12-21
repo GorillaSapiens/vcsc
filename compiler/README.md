@@ -73,7 +73,9 @@ include "vcs.c26"
 
 An included file is processed once per translation unit. Identity is based on
 an MD5 digest of its contents, so including identical content through different
-paths still produces one inclusion.
+paths still produces one inclusion. For a relative include path, the compiler
+searches next to the including source file first, then the current working
+directory, then each `-I` directory in order.
 
 ### Instantiation
 
