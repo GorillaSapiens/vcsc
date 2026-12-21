@@ -277,6 +277,64 @@ static int insn_is_long_branch_candidate(const insn_info_t *insn, emit_mode_t mo
    return mode == EM_REL && opcode_is_conditional_branch(insn->opcode);
 }
 
+static const symbol_t *find_scoped_relax_symbol(const symtab_t *symbols,
+                                                const char *scope,
+                                                const char *file_scope,
+                                                const char *ident);
+
+//! @brief Assign packed o26 bases to segments in object layout order.
+static void assign_o26_packed_segment_bases(asm_context_t *ctx)
+{
+   long lengths[6] = {0};
+   asm_segment_t *seg;
+   const stmt_t *stmt;
+
+   if (!ctx->object_mode_o26)
+      return;
+
+   for (seg = ctx->segments; seg; seg = seg->next) {
+      seg->o26_packed_base = 0;
+      seg->o26_packed_base_valid = 0;
+   }
+
+   for (stmt = ctx->prog->head; stmt; stmt = stmt->next) {
+      int segid;
+
+      if (!stmt->active)
+         continue;
+
+      seg = segment_find(ctx, stmt->segment ? stmt->segment : DEFAULT_SEGMENT_NAME);
+      if (!seg || seg->o26_packed_base_valid)
+         continue;
+
+      segid = segment_name_to_o26(seg->name);
+      seg->o26_packed_base = lengths[segid];
+      seg->o26_packed_base_valid = 1;
+      if (seg->used_size > 0)
+         lengths[segid] += seg->used_size;
+   }
+}
+
+//! @brief Translate a segment-relative address into the packed o26 image.
+static int o26_packed_address(const asm_context_t *ctx, const char *segment_name,
+                              long address, long *packed_out)
+{
+   const asm_segment_t *seg;
+
+   if (!ctx->object_mode_o26 || !segment_name || !packed_out)
+      return 0;
+
+   for (seg = ctx->segments; seg; seg = seg->next) {
+      if (!strcmp(seg->name, segment_name))
+         break;
+   }
+   if (!seg || !seg->o26_packed_base_valid)
+      return 0;
+
+   *packed_out = seg->o26_packed_base + (address - seg->base);
+   return 1;
+}
+
 //! @brief Return whether insn can relax long branch in assembler pass and relaxation engine.
 static int insn_can_relax_long_branch(const stmt_t *stmt, const asm_context_t *ctx)
 {
@@ -292,7 +350,33 @@ static int insn_can_relax_long_branch(const stmt_t *stmt, const asm_context_t *c
    if (expr_eval(stmt->u.insn.expr, &ctx->symbols, stmt->scope, stmt->file, stmt->address, &value) != EXPR_EVAL_OK)
       return 0;
 
-   return branch_disp16(stmt->address + 2, value, &disp);
+   {
+      int can_relax = branch_disp16(stmt->address + 2, value, &disp);
+
+      if (ctx->object_mode_o26 && stmt->u.insn.expr->kind == EXPR_IDENT) {
+         const symbol_t *sym = find_scoped_relax_symbol(&ctx->symbols, stmt->scope,
+                                                        stmt->file,
+                                                        stmt->u.insn.expr->u.ident);
+         long source;
+         long target;
+
+         if (sym && sym->defined && sym->segment_id != O26_SEG_ABS && sym->segment_name &&
+             stmt->segment && strcmp(sym->segment_name, stmt->segment) &&
+             o26_packed_address(ctx, stmt->segment, stmt->address, &source) &&
+             o26_packed_address(ctx, sym->segment_name, sym->value, &target)) {
+            /* Keeping this branch long would move a forward target by three
+               bytes.  Reject a short form that the packed layout cannot hold,
+               while retaining every decision the old same-segment estimate
+               already made safely. */
+            if (target > source)
+               target -= 3;
+            if (!branch_disp16(source + 2, target, &disp))
+               return 0;
+         }
+      }
+
+      return can_relax;
+   }
 }
 
 
@@ -2106,6 +2190,7 @@ int asm_relax(asm_context_t *ctx)
       }
 
       asm_pass1(ctx, iter);
+      assign_o26_packed_segment_bases(ctx);
       collect_pass_stats(ctx, &layout_stats);
 
       if (!have_previous_stats) {

@@ -253,6 +253,11 @@ zp` contract (including affine constant addends which remain in range). Thus
 bare `LDA glyph,X` is safe for a ROM glyph; `.ax` is not required as a
 workaround.
 
+Long conditional branches use the packed object layout when their target is a
+symbol in another independently packed procedure. A branch is shortened only
+when that packed displacement fits; otherwise it keeps the inverse-branch plus
+absolute `JMP` form.
+
 A segment address-size contract applies to the named segment and its dotted
 subsegments:
 

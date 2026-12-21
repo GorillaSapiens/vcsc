@@ -61,6 +61,10 @@ typedef struct asm_segment {
    int reloc_phase_locked;
    long reloc_alignment;
    long reloc_phase;
+   /* Packed o26 offset assigned by the relaxation pass.  Branch relaxation
+      compares targets across independently packed procedure layouts. */
+   long o26_packed_base;
+   int o26_packed_base_valid;
    struct asm_segment *next;
 } asm_segment_t;
 

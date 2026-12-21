@@ -1,0 +1,35 @@
+// vcsc-cc1 -I .
+// expectexit: 9
+include "machine_6502.c26"
+
+uint8_t g;
+
+void h(void);
+
+void f(void) {
+   if ((g & 128) && (g & 64)) {
+      h();
+      return;
+   }
+   g := 1;
+}
+
+void pad(void) {
+   g := g + 1; g := g + 1; g := g + 1; g := g + 1;
+   g := g + 1; g := g + 1; g := g + 1; g := g + 1;
+   g := g + 1; g := g + 1; g := g + 1; g := g + 1;
+   g := g + 1; g := g + 1; g := g + 1; g := g + 1;
+}
+
+void h(void) {
+   g := 9;
+}
+
+void main(void) {
+   g := 192;
+   f();
+   $X := g;
+   $Y := 0;
+   $A := 255;
+   asm jsr $ffff;
+}
