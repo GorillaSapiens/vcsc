@@ -25,7 +25,8 @@ uint8_t tia_probes;
 // One source body, two linked copies. WSYNC and the input/playfield access
 // use the $00 mirror in bank 14 and the $40 mirror in bank 15.
 bank14 bank15 void tia_probe(void) {
-   WSYNC := 0;
+   $A := 0;
+   WSYNC := $A;
    PF0 := INPT4;
    PF0 := 0;
    tia_probes++;
