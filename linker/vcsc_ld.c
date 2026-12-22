@@ -11955,7 +11955,10 @@ static bank_trampoline_entry_t *find_or_add_bank_jsr_trampoline_entry(
       entry = &layout->bank_trampoline_entries[i];
       if (entry->target_addr == target->address &&
           entry->destination_hotspot == destination_bank->hotspot &&
-          entry->source_hotspot == source_bank->hotspot)
+          entry->source_hotspot == (source_bank ? source_bank->hotspot : 0) &&
+          !strcmp(entry->destination_bank, destination_bank->name) &&
+          ((!source_bank && !entry->source_bank[0]) ||
+           (source_bank && !strcmp(entry->source_bank, source_bank->name))))
          return entry;
    }
 
