@@ -357,6 +357,24 @@ static int o26_packed_address(const asm_context_t *ctx, const char *segment_name
    return 1;
 }
 
+//! @brief Return whether an expression is anchored at the current instruction PC.
+static int expr_contains_pc(const expr_t *expr)
+{
+   if (!expr)
+      return 0;
+   switch (expr->kind) {
+      case EXPR_PC:
+         return 1;
+      case EXPR_UNARY:
+         return expr_contains_pc(expr->u.unary.child);
+      case EXPR_BINARY:
+         return expr_contains_pc(expr->u.binary.left) ||
+                expr_contains_pc(expr->u.binary.right);
+      default:
+         return 0;
+   }
+}
+
 //! @brief Return whether insn can relax long branch in assembler pass and relaxation engine.
 static int insn_can_relax_long_branch(const stmt_t *stmt, const asm_context_t *ctx)
 {
@@ -373,7 +391,15 @@ static int insn_can_relax_long_branch(const stmt_t *stmt, const asm_context_t *c
       return 0;
 
    {
-      int can_relax = branch_disp16(stmt->address + 2, value, &disp);
+      long branch_target = value;
+      int can_relax;
+
+      /* Shortening this branch moves a forward target back by three bytes.
+         Check the displacement the short form would actually have. */
+      if (branch_target > stmt->address &&
+          !expr_contains_pc(stmt->u.insn.expr))
+         branch_target -= 3;
+      can_relax = branch_disp16(stmt->address + 2, branch_target, &disp);
 
       if (ctx->object_mode_o26 && stmt->u.insn.expr->kind == EXPR_IDENT) {
          const symbol_t *sym = find_scoped_relax_symbol(&ctx->symbols, stmt->scope,
@@ -2210,6 +2236,9 @@ int asm_relax(asm_context_t *ctx)
    stmt_t *stmt;
    asm_segment_t *seg;
    asm_pass_stats_t previous_stats;
+   const stmt_t **blocked = NULL;
+   size_t blocked_count = 0;
+   size_t blocked_cap = 0;
 
    for (iter = 1; iter <= 50; iter++) {
       long segment_signature_before = 0;
@@ -2227,6 +2256,48 @@ int asm_relax(asm_context_t *ctx)
 
       asm_pass1(ctx, iter);
       assign_o26_packed_segment_bases(ctx);
+
+      /* A forward branch may have been shortened from its tentative short
+         displacement.  Recheck the real layout and restore the long form if
+         the target did not move as expected (for example `far+132`). */
+      for (stmt = ctx->prog->head; stmt; stmt = stmt->next) {
+         long value;
+         long disp;
+         size_t i;
+         int seen = 0;
+
+         if (stmt->kind != STMT_INSN || stmt->u.insn.final_mode != EM_REL ||
+             !stmt->u.insn.expr)
+            continue;
+         if (expr_eval(stmt->u.insn.expr, &ctx->symbols, stmt->scope, stmt->file,
+                       stmt->address, &value) != EXPR_EVAL_OK ||
+             branch_disp16(stmt->address + 2, value, &disp))
+            continue;
+         for (i = 0; i < blocked_count; ++i) {
+            if (blocked[i] == stmt) {
+               seen = 1;
+               break;
+            }
+         }
+         if (!seen) {
+            if (blocked_count == blocked_cap) {
+               size_t next_cap = blocked_cap ? blocked_cap * 2 : 16;
+               const stmt_t **next = (const stmt_t **)realloc((void *)blocked,
+                                                              next_cap * sizeof(*next));
+               if (!next) {
+                  free((void *)blocked);
+                  fprintf(stderr, "out of memory\n");
+                  exit(1);
+               }
+               blocked = next;
+               blocked_cap = next_cap;
+            }
+            blocked[blocked_count++] = stmt;
+         }
+         stmt->u.insn.final_mode = EM_REL_LONG;
+         stmt->u.insn.size = insn_size_from_mode(EM_REL_LONG);
+      }
+
       collect_pass_stats(ctx, &layout_stats);
 
       if (!have_previous_stats) {
@@ -2254,10 +2325,20 @@ int asm_relax(asm_context_t *ctx)
             continue;
 
          if (stmt->u.insn.final_mode == EM_REL_LONG && insn_can_relax_long_branch(stmt, ctx)) {
-            stmt->u.insn.final_mode = EM_REL;
-            stmt->u.insn.size = insn_size_from_mode(EM_REL);
-            changed = 1;
-            continue;
+            size_t i;
+            int is_blocked = 0;
+            for (i = 0; i < blocked_count; ++i) {
+               if (blocked[i] == stmt) {
+                  is_blocked = 1;
+                  break;
+               }
+            }
+            if (!is_blocked) {
+               stmt->u.insn.final_mode = EM_REL;
+               stmt->u.insn.size = insn_size_from_mode(EM_REL);
+               changed = 1;
+               continue;
+            }
          }
 
          if (!can_relax_to_zp_family(&stmt->u.insn, stmt->u.insn.final_mode, &candidate))
@@ -2301,6 +2382,7 @@ int asm_relax(asm_context_t *ctx)
       }
    }
 
+   free((void *)blocked);
    validate_branch_page_specs(ctx);
    return ctx->error_count ? 1 : 0;
 }
