@@ -20,6 +20,7 @@
 #include "version.h"
 
 int yyparse(void);
+int assembler_lexer_error_count(void);
 extern FILE *yyin;
 extern program_ir_t g_program;
 
@@ -859,6 +860,11 @@ int main(int argc, char **argv)
 
    if (rc != 0)
       goto cleanup;
+
+   if (assembler_lexer_error_count() != 0) {
+      rc = 1;
+      goto cleanup;
+   }
 
    if (!program_ir_expand_repeats(&g_program)) {
       rc = 1;

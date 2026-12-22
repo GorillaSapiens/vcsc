@@ -2,7 +2,7 @@
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
 # expectexit: 0
-# expectstdout: assembler fixture summary: 27 passed
+# expectstdout: assembler fixture summary: 28 passed
 # expectstderrexact:
 
 
@@ -54,6 +54,8 @@ my @cases = (
       [ 'LDA.z requires a zero-page operand', 'illegal addressing mode for JSR.z' ] ],
    [ 'bad.s26 rejects illegal syntax',      'hex', 'bad.s26',          1, [ 'parse error' ] ],
    [ 'bad2.s26 rejects illegal syntax',     'hex', 'bad2.s26',         1, [ 'parse error' ] ],
+   [ 'lexer_error.s26 rejects unexpected characters', 'hex', 'lexer_error.s26', 1,
+      [ "lexer error: unexpected character '['", "lexer error: unexpected character ']'" ] ],
    [ 'dup_symbols.s26 rejects duplicates',  'hex', 'dup_symbols.s26',  1,
       [ "duplicate symbol 'foo'", "duplicate symbol 'start'", "duplicate symbol 'bar'", "duplicate symbol 'baz'" ] ],
    [ 'import_fail.s26 rejects unresolved final hex', 'hex', 'import_fail.s26', 1,

@@ -11,6 +11,12 @@
 
 static char g_source_file[4096] = "<input>";
 static long g_source_line = 1;
+static int g_lexer_error_count = 0;
+
+int assembler_lexer_error_count(void)
+{
+   return g_lexer_error_count;
+}
 static char g_origin_file[4096] = "";
 static long g_origin_line = 0;
 static int g_origin_active = 0;
@@ -247,6 +253,7 @@ OPCODETOK    {IDENT}{MODE_SUFFIX}?
                            }
 
 .                          {
+                              g_lexer_error_count++;
                               fprintf(stderr,
                                       "%s:%ld: lexer error: unexpected character '%s'\n",
                                       g_source_file, g_source_line, yytext);
