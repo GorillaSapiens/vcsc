@@ -8885,11 +8885,9 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                   relocation selects a source-bank-local copy when present and
                   otherwise uses the primary copy through a trampoline. */
                if (source_item >= 0 && target_item >= 0 &&
+                   items[source_item].directly_pinned &&
                    items[target_item].directly_pinned &&
-                   c26_bank_directly_visible(cfg,
-                                              items[source_item].directly_pinned
-                                                 ? items[source_item].pin_bank : NULL,
-                                              items[target_item].pin_bank))
+                   items[source_item].pin_bank == items[target_item].pin_bank)
                   continue;
                bank_placement_add_edge(&edges, &edge_count,
                   source_item, target_item,
