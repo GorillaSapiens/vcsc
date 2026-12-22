@@ -2232,6 +2232,12 @@ static int collect_listing_records(o26_writer_t *wr)
          free(record->source_file); free(record->source_text); free(record->asm_text); free(record);
          return 0;
       }
+      if (wr->ctx->listing) {
+         o26_segment_buf_t *listing_buf = writer_buf_for_segid(wr, layout->image_segid);
+         if (listing_buf && (unsigned long)image_off + (unsigned long)size <= listing_buf->len)
+            listing_write_record(wr->ctx->listing, stmt, image_off,
+                                 listing_buf->data + image_off, (int)size);
+      }
       if (wr->listing_tail)
          wr->listing_tail->next = record;
       else

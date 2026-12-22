@@ -944,6 +944,15 @@ cleanup:
    if (hexfp)
       fclose(hexfp);
 
+   if (rc != 0) {
+      if (opt.want_o26 && opt.o26_path)
+         remove(opt.o26_path);
+      if (opt.want_hex && opt.hex_path)
+         remove(opt.hex_path);
+      if (opt.want_map && opt.map_path)
+         remove(opt.map_path);
+   }
+
    if (yyin) {
       fclose(yyin);
       yyin = NULL;
