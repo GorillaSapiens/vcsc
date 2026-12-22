@@ -1463,7 +1463,7 @@ mutation must fail full RGB without changing line cycles. The experiment is
 still NOT installed: phases4/8/10/12 remain open. The four `fine_eight*` gates
 add eight independent slot palettes, both central geometries and packed/tail
 edge sweeps, comparing against eight separately rendered ordinary ROMs.
-See `.../layers.txt` for mechanism and scope.
+See `developer-notes/layers.txt` for mechanism and scope.
 
 The private `fine_rts*` gates add offsets4/8 using a 24-byte return vector in
 stock RIOT RAM, reclaiming the eight no-longer-needed PF-cache lanes. Both
@@ -1769,11 +1769,11 @@ fixtures absent from the fixture suite, byte-identical duplicate test assets,
 displaced core README files, and broken relative Markdown links.
 
 `vcsc_branding.pl` also enforces the developer-record quarantine:
-`.../context.txt`, `.../bankswitching.txt`, `.../instruction.txt`, and their
+`developer-notes/context.txt`, `developer-notes/bankswitching.txt`, `developer-notes/instruction.txt`, and their
 explanatory README occupy that internal role, while the obsolete predecessor
 directory, deletion ledgers, top-level notes, and software-stack snapshot must
 remain absent. The same test also requires exactly one `bankswitching.txt` in
-the repository, at `.../bankswitching.txt`. `source_tree_hygiene.pl` locks the
+the repository, at `developer-notes/bankswitching.txt`. `source_tree_hygiene.pl` locks the
 bankswitching plan's descending logical-bank convention, lowest-address-first
 file order, mapper-specific reset-entry/vector bridges, call-only cross-bank
 trampolines with weighted call-stack accounting, `main`-in-BANK0

@@ -213,7 +213,7 @@ for my $path (sort @animated_files) {
 my %readme_heading=(
    'README.md' => '# VCSC Toolchain',
    'test/README.md' => '# Test harness notes',
-   '.../README.md' => '# For Developer Eyes Only',
+   'developer-notes/README.md' => '# For Developer Eyes Only',
 );
 for my $rel (sort keys %readme_heading) {
    my $path=File::Spec->catfile($repo,split('/', $rel));
@@ -221,21 +221,21 @@ for my $rel (sort keys %readme_heading) {
    index($body,$readme_heading{$rel})>=0
       or die "$rel has the wrong primary heading; expected $readme_heading{$rel}\n";
 }
-index(slurp(File::Spec->catfile($repo,'...','README.md')),'### `instruction.txt`')>=0
-   or die ".../README.md does not document instruction.txt\n";
+index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `instruction.txt`')>=0
+   or die "developer-notes/README.md does not document instruction.txt\n";
 my $gitignore=slurp(File::Spec->catfile($repo,'.gitignore'));
-index($gitignore,'!.../instruction.txt')>=0
-   or die ".gitignore must preserve .../instruction.txt in make tar handoffs\n";
+index($gitignore,'!developer-notes/instruction.txt')>=0
+   or die ".gitignore must preserve developer-notes/instruction.txt in make tar handoffs\n";
 my $runtime_gitignore=slurp(File::Spec->catfile($repo,'libraries','runtime','.gitignore'));
 index($runtime_gitignore,'libvcsc.l26')>=0
    or die "libraries/runtime/.gitignore must ignore generated libvcsc.l26\n";
-index(slurp(File::Spec->catfile($repo,'...','README.md')),'### `bankswitching.txt`')>=0
-   or die ".../README.md does not document bankswitching.txt\n";
-index(slurp(File::Spec->catfile($repo,'...','README.md')),'### `3ex.txt`')>=0
-   or die ".../README.md does not document 3ex.txt\n";
-index(slurp(File::Spec->catfile($repo,'...','README.md')),'### `roadmap.txt`')>=0 &&
-index(slurp(File::Spec->catfile($repo,'...','README.md')),'### `context-history/`')>=0
-   or die ".../README.md does not document the compact-context split\n";
+index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `bankswitching.txt`')>=0
+   or die "developer-notes/README.md does not document bankswitching.txt\n";
+index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `3ex.txt`')>=0
+   or die "developer-notes/README.md does not document 3ex.txt\n";
+index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `roadmap.txt`')>=0 &&
+index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `context-history/`')>=0
+   or die "developer-notes/README.md does not document the compact-context split\n";
 
 # Every installed/user-facing host tool must use compiler-generated dependency
 # files.  Keep dependency generation independent of caller-supplied CFLAGS,
@@ -255,7 +255,7 @@ for my $tool (qw(driver compiler assembler linker archiver simulator disassemble
 my $sim_core_ignore=slurp(File::Spec->catfile($repo,'simulator','mos6502','.gitignore'));
 $sim_core_ignore =~ /^\*\.o\s*$/m && $sim_core_ignore =~ /^\*\.d\s*$/m
    or die "simulator/mos6502/.gitignore must ignore *.o and *.d\n";
-my $bankswitching=slurp(File::Spec->catfile($repo,'...','bankswitching.txt'));
+my $bankswitching=slurp(File::Spec->catfile($repo,'developer-notes','bankswitching.txt'));
 length($bankswitching) <= 16 * 1024 &&
 index($bankswitching,'Never use bare "bank 0" without saying which identity is meant.')>=0 &&
 index($bankswitching,'file_index(BANKn) = bank_count - 1 - n')>=0 &&
@@ -1068,8 +1068,8 @@ my $component_guide=slurp(File::Spec->catfile(
    $repo,'libraries','vcs','renderers','COMPONENT_CONVERSION.md'));
 index($component_guide,'Retirement of these working profiles is not a completion')>=0
    or die "component guide restored retirement as a roadmap gate\n";
-my $context=slurp(File::Spec->catfile($repo,'...','context.txt'));
-my $roadmap=slurp(File::Spec->catfile($repo,'...','roadmap.txt'));
+my $context=slurp(File::Spec->catfile($repo,'developer-notes','context.txt'));
+my $roadmap=slurp(File::Spec->catfile($repo,'developer-notes','roadmap.txt'));
 my %hot_limits=(
    'README.md' => 8*1024,
    'context.txt' => 16*1024,
@@ -1082,18 +1082,18 @@ my %hot_limits=(
 );
 my $hot_total=0;
 for my $name (sort keys %hot_limits) {
-   my $body=slurp(File::Spec->catfile($repo,'...',$name));
+   my $body=slurp(File::Spec->catfile($repo,'developer-notes',$name));
    my $bytes=length($body);
    $bytes <= $hot_limits{$name}
-      or die ".../$name exceeds compact hot-record limit: $bytes > $hot_limits{$name}\n";
+      or die "developer-notes/$name exceeds compact hot-record limit: $bytes > $hot_limits{$name}\n";
    $hot_total += $bytes;
 }
 $hot_total <= 64*1024
    or die "developer hot records exceed 64 KiB total: $hot_total\n";
 
-index($context,'Active workstream: `.../roadmap.txt`.')>=0 &&
+index($context,'Active workstream: `developer-notes/roadmap.txt`.')>=0 &&
 index($context,'hard 16 KiB ceiling')>=0 &&
-index($context,'Completed narratives belong in `.../context-history/YYYY-MM-DD.txt`.')>=0 &&
+index($context,'Completed narratives belong in `developer-notes/context-history/YYYY-MM-DD.txt`.')>=0 &&
 index($context,'Immediate TODO')>=0
    or die "compact context lost hot-state discipline or active-workstream pointer\n";
 $context !~ /^\s*\[x\]/m
@@ -1109,7 +1109,7 @@ $roadmap !~ /^\s*\[x\]/mi
 
 $context !~ /^Change log$/m
    or die "compact context regained an embedded chronological changelog\n";
-my @context_history=sort grep { source_path($_) } glob(File::Spec->catfile($repo,'...','context-history','*.txt'));
+my @context_history=sort grep { source_path($_) } glob(File::Spec->catfile($repo,'developer-notes','context-history','*.txt'));
 @context_history
    or die "context-history contains no daily files\n";
 for my $history_path (@context_history) {

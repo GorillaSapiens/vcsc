@@ -96,7 +96,7 @@ for my $parts (
 my $obsolete_developer_records = File::Spec->catdir($repo, '.top' . '_secret');
 !-e $obsolete_developer_records or die "obsolete developer-record directory remains: $obsolete_developer_records\n";
 
-my $developer_records = File::Spec->catdir($repo, '...');
+my $developer_records = File::Spec->catdir($repo, 'developer-notes');
 opendir(my $developer_records_dh, $developer_records) or die "could not open $developer_records: $!\n";
 my @developer_records_extra = sort grep {
    $_ ne '.' && $_ ne '..' && $_ ne 'README.md' && $_ ne 'context.txt' && $_ ne 'roadmap.txt' &&
@@ -106,24 +106,24 @@ closedir($developer_records_dh);
 @developer_records_extra and die "unexpected developer-only files remain: @developer_records_extra\n";
 
 for my $parts (
-   [qw(... README.md)],
-   [qw(... context.txt)],
-   [qw(... roadmap.txt)],
-   [qw(... release.txt)],
-   [qw(... enhanced_asymmetric.txt)],
-   [qw(... bankswitching.txt)],
-   [qw(... instruction.txt)],
-   [qw(... disassembler.txt)],
-   [qw(... heart_score.txt)],
-   [qw(... DRA.txt)],
-   [qw(... example_reorg.txt)],
-   [qw(... 3ex.txt)],
+   [qw(developer-notes README.md)],
+   [qw(developer-notes context.txt)],
+   [qw(developer-notes roadmap.txt)],
+   [qw(developer-notes release.txt)],
+   [qw(developer-notes enhanced_asymmetric.txt)],
+   [qw(developer-notes bankswitching.txt)],
+   [qw(developer-notes instruction.txt)],
+   [qw(developer-notes disassembler.txt)],
+   [qw(developer-notes heart_score.txt)],
+   [qw(developer-notes DRA.txt)],
+   [qw(developer-notes example_reorg.txt)],
+   [qw(developer-notes 3ex.txt)],
 ) {
    my $path = File::Spec->catfile($repo, @$parts);
    -f $path or die "required developer-only record is missing: $path\n";
 }
 
-my $canonical_bankswitching = File::Spec->catfile($repo, '...', 'bankswitching.txt');
+my $canonical_bankswitching = File::Spec->catfile($repo, 'developer-notes', 'bankswitching.txt');
 my @bankswitching_records;
 find({
    no_chdir => 1,
@@ -134,7 +134,7 @@ find({
    },
 }, $repo);
 @bankswitching_records == 1 && $bankswitching_records[0] eq abs_path($canonical_bankswitching)
-   or die "bankswitching design record must exist exactly once at .../bankswitching.txt: @bankswitching_records\n";
+   or die "bankswitching design record must exist exactly once at developer-notes/bankswitching.txt: @bankswitching_records\n";
 
 my $context_history = File::Spec->catdir($developer_records, 'context-history');
 -d $context_history or die "required developer-only history directory is missing: $context_history\n";
@@ -143,7 +143,7 @@ for my $parts (
    [qw(NOTES.md)],
    [qw(context.txt)],
    [qw(remove.txt)],
-   [qw(... remove.txt)],
+   [qw(developer-notes remove.txt)],
    [qw(software_stack_inventory.txt)],
    [qw(compiler parserparser.pl)],
    [qw(test unimpl_audit.pl)],
@@ -176,8 +176,8 @@ find({
       return if $rel !~ /(?:Makefile|\.(?:c|h|cpp|l|y|pl|md|txt|dox|c26|s|asm|inc|cfg))$/;
       my $data = slurp($path);
       push @unneeded_upstream_name, $rel if $data =~ /\Q$upstream_name\E/i;
-      return if $rel eq '.../context.txt' ||
-                $rel =~ m{^\.\.\./context-history/};
+      return if $rel eq 'developer-notes/context.txt' ||
+                $rel =~ m{^developer-notes/context-history/};
       push @old_branding, $rel if $data =~ /(?:n65|libraries\/nlib|\bnlib\.(?:l26|inc)\b|\/opt\/n(?:\/|\b))/;
    },
 }, $repo);
@@ -198,7 +198,7 @@ for my $path (@markdown) {
    my $prefix = "```text\n$banner\n```\n\n";
    index($data, $prefix) == 0 or die "documentation lacks VCSC FIGlet banner: $path\n";
 }
-for my $rel ('compiler/ABI.txt', '.../context.txt') {
+for my $rel ('compiler/ABI.txt', 'developer-notes/context.txt') {
    my $path = File::Spec->catfile($repo, split('/', $rel));
    my $data = slurp($path);
    index($data, "$banner\n\n") == 0 or die "text documentation lacks VCSC FIGlet banner: $path\n";

@@ -1030,6 +1030,6 @@ that direction of feedback instead of being guessed. None of these analyses may 
 the byte-round-trip invariant.
 
 The detailed implementation roadmap and analysis contracts live in
-`../.../disassembler.txt`.
+`../developer-notes/disassembler.txt`.
 
 Video inference combines known RIOT timer values, parameterized timer-helper call sites, broad counted-WSYNC kernels, explicit NTSC/PAL/SECAM filename tokens, and a bounded stable-frame execution probe built on the shared `simulator/mos6502` core. Timing-only 50 Hz results remain PAL-family because PAL and SECAM share the frame layout.

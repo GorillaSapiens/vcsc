@@ -10,7 +10,7 @@ sieve.sym
 test-times.tsv
 e2e-times.tsv
 instruction.txt
-!.../instruction.txt
+!developer-notes/instruction.txt
 *_bankcall_template.h
 mapper_entry_templates.h
 /examples/07_diagnostics/bankswitching/bef/.bef-build/

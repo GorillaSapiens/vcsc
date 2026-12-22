@@ -1,0 +1,185 @@
+2026-10-12 11:10:14 PDT, Certify isolated objects at section endpoints
+Extended test/vcs_all_five_sections_probe.pl with ten isolated cases: each of
+P0/P1/M0/M1/BL at X=0 and X=159, in addition to the original all-five scene.
+Unselected players use zero graphics; unselected non-players have out-of-field
+Y=255. The selected object retains sixteen moving Y poses and must actually
+straddle the first section seam within its clipped endpoint window.
+
+Every case checks full exact-RGB rasters against two ordinary golden captures
+composited by section, not just object bounds. All cases also check frame timing.
+The timing harness is compiled once per run. Captures retain the pinned palette,
+private basedirs, reserved/ready-checked display and frame-200..215 capture range.
+Owned snapshot/user directories are cleared on reruns to prevent stale captures
+from being mistaken for current results; process cleanup handles already-reaped
+children without signalling them. The original 300-second test ceiling remains.
+
+Validation: the full eleven-case probe passed once sequentially, then twice
+concurrently. Production renderer code is unchanged. Updated hot next actions
+to generalize fixed geometry beyond alternating 16-line sections, retaining the
+moving-object/endpoint regressions. Player colour tables, score composition and
+PAL/SECAM remain unproven for the new schedule.
+Handoff checks: source_tree_hygiene.pl and git diff --check passed. The focused
+probe is ordinary e2e coverage; no unrelated full-suite run was needed here.
+
+2026-10-12 11:58:21 PDT, Fix history header and layers allowlist
+User's full suite reported 391/393 passing: context_history_format.pl rejected
+the new 2026-10-11 seam-proof header for exceeding 72 characters, and
+vcsc_branding.pl rejected the intentional layers.txt developer record.
+Shortened the header without changing the format test. Added only layers.txt
+to the existing developer-record allowlist: the workstream record is documented
+in developer-notes/README.md and is current project state, not generated residue. Unknown
+developer files remain rejected; other branding assertions are unchanged.
+Both reported tests and git diff --check now pass. No renderer changes or
+full-suite rerun were needed for these two narrowly scoped fixes.
+
+2026-10-12 13:12:23 PDT, Prove larger fixed colour sections
+Generalized the cached solid-colour probe from alternating 16-line sections to
+two fixed sections. Added 32/160, 48/144 and 96/96 profiles. Specialized only the
+last-pair/boundary code for each cache; a baked cutoff comparison dispatches
+through the existing seven-cycle padding slot, with both paths taking seven
+cycles. Both paths rejoin the original pair loops. Bottom-path terminal handling
+jumps to the shared final WSYNC before synchronization, retaining return cycle
+zero. No object state is reset at section boundaries; no colour table, added
+RAM or scanline cycles are introduced. Production renderer code is unchanged.
+
+Strengthened all fixtures with different left/right playfield bytes and distinct
+neighbouring rows. Earlier symmetric patterns could conceal mistimed PF rewrites
+despite exact-RGB comparison. Larger splits retain sixteen moving poses, full
+golden-composite comparison, all-five straddling and ten isolated X=0/159 cases.
+The 48/144 split exercises the other cache's transition path. The larger-layout
+together fixture links at 3438/4090 ROM and 90/128 total RAM bytes; the alternating
+fixture remains 2922/4090 ROM. Cached renderer state remains 83 bytes.
+
+An initial monolithic four-profile matrix hit the tool's 240-second timeout while
+entering its last profile, with no earlier raster failures. Split profiles into
+independent vcs_all_five_sections_32/48/96.test entries instead of increasing the
+300-second per-test ceiling or reducing coverage. The original .pl entry still
+tests alternating rows and retains the documented generated-demo paths.
+All four profiles passed concurrently after the split (44 scenes, each with
+16 captures per candidate/golden and a frame-timing check).
+
+Current restriction: boundaries remain on 16-line packed rows; no new public
+layer ABI or production example is introduced. Next: two-scanline-pair boundary
+granularity, retaining the exact-RGB motion/endpoint regressions. Player colour
+tables, score composition and native PAL/SECAM remain separate acceptance gates.
+Final validation: unified e2e runner with four workers passed all four profile
+entries plus context_history_format.pl, vcsc_branding.pl and source_tree_hygiene.pl
+(7/7). An earlier invocation set TMPDIR=/tmp/opencode and failed Xvfb readiness:
+the shared socket helper then searched under that directory, while Xvfb uses
+/tmp/.X11-unix. Rerunning in the normal environment passed without changing or
+bypassing readiness checks. No unrelated full-suite rerun was needed because
+production compiler/renderer code is unchanged.
+
+2026-10-12 14:48:53 PDT, Explore user-defined fine section layouts
+User requested finer boundaries, more boundaries and user-specifiable layouts.
+Added opt-in fine/JSON profiles to vcs_all_five_sections_probe.pl, retaining the
+four passing profiles unchanged. JSON records specify lines, colupf and colubk;
+positive even heights must total 192, colours must be bytes, unknown fields are
+rejected. Added sections_fine.json as an explicit unfinished reproduction fixture.
+The eight-section experiment has boundaries 2,6,14,16,18,28,62. Custom palette
+comparisons build an independent golden cartridge for each distinct palette.
+
+Attempted four 48-byte page-contained colour feeds addressed by the existing
+row X, with no boundary search or added RAM. Rebalanced player selectors and
+mask preparation to make room for colour stores. Retained every .same assertion;
+the attempted A/B page phase is $08, found by a bounded link-valid phase search.
+Earlier attempts exposed late COLUPF/left PF1 writes. Further attempts still
+fail exact-RGB at pixel (160,31), frame 200, in the together scene, though the
+current experiment passes raw frame timing. It is NOT a certified renderer.
+All-seam motion and fine-layout endpoint proof remain unfinished; no normal
+runner entry enables the failing fine profile. Production renderers unchanged.
+
+Validation: Perl syntax passes; the unified four-worker runner passes all four
+certified section profiles plus history, branding and source hygiene (7/7).
+Next: resolve intra-line write deadlines, then certify every user-defined seam
+and all endpoint cases before deciding on a public component/API. Keep the
+failing exact-RGB comparator; do not relax it to make this experiment pass.
+
+2026-10-12 15:14:51 PDT, Keep configuration inside the language
+User rejected JSON configuration because it adds a separate tool/file workflow.
+Removed the probe's JSON input, JSON::PP dependency and the JSON reproduction
+fixture. Retained the internal opt-in fine test profile and its strict failing
+raster comparison. Reproduction now uses the named fine profile directly.
+The intended user configuration belongs in .c26, using existing compile-time
+language facilities such as instantiate parameters. No public syntax or API
+is implemented yet; fix the intra-line timing before selecting that interface.
+
+2026-10-12 16:32:20 PDT, Certify fine and multiple section boundaries
+Resolved the fine probe's intra-line conflicts without changing production
+renderers. Stage M1 in Y while A holds P1 graphics, then restore P0 Y after
+early palette writes. Normal right PF2 moves before CPY with equal-time address
+and padding adjustments. Pair six prepares packed ball/M1 after GRP0; delayed
+ball state changes only on the next GRP1 latch. Packed and row-boundary paths
+retain cycle-48 right PF2 rewrites and early colours, including the ball at X=0.
+Normal GRP1/M1 phases are 3/6, colours 13/20; packed/boundary phases are 2/5,
+colours 12/19. Final row page anchors use phase $10 with every .same retained.
+
+Added seven independent tests for boundaries 6,8,14,16,18,28,62 in the eight
+section fixture (heights 6,2,6,2,2,10,34,130). Every seam requires each object
+to actually straddle, both together and isolated at X=0/159, across sixteen
+moving poses. Added fine_edge (original line-two boundary), fine_dense (96
+two-line sections), and fine_palette (four palettes) entries. Each palette has
+its own independently captured golden cartridge. All fine tests also require
+stable GRP1 and colour/PF2 phase vectors at normal/packed/row-handoff lines.
+
+The inherited P0 pipeline leaves the first two visible rows blank; an attempted
+line-two P0 straddling assertion cannot pass even against the ordinary golden
+renderer. fine_edge verifies its entire exact-RGB raster but selects line six
+for actual seam-straddling. Dense captures compare all 95 seams, requiring
+actual straddling at line 96. This is not a claim of moving-object certification
+at every dense-layout seam. The eight-section fixture does certify every seam.
+
+Validation: all fourteen section entries passed the unified runner with fourteen
+workers and unchanged 300-second per-test ceilings (154 scenes). An earlier
+ten-worker invocation hit the tool's 240-second total limit after reporting
+13 passes; reran with a larger outer timeout, not relaxed test expectations.
+Together ROM uses 3099/4090 bytes, total RAM 90/128; cached state remains 83.
+
+User-facing configuration is still unfinished: the proven fine schedule remains
+in the internal Perl probe. Next: extract a documented .c26 component using
+compile-time language configuration, provide an ordinary buildable example,
+and rerun these comparators against that exact component. No JSON input or
+separate user configuration tool. Odd boundaries, colour tables, score and
+PAL/SECAM remain separate acceptance gates. No commits or pushes made.
+
+2026-10-12 17:52:46 PDT, Add language-configured component and example
+Extracted the passing schedule into all_five_sections_192, with eight section
+slots configured by sectionN_lines/colupf/colubk instantiate parameters. The
+language compiler folds conditional palette expressions into four ROM feeds.
+Heights are decimal even scanline counts totalling 192; unused slots are zero.
+Assembly directives in required init reject invalid total/parity/first-section
+heights; source conditionals reject non-byte colours. No runtime guard code or
+external user configuration tool is needed. Initial colours load from ROM in
+vblank, avoiding assembler hex-spelling issues with immediate parameters.
+
+Added examples/04_renderers/all_five_sections/all_five_sections_192.c26 with
+eight sections, four palettes and smooth all-object vertical motion with wrap.
+The example uses the ordinary driver and frame_ntsc scheduler. Documented the
+solid-colour NTSC-only contract, cached RAM cost and initial eight-slot limit.
+Registered the three library files in packaging/install.manifest.
+
+Fine, edge and four-palette raster tests now instantiate the actual component
+using language parameters; dense stress remains a generated probe. All nine
+component raster entries passed together, covering every seam of the eight
+section fixture, all five objects and X=0/159 endpoints. Added a component test
+that builds private lifecycle, default and 30/162 configurations, rejects five
+invalid configurations and checks 420 lifecycle frames. That test passes. The
+public example was independently built and timed for 420 assertions, including
+motion wrap. Exact regression drivers use private fixtures, not editable examples.
+Production pre-existing renderers are unchanged.
+
+Remaining acceptance work: broader lifecycle/state/placement tests, player
+colour tables, odd boundaries, score and PAL/SECAM. The example is available now,
+not dependent on finishing those separate acceptance gates.
+Final focused validation: all nine actual-component raster entries pass, as do
+component configuration/lifecycle, history, branding, hygiene, installation
+manifest and existing video-portability checks. Public ROM is 3063/4090 bytes
+and 91/128 total RAM bytes. No unrelated full-suite rerun or commit was made.
+
+2026-10-12 19:36:32 PDT, Add the missing example Makefile
+User pointed out the colour-section example lacked the expected Makefile.
+Added the surrounding examples' all/clean/play pattern with the correct
+three-level ROOT path, explicit renderer and palette dependencies and a 4K
+size check. play depends on all and launches the named ROM, not a wildcard.
+README now leads with make/make play from the example directory. make builds
+successfully at 3063 ROM bytes and 91 total RAM bytes; make -n play is correct.

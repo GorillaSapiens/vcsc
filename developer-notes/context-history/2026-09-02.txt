@@ -1,0 +1,259 @@
+2026-09-02 00:01:00 PDT, scalable 3F physical-bank topology
+Completed the physical-bank/address separation prerequisite for scalable 3F.
+Normal relocation, branch, and `.banktarget` paths now carry owning-layout bank
+identity; global symbols retain their owner layout; raw address-to-bank lookup is
+only an unambiguous fallback for ownerless absolutes. The linker keeps up to 256
+independent 64K physical ROM planes and automatic placement uses a 256-bit bank
+set.
+
+Replaced the separate 3F 8K/16K profiles with one large parameterized
+`libraries/vcs/3F/mapper.c26`. `VCS_3F_BANKS:=N` selects 1..256 physical 2K
+chunks. The explicit `#if > N+1 / #elif == N+1` ladder makes bankN selectable at
+canonical `$1000-$17FF` while later chunks exist, or makes that same bankN the
+fixed/startup `$1800-$1FFF` final chunk. Four-, eight-, and 256-bank/512K shapes
+are exercised.
+
+Instantiated source may use ordinary file-scope names and raw parameter names;
+`TEMPLATE_` remains optional namespacing. Parameter declaration identifiers are
+protected from substitution so duplicate-parameter diagnostics remain intact.
+`vcsc-sim` now stores banked ROM per physical bank instead of flattening
+overlapping windows into one 64K array. Focused mapper/simulator tests passed
+15/15, focused 3F/linker/profile tests passed 8/8, and compile-only passed
+503/503. Next is the 3F automatic-call state rule for calls originating in the
+fixed upper 2K.
+
+2026-09-02 00:18:28 PDT, 3F fixed-bank call rule and example oracle
+Recorded the 3F automatic-call rule: fixed $1800-$1FFF code may select and call
+any lower bank and return directly to fixed code without restoring the prior
+lower selection; selectable A->selectable B must restore statically known A
+before returning into $1000-$17FF. No dynamic lower-bank shadow is required.
+
+Updated the recursive example-build oracle for parameterized 3F. It now detects
+`instantiate "3F/mapper.c26" ... (VCS_3F_BANKS:=N)`, derives ROM size as
+`2048*N`, and accepts fixed-bank vectors in $1800-$1FFF. Shard 2/8 now
+passes with the 8K 3F diagnostic.
+
+2026-09-02 00:45:41 PDT, 3F descriptor automatic-call migration
+Migrated scalable classic 3F to the public six-byte / three-byte-descriptor
+`$bankcall` ABI. Selectable lower banks use descriptors $00-$FE, equal to the
+value written to TIA $3F; the permanently visible fixed final bank uses $FF as a
+no-switch sentinel. All calls crossing the fixed/lower boundary use the 3F
+trampoline. This corrects the earlier note that lower->fixed could always be an
+ordinary JSR: that is not nesting-safe when fixed code subsequently selects a
+different lower bank. Lower A->fixed now restores A on return; fixed->lower B
+selects B and returns to fixed without restoration; lower A->lower B selects B
+and restores A. No software current-bank shadow is required.
+
+Added mapper-owned 3F `bankcall.s26` (74 active / 80 reserved bytes) and inert
+three-NOP `entry.s26`, compiler/linker 3F descriptor support, generated-template
+coverage, and automatic-call use in the public diagnostic. The diagnostic owns
+a lower0->fixed->lower2 nesting case. The exhaustive ordered call-matrix now
+also runs all directed pairs across three selectable lower banks plus fixed.
+Updated mapper/profile/source/hygiene contracts and install/uninstall coverage.
+
+Validation for the 3F migration: exhaustive ordered call matrix passed with all
+12 directed cross-region pairs for the 4-bank 3F fixture; 3F/3E diagnostics,
+maintained bankcall/entry source regeneration, cartridge profiles, 256-bank
+placement, physical-bank planes, source hygiene, history format, and example
+build shard 2/8 pass. Compile-only is 503/503.
+
+2026-09-02 01:00:00 PDT, runtime hygiene and 3F allowlist
+Restored `libraries/runtime/libvcsc.l26` to generated-artifact status: it is
+ignored again, is not required as a checked-in/retained branding source file,
+and source-tree hygiene now requires the ignore rule. The branding test still
+validates archive/object magic when the normal build has generated the archive.
+
+Updated the reviewed example-assembly allowlist for the completed 3F automatic-
+call migration. The diagnostic intentionally dropped three manual `$3F`
+selector writes, reducing its pinned assembly count from 40 to 37; automatic
+bankcalls now exercise that switching behavior.
+
+2026-09-02 08:01:44 PDT, variable mapper entry size
+Changed the mapper reset-entry mechanism from a fixed three-byte contract to a
+maintained variable-length byte sequence. Zero bytes are valid. 3F now has an
+empty entry fragment instead of three inert NOPs, so its NMI/RESET/IRQ vector
+bridge is 9 bytes (three bare JMP-absolute slots) rather than 18. Existing
+selector-normalizing mappers remain three-byte raw op0C reads. The generated
+entry header carries an independent size for each mapper, linker bridge sizing
+and offsets are mapper-specific, and maintained entry contents are no longer
+hard-coded/decoded by the linker.
+
+2026-09-02 08:03:35 PDT, source-tar branding check
+Fixed the branding regression left by the earlier generated-runtime packaging
+mistake: vcsc_branding.pl now performs l26/o26 binary-magic checks only when a
+built linker/runtime archive pair exists. A clean unpacked source tar, where
+both generated artifacts are intentionally absent, still receives all source
+branding/documentation checks and now passes.
+
+2026-09-02 09:39:28 PDT, define 3E swapram abstraction
+3E RAM is compiler-managed `$swapram` storage, not `cartram` and not generic
+bankcall state. Only fixed-bank code can execute while the RAM window is mapped.
+Lower callers rely on the existing 3F-style bankreturn source descriptor to
+restore their ROM bank; fixed callers may leave RAM selected until a later lower
+call selects ROM. The user writes ordinary lvalue expressions against a named
+`$swapram` mem region; the compiler/linker own RAM-bank and offset placement.
+Initial objects stay wholly within one 1K RAM bank. Mapper byte-move machinery
+lives in `libraries/vcs/3E/swapram.s26` as read/write1..4 entry points with no
+redundant 3e_ prefix. The active implementation roadmap is `developer-notes/3e.txt`.
+
+- 3E swapram placement invariant: `libraries/vcs/3E/swapram.s26` entry points and any code executed while RAM is selected must be forced into the mapper `$startup`/fixed bank. Add a map/symbol regression for this.
+
+2026-09-02 09:55:03 PDT, 3E swapram metadata and allocation
+Completed the first 3E swapram migration step. C26 `mem` declarations now
+support `$swapram` plus `$bank_size`; swapram is logical writable storage with
+no CPU start/read/write address. Validation requires an evenly divisible bank
+size and rejects CPU-address, split-alias, stack, hazard, and bank-placement
+metadata that would misdescribe the storage.
+
+The linker carries the new metadata across objects, excludes swapram from
+ordinary writable-memory selection and CPU-address overlap logic, and allocates
+objects wholly within physical swap-RAM bank boundaries. It can skip an
+unusable bank tail and later reuse a fitting hole; objects larger than one bank
+are rejected. Maps report logical offset, swapram bank, and in-bank offset. The
+stock 3E 8K/16K profiles now declare the 32 x 1K swapram pool.
+
+Ordinary startup COPY/ZERO records are deliberately suppressed for swapram
+until fixed-bank access helpers exist; emitting them against logical allocator
+addresses would target unrelated 6507 hardware. Added
+`swapram_metadata_allocation.pl` covering valid metadata, allocation/hole reuse,
+map reporting, oversized-object rejection, invalid declarations, and absence of
+unsafe startup records. Focused 3F/3E diagnostics and authoritative-C26-memory
+regressions pass; compile-only is 503/503.
+
+2026-09-02 10:16:25 PDT, recognize 3E focused context in branding test
+The dedicated developer-notes/3e.txt handoff/roadmap is now an intentional developer-only
+record. Updated vcsc_branding.pl to include it in both the exact allowlist and
+the required-record list, fixing the clean source-tree branding regression.
+
+2026-09-02 10:41:57 PDT, 3E swapram lvalue lowering
+Completed the compiler-side 3E swapram access step. ContextEntry/LValueRef now
+carry swapram identity, and ordinary symbol/address fast paths exclude it.
+Non-bitfield 1..4-byte reads and writes, struct members, runtime-indexed arrays,
+compound assignment, increment/decrement, and automatic-local runtime
+initialization dispatch through swapram_read1..4 / swapram_write1..4 instead of
+using the linker's logical placement as a CPU address. Address-of, read/write
+address, pointer decay, ordinary ref, and swapram pointer/ref traversal are
+explicitly rejected because they would require a fat pointer.
+
+The private helper ABI is ptr1=logical swapram address and ptr2=ordinary
+CPU-addressable source/destination buffer. Lvalue suffix calculation may use
+ptr0 transiently, then copies the result to ptr1 because the generic bankcall
+trampoline owns ptr0. Every compiler-emitted swapram helper JSR now has a
+.banktarget annotation so lower-bank callers can use the normal 3E cross-bank
+transport once its bankcall shell is installed. Added swapram_lvalue_lowering.pl
+covering widths 1..4, members, runtime indexing, compound/inc-dec, local runtime
+initialization, no direct CPU access, the private ptr ABI, banktarget annotation,
+and fat-pointer diagnostics. Compile-only validation is 503/503; focused
+swapram metadata, hygiene, branding, and history tests pass.
+
+2026-09-02 11:13:06 PDT, widen 3E swapram to 256K
+Expanded VCSC's 3E swapram model from the earlier 32 x 1K checkpoint to the full
+8-bit-selector space: 256 x 1K = 256K. Swapram mem metadata and linker placement
+now carry 18-bit logical addresses, reject more than 256 banks, report five-digit
+logical addresses/banks accurately, and account usage across the full pool. The
+compiler helper transport is now arg0:ptr1 = 18-bit logical swapram address and
+ptr2 = ordinary CPU buffer; assembler/linker unary ^symbol relocation supplies
+logical address bits 16..23. The 3E simulator preserves all 256 selector values.
+
+Added libraries/vcs/3E/README.md covering ordinary swapram usage, the one-object
+1K-boundary rule, the current per-translation-unit 64K O26 packed-BSS namespace,
+and emulator compatibility. Current Stella 3E implements only 32 x 1K RAM; its
+separate 3EX mapper reaches 256K using 512 x 512-byte banks, so VCSC's 256 x 1K
+extension above bank 31 requires matching hardware/emulator support rather than
+selecting Stella 3EX. Regression coverage now crosses logical $10000 and exercises
+the third-byte relocation.
+
+2026-09-02 11:54:56 PDT, 3E fixed swapram helpers
+Added `libraries/vcs/3E/swapram.s26` with mapper-owned read/write1..4 byte
+movers. The helper derives the full 8-bit RAM selector plus 10-bit in-bank
+offset from the compiler's 18-bit arg0:ptr1 logical address, uses ptr2 as the
+ordinary source/destination buffer, and keeps every instruction that executes
+while RAM is selected in STARTUP/fixed ROM.
+
+The driver now auto-assembles and links the helper only for 3E links that
+reference swapram access symbols; installed builds locate it beside the 3E
+profiles. Added `vcs_3e_swapram_helpers.pl`, which directly exercises widths
+1..4 through the simulator, including RAM bank 255, and asserts the complete
+helper block and all eight entry points are pinned to the startup bank. The
+compiler's `.banktarget` annotations intentionally remain; generated lower-bank
+swapram accesses become executable when the next 3E bankcall-shell step lands.
+
+Added Stella-compatible 3EX as a separate later bankswitching roadmap item.
+3EX will reuse the generic `$swapram` abstraction but requires its own
+512-byte-bank mapper geometry and implementation rather than pretending to be
+extended 3E.
+
+2026-09-02 19:23:50 PDT, 3E descriptor bankcall shell
+Completed the 3E ROM-call shell using the settled 3F descriptor ABI. Replaced
+the old fixed 8K/16K mapper profiles with parameterized 3E/mapper.c26 using
+VCS_3E_BANKS=3..256, canonical 2K lower-ROM chunks at $1000, a permanently
+visible final chunk at $1800, descriptors 0..N-2 for lower banks, and $FF for
+the fixed bank. Added 3E/bankcall.s26 plus zero-length 3E/entry.s26 and wired
+the linker/template generator for the same $0780/$0050 descriptor corridor as
+3F. Compiler-generated 3E cross-bank calls now retain .banktarget annotations
+and use the automatic bankcall path; no C source needs manual $3F writes.
+
+The 3E visible diagnostic now keeps raw $3E RAM selection in a compact fixed
+helper and exercises automatic fixed/lower ROM calls. Updated cartridge-profile,
+source-template, source-hygiene, example-build, assembly-allowlist, swapram, and
+install contracts for the parameterized profile. Added an explicit maximum-ROM
+regression that builds VCS_3E_BANKS:=256 as a 512K image and verifies bank254 is
+the final selectable lower bank while bank255 is the fixed startup bank. The
+independent swapram pool remains 256 x 1K. Focused 3F/3E simulator and visible
+frame/round-trip diagnostics pass.
+
+2026-09-02 20:10:38 PDT, fix 3E mapper-entry regression contract
+After adding the zero-length 3E mapper entry hook, linker/Makefile correctly
+regenerated mapper_entry_templates.h with M3E, but vcs_mapper_entry_source.pl
+still regenerated its comparison header with the pre-3E mapper set. Updated the
+regression to include 3E, require its entry fragment to be empty like 3F, use
+the M3E generated name, and assert vcsc_m3e_entry_size=0. The previously failing
+mapper-entry source regression now passes against a freshly regenerated header.
+
+2026-09-02 21:08:47 PDT, complete 3E swapram acceptance matrix
+Completed the broad 3E swapram acceptance step. Added `vcs_3e_swapram_acceptance.pl`
+covering 1/2/3/4-byte signed, unsigned, and BCD objects from lower and fixed ROM
+callers; runtime indexing; compound/inc-dec operations; automatic-local swapram;
+constant, zero, runtime-expression, and static-local initialization; and helper
+startup-bank placement. The matrix exposed and fixed three integration defects:
+automatic-local swapram had fallen through the ordinary activation-overlay path;
+lower->fixed bankreturn could resume through the RAM-mapped lower window; and a
+`.banktarget` call resolving to the same physical bank could incorrectly use a
+plain JSR and return into the inline payload. The 3E descriptor corridor is now
+$0058.
+
+Global/static swapram initialization now runs through the mapper helpers instead
+of impossible ordinary DATA/BSS CPU copies. Added private fixed-bank
+`swapram_zero` startup machinery so a zeroed object up to the 1K object/bank limit
+is cleared with one compact helper call rather than hundreds of scalar writes; a
+1K BSS object is covered by the acceptance regression. Kept the >64K allocation
+regression focused on linker placement by defining its 65 x 1K objects in separate
+assembly objects, preserving the documented per-object O26 64K packed namespace
+without manufacturing 65 startup initializer functions. Existing swapram helper,
+lvalue, metadata, and 3F/3E diagnostics remain green.
+
+2026-09-02 21:52:59 PDT, prove 3E swapram restoration
+Added `test/vcs_3e_swapram_restore.pl`. A 6-bank fixture runs ordinary swapram
+write/read accesses from lower ROM banks 0, 1, 2, and 4, then continues executing
+bank-local `$1000` code and returns unique values, proving bankreturn restores the
+original lower descriptor after each fixed helper maps RAM. The fixed-bank path
+writes the sole swapram byte, reads `$1000` directly to prove RAM remains mapped,
+then automatically calls lower bank 3; that call must replace RAM with ROM before
+execution. Runtime failure/call counters and map bank-placement assertions lock the
+sequence. Source-tree hygiene now requires the regression. No runtime code change
+was needed.
+
+2026-09-02 23:23:58 PDT, 3E call matrix and swapram diagnostic
+Extended test/vcs_bankswitching_call_matrix.pl to the 4-bank
+parameterized 3E profile, raising exhaustive cross-bank pair accounting
+from 252 to 264 while retaining same-source coverage and the 3E $058
+generic descriptor block. Reworked examples/09_bankswitching/13_3e so
+application code no longer writes $3E/$3F or raw split RAM aliases: a
+full 1K file-scope swapram object occupies RAM bank 0 and a one-byte
+automatic swapram activation occupies bank 1, with compiler-generated
+lvalue reads/writes checking independence and persistence. The swapram
+probe runs in lower ROM bank0, so its accesses exercise lower->fixed
+helper->lower restoration before returning to fixed main. To make room
+for the fixed swapram helper in the visible 8K diagnostic, the endless
+display loop and generated glyph subsets moved together to bank2; exact
+262-line timing remains covered by vcs_3f_3e.pl.

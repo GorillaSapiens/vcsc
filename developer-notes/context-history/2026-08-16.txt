@@ -1,0 +1,187 @@
+2026-08-16 07:16:45 PDT, Reorganize PAL and SECAM examples
+Split examples/17 into pal/ and secam/ local 00/01 trees and use the matching compile-time RGB builtin directly in every example. Added layout regression; 499 compile and 305 E2E tests pass, plus Stella and staged installed-tree checks.
+2026-08-16 08:06:52 PDT, Edge-trigger score joystick input
+Interactive score controls now act immediately once per direction press.
+Held or rolled input is ignored until the right stick returns neutral.
+The one-byte latch reuses the SWCHA nibble and saves one RAM byte.
+Updated fixed-six, 3+3, 2+2, and 170-line copied controls plus tests/docs.
+Validation: 499/499 compile; affected E2E 17/17; all example shards pass.
+2026-08-16 09:40:43 PDT, Fix SECAM Stella mode and PAL colors
+PAL/SECAM all-five now share the NTSC RGB intents before palette matching.
+Video-standard make play targets force Stella -format PAL/SECAM; -tv is Color/BW.
+2026-08-16 12:07:36 PDT, Add disassembler help convention
+Documented the standard VCSC help/version/error CLI pattern for vcsc-disas.
+Branding now recognizes developer-notes/disassembler.txt as a required developer record.
+2026-08-16 12:17:09 PDT, Plan standalone ROM round-trip verifier
+Disassembler roadmap now requires disassembler/roundtrip.pl outside test/.
+It takes INPUT_DIR OUTPUT_DIR, emits .s26 and rebuilt .bin for each .bin ROM,
+prints MD5s, requires exact byte equality, and summarizes all corpus failures.
+vcsc-as Intel HEX is flattened to raw binary inside the Perl utility.
+
+2026-08-16 13:32:04 PDT, vcsc-disas first implementation
+Added the disassembler tool, exact corpus round-trip verifier, bank-aware
+analysis, overlapping/code-as-data support, hardware symbols, inference,
+overrides, documentation, and permanent regression coverage.
+
+2026-08-16 13:46:00 PDT, harden disassembler branch round trips
+Deterministic arbitrary-ROM fuzz found forward label relaxation failures at
+short-branch displacements near +127.  Branch output now uses fixed numeric
+targets with optional label comments; all fuzz and real-corpus cases round-trip.
+
+2026-08-16 14:27:47 PDT, Validate and refine vcsc-disas
+Tightened Superchip inference so read-window references alone stay plain mapper;
+real F8/F6/F4 and F8SC/F6SC/F4SC diagnostics now infer and round-trip exactly.
+Added counted-WSYNC video evidence and direction-only joystick evidence, public
+seven-tool documentation, staged-install coverage, and shared CLI-help coverage.
+Validation: 499/499 compile; 35 semantic, 256-opcode, 12 fuzz, 16 real ROM pass.
+2026-08-16 14:45:38 PDT, trim redundant disassembler suffixes
+vcsc-disas now omits redundant .z/.zx/.zy suffixes for ordinary named
+instructions and omits unnecessary wide suffixes when the operand is already
+above zero page. It retains .a/.ax/.ay for low-valued wide encodings and keeps
+explicit suffixes on ambiguous raw opXX forms. Added exact round-trip fixtures
+covering both naturally relaxed and deliberately wide low operands.
+2026-08-16 14:53:48 PDT, Fix vector-interior disassembler labels
+A vector target landing on the high byte of an emitted .word now promotes the
+source label to the vector boundary and emits `label + 1`. Bridge.bin exposed
+IRQ=$FFFF becoming unresolved L_FFFF; it now round-trips exactly. Added a
+synthetic self-interior-vector regression instead of retaining the cartridge.
+Validation: 37 semantic fixtures, all 256 opcode bytes, 12 fuzz ROMs, and
+Bridge.bin exact MD5 round-trip.
+
+2026-08-16 15:11:36 PDT, Split executable vector bytes
+Stellar Track executes its NMI vector bytes as LSR A / RTS and JSRs the high
+byte at $FFFB. vcsc-disas now lets executable vector bytes override the normal
+.word container so interior code entries receive real labels; non-executable
+vector interiors still use container-relative label + offset spelling.
+Validation: Stellar Track exact MD5 round-trip; 38 semantic fixtures, all 256
+opcode bytes, and 12 fuzz ROMs pass.
+
+2026-08-16 15:30:12 PDT, Improve disassembler video inference
+Use arbitrary known TIM64T values, timer-helper call-site arguments, broader
+counted-WSYNC loops, and tokenized filename hints. Bridge now infers NTSC at
+medium confidence and Stellar Track at high confidence while both remain exact
+round trips. Expanded semantic coverage to 43 fixtures.
+
+2026-08-16 15:53:05 PDT, speculative island detection
+Implemented bounded per-address speculative flow validation with HLT/JAM/KIL rejection, C/Z/N/V-aware branch pruning, three-rejected-start sequential barriers, conservative island promotion, and exact raw fallback for NMOS JMP ($xxFF). Added semantic regressions for safe/rejected/dead-halt islands, established JAM, barrier crossings, and overlapping established entries.
+Promotion also reuses stego-style credibility checks; deterministic 8K/16K/32K random fuzz now records negative barriers but promotes zero speculative islands.
+2026-08-16 16:13:26 PDT, DPC disassembly and zero-code failure
+vcsc-disas now recognizes 10240/10495-byte DPC layouts, analyzes the first 8K as two F8-style program banks, preserves the trailing DPC auxiliary data, and fails without output when analysis finds zero instructions. Pitfall2.bin round-trips byte-identically.
+
+2026-08-16 16:31:25 PDT, speed speculative halt prefilter
+`vcsc_disassembler.pl` had grown to about 27.8 seconds after speculative-island
+analysis and exceeded the generic 20-second E2E timeout.  The disassembler now
+builds one reverse speculative CFG per bank from HLT/JAM/KIL bytes and performs
+the expensive stateful flag analysis only for starts that can structurally reach
+a halt.  The same 50-fixture regression now takes about 6 seconds without a test
+timeout increase.
+
+2026-08-16 16:48:33 PDT, Add FA/RAM Plus disassembly support
+Recognize 12288-byte CBS FA cartridges as three 4K banks, model $1FF8-$1FFA
+selectors, fixed startup bank 2, and the $1000-$11FF split 256-byte RAM window.
+Mountain King now infers $3000/$5000/$7000 bank origins and round-trips exactly.
+2026-08-16 17:03:36 PDT, FA roadmap and graphics provenance
+Main-roadmap Item 39 now targets CBS FA/RAM Plus output support and Item 41
+surveys other low-hanging-fruit mapper families; the former public diagnostic
+and later renderer/example items moved to 42-44.  Disassembler roadmap Item 9
+is complete: graphics provenance follows ROM loads into A/X/Y through register
+transfers and simple ALU/accumulator-shift transforms into STA/STX/STY writes to
+GRP0/GRP1/PF0/PF1/PF2, with conservative range bounds and hard stops at calls,
+branches, unknown opcodes, or unrelated loads.  New regressions cover transformed
+PF masks, STX/STY graphics, register-transfer provenance, runtime-indexed font
+rows, random tables, and compressed-looking call-mediated data.  The semantic corpus is 58/58 exact; all-opcode,
+fuzz, Bridge, Stellar Track, Pitfall II DPC, and Mountain King FA round-trip.
+The source-tree hygiene oracle now pins the new Item 39/41/42 ordering so the
+selected FA next action and mapper survey cannot silently revert.
+
+2026-08-16 17:46:00 PDT, Improve Pitfall graphics detection
+Pitfall exposed two missing graphics paths.  Recognize ROM low-byte pointer
+tables paired with a constant high byte and infer a constant table stride as
+frame height; Pitfall now renders eight 22-row player frames at FB00..FB9A.
+Add a strict long-run 8x8 structural-font fallback, which recognizes the
+decimal font at FF00 while leaving one-off bitmap-shaped data numeric.  Raw
+.byte grouping now stops at graphics boundaries so the first rows are not
+swallowed.  Semantic regressions are 60/60 exact; opcode/fuzz and the supplied
+Pitfall image round-trip byte-for-byte.
+2026-08-16 18:18:34 PDT, dynamic video probe completed
+Disassembler roadmap item 10 is complete. vcsc-disas now supplements static
+TIM64T/WSYNC evidence with a bounded stable-frame execution probe built on the
+shared simulator/mos6502 core. The probe models 6507 mirroring, RIOT timers/RAM,
+TIA VSYNC/WSYNC, supported bank hotspots, Superchip/FA RAM, and neutral inputs.
+Dynamic evidence requires stable consecutive frame periods and is reported as
+raw 76-cycle line intervals; PAL versus SECAM remains ambiguous without separate
+metadata. DPC remains static-only. Semantic fixtures are 63/63 exact.
+
+2026-08-16 18:41:21 PDT, Add Wickstead Design disassembly
+Recognize the distinctive 8195-byte Pursuit of the Pink Panther dump as WD.
+Model eight 1K ROM banks, the eight four-segment arrangements selected by TIA
+$30-$3F reads, 64-byte split RAM, power-on arrangement 0, the historical bank
+2/3 dump swap, and exact retention of the three non-emulated trailing bytes.
+The supplied ROM now disassembles and round-trips byte-identically; a synthetic
+WD regression raises the semantic corpus to 64/64 exact.
+2026-08-16 19:02:39 PDT, finish disassembler item 12
+Top README now calls out the bundled simulator/mos6502 core as MIT-licensed
+third-party code and links its local license. vcsc-disas now recognizes only
+independently-supported little-endian ROM pointer tables and proven COLU* color
+tables, emits symbolic .word pointers, adds ROM-data role comments, and pins
+bank-qualified colliding labels. Random fuzz rejects pointer/color false positives.
+Semantic disassembler corpus: 66/66 exact; all-opcode and fuzz gates pass.
+2026-08-16 19:22:59 PDT, fix disassembler table-label regression
+Require real pointer-building data flow and preserve interior labels in pointer/color table presentation; ARMAMBSH round-trips again.
+2026-08-16 19:45:38 PDT, complete disassembler manual hints
+Finished disassembler roadmap Item 13. Added repeatable --table and --pointer
+hints, kept manual data roles non-exclusive with code, diagnosed conflicting
+presentation ranges and odd pointer ranges, updated public docs/help, and added
+exact-round-trip regressions. Semantic corpus is 68/68 exact.
+2026-08-16 21:06:38 PDT, Harden disassembler integration and fuzzing
+Completed the focused disassembler hardening roadmap. All 79 editable example
+ROMs now round-trip through vcsc-disas and vcsc-as inside the existing eight
+example-build shards. Added deterministic source checks, malformed/truncated
+size failures, duplicated/padded image preservation, stale-output and aliasing
+checks, shell-hostile filename coverage, all-supported-layout arbitrary fuzzing,
+and an independently compiled stego smoke baseline. The static Linux package
+and staged vcsc-disas -> vcsc-as path pass; Windows packaging remains source-
+wired and hygiene-pinned on this host without MinGW.
+Validation: 499/499 compile tests and focused 15/15 pass. A full 309-case E2E
+run reached 143/309, all passing, before the outer execution ceiling stopped it.
+2026-08-16 22:02:55 PDT, add FA/RAM Plus output support
+Completed main-roadmap Item 39. Added the 12K CBS FA/RAM Plus C26 profile,
+three-bank selector topology, physical startup bank 2, the shared 256-byte
+split read/write fa_ram region, legacy cfg/simulator support, installation and
+package wiring, and public documentation. The new visible PASS/FAIL diagnostic
+allocates all 256 FA RAM bytes and exercises every selector plus generated
+cross-bank returns. Its simulator oracle passes from every forced physical
+startup bank and a Stella 7 run visibly displayed green pass. All 80 editable
+examples build and disassembler-round-trip; compile-only tests pass 499/499.
+2026-08-16 22:27:29 PDT, fix FA diagnostic and topology regressions
+FA PASS/FAIL now displays a centered FA mapper line below the result and
+the Stella bank snapshot grader accepts/graduates FA. Reviewed and pinned
+the example inline assembly in the allowlist. Selector-topology hidden-ROM
+validation now rejects bank-contained RAM-port overlap without rejecting the
+unused generic machine_6502 ROM fallback; the prior topology regression passes.
+Validation: exact reported regressions pass, all eight example shards pass, the
+FA simulator/profile gates pass, and the compile-only suite is 499/499.
+2026-08-16 22:49:49 PDT, add 4KSC and queue mapper follow-ups
+Added bankswitching roadmap Items 31-37 in order: 4KSC, CV, JANE,
+0840, UA/UASW, 0FA0, then an F0/FA2/FC reconsideration gate. Main
+roadmap Item 41 is complete; Item 42 is the default main next action and
+CV is the focused mapper next action.
+Implemented direct 4KSC with a $100 hidden Superchip prefix, ROM at
+$F100-$FFFF, shared 128-byte split-address RAM, direct-profile hidden
+prefix validation, simulator raw-4K support, disassembler 4KSC recognition,
+install/package support, and public 09_bankswitching/04_4ksc PASS/FAIL
+coverage. The diagnostic allocates all 128 Superchip bytes and displays
+4KSC below pass/FAIL. Stella 7 snapshot grading confirms green pass / 4KSC.
+Validation: 499/499 compile tests; all 81 editable examples build and
+round-trip across eight shards; 4KSC, FA, topology/profile, allowlist,
+branding, hygiene, staged-install, and static Linux package gates pass.
+
+2026-08-16 23:57:03 PDT, standardize bankswitch mapper signatures
+Added optional four-byte cartridge signatures and standardized all public
+bankswitching profiles on final-file-bank $xFF8-$xFFB signatures, with ASCII
+NUL padding for names shorter than four bytes. 4KSC now emits `4KSC`, which
+makes Stella 7.0 autodetect the cartridge instead of treating it as plain 4K.
+Cartridge metadata advances to V2 while the linker retains V1 compatibility.
+Updated vector-sensitive regressions for the final-bank NMI/signature overlap;
+499 compile tests and 25 focused E2E bank/profile/example/disassembler gates
+pass.

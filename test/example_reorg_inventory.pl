@@ -174,7 +174,7 @@ for my $line (split /\n/,slurp($refs_fixture)) {
 my %allowed_suffix=map { $_=>1 } qw(.md .txt .dox .pl .test .cpp .c .h .c26 .tsv .json .yml .yaml .sh .mk);
 my %allowed_name=map { $_=>1 } qw(Makefile .gitignore);
 my %excluded=(
-   '.../example_reorg.txt'=>1,
+   'developer-notes/example_reorg.txt'=>1,
    'test/fixtures/example_reorg_inventory.tsv'=>1,
    'test/fixtures/example_reorg_path_refs.tsv'=>1,
 );
@@ -186,7 +186,7 @@ find({
    wanted=>sub {
       return unless -f $_;
       my $rel=rel_path($File::Find::name);
-      return if $rel =~ m{^\.\.\./context-history/};
+      return if $rel =~ m{^developer-notes/context-history/};
       return if $excluded{$rel};
       my($suffix)=$rel =~ /(\.[^\/.]+)\z/;
       return unless $allowed_name{(File::Spec->splitpath($rel))[2]} ||

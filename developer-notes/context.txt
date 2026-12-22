@@ -1,0 +1,213 @@
+ __   __ ___  ___   ___
+ \ \ / // __|/ __| / __|
+  \ V /| (__ \__ \| (__
+   \_/  \___||___/ \___|
+
+VCSC PROJECT CONTEXT
+====================
+
+Purpose
+-------
+This is the small new-chat bootstrap for VCSC. Keep only durable rules, current
+state that materially affects ongoing work, unfinished work, and the exact next
+step. Completed narratives belong in `developer-notes/context-history/YYYY-MM-DD.txt`.
+
+Read this file once near the start of a new chat. Do not reread it every turn.
+Read a focused `developer-notes/*.txt` file only when the current task actually needs that
+workstream. Never read `developer-notes/context-history/` wholesale; search/open only the
+specific date needed for an older decision or regression.
+
+Context budget
+--------------
+`developer-notes/context.txt` has a hard 16 KiB ceiling. Focused hot documents also have
+small limits enforced by `test/source_tree_hygiene.pl`.
+
+* Replace superseded current-state text; do not append another checkpoint.
+* Put completed implementation detail, dated experiments, old measurements,
+  failure transcripts, and superseded plans in the daily history file.
+* Keep acceptance criteria only for unfinished work.
+* Prefer executable regressions and maintained source documentation as durable
+  truth instead of duplicating their details here.
+* When a focused roadmap has no unfinished work, move it out of hot state into
+  `developer-notes/context-history/`; do not keep a closeout/tombstone beside active records.
+
+History-entry policy
+--------------------
+Every meaningful completed change or decision goes in the local-date file
+`developer-notes/context-history/YYYY-MM-DD.txt`. Entries are oldest first. Each entry starts
+with exactly:
+
+    YYYY-MM-DD HH:MM:SS PDT, short description
+
+The description is mandatory, ASCII, at most 50 characters, and the complete
+header is at most 72 characters. Continuation/detail lines are unrestricted.
+Generate timestamps with:
+
+    TZ=America/Vancouver date "+%Y-%m-%d %H:%M:%S %Z"
+
+Source-lineage and workflow invariants
+--------------------------------------
+* The newest archive supplied by the user in the current chat is the sole source
+  authority. Never silently merge it with a remembered tree from another chat.
+* Do not develop the same VCSC lineage concurrently in multiple chats. If that
+  happened, reconcile the divergent descendants explicitly before more work.
+* Source archives have no wrapper directory; `COPYING`, `Makefile`, `compiler/`,
+  `test/`, etc. are archive-root entries.
+* Use top-level `make tar` for source handoff archives. Do not hand-roll the
+  returned source tarball.
+* Preserve `developer-notes/instruction.txt`; it is intentional project guidance.
+* Use the term **renderer**, never **kernel**, for VCSC display implementations.
+* Prefer targeted builds/tests while developing; run the broad suite at a real
+   checkpoint or before handoff. Do not weaken a valid regression to make it pass.
+* Runnable example directories must be leaves, not parents of other examples.
+  Group directories can index sibling examples but must not themselves be runnable.
+* Before handoff: update only durable/open hot state, append completed work to
+  daily history, clean generated residue, test, then package one latest tarball.
+
+Project/toolchain invariants
+----------------------------
+VCSC is a deliberately constrained Atari VCS/2600 C-like compiler and companion
+6502 toolchain. Current public tools are `vcsc`, `vcsc-cc1`, `vcsc-as`,
+`vcsc-ld`, `vcsc-ar`, `vcsc-sim`, and `vcsc-disas`. Source is `.c26`, maintained
+assembly is `.s26`, objects are `.o26`, and archives are `.l26`.
+
+`compiler/ABI.txt`, `BANKSWITCHING.md`, and the maintained public/internal
+component documentation are the authorities for language, ABI, renderer timing,
+and cartridge contracts.
+Do not re-copy those specifications into this handoff. Important general rules:
+no software argument/local stack, no indirect calls/function pointers, static
+non-reentrant activation storage, little-endian data, and explicit timing
+annotations for beam-sensitive branches.
+
+Open workstreams
+----------------
+1. **Enhanced asymmetric multisprite -- side quest**
+   Read `developer-notes/enhanced_asymmetric.txt` when working on it. It is the sole enhanced
+   multisprite implementation; the temporary symmetric prototype is retired.
+   `lines` supports 192 (96 two-scanline bands, Y=0..95) and native PAL/SECAM
+   228 (114 bands, Y=0..113). The 192 NTSC extended blanking split remains 63/13
+   TIM64T. Preserve the measured same-X |delta-Y|<13 reuse prohibition and the
+   ordinary P0=15/P1=12 setup reservations. See the focused hot file for the
+   maintained scheduler invariants and next allocator-quality work.
+
+2. **Main roadmap**
+   `developer-notes/roadmap.txt` contains only unfinished main items. The chess off-beam
+   assembly conversions, item 60's const-storage elision, and item 65's
+   tail-goto lowering are complete. Table-driven stripes remain shelved.
+   Active workstream: `developer-notes/roadmap.txt`.
+
+3. **Bankswitching**
+   `BANKSWITCHING.md` is the public cross-bank-call ABI;
+   `developer-notes/bankswitching.txt` owns mapper facts and unfinished work. C26 topology is
+   authoritative; VCS mapper/linker cfg profiles are gone. The descriptor call
+   ABI is complete through FC, F0, and constrained-state E0; each migrated mapper
+   owns `bankcall.s26` plus variable-length `entry.s26` reset normalization, which
+   may be empty when hardware already supplies the canonical startup state.
+   Ordinary direct `JMP` is a hard same-bank constraint; the sole mapper-changing
+   one-way JMP mechanism is reset/startup, where replicated vector bridges run
+   `entry.s26` then jump to the reset handler. Cross-bank control flow is by
+   bankcall/return; FE remains special. Linker ROM storage uses independent
+   physical planes and bank-aware relocation; the 256-bank 3F/3E/3EX/FC
+   regressions own the large-mapper boundary contracts.
+
+   The F4SC field diagnostic remains bank-local by controller; only joystick owns
+   TIA/switch/collision work. Four-paddle sampling snapshots INPT0-INPT3 together
+   and preserves stable VBLANK/visible/overscan phase across multi-frame reads.
+
+
+4. **Disassembler**
+   `developer-notes/disassembler.txt` preserves the exact-round-trip contract and unfinished
+   work only. Mapper-hypothesis A1-A8, hardening, and graphics/provenance G1-G5
+   are complete. Split cartridge-RAM semantics are now hardware-accurate:
+   read-from-write-port destroys backing provenance, write-to-read-port is an
+   ignored legal cycle, and RMW is legal/neutral mapper evidence. Detached-code
+   sink validation is separate from A5 bus legality. CM is modeled; DPC+/CDF
+   remain unsupported/raw. See 2026-09-14 history for the semantic audit.
+
+Startup selection
+-----------------
+Stock VCS startup is deliberately three-way. All three stock paths establish the
+same deterministic TIA baseline first by clearing the non-beam `$04-$2C`
+write-register window through its `$40` mirror (`$44-$6C`), leaving
+`VSYNC`/`VBLANK`/`WSYNC`/`RSYNC` untouched and avoiding mapper-owned low-page
+addresses used by 3E/3F/WD. The descending sweep reaches `HMCLR` immediately
+before `HMOVE`, so the strobe applies zero motion; it also clears VDEL,
+graphics/audio, position, color, and collision state. Real TIA power-on contents
+are unspecified and Stella developer-mode TIA randomization must not leak
+graphics/audio into compiled programs.
+`vcsc-rt1-simple.s26` is the smallest path for ordinary RIOT BSS with no
+DATA/runtime initializer work. `vcsc-rt1-data.s26` is selected for initialized
+DATA and/or runtime initializers when every startup-zeroed object can be satisfied
+by a blanket RIOT clear and no `noinit` object exists; it uses copy/init tables
+but has no generic ZERO-table walker. `vcsc-rt0.s26` is the full table-driven
+path used whenever `noinit` exists or
+startup-zeroed BSS lives in split/non-RIOT writable memory. DATA+noinit therefore
+uses full startup. The diagnostic's strong reset probe stores its
+`noinit cartram` 2600/7800 latch and tail-jumps to `__vcsc_startup_full`; normal
+startup owns ordinary BSS initialization.
+
+Installed/release layout
+------------------------
+Installed and binary-release trees deliberately preserve the source library
+hierarchy under the package prefix: `libraries/vcs` and `libraries/runtime`.
+Assembler configuration files live in top-level `cfg`, tools in `bin`, and
+examples/addons retain their corresponding top-level names. Do not recreate the
+historical `share/`, `include/`, or `lib/` buckets. `packaging/install.manifest`
+owns the installed libraries and release payload. Installed example Makefiles
+retain `$(ROOT)/libraries/vcs`; only their driver path is rewritten to
+`$(ROOT)/bin/vcsc[.exe]`. Driver/runtime/profile lookup uses the same
+`libraries/...` relative paths in source and installed trees.
+
+Test policy
+-----------
+Stella and Xvfb are required dependencies for `make test` and `make e2e`;
+maintained Stella raster/mapper certifications are ordinary e2e tests rather
+than an opt-in tier. `make unit` remains compile-only. Stella-bearing tests
+resolve `VCSC_STELLA`/`VCSC_XVFB` as either absolute paths or command names
+through PATH, use explicit deterministic Stella power-on settings unless
+randomization is the behavior under test, and select named completed frames using
+upstream -rawstream plus test/rawstream2png (C++17/libpng, no Python). The shared
+launcher owns bounded recording/conversion; no Stella source changes are allowed.
+test/vcs_stella_rawstream_contract.pl checks exact identities and pixels. Use FRAM
+identities, not stream positions; startup detection frames are omitted. Captures
+retain their original selected frame numbers. A
+runner that wants a SEQUENCE of frames is not a single-frame capture and must not
+be marked as one; `vcs_startup_tia_stella` stays `# serial` because which early
+frame it lands on is the thing under test. Every maintained
+Stella certification also uses `test/stella_test_lib.pl` with a private basedir,
+private HOME/XDG roots, an `O_CREAT|O_EXCL` display reservation from
+`vcsc_reserve_x_display`, a `vcsc_xvfb_assert_ready` check that the server came up,
+and the checked-in 792-byte `test/fixtures/stella/stella.pal`;
+that one file pins the NTSC, PAL, and SECAM tables from `compiler/builtin_rgb.c`,
+neutralizes palette adjustments/effects, and makes reviewed raster references
+exact-RGB contracts independent of Stella's host-version built-in palette. Example
+`make play` warns that user settings are ignored, uses example-local basedir/userdir,
+disables developer TV jitter, enables developer settings/stats/detected-info and
+RAM/bank randomization, and passes an absolute ROM path.
+Focused `stella-*` Make targets are reruns of normal-suite coverage, not separate
+acceptance gates.
+
+Immediate TODO
+--------------
+Active task: make bankswitching/standard_renderer interactive by default. SELECT
+chooses any of five objects; left stick moves X0..159/Y0..87, right stick selects
+and edits six BCD digits, RESET restores startup. Controls and weight table stay
+in bank1, renderer/art stay bank0; F8 uses104/128 RAM including12-byte stack.
+BANKED_STATIC_TEST preserves the old mapper/raster witness without weakening its
+pins. New public-ROM controller test covers4K/F8/F6/F4/F8SC, full-script visible
+traces, native neutral F8/F8SC frames, RESET and an X119-clamp negative control.
+Recent verification details live in test/README.md and
+context-history/2026-11-14.txt; never raise the hot-record 64 KiB ceiling. No
+Stella edits, retries, alternate masks or host holds.
+
+Layers/sections scope is complete; see libraries/vcs/layers/README.md for
+contracts. Older full1327/1327 predates the current full-X change; do not reuse
+it as sign-off. Hostile left-edge score cleanup is not certified. Preserve frozen
+monolithic examples/regressions as evidence, not the delivery architecture.
+Measurements/row-end work: context-history/2026-11-03.txt, 2026-11-04.txt,
+2026-11-06.txt, 2026-11-08.txt and 2026-11-09.txt.
+Keep eight workers, shared60s snapshot deadlines, workload budgets and child-group
+timeout cleanup. Preserve independent leaves, joystick/Select/Reset controls and
+frozen exact tests. Configure directly in .c26, never user-facing generators.
+
+`gameplay`; 10 left.

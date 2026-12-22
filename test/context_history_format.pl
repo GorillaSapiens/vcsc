@@ -10,7 +10,7 @@ use Cwd qw(abs_path);
 use File::Spec;
 
 my $repo = abs_path($ARGV[0] // File::Spec->catdir(File::Spec->curdir(), '..'));
-my $history = File::Spec->catdir($repo, '...', 'context-history');
+my $history = File::Spec->catdir($repo, 'developer-notes', 'context-history');
 
 # History entries may contain any number of continuation/detail lines.  Only the
 # first line of each entry is constrained.  An entry header is any line that
