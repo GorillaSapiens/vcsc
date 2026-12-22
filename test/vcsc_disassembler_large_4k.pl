@@ -55,10 +55,10 @@ write_rom("$in/x07_selectors.bin",$x07);
 # Reading an EF selector returns the byte from the selected bank. Then the
 # EFF SDA read must leave both branch outcomes feasible even though the two
 # adjacent physical sample bytes are $00 and $01. Clock and data writes make
-# the EEPROM interface distinguishable from plain EF without the EFFB tag.
+# the EEPROM interface distinguishable from plain EF without the EFF signature.
 my $eff="\xff" x (16*4096);
 substr($eff,4096+0xffc,2,pack('v',0xf100));
-substr($eff,-8,4,'EFFB');
+substr($eff,-8,4,"EFF\0");
 substr($eff,4096+0x100,4,pack('C*',0xad,0xe2,0xff,0x02));
 substr($eff,2*4096+0xfe2,1,"\x00");
 # BEQ skips a JAM only when the selected ROM byte is known to be zero.
@@ -66,6 +66,9 @@ substr($eff,2*4096+0x103,24,pack('C*',0xf0,0x01,0x02,0x8d,0xf0,0x1f,0x8d,0xf2,0x
    0xad,0xf4,0x1f,0xf0,0x05,0xa9,0x26,0x4c,0x13,0xf1,0xa9,0x53,0x4c,0x18,0xf1));
 substr($eff,2*4096+0xff4,2,"\x00\x01");
 write_rom("$in/eff_sda.bin",$eff);
+my $eff_legacy=$eff;
+substr($eff_legacy,-8,4,'EFFB');
+write_rom("$in/eff_legacy.bin",$eff_legacy);
 
 run_ok($^X,"$repo/disassembler/roundtrip.pl",$in,$out);
 # Offer a misleading but size-valid declaration. Do not alter the RESET
@@ -97,6 +100,9 @@ for my $dir ($out,$trace) {
    $eff_source =~ /^; mapper: EFF \(/m && $eff_source =~ /^\s+lda\s+#\$26\b/im &&
       $eff_source =~ /^\s+lda\s+#\$53\b/im
       or die "EFF did not decode both SDA branch outcomes in $dir\n";
+   my $eff_legacy_source=slurp("$dir/eff_legacy.s26");
+   $eff_legacy_source =~ /^; mapper: EFF \(/m
+      or die "legacy EFFB signature was not accepted in $dir\n";
 }
 my $misleading_source=slurp("$trace/x07_misleading.s26");
 $misleading_source =~ /^; mapper: X07 \(/m && $misleading_source =~ /^\s+lda\s+#\$35\b/im

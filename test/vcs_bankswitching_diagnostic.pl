@@ -331,7 +331,11 @@ sub run_stella_certification {
       my $wrong=$mapper =~ /SC$/ ? substr($mapper,0,2) : $mapper eq 'EF' ? 'F0' : 'SB';
       next unless $selected->($label) || $selected->($wrong_label);
       my ($rom)=build_bef_matrix_rom($repo,$stella_tmp,$profile);
-      $run_one->(label=>$label,mapper=>'AUTO',cart=>$mapper,start=>0,rom=>$rom);
+      # Stella 7 does not know the NUL-padded signatures accepted by Stella
+      # 8.0_pre. The disassembler tests own signature detection; select the
+      # mapper explicitly here so the raster certification still runs.
+      my $stella_mapper=$mapper =~ /^(?:BF|DF|EF|EFF)$/ ? $mapper : 'AUTO';
+      $run_one->(label=>$label,mapper=>$stella_mapper,cart=>$mapper,start=>0,rom=>$rom);
       $run_one->(label=>$wrong_label,mapper=>$wrong,start=>0,rom=>$rom,
                   result=>'fail',cart=>$mapper,attempts=>1);
    }
@@ -428,7 +432,7 @@ sub run_stella_certification {
        my $rom=File::Spec->catfile($build,'eff_diagnostic.bin');
        require_ok('build EFF diagnostic','make','--no-print-directory','-C',$eff_example,"BUILD_DIR=$build",@args);
        my $bytes=read_file($rom);
-       length($bytes)==65536 && substr($bytes,-8,4) eq 'EFFB'
+       length($bytes)==65536 && substr($bytes,-8,4) eq "EFF\0"
           or die "EFF image layout or detection signature is wrong\n";
        for my $bank (0..15) {
           substr($bytes,4096*$bank+0xFF4,2) eq "\x00\x01"
@@ -443,7 +447,7 @@ sub run_stella_certification {
            10=>'wait:/', 25=>'wait:-', 40=>'wait:\\', 55=>'wait:|', 70=>'wait:/',
            2049=>'wait:/', 2065=>'wait:-', 4097=>'wait:-', 4098=>'pass', 4200=>'pass',
         };
-        $run_one->(label=>$label,mapper=>$failed ? 'EFF' : 'AUTO',cart=>'EFF',rom=>$rom,
+        $run_one->(label=>$label,mapper=>'EFF',cart=>'EFF',rom=>$rom,
            frames=>$frames,attempts=>1);
        my $state=0xACE1;
        my $expected='';

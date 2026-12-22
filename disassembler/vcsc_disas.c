@@ -78,15 +78,15 @@ typedef enum {
 
 static const struct {
    mapper_t mapper;
-   const char *name, *cli, *tag, *sc_tag;
+   const char *name, *cli, *tag, *sc_tag, *legacy_tag;
    size_t banks, reset_bank;
 } large_4k_mappers[] = {
-   { MAP_BF,  "BF",  "bf",  "BFBF", "BFSC", 64u,  1u },
-   { MAP_DF,  "DF",  "df",  "DFDF", "DFSC", 32u, 15u },
-   { MAP_EF,  "EF",  "ef",  "EFEF", "EFSC", 16u,  1u },
-   { MAP_EFF, "EFF", "eff", "EFFB", NULL,   16u,  1u },
-   { MAP_X07, "X07", "x07", "X07\0", NULL,  16u,  0u },
-   { MAP_SB,  "SB",  "sb",  "SB\0",  NULL,  32u, 31u }
+   { MAP_BF,  "BF",  "bf",  "BF\0\0", "BFSC", "BFBF", 64u,  1u },
+   { MAP_DF,  "DF",  "df",  "DF\0\0", "DFSC", "DFDF", 32u, 15u },
+   { MAP_EF,  "EF",  "ef",  "EF\0\0", "EFSC", "EFEF", 16u,  1u },
+   { MAP_EFF, "EFF", "eff", "EFF\0",  NULL,   "EFFB", 16u,  1u },
+   { MAP_X07, "X07", "x07", "X07\0",  NULL,   NULL,   16u,  0u },
+   { MAP_SB,  "SB",  "sb",  "SB\0",   NULL,   NULL,   32u, 31u }
 };
 
 #define LARGE_4K_COUNT (sizeof(large_4k_mappers) / sizeof(large_4k_mappers[0]))
@@ -106,6 +106,8 @@ static mapper_t signed_large_4k_mapper(const uint8_t *rom, size_t size)
       if (size != large_4k_mappers[i].banks * 4096u &&
           !(large_4k_mappers[i].mapper == MAP_SB && size == 262144u)) continue;
       if (memcmp(rom + size - 8u, large_4k_mappers[i].tag, 4u) == 0 ||
+          (large_4k_mappers[i].legacy_tag &&
+           memcmp(rom + size - 8u, large_4k_mappers[i].legacy_tag, 4u) == 0) ||
           (large_4k_mappers[i].sc_tag &&
            memcmp(rom + size - 8u, large_4k_mappers[i].sc_tag, 4u) == 0))
          return large_4k_mappers[i].mapper;

@@ -119,7 +119,7 @@ for my $p (@profiles) {
 
    if ($name =~ /^(?:2K|4K|CV|4KSC|F8|0840|UA|UASW|0FA0|E0|FE|WD|3F|3E|F6|JANE|F4|FA|FA2|F8SC|F6SC|F4SC|EF|DF|BF|EFSC|DFSC|BFSC|EFF|OMNI|X07)$/) {
       my $rom=read_file($generic_bin);
-       my $tag=$name eq 'EFF' ? 'EFFB' : $name =~ /^(?:BF|DF|EF)$/ ? $name x 2 : $name;
+       my $tag=$name;
       my $want=$tag . ("\0" x (4-length($tag)));
       substr($rom,-8,4) eq $want
          or die "$name final-bank signature is incorrect at \$xFF8-\$xFFB\n";

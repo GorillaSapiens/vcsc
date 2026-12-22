@@ -699,7 +699,7 @@ remain in startup physical bank 0 at `$FFFC-$FFFF`.
 
 The complete public mapper-signature catalog (including unbanked profiles) is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
-`F4\0\0`, `F4SC`, `BFBF`, `BFSC`, `DFDF`, `DFSC`, `EFEF`, `EFSC`, `EFFB`,
+`F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
 `3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
@@ -729,7 +729,7 @@ Include `X07/mapper.c26` in each C26 translation unit that uses these
 bindings, rather than mixing X07 and stock TIA declarations in one link.
 RIOT RAM and ordinary banked calls work in all sixteen banks.
 
-`EFF/mapper.c26` uses EF's sixteen 4 KiB ROM banks and adds the `EFFB`
+`EFF/mapper.c26` uses EF's sixteen 4 KiB ROM banks and adds the `EFF\0`
 signature and SDA sample bytes for Stella. After including the mapper,
 include `EFF/eff.c26` for `uint8_t eff_read(uint16_t addr)` and
 `void eff_write(uint16_t addr, uint8_t data)`, for byte addresses 0–2047.
@@ -783,7 +783,7 @@ Notes:
 - `2K/mapper.c26` describes a 2048-byte cartridge linked at `$F800-$FFFF`, with vectors in its final six bytes; pass or include that C26 profile explicitly.
 - `4K/mapper.c26` describes the standard 4K cartridge mapped at `$F000-$FFFF` with vectors at `$FFFA-$FFFF`; the driver compiles it automatically when no `-T` is supplied.
 - The 4KSC, F8/F6/F4, 0840, UA/UASW, 0FA0, E0, FE, WD, DPC, 3F/3E, JANE, FA/RAM Plus, banked SC, and OMNI `.c26` profiles are installed together and emit their exact cartridge image sizes. Their linked `.map` sidecars carry the topology `vcsc-sim` needs; no VCS mapper cfg files are installed.
-- Public profiles stamp their signature only in the final physical file chunk at logical `$xFF8-$xFFB`; see the signature catalog above. Short names are NUL-padded unless Stella requires a different tag, such as `BFBF` for BF or `EFFB` for EFF.
+- Public profiles stamp their signature only in the final physical file chunk at logical `$xFF8-$xFFB`; see the signature catalog above. Short names are NUL-padded. For historical images, the disassembler also recognizes the legacy tags `BFBF`, `DFDF`, `EFEF`, and `EFFB`.
 - `vcsc` discovers `4K/mapper.c26` in the source tree or installed `libraries/vcs` directory and uses it by default. Pass or include another C26 profile to select a different cartridge layout; reserve `-T` for generic linker scripts.
 - The 128 physical RIOT RAM bytes are not double-counted. `vcs.c26` declares the full `$80-$FF` block, marks its stack backing, and `vcsc-ld` reserves the required top bytes dynamically from the whole-program source call graph before placing ordinary storage. The page-1 addresses `$0180-$01FF` are mirrors of `$80-$FF`, not separate RAM.
 - Current stack sizing accounts automatically for source-level JSR return addresses; ordinary generated calls push no compiler state. Assembly components use `.callstackextra` object metadata for calls, pushes, or stack-pointer use hidden from the source call graph. C26 renderer templates emit the same assembler directive through inline assembly, including an explicit zero when an audited hidden JSR fits entirely inside the source-call reserve. `player_color_192` now flattens its two single-use mask-preparation wrappers and declares `.callstackextra 0`; the standard and multi-object renderers still declare their measured four supplementary bytes for deeper/repeated helper chains. The standard renderer also exports its assembly-initiated overscan-hook edge. Component code and score-table layouts carry startup-region, page-alignment, private-route, `.pagecontain`, and `.indexrange` facts in the object instead of renderer-specific cfg products. Arbitrary inline-assembly stack use must still be declared explicitly.

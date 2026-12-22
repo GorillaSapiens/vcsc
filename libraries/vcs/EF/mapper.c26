@@ -4,7 +4,7 @@ include "vcs.c26"
 
 cartridge {
    $bankcall
-   $fill:0xff $signature:EFEF
+   $fill:0xff $signature:EF
    $trampoline_offset:0x0f00 $trampoline_size:0x00ce
    $vector_bridge_offset:0x0fce $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

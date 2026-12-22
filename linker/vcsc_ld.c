@@ -2047,7 +2047,8 @@ static int c26_topology_is_3ex(const linker_config_t *cfg)
 static int c26_topology_is_eff(const linker_config_t *cfg)
 {
    return cfg && (cfg->topology_cartridge.present_mask & 0x80u) &&
-          memcmp(cfg->topology_cartridge.signature, "EFFB", 4) == 0;
+          (memcmp(cfg->topology_cartridge.signature, "EFF\0", 4) == 0 ||
+           memcmp(cfg->topology_cartridge.signature, "EFFB", 4) == 0);
 }
 
 //! @brief Return whether the C26 topology is the 4K BF/DF/EF family.

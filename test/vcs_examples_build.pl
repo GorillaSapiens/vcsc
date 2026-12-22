@@ -350,7 +350,7 @@ for my $entry (@examples) {
       or die "$dir produced ".length($rom)." bytes, expected $expected_size\n";
    my %known_signature=map { $_=>1 } (
       "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "F6\0\0", "F6SC",
-       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFFB", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "FC\0\0", "F0\0\0", "DPC\0",
+       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFF\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "FC\0\0", "F0\0\0", "DPC\0",
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC
    # appends non-CPU-addressable display/poly data after its two F8 program
