@@ -12141,6 +12141,8 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
    }
 
    if (different_bank &&
+       !(control == O26_RTYPE_CONTROL_JSR &&
+         bank_placement_layout_is_automatic_candidate(source_layout)) &&
        c26_bank_directly_visible(cfg, source_bank, different_bank))
       return target->address;
 
