@@ -72,6 +72,21 @@ bank0 void hidden_y_probe(void) {
       @done:
    }
 }
+bank3 void popper(void) {
+   asm {
+      pla
+      pla
+      lda #1
+      sta $3f
+   }
+}
+bank0 void stack_probe(void) {
+   asm {
+      jsr popper
+      .banktarget popper
+      rts
+   }
+}
 bank3 void main(void) {}
 C26
 
@@ -80,5 +95,7 @@ $rc==0 && !$sig or die "build failed\nstdout:\n$out\nstderr:\n$err";
 my $map=slurp($mapfile);
 $map =~ /CODE\.bank0\.__vcsc_function\$hidden_y_probe\s+load=\$[0-9A-Fa-f]+\s+size=\$0014\b/
    or die "hidden-branch Y restore was relaxed\n";
+$map =~ /CODE\.bank0\.__vcsc_function\$stack_probe\s+load=\$[0-9A-Fa-f]+\s+size=\$0008\b/
+   or die "stack-manipulating callee was relaxed\n";
 
 print "hidden branch refuses the Y-restore shortcut\n";

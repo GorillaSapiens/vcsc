@@ -10851,6 +10851,12 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
       boundary[at] = 1;
       if (at + size > target->size || nmos6502_is_kil(op) ||
           op == 0x00 || op == 0x40 || op == 0x4c || op == 0x6c) return 0;
+      /* PHA/PLA/PHP/PLP/TSX/TXS can turn RTS into an indirect jump.  The
+         mapping proof below is linear and cannot follow that reliably, so
+         retain the bank-call bridge for any callee that manipulates the
+         hardware stack. */
+      if (op == 0x48 || op == 0x68 || op == 0x08 || op == 0x28 ||
+          op == 0xba || op == 0x9a) return 0;
       if (op == 0x60 && restores && at != target->size - 1u) return 0;
       if (nmos6502_is_branch(op)) {
          int dest = (int)at + 2 + (int8_t)code[at + 1];
