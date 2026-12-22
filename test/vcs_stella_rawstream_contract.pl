@@ -22,8 +22,8 @@ my$xp=fork();defined$xp or die$!;
 if(!$xp){open STDOUT,'>',"$tmp/xvfb.log"or die$!;open STDERR,'>&STDOUT';exec($xvfb,$display,'-ac','-screen','0','1024x768x24');die$!;}
 vcsc_xvfb_assert_ready($display,$xp);
 local$ENV{DISPLAY}=$display;local$ENV{SDL_AUDIODRIVER}='dummy';
-vcsc_stella_private_env("$tmp/help");
-my$help=run($stella,'-help');$help=~/^\s+-rawstream\s+<file>/m or die"$stella must support upstream -rawstream\n";
+# The capture below invokes Stella's -rawstream directly, which is the
+# capability probe; the abbreviated -help text no longer lists every option.
 my$helpers=slurp("$repo/test/stella_png_sequence.pl");$helpers=~s/\n\@ARGV>=2.*\z//s or die'PNG boundary';eval$helpers;die$@if$@;
 save("$tmp/probe.c26",<<'ROM');
 include "vcs.c26"
