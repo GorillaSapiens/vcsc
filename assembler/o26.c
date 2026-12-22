@@ -806,6 +806,26 @@ static int is_imported(const asm_context_t *ctx, const char *name)
    return 0;
 }
 
+//! @brief Refresh a projected relocation placeholder from its full addend.
+static void refresh_projected_reloc_value(reloc_expr_info_t *out)
+{
+   if (!out || !out->is_reloc)
+      return;
+   switch (out->part) {
+      case RELOC_PART_LOW:
+         out->value = out->reloc_value & 0xFF;
+         break;
+      case RELOC_PART_HIGH:
+         out->value = (out->reloc_value >> 8) & 0xFF;
+         break;
+      case RELOC_PART_WORD:
+         out->value = out->reloc_value & 0xFFFF;
+         break;
+      default:
+         break;
+   }
+}
+
 //! @brief Handle analyze expr logic for assembler o26 object writer.
 static int analyze_expr(o26_writer_t *wr,
                         const stmt_t *stmt,
@@ -1011,14 +1031,14 @@ static int analyze_expr(o26_writer_t *wr,
             case EXPR_BOP_ADD:
                if (left.is_reloc) {
                   *out = left;
-                  out->value += right.value;
                   out->reloc_value += right.value;
+                  refresh_projected_reloc_value(out);
                   return 1;
                }
                if (right.is_reloc) {
                   *out = right;
-                  out->value += left.value;
                   out->reloc_value += left.value;
+                  refresh_projected_reloc_value(out);
                   return 1;
                }
                out->value = left.value + right.value;
@@ -1031,8 +1051,8 @@ static int analyze_expr(o26_writer_t *wr,
                }
                if (left.is_reloc) {
                   *out = left;
-                  out->value -= right.value;
                   out->reloc_value -= right.value;
+                  refresh_projected_reloc_value(out);
                   return 1;
                }
                out->value = left.value - right.value;
