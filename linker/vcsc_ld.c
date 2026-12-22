@@ -4555,6 +4555,23 @@ static const char *call_graph_layout_function_name(const object_layout_t *layout
    return p ? p + sizeof(marker) - 1u : NULL;
 }
 
+//! @brief Name a layout by its function marker or its entry export.
+static const char *call_graph_layout_entry_name(const object_file_t *obj,
+                                                const object_layout_t *layout)
+{
+   const char *name = call_graph_layout_function_name(layout);
+   size_t i;
+
+   if (name || !obj || !layout)
+      return name;
+   for (i = 0; i < obj->export_count; ++i) {
+      if (obj->exports[i].segid == layout->segid &&
+          obj->exports[i].value == layout->packed_base)
+         return obj->exports[i].name;
+   }
+   return NULL;
+}
+
 //! @brief Find the object and private code layout implementing one graph node.
 static const object_layout_t *call_graph_find_function_layout(
                                              const input_set_t *in,
@@ -11282,37 +11299,90 @@ static void prepare_direct_function_jsrs(const linker_config_t *cfg, input_set_t
 }
 
 //! @brief Include resolved ordinary assembly JSRs in the same graph as C26 calls.
+//! @brief Find the object that owns one selected layout.
+static object_file_t *call_graph_owner_of_layout(input_set_t *in,
+                                                 const object_layout_t *target)
+{
+   size_t i, j;
+   for (i = 0; i < in->object_count; ++i)
+      for (j = 0; j < in->objects[i].layout_count; ++j)
+         if (&in->objects[i].layouts[j] == target)
+            return &in->objects[i];
+   return NULL;
+}
+
 static void call_graph_collect_direct_jsrs(const input_set_t *in,
                                              call_graph_node_t **nodes, size_t *node_count,
                                              call_graph_edge_t **edges, size_t *edge_count)
 {
-   size_t i, s, r;
+   size_t i, r;
    for (i = 0; i < in->object_count; ++i) {
       object_file_t *obj = &in->objects[i];
-      const o26_segment_t *segments[] = { &obj->text, &obj->data };
-      const uint8_t segids[] = { O26_SEG_TEXT, O26_SEG_DATA };
-      for (s = 0; s < sizeof(segments) / sizeof(segments[0]); ++s) {
-         const o26_segment_t *image = segments[s];
-         for (r = 0; r < image->reloc_count; ++r) {
-            const reloc_t *rel = &image->relocs[r];
-            const object_layout_t *source, *target;
-            const char *caller, *callee;
-            object_file_t *target_obj;
-            char *from_name, *to_name;
-            int from, to;
-            uint16_t delta;
-            if (!rel->checked_resident_jsr && !rel->function_entry_jsr) continue;
-            source = find_layout_for_image_offset(obj, segids[s], rel->offset);
-            target = read_hazard_reloc_target((input_set_t *)in, obj, rel,
-                        rel->checked_resident_jsr ? rel->checked_resident_operand :
-                        rel->function_entry_jsr_operand, &delta, NULL);
-            if (!target || delta || !(caller = call_graph_layout_function_name(source)) ||
-                !(callee = call_graph_layout_function_name(target)) ||
-                !(target_obj = resident_tail_owner((input_set_t *)in, target))) continue;
-            from_name = call_graph_object_function_name(obj, caller);
-            to_name = call_graph_object_function_name(target_obj, callee);
-            from = call_graph_find_or_add_node(nodes, node_count, from_name);
-            to = call_graph_find_or_add_node(nodes, node_count, to_name);
+      for (size_t li = 0; li < obj->listing_count; ++li) {
+         const listing_record_t *record = &obj->listing[li];
+         const object_layout_t *source;
+         const o26_segment_t *seg;
+         const reloc_t *rel = NULL;
+         const object_layout_t *target;
+         object_file_t *target_obj;
+         const char *caller, *callee;
+         uint16_t delta;
+         uint32_t at;
+         uint8_t opcode;
+
+         if (record->layout_index >= obj->layout_count)
+            continue;
+         source = &obj->layouts[record->layout_index];
+         if (source->image_segid != O26_SEG_TEXT &&
+             source->image_segid != O26_SEG_DATA)
+            continue;
+         seg = object_image_segment(obj, source->image_segid);
+         at = (uint32_t)source->image_base + record->offset;
+         if (!seg || at >= seg->length)
+            continue;
+         opcode = seg->data[at];
+         if (opcode != 0x20 || !listing_record_is_instruction(record, opcode))
+            continue;
+         caller = call_graph_layout_entry_name(obj, source);
+         if (!caller)
+            continue;
+         for (r = 0; r < seg->reloc_count; ++r) {
+            if (seg->relocs[r].offset == at + 1u) {
+               rel = &seg->relocs[r];
+               break;
+            }
+         }
+         if (!rel)
+            continue;
+         const reloc_t *target_rel = rel;
+         if (jsr_has_inline_bank_target(obj, source->image_segid, rel)) {
+            for (r = 0; r < seg->reloc_count; ++r) {
+               if (relocation_is_bank_target(&seg->relocs[r]) &&
+                   seg->relocs[r].offset == rel->offset + 2u) {
+                  target_rel = &seg->relocs[r];
+                  break;
+               }
+            }
+            if (target_rel == rel)
+               continue;
+         }
+         target = read_hazard_reloc_target((input_set_t *)in, obj, target_rel,
+                     replica_reloc_word(seg, target_rel), &delta, NULL);
+         if (!target)
+            continue;
+         (void)delta;
+         target_obj = call_graph_owner_of_layout((input_set_t *)in, target);
+         callee = call_graph_layout_entry_name(target_obj, target);
+         if (!callee && target_obj && target_rel->segid == O26_SEG_UNDEF &&
+             target_rel->undef_index < obj->undef_count)
+            callee = obj->undefs[target_rel->undef_index];
+         if (!callee)
+            continue;
+         {
+            char *from_name = call_graph_object_function_name(obj, caller);
+            char *to_name = call_graph_object_function_name(target_obj, callee);
+            int from = call_graph_find_or_add_node(nodes, node_count, from_name);
+            int to = call_graph_find_or_add_node(nodes, node_count, to_name);
             call_graph_add_edge(edges, edge_count, from, to);
             free(from_name);
             free(to_name);
