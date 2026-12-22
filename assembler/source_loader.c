@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <windows.h>
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
 #endif
@@ -1145,6 +1146,39 @@ static int expand_file_recursive(expand_ctx_t *ctx,
    return 1;
 }
 
+//! @brief Open an anonymous binary scratch file that disappears when it is closed.
+static FILE *open_scratch_file(void)
+{
+#ifdef _WIN32
+   /* MSVCRT's tmpfile() creates its file in the root of the current drive,
+    * which a standard user cannot write. Use the user's temporary directory;
+    * mode D deletes the file on close, and T keeps it cached in memory. */
+   wchar_t directory[MAX_PATH + 1];
+   wchar_t path[MAX_PATH + 1];
+   DWORD length = GetTempPathW(MAX_PATH + 1, directory);
+   FILE *fp;
+
+   if (length == 0 || length > MAX_PATH ||
+       GetTempFileNameW(directory, L"vcs", 0, path) == 0) {
+      fprintf(stderr, "cannot create a temporary file (Windows error %lu)\n",
+         (unsigned long)GetLastError());
+      return NULL;
+   }
+   fp = _wfopen(path, L"w+bTD");
+   if (!fp) {
+      perror("temporary file");
+      DeleteFileW(path);
+   }
+   return fp;
+#else
+   FILE *fp = tmpfile();
+
+   if (!fp)
+      perror("tmpfile");
+   return fp;
+#endif
+}
+
 //! @brief Return source loader open expanded data used by assembler source/include loader; returned pointers alias existing storage unless explicitly allocated by the function name.
 FILE *source_loader_open_expanded_with_defines(const char *root_path, const char *const *defines, int define_count)
 {
@@ -1152,11 +1186,9 @@ FILE *source_loader_open_expanded_with_defines(const char *root_path, const char
    expand_ctx_t ctx;
    int i;
 
-   tmp_fp = tmpfile();
-   if (!tmp_fp) {
-      perror("tmpfile");
+   tmp_fp = open_scratch_file();
+   if (!tmp_fp)
       return NULL;
-   }
 
    macro_table_init(&ctx.macros);
    def_table_init(&ctx.defs);

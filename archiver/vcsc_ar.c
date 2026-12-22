@@ -10,6 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "version.h"
 
@@ -23,6 +26,20 @@ typedef struct
    bool suppress_create_message;
    bool verbose;
 } ar_options_t;
+
+//! @brief Move a finished temporary archive over the archive it replaces.
+static int replace_file(const char *from, const char *to)
+{
+#ifdef _WIN32
+   /* Unlike POSIX, rename() on Windows refuses to replace an existing file. */
+   if (MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING))
+      return 0;
+   errno = EACCES;
+   return -1;
+#else
+   return rename(from, to);
+#endif
+}
 
 //! @brief Print the archiver command-line usage text.
 static void usage(FILE *fp)
@@ -536,7 +553,7 @@ cleanup:
    }
 
    if (status == 0) {
-      if (rename(tmp_name, archive_name) != 0) {
+      if (replace_file(tmp_name, archive_name) != 0) {
          fprintf(stderr, "vcsc-ar: cannot replace '%s': %s\n", archive_name, strerror(errno));
          status = 1;
       }
@@ -670,7 +687,7 @@ cleanup:
    }
 
    if (status == 0) {
-      if (rename(tmp_name, archive_name) != 0) {
+      if (replace_file(tmp_name, archive_name) != 0) {
          fprintf(stderr, "vcsc-ar: cannot replace '%s': %s\n", archive_name, strerror(errno));
          status = 1;
       }
