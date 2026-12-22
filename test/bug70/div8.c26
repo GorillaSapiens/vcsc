@@ -1,0 +1,28 @@
+// Bug 70, runtime helper calls: main -> a -> b -> the 8-bit divide helper.
+// a() does work after its call, so the call to b can't become a tail jump.
+// Fill RAM with -DGUARD=n (the largest n that links).
+// Expected: r = 28 ($1C) and 262-line frames. Release 8920c86a, GUARD=97: r = 0, 34-line frames.
+include "vcs.c26"
+uint8_t x;
+uint8_t y;
+uint8_t r;
+uint32_t bx;
+uint32_t by;
+uint32_t br;
+uint8_t guard[GUARD];
+void b(void) { r := x / y; }
+void a(void) { b(); y := y + 0; }
+void main(void) {
+   x := 200; y := 7; bx := 100000; by := 7;
+   while (1) {
+      WSYNC := $A; VSYNC := 2; WSYNC := $A; WSYNC := $A; WSYNC := $A; VSYNC := 0;
+      VBLANK := 2; TIM64T := 42;
+      a();
+      while (!(TIMINT & 0x80)) { }
+      WSYNC := $A; VBLANK := 0;
+      for (uint8_t i := 192; i; i--) { WSYNC := $A; }
+      VBLANK := 2; TIM64T := 34;
+      while (!(TIMINT & 0x80)) { }
+      WSYNC := $A; WSYNC := $A;
+   }
+}

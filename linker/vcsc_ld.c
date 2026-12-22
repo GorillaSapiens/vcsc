@@ -4501,6 +4501,7 @@ static void call_graph_add_edge(call_graph_edge_t **edges, size_t *count, int fr
    (*edges)[*count].to = to;
    (*edges)[*count].tail_transfer = 0;
    (*edges)[*count].checked_direct = 0;
+   (*edges)[*count].bank_bridge = 0;
    (*count)++;
 }
 
@@ -4737,6 +4738,8 @@ static void call_graph_collect_direct_jsrs(const input_set_t *in,
 static int call_graph_edge_bridge(const call_graph_edge_t *edge,
                                   const cartridge_bank_t *const *banks)
 {
+   if (edge && edge->bank_bridge)
+      return 1;
    return !edge->tail_transfer && !edge->checked_direct && banks &&
       banks[edge->from] && banks[edge->to] && banks[edge->from] != banks[edge->to];
 }
@@ -4819,6 +4822,8 @@ static call_stack_path_t call_graph_peak_stack_visit(int v,
       bridge = call_graph_edge_bridge(&edges[i], banks);
       path = call_graph_peak_stack_visit(edges[i].to, edges, edge_count, banks, descriptor_abi, memo);
       path.bytes += (edges[i].tail_transfer ? 0 : 2) + bridge * (2 + descriptor_abi);
+      if (edges[i].bank_bridge)
+         path.bytes += 1;
       path.bridges += bridge;
       if (path.bytes > best.bytes || (path.bytes == best.bytes && path.bridges > best.bridges))
          best = path;
@@ -11382,6 +11387,13 @@ static void call_graph_collect_direct_jsrs(const input_set_t *in,
             int from = call_graph_find_or_add_node(nodes, node_count, from_name);
             int to = call_graph_find_or_add_node(nodes, node_count, to_name);
             call_graph_add_edge(edges, edge_count, from, to);
+            if (!strncmp(callee, "swapram_", 8)) {
+               size_t e;
+               for (e = 0; e < *edge_count; ++e) {
+                  if ((*edges)[e].from == from && (*edges)[e].to == to)
+                     (*edges)[e].bank_bridge = 1;
+               }
+            }
             free(from_name);
             free(to_name);
          }

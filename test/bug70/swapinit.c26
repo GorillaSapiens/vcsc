@@ -1,0 +1,33 @@
+// Bug 70, start-up initializers: iv's initial values are written to cart RAM at
+// start-up by a generated __init_* function, which calls swapram_write4 through a
+// bank bridge. guard fills RIOT RAM up to the stack reserve: -DGUARD=n, the
+// largest n that links.
+// Expected: simulator_done is reached, g_last..g_last5 = 0, r_iv = 42, r_zr = 0.
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+swapram uint8_t iv[4] := {42, 43, 44, 45};
+swapram uint8_t zr[4];
+uint8_t r_iv;
+uint8_t r_zr;
+uint8_t g_last;
+uint8_t g_last1;
+uint8_t g_last2;
+uint8_t g_last3;
+uint8_t g_last4;
+uint8_t g_last5;
+uint8_t guard[GUARD];
+
+bank3 void simulator_done(void) {
+   asm simulator_done_loop:;
+   asm jmp simulator_done_loop;
+}
+bank3 void main(void) {
+   g_last := guard[GUARD - 1];
+   g_last1 := guard[GUARD - 2];
+   g_last2 := guard[GUARD - 3];
+   g_last3 := guard[GUARD - 4];
+   g_last4 := guard[GUARD - 5];
+   g_last5 := guard[GUARD - 6];
+   r_iv := iv[0];
+   r_zr := zr[2];
+   simulator_done();
+}

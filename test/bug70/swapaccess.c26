@@ -1,0 +1,27 @@
+// Bug 70: ordinary swapram reads and writes, with RIOT RAM filled by guard[].
+// Every access calls swapram_read1 / swapram_write1 through a bank bridge.
+// Build with -DGUARD=n. Expected at every n that links: simulator_done is
+// reached, r1 = 77, r2 = 55, sum = 0 (guard[] is never written, so it stays 0).
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+noinit swapram uint8_t c[200];
+uint8_t r1;
+uint8_t r2;
+uint8_t sum;
+uint8_t guard[GUARD];
+
+bank3 void test(void) {
+   c[150] := 77;
+   c[7] := 55;
+   r1 := c[150];
+   r2 := c[7];
+}
+bank3 void simulator_done(void) {
+   asm simulator_done_loop:;
+   asm jmp simulator_done_loop;
+}
+bank3 void main(void) {
+   test();
+   sum := 0;
+   for (uint8_t i := 0; i < GUARD; i++) { sum |= guard[i]; }
+   simulator_done();
+}
