@@ -1434,17 +1434,23 @@ static void process_const_statement_pass1(asm_context_t *ctx, stmt_t *stmt, long
    }
 }
 
-//! @brief Give an explicitly zero-page exported name the placement of its bare label target.
-//! Ordinary equates (including address arithmetic and compile-time metadata)
-//! stay absolute. Only immutable, directly named local storage participates.
+//! @brief Give an exported name the placement of its zero-page label target.
+//! Ordinary equates (including unrelated address arithmetic and compile-time
+//! metadata) stay absolute. Only immutable aliases of local zero-page storage
+//! participate.
 static void resolve_zp_export_aliases(asm_context_t *ctx)
 {
    const stmt_t *export_stmt;
    if (!ctx->object_mode_o26) return;
    for (export_stmt = ctx->prog->head; export_stmt; export_stmt = export_stmt->next) {
+      const char *directive;
       const expr_list_node_t *arg;
-      if (!export_stmt->active || export_stmt->kind != STMT_DIR || !export_stmt->u.dir ||
-          (strcmp(export_stmt->u.dir->name, ".zpexport") && strcmp(export_stmt->u.dir->name, ".exportzp")))
+      if (!export_stmt->active || export_stmt->kind != STMT_DIR || !export_stmt->u.dir)
+         continue;
+      directive = export_stmt->u.dir->name;
+      if (strcmp(directive, ".export") && strcmp(directive, ".zpexport") &&
+          strcmp(directive, ".exportzp") && strcmp(directive, ".global") &&
+          strcmp(directive, ".globalzp") && strcmp(directive, ".zpglobal"))
          continue;
       for (arg = export_stmt->u.dir->exprs; arg; arg = arg->next) {
          const stmt_t *definition;
@@ -1455,16 +1461,24 @@ static void resolve_zp_export_aliases(asm_context_t *ctx)
          for (definition = ctx->prog->head; definition; definition = definition->next) {
             const expr_t *rhs;
             const symbol_t *target;
+            const char *base;
+            long value;
             if (!const_stmt_deferred_resolution_applies(definition) ||
                 definition->u.cnst.assign_kind == CONST_ASSIGN_DEFAULT ||
                 strcmp(definition->u.cnst.name, arg->expr->u.ident) ||
                 find_declared_symbol(ctx, definition, definition->u.cnst.name) != alias ||
-                !(rhs = definition->u.cnst.expr) || rhs->kind != EXPR_IDENT) continue;
-            target = find_scoped_relax_symbol(&ctx->symbols, definition->scope, definition->file, rhs->u.ident);
+                !(rhs = definition->u.cnst.expr) || !(base = expr_reloc_ident(rhs)))
+               continue;
+            target = find_scoped_relax_symbol(&ctx->symbols, definition->scope,
+                                              definition->file, base);
             if (target && target != alias && target->defined && target->segment_name &&
                 (target->segment_id == O26_SEG_ZP ||
-                 (target->segment_id == O26_SEG_BSS && segment_addrsize_is_zp(ctx, target->segment_name))))
-               symtab_set_value_segment_named(alias, target->value, target->segment_id, target->segment_name);
+                 (target->segment_id == O26_SEG_BSS &&
+                  segment_addrsize_is_zp(ctx, target->segment_name))) &&
+                expr_eval(rhs, &ctx->symbols, definition->scope, definition->file,
+                          definition->address, &value) == EXPR_EVAL_OK)
+               symtab_set_value_segment_named(alias, value, target->segment_id,
+                                              target->segment_name);
             break;
          }
       }
