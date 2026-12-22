@@ -561,15 +561,21 @@ static void make_tool_filename(char *out, size_t out_sz, const char *tool)
 }
 
 //! @brief Handle build repo tree path logic for driver pipeline.
-static void build_repo_tree_path(char *out, size_t out_sz, const char *self_path, const char *subdir, const char *tool)
+static void build_repo_tree_path(char *out, size_t out_sz, const char *self_path, const char *subdir, const char *name)
 {
    char self_dir[PATH_MAX];
    char repo_dir[PATH_MAX];
-   char filename[PATH_MAX];
    path_dirname(self_path, self_dir, sizeof(self_dir));
    path_dirname(self_dir, repo_dir, sizeof(repo_dir));
+   join_path3(out, out_sz, repo_dir, subdir, name);
+}
+
+//! @brief Build a source-tree tool path, with the host executable suffix that data files must not get.
+static void build_repo_tool_path(char *out, size_t out_sz, const char *self_path, const char *subdir, const char *tool)
+{
+   char filename[PATH_MAX];
    make_tool_filename(filename, sizeof(filename), tool);
-   join_path3(out, out_sz, repo_dir, subdir, filename);
+   build_repo_tree_path(out, out_sz, self_path, subdir, filename);
 }
 
 //! @brief Handle build installed tool path logic for driver pipeline.
@@ -620,11 +626,11 @@ static void resolve_tool_paths(const char *self_path,
    char runtime_inc_inst[PATH_MAX];
    char vcs_profile_inst[PATH_MAX];
 
-   build_repo_tree_path(cc_repo, sizeof(cc_repo), self_path, "compiler", "vcsc-cc1");
-   build_repo_tree_path(as_repo, sizeof(as_repo), self_path, "assembler", "vcsc-as");
-   build_repo_tree_path(ld_repo, sizeof(ld_repo), self_path, "linker", "vcsc-ld");
-   build_repo_tree_path(ar_repo, sizeof(ar_repo), self_path, "archiver", "vcsc-ar");
-   build_repo_tree_path(sim_repo, sizeof(sim_repo), self_path, "simulator", "vcsc-sim");
+   build_repo_tool_path(cc_repo, sizeof(cc_repo), self_path, "compiler", "vcsc-cc1");
+   build_repo_tool_path(as_repo, sizeof(as_repo), self_path, "assembler", "vcsc-as");
+   build_repo_tool_path(ld_repo, sizeof(ld_repo), self_path, "linker", "vcsc-ld");
+   build_repo_tool_path(ar_repo, sizeof(ar_repo), self_path, "archiver", "vcsc-ar");
+   build_repo_tool_path(sim_repo, sizeof(sim_repo), self_path, "simulator", "vcsc-sim");
    build_repo_tree_path(runtime_repo, sizeof(runtime_repo), self_path, "libraries/runtime", "libvcsc.l26");
    build_repo_tree_path(runtime_inc_repo, sizeof(runtime_inc_repo), self_path, "libraries/runtime", "vcsc-runtime.inc");
    build_repo_tree_path(vcs_profile_repo, sizeof(vcs_profile_repo), self_path, "libraries/vcs", "4K/mapper.c26");
@@ -829,12 +835,83 @@ static void print_cmd(FILE *fp, char *const *argv)
    fputc('\n', fp);
 }
 
+#ifdef _WIN32
+//! @brief Quote one argument so the child's C runtime splits it back out unchanged.
+//!
+//! Windows passes one command-line string, not an argument vector, and _spawnv
+//! joins the arguments with spaces without quoting them.
+static char *quote_windows_argument(const char *arg)
+{
+   size_t length = strlen(arg);
+   char *quoted;
+   char *out;
+   size_t backslashes = 0;
+
+   if (length && !strpbrk(arg, " \t\n\v\""))
+      return xstrdup(arg);
+
+   /* Worst case: every character is escaped, plus two quotes and the NUL. */
+   quoted = xrealloc(NULL, length * 2 + 3);
+   out = quoted;
+   *out++ = '"';
+   for (; *arg; ++arg) {
+      if (*arg == '\\') {
+         backslashes++;
+      }
+      else {
+         /* Backslashes are literal except before a quote, where each doubles. */
+         if (*arg == '"') {
+            for (size_t i = 0; i < backslashes + 1; ++i)
+               *out++ = '\\';
+         }
+         backslashes = 0;
+      }
+      *out++ = *arg;
+   }
+   for (size_t i = 0; i < backslashes; ++i)
+      *out++ = '\\';
+   *out++ = '"';
+   *out = '\0';
+   return quoted;
+}
+
+//! @brief Start one program with an exact argument vector and return its exit status.
+//!
+//! _P_WAIT returns -1 both when the program cannot start and when it exits with
+//! -1, as vcsc-cc1 does after an error. Wait separately to tell them apart.
+static int spawn_argv(char *const *argv)
+{
+   size_t count = 0;
+   char **quoted;
+   intptr_t process;
+   DWORD code;
+
+   while (argv[count])
+      count++;
+   quoted = xrealloc(NULL, (count + 1) * sizeof(quoted[0]));
+   for (size_t i = 0; i < count; ++i)
+      quoted[i] = quote_windows_argument(argv[i]);
+   quoted[count] = NULL;
+   process = _spawnv(_P_NOWAIT, argv[0], (const char * const *)quoted);
+   if (process == -1)
+      die("spawn failed for %s: %s", argv[0], strerror(errno));
+   for (size_t i = 0; i < count; ++i)
+      free(quoted[i]);
+   free(quoted);
+
+   if (WaitForSingleObject((HANDLE)process, INFINITE) != WAIT_OBJECT_0 ||
+       !GetExitCodeProcess((HANDLE)process, &code))
+      die("wait failed for %s: Windows error %lu", argv[0], (unsigned long)GetLastError());
+   CloseHandle((HANDLE)process);
+   /* Match POSIX, where exit(-1) is reported as 255. */
+   return code > 255 ? 255 : (int)code;
+}
+#endif
+
 //! @brief Run the argument vector stage of the driver tool pipeline.
 static int run_argv(char *const *argv, bool verbose, bool dry_run)
 {
-#ifdef _WIN32
-   intptr_t status;
-#else
+#ifndef _WIN32
    pid_t pid;
    int status;
 #endif
@@ -847,10 +924,7 @@ static int run_argv(char *const *argv, bool verbose, bool dry_run)
       return 0;
 
 #ifdef _WIN32
-   status = _spawnv(_P_WAIT, argv[0], (const char * const *)argv);
-   if (status < 0)
-      die("spawn failed for %s: %s", argv[0], strerror(errno));
-   return (int)status;
+   return spawn_argv(argv);
 #else
    pid = fork();
    if (pid < 0)
