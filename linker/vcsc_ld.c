@@ -12176,6 +12176,46 @@ static void patch_swapram_window(o26_segment_t *seg, const reloc_t *r,
    }
 }
 
+//! @brief Return whether one relocation is the operand of a zero-page instruction.
+static int reloc_is_zero_page_instruction_operand(const object_file_t *obj,
+                                                  const o26_segment_t *seg,
+                                                  const reloc_t *reloc,
+                                                  uint8_t image_segid)
+{
+   size_t i;
+
+   for (i = 0; i < obj->listing_count; ++i) {
+      const listing_record_t *record = &obj->listing[i];
+      const object_layout_t *lay;
+      size_t statement_offset;
+      uint8_t opcode;
+
+      if (record->layout_index >= obj->layout_count)
+         continue;
+      lay = &obj->layouts[record->layout_index];
+      if (lay->image_segid != image_segid)
+         continue;
+      statement_offset = (size_t)lay->image_base + record->offset;
+      if (statement_offset + 1u != (size_t)reloc->offset ||
+          statement_offset >= seg->length)
+         continue;
+      opcode = seg->data[statement_offset];
+      if (!listing_record_is_instruction(record, opcode))
+         continue;
+      switch ((nmos_addr_mode_t)nmos6502_addr_mode[opcode]) {
+         case NMOS_ZP:
+         case NMOS_ZPX:
+         case NMOS_ZPY:
+         case NMOS_INDX:
+         case NMOS_INDY:
+            return 1;
+         default:
+            return 0;
+      }
+   }
+   return 0;
+}
+
 //! @brief Handle apply segment relocs logic for linker layout and image writer.
 static void apply_segment_relocs(const input_set_t *in,
                                  object_file_t *obj, o26_segment_t *seg,
@@ -12230,6 +12270,14 @@ static void apply_segment_relocs(const input_set_t *in,
       }
       resolved_address = rewrite_banked_relocation(cfg, obj, image_segid, r,
                                                    &target, layout);
+
+      if (packed_reloc_shape(r->type) == O26_RTYPE_LOW && resolved_address > 0xFFu &&
+          reloc_is_zero_page_instruction_operand(obj, seg, r, image_segid)) {
+         fprintf(stderr,
+                 "vcsc-ld: zero-page operand in %s resolves to $%04X outside $00-$FF\n",
+                 who, resolved_address);
+         exit(1);
+      }
 
       if ((r->type & O26_RTYPE_INDIRECT_JMP) && !relocation_is_bank_target(r) &&
           (resolved_address & 0xffu) == 0xffu) {
