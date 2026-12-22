@@ -26,6 +26,7 @@
 #include "compile_lvalue.h"
 #include "compile_stmt.h"
 #include "compile_type.h"
+#include "check_stack.h"
 #include "emit.h"
 #include "enumname.h"
 #include "memname.h"
@@ -4040,6 +4041,7 @@ static void predeclare_local_decl_item(ASTNode *node, Context *ctx) {
 
 //! @brief Handle predeclare statement list logic for compiler statement lowering.
 void predeclare_statement_list(ASTNode *node, Context *ctx) {
+   check_stack();
    if (!node || is_empty(node)) {
       return;
    }
@@ -4098,6 +4100,7 @@ void predeclare_statement_list(ASTNode *node, Context *ctx) {
 
 //! @brief Lower local decl item from AST/semantic state into generated assembly or linker-visible metadata.
 static void compile_local_decl_item(ASTNode *node, Context *ctx) {
+   check_stack();
    ASTNode *modifiers  = node->children[0];
    ASTNode *type       = node->children[1];
    ASTNode *declarator = (ASTNode *) stmt_decl_node_declarator(node);
@@ -4502,7 +4505,12 @@ static void compile_label_stmt(ASTNode *node, Context *ctx) {
          compile_label_stmt(stmt, ctx);
       }
       else if (!strcmp(stmt->name, "defdecl_stmt")) {
-         ASTNode *list = stmt->children[0];
+         ASTNode *list;
+         if (stmt->count == 3) {
+            error_user("[%s:%d.%d] function definition is not allowed inside a function body",
+                       stmt->file, stmt->line, stmt->column);
+         }
+         list = stmt->children[0];
          for (int j = 0; j < list->count; j++) {
             compile_local_decl_item(list->children[j], ctx);
          }
@@ -9251,6 +9259,7 @@ static int compile_shared_zero_output_exit(ASTNode *list, int start, Context *ct
 
 //! @brief Lower a suffix of one statement list.
 static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_index) {
+   check_stack();
    if (!node || is_empty(node)) {
       return;
    }
@@ -9540,7 +9549,12 @@ static void compile_statement_list_range(ASTNode *node, Context *ctx, int start_
                 !compile_discarded_biased_byte_store(stmt, ctx)) compile_expr(stmt, ctx);
          }
          else if (!strcmp(stmt->name, "defdecl_stmt")) {
-            ASTNode *list = stmt->children[0];
+            ASTNode *list;
+            if (stmt->count == 3) {
+               error_user("[%s:%d.%d] function definition is not allowed inside a function body",
+                          stmt->file, stmt->line, stmt->column);
+            }
+            list = stmt->children[0];
             for (int j = 0; j < list->count; j++) {
                compile_local_decl_item(list->children[j], ctx);
             }

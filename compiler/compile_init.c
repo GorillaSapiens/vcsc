@@ -21,6 +21,7 @@
 #include "compile_function_registry.h"
 #include "compile_type.h"
 #include "emit.h"
+#include "check_stack.h"
 #include "integer.h"
 #include "messages.h"
 #include "typename.h"
@@ -651,6 +652,7 @@ bool eval_constant_initializer_expr_resolved(ASTNode *expr, InitConstValue *out,
    InitConstValue lhs = {0};
    InitConstValue rhs = {0};
 
+   check_stack();
    if (!out) {
       return false;
    }

@@ -19,6 +19,7 @@
 #include "typename.h"
 #include "xform.h"
 #include "xray.h"
+#include "check_stack.h"
 
 #include "parser.tab.h"
 
@@ -1466,6 +1467,7 @@ static long long pp_parse_builtin_call(const char *name, const char **pp) {
 }
 
 static long long pp_parse_primary(const char **pp) {
+   check_stack();
    const char *p = pp_skip_hspace(*pp);
    long long value;
 

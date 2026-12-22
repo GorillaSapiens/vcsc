@@ -13,6 +13,7 @@
 #include "compile_declarator.h"
 #include "compile_expr_info.h"
 #include "expropt.h"
+#include "check_stack.h"
 #include "integer.h"
 #include "messages.h"
 #include "xray.h"
@@ -175,6 +176,7 @@ static void handle_binary_modulo(ASTNode **noderef) {
 
 //! @brief Handle expropt logic for expropt.
 static void expropt(ASTNode **noderef) {
+   check_stack();
    if (noderef == NULL) {
       return;
    }

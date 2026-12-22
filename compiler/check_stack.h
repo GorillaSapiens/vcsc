@@ -17,8 +17,7 @@
 extern uintptr_t g_stack_begin;
 
 static inline void check_stack(void) {
-    uint8_t marker;
-    uintptr_t here = (uintptr_t)&marker;
+    uintptr_t here = (uintptr_t)&here;
 
     if (g_stack_begin == 0) {
         g_stack_begin = here;
