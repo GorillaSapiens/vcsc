@@ -18,6 +18,7 @@ stella.sqlite3
 stella.sqlite3-journal
 stella.sqlite3-wal
 stella.sqlite3-shm
+eff_diagnostic_eeprom.dat
 
 # No such directory exists and nothing tracked matches this name.  Left as found
 # rather than deleted: if the example returns, its .s26 still needs re-including.
