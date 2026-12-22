@@ -1,9 +1,10 @@
-//! @file compiler/main.c
+//! @file compiler/vcsc_cc1.c
 //! @brief Implements compiler command-line entry point for the VCSC compiler.
 //! @ingroup compiler
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <stdbool.h>
 #ifdef _WIN32
@@ -15,6 +16,7 @@
 
 #include "ast.h"
 #include "builtin_rgb.h"
+#include "check_stack.h"
 #include "compile.h"
 #include "dra.h"
 #include "compile_inline_inliner.h"
@@ -28,6 +30,9 @@
 #include "version.h"
 
 #include "parser.tab.h"
+
+// necessary for check_stack()
+uintptr_t g_stack_begin = 0;
 
 static char *arg0;
 
@@ -347,6 +352,9 @@ char *strndup(const char *s, size_t n)
 #define return "DON'T USE return, MUST USE exit !!!" // please don't break xray !!!
 //! @brief Entry point for the compiler command; parses arguments, runs the requested pipeline, and returns process status.
 int main(int argc, char** argv) {
+
+   check_stack(); // must be first for accurate stack accounting
+
    int ret;
    bool has_dra;
    const char *input = NULL;
