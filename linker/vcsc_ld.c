@@ -11394,6 +11394,7 @@ static int resident_prove_site_y(input_set_t *in, object_file_t *obj,
 {
    unsigned int at, pc = call->offset - 1u, end = pc + 6u;
    size_t i, j, s;
+   uint8_t boundary[65536] = {0};
    if (!call->offset || pc < (uint32_t)source->image_base + 2u ||
        end >= (uint32_t)source->image_base + source->size || end >= image->length ||
        image->data[pc - 2u] != 0xa0 || image->data[pc - 1u] != y || image->data[pc] != 0x20 ||
@@ -11426,6 +11427,7 @@ static int resident_prove_site_y(input_set_t *in, object_file_t *obj,
       uint8_t op = image->data[at];
       unsigned int size = nmos6502_instruction_size(op);
       if (!size || nmos6502_is_kil(op) || at + size > (uint32_t)source->image_base + source->size) return 0;
+      boundary[at] = 1;
       if (op == 0x20 || op == 0x4c) {
          const reloc_t *rel;
          if (!resident_restore_operand(image, at, 3, &rel) || !rel) return 0;
@@ -11442,7 +11444,26 @@ static int resident_prove_site_y(input_set_t *in, object_file_t *obj,
       }
       at += size;
    }
-   return at == (uint32_t)source->image_base + source->size;
+   if (at != (uint32_t)source->image_base + source->size)
+      return 0;
+
+   /* A deliberate skip can branch into operand bytes.  Linear decoding
+      cannot prove what executes there, so refuse the Y-restore shortcut for
+      any branch whose source or target is not a decoded boundary. */
+   for (i = 0; i < obj->branch_count; ++i) {
+      const branch_t *b = &obj->branches[i];
+      if (b->segid != source->segid)
+         continue;
+      if (b->source >= source->packed_base &&
+          b->source < (uint32_t)source->packed_base + source->size &&
+          !boundary[source->image_base + b->source - source->packed_base])
+         return 0;
+      if (b->target >= source->packed_base &&
+          b->target < (uint32_t)source->packed_base + source->size &&
+          !boundary[source->image_base + b->target - source->packed_base])
+         return 0;
+   }
+   return 1;
 }
 
 //! @brief Relax inline-target calls only when visibility and return mapping are proven.
