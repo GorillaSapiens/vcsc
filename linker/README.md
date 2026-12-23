@@ -55,7 +55,7 @@ The linker also accepts this positional form:
 - pulls in only objects that satisfy required symbols or later unresolved imports
 - warns when a command-line `.o26` file is not used
 - warns when a command-line `.l26` archive is completely unused
-- collects selected `__init`/`__init_*` functions into a linker-generated null-terminated `__init_table`
+- collects selected `__init`/`__init_*` functions into a linker-generated executable `__init_dispatch` block
 - lays out `TEXT`, `DATA`, `BSS`, and `ZEROPAGE`
 - resolves imports against exports
 - writes Intel HEX output or a contiguous flat binary selected by the `.bin` suffix
@@ -126,15 +126,17 @@ Vector order is the normal 6502 order:
 - `__bss_size`
 - `__copy_table`
 - `__zero_table`
-- `__init_table`
+- `__init_dispatch`
 - `__stack_start`
 - `__stack_top`
 
-`__init_table` points at a null-terminated table of 16-bit function addresses
-collected from selected object files that export `__init` or `__init_*`. The
-full/noinit startup imports all three tables. The DATA startup imports only
-`__copy_table` and `__init_table`; its safe blanket RIOT clear makes
-`__zero_table` unnecessary. The simple startup imports no startup tables.
+`__init_dispatch` is a sequence of `JSR init_x` instructions followed by
+`RTS`, collected from selected object files that export `__init` or
+`__init_*`. With no init functions the symbol is zero and no dispatch bytes are
+allocated; startup tests the address before calling it. The full/noinit startup
+imports all three startup tables. The DATA startup imports only `__copy_table`
+and `__init_dispatch`; its safe blanket RIOT clear makes `__zero_table`
+unnecessary. The simple startup imports no startup tables.
 
 Typical `vcsc-ld` usage:
 - copy initialized writable data from ROM at `__data_load_start` to RAM at `__data_run_start`

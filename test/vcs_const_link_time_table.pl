@@ -135,7 +135,7 @@ expect_bytes('writable_derived',[$record[1],$record[3],$record[5]]);
 # A derived table must not cost a runtime initializer.  The whole point of the fold
 # is that the table becomes plain link-time data instead of RAM plus startup code,
 # so a fold that emitted a copy loop as well would defeat it.
-$text !~ /\b(?:__init_table|__vcsc_global_init)\b.*(?:reversed|with_arithmetic|second_generation)/
+$text !~ /\b(?:__init_dispatch|__vcsc_global_init)\b.*(?:reversed|with_arithmetic|second_generation)/
    or die "a folded derived table still schedules a runtime initializer\n";
 
 # ----------------------------------------------------------------- negative case

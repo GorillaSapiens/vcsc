@@ -21,12 +21,12 @@ workspace expected by generated code.
   stack, clears the TIA write-register window to a deterministic inert state,
   copies `DATA` through `__copy_table`, zeros ordinary objects through
   `__zero_table` while naturally preserving omitted `noinit` objects, walks
-  `__init_table`, and tail-jumps to `main`. It is also required for BSS in
+  `__init_dispatch`, and tail-jumps to `main`. It is also required for BSS in
   split/non-RIOT writable memory that cannot be covered by a blanket RIOT clear.
 - `vcsc-rt1-data.s26` is the middle DATA/runtime-init startup. It clears the TIA
   write-register window, blanket-clears ordinary RIOT RAM, copies `DATA` through
   `__copy_table`, walks
-  `__init_table`, and tail-jumps to `main`. It deliberately has no generic ZERO
+  `__init_dispatch`, and tail-jumps to `main`. It deliberately has no generic ZERO
   walker or `__zero_table`.
 - `vcsc-rt1-simple.s26` is the smallest stock startup. It clears the TIA
   write-register window plus all 128 bytes of ordinary RIOT RAM and tail-jumps
@@ -115,7 +115,7 @@ that need dynamic allocation must supply their own allocator and storage policy.
 ## What it requires
 
 `runtime` assumes this linker and its startup conventions. The full/noinit startup requires `__copy_table`, `__zero_table`, and
-`__init_table`. The DATA startup requires `__copy_table` and `__init_table` but
+`__init_dispatch`. The DATA startup requires `__copy_table` and `__init_dispatch` but
 not `__zero_table`. The simple startup generates or imports none of them. The linker configuration must define
 the normal `CODE`, `DATA`, `BSS`, `ZEROPAGE`, `STARTUP`, and vector regions.
 

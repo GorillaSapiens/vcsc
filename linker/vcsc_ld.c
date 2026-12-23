@@ -5578,7 +5578,7 @@ static void add_generated_symbols(layout_t *layout)
       add_global(layout, "__copy_table", layout->copy_table_addr, O26_SEG_ABS, "<linker>", NULL);
    if (layout->zero_table_size)
       add_global(layout, "__zero_table", layout->zero_table_addr, O26_SEG_ABS, "<linker>", NULL);
-   add_global(layout, "__init_table", layout->init_table_addr, O26_SEG_ABS, "<linker>", NULL);
+   add_global(layout, "__init_dispatch", layout->init_table_addr, O26_SEG_ABS, "<linker>", NULL);
    add_global(layout, "__stack_start", layout->stack_start, O26_SEG_ABS, "<linker>", NULL);
    add_global(layout, "__stack_top", layout->stack_top, O26_SEG_ABS, "<linker>", NULL);
    if (layout->call_stack_enabled) {
@@ -10532,7 +10532,7 @@ static void layout_objects(const linker_config_t *cfg, input_set_t *in, layout_t
             uint16_t init_bytes = (uint16_t)(init_count * 3 + 1);
             layout->init_table_addr = alloc_from_region_policy(layout, cfg, data_load_name,
                init_bytes, 1, NULL,
-               "__init_table", "<linker>");
+               "__init_dispatch", "<linker>");
             layout->init_table_size = init_bytes;
          }
          else {
@@ -13475,9 +13475,9 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
       image_write(image,
                   link_image_plane_for_generated_data(cfg, layout->init_table_addr,
                                                       layout->init_table_size,
-                                                      "__init_table"),
+                                                      "__init_dispatch"),
                   layout->init_table_addr, table, layout->init_table_size,
-                  "<linker:__init_table>");
+                  "<linker:__init_dispatch>");
       free(table);
    }
 
@@ -15147,7 +15147,7 @@ static void write_map_file(const char *path, const linker_config_t *cfg, const i
       if (layout->zero_table_size)
          fprintf(fp, "  __zero_table  $%04X size=$%04X\n", layout->zero_table_addr, layout->zero_table_size);
       if (layout->init_table_size)
-         fprintf(fp, "  __init_table  $%04X size=$%04X\n", layout->init_table_addr, layout->init_table_size);
+         fprintf(fp, "  __init_dispatch  $%04X size=$%04X\n", layout->init_table_addr, layout->init_table_size);
    }
    else
       fprintf(fp, "  (not generated for compact startup)\n");

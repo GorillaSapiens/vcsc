@@ -167,7 +167,7 @@ require_re($data->{map},
            qr/^\s+policy=compact-riot-clear data=copy-through-write-alias init=table$/m,
            'DATA startup policy');
 require_re($data->{sym}, qr/^__copy_table\s+/m, 'copy table for DATA startup');
-require_re($data->{sym}, qr/^__init_table\s+/m, 'init table for DATA startup');
+require_re($data->{sym}, qr/^__init_dispatch\s+/m, 'init table for DATA startup');
 forbid_re($data->{sym}, qr/^__zero_table\s+/m, 'ZERO table for DATA startup');
 require_tia_clear($data, 'DATA startup');
 

@@ -31,7 +31,7 @@ copies and/or runtime initializers when blanket RIOT zeroing is safe, and
 `vcsc-rt0.s26` for `noinit` or any split/non-RIOT BSS that requires
 object-by-object ZERO records. DATA+noinit stays on full startup.
 
-The DATA startup imports `__copy_table` and `__init_table`, blanket-clears
+The DATA startup imports `__copy_table` and `__init_dispatch`, blanket-clears
 ordinary RIOT RAM, copies through split write aliases, walks runtime initializers,
 and tail-jumps to `main`; it has no `__zero_table` import or generic ZERO walker.
 It deliberately does not clear TIA, preserving the previous behavior of carts

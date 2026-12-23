@@ -20,7 +20,7 @@
 .import __copy_table
 .import __zero_table
 .import __stack_start
-.import __init_table
+.import __init_dispatch
 
 ; Stock startup deliberately selects only two generic zero-page pointers.  ptr0
 ; remains the current linker-table pointer while ptr1 is reconstructed as the
@@ -249,12 +249,12 @@ _zero_record_done:
    jmp _zero_record
 
 _start_init:
-   ; The linker emits __init_table as executable dispatch: a series of
+   ; The linker emits __init_dispatch as executable dispatch: a series of
    ; JSR init routines followed by RTS. Skip it when it is only the RTS.
-   lda #<__init_table
-   ora #>__init_table
+   lda #<__init_dispatch
+   ora #>__init_dispatch
    beq _start_main
-   jsr __init_table
+   jsr __init_dispatch
 
 _start_main:
    ; main is non-returning and its compiler epilogue jumps through RESET.
