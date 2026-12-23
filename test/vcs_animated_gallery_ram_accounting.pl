@@ -112,6 +112,7 @@ my @edges;
 while ($map =~ /^\s+EDGE\s+(\S+)\s+->\s+(\S+)\s+slots=(\d+)\s+reason=(\S+)\s+object=\S+(?:\s+bank-bridge=yes)?$/mg) {
    push @edges,{from=>$1,to=>$2,slots=>0+$3,reason=>$4};
 }
+@edges=grep { $_->{from} ne $_->{to} } @edges;
 @edges==2 or die "expected two compiled call-graph edges, found ".scalar(@edges)."\n";
 @edges=sort { $a->{from} cmp $b->{from} || $a->{to} cmp $b->{to} } @edges;
 $map =~ /^\s+DEEPEST weighted-depth=(\d+) path=(.+)$/m

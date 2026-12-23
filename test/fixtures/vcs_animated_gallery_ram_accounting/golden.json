@@ -257,8 +257,8 @@
       "size" : 2,
       "start" : 254,
       "totals" : {
-         "hidden_bytes" : 2,
-         "source_bytes" : 0,
+         "hidden_bytes" : 0,
+         "source_bytes" : 2,
          "total_bytes" : 2
       },
       "weighted_depth" : 1

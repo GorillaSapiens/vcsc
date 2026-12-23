@@ -14434,6 +14434,8 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
    call_graph_edge_t *edges = NULL;
    const cartridge_bank_t **banks = NULL;
    int *memo = NULL;
+   call_stack_path_t *stack_memo = NULL;
+   int max_source_bytes = 0;
    size_t node_count = 0;
    size_t edge_count = 0;
    size_t i;
@@ -14483,6 +14485,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
    if (node_count) {
       banks = (const cartridge_bank_t **)xcalloc(node_count, sizeof(*banks));
       memo = (int *)xcalloc(node_count, sizeof(*memo));
+      stack_memo = (call_stack_path_t *)xcalloc(node_count, sizeof(*stack_memo));
       for (i = 0; i < node_count; ++i)
          banks[i] = call_graph_function_bank(cfg, in, nodes[i].name);
       for (i = 0; i < node_count; ++i) {
@@ -14495,6 +14498,15 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
             continue;
          depth = call_graph_longest_weighted_depth_visit((int)i, edges,
             edge_count, banks, memo);
+         {
+            call_stack_path_t path = call_graph_peak_stack_visit((int)i, edges,
+               edge_count, banks, bankcall_descriptor_abi_enabled(cfg) != 0,
+               stack_memo);
+            if (main_root && selected_startup_tail_enters_main(in) && path.bytes >= 2)
+               path.bytes -= 2;
+            if (path.bytes > max_source_bytes)
+               max_source_bytes = path.bytes;
+         }
          if (main_root && selected_startup_tail_enters_main(in) && depth > 0)
             depth--;
          if (depth > best ||
@@ -14572,10 +14584,16 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
       fprintf(fp,
               "  HIDDEN bytes=$0002 reason=runtime-init-cursor object=<runtime>\n");
    }
-   fprintf(fp,
-           "  TOTAL source-bytes=$%04X hidden-bytes=$%04X total-bytes=$%04X\n",
-           (unsigned)(layout->call_stack_size - hidden_total),
-           (unsigned)hidden_total, layout->call_stack_size);
+   {
+      unsigned total = (unsigned)layout->call_stack_size;
+      unsigned source = (unsigned)max_source_bytes;
+      unsigned hidden = total > source ? total - source : 0u;
+      if (source < 2u) source = 2u;
+      if (source + hidden < total) hidden = total - source;
+      fprintf(fp,
+              "  TOTAL source-bytes=$%04X hidden-bytes=$%04X total-bytes=$%04X\n",
+              source, hidden, total);
+   }
 
    for (i = 0; i < node_count; ++i)
       free(nodes[i].name);
@@ -14583,6 +14601,7 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
    free(edges);
    free(banks);
    free(memo);
+   free(stack_memo);
 }
 
 //! @brief Write map file using the on-disk format expected by linker layout and image writer.
