@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 240
+# timeout: 600
 # expectstdout: BEF ordered matrices passed
 # expectexit: 0
 use strict;

@@ -4502,6 +4502,7 @@ static void call_graph_add_edge(call_graph_edge_t **edges, size_t *count, int fr
    (*edges)[*count].tail_transfer = 0;
    (*edges)[*count].checked_direct = 0;
    (*edges)[*count].bank_bridge = 0;
+   (*edges)[*count].reported_bridge = 0;
    (*count)++;
 }
 
@@ -11387,11 +11388,15 @@ static void call_graph_collect_direct_jsrs(const input_set_t *in,
             int from = call_graph_find_or_add_node(nodes, node_count, from_name);
             int to = call_graph_find_or_add_node(nodes, node_count, to_name);
             call_graph_add_edge(edges, edge_count, from, to);
-            if (!strncmp(callee, "swapram_", 8)) {
+            if (relocation_is_bank_target(target_rel) ||
+                !strncmp(callee, "swapram_", 8)) {
                size_t e;
                for (e = 0; e < *edge_count; ++e) {
-                  if ((*edges)[e].from == from && (*edges)[e].to == to)
-                     (*edges)[e].bank_bridge = 1;
+                  if ((*edges)[e].from == from && (*edges)[e].to == to) {
+                     (*edges)[e].reported_bridge = 1;
+                     if (!strncmp(callee, "swapram_", 8))
+                        (*edges)[e].bank_bridge = 1;
+                  }
                }
             }
             free(from_name);
@@ -14470,8 +14475,10 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
                                             &caller_obj);
       from_bank = call_graph_function_bank(cfg, in, nodes[edges[i].from].name);
       to_bank = call_graph_function_bank(cfg, in, nodes[edges[i].to].name);
+      (void)from_bank;
+      (void)to_bank;
        bridge = !edges[i].tail_transfer && !edges[i].checked_direct &&
-          from_bank && to_bank && from_bank != to_bank;
+          edges[i].reported_bridge;
       {
          char from_display[512];
          char to_display[512];

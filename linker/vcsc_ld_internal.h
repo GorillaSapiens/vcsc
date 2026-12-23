@@ -419,6 +419,7 @@ typedef struct {
    int tail_transfer;
    int checked_direct;
    int bank_bridge;
+   int reported_bridge;
 } call_graph_edge_t;
 
 typedef struct {
