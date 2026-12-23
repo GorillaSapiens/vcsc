@@ -12197,13 +12197,12 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
             if (relocation_is_bank_target(rr)) {
                const reloc_t *jsr = NULL;
                size_t rj;
-               /* The 0840/0FA0 inline bank-call blocks are address-selector
-                  based and restore the caller bank on return, so a same-bank
-                  callee needs no bridge trampoline. The ROM_SELECT mappers
-                  (3E/3F/3EX) still rely on the bridge to keep an automatic
-                  caller in its original bank; removing it lets placement
-                  co-locate the caller and silently mis-restores the bank.
-                  Raw bank writes keep the bridge everywhere. */
+               /* An inline bankcall restores the bank containing the call
+                  site, so when both ends are pinned in that bank no bridge
+                  trampoline is needed. If either function is auto-placed, its
+                  final bank may differ from this decision; keep the bridge so
+                  placement cannot co-locate them and silently lose the
+                  caller's bank. Raw bank writes keep the bridge everywhere. */
                for (rj = 0; rr->offset >= 2u && rj < target_image->reloc_count; ++rj) {
                   const reloc_t *cand = &target_image->relocs[rj];
                   if (cand->offset == rr->offset - 2u &&
@@ -12213,7 +12212,8 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
                   }
                }
                if (jsr && jsr_has_inline_bank_target(obj, target_layout->image_segid, jsr) &&
-                   (c26_topology_is_0840(cfg) || c26_topology_is_0fa0(cfg)))
+                   source_layout->placement_mode == BANK_PLACEMENT_PINNED &&
+                   target_layout->placement_mode == BANK_PLACEMENT_PINNED)
                   continue;
                target_switches = 1;
                break;
