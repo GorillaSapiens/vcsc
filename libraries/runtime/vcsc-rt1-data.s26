@@ -94,8 +94,11 @@ _copy_page:
    ldy #0
 _copy_tail_loop:
    ; Preserve the data offset while using Y to address the startup record.
+   ; Save through ZP rather than the hardware stack. This loop has no
+   ; JSR/RTS, and its two-byte stack working set stays at $01FF/$01FE; $FC/$FD
+   ; are therefore free here and avoid arming FE's delayed bank latch.
    tya
-   pha
+   sta $FC
    ldy #0
    lda (ptr0),y
    sta ptr1
@@ -105,13 +108,13 @@ _copy_tail_loop:
    clc
    adc (ptr0),y
    sta ptr1+1
-   pla
+   lda $FC
    tay
 
    lda (ptr1),y
-   pha
+   sta $FD
    tya
-   pha
+   sta $FC
    ldy #2
    lda (ptr0),y
    sta ptr1
@@ -121,9 +124,9 @@ _copy_tail_loop:
    clc
    adc (ptr0),y
    sta ptr1+1
-   pla
+   lda $FC
    tay
-   pla
+   lda $FD
    sta (ptr1),y
    iny
    dex

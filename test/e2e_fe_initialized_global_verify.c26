@@ -1,0 +1,18 @@
+// vcsc-cc1 -I ../libraries/vcs
+// expectexit: 0
+instantiate "FE/mapper.c26" as mapper
+
+uint8_t g := 7;
+
+void main(void) {
+   if (g != 7) {
+      asm lda #$ff;
+      asm ldx #1;
+      asm ldy #0;
+      asm jsr $ffff;
+   }
+   asm lda #$ff;
+   asm ldx #0;
+   asm ldy #0;
+   asm jsr $ffff;
+}
