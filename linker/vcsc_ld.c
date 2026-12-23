@@ -51,8 +51,20 @@ static size_t vector_bridge_size_for_config(const linker_config_t *cfg);
    mapper-changing one-way jump is the reset/vector bridge, whose entry.s26
    fragment first normalizes mapper state and then falls through to JMP abs. */
 enum {
-   BANK_JSR_ENTRY_SIZE = 15
+   BANK_JSR_ENTRY_SIZE = 15,
+   BANK_JSR_WRITE_ENTRY_SIZE = 17
 };
+
+static int c26_topology_is_3f(const linker_config_t *cfg);
+static int c26_topology_is_3e(const linker_config_t *cfg);
+static int c26_topology_is_3ex(const linker_config_t *cfg);
+
+static size_t bank_jsr_entry_size(const linker_config_t *cfg)
+{
+   return cfg && (c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) ||
+                  c26_topology_is_3ex(cfg))
+      ? BANK_JSR_WRITE_ENTRY_SIZE : BANK_JSR_ENTRY_SIZE;
+}
 
 //! @brief Print the linker command-line usage text.
 static void usage(FILE *fp)
@@ -8897,7 +8909,7 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                   continue;
                bank_placement_add_edge(&edges, &edge_count,
                   source_item, target_item,
-                  BANK_JSR_ENTRY_SIZE,
+                  (uint32_t)bank_jsr_entry_size(cfg),
                   25u,
                   control);
                continue;
@@ -11968,13 +11980,6 @@ static bank_trampoline_entry_t *find_or_add_bank_jsr_trampoline_entry(
    uint16_t next_offset;
    uint32_t next_end;
 
-   if (cfg && (c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) ||
-               c26_topology_is_3ex(cfg))) {
-      fprintf(stderr,
-              "vcsc-ld: legacy bank JSR stub is disabled for 3E/3F/3EX; use the generic bank-call block\n");
-      exit(1);
-   }
-
    for (i = 0; i < layout->bank_trampoline_entry_count; ++i) {
       entry = &layout->bank_trampoline_entries[i];
       if (entry->target_addr == target->address &&
@@ -11989,9 +11994,11 @@ static bank_trampoline_entry_t *find_or_add_bank_jsr_trampoline_entry(
    next_offset = layout->bank_trampoline_used;
    /* The inline target word is read by NMOS JMP (absolute).  Insert one fill
       byte when the word would begin at page offset $FF. */
-   if (((cfg->trampoline_offset + next_offset + 13u) & 0x00FFu) == 0x00FFu)
+   if (((cfg->trampoline_offset + next_offset +
+         (bank_jsr_entry_size(cfg) == BANK_JSR_WRITE_ENTRY_SIZE ? 15u : 13u)) &
+        0x00FFu) == 0x00FFu)
       next_offset++;
-   next_end = (uint32_t)next_offset + BANK_JSR_ENTRY_SIZE;
+   next_end = (uint32_t)next_offset + (uint32_t)bank_jsr_entry_size(cfg);
    if (next_end > cfg->trampoline_size) {
       fprintf(stderr,
               "vcsc-ld: common trampoline corridor $%03X-$%03X is exhausted while adding JSR target '%s' at $%04X (%s); %zu entries already consume $%03X bytes and this entry needs %u bytes\n",
@@ -11999,7 +12006,7 @@ static bank_trampoline_entry_t *find_or_add_bank_jsr_trampoline_entry(
               (uint16_t)(cfg->trampoline_offset + cfg->trampoline_size - 1u),
               target->name, target->address, destination_bank->name,
               layout->bank_trampoline_entry_count,
-              layout->bank_trampoline_used, BANK_JSR_ENTRY_SIZE);
+              layout->bank_trampoline_used, (unsigned)bank_jsr_entry_size(cfg));
       exit(1);
    }
 
@@ -12941,11 +12948,46 @@ static void encode_vector_bridge_entry(uint8_t *table, size_t offset,
 }
 
 //! @brief Encode one state-preserving JSR-to-indirect-JMP entry.
-static void encode_bank_jsr_entry(uint8_t *table, size_t offset,
+static void encode_bank_jsr_entry(const linker_config_t *cfg,
+                                  uint8_t *table, size_t offset,
                                   const bank_trampoline_entry_t *entry,
                                   uint16_t canonical_entry,
                                   uint16_t canonical_pointer)
 {
+   if (cfg && (c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) ||
+               c26_topology_is_3ex(cfg))) {
+      uint16_t body = (uint16_t)(canonical_entry + 9u);
+      uint8_t source_value = 0xffu;
+      uint8_t destination_value = 0xffu;
+      size_t i;
+      for (i = 0; i < cfg->bank_count; ++i) {
+         if (!strcmp(cfg->banks[i].name, entry->source_bank))
+            source_value = cfg->banks[i].has_bankcall_descriptor
+               ? cfg->banks[i].bankcall_descriptor : 0xffu;
+         if (!strcmp(cfg->banks[i].name, entry->destination_bank))
+            destination_value = cfg->banks[i].has_bankcall_descriptor
+               ? cfg->banks[i].bankcall_descriptor : 0xffu;
+      }
+      table[offset + 0u] = 0x20u;
+      table[offset + 1u] = (uint8_t)(body & 0xFFu);
+      table[offset + 2u] = (uint8_t)((body >> 8) & 0xFFu);
+      table[offset + 3u] = 0xA9u;
+      table[offset + 4u] = source_value;
+      table[offset + 5u] = 0x8Du;
+      table[offset + 6u] = (uint8_t)(entry->source_hotspot & 0xFFu);
+      table[offset + 7u] = (uint8_t)((entry->source_hotspot >> 8) & 0xFFu);
+      table[offset + 8u] = 0x60u;
+      table[offset + 9u] = 0xA9u;
+      table[offset + 10u] = destination_value;
+      table[offset + 11u] = 0x8Du;
+      table[offset + 12u] = (uint8_t)(entry->destination_hotspot & 0xFFu);
+      table[offset + 13u] = (uint8_t)((entry->destination_hotspot >> 8) & 0xFFu);
+      table[offset + 14u] = 0x4Cu;
+      table[offset + 15u] = (uint8_t)(entry->target_addr & 0xFFu);
+      table[offset + 16u] = (uint8_t)((entry->target_addr >> 8) & 0xFFu);
+      return;
+   }
+
    uint16_t body = (uint16_t)(canonical_entry + 7u);
 
    /* The first JSR creates the synthetic return address without touching any
@@ -13460,7 +13502,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
                        canonical_pointer);
                exit(1);
             }
-            encode_bank_jsr_entry(trampoline, entry->table_offset, entry,
+            encode_bank_jsr_entry(cfg, trampoline, entry->table_offset, entry,
                                   canonical_entry, canonical_pointer);
          }
          for (j = 0; j < cfg->bank_count; ++j) {
@@ -14857,7 +14899,7 @@ static void write_map_file(const char *path, const linker_config_t *cfg, const i
                  layout->bank_generic_jsr_used ? layout->bank_generic_jsr_size : 0u,
                  layout->bank_trampoline_entry_count,
                  layout->bank_trampoline_entry_count,
-                 BANK_JSR_ENTRY_SIZE);
+                 (unsigned)bank_jsr_entry_size(cfg));
          for (i = 0; i < layout->bank_trampoline_entry_count; ++i) {
             const bank_trampoline_entry_t *entry = &layout->bank_trampoline_entries[i];
             fprintf(fp,
@@ -14866,7 +14908,7 @@ static void write_map_file(const char *path, const linker_config_t *cfg, const i
                     entry->target_addr, entry->target_name,
                     entry->source_bank, entry->source_hotspot,
                     entry->destination_bank, entry->destination_hotspot,
-                    (uint32_t)BANK_JSR_ENTRY_SIZE * (uint32_t)cfg->bank_count);
+                    (uint32_t)bank_jsr_entry_size(cfg) * (uint32_t)cfg->bank_count);
          }
       }
    }
