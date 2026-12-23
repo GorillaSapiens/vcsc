@@ -11387,7 +11387,12 @@ static void call_graph_collect_direct_jsrs(const input_set_t *in,
                      replica_reloc_word(seg, target_rel), &delta, NULL);
          if (!target)
             continue;
-         (void)delta;
+         /* A JSR to a local label in the same layout is an intra-function
+            call. Its hidden stack cost belongs to .callstackextra, not to the
+            source-level call graph. Keep a same-layout entry target (delta
+            zero), which is a genuine self-call. */
+         if (target == source && delta != 0)
+            continue;
          target_obj = call_graph_owner_of_layout((input_set_t *)in, target);
          callee = call_graph_layout_entry_name(target_obj, target);
          if (!callee && target_obj && target_rel->segid == O26_SEG_UNDEF &&
