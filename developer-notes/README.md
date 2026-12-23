@@ -114,6 +114,18 @@ Each entry begins with:
 The entry description is ASCII and at most 50 characters; the complete header is
 at most 72 characters. Detail lines may be arbitrary.
 
+To maintain the daily history:
+
+- Use the local calendar date. Append to that day's `YYYY-MM-DD.txt`, creating it
+  on the first entry; never rewrite or renumber past days.
+- Keep entries oldest first, and include the commit, test result, evidence path,
+  or exact next step when it matters.
+- Record completed work, decisions, measurements, discarded approaches, and
+  superseded plans here. Keep only durable invariants and current state in the
+  hot files, replacing stale text rather than appending.
+- Move a completed focused record here under its former basename only after it
+  has no unfinished work. Do not read the directory wholesale.
+
 ## Source lineage
 
 Do not develop the same VCSC source lineage concurrently in multiple chats. The
