@@ -135,7 +135,7 @@ CPU address followed by one mapper-defined destination descriptor byte. Source
 bank identity is supplied by a descriptor baked into the caller bank's
 trampoline instance and carried on the hardware stack; neither source nor
 destination bank identity is inferred from a 16-bit PC. Same-bank calls remain
-ordinary JSRs. The generic return path preserves A:X return values and performs
+ordinary JSRs. The generic return path restores the source bank and performs
 the final RTS to the unchanged logical continuation PC.
 
 The compiler/assembler/linker implement the three-byte `.banktarget` field.
