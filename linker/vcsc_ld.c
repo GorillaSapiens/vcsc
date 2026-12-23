@@ -11963,6 +11963,13 @@ static bank_trampoline_entry_t *find_or_add_bank_jsr_trampoline_entry(
    uint16_t next_offset;
    uint32_t next_end;
 
+   if (cfg && (c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) ||
+               c26_topology_is_3ex(cfg))) {
+      fprintf(stderr,
+              "vcsc-ld: legacy bank JSR stub is disabled for 3E/3F/3EX; use the generic bank-call block\n");
+      exit(1);
+   }
+
    for (i = 0; i < layout->bank_trampoline_entry_count; ++i) {
       entry = &layout->bank_trampoline_entries[i];
       if (entry->target_addr == target->address &&
