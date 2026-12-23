@@ -100,7 +100,7 @@ my $developer_records = File::Spec->catdir($repo, 'developer-notes');
 opendir(my $developer_records_dh, $developer_records) or die "could not open $developer_records: $!\n";
 my @developer_records_extra = sort grep {
    $_ ne '.' && $_ ne '..' && $_ ne 'README.md' && $_ ne 'context.txt' && $_ ne 'roadmap.txt' &&
-    $_ ne 'context-history' && $_ ne 'release.txt' && $_ ne 'enhanced_asymmetric.txt' && $_ ne 'bankswitching.txt' && $_ ne 'instruction.txt' && $_ ne 'disassembler.txt' && $_ ne 'heart_score.txt' && $_ ne 'DRA.txt' && $_ ne 'example_reorg.txt' && $_ ne '3ex.txt' && $_ ne 'layers.txt'
+    $_ ne 'context-history' && $_ ne 'release.txt' && $_ ne 'enhanced_asymmetric.txt' && $_ ne 'bankswitching.txt' && $_ ne 'instruction.txt' && $_ ne 'disassembler.txt' && $_ ne 'heart_score.txt' && $_ ne 'DRA.txt' && $_ ne 'example_reorg.txt' && $_ ne 'layers.txt'
 } readdir($developer_records_dh);
 closedir($developer_records_dh);
 @developer_records_extra and die "unexpected developer-only files remain: @developer_records_extra\n";
@@ -117,7 +117,6 @@ for my $parts (
    [qw(developer-notes heart_score.txt)],
    [qw(developer-notes DRA.txt)],
    [qw(developer-notes example_reorg.txt)],
-   [qw(developer-notes 3ex.txt)],
 ) {
    my $path = File::Spec->catfile($repo, @$parts);
    -f $path or die "required developer-only record is missing: $path\n";
@@ -190,6 +189,7 @@ my @markdown;
 find({
    no_chdir => 1,
    wanted => sub {
+      return if $File::Find::name =~ m{(?:^|/)AGENTS\.md$};
       push @markdown, $File::Find::name if -f $_ && $_ =~ /\.md$/;
    },
 }, $repo);

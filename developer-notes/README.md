@@ -77,12 +77,6 @@ Read it when that side quest is the current task.
 Durable cartridge/bank identity rules plus mapper-wide unfinished bankswitching
 work. Mapper-specific focused records may be split out while active.
 
-### `3ex.txt`
-
-Compact active handoff for 3EX's current Stella compatibility state: detector
-marker contract, confirmed >64K banked-RAM write alias, evidence, and upstream
-acceptance criterion.
-
 ### `disassembler.txt`
 
 Durable exact-round-trip disassembler contract plus unfinished mapper/analysis

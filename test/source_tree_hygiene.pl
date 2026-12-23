@@ -231,8 +231,6 @@ index($runtime_gitignore,'libvcsc.l26')>=0
    or die "libraries/runtime/.gitignore must ignore generated libvcsc.l26\n";
 index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `bankswitching.txt`')>=0
    or die "developer-notes/README.md does not document bankswitching.txt\n";
-index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `3ex.txt`')>=0
-   or die "developer-notes/README.md does not document 3ex.txt\n";
 index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `roadmap.txt`')>=0 &&
 index(slurp(File::Spec->catfile($repo,'developer-notes','README.md')),'### `context-history/`')>=0
    or die "developer-notes/README.md does not document the compact-context split\n";
@@ -1075,7 +1073,6 @@ my %hot_limits=(
    'context.txt' => 16*1024,
    'roadmap.txt' => 12*1024,
    'bankswitching.txt' => 16*1024,
-   '3ex.txt' => 12*1024,
    'disassembler.txt' => 16*1024,
    'enhanced_asymmetric.txt' => 20*1024,
    'instruction.txt' => 8*1024,
