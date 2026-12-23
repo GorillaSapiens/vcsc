@@ -15999,6 +15999,13 @@ int main(int argc, char **argv)
       else if (startup_data_is_safe(&cfg, &inputs))
          reselect_needed_objects_with_preferred_provider(&inputs, "__vcsc_startup_data");
    }
+   if (c26_topology_is_fe(&cfg) &&
+       (selected_objects_have_export(&inputs, "__vcsc_startup_data") ||
+        count_init_functions_in_input(&inputs) > 0)) {
+      fprintf(stderr,
+              "vcsc-ld: FE cartridges cannot run startup initialization; the startup's stack access selects a different bank mid-copy\n");
+      return 1;
+   }
    if (c26_topology_requires_flat_binary(&cfg) && !ends_with(hex_path, ".bin")) {
       fprintf(stderr,
               "vcsc-ld: data-only cartridge banks require a flat .bin output\n");
