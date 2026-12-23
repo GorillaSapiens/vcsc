@@ -187,7 +187,7 @@ my $linked = slurp($bin);
 # that the aligned *locations* are absolute after linking.  Here phase $4 makes
 # the first alignment require no padding, while the second still emits two $EB
 # bytes.  This proves both absolute placement and preservation of emitted fill.
-substr($linked, 0, 6) eq pack('C*', 0x11, 0x22, 0x33, 0xEB, 0xEB, 0x44)
+substr($linked, 1, 6) eq pack('C*', 0x11, 0x22, 0x33, 0xEB, 0xEB, 0x44)
    or die "o26 absolute alignment/fill did not survive linking\n";
 my $linked_map = slurp($link_map);
 $linked_map =~ /^\s+CODE\s+load=\$2004\s+size=\$0006\s+page=preferred\s+component-align=\$0010\s+component-phase=\$0004$/m

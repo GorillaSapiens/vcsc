@@ -10528,16 +10528,12 @@ static void layout_objects(const linker_config_t *cfg, input_set_t *in, layout_t
          "__copy_table", "<linker>");
       {
          size_t init_count = count_init_functions_in_input(in);
-         if (init_count) {
-            uint16_t init_bytes = (uint16_t)(init_count * 3 + 1);
+         {
+            uint16_t init_bytes = init_count ? (uint16_t)(init_count * 3 + 1) : 1u;
             layout->init_table_addr = alloc_from_region_policy(layout, cfg, data_load_name,
                init_bytes, 1, NULL,
                "__init_dispatch", "<linker>");
             layout->init_table_size = init_bytes;
-         }
-         else {
-            layout->init_table_addr = 0;
-            layout->init_table_size = 0;
          }
       }
       layout->copy_table_size = (uint16_t)((layout->copy_record_count + 1) * 6);

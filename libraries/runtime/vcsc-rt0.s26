@@ -251,9 +251,6 @@ _zero_record_done:
 _start_init:
    ; The linker emits __init_dispatch as executable dispatch: a series of
    ; JSR init routines followed by RTS. Skip it when it is only the RTS.
-   lda #<__init_dispatch
-   ora #>__init_dispatch
-   beq _start_main
    jsr __init_dispatch
 
 _start_main:

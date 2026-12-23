@@ -101,7 +101,7 @@ $err eq '' or die "sparse link wrote stderr:\n$err";
 $out eq <<'EXPECTED' or die "wrong sparse usage report:\n$out";
 MEMORY USAGE
   AUXROM     used=1 bytes (6.25%) free=15 bytes (93.75%)
-  ROM        used=18 bytes (0.44%) free=4078 bytes (99.56%)
+  ROM        used=19 bytes (0.46%) free=4077 bytes (99.54%)
   ZEROPAGE   used=0 bytes (0.00%) free=256 bytes (100.00%) objects=0 bytes hardware-stack=0 bytes
   RAM        used=0 bytes (0.00%) free=128 bytes (100.00%) objects=0 bytes hardware-stack=0 bytes
 EXPECTED
@@ -109,7 +109,7 @@ EXPECTED
 my $map = slurp($sparse_map);
 $map =~ /ALIGNED\s+load=\$F010\s+size=\$0001/
    or die "sparse fixture did not retain its deliberate ROM hole\n$map";
-$map =~ /MEMORY USAGE\n  AUXROM\s+used=1 bytes \(6\.25%\) free=15 bytes \(93\.75%\)\n  ROM\s+used=18 bytes \(0\.44%\) free=4078 bytes \(99\.56%\)\n  ZEROPAGE\s+used=0 bytes \(0\.00%\) free=256 bytes \(100\.00%\) objects=0 bytes hardware-stack=0 bytes\n  RAM\s+used=0 bytes \(0\.00%\) free=128 bytes \(100\.00%\) objects=0 bytes hardware-stack=0 bytes/
+$map =~ /MEMORY USAGE\n  AUXROM\s+used=1 bytes \(6\.25%\) free=15 bytes \(93\.75%\)\n  ROM\s+used=19 bytes \(0\.46%\) free=4077 bytes \(99\.54%\)\n  ZEROPAGE\s+used=0 bytes \(0\.00%\) free=256 bytes \(100\.00%\) objects=0 bytes hardware-stack=0 bytes\n  RAM\s+used=0 bytes \(0\.00%\) free=128 bytes \(100\.00%\) objects=0 bytes hardware-stack=0 bytes/
    or die "map memory usage section missing or wrong\n$map";
 
 my $full_src = File::Spec->catfile($tmp, 'full.s26');
@@ -124,7 +124,7 @@ __reset:
 __nmi:
 __irqbrk:
  rts
-.res 4079
+.res 4078
 ASM
 
 write_file($full_cfg, <<'CFG');
@@ -164,7 +164,7 @@ __reset:
 __nmi:
 __irqbrk:
  rts
-.res 4080
+.res 4079
 ASM
 require_assemble($as, $overflow_src, $overflow_obj);
 ($exit, $sig, $out, $err) = run_capture(
