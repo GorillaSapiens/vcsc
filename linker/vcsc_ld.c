@@ -5578,8 +5578,7 @@ static void add_generated_symbols(layout_t *layout)
       add_global(layout, "__copy_table", layout->copy_table_addr, O26_SEG_ABS, "<linker>", NULL);
    if (layout->zero_table_size)
       add_global(layout, "__zero_table", layout->zero_table_addr, O26_SEG_ABS, "<linker>", NULL);
-   if (layout->init_table_size)
-      add_global(layout, "__init_table", layout->init_table_addr, O26_SEG_ABS, "<linker>", NULL);
+   add_global(layout, "__init_table", layout->init_table_addr, O26_SEG_ABS, "<linker>", NULL);
    add_global(layout, "__stack_start", layout->stack_start, O26_SEG_ABS, "<linker>", NULL);
    add_global(layout, "__stack_top", layout->stack_top, O26_SEG_ABS, "<linker>", NULL);
    if (layout->call_stack_enabled) {
@@ -10529,11 +10528,17 @@ static void layout_objects(const linker_config_t *cfg, input_set_t *in, layout_t
          "__copy_table", "<linker>");
       {
          size_t init_count = count_init_functions_in_input(in);
-         uint16_t init_bytes = init_count ? (uint16_t)(init_count * 3 + 1) : 2u;
-         layout->init_table_addr = alloc_from_region_policy(layout, cfg, data_load_name,
-            init_bytes, 1, NULL,
-            "__init_table", "<linker>");
-         layout->init_table_size = init_bytes;
+         if (init_count) {
+            uint16_t init_bytes = (uint16_t)(init_count * 3 + 1);
+            layout->init_table_addr = alloc_from_region_policy(layout, cfg, data_load_name,
+               init_bytes, 1, NULL,
+               "__init_table", "<linker>");
+            layout->init_table_size = init_bytes;
+         }
+         else {
+            layout->init_table_addr = 0;
+            layout->init_table_size = 0;
+         }
       }
       layout->copy_table_size = (uint16_t)((layout->copy_record_count + 1) * 6);
 

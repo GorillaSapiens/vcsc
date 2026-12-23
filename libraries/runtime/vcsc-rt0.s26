@@ -251,8 +251,8 @@ _zero_record_done:
 _start_init:
    ; The linker emits __init_table as executable dispatch: a series of
    ; JSR init routines followed by RTS. Skip it when it is only the RTS.
-   lda __init_table
-   cmp #$60
+   lda #<__init_table
+   ora #>__init_table
    beq _start_main
    jsr __init_table
 
