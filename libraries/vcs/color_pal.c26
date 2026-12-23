@@ -6,7 +6,7 @@
 // not independent source colors, and are therefore not matcher candidates.
 
 alias VCS_PAL_BLACK          __builtin_pal_rgb(0x0b, 0x0b, 0x0b) // TIA 0x00
-alias VCS_PAL_WHITE          __builtin_pal_rgb(0xe6, 0xe6, 0xe6) // TIA 0x0e
+alias VCS_PAL_WHITE          __builtin_pal_rgb(0xe6, 0xe6, 0xe6) // TIA 0xee
 alias VCS_PAL_GOLD           __builtin_pal_rgb(0xf7, 0xe2, 0x7f) // TIA 0x2c
 alias VCS_PAL_LIGHT_GREEN    __builtin_pal_rgb(0xbf, 0xfc, 0x84) // TIA 0x3c
 alias VCS_PAL_ORANGE         __builtin_pal_rgb(0xee, 0xb3, 0x81) // TIA 0x4a

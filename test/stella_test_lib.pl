@@ -69,7 +69,7 @@ sub vcsc_stella_palette_args {
    -f$palette or die "missing pinned Stella palette $palette\n";
    -s$palette==792 or die "pinned Stella palette must be exactly 792 bytes\n";
    open(my$fh,'<:raw',$palette) or die "open $palette: $!\n"; local$/; my$data=<$fh>; close$fh;
-   sha256_hex($data) eq '912ce47e7c53e0e61a861bc0ff889d187644ac53d762f0c0091484c70a3bf8bd'
+   sha256_hex($data) eq 'c3c5a1106b6ef7c8a273165dbd1c528191f20484dccb06903a432be11ea30c55'
       or die "pinned Stella palette digest changed\n";
    make_path($basedir);
    my$dest=File::Spec->catfile($basedir,'stella.pal');

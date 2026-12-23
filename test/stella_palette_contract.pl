@@ -26,10 +26,10 @@ for my$spec (['ntsc_palette',128],['pal_palette',128],['secam_palette',8]) {
    for(my$i=0;$i<@rows;$i+=4) { $out.=pack('C3',map{hex$_}@rows[$i+1..$i+3]); }
 }
 $out eq $data or die "stella.pal no longer matches compiler NTSC/PAL/SECAM RGB tables\n";
-sha256_hex(substr($data,0,384)) eq '1f4da6eea41b163402792852fdacaa2390256c14bbfdc8de91cbf8575bd91e25' or die "NTSC palette digest changed\n";
-sha256_hex(substr($data,384,384)) eq 'ce6d0524c3cd587f6cae6468cf9d20e0cc21b2fda454844806128f76e192a7c4' or die "PAL palette digest changed\n";
+sha256_hex(substr($data,0,384)) eq 'b7079b44a1383777f01b4e95ccbf43c4c702673210bd9ede1776a039496e051b' or die "NTSC palette digest changed\n";
+sha256_hex(substr($data,384,384)) eq '9939f69bc81882325555ee5bd5f6e574e8f4581c66a11caf707cecf0d33595ea' or die "PAL palette digest changed\n";
 sha256_hex(substr($data,768,24)) eq 'f12927872ffbe877977d75e72aa24e10161bb9c1cf9867a64ca0d8b3e9e55ffe' or die "SECAM palette digest changed\n";
-sha256_hex($data) eq '912ce47e7c53e0e61a861bc0ff889d187644ac53d762f0c0091484c70a3bf8bd' or die "combined Stella palette digest changed\n";
+sha256_hex($data) eq 'c3c5a1106b6ef7c8a273165dbd1c528191f20484dccb06903a432be11ea30c55' or die "combined Stella palette digest changed\n";
 
 my$helper=File::Spec->rel2abs(File::Spec->catfile($repo,qw(test stella_test_lib.pl)));
 require $helper;

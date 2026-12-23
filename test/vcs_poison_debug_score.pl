@@ -67,7 +67,7 @@ $generated =~ /; begin inline expansion poison_draw #\d+\n(.*?); end inline expa
 my $draw=$1;
 my $wsync=()=$draw =~ /^\s*sta\s+\$02\b/gm;
 $wsync==11 or die "poison draw emits $wsync WSYNC stores; expected eleven\n";
-$draw =~ /lda\s+#\$44\s+sta\s+\$09/s or die "poison draw does not select the red NTSC background\n";
+$draw =~ /lda\s+#\$42\s+sta\s+\$09/s or die "poison draw does not select the red NTSC background\n";
 for my $required (qw(04 05 06 07 09 0B 0C 10 11 1B 1C 20 21 22 23 24 25 26 2A)) {
    $draw =~ /\b(?:sta|stx|sty)\s+\$$required\b/i
       or die "poison draw does not write TIA register \$$required\n";

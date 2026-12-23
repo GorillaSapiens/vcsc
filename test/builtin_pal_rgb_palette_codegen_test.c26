@@ -1,5 +1,5 @@
 // vcsc-cc1 -I ../libraries/vcs
-// expectasm: .byte $00, $02, $04, $06, $08, $0a, $0c, $0e, $00, $02, $04, $06, $08, $0a, $0c, $0e, $20, $22, $24, $26, $28, $2a, $2c, $2e, $30, $32, $34, $36, $38, $3a, $3c, $3e, $40, $42, $44, $46, $48, $4a, $4c, $4e, $50, $52, $54, $56, $58, $5a, $5c, $5e, $60, $62, $64, $66, $68, $6a, $6c, $6e, $70, $72, $74, $76, $78, $7a, $7c, $7e, $80, $82, $84, $86, $88, $8a, $8c, $8e, $90, $92, $94, $96, $98, $9a, $9c, $9e, $a0, $a2, $a4, $a6, $a8, $aa, $ac, $ae, $b0, $b2, $b4, $b6, $b8, $ba, $bc, $be, $c0, $c2, $c4, $c6, $c8, $ca, $cc, $ce, $d0, $d2, $d4, $d6, $d8, $da, $dc, $de, $00, $02, $04, $06, $08, $0a, $0c, $0e, $00, $02, $04, $06, $08, $0a, $0c, $0e
+// expectasm: .byte $00, $02, $04, $06, $08, $0a, $0c, $0e, $10, $12, $14, $16, $08, $0a, $0c, $0e, $20, $22, $24, $26, $28, $2a, $2c, $2e, $30, $32, $34, $36, $38, $3a, $3c, $3e, $40, $42, $44, $46, $48, $4a, $4c, $4e, $50, $52, $54, $56, $58, $5a, $5c, $5e, $60, $62, $64, $66, $68, $6a, $6c, $6e, $70, $72, $74, $76, $78, $7a, $7c, $7e, $80, $82, $84, $86, $88, $8a, $8c, $8e, $90, $92, $94, $96, $98, $9a, $9c, $9e, $a0, $a2, $a4, $a6, $a8, $aa, $ac, $ae, $b0, $b2, $b4, $b6, $b8, $ba, $bc, $be, $c0, $c2, $c4, $c6, $c8, $ca, $cc, $ce, $d0, $d2, $d4, $d6, $d8, $da, $dc, $de, $00, $02, $04, $06, $e8, $ea, $ec, $ee, $00, $02, $04, $06, $e8, $ea, $ec, $ee
 // forbidasm: jsr __builtin
 
 include "vcs.c26"
@@ -9,18 +9,18 @@ const uint8_t pal_palette_values[128] := {
    __builtin_pal_rgb(0x33, 0x33, 0x33),
    __builtin_pal_rgb(0x59, 0x59, 0x59),
    __builtin_pal_rgb(0x7b, 0x7b, 0x7b),
-   __builtin_pal_rgb(0x99, 0x99, 0x99),
-   __builtin_pal_rgb(0xb6, 0xb6, 0xb6),
-   __builtin_pal_rgb(0xcf, 0xcf, 0xcf),
-   __builtin_pal_rgb(0xe6, 0xe6, 0xe6),
-   __builtin_pal_rgb(0x0b, 0x0b, 0x0b),
-   __builtin_pal_rgb(0x33, 0x33, 0x33),
-   __builtin_pal_rgb(0x59, 0x59, 0x59),
-   __builtin_pal_rgb(0x7b, 0x7b, 0x7b),
-   __builtin_pal_rgb(0x99, 0x99, 0x99),
-   __builtin_pal_rgb(0xb6, 0xb6, 0xb6),
-   __builtin_pal_rgb(0xcf, 0xcf, 0xcf),
-   __builtin_pal_rgb(0xe6, 0xe6, 0xe6),
+   __builtin_pal_rgb(0x8b, 0x8b, 0x8b),
+   __builtin_pal_rgb(0xaa, 0xaa, 0xaa),
+   __builtin_pal_rgb(0xc7, 0xc7, 0xc7),
+   __builtin_pal_rgb(0xe3, 0xe3, 0xe3),
+   __builtin_pal_rgb(0x00, 0x00, 0x00),
+   __builtin_pal_rgb(0x27, 0x27, 0x27),
+   __builtin_pal_rgb(0x40, 0x40, 0x40),
+   __builtin_pal_rgb(0x69, 0x69, 0x69),
+   __builtin_pal_rgb(0x8b, 0x8b, 0x8b),
+   __builtin_pal_rgb(0xaa, 0xaa, 0xaa),
+   __builtin_pal_rgb(0xc7, 0xc7, 0xc7),
+   __builtin_pal_rgb(0xe3, 0xe3, 0xe3),
    __builtin_pal_rgb(0x3b, 0x24, 0x00),
    __builtin_pal_rgb(0x66, 0x47, 0x00),
    __builtin_pal_rgb(0x8b, 0x70, 0x00),

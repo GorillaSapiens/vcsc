@@ -92,7 +92,7 @@ sub snapshot_case {
 # These are the exact rendered RGB values produced from the pinned NTSC entries
 # used by the public multisprite fixture; the palette contract and reviewed PNG
 # tests independently lock the palette file itself.
-my%rgb=(p0=>pack('C3',232,232,230),p1=>pack('C3',254,123,121),p2=>pack('C3',123,254,121),p3=>pack('C3',110,218,250),p4=>pack('C3',232,119,215),p5=>pack('C3',110,254,201));
+my%rgb=(p0=>pack('C3',234,234,233),p1=>pack('C3',253,134,133),p2=>pack('C3',134,253,133),p3=>pack('C3',121,221,251),p4=>pack('C3',234,130,220),p5=>pack('C3',121,253,207));
 for my$mode(qw(192 above below)) {
    my$top=$mode eq '192'?92:86;
    my$png=snapshot_case($mode,"edge_$mode",
