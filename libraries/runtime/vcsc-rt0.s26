@@ -14,6 +14,7 @@
 .export __nmi
 .export __irqbrk
 .export __vcsc_startup_full
+.export _start_main
 
 .import main
 
@@ -251,7 +252,9 @@ _zero_record_done:
 _start_init:
    ; The linker emits __init_dispatch as executable dispatch: a series of
    ; JSR init routines followed by RTS. Skip it when it is only the RTS.
-   jsr __init_dispatch
+   jmp __init_dispatch
+   ; Tail-transfer into dispatch. It calls each init routine and finally
+   ; jumps back to _start_main, so this startup body does not resume here.
 
 _start_main:
    ; main is non-returning and its compiler epilogue jumps through RESET.

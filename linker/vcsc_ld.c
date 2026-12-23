@@ -10529,7 +10529,7 @@ static void layout_objects(const linker_config_t *cfg, input_set_t *in, layout_t
       {
          size_t init_count = count_init_functions_in_input(in);
          {
-            uint16_t init_bytes = init_count ? (uint16_t)(init_count * 3 + 1) : 1u;
+            uint16_t init_bytes = (uint16_t)(init_count * 3 + 3);
             layout->init_table_addr = alloc_from_region_policy(layout, cfg, data_load_name,
                init_bytes, 1, NULL,
                "__init_dispatch", "<linker>");
@@ -13350,8 +13350,26 @@ static void build_init_table_image(const input_set_t *in, const layout_t *layout
          table[out++] = (uint8_t)((addr >> 8) & 0xFFu);
       }
    }
-   if (out < layout->init_table_size)
-      table[out++] = 0x60u; /* RTS */
+   {
+      const global_symbol_t *start_main = NULL;
+      const global_symbol_t *main_symbol = NULL;
+      size_t gi;
+      for (gi = 0; gi < layout->global_count; ++gi) {
+         if (!strcmp(layout->globals[gi].name, "_start_main"))
+            start_main = &layout->globals[gi];
+         else if (!strcmp(layout->globals[gi].name, "main"))
+            main_symbol = &layout->globals[gi];
+      }
+      if (start_main || main_symbol) {
+         uint16_t target = (uint16_t)(start_main ? start_main->addr : main_symbol->addr);
+         table[out++] = 0x4Cu; /* JMP startup continuation or main */
+         table[out++] = (uint8_t)(target & 0xFFu);
+         table[out++] = (uint8_t)((target >> 8) & 0xFFu);
+      }
+      else {
+         table[out++] = 0x60u; /* RTS for layout-only links */
+      }
+   }
 }
 
 //! @brief Handle build copy table image logic for linker layout and image writer.

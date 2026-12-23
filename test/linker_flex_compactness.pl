@@ -38,13 +38,13 @@ my $bin=File::Spec->catfile($tmp,'compact.bin');
 # 128-byte function has one flexible taken-page crossing.  Moving it to $20FE
 # removes the crossing but burns 106 bytes before the function.  A later
 # 101-byte layout then leaves the final two-byte startup table unplaceable,
-# despite the image requiring exactly 240 bytes in a 240-byte ROM.
+# despite the image requiring exactly 242 bytes in a 242-byte ROM.
 write_file($cfg, <<'CFG');
 MEMORY {
  ZEROPAGE: start=$0000,size=$0100,type=rw;
  CPUSTACK: start=$0100,size=$0100,type=rw;
  RAM: start=$0200,size=$1E00,type=rw;
- ROM: start=$2094,size=$00F0,type=ro;
+ ROM: start=$2094,size=$00F2,type=ro;
 }
 SEGMENTS {
  ZEROPAGE: load=ROM,run=ZEROPAGE,type=zp;
@@ -84,7 +84,7 @@ require_ok('assemble tail',$as,'-o',$tail_obj,$tail_src);
 require_ok('link exact-fit compact image',$ld,'-T',$cfg,'-Map',$map,'-o',$bin,$head_obj,$tail_obj);
 
 my $m=slurp($map);
-$m =~ /ROM\s+used=240 bytes \(100\.00%\) free=0 bytes/
+$m =~ /ROM\s+used=242 bytes \(100\.00%\) free=0 bytes/
   or die "exact-fit ROM accounting changed\n$m";
 $m =~ /head\.o26\n\s+CODE\s+load=\$2094\s+size=\$0080\s+page=crossing/s
   or die "flex-bearing layout was not kept at compact high-water placement\n$m";
