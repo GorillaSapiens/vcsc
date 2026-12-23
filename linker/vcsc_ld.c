@@ -10529,10 +10529,11 @@ static void layout_objects(const linker_config_t *cfg, input_set_t *in, layout_t
          "__copy_table", "<linker>");
       {
          size_t init_count = count_init_functions_in_input(in);
+         uint16_t init_bytes = init_count ? (uint16_t)(init_count * 3 + 1) : 2u;
          layout->init_table_addr = alloc_from_region_policy(layout, cfg, data_load_name,
-            (uint16_t)((init_count + 1) * 2), 1, NULL,
+            init_bytes, 1, NULL,
             "__init_table", "<linker>");
-         layout->init_table_size = (uint16_t)((init_count + 1) * 2);
+         layout->init_table_size = init_bytes;
       }
       layout->copy_table_size = (uint16_t)((layout->copy_record_count + 1) * 6);
 
@@ -13314,10 +13315,13 @@ static void build_init_table_image(const input_set_t *in, const layout_t *layout
          if (!symbol_is_init_function(obj->exports[j].name))
             continue;
          addr = lookup_global_addr(layout, obj->exports[j].name);
+         table[out++] = 0x20u; /* JSR absolute */
          table[out++] = (uint8_t)(addr & 0xFFu);
          table[out++] = (uint8_t)((addr >> 8) & 0xFFu);
       }
    }
+   if (out < layout->init_table_size)
+      table[out++] = 0x60u; /* RTS */
 }
 
 //! @brief Handle build copy table image logic for linker layout and image writer.

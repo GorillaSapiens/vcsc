@@ -249,40 +249,12 @@ _zero_record_done:
    jmp _zero_record
 
 _start_init:
-   lda #<__init_table
-   sta ptr0
-   lda #>__init_table
-   sta ptr0+1
-
-_call_init_loop:
-   ldy #0
-   lda (ptr0),y
-   sta ptr1
-   iny
-   lda (ptr0),y
-   sta ptr1+1
-   lda ptr1
-   ora ptr1+1
+   ; The linker emits __init_table as executable dispatch: a series of
+   ; JSR init routines followed by RTS. Skip it when it is only the RTS.
+   lda __init_table
+   cmp #$60
    beq _start_main
-   lda ptr0
-   pha
-   lda ptr0+1
-   pha
-   jsr _call_init_trampoline
-   pla
-   sta ptr0+1
-   pla
-   sta ptr0
-   clc
-   lda ptr0
-   adc #2
-   sta ptr0
-   bcc _call_init_loop
-   inc ptr0+1
-   jmp _call_init_loop
-
-_call_init_trampoline:
-   jmp (ptr1)
+   jsr __init_table
 
 _start_main:
    ; main is non-returning and its compiler epilogue jumps through RESET.
