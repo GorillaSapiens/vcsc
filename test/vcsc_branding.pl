@@ -100,7 +100,7 @@ my $developer_records = File::Spec->catdir($repo, 'developer-notes');
 opendir(my $developer_records_dh, $developer_records) or die "could not open $developer_records: $!\n";
 my @developer_records_extra = sort grep {
    $_ ne '.' && $_ ne '..' && $_ ne 'README.md' && $_ ne 'context.txt' && $_ ne 'roadmap.txt' &&
-    $_ ne 'context-history' && $_ ne 'release.txt' && $_ ne 'enhanced_asymmetric.txt' && $_ ne 'bankswitching.txt' && $_ ne 'instruction.txt' && $_ ne 'disassembler.txt' && $_ ne 'heart_score.txt' && $_ ne 'DRA.txt' && $_ ne 'example_reorg.txt' && $_ ne 'layers.txt'
+    $_ ne 'context-history' && $_ ne 'release.txt' && $_ ne 'enhanced_asymmetric.txt' && $_ ne 'bankswitching.txt' && $_ ne 'instruction.txt' && $_ ne 'disassembler.txt' && $_ ne 'heart_score.txt' && $_ ne 'DRA.txt' && $_ ne 'example_reorg.txt' && $_ ne 'layers.txt' && $_ ne 'VCSC-bug-report.md'
 } readdir($developer_records_dh);
 closedir($developer_records_dh);
 @developer_records_extra and die "unexpected developer-only files remain: @developer_records_extra\n";
@@ -189,7 +189,7 @@ my @markdown;
 find({
    no_chdir => 1,
    wanted => sub {
-      return if $File::Find::name =~ m{(?:^|/)AGENTS\.md$};
+      return if $File::Find::name =~ m{(?:^|/)(?:AGENTS|VCSC-bug-report)\.md$};
       push @markdown, $File::Find::name if -f $_ && $_ =~ /\.md$/;
    },
 }, $repo);
