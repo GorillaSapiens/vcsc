@@ -1,0 +1,30 @@
+// Bug 71, through cart RAM: the fixed-bank read_saved() makes no bank call of its
+// own, but its swapram read selects a RAM bank. autof() has no bank qualifier and
+// reaches read_saved() with a plain JSR, so the return can land in cart RAM.
+// Expected: marker = 73 (6 + 67). Also for 3EX: change both 3Es in the mapper line.
+instantiate "3E/mapper.c26" as mapper (VCS_3E_BANKS:=4)
+uint8_t marker;
+swapram uint8_t saved;
+bank0 const uint8_t lowtab[2] := {5, 6};    // pins autof() to bank0
+
+bank3 uint8_t read_saved(void) {
+   uint8_t t := saved;
+   return t;
+}
+void autof(void) {
+   marker := lowtab[1];
+   marker := marker + read_saved();
+}
+bank0 void entry0(void) {
+   autof();
+}
+bank3 void simulator_done(void) {
+   asm simulator_done_loop:;
+   asm jmp simulator_done_loop;
+}
+bank3 void main(void) {
+   saved := 67;
+   marker := 0;
+   entry0();
+   simulator_done();
+}

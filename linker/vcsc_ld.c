@@ -12060,6 +12060,7 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
    const cartridge_bank_t *owner_bank;
    const cartridge_bank_t *final_bank;
    const cartridge_bank_t *different_bank = NULL;
+   int same_bank_bridge = 0;
    uint16_t source_address;
    uint8_t control;
 
@@ -12146,7 +12147,38 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
        c26_bank_directly_visible(cfg, source_bank, different_bank))
       return target->address;
 
-   if (!different_bank)
+   if (!different_bank && control == O26_RTYPE_CONTROL_JSR &&
+       final_bank == source_bank && target->owner_layout &&
+       !jsr_has_inline_bank_target(obj, image_segid, r) &&
+       source_layout->name &&
+       !strncmp(source_layout->name, "CODE.__vcsc_function$",
+                strlen("CODE.__vcsc_function$"))) {
+      const object_layout_t *target_layout = target->owner_layout;
+      int target_is_local = 0;
+      int target_switches = 0;
+      size_t li, ri;
+      for (li = 0; li < obj->layout_count; ++li)
+         if (&obj->layouts[li] == target_layout)
+            target_is_local = 1;
+      if (target_is_local) {
+         const o26_segment_t *target_image =
+            object_image_segment(obj, target_layout->image_segid);
+         for (ri = 0; target_image && ri < target_image->reloc_count; ++ri) {
+            const reloc_t *rr = &target_image->relocs[ri];
+            if (rr->offset < (uint32_t)target_layout->image_base ||
+                rr->offset >= (uint32_t)target_layout->image_base + target_layout->size)
+               continue;
+            if (relocation_is_bank_target(rr) || is_swapram_window_reloc(rr->type)) {
+               target_switches = 1;
+               break;
+            }
+         }
+      }
+      if (target_switches)
+         same_bank_bridge = 1;
+   }
+
+   if (!different_bank && !same_bank_bridge)
       return target->address;
 
    if (c26_topology_is_fe(cfg)) {
@@ -12212,7 +12244,7 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
    if (control == O26_RTYPE_CONTROL_JSR) {
       bank_trampoline_entry_t *entry;
       uint32_t address;
-      if (!final_bank || final_bank == source_bank) {
+      if (!final_bank || (final_bank == source_bank && !same_bank_bridge)) {
          fprintf(stderr,
                  "vcsc-ld: cross-bank JSR in %s layout '%s' at $%04X (%s) targets '%s' at $%04X, which does not resolve inside the destination bank\n",
                  obj->origin, source_layout->name, source_address, source_bank->name,

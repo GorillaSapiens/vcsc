@@ -1,0 +1,33 @@
+// Bug 71: autof() has no bank qualifier, so its call to the fixed-bank worker()
+// is a plain JSR. Its only caller, entry0(), is in bank0, so the linker places
+// autof() there too. worker() calls bank1 through the bridge, and nothing maps
+// bank0 back before worker() returns into autof().
+// Expected: marker = 73 (6 + 67). Also for 3E and 3EX: change both 3Fs in the mapper line.
+instantiate "3F/mapper.c26" as mapper (VCS_3F_BANKS:=4)
+uint8_t hits;
+uint8_t marker;
+
+bank1 void switched(void) {
+   hits++;
+}
+bank3 void worker(void) {
+   switched();
+}
+void autof(void) {
+   marker := 6;
+   worker();
+   marker := marker + 67;
+}
+bank0 void entry0(void) {
+   autof();
+}
+bank3 void simulator_done(void) {
+   asm simulator_done_loop:;
+   asm jmp simulator_done_loop;
+}
+bank3 void main(void) {
+   hits := 0;
+   marker := 0;
+   entry0();
+   simulator_done();
+}
