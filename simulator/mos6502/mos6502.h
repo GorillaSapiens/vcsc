@@ -50,11 +50,13 @@ class mos6502
          const char * scode;
          uint8_t cycles;
          bool penalty;
+         uint8_t read_cycle;
       };
 
       static Instr InstrTable[256];
 
       void Exec(Instr i);
+      uint8_t operand_read_cycle = 0;
 
       bool illegalOpcode;
 
@@ -207,6 +209,11 @@ class mos6502
          CYCLE_COUNT,
       };
       mos6502(BusRead r, BusWrite w, ClockCycle c = nullptr);
+
+      // Cycle of a data operand read, relative to the start of the current
+      // instruction. Only valid from the operand read callback; this core
+      // does not expose every bus cycle (e.g. dummy reads).
+      uint8_t GetOperandReadCycle() const { return operand_read_cycle; }
 
       // set or clear the NMI line.  this is an input to the processor.
       // a high to low edge transition will trigger an interrupt.

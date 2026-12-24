@@ -56,6 +56,7 @@ mos6502::mos6502(BusRead r, BusWrite w, ClockCycle c)
    instr.scode = "(null)";
    instr.penalty = false;
    instr.cycles = 0;
+   instr.read_cycle = 0;
    for(int i = 0; i < 256; i++)
    {
       InstrTable[i] = instr;
@@ -1379,6 +1380,19 @@ mos6502::mos6502(BusRead r, BusWrite w, ClockCycle c)
 
 #endif
 
+   for (Instr &entry : InstrTable) {
+      entry.read_cycle = entry.cycles;
+      const CodeExec op = entry.code;
+      if (op == &mos6502::Op_ASL || op == &mos6502::Op_LSR ||
+          op == &mos6502::Op_ROL || op == &mos6502::Op_ROR ||
+          op == &mos6502::Op_INC || op == &mos6502::Op_DEC
+#ifdef ILLEGAL_OPCODES
+          || op == &mos6502::Op_DCP || op == &mos6502::Op_ISC ||
+          op == &mos6502::Op_RLA || op == &mos6502::Op_RRA ||
+          op == &mos6502::Op_SLO || op == &mos6502::Op_SRE
+#endif
+          ) entry.read_cycle -= 2;
+   }
    return;
 }
 
@@ -1702,7 +1716,9 @@ void mos6502::Exec(Instr i)
    crossed = false;
    branched = false;
    uint16_t src = (this->*i.addr)();
+   operand_read_cycle = i.read_cycle + (i.penalty && crossed);
    (this->*i.code)(src);
+   operand_read_cycle = 0;
 }
 
 uint16_t mos6502::GetPC()

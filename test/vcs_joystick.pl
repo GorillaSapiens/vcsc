@@ -126,7 +126,7 @@ $rc==0&&!$sig or die "joystick runtime harness build failed\n$out$err";
 $err eq '' or die "joystick runtime harness build stderr: $err";
 
 my@runtime=(
-   $frame_exe,$bin,'10','--no-audio','--raw-lines','264','--minimum-checked-frames','1','--released-inputs',
+   $frame_exe,$bin,'10','--no-audio','--raw-lines','262','--minimum-checked-frames','1','--released-inputs',
    '--frame-sequence','0x0280','0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xa5,0xff',
    '--frame-sequence','0x003c','0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x00,0x80',
    '--frame-sequence','0x003d','0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x00,0x80',

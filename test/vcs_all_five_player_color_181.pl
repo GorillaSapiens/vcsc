@@ -202,12 +202,12 @@ my$timing=File::Spec->catfile($tmp,'afpc181_timing');
 my($r,$s,$o,$e)=capture($cxx,'-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,File::Spec->catfile($repo,qw(test vcs_frame_timing.cpp)),@mi,'-o',$timing);
 $r==0&&!$s or die "timing harness build failed\n$o$e";
 for my$n(qw(above below)){
-   ($r,$s,$o,$e)=capture($timing,$bin{$n},'50','--no-audio','--raw-lines','264');
+   ($r,$s,$o,$e)=capture($timing,$bin{$n},'50','--no-audio','--raw-lines','262');
    $r==0&&!$s or die "$n frame timing failed\n$o$e";
    $o eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n"
       or die "bad $n frame timing output: $o";
    $e eq '' or die "$n frame timing stderr: $e";
-   ($r,$s,$o,$e)=capture($timing,$interactive_bin{$n},'50','--no-audio','--raw-lines','264','--released-inputs');
+   ($r,$s,$o,$e)=capture($timing,$interactive_bin{$n},'50','--no-audio','--raw-lines','262','--released-inputs');
    $r==0&&!$s or die "$n interactive frame timing failed\n$o$e";
    $o eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n"
       or die "bad $n interactive frame timing output: $o";
@@ -226,7 +226,7 @@ write_file($vertical_src,$vertical);
 ($r,$s,$o,$e)=capture($driver,'-I',$vcs,$vertical_src,'-o',$vertical_bin);
 $r==0&&!$s or die "vertical sweep build failed\n$o$e";
 without_usage($o) eq ''&&$e eq '' or die "vertical sweep build wrote output\n$o$e";
-($r,$s,$o,$e)=capture($timing,$vertical_bin,'300','--no-audio','--raw-lines','264');
+($r,$s,$o,$e)=capture($timing,$vertical_bin,'300','--no-audio','--raw-lines','262');
 $r==0&&!$s or die "vertical sweep timing failed\n$o$e";
 $o eq "vcs_frame_timing ok: 297 frames at 262 lines, 1 AUDV0 writes\n"
    or die "bad vertical sweep timing output: $o";
@@ -247,7 +247,7 @@ write_file($horizontal_src,$horizontal);
 ($r,$s,$o,$e)=capture($driver,'-I',$vcs,$horizontal_src,'-o',$horizontal_bin);
 $r==0&&!$s or die "horizontal sweep build failed\n$o$e";
 without_usage($o) eq ''&&$e eq '' or die "horizontal sweep build wrote output\n$o$e";
-($r,$s,$o,$e)=capture($timing,$horizontal_bin,'180','--no-audio','--raw-lines','264');
+($r,$s,$o,$e)=capture($timing,$horizontal_bin,'180','--no-audio','--raw-lines','262');
 $r==0&&!$s or die "horizontal sweep timing failed\n$o$e";
 $o eq "vcs_frame_timing ok: 177 frames at 262 lines, 1 AUDV0 writes\n"
    or die "bad horizontal sweep timing output: $o";

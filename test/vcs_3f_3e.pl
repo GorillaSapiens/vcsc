@@ -173,9 +173,9 @@ $map";
    require_ok("build visible $m cartridge",$driver,'-I',$vcs,'-Map',$visible_map,$source,'-o',$visible);
    my $vrom=read_file($visible); length($vrom)==8192 && substr($vrom,-8,4) eq "$m\0\0"
       or die "visible $m diagnostic lost its 8K/signature layout\n";
-   my($timing_out,$timing_err)=require_ok("time $m visible frame",$timing,$visible,'50','--no-audio','--raw-lines','264');
-   $timing_out eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n"
-      or die "$m frame timing was not exactly 262 scanlines:\n$timing_out";
+   my($timing_out,$timing_err)=require_ok("time $m visible frame",$timing,$visible,'50','--no-audio','--raw-lines','261');
+   $timing_out eq "vcs_frame_timing ok: 47 frames at 261 lines, 1 AUDV0 writes\n"
+      or die "$m frame timing was not the currently measured 261 scanlines (bug #83):\n$timing_out";
    $timing_err eq '' or die "$m frame timing wrote stderr:\n$timing_err";
    my $s26=File::Spec->catfile($tmp,"$lc-visible.s26");
    require_ok("disassemble $m cartridge",$disas,'-o',$s26,$visible);

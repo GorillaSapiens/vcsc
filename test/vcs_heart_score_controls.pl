@@ -96,8 +96,8 @@ my$hook=<<'CPP';
       if(event.address==0) {
          const bool next=(event.value&2)!=0;
          if(next&&!heart_sync) {
-            if(heart_frame>1 && (heart_input.switches&1) && virtual_cycles-heart_last_sync!=20064) {
-               std::fprintf(stderr,"heart frame %u period %llu expected 20064 (264 raw harness lines)\n",
+            if(heart_frame>1 && (heart_input.switches&1) && virtual_cycles-heart_last_sync!=262*76) {
+               std::fprintf(stderr,"heart frame %u period %llu expected 19912 cycles (262 lines)\n",
                   heart_frame,(unsigned long long)(virtual_cycles-heart_last_sync)); std::exit(1);
             }
             heart_last_sync=virtual_cycles;
@@ -178,8 +178,7 @@ CPP
       save("$stem.cpp",$cpu);
       run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,"$stem.cpp",$obj,'-o',"$stem.cpu");
       if($sequence) {
-         # The CPU harness reads two lines higher than native Stella.
-         run("$stem.cpu","$stem.bin",600,'--no-audio','--raw-lines','264','--require-safe-visible-boundaries');
+         run("$stem.cpu","$stem.bin",600,'--no-audio','--raw-lines','262','--require-safe-visible-boundaries');
          if($kind eq 'above') {
             # Prove this oracle rejects the historical ten-cycle-late caller.
             my$bad=read_file($source);

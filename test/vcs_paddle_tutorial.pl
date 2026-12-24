@@ -78,9 +78,8 @@ my$mos=File::Spec->catdir($repo,qw(simulator mos6502));
    File::Spec->catfile($repo,qw(test vcs_frame_timing.cpp)),File::Spec->catfile($mos,'mos6502.cpp'),'-o',$timing);
 $rc==0&&!$sig or die "paddle timing oracle build failed\n$out$err";
 for my$lines ('10,12,15,20','68,126,246,325','480,490,500,530') {
-   # Exercise short through multi-frame RC charges. The CPU harness runs two
-   # lines high, so a 262-line Stella frame is 264 raw harness lines.
-   ($rc,$sig,$out,$err)=capture($timing,$bin,90,'--no-audio','--raw-lines',264,
+   # Exercise short through multi-frame RC charges.
+   ($rc,$sig,$out,$err)=capture($timing,$bin,90,'--no-audio','--raw-lines',262,
       '--require-safe-visible-boundaries','--released-inputs','--paddle-lines',$lines);
    $rc==0&&!$sig && $out =~ /frames at 262 lines/ or die "paddle timing failed for RC lines $lines\n$out$err";
 }

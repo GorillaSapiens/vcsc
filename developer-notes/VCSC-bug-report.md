@@ -1214,7 +1214,8 @@ joystick sweep, 510 frames ran 313 lines. Where: `libraries/vcs/renderers/multis
 **83. Every bank-switching diagnostic runs 261-line frames:** F8, F6, F4 and their SC forms,
 4KSC, E0, F0, FC, 3E, 3F and 3EX. Where: `examples/07_diagnostics/bankswitching/splash.c26:33`
 (`TIM64T := 95`) and lines 121-130; since 37c989fd (2026-12-04). Its comment and README
-promise 262. The timing harness passes them (bug 87).
+promise 262. After the #87 fix, the nominal 262-line check rejects E0, and the
+diagnostic tests explicitly record the existing 261-line period pending a ROM fix.
 
 **84. Cinder Run runs 263 to 266-line frames when you fire while running.** With the joystick
 held right (the world scrolling), the overscan overruns every fourth frame (the
@@ -1243,6 +1244,12 @@ existed to "avoid scratch RAM". `test/vcs_layers_examples.pl:67` builds a frozen
   for the diagnostics, the same as an independent simulator. The comment in
   `libraries/vcs/frame_ntsc.c26` blames Stella's frame counting; the difference is the harness.
 - Where: `test/vcs_frame_timing.cpp:318-330` (`timer_value`), `410` and `415` (`read_bus`).
+- [fixed] The common frame harness and NTSC/PAL/SECAM scheduler harnesses
+  now sample INTIM/TIMINT on the operand bus cycle, use the RIOT's next-cycle
+  first decrement, and do not add an extra WSYNC stall at a line boundary.
+  Assertions and output use the measured periods. Native Stella agrees on
+  262 for blank and the repaired heart examples, 312 for PAL/SECAM, and 261
+  for the still-open E0 diagnostic (#83).
 
 **88. Assembly checks in run tests are never read.**
 - test.pl reads `expectasm`, `expectasmordered` and `forbidasm` only for compile-only tests. A
@@ -1287,6 +1294,17 @@ core is right: 14,340 random cases on 239 opcodes, and decimal ADC/SBC on all in
   "expected 77"; `vcs_chess_ui.pl:106-107` pins $00C1 (193) and says "194-byte".
 - [partially fixed] `9c7a0a97` and `7fa98fd7` correct these two test diagnostics;
   the other documentation discrepancies listed here were not addressed.
+
+**93. The field diagnostic can run long frames in some controller modes.**
+Native Stella reproduced 263-line frames in the NTSC paddle-mode fixture
+(`vcs_diagnostic_paddle_sampling.pl`); the corrected frame harness also sees
+long frames after entering paddle mode with SELECT. This is distinct from
+the standalone paddle example (#80) and the bank diagnostics (#83).
+
+**94. Standalone CPU probes still have copies of the old RIOT model.**
+The disassembler's video probe and several specialized raster and chess
+oracles do not use the common timing harness. Audit them separately before
+using their frame counts as evidence of hardware timing.
 
 ### Follow-up suite verification
 

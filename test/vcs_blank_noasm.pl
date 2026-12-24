@@ -109,7 +109,7 @@ $asm_text !~ /\bmain\$i\b/
 die "timing harness compile exited $exit signal $sig\nstdout:\n$out\nstderr:\n$err" if $exit || $sig;
 die "timing harness compile wrote output\nstdout:\n$out\nstderr:\n$err" if $out ne '' || $err ne '';
 
-($exit,$sig,$out,$err)=run_capture($timing_exe,$bin,'45','--no-audio','--raw-lines','264');
+($exit,$sig,$out,$err)=run_capture($timing_exe,$bin,'45','--no-audio','--raw-lines','262');
 die "timing harness exited $exit signal $sig\nstdout:\n$out\nstderr:\n$err" if $exit || $sig;
 $out eq "vcs_frame_timing ok: 42 frames at 262 lines, 1 AUDV0 writes\n"
    or die "blank_noasm lost exact frame timing: $out";

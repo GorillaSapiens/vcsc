@@ -284,13 +284,11 @@ inline void vcs_ntsc_begin_overscan(void) {
 }
 
 // Wait only for the unused overscan budget and align the following VSYNC phase.
-// VBLANK remains asserted across overscan and VSYNC. Stella's TIA frame
-// accounting needs three blanked frame-boundary WSYNCs around this transition.
-// Two remain here after the timer-owned overscan budget; the leading alignment
-// WSYNC in the next exact VSYNC pulse supplies the third. Keep the compensation
-// after all game work and visible drawing so it cannot perturb component raster
-// timing. The CPU-only scheduler regression therefore still expects 264 raw
-// harness lines for Stella's authoritative 262-line / 60.0 Hz result.
+// VBLANK stays asserted across these two closeout WSYNCs and the next
+// VSYNC's leading alignment WSYNC. Together with the RIOT deadlines and the
+// ordinary 192-line draw, they give a 262-line VSYNC-to-VSYNC interval.
+// Keep the closeout after all game work and visible drawing so it cannot
+// perturb component raster timing.
 // If callbacks missed the deadline, continue at the next scanline boundary;
 // optional diagnostics record the overrun.
 inline void vcs_ntsc_end_overscan(void) {

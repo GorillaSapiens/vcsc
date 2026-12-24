@@ -88,7 +88,7 @@ open($f,'<',"$tmp/probe.sym") or die$!;local$/;my$sym=<$f>;close$f;
 $sym =~ /^result\s+([0-9a-fA-F]{4})\s*$/m or die 'missing result';my$result=hex$1;
 my$mos="$repo/simulator/mos6502";my$obj=-f"$mos/mos6502.o"?"$mos/mos6502.o":"$mos/mos6502.cpp";
 run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,$timing_source,$obj,'-o',"$tmp/timing");
-run("$tmp/timing","$tmp/probe.bin",'200','--no-audio','--released-inputs','--raw-lines','264',
+run("$tmp/timing","$tmp/probe.bin",'200','--no-audio','--released-inputs','--raw-lines','262',
    '--expect-memory',$result,5,'--expect-memory',0x00c0,0x3c,
    '--expect-memory',0x01c0,0x3c,'--expect-memory',0x05c0,0x3c,
    '--expect-memory',0x0dc0,0x3c,'--expect-memory',0x01bf,0x96);

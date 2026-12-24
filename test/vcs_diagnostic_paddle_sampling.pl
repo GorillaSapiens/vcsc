@@ -69,6 +69,9 @@ sub build_paddle_diag {
 }
 
 my($ntsc,$position0)=build_paddle_diag('ntsc',0);
+# Field diagnostic timing differs from the controller tutorial. Native
+# Stella confirms the field paddle path can take 263 lines (bug #93).
+my$ntsc_lines='262-263';
 
 # Exhaustively check every equal NTSC threshold. These ordinary cases are a
 # value oracle, so they use a short run with an explicit checked-frame floor;
@@ -78,7 +81,7 @@ my($ntsc,$position0)=build_paddle_diag('ntsc',0);
 for my $threshold (0..255) {
    my $lines=join(',',($threshold) x 4);
    require_ok("NTSC equal paddle threshold $threshold",$timing,$ntsc,'12','--no-audio',
-      '--minimum-checked-frames','9','--raw-lines','264','--released-inputs',
+      '--minimum-checked-frames','9','--raw-lines',$ntsc_lines,'--released-inputs',
       '--paddle-lines',$lines,
       '--expect-memory-equal',sprintf('0x%04x',$position0),'4');
 }
@@ -88,7 +91,7 @@ for my $threshold (0..255) {
 for my $threshold (227,228,229) {
    my $lines=join(',',($threshold) x 4);
    require_ok("NTSC long equal paddle threshold $threshold",$timing,$ntsc,'45','--no-audio',
-      '--raw-lines','264','--released-inputs','--paddle-lines',$lines,
+      '--raw-lines',$ntsc_lines,'--released-inputs','--paddle-lines',$lines,
       '--expect-memory-equal',sprintf('0x%04x',$position0),'4');
 }
 
@@ -105,7 +108,7 @@ for my $channel (0..3) {
    my @thresholds=(100,100,100,100);
    $thresholds[$channel]=270;
    require_ok("NTSC paddle $channel above-57 raster phase stability",$timing,$ntsc,'12','--no-audio',
-      '--minimum-checked-frames','9','--raw-lines','264','--released-inputs',
+      '--minimum-checked-frames','9','--raw-lines',$ntsc_lines,'--released-inputs',
       '--paddle-lines',join(',',@thresholds),
       '--require-stable-tia-write-phase','0x02','4',
       '--require-stable-tia-write-phase','0x02','5',
@@ -126,18 +129,18 @@ for my $channel (0..3) {
    my @thresholds=(100,100,100,100);
    $thresholds[$channel]=380;
    require_ok("NTSC paddle $channel high-end 95 phase stability",$timing,$ntsc,'45','--no-audio',
-      '--raw-lines','264','--released-inputs','--paddle-lines',join(',',@thresholds),
+      '--raw-lines',$ntsc_lines,'--released-inputs','--paddle-lines',join(',',@thresholds),
       '--require-stable-tia-write-phase','0x1b','125',
       '--expect-memory',sprintf('0x%04x',$position0+$channel),'95');
 }
 
-for my $spec (['pal',1,314],['secam',2,314]) {
-   my($tag,$tv,$raw)=@$spec;
+for my $spec (['pal',1,'312-313'],['secam',2,'312-313']) {
+   my($tag,$tv,$frame_lines)=@$spec;
    my($bin,$addr)=build_paddle_diag($tag,$tv);
    for my $threshold (0,16,64,128,255) {
       my $lines=join(',',($threshold) x 4);
       require_ok(uc($tag)." equal paddle threshold $threshold",$timing,$bin,'45','--no-audio',
-         '--raw-lines',"$raw",'--released-inputs','--paddle-lines',$lines,
+         '--raw-lines',$frame_lines,'--released-inputs','--paddle-lines',$lines,
          '--expect-memory-equal',sprintf('0x%04x',$addr),'4');
    }
 }

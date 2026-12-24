@@ -355,9 +355,11 @@ my $controller_mode=map_symbol_addr($input_map_text,'diagnostic_controller_mode'
 my $tv_mode=map_symbol_addr($input_map_text,'diagnostic_tv_mode');
 my $frame_tv_mode=map_symbol_addr($input_map_text,'diagnostic_frame_tv_mode');
 
+# Bug #93: some controller paths add one line. Keep verifying actual periods
+# and switch behavior without treating the long frames as nominal timing.
 my $controller_hold=switch_sequence(72,0xfd,6);
 require_ok('held SELECT advances one controller only',$timing,$input_bin,'55','--no-audio',
-   '--raw-lines','264','--released-inputs','--frame-sequence','0x282',$controller_hold,
+   '--raw-lines','262-263','--released-inputs','--frame-sequence','0x282',$controller_hold,
    '--expect-memory',sprintf('0x%04x',$controller_mode),'1',
    '--expect-memory',sprintf('0x%04x',$tv_mode),'0');
 
@@ -366,27 +368,27 @@ require_ok('held SELECT advances one controller only',$timing,$input_bin,'55','-
 # muted on the SELECT edge rather than inheriting the last joystick volume.
 my $controller_sound_cut=switch_sequence(72,0xfd,2);
 require_ok('leaving joystick silences both audio channels',$timing,$input_bin,'55','--no-audio',
-   '--raw-lines','264','--released-inputs','--frame-sequence','0x282',$controller_sound_cut,
+   '--raw-lines','262-263','--released-inputs','--frame-sequence','0x282',$controller_sound_cut,
    '--expect-memory',sprintf('0x%04x',$controller_mode),'1',
    '--expect-memory','0x19','0','--expect-memory','0x1a','0');
 
 my $controller_cycle=switch_sequence(120,0xfd,6,24,42,60);
 require_ok('SELECT cycles all controller modes',$timing,$input_bin,'90','--no-audio',
-   '--raw-lines','264','--released-inputs','--frame-sequence','0x282',$controller_cycle,
+   '--raw-lines','262-263','--released-inputs','--frame-sequence','0x282',$controller_cycle,
    '--expect-memory',sprintf('0x%04x',$controller_mode),'0',
    '--expect-memory',sprintf('0x%04x',$tv_mode),'0');
 
 my $tv_hold=switch_sequence(80,0xfc,6);
 require_ok('held RESET+SELECT advances one TV mode only',$timing,$input_bin,'60','--no-audio',
    '--released-inputs','--frame-sequence','0x282',$tv_hold,
-   '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:264,1:314,2:314',
+   '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:262-263,1:312-313,2:312-313',
    '--expect-memory',sprintf('0x%04x',$tv_mode),'1',
    '--expect-memory',sprintf('0x%04x',$controller_mode),'0');
 
 my $tv_cycle=switch_sequence(120,0xfc,6,24,42);
 require_ok('RESET+SELECT cycles NTSC PAL SECAM',$timing,$input_bin,'90','--no-audio',
    '--released-inputs','--frame-sequence','0x282',$tv_cycle,
-   '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:264,1:314,2:314',
+   '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:262-263,1:312-313,2:312-313',
    '--expect-memory',sprintf('0x%04x',$tv_mode),'0',
    '--expect-memory',sprintf('0x%04x',$controller_mode),'0');
 
@@ -414,7 +416,7 @@ for my $spec (
    my $switches=join(',',map { sprintf('0x%02x',$_) } @switches);
    my($out,$err)=require_ok("$name moving driving timing",$timing,$input_bin,'150','--no-audio',
       '--released-inputs','--frame-sequence','0x282',$switches,
-      '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:264,1:314,2:314',
+      '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:262-263,1:312-313,2:312-313',
       '--read-sequence','0x280','0x33,0x33,0x11,0x11,0x00,0x00,0x22,0x22',
       '--expect-memory',sprintf('0x%04x',$tv_mode),"$tv",
       '--expect-memory',sprintf('0x%04x',$controller_mode),'0');

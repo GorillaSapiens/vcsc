@@ -171,7 +171,7 @@ sub timing {
    for my$i(0..4){push@expect,'--expect-memory',address($n,"layers_$objects[$i]_y"),$c->{ys}[$i],'--expect-memory',address($n,"layers_$objects[$i]_height"),$c->{hs}[$i];}
    my$xbase=address($n,'layers_object_x');my@xs=$c->{xs}?@{$c->{xs}}:(20,130,50,110,80);
    push@expect,'--expect-memory',$xbase+$_,$xs[$_]for 0..4;
-   run("$tmp/timing","$tmp/$n.bin",$frames,'--no-audio','--released-inputs','--raw-lines','264',@expect);
+   run("$tmp/timing","$tmp/$n.bin",$frames,'--no-audio','--released-inputs','--raw-lines','262',@expect);
 }
 
 # Independent palette RGB witness, not candidate/scenery timing. Twelve unique
@@ -258,7 +258,7 @@ if(defined($edge_mode)&&$edge_mode eq'geometry'){
       $s=~s/number_of_scanlines:=6/number_of_scanlines:=$height/;
       $s=~s/ground_draw\(\);//;
       my$n="large_height_$height";build($n,$s);
-      run("$tmp/timing","$tmp/$n.bin",'60','--no-audio','--released-inputs','--raw-lines','264')if$height==192;
+      run("$tmp/timing","$tmp/$n.bin",'60','--no-audio','--released-inputs','--raw-lines','262')if$height==192;
    }
    print "vcs_layers_all_five ok\n";exit 0;
 }
@@ -319,7 +319,7 @@ CPP
       my$cpu=$timing;$cpu=~s/\Q$hook\E/$hook\n$model/ or die 'edge live hook';
       save("$tmp/edge_timing.cpp",$cpu);
       run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,"$tmp/edge_timing.cpp",$obj,'-o',"$tmp/edge_timing");
-      run("$tmp/edge_timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+      run("$tmp/edge_timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
       my$pose=sub{my$x=shift;my@positions=@xs;$positions[$p]=$positions[2+$p]=$x;
          my@sizes=@$nusiz;
          return{%$c,xs=>\@positions,nusiz=>\@sizes,frames=>[$x&3,($x+1)&3]};
@@ -379,7 +379,7 @@ for my$controls(0,1){
    my$name=$controls?'motion_controls':'motion';
    my$b=build($name,"alias LAYERS_MOTION\n".($controls?"alias LAYERS_CONTROLS\n":'').$fixture);
      $b=~/ram\s+used=45 bytes.*objects=43 bytes hardware-stack=2 bytes/s or die 'animated shared RAM budget';
-   run("$tmp/timing","$tmp/$name.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/timing","$tmp/$name.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
    my$frames=capture($name,40);my$pose;my%animation;my%modes;my$crossed=0;
    my$pose_case=sub{my$p=shift;my$c={seam=>6,ys=>[$p,$p,$p-4,$p-4,($p-5)&255],hs=>[7,7,5,7,3],frames=>[($p-4)&3,($p-3)&3]};
        if($controls){my$delta=$p&1;$c->{nusiz}=[0x20,0x20];$c->{xs}=[map{$_+$delta}(10,40,30,65,120)];}
@@ -431,7 +431,7 @@ CPP
    my$cpu=$timing;$cpu=~s/\Q$hook\E/$hook\n$model/ or die 'preview model hook';
    save("$tmp/preview_timing.cpp",$cpu);
    run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,"$tmp/preview_timing.cpp",$obj,'-o',"$tmp/preview_timing");
-   run("$tmp/preview_timing","$tmp/$n.bin",'800','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/preview_timing","$tmp/$n.bin",'800','--no-audio','--released-inputs','--raw-lines','262');
 }
 
 }
@@ -517,7 +517,7 @@ CPP
       my($offset,$table,$digit)=@$entry;my$ptr=address($n,"vcs_two_plus_two_font_$table")+$digit*8;
       push@expect,'--expect-memory',$a+$offset,$ptr&255,'--expect-memory',$a+1+$offset,$ptr>>8;
    }
-   run("$tmp/score_timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','264',@expect);
+   run("$tmp/score_timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','262',@expect);
    if($order eq'above'){
        my@position_cases=([0,0,0,0,0],[119,119,119,119,119],[0,119,1,118,60]);
        push@position_cases,[120,120,120,120,120],[159,159,159,159,159],[0,159,120,149,158]
@@ -526,13 +526,13 @@ CPP
          my$alt=$s;for my$i(0..4){$alt=~s/(layers_object_x\[$i\]:=)\d+;/$1$positions->[$i];/ or die 'position proof';}
          my$variant='visible_intro_'.join('_',@$positions);build($variant,$alt);
          address($variant,'layers_object_x')==address($n,'layers_object_x')or die 'position proof RAM layout changed';
-          run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+          run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
           logical_image(capture($variant)->[0],{%$c,xs=>$positions},$first+20,0) if defined$above_sweep;
       }
       for my$players([0,0],[5,7],[255,255]){
          my$alt=$s;for my$p(0..1){$alt=~s/(layers_player${p}_y:=)38;/$1$players->[$p];/ or die 'priming proof';}
          my$variant='visible_prime_'.join('_',@$players);build($variant,$alt);
-         run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+         run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
       }
    }
    my$image=capture($n)->[0];my$game_origin=$first+($order eq'above'?20:0);
@@ -596,7 +596,7 @@ CPP
        $live_cpu=~s/(if \(layers_stage==1\) \{ layers_frame_start=virtual_cycles; layers_resp=0; \})/$1\n$model/ or die 'full-X model hook';
        save("$tmp/full_x_timing.cpp",$live_cpu);
        run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,"$tmp/full_x_timing.cpp",$obj,'-o',"$tmp/full_x_timing");
-       run("$tmp/full_x_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+       run("$tmp/full_x_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
        my$images=capture($variant,160);my@matches;
        my$at=sub{my$phase=shift;return{%$pose,xs=>[map{($_+$phase)%160}@xs]};};
        for my$phase(0..159){push@matches,$phase if eval{logical_image($images->[0],$at->($phase),$game_origin,0);1};}
@@ -614,7 +614,7 @@ CPP
           my$bad=$s;$bad=~s!layers/all_five_intro.c26!$tmp/old_visible_intro.c26! or die 'historical intro binding';
           $bad=~s/(layers_object_x\[\d\]:=)\d+;/${1}159;/g;
           build('historical_full_x',$bad);
-          eval{run("$tmp/score_timing","$tmp/historical_full_x.bin",'60','--no-audio','--released-inputs','--raw-lines','264');1}
+          eval{run("$tmp/score_timing","$tmp/historical_full_x.bin",'60','--no-audio','--released-inputs','--raw-lines','262');1}
              and die 'historical full-X overrun was accepted';
           $@=~/score-above RESP position\/phase mismatch|score-above positioning deadline mismatch/ or die "historical intro rejected for wrong reason: $@";
        }
@@ -632,7 +632,7 @@ CPP
          $alt=~s/layers_player${p}_graphics:=p$p;/asm lda #<{p$p + $off}; asm sta.z layers_player${p}_graphics; asm lda #>{p$p + $off}; asm sta.z layers_player${p}_graphics + 1;/ or die 'score sprite frame';
       }
       my$variant="${n}_${left}_$right";build($variant,$alt);
-      run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+      run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
       my$rgb=capture($variant)->[0];my$pose={%$c,frames=>[$frame0,$frame1]};
       logical_image($rgb,$pose,$game_origin,1);$score_image->($rgb,$left,$right,$placement);
    }
@@ -643,7 +643,7 @@ CPP
          my$moving_ram=$order eq'above'?60:55;my$moving_data=$moving_ram-2;
          $budget=~/ram\s+used=$moving_ram bytes.*objects=$moving_data bytes hardware-stack=2 bytes/s or die 'moving score RAM budget';
       address($variant,'layers_object_x')==address($n,'layers_object_x')or die 'moving score RAM layout changed';
-      run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+      run("$tmp/score_timing","$tmp/$variant.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
       my$images=capture($variant,40);my@left;
       for my$v(0..99){push@left,$v if eval{$score_image->($images->[0],$v,($v+22)%100);1};}
       @left==1 or die 'moving score value is not uniquely identifiable';
@@ -669,7 +669,7 @@ CPP
        save("$tmp/wrong_score_pointer.c26",$bad);
        my$alt=$s;$alt=~s!layers/score.c26!$tmp/wrong_score_pointer.c26!;
        my$variant="${n}_wrong_pointer";build($variant,$alt);
-      eval{run("$tmp/score_timing","$tmp/$variant.bin",'200','--no-audio','--released-inputs','--raw-lines','264',@expect);1}
+      eval{run("$tmp/score_timing","$tmp/$variant.bin",'200','--no-audio','--released-inputs','--raw-lines','262',@expect);1}
           and die 'wrong score pointer bytes were accepted';
        $@=~/memory .*expected/ or die 'score pointer mutation rejected for wrong reason';
    }
@@ -702,7 +702,7 @@ for my$mode(qw(three uniform repeated)){
       $s=~s/number_of_scanlines:=6/number_of_scanlines:=96/;
       $s=~s/ground_draw\(\)/sky_draw()/;
    }
-   build($mode,$s);run("$tmp/timing","$tmp/$mode.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   build($mode,$s);run("$tmp/timing","$tmp/$mode.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
 }
 for my$row('0x00000000','0xffffffff','0x00700000') {for my$height(4,6){
    my$c={%{$cases[0]},seam=>$height};my$s=source($c);
@@ -710,7 +710,7 @@ for my$row('0x00000000','0xffffffff','0x00700000') {for my$height(4,6){
    $s=~s/pf_color:=0x[0-9a-f]+/pf_color:=14/g;
    $s=~s/bk_color:=0x[0-9a-f]+/bk_color:=0/g;
    my$n="constant_fold_${row}_$height";build($n,$s);
-   run("$tmp/timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
 }}
 for my$height(0,1,3,255,256,-2){my$s=source($cases[0]);$s=~s/number_of_scanlines:=6/number_of_scanlines:=$height/;
    eval{build("bad_height_$height",$s);1}and die"invalid height $height accepted";
@@ -723,7 +723,7 @@ for my$mutation(['pf_color:=0x46','pf_color:=256'],['bk_color:=0xc2','bk_color:=
    my$bad=slurp("$repo/libraries/vcs/layers/all_five_section.c26");
    $bad=~s/asm stx GRP0;/asm nop; asm stx GRP0;/ or die 'phase mutation';save("$tmp/wrong_phase_component.c26",$bad);
    my$s=source($cases[0]);$s=~s!layers/all_five_section.c26!$tmp/wrong_phase_component.c26!g;
-   eval{build('bad_phase',$s);run("$tmp/timing","$tmp/bad_phase.bin",'200','--no-audio','--released-inputs','--raw-lines','264');1}
+   eval{build('bad_phase',$s);run("$tmp/timing","$tmp/bad_phase.bin",'200','--no-audio','--released-inputs','--raw-lines','262');1}
       and die 'shifted object phase accepted';
 }
 {

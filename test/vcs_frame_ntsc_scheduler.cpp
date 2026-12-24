@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xf000;
@@ -25,14 +26,6 @@ constexpr uint16_t kT1024t = 0x0297;
 
 struct WriteEvent { uint16_t address; uint8_t value; };
 struct TimedWrite { uint64_t cycle; uint16_t address; uint8_t value; };
-struct Timer {
-   bool active = false;
-   uint64_t start = 0;
-   uint16_t divisor = 1;
-   uint8_t loaded = 0;
-   bool underflowed = false;
-   bool interrupt_flag = false;
-};
 
 uint8_t memory_image[65536];
 uint64_t virtual_cycles = 0;
@@ -42,43 +35,18 @@ std::vector<uint64_t> vsync_deassertions;
 std::vector<TimedWrite> vblank_writes;
 std::vector<TimedWrite> timer_writes;
 bool vsync_asserted = false;
-Timer timer;
+RiotTimer timer;
+mos6502 *timing_cpu = nullptr;
 
 [[noreturn]] void fail(const std::string &message) {
    std::fprintf(stderr, "vcs_frame_ntsc_scheduler: %s\n", message.c_str());
    std::exit(1);
 }
 
-void sync_timer() {
-   if (!timer.active || timer.underflowed) return;
-   const uint64_t elapsed = virtual_cycles - timer.start;
-   const uint64_t threshold = (uint64_t(timer.loaded) + 1) * timer.divisor;
-   if (elapsed >= threshold) {
-      timer.underflowed = true;
-      timer.interrupt_flag = true;
-   }
-}
-
-uint8_t current_timer_value() {
-   if (!timer.active) return memory_image[kIntim];
-   const uint64_t elapsed = virtual_cycles - timer.start;
-   const uint64_t threshold = (uint64_t(timer.loaded) + 1) * timer.divisor;
-   if (elapsed < threshold) {
-      return static_cast<uint8_t>(timer.loaded - elapsed / timer.divisor);
-   }
-   return static_cast<uint8_t>(255 - ((elapsed - threshold) & 255));
-}
-
 uint8_t read_bus(uint16_t address) {
-   if (address == kTimint) {
-      sync_timer();
-      return timer.interrupt_flag ? 0x80 : 0;
-   }
-   if (address == kIntim) {
-      sync_timer();
-      const uint8_t value = current_timer_value();
-      timer.interrupt_flag = false;
-      return value;
+   if (timer.active() && (address == kTimint || address == kIntim)) {
+      const uint64_t cycle = virtual_cycles + timing_cpu->GetOperandReadCycle();
+      return address == kIntim ? timer.read(cycle) : timer.interrupt(cycle) ? 0x80 : 0;
    }
    return memory_image[address];
 }
@@ -91,25 +59,15 @@ void write_bus(uint16_t address, uint8_t value) {
 void clock_cycle(mos6502 *) {}
 
 void load_timer(uint16_t address, uint8_t value) {
-   timer.active = true;
-   timer.start = virtual_cycles;
-   timer.loaded = value;
-   timer.underflowed = false;
-   timer.interrupt_flag = false;
-   switch (address) {
-      case kTim1t: timer.divisor = 1; break;
-      case kTim8t: timer.divisor = 8; break;
-      case kTim64t: timer.divisor = 64; break;
-      case kT1024t: timer.divisor = 1024; break;
-      default: std::abort();
-   }
+   constexpr uint16_t dividers[] = {1, 8, 64, 1024};
+   timer.load(virtual_cycles, dividers[address - kTim1t], value);
 }
 
 void apply_writes() {
    for (const WriteEvent &event : pending_writes) {
       if (event.address == kWsync) {
          const uint64_t within = virtual_cycles % kCyclesPerLine;
-         virtual_cycles += within ? kCyclesPerLine - within : kCyclesPerLine;
+         virtual_cycles += (kCyclesPerLine - within) % kCyclesPerLine;
       }
       else if (event.address == kVsync) {
          const bool next = (event.value & 2) != 0;
@@ -139,18 +97,18 @@ const TimedWrite &find_vblank(uint64_t start, uint64_t end, uint8_t value,
 }
 
 void check_mode(const std::string &mode, uint16_t flag_address) {
-   uint64_t expected_lines = 264;
+   uint64_t expected_lines = 262;
    uint8_t expected_flags = 0;
-   uint64_t clear_offset = 40;
-   uint64_t overscan_offset = 232;
+   uint64_t clear_offset = 39;
+   uint64_t overscan_offset = 231;
    if (mode == "vblank-overrun") {
-      expected_lines = 265;
+      expected_lines = 264;
       expected_flags = 1;
       clear_offset = 41;
       overscan_offset = 233;
    }
    else if (mode == "overscan-overrun") {
-      expected_lines = 265;
+      expected_lines = 264;
       expected_flags = 2;
    }
    else if (mode != "normal" && mode != "boundary") {
@@ -229,6 +187,7 @@ int main(int argc, char **argv) {
    if (rom.gcount() != static_cast<std::streamsize>(kRomSize)) fail("ROM is not 4K");
 
    mos6502 cpu(read_bus, write_bus, clock_cycle);
+   timing_cpu = &cpu;
    cpu.Reset();
    uint64_t cpu_cycles = 0;
    constexpr uint64_t kInstructionLimit = 20000000;
