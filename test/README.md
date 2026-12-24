@@ -175,12 +175,11 @@ driver/vcsc -I libraries/vcs -DHEART_COMPOSITION_BELOW=1 \
 
 `vcs_heart_score_stella.pl` captures exact recorded frames
 200,216,232,248,264,280 and 296,312,328,344,360,376, comparing both cycles against
-the twelve composition digests. Six above-order digests were corrected after
-the handoff bug described below; the other 48 raster digests are unchanged.
-The standalone heart, marker and low-count raster checks remain unchanged. The private scene
-freezes the reviewed artwork/layout rather than making editable public examples
-serve as golden images. Capture uses the bounded RawStream adapter; failure
-diagnostics are retained and process groups are cleaned on success or failure.
+the twelve composition digests. It also checks standalone hearts, marker
+prefixes, and low-count rasters. The private scene freezes the reviewed artwork
+rather than making editable public examples serve as golden images. Consecutive
+RawStream records verify 262-line frames in the private compositions and all
+three public ROMs, including a complete automatic heart sweep.
 
 `vcs_heart_score_controls.pl` independently executes the real public interactive
 ROMs with frame-indexed CPU bus inputs: individual P0/P1/Ball motion, all limits,
@@ -188,11 +187,12 @@ SELECT debounce, one-shot right-stick actions, health/marker saturation, directi
 roll suppression and RESET. It learns the editable initial pose, then checks
 relative effects; it does not compare public art or RGB. The same driver verifies
 600 frames of each preset ROM against an independent state/phase model, rejects
-any joystick/console reads by that fixture, and checks its fixed 266-line raw
+any joystick/console reads by that fixture, and checks its fixed 264-line raw
 minimal-harness period and safe visible boundary. Both public and private ROMs
 must restore players at the independent cycle `17+5*(1+(X+2)/15)` and keep the
-20216-cycle raw harness period. Only RESET may interrupt a frame. A negative
-control reinstates the historical ten-cycle delay and must fail the phase guard.
+20064-cycle raw harness period (264 harness lines, 262 in Stella). Only RESET
+may interrupt a frame. A negative control reinstates the historical ten-cycle
+delay and must fail the phase guard.
 
 `vcs_heart_handoff_positions.pl` independently checks native pixels at 24 X
 coordinates (all 15 fine-motion residues and both endpoints) for both players,

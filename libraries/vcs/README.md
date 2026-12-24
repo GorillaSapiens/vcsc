@@ -55,7 +55,7 @@ Cartridge profiles live under mapper-named subdirectories. Directory names use S
   applications may choose `initial_color:=0` and set the visible colour in their
   initialization routine, avoiding a nonzero-DATA startup copier.
 - `three_plus_three_score_component.c26` ... dual score with independent three-digit packed-BCD values and colors, centered as X=20,36,52 and X=100,116,132; `glyph_rows:=8` by default, shorter score fonts are tightly packed, and optional compile-time two/four-paddle sampling uses deterministic score-line slots
-- `heart_score_component.c26` ... fixed-footprint 0..11 heart meter with half-heart steps derived from Thomas Jentzsch's 11-Invaders renderer; seven-line default profile, optional compile-time top/bottom playfield line markers, 12-pixel heart pitch, exact full/half left-prefix geometry
+- `heart_score_component.c26` ... fixed-footprint 0..11 heart meter with half-heart steps derived from Thomas Jentzsch's 11-Invaders renderer; nine-line default profile, optional compile-time top/bottom playfield line markers, 12-pixel heart pitch, exact full/half left-prefix geometry
 - `two_paddles.c26` ... two analog CX30-style paddles plus both fire buttons on either controller port, with explicit VBLANK dump/charge ownership, multi-frame raw timing, and bounded score-renderer probe helpers
 - `keypad_controller.c26` ... one 12-key Atari-style keypad on either controller port, with explicit row selection, caller-owned settle timing, stable 12-bit state, and press/release edge masks
 - `driving_controller.c26` ... one Atari Indy 500 driving controller on either port, with Gray-code direction decoding, signed per-sample step/per-frame delta, skipped-state direction preservation, and live fire-button state
@@ -392,7 +392,7 @@ health_color := 0x46;
 ```
 
 For whole icons only, `whole_only:=1` removes the half-state byte and half
-renderers, uses seven RAM bytes, and keeps the same seven-line draw schedule.
+renderers, uses seven RAM bytes, and keeps the same nine-line draw schedule.
 Six optional byte parameters supply a different glyph, top to bottom:
 
 ```vcsc
@@ -424,8 +424,9 @@ health_line_color := 0xc6;
 Each marker segment is eight pixels wide on the same 12-pixel pitch as a heart,
 so the eleven possible origins remain X=16,28,...,136. `lines` is independent
 of `score`/`half`; changing one does not clamp or otherwise modify the other.
-The enabled profile keeps the heart renderer itself unchanged and spends its
-extra scanlines entirely on the playfield markers and blank separation.
+The enabled profile keeps the six heart rows unchanged. It adds a top marker
+before the setup lines and draws the bottom marker on the cleanup line
+immediately after the hearts.
 
 The twelve full-heart renderer variants and twelve half-control variants execute
 directly from ROM. Full renderers are the 45-byte prepatched Jentzsch streams.
@@ -444,10 +445,10 @@ being left as VBLANK state for a later visible component to preserve. The setup
 line uses paired RESP0/RESP1 strobes plus a late positioning HMOVE, then restores
 the normal Jentzsch NUSIZ/HMP values before the first heart row. Stella 7.0
 certification locks all 23 visible values (`0`, `0.5`, ... `10.5`, `11`) plus
-the `11+half` clamp case, and preserves the original twelve full-heart hashes
-unchanged.
+the `11+half` clamp case. The 262-line timing correction leaves the full- and
+half-heart pixels unchanged.
 
-The default component consumes exactly **seven visible scanlines**. The
+The default component consumes exactly **nine visible scanlines**. The
 `line_markers:=1` profile consumes **ten visible scanlines**. Both enter `draw()`
 at cycle 3 and return at cycle 0 after their terminal `WSYNC`. The heart portion
 owns P0/P1; half-heart pixels use no Ball or missile graphics. The visible setup

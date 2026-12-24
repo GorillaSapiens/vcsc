@@ -28,6 +28,34 @@ sub spawn {
    eval { setpgid($p,$p) }; $children{$p}=1; return$p;
 }
 
+# The screenshot height is a viewport size, not the NTSC frame length.
+# Check consecutive native FRAM records after Stella's startup transition.
+sub check_frame_timing {
+   my($dir,$last_frame)=@_;
+   my@raw=glob("$dir/rawstream-*/capture.raw");
+   @raw==1 or die "$dir: expected one RawStream capture\n";
+   open(my$f,'<:raw',$raw[0]) or die "read $raw[0]: $!\n";
+   my($last,$next)=(undef,4);
+   while ($next<=$last_frame) {
+      read($f,my$header,8)==8 or die "$dir: missing native frame $next\n";
+      my($tag,$size)=unpack('a4V',$header);
+      if($tag eq 'FRAM') {
+         $size>=14 && read($f,my$data,14)==14 or die "$dir: short FRAM header\n";
+         $size-=14;
+         my($cycle,$frame,$lines)=unpack('Q<Vv',$data);
+         if($frame>=4) {
+            $frame==$next++ or die "$dir: nonconsecutive frame $frame\n";
+            $lines==262 && (!defined($last) || $cycle-$last==262*76)
+               or die "$dir: frame $frame has $lines lines; expected a 262-line NTSC period\n";
+            $last=$cycle;
+         }
+      }
+      seek($f,$size,1) or die "seek $raw[0]: $!\n";
+   }
+   close($f) or die "close $raw[0]: $!\n";
+   unlink($raw[0]) or die "remove $raw[0]: $!\n";
+}
+
 @ARGV==2 or die "usage: $0 REPO TMP\n";
 my $repo=abs_path($ARGV[0]) or die "resolve repo\n";
 my $tmp=$ARGV[1]; make_path($tmp); $tmp=abs_path($tmp);
@@ -42,47 +70,47 @@ my $line_source=File::Spec->catfile($repo,qw(test fixtures heart_score lines.c26
 my $keys=File::Spec->catfile($repo,qw(test stella_snapshot_keys.pl));
 my $digest=File::Spec->catfile($repo,qw(test stella_png_rgb_digest.pl));
 my @wanted_full=(
-'320 x 228 886f3e370499d568119b2e5958a2b778abbc45cda3e050ecd5f4051cab830ec6',
-'320 x 228 5720092920966b0bbcaf357f7981e8192f3724c652551c6a8e796e444334bf02',
-'320 x 228 5fa062f652de8b43875a1f15b1105f31ba5ab269da3907fe0780d385c55f2896',
-'320 x 228 36497f3a9ad18b9d0223dbf2bed17c604632cf460a78ba5bd44ba94fb057e9e7',
-'320 x 228 cfef7b04b326925b0293e519a5ee7beb63da6fe8a0679dcd13a2053be3a0c7f8',
-'320 x 228 9d8fcfa3e2426da924f6d5808572d8a9b86d7ce9fe3cc88aef57ccbb26c0aa83',
-'320 x 228 085faba4d704cc5b0c0c618f1975e2b2d1bf9dcf105433e01f69ba9f3c2cd004',
-'320 x 228 d452f14a3f232787afc03929d613102a5364290752fbbcdc06d589c7f3154914',
-'320 x 228 3876460aa952798667d07f1733b5d851f418b6d0dd0b352e6d08f8e03cc5796e',
-'320 x 228 3d426bd5de5af558b53122aca20d44cfe1939d3fad3ede047f2c444958d1331a',
-'320 x 228 906203811de9cc3a39ae0e68a8acf5b1fbb3fd5e8384a7955917c3aec3886c5f',
-'320 x 228 8f6a51ac3e0df1b1683758cbfe7dcf13c965b2ce6565bc864734cf132f501eac',
+'320 x 228 21599a076ccc515c2df4ef77c98784b7b8e2b4043a2ab92041a42de96c35e6bb',
+'320 x 228 ee5537469ccb0e4149dd05d0359f08cc8da61888a0d303f1c313ce27241adcfe',
+'320 x 228 15782f2de260eb17711d49da75120d9629410ee40afee1188a04cf4357c07f10',
+'320 x 228 e9d14567f703b5b1dc2f33a2d5997f5695ab28f87a16ed738082899f9fe49f96',
+'320 x 228 07469e83ba9c661594ba63d3a7f2242003903cbe8354480e3c91f638b6455444',
+'320 x 228 2a4e0e27e9b3bc730ff45c8cd56b6b0a3ab4b1a94a1bd1f50f1d39c7b2f7c5a4',
+'320 x 228 0a13e77dbc47f5750c8b9c111bf044363681bbcc63092b8a65ad8de791cd182c',
+'320 x 228 e3dd49b716d03070af2b7acbf96efa16957f30743d583fe3d8ff354cd148bfab',
+'320 x 228 bec3dff2678675382f29882f697ddc04538dccf717e105440c503e9b575e12dd',
+'320 x 228 978d02d6a58aa623192284bec8b2f3f2f813bcf96a4e571139c2fb03bcbc8a86',
+'320 x 228 91c26aa0fefe89d09278ee0d539270f773a6dc376ce21b7e48021f34782dfa0a',
+'320 x 228 08da3faaaf75ffab6081417a6da512eef933f6c7c232b8a49d63fbc7b329a5bf',
 );
 my @wanted_half=(
-'320 x 228 b10182e48eca7d97d8f42cccaf46b97be080eba511f69b2766fb34265b6f046d',
-'320 x 228 6d5a17fcafeb39cea2da9f7291be02c706e51363d97aa17ef48d629c4010cb8d',
-'320 x 228 e4500ca971b8ed323609013cca2b4d42ada83512ebd976dbbab6a1d04fa960b4',
-'320 x 228 3526eec635bc924451c891215886fb352c4d64da72ca23a8df65307d9065e1b7',
-'320 x 228 d1200de65fe09bf2295bb75ed9abbfac218dc6d76aad80ad5b7aa502e56cb11a',
-'320 x 228 62a828766ef7260961fdc0afd07273891f0dfa11cced7a96b54e0e2a01464d45',
-'320 x 228 b8e8ef7ed4d70e613523987933d37a990133161da7d3e7a30f4561df4cb1fdbf',
-'320 x 228 0e7dd85d818be161a1e0c318df241dc4ceb2e17f70cc4bdfa286c4ac8de2304f',
-'320 x 228 f339284c0ad2ab05bf1912d03d115f58a4b278145e48372254581a8a1eee68e1',
-'320 x 228 f66e0f4904d9ae5ec9dbf33b4f532dfca5bc0c3ef25410e14b626786ada46f67',
-'320 x 228 61acf0d5927fda0bcd2cb29353ce9a9a75a9a47d22751736d4ce27c92323bbb3',
-'320 x 228 8f6a51ac3e0df1b1683758cbfe7dcf13c965b2ce6565bc864734cf132f501eac',
+'320 x 228 389b6ae4a2a761720a0a0bfbc4ab8928852a23147e14bc7680bda133baa4ad99',
+'320 x 228 ff8330ea94b743aaab20a6ab8294ccf862d99e642d630f1022a470f0aa0e2b75',
+'320 x 228 b80d9b7b6a830b657fe7acc390165464eb721775bd900adc92e7b4a9bd6cd8ba',
+'320 x 228 1076c6482e0d8e6e26f91efaafdbe49c1dd463cbf825c8da15266818b8fc3b84',
+'320 x 228 2ee8777dcf9916505de4e5e1f606390f103810ea2e5db624afe9b1966c88189b',
+'320 x 228 6132b7f8e5503d1e2ebf1062cb02fa6d6356e39e9b7f758fe24578c9947238a3',
+'320 x 228 716e155c1209c9f22a6ddb6731569b04b714643ef3acd378e3b484ef1862362f',
+'320 x 228 9663dd0307e513a7c74bd9a82b983a0b73e064797dad6e55cc0132d9b89a3770',
+'320 x 228 d5fd479e8e60c7975b3356b3b2bb5b73f2df5a5ecc43d96835abf50b09e2ce0e',
+'320 x 228 d77d4a99ef9a7bab79e2688678aa1407316b4f006df07adbd87d2c10ab7f612a',
+'320 x 228 9746f89cec65029e457c9c26fd6794cbb93b790a1afd063d6899131aab165429',
+'320 x 228 08da3faaaf75ffab6081417a6da512eef933f6c7c232b8a49d63fbc7b329a5bf',
 );
 
 my @wanted_lines=(
-'320 x 228 62a828766ef7260961fdc0afd07273891f0dfa11cced7a96b54e0e2a01464d45',
-'320 x 228 5315350d47938c0b1ebcd8e271be532c60b921bd94d542d0ad1803667f967b4c',
-'320 x 228 8287ef17c47e4b068371feda948228bd15c8b4762f861636f8e059a711258366',
-'320 x 228 a09609f4cac61a61641a4b18f9e32c099ca801754849eb6923bf0c066741ae3e',
-'320 x 228 d06a50a72af9d201e8f17a6bd8364ea0309a43dbf719aa028e9dff35992d698a',
-'320 x 228 2611c21075fcd6f54ac3dc81aab34b79bb21f6830eaeab0f253e284ade66289e',
-'320 x 228 672a0a0152f3c05744b3c563d9f1548b4fc2204c36bd5855e73a4f3312b6e76e',
-'320 x 228 b6b83c6543dff76a1b8acf941bb62a4c7ec3529191da0ee165eaacfb2d803e84',
-'320 x 228 536c4e5311383d0af969bea5cd751452fb39010ef178b50d3dcedbc280c1c5c6',
-'320 x 228 7b94550877141054e07fdf22107a1093068b82962b6929245f6bc5e1bec88336',
-'320 x 228 e0314a4bce3558cff4d555e16b3dfd45f4fb29833f0de09937b8d54fcd214507',
-'320 x 228 9197e1098213f5fbd592a1abcdc6c9749ae7c5db474d6b1b60e8ad5c2305d2b7',
+'320 x 228 6132b7f8e5503d1e2ebf1062cb02fa6d6356e39e9b7f758fe24578c9947238a3',
+'320 x 228 337b1428afe70dcec4bf45ba45092a5c606281af58aaa7d5c7afa47b093b9977',
+'320 x 228 0511db7046d21a956e8c7e3ee535615bdd76fc8f9eccb1d55c53277aa537ffcd',
+'320 x 228 9703df34ecbe02463347a26ee01d10e5a2b3c5eb7f587c15dc1dae47095e3207',
+'320 x 228 c4ea692ace2831c7dc02e0bcc44ec468d267135e419d7b47201b2f82b730e9d2',
+'320 x 228 b02f73a358c06e2ece043c91db84d7061806f8edbec79e01733697ad279f58ef',
+'320 x 228 b002d07d8c461973f1ed8e420f4c9b89886a248e5e6666d84f89c0c1ff76ac32',
+'320 x 228 b7862b1502096dbd552a7c2dbf7c9f384195b7b5118f146cc2f0867d5dbe0737',
+'320 x 228 bbfef98fd43dec2aa5da97c5655344c5f0356d0c0309a9ae3a71f9a9ab927c92',
+'320 x 228 346f886f0ea84b70bad07db1730d0e84bb61db63026fdfad7d020db74f6d97ef',
+'320 x 228 05fe8f15ac2b09a320168b831f166d130a00a1af48c36b3d7a1d2da02b2e6ad0',
+'320 x 228 5edfd5208f8dba19421ce29592650ef18bfbf9546098118b0157a07effccffd5',
 );
 
 my($display)=vcsc_reserve_x_display(180,50);
@@ -116,9 +144,8 @@ for my $half (0,1) {
 
 # Compile-time-enabled marker certification. The heart state stays fixed at 5.5
 # while the independent runtime marker count walks all twelve 0..11 prefixes.
-# The hashes lock both top and bottom marker lines, the blank separation, and
-# exact 8-pixel / 12-pixel-pitch alignment without changing the default heart
-# profile above.
+# The hashes lock both marker lines, the six heart rows, and exact 8-pixel /
+# 12-pixel-pitch alignment.
 for my $lines (0..11) {
    my $rom=File::Spec->catfile($tmp,"heart_score_lines_${lines}.bin");
    ok("build heart line markers $lines",$driver,'-I',$vcs,"-DHEART_LINES=$lines",$line_source,'-o',$rom);
@@ -144,20 +171,20 @@ for my $lines (0..11) {
 # spatial and CPU phase oracles prevent blessing misplaced sprites as goldens.
 my %demo_wanted=(
    above=>{
-      neutral=>'320 x 228 c972657abef9f97641cf41d85b0dbbb67ea9681ede24bb7bd522e72b8914ba37',
-      score_up=>'320 x 228 778b0dd4a5b54b9ed7f4a3a33517ae734416f3423cec8d8643a47e312f113578',
-      score_down=>'320 x 228 879c28855aa9d17d65400bb3b542a36767694ad18f175094603ffe5586ede4c1',
-      lines_down=>'320 x 228 70a5ae32a171e1e3f05f7b3440a536e928a57f35e7ccc1491c9e86099d8dd99e',
-      lines_up=>'320 x 228 8af7cfc73288530a56fcbf288597f3a27af844f83d9feb7459d06b1982b7b22f',
-      move_right=>'320 x 228 41e3cfc0013e98ffd65483596feaa4c2cb09a3f17ac9b4ef7d068d4f03cc6d9b',
+      neutral=>'320 x 228 1b25bf80650ac536e06df6950117e3fa304c3796491d0d39e6621d304fda6924',
+      score_up=>'320 x 228 52b704e522293e81b30b2a8ddd649835315cbc019b37a2cfff72c387a071a146',
+      score_down=>'320 x 228 fc2b53adaa395d13d0c177f442fdf534c7c3f7cb06822cc4f3f2e7a09fe30aa2',
+      lines_down=>'320 x 228 e9a715099741be125d419b183607d7204876db853521672dd6c016770794fd76',
+      lines_up=>'320 x 228 fd8584dcff41d0f6b3836b67517b1f30d9e870258a17f20dfae3b0c05f00f4e4',
+      move_right=>'320 x 228 6d8c367d57424ad379ff6d5a5ea4de998f76f81f3907b3b09a0a6924b47c37f6',
    },
    below=>{
-      neutral=>'320 x 228 7083145d48ad7c35498c1696aa46b9ebb082823753be546c6d2b4c3aea0761cc',
-      score_up=>'320 x 228 4390ac863850c8bf91a3b83d15a3dd041da9a98f2945230dd6d1db5b13a8c2c5',
-      score_down=>'320 x 228 ba0d4155847ffd322420fcdebc0663657e911c4e506754718f468bb1f90f86bb',
-      lines_down=>'320 x 228 b27dc3a50ea3b5de2ef3b1082b702a58bb360688c43b4ddd5576f7bc78d01923',
-      lines_up=>'320 x 228 16d09e69f58b29e4f9f44a9f7e6997725807e3a5ab28412d74adefd778d431f9',
-      move_right=>'320 x 228 2edd8ba30573515878bee6c09c0b66d2cffecec18f353215725fea49d6007954',
+      neutral=>'320 x 228 073feb0f8d9b49257d9eea865245ad98f37b8778f56642247c14929de970fdf8',
+      score_up=>'320 x 228 33e72da7c9c205d5177f7ae8ba58881f615c2337a09a5f1f0d9a8571f51b02cc',
+      score_down=>'320 x 228 4c251f2c0905aadc5c794fc1ce3ae06e54c07d39ef92d6d41578214cce55916c',
+      lines_down=>'320 x 228 b4f51cbd9a0d08ad43f9935c08ad367a21dd45baf9315176d82b7cec7c4729b0',
+      lines_up=>'320 x 228 fdba9b6af921ffacc299f415810b877f8060f9842e047fd58e6702f85102e148',
+      move_right=>'320 x 228 ed712785731ea2c8d06f5af59a1b586d2962d22ca563639afae874bd474342b9',
    },
 );
 my @demo_states=qw(neutral score_up score_down lines_down lines_up move_right);
@@ -167,6 +194,7 @@ my @demo_states=qw(neutral score_up score_down lines_down lines_up move_right);
 my @demo_frames=map { my$cycle=$_; map {200+$cycle*96+$_*16} 0..5 } 0..1;
 my $sequence_source=File::Spec->catfile($repo,qw(test fixtures heart_score composition_sequence.c26));
 for my $kind (qw(above below)) {
+   local $ENV{VCSC_KEEP_RAWSTREAM}=1;
    my $rom=File::Spec->catfile($tmp,"heart_score_${kind}_sequence.bin");
    ok("build heart score $kind sequence",$driver,'-I',$vcs,
       '-DHEART_COMPOSITION_BELOW='.($kind eq 'below'?1:0),$sequence_source,'-o',$rom);
@@ -179,6 +207,7 @@ for my $kind (qw(above below)) {
    my $pid=spawn("$tmp/stella_${kind}_sequence.log",@cmd);
    my @png=vcsc_stella_wait_snapshots("$demo_snap/*.png",scalar@demo_frames);
    terminate($pid); @png==@demo_frames or die "missing heart score $kind sequence frames\n";
+   check_frame_timing($demo_snap,$demo_frames[-1]);
    for my$i(0..$#demo_frames) {
       my$frame=$demo_frames[$i]; my$label=$demo_states[$i%6];
       my$path=File::Spec->catfile($demo_snap,sprintf('frame_%08d.png',$frame));
@@ -224,6 +253,26 @@ for my $case (@below_low) {
    $ae eq '' or die $ae; chomp $actual;
    $actual eq $wanted
       or die "bottom composition $label heart rows differ: actual=$actual wanted=$wanted\n";
+}
+
+# Certify the shipped ROMs too. The automatic example gets a complete sweep
+# through its 23 states; the two interactive ROMs run at their default inputs.
+for my$demo (
+   ['meter',720,'02_components/heart_score/heart_score.c26'],
+   ['above',60,'04_renderers/player_color/score_above/heart/heart_score_above_interactive.c26'],
+   ['below',60,'04_renderers/player_color/score_below/heart/heart_score_below_interactive.c26'],
+) {
+   my($label,$frame,$source)=@$demo;
+   my$dir=File::Spec->catdir($tmp,"public_$label"); make_path($dir);
+   my$rom=File::Spec->catfile($dir,'heart.bin');
+   ok("build public heart score $label",$driver,'-I',$vcs,File::Spec->catfile($repo,'examples',$source),'-o',$rom);
+   local $ENV{VCSC_KEEP_RAWSTREAM}=1;
+   ok("capture public heart score $label",vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"$dir/user"),
+      '-plr.bankrandom','0','-plr.ramrandom','0','-plr.tiarandom','0',
+      '-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0',
+      '-video','software','-turbo','1','-audio.enabled','0','-bs','4K',
+      '--capture-frames',$frame,'--capture-dir',$dir,'-exitlauncher','0','-confirmexit','0','-userdir',"$dir/user",$rom);
+   check_frame_timing($dir,$frame);
 }
 
 terminate($xpid);

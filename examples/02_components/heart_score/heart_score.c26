@@ -36,7 +36,8 @@ void main(void) {
 
       vcs_ntsc_wait_component_scanlines(92);
       health_draw();
-      vcs_ntsc_wait_scanlines(93);
+      // 92 blank + 9 heart component + 91 blank = 192 visible lines.
+      vcs_ntsc_wait_scanlines(91);
 
       vcs_ntsc_begin_overscan();
       frame_counter++;

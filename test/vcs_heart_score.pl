@@ -29,7 +29,7 @@ my $source=read_file($component);
 
 $source =~ /parameter\s+line_markers\s*:=\s*0\s*;/ or die "line-marker template parameter is missing\n";
 $source =~ /alias\s+TEMPLATE_VISIBLE_SCANLINES_VALUE\s+10/ or die "enabled line-marker height is not 10 scanlines\n";
-$source =~ /alias\s+TEMPLATE_VISIBLE_SCANLINES_VALUE\s+7/ or die "disabled heart height is not 7 scanlines\n";
+$source =~ /alias\s+TEMPLATE_VISIBLE_SCANLINES_VALUE\s+9/ or die "disabled heart height is not 9 scanlines\n";
 $source =~ /TEMPLATE_VISIBLE_SCANLINES\s*:=\s*TEMPLATE_VISIBLE_SCANLINES_VALUE/ or die "visible-line contract does not follow template profile\n";
 $source =~ /TEMPLATE_DRAW_COMPLETE_SCANLINES\s*:=\s*TEMPLATE_VISIBLE_SCANLINES_VALUE/ or die "complete-line contract does not follow template profile\n";
 for my $field (
@@ -82,8 +82,8 @@ $source =~ /State 11 deliberately draws the ordinary 11-heart maximum/
 
 $source =~ /#if TEMPLATE_line_markers.*?recommend\s+uint8_t\s+TEMPLATE_lines\s*:=\s*0.*?recommend\s+uint8_t\s+TEMPLATE_line_color\s*:=\s*0/s
    or die "enabled marker runtime state is missing or not compile-time guarded\n";
-$source =~ /TEMPLATE_draw_line\(\);.*?TEMPLATE_configure_tia\(\);.*?TEMPLATE_dispatch\(\);.*?asm sta WSYNC;.*?TEMPLATE_draw_line\(\);/s
-   or die "enabled marker draw does not bracket the historical heart renderer\n";
+$source =~ /TEMPLATE_draw_marker_bits\(\);.*?TEMPLATE_configure_tia\(\);.*?TEMPLATE_dispatch\(\);.*?TEMPLATE_draw_marker_bits\(\);/s
+   or die "enabled marker draw does not bracket the heart renderer\n";
 
 my $bin=File::Spec->catfile($tmp,'heart_score.bin');
 my $map=File::Spec->catfile($tmp,'heart_score.map');

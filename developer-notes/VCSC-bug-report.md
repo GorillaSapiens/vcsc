@@ -1180,6 +1180,11 @@ F8SC gets $4353 ("SC"). Harmless on a 6507, which has no NMI pin, but wrong in t
 10 with line markers). Its example and both heart compositions (`score_above/heart`,
 `score_below/heart`). Where: `libraries/vcs/heart_score_component.c26`, the declared count
 (`TEMPLATE_VISIBLE_SCANLINES_VALUE`, lines 91-93) against its draw.
+- [fixed] The standalone demo budgets the actual nine-line draw. The marked
+  profile fits ten lines by drawing the lower marker on the existing cleanup
+  line, preserving the heart rows and marker widths. Native Stella traces now
+  require consecutive 262-line frames in all three public ROMs and both
+  composition fixtures. Cinder Run's marker-free ROM is byte-identical.
 
 **80. The paddle example runs 263-line frames.** Its visible area starts with an extra empty
 WSYNC (`examples/03_controllers/paddle/paddle.c26`).

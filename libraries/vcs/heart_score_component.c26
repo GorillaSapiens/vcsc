@@ -11,7 +11,7 @@
 // half of the next heart through 10.5; at the 11-heart maximum it is ignored.
 //
 // Visible contract: enter TEMPLATE_draw at the canonical cycle-3 phase with
-// VBLANK clear.  It consumes seven scanlines and returns at cycle zero after
+// VBLANK clear.  It consumes nine scanlines and returns at cycle zero after
 // its terminal WSYNC.  It owns P0/P1 graphics, color, reflection, VDEL, NUSIZ,
 // horizontal motion, RESP0/RESP1, and HMOVE while drawing. Half-heart pixels
 // use the same two players only; they do not consume M0/Ball. The visible setup
@@ -19,14 +19,14 @@
 // terminal cleanup leaves M0 and Ball disabled. The default profile does not
 // touch playfield graphics, CTRLPF, or COLUPF.
 //
-// Optional compile-time line markers use the playfield on two dedicated
-// scanlines, one above and one below the hearts, with blank separation from the
-// six heart rows. Instantiate with line_markers:=1 to enable TEMPLATE_lines
+// Optional compile-time line markers use the playfield above the setup
+// scanlines and on the cleanup scanline immediately below the six heart rows.
+// Instantiate with line_markers:=1 to enable TEMPLATE_lines
 // (0..11) and TEMPLATE_line_color. The enabled profile owns/clobbers
 // PF0/PF1/PF2, CTRLPF, and COLUPF while drawing; it leaves PF graphics clear on
 // return but does not restore the predecessor's color/control values. The
-// disabled profile keeps the historical seven-line renderer and allocates no
-// marker state; the enabled profile is ten visible scanlines and 12 RAM bytes.
+// disabled profile allocates no marker state; the enabled profile is ten
+// visible scanlines and 12 RAM bytes.
 //
 // Neither profile touches VSYNC, VBLANK, the RIOT timer, audio, or collision
 // latches. A/X/Y and arithmetic flags are clobbered; hardware stack depth is
@@ -90,7 +90,7 @@ extern const uint8_t TEMPLATE_line_markers_must_be_0_or_1[0];
 #if TEMPLATE_line_markers
 alias TEMPLATE_VISIBLE_SCANLINES_VALUE 10
 #else
-alias TEMPLATE_VISIBLE_SCANLINES_VALUE 7
+alias TEMPLATE_VISIBLE_SCANLINES_VALUE 9
 #endif
 
 enum TEMPLATE_contract {
@@ -1284,11 +1284,9 @@ static void TEMPLATE_prepare_lines(void) {
    TEMPLATE_line_pf2_left := TEMPLATE_line_pf2_left_table[TEMPLATE_lines];
 }
 
-// Shared cycle-counted middle of a marker scanline.  The inline caller has
-// written left PF1/PF2 by cycle 29; the six-cycle JSR enters this helper at
-// cycle 35.  The right-half writes therefore land at the maintained asymmetric
-// playfield phases, cycles 48 and 55.  Returning at cycle 61 leaves the caller
-// enough time to clear PF2/PF1 after their final pixels and finish with WSYNC.
+// Cycle-counted middle of a marker scanline. The left PF1/PF2 writes complete
+// at cycles 25 and 31; the JSR enters here at 37. The right-half writes
+// complete at 47 and 54, leaving time to clear PF2/PF1 and finish with WSYNC.
 static void TEMPLATE_draw_line_right(void) {
    asm {
       ldy.z TEMPLATE_lines
@@ -1299,16 +1297,9 @@ static void TEMPLATE_draw_line_right(void) {
    }
 }
 
-// One marker scanline. Entry is the normal component cycle-3 phase and the
-// final WSYNC returns at cycle zero.
-static inline void TEMPLATE_draw_line(void) {
+// Shared marker raster: enter at cycle 19 with PF0, COLUPF and CTRLPF set.
+static inline void TEMPLATE_draw_marker_bits(void) {
    asm {
-      lda.z TEMPLATE_line_color
-      sta COLUPF
-      lda #0
-      sta PF0
-      lda #1
-      sta CTRLPF
       lda.z TEMPLATE_line_pf1_left
       sta PF1
       lda.z TEMPLATE_line_pf2_left
@@ -1372,10 +1363,16 @@ static inline void TEMPLATE_configure_tia(void) {
 
 require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_line_markers
-   // Top marker line. The three-cycle handoff restores the historical cycle-3
-   // phase before the unchanged seven-line heart renderer begins. Its setup
-   // scanline is the requested blank line above the six heart rows.
-   TEMPLATE_draw_line();
+   // Set marker state once. The heart raster leaves these registers alone.
+   asm {
+      lda.z TEMPLATE_line_color
+      sta COLUPF
+      lda #0
+      sta PF0
+      lda #1
+      sta CTRLPF
+   }
+   TEMPLATE_draw_marker_bits();
    asm bit.z $00;
 #endif
    TEMPLATE_configure_tia();
@@ -1405,15 +1402,21 @@ require inline void TEMPLATE_draw(void) {
       sta GRP1
       sta ENAM0
       sta ENABL
-      sta WSYNC
    }
 #if TEMPLATE_line_markers
-   // One blank scanline below the hearts, then the bottom marker.
+   // Cleanup finishes at cycle 9 on the line after the last heart row.
+   // Draw the lower marker on that line instead of blanking it and waiting
+   // another line. The top marker's color/control state is still live.
    asm {
-      sta WSYNC
-      bit.z $00
+      nop
+      nop
+      nop
+      nop
+      nop
    }
-   TEMPLATE_draw_line();
+   TEMPLATE_draw_marker_bits();
+#else
+   asm sta WSYNC;
 #endif
 }
 
