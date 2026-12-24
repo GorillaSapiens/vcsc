@@ -375,6 +375,18 @@ inline void paddle_draw(void) {
    asm {
       ldx #$d0
       ldy #0
+      ; VBLANK clears at cycle 3. All four markers are already off on the
+      ; first line (cleared at startup and after each raster). Skip the first
+      ; WSYNC and their 24-cycle write sequence, but enter the RC sample path
+      ; at cycle 24 as on later groups: 3 + 4 (loads) + 14 (NOPs) + 3 (JMP).
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      nop
+      jmp @line0_sample
       @group:
       ; Line 0: P0 boundary was prepared on the prior group's line 3. The first
       ; advance accounts the last two unsampled VBLANK scanlines; on later groups
@@ -382,6 +394,7 @@ inline void paddle_draw(void) {
       sta WSYNC
    }
    paddle_draw_even();
+   asm @line0_sample:;
    paddles_advance_pair();
    paddle_sample0();
    paddle_prepare_1();

@@ -1188,6 +1188,11 @@ F8SC gets $4353 ("SC"). Harmless on a 6507, which has no NMI pin, but wrong in t
 
 **80. The paddle example runs 263-line frames.** Its visible area starts with an extra empty
 WSYNC (`examples/03_controllers/paddle/paddle.c26`).
+- [fixed] The first visible line bypasses the extra WSYNC and redundant writes
+  of already-cleared markers, joining the normal sampling path at the same
+  cycle. Stella went from 263 to 262 lines with the raster shifted up one
+  line and otherwise unchanged. The timing test covers short and multi-frame
+  paddle charges.
 
 **81. PAL and SECAM multisprite run 313-line frames with player 0 at Y 107 to 113**, which is
 inside its allowed range: the mid-frame RESP1 line runs past cycle 76. Under a 1,250-frame
