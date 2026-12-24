@@ -1198,6 +1198,11 @@ WSYNC (`examples/03_controllers/paddle/paddle.c26`).
 inside its allowed range: the mid-frame RESP1 line runs past cycle 76. Under a 1,250-frame
 joystick sweep, 510 frames ran 313 lines. Where: `libraries/vcs/renderers/multisprite`, the
 228-line profile.
+- [fixed] P0's adjusted graphics pointer could start on the preceding page;
+  the extra indexed-load cycle pushed RESP1/WSYNC too late. The 228-line
+  profile now pads its aligned glyph block by 16 more bytes. Both PAL and
+  SECAM reproduce 313 lines at Y=107 and Y=113 on the old code; native sweeps
+  across Y=104–113 now stay at 312 lines. The 181/192-line layouts are unchanged.
 
 **82. `position_layer.c26` with x from 120 to 127** (its documented range is 0 to 127) runs
 267-line frames: a page-crossing table read pushes each WSYNC to cycle 77. No example uses it.

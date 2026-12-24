@@ -41,6 +41,35 @@ sub vcsc_stella_wait_snapshots {
    }
 }
 
+# A PNG's viewport height does not establish the native frame period. Verify
+# every consecutive FRAM record in the requested interval, then discard the
+# retained RawStream on success. Leave a failed capture intact for diagnosis.
+sub vcsc_stella_check_frame_period {
+   my($dir,$first_frame,$last_frame,$expected_lines)=@_;
+   my@raw=glob(File::Spec->catfile($dir,'rawstream-*','capture.raw'));
+   @raw==1 or die "$dir: expected one RawStream capture\n";
+   open(my$f,'<:raw',$raw[0]) or die "read $raw[0]: $!\n";
+   my($last_cycle,$next)=(undef,$first_frame);
+   while ($next<=$last_frame) {
+      read($f,my$header,8)==8 or die "$dir: missing native frame $next\n";
+      my($tag,$size)=unpack('a4V',$header);
+      if ($tag eq 'FRAM') {
+         $size>=14 && read($f,my$data,14)==14 or die "$dir: short FRAM header\n";
+         $size-=14;
+         my($cycle,$frame,$lines)=unpack('Q<Vv',$data);
+         if ($frame>=$first_frame) {
+            $frame==$next++ or die "$dir: nonconsecutive frame $frame\n";
+            $lines==$expected_lines && (!defined($last_cycle) || $cycle-$last_cycle==$expected_lines*76)
+               or die "$dir: frame $frame has $lines lines; expected a $expected_lines-line frame period\n";
+            $last_cycle=$cycle;
+         }
+      }
+      seek($f,$size,1) or die "seek $raw[0]: $!\n";
+   }
+   close($f) or die "close $raw[0]: $!\n";
+   unlink($raw[0]) or die "remove $raw[0]: $!\n";
+}
+
 sub vcsc_stella_private_env {
    my($basedir)=@_;
    defined($basedir) or die "vcsc_stella_private_env requires BASEDIR\n";

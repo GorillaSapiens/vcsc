@@ -56,6 +56,16 @@ extern const uint8_t TEMPLATE_pf1[TEMPLATE_lines_must_be_181_192_or_228];
 // standard visible field. The 181 profile spends its first two owned lines in
 // the retained P0 repositioner after an adjacent score component, then runs the
 // retained multiplexing core.
+#if TEMPLATE_lines == 228
+// VBLANK subtracts P0 Y-1 (up to 112) from the glyph pointer. Keep that
+// adjusted base in the graphics page even at the very top of the screen.
+alias TEMPLATE_PLAYER0_GRAPHICS_OFFSET 112
+alias TEMPLATE_GRAPHICS_BYTES_VALUE 161
+#else
+alias TEMPLATE_PLAYER0_GRAPHICS_OFFSET 96
+alias TEMPLATE_GRAPHICS_BYTES_VALUE 145
+#endif
+
 enum TEMPLATE_contract {
    TEMPLATE_VISIBLE_SCANLINES := TEMPLATE_lines,
    TEMPLATE_DRAW_ENTRY_CYCLE := 3,
@@ -70,8 +80,8 @@ enum TEMPLATE_contract {
    TEMPLATE_OBJECT_COUNT := 6,
    TEMPLATE_PLAYFIELD_ROWS_VALUE := TEMPLATE_PLAYFIELD_ROWS,
    TEMPLATE_PLAYFIELD_BYTES := TEMPLATE_PLAYFIELD_BYTES_VALUE,
-   TEMPLATE_GRAPHICS_BYTES := 145,
-   TEMPLATE_GRAPHICS_DATA_OFFSET := 96,
+   TEMPLATE_GRAPHICS_BYTES := TEMPLATE_GRAPHICS_BYTES_VALUE,
+   TEMPLATE_GRAPHICS_DATA_OFFSET := TEMPLATE_PLAYER0_GRAPHICS_OFFSET,
    TEMPLATE_STATE_BYTES := 67,
    TEMPLATE_PUBLIC_EXTRA_BYTES := 2,
    TEMPLATE_PERSISTENT_SORT_STORAGE := TEMPLATE_PERSISTENT_SORT_BYTES,
@@ -126,16 +136,14 @@ alias TEMPLATE_PLAYER5_COLOR TEMPLATE_state[28]
 alias TEMPLATE_PLAYER0_COLOR TEMPLATE_player0_color
 alias TEMPLATE_PLAYER0_NUSIZ TEMPLATE_player0_nusiz
 
-// The graphics block is page-aligned and intentionally starts glyph data at
-// byte 96. With the maintained Y schedules, every (ptr),Y graphics fetch then
-// stays in-page and has deterministic timing independent of surrounding ROM.
-extern const uint8_t TEMPLATE_graphics[145];
-alias TEMPLATE_PLAYER0_GRAPHICS_OFFSET 96
-alias TEMPLATE_PLAYER1_GRAPHICS_OFFSET 105
-alias TEMPLATE_PLAYER2_GRAPHICS_OFFSET 113
-alias TEMPLATE_PLAYER3_GRAPHICS_OFFSET 121
-alias TEMPLATE_PLAYER4_GRAPHICS_OFFSET 129
-alias TEMPLATE_PLAYER5_GRAPHICS_OFFSET 137
+// The page-aligned block has a profile-dependent prefix to keep the adjusted
+// pointers and every (ptr),Y glyph fetch in the same page.
+extern const uint8_t TEMPLATE_graphics[TEMPLATE_GRAPHICS_BYTES_VALUE];
+alias TEMPLATE_PLAYER1_GRAPHICS_OFFSET (TEMPLATE_PLAYER0_GRAPHICS_OFFSET + 9)
+alias TEMPLATE_PLAYER2_GRAPHICS_OFFSET (TEMPLATE_PLAYER0_GRAPHICS_OFFSET + 17)
+alias TEMPLATE_PLAYER3_GRAPHICS_OFFSET (TEMPLATE_PLAYER0_GRAPHICS_OFFSET + 25)
+alias TEMPLATE_PLAYER4_GRAPHICS_OFFSET (TEMPLATE_PLAYER0_GRAPHICS_OFFSET + 33)
+alias TEMPLATE_PLAYER5_GRAPHICS_OFFSET (TEMPLATE_PLAYER0_GRAPHICS_OFFSET + 41)
 extern const uint8_t TEMPLATE_pf1[TEMPLATE_PLAYFIELD_ROWS];
 extern const uint8_t TEMPLATE_pf2[TEMPLATE_PLAYFIELD_ROWS];
 
@@ -167,15 +175,27 @@ page const uint8_t TEMPLATE_player_position_table[160] := {
 // uses an immediate common high byte; a balancing NOP keeps the high-byte path
 // at the same four cycles as the former zero-page,X RAM load.
 page const uint8_t TEMPLATE_player_graphics_lo[5] := {
-   105,113,121,129,137
+   TEMPLATE_PLAYER1_GRAPHICS_OFFSET, TEMPLATE_PLAYER2_GRAPHICS_OFFSET,
+   TEMPLATE_PLAYER3_GRAPHICS_OFFSET, TEMPLATE_PLAYER4_GRAPHICS_OFFSET,
+   TEMPLATE_PLAYER5_GRAPHICS_OFFSET
 };
 
 
 require inline void TEMPLATE_init(void) {
+#if TEMPLATE_lines == 228
+   asm {
+      lda #<{TEMPLATE_graphics + 112}
+      sta TEMPLATE_state + 34
+      lda #>{TEMPLATE_graphics + 112}
+   }
+#else
    asm {
       lda #<{TEMPLATE_graphics + 96}
       sta TEMPLATE_state + 34
       lda #>{TEMPLATE_graphics + 96}
+   }
+#endif
+   asm {
       sta TEMPLATE_state + 35
       lda #<TEMPLATE_pf1
       sta TEMPLATE_state + 49

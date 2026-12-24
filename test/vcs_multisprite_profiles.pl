@@ -55,9 +55,13 @@ $text =~ /asm\s+lax\s+\(TEMPLATE_state\s*\+\s*49\),y;/ or die "retained stable/c
 $text =~ /asm\s+\.callstackextra\s+2;/ or die "multisprite hidden call-stack declaration changed\n";
 my $borrow_propagations=()=$text =~ /asm\s+sbc\s+#0;/g;
 $borrow_propagations >= 3 or die "multisprite no longer propagates full 16-bit graphics-pointer borrow\n";
-$text =~ /extern\s+const\s+uint8_t\s+TEMPLATE_graphics\[145\]/ or die "page-safe graphics block contract is missing\n";
-$text =~ /TEMPLATE_GRAPHICS_DATA_OFFSET\s*:=\s*96\b/ or die "graphics data offset contract changed\n";
-$text =~ /TEMPLATE_PLAYER5_GRAPHICS_OFFSET\s+137\b/ or die "P5 graphics offset changed\n";
+$text =~ /extern\s+const\s+uint8_t\s+TEMPLATE_graphics\[TEMPLATE_GRAPHICS_BYTES_VALUE\]/
+   or die "profile-dependent graphics block contract is missing\n";
+$text =~ /alias\s+TEMPLATE_PLAYER0_GRAPHICS_OFFSET\s+112\b/ &&
+$text =~ /alias\s+TEMPLATE_PLAYER0_GRAPHICS_OFFSET\s+96\b/ &&
+$text =~ /TEMPLATE_GRAPHICS_DATA_OFFSET\s*:=\s*TEMPLATE_PLAYER0_GRAPHICS_OFFSET\b/
+   or die "profile-dependent graphics data offset contract changed\n";
+$text =~ /TEMPLATE_PLAYER5_GRAPHICS_OFFSET\s*\(TEMPLATE_PLAYER0_GRAPHICS_OFFSET \+ 41\)/ or die "P5 graphics offset changed\n";
 $text =~ /TEMPLATE_PLAYER0_MAX_Y\s+95\b/ && $text =~ /TEMPLATE_PLAYER1_MAX_Y\s+92\b/
    or die "192 legal Y bounds changed\n";
 $text =~ /TEMPLATE_PLAYER0_MAX_Y\s+89\b/ && $text =~ /TEMPLATE_PLAYER1_MAX_Y\s+86\b/

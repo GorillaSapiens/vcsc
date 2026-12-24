@@ -52,7 +52,8 @@ so the public graphics layout below deliberately prevents those crossings.
 
 ## Interface
 
-Applications provide one page-aligned graphics block plus the playfield rows:
+Applications provide one page-aligned graphics block plus the playfield rows.
+For the 181- and 192-line profiles the block looks like this:
 
 ```vcsc
 align(256) const uint8_t game_graphics[145] := {
@@ -70,16 +71,19 @@ const uint8_t game_pf2[game_PLAYFIELD_ROWS_VALUE] := { ... };
 
 For an instance named `game`, the required offsets are available as
 `game_PLAYER0_GRAPHICS_OFFSET` through `game_PLAYER5_GRAPHICS_OFFSET`.
+The 228-line profile needs **16 more leading zero bytes**: P0 starts at 112,
+P1 at 121, P5 at 153, and the whole block is 161 bytes. These sizes are also
+available as `game_GRAPHICS_BYTES` and `game_GRAPHICS_DATA_OFFSET`.
 `game_PLAYER0_GLYPH(...)` and `game_SPRITE_GLYPH(...)` store human top-to-bottom
 rows in the bottom-to-top order consumed by the retained raster.
 
 The **alignment and offsets are part of the timing contract**, not cosmetic
 padding. The retained raster performs cycle-critical `(ptr),Y` graphics loads.
-Starting the 145-byte block on a 256-byte boundary and putting glyph data at
-offsets 96..144 guarantees that every legal maintained P0/P1 glyph fetch stays
-within the same ROM page. This matters at the top of the legal Y range as well
-as in the default scene: a page-crossing `(ptr),Y` load costs an extra 6502
-cycle and would otherwise make frame length depend on sprite Y.
+With a 256-byte-aligned block, the profile's prefix keeps the adjusted pointer
+base in the same ROM page as the glyph even at the top of the legal Y range.
+In the 228-line profile P0 can be at Y=113, so VBLANK can subtract 112 from the
+glyph address. If P0 still started at offset 96 that subtraction would borrow
+across the page, making a visible load take an extra CPU cycle.
 
 Public aliases expose X/Y/height for P0 and the five logical P1 sprites, P0/P1
 NUSIZ and colors, plus the retained M0/M1/Ball coordinates. Public X coordinates

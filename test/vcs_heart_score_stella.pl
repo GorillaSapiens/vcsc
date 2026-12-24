@@ -28,34 +28,6 @@ sub spawn {
    eval { setpgid($p,$p) }; $children{$p}=1; return$p;
 }
 
-# The screenshot height is a viewport size, not the NTSC frame length.
-# Check consecutive native FRAM records after Stella's startup transition.
-sub check_frame_timing {
-   my($dir,$last_frame)=@_;
-   my@raw=glob("$dir/rawstream-*/capture.raw");
-   @raw==1 or die "$dir: expected one RawStream capture\n";
-   open(my$f,'<:raw',$raw[0]) or die "read $raw[0]: $!\n";
-   my($last,$next)=(undef,4);
-   while ($next<=$last_frame) {
-      read($f,my$header,8)==8 or die "$dir: missing native frame $next\n";
-      my($tag,$size)=unpack('a4V',$header);
-      if($tag eq 'FRAM') {
-         $size>=14 && read($f,my$data,14)==14 or die "$dir: short FRAM header\n";
-         $size-=14;
-         my($cycle,$frame,$lines)=unpack('Q<Vv',$data);
-         if($frame>=4) {
-            $frame==$next++ or die "$dir: nonconsecutive frame $frame\n";
-            $lines==262 && (!defined($last) || $cycle-$last==262*76)
-               or die "$dir: frame $frame has $lines lines; expected a 262-line NTSC period\n";
-            $last=$cycle;
-         }
-      }
-      seek($f,$size,1) or die "seek $raw[0]: $!\n";
-   }
-   close($f) or die "close $raw[0]: $!\n";
-   unlink($raw[0]) or die "remove $raw[0]: $!\n";
-}
-
 @ARGV==2 or die "usage: $0 REPO TMP\n";
 my $repo=abs_path($ARGV[0]) or die "resolve repo\n";
 my $tmp=$ARGV[1]; make_path($tmp); $tmp=abs_path($tmp);
@@ -207,7 +179,7 @@ for my $kind (qw(above below)) {
    my $pid=spawn("$tmp/stella_${kind}_sequence.log",@cmd);
    my @png=vcsc_stella_wait_snapshots("$demo_snap/*.png",scalar@demo_frames);
    terminate($pid); @png==@demo_frames or die "missing heart score $kind sequence frames\n";
-   check_frame_timing($demo_snap,$demo_frames[-1]);
+   vcsc_stella_check_frame_period($demo_snap,4,$demo_frames[-1],262);
    for my$i(0..$#demo_frames) {
       my$frame=$demo_frames[$i]; my$label=$demo_states[$i%6];
       my$path=File::Spec->catfile($demo_snap,sprintf('frame_%08d.png',$frame));
@@ -272,7 +244,7 @@ for my$demo (
       '-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0','-dev.hsrandom','0','-dev.tiadriven','0',
       '-video','software','-turbo','1','-audio.enabled','0','-bs','4K',
       '--capture-frames',$frame,'--capture-dir',$dir,'-exitlauncher','0','-confirmexit','0','-userdir',"$dir/user",$rom);
-   check_frame_timing($dir,$frame);
+   vcsc_stella_check_frame_period($dir,4,$frame,262);
 }
 
 terminate($xpid);

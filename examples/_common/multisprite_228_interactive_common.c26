@@ -3,7 +3,13 @@
 // Shared scene and controls for the modern parameterized multisprite examples.
 // The including cartridge must instantiate the renderer as `game` first.
 
+#if game_PLAYER0_GRAPHICS_OFFSET == 112
+align(256) const uint8_t game_graphics[161] := {
+   0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+#else
+// The enhanced asymmetric renderer shares this artwork but uses its own layout.
 align(256) const uint8_t game_graphics[145] := {
+#endif
    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
    game_PLAYER0_GLYPH(
       0b..XXXX..,
