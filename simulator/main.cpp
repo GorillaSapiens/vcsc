@@ -2016,12 +2016,13 @@ uint8_t read_cb(uint16_t addr) {
    }
    if (g_random_inputs_set) {
       uint16_t a13 = (uint16_t)(addr & 0x1fffu);
-      uint16_t riot = (uint16_t)(a13 & 0x02ffu);
       uint16_t lo = (uint16_t)(a13 & 0x000fu);
-      int tia_read = ((a13 & 0x1080u) == 0x0000u) &&
+      int tia_read = ((a13 & 0x1280u) == 0x0000u) &&
                      (lo == 0x08u || lo == 0x09u || lo == 0x0au || lo == 0x0bu ||
                       lo == 0x0cu || lo == 0x0du);
-      if ((riot == 0x0280u || riot == 0x0282u) /* SWCHA/SWCHB */ || tia_read) {
+      int sw_port = ((a13 & 0x1280u) == 0x0280u) &&
+                    ((a13 & 0x001fu) == 0x0000u || (a13 & 0x001fu) == 0x0002u);
+      if (tia_read || sw_port) {
          value = random_u8();
       }
    }

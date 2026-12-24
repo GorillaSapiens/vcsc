@@ -115,8 +115,7 @@ for my $mf (@makefiles) {
    if ($forbid_end >= 0x0100) {
       my $range = sprintf('0x0100-0x%04X', $forbid_end);
       # find map/config for simulator
-      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--trap-write='.$range);
-      push @sim_args, '--random-inputs=1' if $ENV{VCSC_STACK_TRAP_RANDOM};
+      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--random-inputs=1', '--trap-write='.$range);
       my @maps = sort glob(File::Spec->catfile($dir,'*.map'));
       # use map if present (helps banked ROMs)
       # prefer map matching bin basename
