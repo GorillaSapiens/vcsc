@@ -29,6 +29,10 @@ uint16_t trace_ops = 0;
 
 uint64_t counter = 0;
 uint8_t mem[65536];
+static uint64_t g_max_cycles = 0;
+static int g_max_cycles_set = 0;
+static int g_random_inputs_set = 0;
+static uint32_t g_random_state = 1;
 
 static constexpr size_t MAX_NAME = 128;
 
@@ -138,6 +142,15 @@ struct mem_trap_range_t {
 static std::vector<mem_trap_range_t> g_mem_traps;
 static int g_mirror_riot_ram = 0;
 
+static uint8_t random_u8(void) {
+   uint32_t x = g_random_state;
+   x ^= x << 13;
+   x ^= x >> 17;
+   x ^= x << 5;
+   g_random_state = x ? x : 1;
+   return (uint8_t)x;
+}
+
 void trace_regs(void);
 void trace_disasm(uint16_t pc);
 
@@ -163,6 +176,8 @@ static void usage(FILE *fp) {
       "  --trap-read=RANGE    Exit with error on read from ADDR or START-END\n"
       "  --trap-write=RANGE   Exit with error on write to ADDR or START-END\n"
       "  --trap-mem=RANGE     Exit with error on any access to ADDR or START-END\n"
+      "  --max-cycles=N       Exit after N CPU cycles\n"
+      "  --random-inputs=SEED  Fuzz TIA/RIOT controller reads with seed N\n"
       "  -h, --help           Show this help text\n"
       "  -V, --version        Show version information\n"
       "\n"
@@ -1129,6 +1144,39 @@ static void parse_args(simulator_options_t *opts, int argc, char **argv) {
       else if (strcmp(arg, "--mirror-riot-ram") == 0) {
          g_mirror_riot_ram = 1;
       }
+      else if (strncmp(arg, "--max-cycles=", 13) == 0) {
+         parse_result_t parsed = parse_number(arg + 13);
+         if (!parsed.ok || arg[13 + parsed.pos] != '\0') {
+            fprintf(stderr, "vcsc-sim: bad cycle count '%s'\n", arg + 13);
+            exit(1);
+         }
+         g_max_cycles = (uint64_t)parsed.value;
+         g_max_cycles_set = 1;
+      }
+      else if (strcmp(arg, "--max-cycles") == 0) {
+         const char *value;
+         assign_option_value(&value, "", &argi, argc, argv, "--max-cycles");
+         parse_result_t parsed = parse_number(value);
+         if (!parsed.ok || value[parsed.pos] != '\0') {
+            fprintf(stderr, "vcsc-sim: bad cycle count '%s'\n", value);
+            exit(1);
+         }
+         g_max_cycles = (uint64_t)parsed.value;
+         g_max_cycles_set = 1;
+      }
+      else if (strncmp(arg, "--random-inputs=", 16) == 0) {
+         parse_result_t parsed = parse_number(arg + 16);
+         if (!parsed.ok || arg[16 + parsed.pos] != '\0') {
+            fprintf(stderr, "vcsc-sim: bad random-inputs seed '%s'\n", arg + 16);
+            exit(1);
+         }
+         g_random_inputs_set = 1;
+         g_random_state = (uint32_t)parsed.value ? (uint32_t)parsed.value : 1;
+      }
+      else if (strcmp(arg, "--random-inputs") == 0) {
+         g_random_inputs_set = 1;
+         g_random_state = 1;
+      }
       else if (strncmp(arg, "--trap-read=", 12) == 0) {
          parse_mem_trap_range(arg + 12, 1, 0);
       }
@@ -1940,6 +1988,15 @@ uint8_t read_cb(uint16_t addr) {
    /* FE must see the value returned by the old mapping on this bus cycle; the
       selected bank changes only after that value has been sampled. */
    fe_observe_access(addr, value);
+   if (g_random_inputs_set) {
+      uint16_t a13 = (uint16_t)(addr & 0x1fffu);
+      uint16_t riot = (uint16_t)(a13 & 0x02ffu);
+      if ((riot == 0x0280u || riot == 0x0282u) /* SWCHA/SWCHB */ ||
+          ((a13 & 0x1080u) == 0x0000u && ((a13 & 0x000fu) >= 0x08u || (a13 & 0x0030u) == 0x0030u))) {
+         /* TIA read regs and RIOT ports: fuzz controller/input state. */
+         value = random_u8();
+      }
+   }
    return value;
 }
 
@@ -2199,6 +2256,8 @@ int main (int argc, char **argv) {
 
    int reset_on_pc_done = 0;
    while (1) {
+      if (g_max_cycles_set && counter >= g_max_cycles)
+         break;
       gpc = cpu->GetPC();
       if (opts.reset_on_pc_set && !reset_on_pc_done && gpc == opts.reset_on_pc &&
           (!opts.pc_bank_set || ((gpc & 0x1000u) &&
