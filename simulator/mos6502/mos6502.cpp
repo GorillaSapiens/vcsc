@@ -2510,44 +2510,36 @@ void mos6502::Op_ANE(uint16_t src)
    return;
 }
 
-void mos6502::Op_ARR(uint16_t src)
-{
-   bool carry = IF_CARRY();
-   uint8_t m = Read(src);
-   uint8_t t = A & m;
-   uint8_t res = static_cast<uint8_t>((t >> 1) | (carry ? 0x80 : 0x00));
+void mos6502::Op_ARR(uint16_t src) {
+  const uint8_t imm = Read(src);
+  const bool c_in = IF_CARRY();
 
-   SET_ZERO(!res);
+  const uint8_t t = static_cast<uint8_t>(A & imm);
+  uint8_t res = static_cast<uint8_t>((t >> 1) | (c_in ? 0x80 : 0x00));
 
-   if (!IF_DECIMAL()) {
-      SET_NEGATIVE(res & 0x80);
-      SET_CARRY((res >> 6) & 1);
-      SET_OVERFLOW(((res >> 6) ^ (res >> 5)) & 1);
-      A = res;
-      return;
-   }
+  bool carry = ((res >> 6) & 1) != 0;
+  bool overflow = (((res >> 6) ^ (res >> 5)) & 1) != 0;
 
-   // Decimal (BCD) mode: compute low/high-nibble fixups from `t` and `res`,
-   // update V from the bit-6 adjustment, and update C from the high-nibble condition.
-   // Verify against Lorenz / 64doc ARR decimal-mode vectors for your exact core.
-   uint8_t low = res & 0x0F;
-   if (((t & 0x0F) + (t & 0x01)) > 5) {
-      res = static_cast<uint8_t>((res & 0xF0) | ((low + 6) & 0x0F));
-   }
-
-   // V reflects the decimal carry into bit 6 relative to the unadjusted `res`.
-   SET_OVERFLOW(((res ^ t) & 0x40) != 0);
-
-   if (((t & 0xF0) + (t & 0x10)) > 0x50) {
+  if (IF_DECIMAL()) {
+    // Decimal mode still updates flags; it just changes C/V and applies BCD fixups.
+    if ((t & 0x0F) + (t & 0x01) > 5) {
+      res = static_cast<uint8_t>((res & 0xF0) | ((res + 0x06) & 0x0F));
+    }
+    overflow = ((res ^ t) & 0x40) != 0;
+    if ((t & 0xF0) + (t & 0x10) > 0x50) {
       res = static_cast<uint8_t>(res + 0x60);
-      SET_CARRY(1);
-   } else {
-      SET_CARRY(0);
-   }
+      carry = true;
+    } else {
+      carry = false;
+    }
+  }
 
-   SET_NEGATIVE(res & 0x80);
-   A = res;
-   return;
+  A = res;
+  SET_ZERO(A == 0);
+  SET_NEGATIVE((A & 0x80) != 0);
+  SET_CARRY(carry);
+  SET_OVERFLOW(overflow);
+  return;
 }
 
 void mos6502::Op_DCP(uint16_t src)
