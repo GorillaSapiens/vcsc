@@ -1281,9 +1281,13 @@ ROM is 4,096 bytes (the 263-line paddle passes it). `vcs_chess_asm_migration.pl`
 migration comments exist. `context_history_format.pl` and `addons_vim.pl` print "ok" when the
 `...` folder or Vim is missing.
 
-**91. `vcsc-sim` doesn't mirror RAM, and its decimal-mode ARR is wrong.** $180-$1FF is separate
-from $80-$FF, so no test can see the stack run into variables (bug 70). The rest of its CPU
-core is right: 14,340 random cases on 239 opcodes, and decimal ADC/SBC on all inputs.
+**91. `vcsc-sim` RAM mirroring and decimal-mode ARR.**
+- [open] `$180–$1FF` is separate from `$80–$FF`, so the simulator cannot detect
+  stack writes overlapping variables through the RAM mirror (bug 70).
+- [updated, verification pending] The simulator's decimal-mode ARR implementation
+  was corrected, but the change has not been rigorously tested.
+- Earlier CPU validation covered 14,340 random cases across 239 opcodes and
+  decimal ADC/SBC on all inputs; it does not verify the ARR change.
 
 **92. Docs that disagree with the code.**
 - `BANKSWITCHING.md:108` calls the six-byte bank-call sequence "indivisible", and
