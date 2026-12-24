@@ -1337,10 +1337,15 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
   `9c7a0a97` and `7fa98fd7`.
 
 **93. The field diagnostic can run long frames in some controller modes.**
-Native Stella reproduced 263-line frames in the NTSC paddle-mode fixture
-(`vcs_diagnostic_paddle_sampling.pl`); the corrected frame harness also sees
-long frames after entering paddle mode with SELECT. This is distinct from
-the standalone paddle example (#80) and the bank diagnostics (#83).
+- [fixed] `vcsc_diagnostic.c26` paddle frames overran the vblank timer in
+  normal (non-init) paddle mode: `diagnostic_text_vblank()` plus
+  `diagnostic_paddles_vblank()` (7x4-WSYNC sample cycles) exceeded the NTSC
+  37-line vblank budget (and PAL/SECAM also saw 313-line frames). Made
+  `four_paddles.c26` `VBLANK_CYCLES`/`OVERSCAN_CYCLES` configurable parameters
+  (default unchanged), trimmed the diagnostic to 5 vblank sample cycles, and
+  compensated `+4` raw elapsed units so paddle accounting stays at the default
+  14 raw units. `vcs_diagnostic_paddle_sampling.pl` is tightened to exact
+  262/312 line counts; `vcs_diagnostic_cartridge.pl` and paddle sampling pass.
 
 **94. Standalone CPU probes still have copies of the old RIOT model.**
 The disassembler's video probe and several specialized raster and chess

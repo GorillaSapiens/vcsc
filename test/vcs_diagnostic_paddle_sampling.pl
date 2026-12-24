@@ -69,9 +69,7 @@ sub build_paddle_diag {
 }
 
 my($ntsc,$position0)=build_paddle_diag('ntsc',0);
-# Field diagnostic timing differs from the controller tutorial. Native
-# Stella confirms the field paddle path can take 263 lines (bug #93).
-my$ntsc_lines='262-263';
+my$ntsc_lines='262';
 
 # Exhaustively check every equal NTSC threshold. These ordinary cases are a
 # value oracle, so they use a short run with an explicit checked-frame floor;
@@ -134,7 +132,7 @@ for my $channel (0..3) {
       '--expect-memory',sprintf('0x%04x',$position0+$channel),'95');
 }
 
-for my $spec (['pal',1,'312-313'],['secam',2,'312-313']) {
+for my $spec (['pal',1,'312'],['secam',2,'312']) {
    my($tag,$tv,$frame_lines)=@$spec;
    my($bin,$addr)=build_paddle_diag($tag,$tv);
    for my $threshold (0,16,64,128,255) {

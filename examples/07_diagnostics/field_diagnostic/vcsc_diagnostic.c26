@@ -23,7 +23,8 @@ include "fonts/logo_font.c26"
 
 // The paddle reader comes first so the text renderer can bind its optional
 // score-sampling slots to the diagnostic's simultaneous four-channel latch.
-instantiate "four_paddles.c26" as diagnostic_paddles
+// NTSC/PAL/SECAM vblank is tight in this diagnostic; trim vblank sample cycles.
+instantiate "four_paddles.c26" as diagnostic_paddles (VBLANK_CYCLES:=5)
 // Channel 0's completion slot is already after every visible write on its setup
 // line. Channel 1 used to run a variable-cost commit *before* the first visible
 // GRP0 write, moving that write at exact thresholds. Commit channel 1 on the
@@ -2001,6 +2002,12 @@ bank1 void diagnostic_paddle_frame(void) {
    }
    else {
       diagnostic_paddles_vblank();
+      // Keep total elapsed accounting at the default 14 raw units, but spend
+      // fewer 4-line sample cycles in vblank to avoid 263/313-line frames.
+      asm {
+         lda #4
+      }
+      diagnostic_paddles_score_account_a();
    }
    diagnostic_bank3_task(2);
    COLUBK := 0x00;

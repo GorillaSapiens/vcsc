@@ -36,10 +36,10 @@
 // enough headroom for that path; do not stack multiple completed samples onto
 // a beam-critical line merely because the unfinished paths appear to fit.
 
+parameter VBLANK_CYCLES := 7;
+parameter OVERSCAN_CYCLES := 1;
 enum TEMPLATE_constants {
-   TEMPLATE_RAW_TIMEOUT := 255,
-   TEMPLATE_VBLANK_CYCLES := 7,
-   TEMPLATE_OVERSCAN_CYCLES := 1
+   TEMPLATE_RAW_TIMEOUT := 255
 };
 
 uint8_t TEMPLATE_position0 := 0;
