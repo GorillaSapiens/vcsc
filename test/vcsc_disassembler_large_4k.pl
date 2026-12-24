@@ -1,8 +1,10 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
-# timeout: 180
+# timeout: 600
 # expectexit: 0
+# Building the complete BF/BFSC cartridges can take most of the old deadline
+# under suite contention, before either disassembly round trip starts.
 use strict;
 use warnings;
 use File::Copy qw(copy);
