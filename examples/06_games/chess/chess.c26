@@ -55,9 +55,10 @@ include "splash.c26"
 include "color_ntsc.c26"
 include "wait.c26"
 
-// Match the Tanks palette definitions exactly.
-alias CHESS_RED  __builtin_ntsc_rgb(0xff, 0x20, 0x20)
-alias CHESS_BLUE __builtin_ntsc_rgb(0x20, 0x40, 0xff)
+alias CHESS_RED __builtin_ntsc_rgb(0xff, 0x20, 0x20)
+// Stella 7.0 NTSC match for Tanks blue (RGB #2040ff). Keep the TIA byte
+// literal so the board renderer can load it directly into X as an immediate.
+alias CHESS_BLUE 0x86
 
 enum chess_geometry {
    BOARD_X :=24, BOARD_SCANLINES :=160, SQUARE_PIXELS :=16,

@@ -206,7 +206,7 @@ int main(int argc,char**argv){
             unsigned bits=piece?rook[row]:0;if(col%4==1)bits<<=1;else if(col%4==0||col%4==3)bits>>=1;
             const unsigned bank=render_bank(rank,row),offset=render_offset(rank,row)+glyph[col];
             Machine::check(m.ram[bank][offset]==(bits&255),"human special move redraws rook/captured-square glyph");
-            Machine::check(m.ram[bank][render_offset(rank,row)+color[col]]==unsigned(piece?piece&8?14:0:0x88),"human special extra square retains ordinary piece/blank color");
+            Machine::check(m.ram[bank][render_offset(rank,row)+color[col]]==unsigned(piece?piece&8?14:0:Machine::progress_blue),"human special extra square retains ordinary piece/blank color");
         }
     };
     for(unsigned mode=0;mode<4;++mode){

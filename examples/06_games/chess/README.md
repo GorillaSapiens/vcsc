@@ -184,8 +184,8 @@ or animated color bands without changing visible scanline timing. The current
 White/Black pieces normally use `$0E` /
 `$00`; last-move accents use `$8E` / `$80`. Rank/file labels use PF `$D4`.
 An idle empty-square X uses `$46`; illegal/legal carried-piece colors are
-Tanks red `$46` / green `$C6`. Cursor color overrides only its own square.
-Empty glyphs use the opening progress bar's blue (`$88`) as their invisible
+red `$46` / green `$C6`. Cursor color overrides only its own square.
+Empty glyphs use the opening progress bar's blue (`$86`) as their invisible
 ink color; this does not change either checkerboard background color.
 The lower-left level indicator uses the supplied nine-row L/digit artwork in
 that same blue, remaining upright in both viewpoints.

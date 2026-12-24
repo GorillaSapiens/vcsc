@@ -33,7 +33,7 @@ int main(int argc,char**argv){
              const unsigned pc=cpu.GetPC()&8191;
              if(!m.ram_on&&m.bank==6&&pc==sy.at("ui_rules_step"))++rules_calls;
              if(!m.ram_on&&m.bank==1&&pc==sy.at("ir_splash_progress")){
-                 Machine::check(pf_ink==0x88,"opening progress blue matches ordinary blank ink");
+                 Machine::check(pf_ink==Machine::progress_blue,"opening progress blue matches ordinary blank ink");
                 Machine::check(bar_writes==16,"complete eight-line splash bar");
                 bar_level=state("ui_repeat");
                 Machine::check(bar_level<=16&&bar_level>=last_bar_level&&bar_level<=last_bar_level+1,"splash progress never retreats or skips cells");
@@ -105,7 +105,7 @@ int main(int argc,char**argv){
         for(unsigned square=0;square<64;++square){
             const unsigned screen=state("flipped")?63-square:square,col=screen%8,rank=screen/8*2;
             const unsigned piece=(m.board_data()[square/2]>>(4*(square&1)))&15;
-            unsigned tint=piece?piece&8?14:0:0x88;
+            unsigned tint=piece?piece&8?14:0:Machine::progress_blue;
             if(state("ui_last")!=255&&square==state("ui_last_to"))tint=state("ui_last")&64?0x8e:0x80;
             const unsigned selected=state("ui_selected"),cursor=state("ui_cursor");
             const unsigned carried=selected==255?0:(m.board_data()[selected/2]>>(4*(selected&1)))&7;

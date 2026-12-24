@@ -11,6 +11,8 @@
 #define VCSC_CHESS_ROM_BYTES 8192
 #endif
 struct Machine {
+   // Nearest Stella 7.0 standard NTSC color to RGB #2040ff.
+   static constexpr uint8_t progress_blue = 0x86;
    static Machine* active;
    std::array<uint8_t,VCSC_CHESS_ROM_BYTES> rom{};
    std::array<std::array<uint8_t,1024>,32> ram{};

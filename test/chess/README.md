@@ -73,7 +73,7 @@ builds and exhaustive checks; per-capture time/byte limits remain unchanged.
   separately preserves legal occupancy-filter candidates across colors, slot
   parity, promotions, en passant and capture-only quiescence.
 
-- Ordinary empty glyphs retain progress-bar blue `$88` in every louvre, while
+- Ordinary empty glyphs retain progress-bar blue `$86` in every louvre, while
   black pieces remain black and cursor/history/status colors keep their normal
   overrides. The CPU oracle checks the actual opening bar's COLUPF value as well
   as empty-square operands; a blank bitmap still contributes no visible pixels.

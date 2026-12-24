@@ -41,6 +41,9 @@ run(vcsc_stella_capture_launcher($repo,$stella),vcsc_stella_palette_args($repo,"
 my$pal=load("$repo/test/fixtures/stella/stella.pal");
 sub color{my$i=shift;my($r,$g,$b)=unpack('C3',substr($pal,int($i/2)*3,3));$b=int($b-.001*$r-.001*$g);return pack('C3',map{int(($_/255)**1.1333*256+.5)}($r,$g,$b))}
 my($bk,$pf)=map{color($_)}(0xf8,0xd4);
+# Nearest Stella 7.0 standard NTSC color to RGB #2040ff.
+my$progress_blue=0x86;
+my$progress_pixel=chr($progress_blue);
 my%pieces;my$name;for(split/\n/,load("$repo/test/chess/pieces.txt")){
  next if!length;if(/^[a-z]+$/){$name=$_;next}my$b=$_;$b=~tr/.X/01/;push@{$pieces{$name}},oct('0b'.$b)<<1;
 }
@@ -127,7 +130,7 @@ for my$frame($capture_frame..$capture_frame+2){my($w,$h,$rgb)=decode_rgb(sprintf
       if($c<8){$bits=hex($files[$ENV{FLIPPED}?7-$c:$c][$gy]//0) if$gy<8;}
       else{my$level=defined$ENV{TEST_LEVEL}?$ENV{TEST_LEVEL}:1;
        my@rows=(32,32,56,0,map{$_<<2}@{$corner_digits[$level]});
-       $bits=($rows[$gy]<<2)&255;$ink=$ENV{TEST_LOUVRE}?0xd4:0x88;
+       $bits=($rows[$gy]<<2)&255;$ink=$ENV{TEST_LOUVRE}?0xd4:$progress_blue;
       }
      }
      elsif($c==8){$bits=($digits[$ENV{FLIPPED}?$r:7-$r][$gy]//0)<<5 if$gy<7;}
@@ -192,7 +195,7 @@ my%splash_cache;
 sub splash_pixels{
  my($height,$progress)=@_;my$key="$height/$progress";return$splash_cache{$key}if exists$splash_cache{$key};my$p="\0"x(160*$height);
  for my$y(0..95){for my$x(0..47){substr($p,($y+58)*160+$x+56,1)=chr(0x0e)if substr($splash_rows[$y],$x,1)eq'1';}}
- for my$y(170..177){for my$i(0..$progress*4-1){substr($p,$y*160+16+$i,1)=chr(0x88);substr($p,$y*160+143-$i,1)=chr(0x88);}}
+ for my$y(170..177){for my$i(0..$progress*4-1){substr($p,$y*160+16+$i,1)=$progress_pixel;substr($p,$y*160+143-$i,1)=$progress_pixel;}}
   for my$y(0..4){for my$x(0..33){substr($p,($y+182)*160+$x+63,1)=chr(0x0e)if substr($loading_rows[$y],$x,1)eq'X';}}
  return$splash_cache{$key}=$p;
 }
@@ -207,7 +210,7 @@ while(read($f,my$header,8)==8){my($tag,$n)=unpack('a4V',$header);read($f,my$b,$n
   else {
    # The splash's only blue playfield pixels are its eight-line mirrored
    # progress bar: one additional cell contributes exactly 64 pixels.
-   my$blue=($pixels=~tr/\x88//);$blue%64==0 or die"malformed native splash bar at frame $frame";
+   my$blue=()=$pixels=~/\Q$progress_pixel\E/g;$blue%64==0 or die"malformed native splash bar at frame $frame";
    my$level=$blue/64;
    if($pixels ne splash_pixels($height,$level)){my$expected=splash_pixels($height,$level);my($first)=grep{substr($pixels,$_,1)ne substr($expected,$_,1)}0..length($pixels)-1;die"splash artwork/caption at frame $frame differs at ".($first%160).','.int($first/160);}
    $level>= $splash_level&&$level<= $splash_level+1&&$level<=16 or die"native splash bar retreated/skipped at frame $frame ($splash_level -> $level)";

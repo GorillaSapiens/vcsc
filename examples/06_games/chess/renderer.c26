@@ -400,7 +400,7 @@ bank6 void ui_pump(void) {
 }
 inline void ir_square_color(void) {
    // C26-MIGRATION: renderer.c26:ir_square_color:23; 16 -> 16 bytes, identical ROM (sweep-169).
-   $X := 136;
+   $X := CHESS_BLUE;
    if (ui_piece) {
       $X := 0;
       if (ui_piece & 8) {

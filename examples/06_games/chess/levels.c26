@@ -19,7 +19,7 @@ bank0 void ui_level_corner(void) {
    }
 }
 bank2 void ui_label_color(void) {
-   kind := (rank == 16 && slot == 8) ? 136 : 212;
+   kind := (rank == 16 && slot == 8) ? CHESS_BLUE : 212;
 }
 // Build and store the corner on separate frames, without hiding the board.
 bank0 void ui_level_patch(void) {

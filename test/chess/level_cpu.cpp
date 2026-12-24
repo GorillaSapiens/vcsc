@@ -46,7 +46,7 @@ int main(int argc,char**argv){
         const unsigned bits=row<4?unsigned(row==3?0:row==2?56:32):rows[state("ui_level")][row-4]<<2;
         const unsigned bank=8,base=render_offset(16,row);
         Machine::check(m.ram[bank][base+53]==((bits<<2)&255),"exact supplied nine-row L/digit artwork");
-        Machine::check(m.ram[bank][base+65]==0x88,"corner ink matches blank-square blue");
+        Machine::check(m.ram[bank][base+65]==Machine::progress_blue,"corner ink matches blank-square blue");
     }};
     frames(1100);
     // Black-bottom starts with a computer move. Wait for its actual completion

@@ -104,7 +104,7 @@ $map=~/CODE\.bank0\.__vcsc_function\$ui_level_corner\s+load=\$[0-9A-Fa-f]+\s+siz
 # Shared-return lowering removes only the ui_notice guard's duplicate RTS.
 # Keep an exact size AND a separate instruction oracle, not a relaxed ceiling.
 $map=~/CODE\.bank4\.__vcsc_function\$poll_level\s+load=\$([0-9A-Fa-f]+)\s+size=\$00C1\b/
-  or die'C26 level controls must retain the verified 194-byte shared-return size';
+  or die'C26 level controls must retain the verified 193-byte shared-return size';
 my$poll_level=hex$1;
 sub mapped_symbol {
    my($name)=@_;
