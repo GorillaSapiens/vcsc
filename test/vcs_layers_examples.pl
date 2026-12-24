@@ -61,10 +61,10 @@ sub capture {
    return[map{[decode_stella_rgb($_)]}@png];
 }
 
-# Exact checks use private fixtures, never the editable presentation sources.
+# Exact checks build the real example sources so example growth/regressions are visible.
 my@leaves=qw(no_score score_below score_above);
 my$family='examples/04_renderers/cooperating_layers';
-my$fixtures="$repo/test/fixtures/layers/examples";
+my$examples="$repo/$family";
 my$mos="$repo/simulator/mos6502";my$obj=-f"$mos/mos6502.o"?"$mos/mos6502.o":"$mos/mos6502.cpp";
 my$original=slurp("$repo/test/vcs_frame_timing.cpp");
 my$hook=<<'CPP';
@@ -155,10 +155,9 @@ my$hook=<<'CPP';
 CPP
 my@stems;
 for my$mode(0..2){my$leaf=$leaves[$mode];my$stem="$tmp/layers_$leaf";
-   my$source=slurp("$fixtures/main.c26");$source=~s/DEMO_MODE/$mode/g;
-   $source=~s!\.\./\.\./\.\./_common!$fixtures/_common!g;save("$stem.c26",$source);
-   my$out=run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$stem.map","$stem.c26",'-o',"$stem.bin");
-    my$ram=$mode==2?61:$mode?56:46;my$data=$ram-2;
+   my$src="$examples/$leaf/main.c26";
+   my$out=run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$stem.map",$src,'-o',"$stem.bin");
+   my$ram=$mode==2?65:$mode?60:48;my$data=$ram-2;
    $out=~/ram\s+used=$ram bytes.*objects=$data bytes hardware-stack=2 bytes/s or die "$leaf RAM/stack budget";
    push@stems,$stem;-s"$stem.bin"==4096 or die 'example bank budget';
    my%defines=(MODE=>$mode,GAME_LINES=>($mode==0?192:$mode==1?176:172),MAX_Y=>($mode==0?86:$mode==1?78:76));

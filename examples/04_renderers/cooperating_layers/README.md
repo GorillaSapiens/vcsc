@@ -15,12 +15,12 @@ not the older fixed-eight-section renderer. Each has an automatic preview
 
 | Example | Visible composition | ROM used | RAM, including stack |
 | --- | --- | --- | --- |
-| [No score](no_score/) | Three64-line sections |2041 bytes |46/128 bytes |
-| [Score above](score_above/) |12 score +8 blanked positioning +172 gameplay |2617 bytes |56/128 bytes |
-| [Score below](score_below/) |176 gameplay +12 score +4 blank tail |2601 bytes |56/128 bytes |
+| [No score](no_score/) | Three 64-line sections | 2084 bytes | 48/128 bytes |
+| [Score above](score_above/) | 12 score + 8 blanked positioning + 172 gameplay | 2743 bytes | 65/128 bytes |
+| [Score below](score_below/) | 176 gameplay + 12 score + 4 blank tail | 2678 bytes | 60/128 bytes |
 
-The table describes the automatic previews. Interactive variants use 2298/3053/
-3037 ROM bytes and 46/58/58 RAM bytes respectively, including the ordinary stack.
+The table describes the automatic previews. Interactive variants use 2298/3101/
+3036 ROM bytes and 46/63/58 RAM bytes respectively, including the ordinary stack.
 All six programs fit a single 4K bank without cartridge RAM.
 
 From the repository root:

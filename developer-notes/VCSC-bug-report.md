@@ -1246,6 +1246,9 @@ their motion code to C26: ROM +42, +76 and +76 bytes and RAM +2, +4 and +4 (no_s
 score_above, score_below; frames stay 262). The removed allowlist entry said the assembly
 existed to "avoid scratch RAM". `test/vcs_layers_examples.pl:67` builds a frozen copy from
 2026-11-11 (`test/fixtures/layers/examples/_common/`), not the example.
+- [fixed] `vcs_layers_examples.pl` now compiles the real cooperating-layers
+  example sources and pins their current RAM/stack budgets. The cooperating
+  layers README was updated to the measured ROM/RAM sizes.
 
 **87. The frame-timing harness runs the console timer one tick late.**
 - Every deadline exits up to a line late, and the suite asks for "264 raw" lines to mean 262
