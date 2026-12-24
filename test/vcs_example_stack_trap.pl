@@ -16,11 +16,12 @@ use Symbol qw(gensym);
 $| = 1;
 
 sub slurp_fh { my($fh)=@_; local $/; return <$fh> // ''; }
-my $cap_tmp = $ENV{TMPDIR} || '/tmp/opencode';
+my $cap_tmp;
 sub run_capture {
    my(@cmd)=@_;
-   my $outf = File::Spec->catfile($cap_tmp, "out.$$");
-   my $errf = File::Spec->catfile($cap_tmp, "err.$$");
+   my $dir = $cap_tmp || $ENV{TMPDIR} || '/tmp';
+   my $outf = File::Spec->catfile($dir, "vcsc_stacktrap_out.$$");
+   my $errf = File::Spec->catfile($dir, "vcsc_stacktrap_err.$$");
    my $pid = fork();
    die "fork: $!\n" if !defined $pid;
    if ($pid == 0) {
@@ -43,6 +44,7 @@ my $repo=abs_path(shift @ARGV // die "usage: $0 REPO TMP\n");
 my $tmp=shift @ARGV // die "usage: $0 REPO TMP\n";
 @ARGV and die "usage: $0 REPO TMP\n";
 make_path($tmp); $tmp=abs_path($tmp) // die "resolve temp\n";
+$cap_tmp = $tmp;
 
 my $sim=File::Spec->catfile($repo,qw(simulator vcsc-sim));
 -x $sim or die "missing simulator: $sim\n";
