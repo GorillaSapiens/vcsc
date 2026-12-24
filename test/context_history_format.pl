@@ -22,9 +22,11 @@ my $history = File::Spec->catdir($repo, 'developer-notes', 'context-history');
 # Header lines must be strictly ASCII, the description must be 1..50 characters,
 # and the entire header line must not exceed 72 characters.  Continuation/detail
 # lines are deliberately unrestricted.  A missing context-history directory is
-# valid because developer history is optional in stripped/source-release trees.
+# valid only in stripped/source-release trees that also omit developer-notes.
 
 if (!-d $history) {
+   my $notes = File::Spec->catdir($repo, 'developer-notes');
+   die "missing context-history directory: $history\n" if -d $notes;
    print "context history format ok\n";
    exit 0;
 }

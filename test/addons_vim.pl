@@ -19,9 +19,7 @@ for my $dir (File::Spec->path()) {
    }
 }
 if (!$vim) {
-   print STDERR "SKIP: headless Vim unavailable\n";
-   print "Vim addons ok\n";
-   exit 0;
+   die "headless Vim unavailable; install vim to run addons_vim.pl\n";
 }
 my $tmp = tempdir('vcsc_vim_XXXX', TMPDIR => 1, CLEANUP => 1);
 my $source = <<'C26';

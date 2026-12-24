@@ -12,6 +12,14 @@ use lib $FindBin::Bin;
 use ExampleAssembly qw(assembly_statements);
 my ($repo) = @ARGV;
 my %excluded = map { $_ => 1 } qw(chess.c26 frame.c26 kernel.c26 ram_layout.c26);
+for my $name (sort keys %excluded) {
+   my $path = "$repo/examples/06_games/chess/$name";
+   open my $f, '<', $path or die "missing excluded chess source: $name\n";
+   my $source = do { local $/; <$f> };
+   my @blocks;
+   assembly_statements($source, \@blocks);
+   @blocks or die "excluded chess source lost expected asm blocks: $name\n";
+}
 my %ids;
 for my $path (sort glob("$repo/examples/06_games/chess/*.c26")) {
    my ($file) = $path =~ m{([^/]+)$};

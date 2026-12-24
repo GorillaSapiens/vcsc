@@ -1288,6 +1288,13 @@ while most commits in this release change chess.
 ROM is 4,096 bytes (the 263-line paddle passes it). `vcs_chess_asm_migration.pl` checks that
 migration comments exist. `context_history_format.pl` and `addons_vim.pl` print "ok" when the
 `...` folder or Vim is missing.
+- [fixed] `addons_vim.pl` now fails when headless Vim is unavailable.
+  `context_history_format.pl` now fails when `developer-notes/` exists but
+  `context-history/` is missing (stripped trees without developer-notes still
+  pass). `vcs_chess_asm_migration.pl` also requires the excluded asm-heavy
+  chess sources to exist and still contain asm blocks. `vcs_paddle_tutorial.pl`
+  already rejects 263-line regressions via `--raw-lines 262` and safe
+  visible-boundary checks; its 4K ROM-size check remains only a secondary guard.
 
 **91. `vcsc-sim` RAM mirroring and decimal-mode ARR.**
 - [open] `$180–$1FF` is separate from `$80–$FF`, so the simulator cannot detect
