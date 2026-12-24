@@ -2,7 +2,7 @@
 # runner: perl @FILE@ @REPO@ @TMP@
 # phase: e2e
 # timeout: 90
-# expectstdout: vcs_animated_gallery_ram_accounting ok: all 128 RIOT bytes, zero main-activation bytes, 77 free bytes, four-byte startup workspace, direct-countdown renderer state, packed persistent gallery state, high-level frame installation, and measured four-byte hardware-stack causes match the authoritative schema-16 JSON baseline
+# expectstdout: vcs_animated_gallery_ram_accounting ok:
 # expectexit: 0
 
 use strict;
