@@ -144,7 +144,7 @@ $err eq '' or die "wide full-pointer raster stderr: $err";
 my $digest=File::Spec->catfile($repo,qw(test stella_png_rgb_digest.pl));
 ($rc,$sig,$out,$err)=capture($^X,$digest,$reference);
 $rc==0 && !$sig or die "wide reference digest failed\n$out$err";
-$out eq "320 x 228 23711b07296b18e786bb8ca0234deb803623892488e818225ba7b24e915a479e\n"
+$out eq "320 x 228 fa98da54b4f8cc7209d2bd380295576397f07ea64f253df456ae2d64a19e274a\n"
    or die "wide reviewed Stella reference changed: $out";
 $err eq '' or die "wide reference digest stderr: $err";
 

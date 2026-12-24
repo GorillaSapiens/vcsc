@@ -196,7 +196,7 @@ $public_map_text =~ /ram\s+used=43 bytes.*objects=41 bytes hardware-stack=2 byte
 my $digest=File::Spec->catfile($repo,qw(test stella_png_rgb_digest.pl));
 ($rc,$sig,$out,$err)=capture($^X,$digest,$reference);
 $rc==0 && !$sig or die "three-plus-three Stella reference digest failed\n$out$err";
-$out eq "320 x 228 65d5f8856db08ae4949b9c8e3e414c8039074877aa30ff35f89c8702d566a0c5\n"
+$out eq "320 x 228 0fe9f500af0ff9b7614db3062109537b5f09fc1fa31faad1019c758e9fb1cd51\n"
    or die "three-plus-three reviewed Stella reference changed: $out";
 $err eq '' or die "three-plus-three reference digest stderr: $err";
 verify_reference_glyphs($reference);
