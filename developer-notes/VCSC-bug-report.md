@@ -1164,9 +1164,10 @@ palette file into Stella, which hides it. Where: `compiler/builtin_rgb.c`.
   compile tests, poison debug score, video-standard Stella captures, and
   multisprite Stella pixels.
 - Follow-ups `85f1ed27` and `80efd5ef` refresh remaining raster expectations and
-  NTSC/PAL references. `7fa98fd7` keeps the chess splash, empty-square ink and
-  level indicator on the same blue (`$86`); their CPU and Stella checks still
-  compare exact TIA values and pixels.
+  NTSC/PAL references; `4823caad` and `20a161f1` update the tests that pin those
+  references. `7fa98fd7` keeps the chess splash, empty-square ink and level
+  indicator on the same blue (`$86`); their CPU and Stella checks still compare
+  exact TIA values and pixels.
 
 **78. The mapper signature at $FFF8 overwrites the NMI vector.** 2K and 4K carts get NMI $0000,
 F8SC gets $4353 ("SC"). Harmless on a 6507, which has no NMI pin, but wrong in the image.
@@ -1267,3 +1268,11 @@ core is right: 14,340 random cases on 239 opcodes, and decimal ADC/SBC on all in
   "expected 77"; `vcs_chess_ui.pl:106-107` pins $00C1 (193) and says "194-byte".
 - [partially fixed] `9c7a0a97` and `7fa98fd7` correct these two test diagnostics;
   the other documentation discrepancies listed here were not addressed.
+
+### Follow-up suite verification
+
+The combined suite (`cd test && perl test.pl --jobs 8`) ran all 1,753 tests,
+including all 18 chess cases. It passed 1,747; the six failures all passed
+on focused reruns after their fixes. Four were stale fixture or test-output
+expectations. The native bank diagnostics (`bf1c0fb1`) and large-ROM disassembly
+round trip (`63f13063`) needed more time, with their assertions unchanged.
