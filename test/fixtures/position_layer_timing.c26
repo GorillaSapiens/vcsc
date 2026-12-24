@@ -1,0 +1,25 @@
+include "4K/mapper.c26"
+include "frame_ntsc.c26"
+
+instantiate "position_layer.c26" as position
+
+uint8_t x := 0;
+
+void main(void) {
+   VBLANK := 2;
+   while (1) {
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      vcs_ntsc_end_vblank();
+      position_establish();
+      vcs_ntsc_wait_scanlines(186);
+      vcs_ntsc_begin_overscan();
+      x := (x + 1) & 127;
+      position_pos_x[0] := x;
+      position_pos_x[1] := x;
+      position_pos_x[2] := x;
+      position_pos_x[3] := x;
+      position_pos_x[4] := x;
+      vcs_ntsc_end_overscan();
+   }
+}

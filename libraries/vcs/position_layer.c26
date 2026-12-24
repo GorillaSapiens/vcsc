@@ -42,13 +42,9 @@ uint8_t TEMPLATE_obj_y[5];
 parameter p0_nusiz := 0;
 parameter p1_nusiz := 0;
 
-// Fine-motion conversion table.  The positioning loop's immediate is $0F but it
-// subtracts SIXTEEN, because `sec` sets the carry before the first pass and every
-// `sbc` leaves it set for the next.  The loop therefore exits with
-// A = 240 + (x mod 16): the low four bits are the RESPx position, and Y carries
-// that value plus the 240 wrap.  `+ 16 - 256 + Y` folds the wrap away so the
-// indexed read lands inside this 16-entry table at index (x mod 16), which is the
-// remainder the loop actually leaves behind.
+// Successful iterations subtract 15 with carry set. The final borrow leaves
+// A = 241 + (x mod 15), so `+ 16 - 256 + Y` reads index 1 + (x mod 15).
+// That biased indexed read can take five cycles even with a small table.
 const uint8_t TEMPLATE_repost[16] := {
    0x80, 0x70, 0x60, 0x50, 0x40, 0x30, 0x20, 0x10,
    0x00, 0xf0, 0xe0, 0xd0, 0xc0, 0xb0, 0xa0, 0x90
@@ -61,7 +57,8 @@ const uint8_t TEMPLATE_repost[16] := {
 // incidental: the loop runs a variable number of times depending on the position,
 // and each WSYNC resynchronises to a scanline boundary so the next object's
 // RESP0 write lands at a fixed phase.  The `bit.z $00` and the pair of nops are
-// calibrating that phase.
+// calibrating that phase. The direct HMP stores save one cycle after RESP so
+// WSYNC still lands on time at X=120..127, even if the table read crosses a page.
 require inline void TEMPLATE_establish(void) {
    asm {
       sta WSYNC
@@ -78,7 +75,7 @@ require inline void TEMPLATE_establish(void) {
       sta RESP0,x
       tay
       lda TEMPLATE_repost + 16 - 256,y
-      sta HMP0,x
+      sta.z HMBL
       sta WSYNC
 
       ldx #3
@@ -93,7 +90,7 @@ require inline void TEMPLATE_establish(void) {
       sta RESP0,x
       tay
       lda TEMPLATE_repost + 16 - 256,y
-      sta HMP0,x
+      sta.z HMM1
       sta WSYNC
 
       ldx #2
@@ -108,7 +105,7 @@ require inline void TEMPLATE_establish(void) {
       sta RESP0,x
       tay
       lda TEMPLATE_repost + 16 - 256,y
-      sta HMP0,x
+      sta.z HMM0
       sta WSYNC
 
       ldx #1
@@ -123,7 +120,7 @@ require inline void TEMPLATE_establish(void) {
       sta RESP0,x
       tay
       lda TEMPLATE_repost + 16 - 256,y
-      sta HMP0,x
+      sta.z HMP1
       sta WSYNC
 
       ldx #0
@@ -138,7 +135,7 @@ require inline void TEMPLATE_establish(void) {
       sta RESP0,x
       tay
       lda TEMPLATE_repost + 16 - 256,y
-      sta HMP0,x
+      sta.z HMP0
       sta WSYNC
       ; One strobe applies all five latches.
       sta HMOVE

@@ -1206,6 +1206,10 @@ joystick sweep, 510 frames ran 313 lines. Where: `libraries/vcs/renderers/multis
 
 **82. `position_layer.c26` with x from 120 to 127** (its documented range is 0 to 127) runs
 267-line frames: a page-crossing table read pushes each WSYNC to cycle 77. No example uses it.
+- [fixed] The unrolled paths now write HMP0/HMP1/HMM0/HMM1/HMBL directly,
+  saving one cycle after RESP without changing horizontal positioning.
+  Native Stella reproduced 267 lines at X=120 and X=127 before the fix;
+  `vcs_position_layer_timing.pl` requires 262 lines across the entire X range.
 
 **83. Every bank-switching diagnostic runs 261-line frames:** F8, F6, F4 and their SC forms,
 4KSC, E0, F0, FC, 3E, 3F and 3EX. Where: `examples/07_diagnostics/bankswitching/splash.c26:33`
