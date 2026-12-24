@@ -181,7 +181,7 @@ uint8_t TEMPLATE_row_cache[21];
 #if TEMPLATE_section8_lines < 152
 // TIA's $010E mirror forces a four-cycle store after the folded immediate.
 // This preserves the six-cycle PF1 write without a live row0 cache read.
-uint8_t TEMPLATE_pf1_absolute @[none/0x10E];
+
 #endif
 
 require inline void TEMPLATE_init(void) {
@@ -1246,7 +1246,7 @@ require inline void TEMPLATE_draw(void) {
       sta ENAM0
    }
 #if TEMPLATE_section8_lines < 152
-   TEMPLATE_pf1_absolute := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_score_pf0;
 #else
    asm {
       lda.z TEMPLATE_row_cache + 7
@@ -1363,7 +1363,7 @@ require inline void TEMPLATE_draw(void) {
       sta ENABL
    }
 #if TEMPLATE_section8_lines < 152
-   TEMPLATE_pf1_absolute := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_score_pf0;
 #else
    asm {
       lda.z TEMPLATE_row_cache + 7

@@ -51,8 +51,8 @@ alias TEMPLATE_FEED_bk(feed_line) ((feed_line) < TEMPLATE_C_END1 ? TEMPLATE_sect
 // Bounded handoff integration: only row-aligned layouts have room for this
 // separate final-pair body today. Fine-event layouts keep their existing path.
 uint8_t TEMPLATE_colup1_abs @[none/0x107];
-uint8_t TEMPLATE_initial_pf2_abs @[none/0x10F];
-uint8_t TEMPLATE_terminal_pf1_abs @[none/0x10E];
+
+
 page const uint8_t TEMPLATE_pf_data_0[4] := {TEMPLATE_playfield[0],TEMPLATE_playfield[1],TEMPLATE_playfield[2],TEMPLATE_playfield[3]};
 page const uint8_t TEMPLATE_pf_data_1[4] := {TEMPLATE_playfield[4],TEMPLATE_playfield[5],TEMPLATE_playfield[6],TEMPLATE_playfield[7]};
 page const uint8_t TEMPLATE_pf_data_2[4] := {TEMPLATE_playfield[8],TEMPLATE_playfield[9],TEMPLATE_playfield[10],TEMPLATE_playfield[11]};
@@ -798,9 +798,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       lda.z TEMPLATE_object_masks + 2
       sta ENAM0
    }
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[0];
+   PF1 := TEMPLATE_playfield[0];
    asm @normal_left_pf_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[1];
+   PF2 := TEMPLATE_playfield[1];
    asm {
       ldy.z TEMPLATE_row_cache + 1
       dey
@@ -810,7 +810,7 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       nop
       cpy.z TEMPLATE_player1_height
    }
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[2];
+   PF2 := TEMPLATE_playfield[2];
    asm {
       lda.a TEMPLATE_pf_data_0 + 3
       sta PF1
@@ -833,9 +833,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       sta ENAM1
       lsr.z TEMPLATE_object_masks + 1
    }
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[0];
+   PF1 := TEMPLATE_playfield[0];
    asm @normal_second_left_pf_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[1];
+   PF2 := TEMPLATE_playfield[1];
    asm {
       lsr.z TEMPLATE_object_masks + 0
       ldy.z TEMPLATE_row_cache + 0
@@ -843,7 +843,7 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       sty.z TEMPLATE_row_cache + 0
       cpy.z TEMPLATE_player0_height
    }
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[2];
+   PF2 := TEMPLATE_playfield[2];
    asm {
       lda.a TEMPLATE_pf_data_0 + 3
       sta PF1
@@ -866,9 +866,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       lda.z TEMPLATE_object_masks + 2
       sta ENAM0
    }
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[0];
+   PF1 := TEMPLATE_playfield[0];
    asm @last_left_pf_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[1];
+   PF2 := TEMPLATE_playfield[1];
    asm {
       lda.z TEMPLATE_object_masks + 0
       sta ENABL
@@ -878,9 +878,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       ; Four-cycle ROM load also accepts C26 colours written as hexadecimal.
       ldx.a TEMPLATE_row0_next_pf
    }
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[2];
+   PF2 := TEMPLATE_playfield[2];
    asm @last_right_pf_barrier:;
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[3];
+   PF1 := TEMPLATE_playfield[3];
    asm {
       bit.z $00
       ldy.z TEMPLATE_row_cache + 1
@@ -904,9 +904,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       sta ENAM1
       bit.z $00
    }
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[0];
+   PF1 := TEMPLATE_playfield[0];
    asm @last_second_left_pf_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[1];
+   PF2 := TEMPLATE_playfield[1];
    asm {
       ldy.z TEMPLATE_row_cache + 0
       dey
@@ -936,9 +936,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       lda.z TEMPLATE_dispatch
       sta ENABL
    }
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[0];
+   PF1 := TEMPLATE_playfield[0];
    asm @boundary_left_pf_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[1];
+   PF2 := TEMPLATE_playfield[1];
    // Ball has been staged. Reuse the byte for D1-ready next-row M1.
    asm {
       lda.z TEMPLATE_object_masks + 5
@@ -949,7 +949,7 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       dey
       sty.z TEMPLATE_row_cache + 1
    }
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[2];
+   PF2 := TEMPLATE_playfield[2];
    asm {
       lda.a TEMPLATE_pf_data_0 + 3
       sta PF1
@@ -973,9 +973,9 @@ inline void TEMPLATE_emit_row0_handoff(void) {
    }
    COLUBK := TEMPLATE_FEED_bk(16);
    asm @boundary_bk_pf_barrier:;
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[4];
+   PF1 := TEMPLATE_playfield[4];
    asm @boundary_next_left_pf_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[5];
+   PF2 := TEMPLATE_playfield[5];
    asm {
       ldy.z TEMPLATE_row_cache + 0
       dey
@@ -983,7 +983,7 @@ inline void TEMPLATE_emit_row0_handoff(void) {
       cpy.z TEMPLATE_player0_height
       bit.z $00
    }
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[6];
+   PF2 := TEMPLATE_playfield[6];
    asm {
       lda.a TEMPLATE_pf_data_1 + 3
       sta PF1
@@ -10156,9 +10156,9 @@ inline void TEMPLATE_emit_terminal_event(void) {
       lda.z TEMPLATE_object_masks + 44
       sta ENABL
    }
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[44];
+   PF1 := TEMPLATE_playfield[44];
    asm @terminal_pf_left_barrier:;
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[45];
+   PF2 := TEMPLATE_playfield[45];
    asm {
       jmp TEMPLATE_terminal_middle
       ; The inactive path commits colour three cycles later than the active
@@ -12569,7 +12569,7 @@ inline void TEMPLATE_emit_terminal(void) {
       .endscope
    }
    PF2 := TEMPLATE_playfield[46];
-   TEMPLATE_terminal_pf1_abs := TEMPLATE_playfield[47];
+   PF1 := TEMPLATE_playfield[47];
    asm {
       bit.z $00
       nop
@@ -15742,7 +15742,7 @@ require inline void TEMPLATE_draw(void) {
       bit.z $00
       nop
    }
-   TEMPLATE_initial_pf2_abs := TEMPLATE_playfield[2];
+   PF2 := TEMPLATE_playfield[2];
    asm {
       lda.a TEMPLATE_pf_data_0 + 3
       .if TEMPLATE_ROW_END_ALIGNED
