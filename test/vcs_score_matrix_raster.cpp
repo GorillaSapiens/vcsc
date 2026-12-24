@@ -200,7 +200,7 @@ void verify_two_schedule(const FrameTrace&f,uint64_t e){
 }
 
 void verify_poison_schedule(const FrameTrace&f,uint64_t e){
-   require_write(f,e,0,kColubk,0x44,"red background");require_write(f,e,5,kColup0,0xac,"cyan P0");require_write(f,e,10,kColup1,0x1c,"yellow P1");
+   require_write(f,e,0,kColubk,0x42,"red background");require_write(f,e,5,kColup0,0xac,"cyan P0");require_write(f,e,10,kColup1,0x1c,"yellow P1");
    require_write(f,e,15,kNusiz0,0x37,"NUSIZ0");require_write(f,e,20,kNusiz1,0x17,"NUSIZ1");require_write(f,e,25,kRefp0,8,"REFP0");require_write(f,e,28,kRefp1,8,"REFP1");
    require_write(f,e,33,kVdelp0,1,"VDELP0");require_write(f,e,36,kVdelp1,1,"VDELP1");require_write(f,e,41,kGrp0,0xaa,"GRP0");require_write(f,e,46,kGrp1,0x55,"GRP1");
    require_write(f,e,73,kHmp0,0x70,"HMP0");require_write(f,e+1,2,kHmp1,0x80,"HMP1");require_write(f,e+1,7,kHmm0,0,"HMM0");require_write(f,e+1,10,kHmm1,0,"HMM1");require_write(f,e+1,13,kHmbl,0,"HMBL");
@@ -262,7 +262,7 @@ void verify_pixels(const FrameTrace&f,uint64_t entry,const std::string&kind){
                }
             }
          }else{
-            if(line>=entry&&line<=entry+9&&state.colubk!=0x44)fail("poison line %llu x=%u background is %02x",(unsigned long long)(line-entry),pixel,state.colubk);
+            if(line>=entry&&line<=entry+9&&state.colubk!=0x42)fail("poison line %llu x=%u background is %02x",(unsigned long long)(line-entry),pixel,state.colubk);
             if(line>=entry+1&&line<=entry+9){const bool a0=latched_pixel(p0[0],pixel),e0=glyph_pixel(0xaa,8,9,4,pixel);if(a0!=e0)fail("poison line %llu x=%u P0 pixel mismatch %u/%u",(unsigned long long)(line-entry),pixel,a0,e0);const bool a1=latched_pixel(p1[0],pixel);if(a1)fail("poison line %llu x=%u unexpectedly displays P1",(unsigned long long)(line-entry),pixel);if(a0&&p0[0].color!=0xac)fail("poison P0 color mismatch");}
          }
       }

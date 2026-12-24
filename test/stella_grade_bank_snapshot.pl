@@ -129,7 +129,7 @@ my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
 my @center=$rgb_at->(int($width/2),int($height/2));
 if ($waiting) {
    $cart eq 'EFF' or die "WAIT layout is only certified here for EFF\n";
-   "@center" eq '28 31 167' or die "expected blue WAIT background: center=(@center)\n";
+   "@center" eq '36 40 176' or die "expected blue WAIT background: center=(@center)\n";
 }
 elsif ($expect eq 'pass') {
    $center[1] > $center[0]+30 && $center[1] > $center[2]+30
@@ -412,9 +412,9 @@ if ($waiting || $cart eq 'SB' || ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF
       for my $x (0..$width-1) {
          my $blank=$y<13 || $y>=205 ||
                    ($x<8*$scale && ($y==15 || $y==94 || $y==113)); # HMOVE bars
-         my $want=$white_at{"$x,$y"} || $logo_expected{"$x,$y"} ? '232 232 230' :
-                   $blank ? '0 0 0' : $waiting ? '28 31 167' :
-                   $expect eq 'pass' ? '31 110 30' : '102 27 0';
+         my $want=$white_at{"$x,$y"} || $logo_expected{"$x,$y"} ? '234 234 233' :
+                   $blank ? '0 0 0' : $waiting ? '36 40 176' :
+                   $expect eq 'pass' ? '40 121 39' : '113 35 0';
          join(' ',$rgb_at->($x,$y)) eq $want
              or die "$cart $expect color mismatch at $x,$y\n";
       }

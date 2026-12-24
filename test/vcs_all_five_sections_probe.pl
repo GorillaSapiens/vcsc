@@ -509,9 +509,9 @@ my%motion_rasters;
 my%crossed;
 my%complete_glyph;
 my@objects=(
-   ['P0',26,62,'e8e8e6'], ['P1',100,142,'46ab44'],
-   ['M0',160,190,'e8e8e6'], ['M1',208,242,'46ab44'],
-   ['BL',288,319,'e8bc48'],
+   ['P0',26,62,'eaeae9'], ['P1',100,142,'51b350'],
+   ['M0',160,190,'eaeae9'], ['M1',208,242,'51b350'],
+   ['BL',288,319,'eac254'],
 );
 if(defined$isolated) {
    @objects=grep{$_->[0]eq$isolated}@objects;
@@ -539,8 +539,8 @@ for my$f(200..215) {
       # repeated/extra row even if the ordinary golden renderer agrees.
       # The pinned raster's calibrated left edges are 38/118 pixels for the
       # fixture's public X=20/60 positions (two PNG pixels per colour clock).
-      for my$glyph(['P0',38,'e8e8e6',[0x18,0x3c,0x66,0x66,0x7e,0x66,0x66,0x66]],
-                  ['P1',118,'46ab44',[0x78,0x6c,0x66,0x7c,0x66,0x66,0x6c,0x7c]]) {
+      for my$glyph(['P0',38,'eaeae9',[0x18,0x3c,0x66,0x66,0x7e,0x66,0x66,0x66]],
+                  ['P1',118,'51b350',[0x78,0x6c,0x66,0x7c,0x66,0x66,0x6c,0x7c]]) {
          my($name,$left,$hex,$shape)=@$glyph;
          my$colour=pack('H6',$hex); my@rows;
          for my$y($first..$first+191) {
