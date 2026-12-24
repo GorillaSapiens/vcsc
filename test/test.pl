@@ -206,6 +206,9 @@ sub parse_directives {
       elsif ($body =~ /^forbidasm:\s*(.*?)\s*$/) {
          push @{$meta{forbidasm}}, $1;
       }
+      elsif ($body =~ /^expectasmnot:\s*(.*?)\s*$/) {
+         push @{$meta{forbidasm}}, $1;
+      }
       elsif ($body =~ /^forbidcountasm:\s*(.*?)\|([0-9]+)\s*$/) {
          length($1) or die "[$FAIL] $path :: forbidcountasm pattern must not be empty\n";
          push @{$meta{forbidcountasm}}, [$1, int($2)];
@@ -299,6 +302,12 @@ sub parse_directives {
       }
       elsif ($body =~ /^expectstderrexact:\s*(.*?)\s*$/) {
          $meta{expectstderrexact} = $1;
+      }
+      elsif ($body =~ /^xfail:\s*(.*?)\s*$/) {
+         $meta{xfail} = $1;
+      }
+      elsif ($body =~ /^(expect[A-Za-z]+|forbid[A-Za-z]+):\s*(.*?)\s*$/) {
+         die "[$FAIL] $path :: unknown test directive: $body\n";
       }
    }
    return \%meta;
@@ -616,6 +625,24 @@ sub ruvcsc_e2e_case {
 
    if ($compile_exit != 0) {
       return fail_result("compiler exit code $compile_exit\n" . join(' ', @compile_cmd) . "\n" . $compile_stderr);
+   }
+
+   if (@{$meta->{expectasm}} || @{$meta->{expectasmordered}} || @{$meta->{forbidasm}} || @{$meta->{forbidcountasm}}) {
+      my $asm = slurp_file($main_s);
+      # Semantic-use metadata deliberately contains source paths and symbol names
+      # that are not executable/data code. Keep ordinary code-generation
+      # expectations from matching those reserved records; dedicated metadata
+      # regressions inspect them explicitly through compiler and o26 output.
+      $asm =~ s/^\.export __usemeta\$V1\$.*\n//mg;
+      $asm =~ s/^__usemeta\$V1\$.*\n//mg;
+      my $err = require_substrings_result($asm, $meta->{expectasm}, 'assembly');
+      return fail_result($err) if defined $err;
+      $err = require_ordered_substrings_result($asm, $meta->{expectasmordered}, 'assembly');
+      return fail_result($err) if defined $err;
+      $err = require_absent_substrings_result($asm, $meta->{forbidasm}, 'assembly');
+      return fail_result($err) if defined $err;
+      $err = require_max_substring_counts_result($asm, $meta->{forbidcountasm}, 'assembly');
+      return fail_result($err) if defined $err;
    }
 
    my @asm_cmd = ($vcsc_as, '-I', $runtime_inc, '-o', $main_o26, $main_s);

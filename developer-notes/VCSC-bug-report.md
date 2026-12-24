@@ -1272,6 +1272,11 @@ existed to "avoid scratch RAM". `test/vcs_layers_examples.pl:67` builds a frozen
 - One would fail today: `e2e_adjacent_pointer_view_reads_verify.c26` (c977aaa4) expects
   `sta low_byte`, and the compiler writes `sta  low_byte` (11 of its 16 ordered lines).
 - Unknown keys are ignored silently: `expectasmnot:` (3 files), `xfail:` (1).
+- [fixed] `test.pl` now checks expectasm/expectasmordered/forbidasm/forbidcountasm
+  for e2e compile-and-run cases too, recognizes `expectasmnot` as a forbidasm
+  alias and `xfail` as a known directive, and rejects unknown expect/forbid
+  directives. The stale spacing in `e2e_adjacent_pointer_view_reads_verify.c26`
+  was updated to match the compiler's actual output.
 
 **89. `make test` skips every chess test.** `test/Makefile:25-35` passes `--exclude-chess`,
 while most commits in this release change chess.
