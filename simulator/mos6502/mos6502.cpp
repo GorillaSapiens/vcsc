@@ -2514,30 +2514,38 @@ void mos6502::Op_ARR(uint16_t src)
 {
    bool carry = IF_CARRY();
    uint8_t m = Read(src);
-   uint8_t res = m & A;
-   res >>= 1;
-   if (carry) {
-      res |= 0x80;
-   }
-   SET_CARRY((res >> 6) & 1);
-   SET_OVERFLOW(((res >> 6) ^ (res >> 5)) & 1);
-   SET_NEGATIVE(res & 0x80);
+   uint8_t t = A & m;
+   uint8_t res = static_cast<uint8_t>((t >> 1) | (carry ? 0x80 : 0x00));
+
    SET_ZERO(!res);
 
-   if (IF_DECIMAL())
-   {
-      // ARR in decimal mode routes signals through the ALU’s decimal
-      // adder path, but with no valid carry-in, so the outputs are
-      // garbage. It’s not emulatable in a meaningful way.
-
-      if ((res & 0xF) >= 0xA) {
-         res += 6;
-      }
-      if (res >= 0xA0) {
-         res += 0x60;
-      }
+   if (!IF_DECIMAL()) {
+      SET_NEGATIVE(res & 0x80);
+      SET_CARRY((res >> 6) & 1);
+      SET_OVERFLOW(((res >> 6) ^ (res >> 5)) & 1);
+      A = res;
+      return;
    }
 
+   // Decimal (BCD) mode: compute low/high-nibble fixups from `t` and `res`,
+   // update V from the bit-6 adjustment, and update C from the high-nibble condition.
+   // Verify against Lorenz / 64doc ARR decimal-mode vectors for your exact core.
+   uint8_t low = res & 0x0F;
+   if (((t & 0x0F) + (t & 0x01)) > 5) {
+      res = static_cast<uint8_t>((res & 0xF0) | ((low + 6) & 0x0F));
+   }
+
+   // V reflects the decimal carry into bit 6 relative to the unadjusted `res`.
+   SET_OVERFLOW(((res ^ t) & 0x40) != 0);
+
+   if (((t & 0xF0) + (t & 0x10)) > 0x50) {
+      res = static_cast<uint8_t>(res + 0x60);
+      SET_CARRY(1);
+   } else {
+      SET_CARRY(0);
+   }
+
+   SET_NEGATIVE(res & 0x80);
    A = res;
    return;
 }
