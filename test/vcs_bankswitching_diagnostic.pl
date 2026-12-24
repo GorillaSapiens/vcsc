@@ -1,9 +1,11 @@
 #!/usr/bin/perl
 # runner: perl @FILE@ @REPO@ @TMP@ --stella
 # phase: e2e
-# timeout: 600
+# timeout: 1200
 # expectstdout: bank switching diagnostic matrix passed
 # expectexit: 0
+# The native matrix launches a fresh capture for each mapper/start-bank case.
+# Allow for the full serial matrix under parallel-suite CPU contention.
 
 use strict;
 use warnings;
