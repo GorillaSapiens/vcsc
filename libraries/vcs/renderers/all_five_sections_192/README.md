@@ -38,9 +38,12 @@ stress probe does **not** imply 96 configurable slots here.
 
 ## Use and ownership
 
-Include `vcs.c26` and `frame_ntsc.c26`. Supply page-contained immutable
-`game_playfield[48]`: twelve 16-line rows, four bytes per row (left PF1/PF2,
-right PF2/PF1). Colour boundaries are independent of those playfield rows.
+Include `vcs.c26` and `frame_ntsc.c26`. Supply immutable
+`page align(256) const` `game_playfield[48]`: twelve 16-line rows, four bytes
+per row (left PF1/PF2, right PF2/PF1). The terminal row reads four discarded
+lookahead bytes past the array; 256-byte alignment keeps the reads within the
+same 6502 page to avoid an extra cycle. Colour boundaries are independent of
+those playfield rows.
 
 Call `init()` once, then `vblank()`, `draw()`, and `overscan()` in their matching
 NTSC scheduler phases. The component owns PF0/PF1/PF2, COLUPF/COLUBK, graphics,

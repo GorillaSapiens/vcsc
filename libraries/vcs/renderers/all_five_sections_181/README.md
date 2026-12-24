@@ -18,8 +18,11 @@ The same `sectionN_lines`, `sectionN_colupf` and `sectionN_colubk` interface as 
 sections. Even heights must total **176**, not 181: the remaining five lines are
 fixed positioning/setup and a blank tail. Boundaries are relative to gameplay
 row zero, after the positioning setup. Defaults give one 176-line section.
-Provide page-contained `game_playfield[44]` (eleven four-byte rows) and immutable,
-page-contained graphics. All five objects keep continuous state across seams.
+Declare `game_playfield[44]` (eleven four-byte rows) with `page align(256)`.
+The kernel discards the four lookahead bytes it reads past the terminal row,
+but those loads must stay within the same 6502 page to avoid an extra cycle.
+Provide immutable, page-contained graphics. All five objects keep continuous
+state across seams.
 
 `player0_color` and `player1_color` are compile-time solid colours, defaulting to
 `0x0e` and `0xc8`. The draw entry restores both after the score uses the players.

@@ -6,7 +6,7 @@ include "frame_ntsc.c26"
 include "playfield.c26"
 
 // Each visual row is left-to-right; the helper emits four renderer-order bytes.
-page const uint8_t game_playfield[48] := {
+page align(256) const uint8_t game_playfield[48] := {
    VCS_PLAYFIELD_ROW(0bX......X_...XX..._.X....X._..X..X..),
    VCS_PLAYFIELD_ROW(0b..XX.XX._X......X_...XX..._X.X..X.X),
    VCS_PLAYFIELD_ROW(0bX......X_...XX..._.X....X._..X..X..),

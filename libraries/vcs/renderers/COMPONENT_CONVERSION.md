@@ -353,9 +353,10 @@ scanline boundary instead of adding a boundary `WSYNC`.
 
 ### 181-line all-five gameplay
 
-The 181-line profile is score-composable. It uses a page-contained 44-byte,
-eleven-row playfield and the score-safe P0/P1 visible-entry handoff. One
-independent eleven-line score may appear above or below it:
+The 181-line profile is score-composable. It uses a 256-byte-aligned
+(`page align(256)`) 44-byte, eleven-row playfield so the terminal row's four
+discarded lookahead reads cannot cross a 6502 page. Its score-safe P0/P1
+visible-entry handoff supports one independent eleven-line score above or below:
 
 ```text
 181 gameplay + 11 score = 192 visible lines
@@ -624,4 +625,3 @@ same. Adjacent visible components use `vcs_ntsc_component_handoff()` to convert
 the preceding component's cycle-zero return into the canonical cycle-3 entry.
 The maintained player-color fixtures prove both orders over all X coordinates,
 including horizontal clipping and terminal gameplay lines.
-

@@ -109,8 +109,8 @@ for my$order(qw(above below)) {
             substr($actual,$p,3)eq substr($expected,$p,3) or die "$order frame $f RGB mismatch at $x,$y (gameplay line ".($y-$core).") actual=".unpack('H6',substr($actual,$p,3))." expected=".unpack('H6',substr($expected,$p,3))."\n";}}
       }
       for my$seam(@seams) {
-         for my$obj(['P0',36,56,'e8e8e6'],['P1',256,280,'46ab44'],
-                     ['M0',94,110,'e8e8e6'],['M1',214,230,'46ab44'],['BL',10,22,'e8bc48']) {
+         for my$obj(['P0',36,56,'eaeae9'],['P1',256,280,'51b350'],
+                     ['M0',94,110,'eaeae9'],['M1',214,230,'51b350'],['BL',10,22,'eac254']) {
             my($name,$lo,$hi,$hex)=@$obj;my@seen;
             for my$range([$core+$seam-4,$core+$seam-1],[$core+$seam,$core+$seam+3]) {
                my$found=0;for my$y($range->[0]..$range->[1]){for my$x($lo..$hi){
@@ -130,9 +130,9 @@ for my$order(qw(above below)) {
    my$static=slurp("$repo/test/fixtures/all_five_181/static_score_$order.c26");
    $static =~ s/include "vcs.c26"/include "vcs.c26"\ninclude "playfield.c26"/;
    for my$name(qw(game_playfield p0_graphics p1_graphics)) {
-      my($decl)=$common =~ /(page const uint8_t \Q$name\E\[\d+\] := \{.*?\};)/s;
+      my($decl)=$common =~ /(page (?:align\(256\) )?const uint8_t \Q$name\E\[\d+\] := \{.*?\};)/s;
       defined$decl or die "missing public artwork $name\n";
-      $static =~ s/page const uint8_t \Q$name\E\[\d+\] := \{.*?\};/$decl/s or die "missing private artwork $name\n";
+      $static =~ s/page (?:align\(256\) )?const uint8_t \Q$name\E\[\d+\] := \{.*?\};/$decl/s or die "missing private artwork $name\n";
    }
    my@idle;
    for my$i(0..3) {
@@ -170,8 +170,8 @@ for my$order(qw(above below)) {
       }
       # Independent row geometry: agreement with the ordinary renderer alone
       # could otherwise conceal an accidental seven-row glyph plus padding.
-      for my$glyph(['P0',38,'e8e8e6',[0x18,0x3c,0x66,0x66,0x7e,0x66,0x66,0x66]],
-                   ['P1',258,'46ab44',[0x78,0x6c,0x66,0x7c,0x66,0x66,0x6c,0x7c]]) {
+      for my$glyph(['P0',38,'eaeae9',[0x18,0x3c,0x66,0x66,0x7e,0x66,0x66,0x66]],
+                   ['P1',258,'51b350',[0x78,0x6c,0x66,0x7c,0x66,0x66,0x6c,0x7c]]) {
          my($id,$left,$hex,$shape)=@$glyph;my@rows;my$colour=pack('H6',$hex);
          for my$y($core..$core+175) {
             my$bits=0;
