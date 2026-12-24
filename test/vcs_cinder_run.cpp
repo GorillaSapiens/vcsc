@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "mos6502.h"
+#include "riot_timer.h"
 namespace {
 [[noreturn]] void fail(const char*s) { std::fprintf(stderr,"cinder_run: %s\n",s); std::exit(1); }
 uint16_t next(uint16_t s) { return (s>>1)^((s&1)?0xb400:0); }
@@ -21,10 +22,11 @@ class Machine {
    mos6502 cpu;
    std::map<std::string,unsigned> symbols;
    std::vector<std::pair<uint16_t,uint8_t>> writes;
-   uint64_t cycles=0,clock=0,timer_start=0,last_start=0;
-   unsigned divisor=1,loaded=0;
+   uint64_t cycles=0,clock=0,last_start=0;
+   RiotTimer timer;
    int frame=-1;
-   bool timer=false,sync=false,m0=false,m1=false,forward=false,backward=false,returned=false;
+   bool sync=false,m0=false,m1=false,forward=false,backward=false,returned=false;
+   unsigned scrolling_shots=0;
    bool jump=false,duck=false,killed=false,damaged=false,restarted=false,reset=false;
    uint16_t seed=0xace1;
    unsigned phase=0,camera=0,aim_mask=0;
@@ -50,6 +52,7 @@ class Machine {
    uint8_t val(const char*s) { return mem[addr(s)]; }
    void put(const char*s,uint8_t v) { mem[addr(s)]=v; }
    uint8_t keys() const {
+       if(mode==9) return frame>=10 ? 0x7f : 0xff;
        if(mode==8) return 0xff;
        if(mode==7) {
           if(frame<32) return 0xff;
@@ -74,6 +77,7 @@ class Machine {
       return 0xff;
    }
    uint8_t fire() const {
+       if(mode==9&&frame>=400&&(frame-400)%48<4) return 0;
        if(mode==7&&frame>=32&&(frame-32)%52>=44&&(frame-32)%52<48) return 0;
        if(frame==5 || (mode==0&&((frame>=100&&frame<=110)||frame==480)) || (mode==2&&frame==104)) return 0;
       if(mode==2 && frame>=20&&frame<100 && (frame-20)%10<3) return 0;
@@ -93,10 +97,9 @@ class Machine {
        if(a==0x37) return (mode==0&&((frame>=150&&frame<=155)||frame==250||frame==350||frame==450))||(mode==8&&frame==146) ? 0x80 : 0;
        if(a==0x30) return (mode==0&&frame==104)||(mode==5&&frame>=20&&frame<=500&&(frame-20)%160==0) ? 0x80 : 0;
        if(a==0x31) return (mode==0&&frame==95)||(mode==3&&(frame==20||frame==100||frame==600))||(mode==8&&((frame>=20&&frame<=140&&frame%10==0)||frame==146)) ? 0x80 : 0;
-      if(a==0x284||a==0x285) {
-         auto t=timer?(clock-timer_start)/divisor:0;
-         if(a==0x285) return t>loaded?0x80:0;
-         return t<=loaded?static_cast<uint8_t>(loaded-t):static_cast<uint8_t>(255-((clock-timer_start-loaded*divisor-divisor)&255));
+      if(timer.active()&&(a==0x284||a==0x285)) {
+         const uint64_t cycle=clock+cpu.GetOperandReadCycle();
+         return a==0x284 ? timer.read(cycle) : (timer.interrupt(cycle)?0x80:0);
       }
       return mem[a];
    }
@@ -161,6 +164,11 @@ class Machine {
       if(val("music_step")!=(index+1)%48||val("music_clock")!=24-age) fail("music tempo or loop length");
    }
    void snapshot() {
+      if(mode==9) {
+         if(val("run_shot_active")&&val("world_camera")==static_cast<uint8_t>(camera+4)) ++scrolling_shots;
+         camera=val("world_camera");
+         return;
+      }
       if(frame==2) initial=terrain();
       if(mode==1) { check_world(); check_music(); return; }
       if(mode==7) {
@@ -350,7 +358,7 @@ public:
       cpu.Reset();cpu.SetPC(read(0xfffc)|(read(0xfffd)<<8));
    }
    void run() {
-       int deadline=mode==1?7200:mode==2?124:mode==3?720:mode==4?210:mode==5||mode==7?650:mode==6?200:mode==8?150:530;
+       int deadline=mode==1?7200:mode==2?124:mode==3?720:mode==4?210:mode==5||mode==7?650:mode==6?200:mode==8?150:mode==9?2400:530;
        for(unsigned long i=0;i<90000000&&frame<deadline;++i) {
           // The lightweight CPU omits bus dummy reads. Reject indexed ROM
           // reads whose speculative address would hit Superchip's write port;
@@ -387,15 +395,15 @@ public:
             if(w.first==0x1e&&(w.second&2)) m1=true;
             if(w.first==0x1f&&(w.second&2)) fail("Ball was enabled");
             if((w.first==0x1d||w.first==0x1e)&&(w.second&2)&&!(mem[1]&2)&&clock%76>22) fail("late missile enable");
-            if(w.first==2) clock+=76-clock%76;
+            if(w.first==2) clock+=(76-clock%76)%76;
             if(w.first==0) {bool n=w.second&2;if(n&&!sync) {++frame;
                 if(dot_moves&&dot_moves!=2) fail("unpaired dot HMOVE");
                 dot_moves=0;
                 if(frame>1&&reuse_moves!=3) fail("not all four monster bands rendered");
                 reuse_moves=0;
-                if(frame>4&&clock-last_start!=264*76) { std::fprintf(stderr,"mode %u frame %d: %llu cycles\n",mode,frame,static_cast<unsigned long long>(clock-last_start));fail("unstable frame period"); }
+                if(frame>4&&clock-last_start!=262*76) { std::fprintf(stderr,"mode %u frame %d: %llu cycles\n",mode,frame,static_cast<unsigned long long>(clock-last_start));fail("unstable frame period"); }
                last_start=clock;snapshot();}sync=n;}
-            if(w.first>=0x294&&w.first<=0x297) {static const unsigned d[]={1,8,64,1024};timer=true;timer_start=clock;loaded=w.second;divisor=d[w.first-0x294];}
+            if(w.first>=0x294&&w.first<=0x297) {static const uint16_t d[]={1,8,64,1024};timer.load(clock,d[w.first-0x294],w.second);}
          }
       }
       if(frame<deadline) fail("instruction deadline");
@@ -407,6 +415,7 @@ public:
        else if(mode==6) {if(!forward||!backward) fail("waiting enemy camera traversal coverage");}
         else if(mode==7) {if(terrain_jumps<8) fail("repeated terrain-jump coverage");}
         else if(mode==8) {if(life_rewards!=13) fail("life reward/cap coverage");}
+        else if(mode==9) {if(scrolling_shots<4) fail("scrolling with an active shot coverage");}
        else if(mode==0&&(!jump||!duck||!killed||!damaged||!restarted||!reset||!m0||!m1||jump_tone<0||catch_tone<0||jump_tone==catch_tone)) fail("gameplay/audio coverage");
    }
 };
@@ -415,8 +424,8 @@ Machine*Machine::active=nullptr;
 int main(int argc,char**argv) {
    if(argc!=3&&argc!=4) return 2;
    unsigned first=argc==4?static_cast<unsigned>(std::strtoul(argv[3],nullptr,10)):0;
-   if(first>=9) return 2;
-   unsigned last=argc==4?first+1:9;
+   if(first>=10) return 2;
+   unsigned last=argc==4?first+1:10;
    for(unsigned i=first;i<last;++i) {Machine m(argv[1],argv[2],i);m.run();}
    std::puts("cinder_run CPU ok");
 }

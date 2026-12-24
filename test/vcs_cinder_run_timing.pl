@@ -23,7 +23,7 @@ run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs",'-Map',"$tmp/game.map",
    "$repo/examples/06_games/cinder_run/cinder_run.c26",'-o',"$tmp/game.bin");
 my$md5=md5_hex(slurp("$tmp/game.bin"));my$map=slurp("$tmp/game.map");
 my%address;
-for my$name(qw(run_feet run_grounded)) {
+for my$name(qw(run_feet run_grounded world_camera game_aux_index)) {
    $map=~/^\s*\$([0-9a-f]+)\s+\Q$name\E\s/im or die "missing $name\n";
    $address{$name}=hex($1);$address{$name}>=0x80&&$address{$name}<0x100 or die "$name not RIOT RAM\n";
 }
@@ -57,7 +57,7 @@ my$sp=spawn('stella.log',$stella,vcsc_stella_palette_args($repo,"$tmp/user"),
    '-dev.bankrandom','0','-dev.ramrandom','0','-dev.cpurandom','0','-dev.tiarandom','0',
    '-dev.hsrandom','0','-dev.tiadriven','0','-video','software','-turbo','0','-audio.enabled','0',
    '-bs','F6SC','-exitlauncher','0','-confirmexit','0','-userdir',"$tmp/user",'-rawstream',"$tmp/game.raw","$tmp/game.bin");
-my($x,$root)=x_connect();my$window;my$deadline=time()+45;
+my($x,$root)=x_connect();my$window;my$deadline=time()+70;
 while(!defined($window)) {
    $window=largest_mapped_descendant($x,$root);
    time()<$deadline or die "Stella window timeout\n";sleep .01 unless defined$window;
@@ -73,13 +73,14 @@ sub input {
 while(!-e"$tmp/game.raw") {time()<$deadline or die 'RawStream startup timeout';sleep .01;}
 open my$raw,'<:raw',"$tmp/game.raw" or die$!;
 open my$trace,'>',"$tmp/frames.tsv" or die$!;
-print{$trace}"frame\tcycles\tscanlines\tfeet\tgrounded\n";
+print{$trace}"frame\tcycles\tscanlines\tfeet\tgrounded\tcamera\taux\n";
 my($buffer,$ram)=('','');my($bytes,$frames,$jumps,$last_frame,$last_cycles,$last_grounded)=(0,0,0,undef,undef,1);
-my($header,@bad);my%lines;
-while($frames<650) {
+my($header,@bad);
+my($last_camera,$last_aux,$scroll_with_shot_before,$scrolling_shots)=(0,0,0,0);
+while($frames<2400) {
    time()<$deadline or die "RawStream/input deadline ($frames frames, $jumps jumps)\n";
    my$n=sysread($raw,my$more,262144);defined$n or die$!;
-   $bytes+=$n;$bytes<=67108864 or die 'RawStream byte limit';$buffer.=$more;
+   $bytes+=$n;$bytes<=134217728 or die 'RawStream byte limit';$buffer.=$more;
    while(length($buffer)>=8) {
       my($tag,$size)=unpack('a4V',substr($buffer,0,8));$size<=1048576 or die 'RawStream chunk bound';
       last if length($buffer)<8+$size;
@@ -98,17 +99,26 @@ while($frames<650) {
          my$feet=ord(substr($ram,$address{run_feet}-0x80,1));
          my$grounded=ord(substr($ram,$address{run_grounded}-0x80,1));
          $jumps++ if !$grounded&&$last_grounded;
-         print{$trace}"$frame\t$cycles\t$line\t$feet\t$grounded\n";
+         my$camera=ord(substr($ram,$address{world_camera}-0x80,1));
+         my$aux=ord(substr($ram,$address{game_aux_index}-0x80,1));
+         # The shot is only drawn on alternating frames. A camera step on
+         # an intervening frame counts if the shot is drawn on both sides.
+         my$scrolled=$frame>=400 && $camera==(($last_camera+4)&255);
+         $scrolling_shots++ if $aux==2 && ($scrolled || $scroll_with_shot_before);
+         $scroll_with_shot_before=$scrolled && $aux!=2 && $last_aux==2;
+         ($last_camera,$last_aux)=($camera,$aux);
+         print{$trace}"$frame\t$cycles\t$line\t$feet\t$grounded\t$camera\t$aux\n";
          if($frame>=12) {
-            $lines{$line}++;push@bad,"frame $frame: $line lines, feet=$feet grounded=$grounded" if$line!=262;
+            push@bad,"frame $frame: $line lines, feet=$feet grounded=$grounded" if$line!=262;
             if(defined$last_cycles&&$cycles-$last_cycles!=$line*76) {die "RawStream cycle/scanline disagreement at $frame\n";}
          }
          ($last_frame,$last_cycles,$last_grounded)=($frame,$cycles,$grounded);$frames++;
          # Stock private-Xvfb codes: Space=65, Up=111, Left=113, Right=114.
          # Use completed recorded frames to schedule input, never wall-clock
-         # frame guesses. Fire and Up do not overlap; repeated Fire can restart
-         # after game over as well as exercise combat during ordinary play.
+         # frame guesses. Start with jumps, then hold Right through each Fire
+         # pulse so shots stay active while the terrain scrolls.
          if($frame>=12&&$frame<20) {input(65);}
+         elsif($frame>=400) {input(114,(($frame-400)%48<4 ? (65) : ()));}
          elsif($frame>=32) {
             my$phase=($frame-32)%52;my$round=int(($frame-32)/52);my@keys;
             push@keys,111 if$phase<8;
@@ -124,5 +134,6 @@ while($frames<650) {
 input();stop($sp);stop($xp);close$trace;close$raw;
 $jumps>=8 or die "input route did not exercise repeated jumps ($jumps)\n";
 @bad and die "unstable Stella frame period: ".join('; ',@bad[0..($#bad<19?$#bad:19)])."\nTrace: $tmp/frames.tsv\n";
+$scrolling_shots>=4 or die "input route did not sustain shots during scrolling ($scrolling_shots frames)\n";
 unlink "$tmp/game.raw" unless$ENV{VCSC_KEEP_RAWSTREAM};
 print "vcs_cinder_run_timing ok\n";

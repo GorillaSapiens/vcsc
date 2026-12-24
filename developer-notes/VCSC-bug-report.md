@@ -1226,6 +1226,10 @@ held right (the world scrolling), the overscan overruns every fourth frame (the
 to 266 lines. Its timing test fires only while standing still. Where:
 `examples/06_games/cinder_run/cinder_run.c26:1151-1172` (`finish_frame`, called in overscan at
 1211-1216).
+- [fixed] The overscan work now shares one cartridge bank, removing the
+  repeated cross-bank calls without changing gameplay or the draw schedule.
+  The timing regression holds Right while firing and checks for active shots
+  during actual camera movement, with a 262-line period on every settled frame.
 
 **85. The frame code's deadline wait assumes A is 0 when it writes VBLANK.** TIMINT's bit 6
 (the PA7 edge flag: P0 right, or paddle 0's button) can leave $40 there, which turns on the

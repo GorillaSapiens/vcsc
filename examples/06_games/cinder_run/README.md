@@ -204,6 +204,8 @@ Stella frame period. TIA collision latches drive damage,
 kills and collection.
 Physics, enemy positioning and half the movement work run in VBLANK; terrain
 updates, the remaining movement, treasure lookup and scoring run in overscan.
+The overscan work shares one cartridge bank to avoid repeated bank switches
+when the terrain scrolls with a live shot.
 One enemy's eight-byte art/tint cache is refreshed per available overscan,
 deferring refreshes on scrolling or collision frames to keep both deadlines
 bounded. This staggers animation updates, not enemy visibility. Beam-critical
@@ -219,10 +221,11 @@ off ledges, injected missile/damage/collection responses, game over, restart,
 Reset, distinct jump/catch tones, and all eight aim directions without accidental
 movement. An additional 7,200-frame traversal compares every displayed terrain
 column with an independent LFSR decoder, checks inverse steps and window endpoint
-states, and verifies that revisiting terrain restores its bytes. Every frame must
-retain the established 264-line raw CPU-harness period (not Stella's displayed
-scanline count). A repeated-jump route uses the actual generated terrain instead
-of replacing the platform bytes with a synthetic physics fixture. Further routes check treasure persistence,
+states, and verifies that revisiting terrain restores its bytes. The CPU oracle
+uses the shared RIOT timer model and checks a 262-line frame period, including
+on a 2,400-frame route with sustained scrolling and gunfire. A repeated-jump
+route uses the actual generated terrain instead of replacing the platform
+bytes with a synthetic physics fixture. Further routes check treasure persistence,
 monster motion past the player and off screen, independent four-enemy speeds and
 directions, per-level kill attribution without disturbing the other slots,
 eight distinct designs and tints, three ordered P1 reuse strobes per frame, and
@@ -247,10 +250,11 @@ checks require music to duck beneath effects, stop on game over/Reset, and
 restart at its first note. A muted-music negative control must fail audibly
 relevant channel-register assertions, not just differ in ROM bytes.
 
-`test/vcs_cinder_run_timing.pl` runs the unmodified ROM in Stella for 650 recorded
-frames with real X11 joystick input: repeated jumps, both movement directions,
-and gunfire. After startup, every recorded frame must be exactly **262 scanlines**
-with matching CPU-cycle deltas; RIOT snapshots must prove at least eight jumps.
+`test/vcs_cinder_run_timing.pl` runs the unmodified ROM in Stella for 2,400
+recorded frames with real X11 joystick input, including repeated jumps and
+sustained rightward scrolling while firing. After startup, every recorded
+frame must be exactly **262 scanlines** with matching CPU-cycle deltas; RIOT
+snapshots must show at least eight jumps and camera steps with a live shot.
 The test checks the recorded ROM identity and consecutive frame numbers, bounds
 recording size/time, and cleans up its private Stella/Xvfb processes. Collision
 sampling and swept ledge checks use bounded direct assembly comparisons to keep
