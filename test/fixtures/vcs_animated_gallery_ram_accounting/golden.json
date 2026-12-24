@@ -147,11 +147,11 @@
          "stack_bytes" : 4
       },
       "gallery_current" : {
-         "free_ram_bytes" : 77,
+         "free_ram_bytes" : 79,
          "object_bytes" : 47,
-         "ram_bytes" : 51,
-         "rom_bytes" : 3084,
-         "stack_bytes" : 4
+         "ram_bytes" : 49,
+         "rom_bytes" : 3037,
+         "stack_bytes" : 2
       },
       "object_schedule_bytes_after" : 0,
       "object_schedule_bytes_before" : 48,
@@ -480,9 +480,9 @@
       }
    },
    "phase_overlay" : {
-      "current_free_ram_bytes" : 77,
+      "current_free_ram_bytes" : 79,
       "current_main_activation_bytes" : 0,
-      "current_ram_bytes" : 51,
+      "current_ram_bytes" : 49,
       "current_scratch_slots" : 0,
       "historical_baseline_ram_bytes" : 57,
       "historical_ram_bytes" : 56,
@@ -509,7 +509,7 @@
          "rom_bytes" : 3993,
          "stack_bytes" : 8
       },
-      "checkpoint_source" : "historical rows through startup-main-cleanup are recorded measurements; absolute-align-link-placement is the current linker result after relocatable .align became an absolute final-address contract",
+      "checkpoint_source" : "historical measurements through absolute-align-link-placement; current totals come from the linked map",
       "checkpoints" : [
          {
             "activation_bytes" : 20,
@@ -718,22 +718,22 @@
       ],
       "current" : {
          "activation_bytes" : 0,
-         "free_ram_bytes" : 77,
-         "ram_bytes" : 51,
-         "rom_bytes" : 3084,
-         "stack_bytes" : 4
+         "free_ram_bytes" : 79,
+         "ram_bytes" : 49,
+         "rom_bytes" : 3037,
+         "stack_bytes" : 2
       },
       "decision" : "retain-general-p0-p1-ball-renderer",
-      "free_ram_percent" : 60.15625,
+      "free_ram_percent" : 61.71875,
       "gallery_ball_height" : 0,
       "rationale" : "the official-opcode direct-countdown renderer removes the 48-byte object schedule while retaining P0/P1/Ball capability and expands the gallery margin to 72 bytes",
       "renderer_profile" : "player_color_192 P0/P1/Ball",
       "total_delta" : {
          "activation_bytes" : -20,
-         "free_ram_bytes" : 77,
-         "ram_bytes" : -77,
-         "rom_bytes" : -909,
-         "stack_bytes" : -4
+         "free_ram_bytes" : 79,
+         "ram_bytes" : -79,
+         "rom_bytes" : -956,
+         "stack_bytes" : -6
       },
       "useful_game_state_margin" : true
    },
@@ -753,12 +753,12 @@
          "renderer_state" : 39,
          "runtime_scratch" : 4
       },
-      "free_ram_bytes" : 77,
-      "hardware_stack_bytes" : 4,
+      "free_ram_bytes" : 79,
+      "hardware_stack_bytes" : 2,
       "object_bytes" : 47,
-      "ram_bytes" : 51,
-      "rom_bytes" : 3084,
-      "rom_free_bytes" : 1004,
+      "ram_bytes" : 49,
+      "rom_bytes" : 3037,
+      "rom_free_bytes" : 1051,
       "subcategory_bytes" : {
          "gallery_control" : 4,
          "mutable_row_colors" : 16,

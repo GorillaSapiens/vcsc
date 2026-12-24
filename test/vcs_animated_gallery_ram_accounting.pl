@@ -78,11 +78,14 @@ index($asm,'__phaseworkspace$V1$game_workspace')>=0
 $map =~ /rom\s+used=(\d+) bytes .*free=(\d+) bytes/
    or die "animated-gallery map is missing ROM usage\n";
 my($current_rom_bytes,$current_rom_free_bytes)=(0+$1,0+$2);
-# The 4K signature reserves eight tail bytes instead of six vector bytes.
-$current_rom_bytes==3084 && $current_rom_free_bytes==1004
-   or die "3084-byte current animated-gallery ROM result changed\n";
-$map =~ /ram\s+used=49 bytes .*free=79 bytes .*objects=47 bytes hardware-stack=2 bytes/
-   or die "51-byte post-startup-rewrite RAM result changed\n";
+# Includes the eight signature/vector bytes and the 47-byte startup reduction.
+$current_rom_bytes==3037 && $current_rom_free_bytes==1051
+   or die "3037-byte current animated-gallery ROM result changed\n";
+$map =~ /^\s+ram\s+used=(\d+) bytes .*free=(\d+) bytes .*objects=(\d+) bytes hardware-stack=(\d+) bytes/m
+   or die "animated-gallery map is missing RAM usage\n";
+my($current_ram_bytes,$current_free_bytes,$current_object_bytes,$current_stack_bytes)=map{0+$_}($1,$2,$3,$4);
+$current_ram_bytes==49 && $current_free_bytes==79 && $current_object_bytes==47 && $current_stack_bytes==2
+   or die "49-byte current animated-gallery RAM result changed\n";
 $map =~ /^\s+CODE\.__vcsc_function\$install_frames\s+load=\$[0-9A-Fa-f]{4}\s+size=\$00E8/m
    or die "optimized high-level install_frames code size changed from 232 bytes\n";
 $map !~ /^\s+BSS\.__vcsc_activation\$install_frames\b/m
@@ -194,7 +197,7 @@ for my $obj (@objects) {
    $free_start=$end if $end>$free_start;
 }
 my $free_size=$stack{start}-$free_start;
-$free_size==79 or die "free RAM gap is $free_size bytes, expected 77\n";
+$free_size==79 or die "free RAM gap is $free_size bytes, expected 79\n";
 add_object('free_ram',$free_start,$free_size,'free_ram','unallocated');
 add_object('hardware_stack',$stack{start},$stack{size},'hardware_stack','return_addresses');
 @objects=sort { $a->{start}<=>$b->{start} || $a->{name} cmp $b->{name} } @objects;
@@ -246,7 +249,8 @@ my $report={
    program=>'examples/04_renderers/player_color/animated_sprites/player_color_192_animated_sprites.c26',
    totals=>{
       rom_bytes=>$current_rom_bytes, rom_free_bytes=>$current_rom_free_bytes,
-      ram_bytes=>51, free_ram_bytes=>77, object_bytes=>47, hardware_stack_bytes=>4,
+       ram_bytes=>$current_ram_bytes, free_ram_bytes=>$current_free_bytes,
+       object_bytes=>$current_object_bytes, hardware_stack_bytes=>$current_stack_bytes,
       category_bytes=>\%category_totals, subcategory_bytes=>\%subcategory_totals,
    },
    objects=>\@objects,
@@ -280,7 +284,7 @@ my $report={
    },
    phase_overlay=>{
       historical_baseline_ram_bytes=>57, historical_ram_bytes=>56, historical_ram_saved_bytes=>1,
-      current_ram_bytes=>51, current_free_ram_bytes=>77, current_main_activation_bytes=>0,
+       current_ram_bytes=>$current_ram_bytes, current_free_ram_bytes=>$current_free_bytes, current_main_activation_bytes=>0,
       current_scratch_slots=>scalar(@scratch),
       host=>{
          symbol=>'game_workspace', start=>$layouts{game_workspace}{start},
@@ -321,13 +325,15 @@ my $report={
       ball_capability_retained=>JSON::PP::true,
       gallery_ball_height=>0,
       baseline=>{rom_bytes=>3993, ram_bytes=>128, activation_bytes=>20, stack_bytes=>8, free_ram_bytes=>0},
-      current=>{rom_bytes=>$current_rom_bytes, ram_bytes=>51, activation_bytes=>0, stack_bytes=>4, free_ram_bytes=>77},
-      total_delta=>{rom_bytes=>$current_rom_bytes - 3993, ram_bytes=>-77, activation_bytes=>-20, stack_bytes=>-4, free_ram_bytes=>77},
-      free_ram_percent=>60.15625,
+       current=>{rom_bytes=>$current_rom_bytes, ram_bytes=>$current_ram_bytes, activation_bytes=>0,
+          stack_bytes=>$current_stack_bytes, free_ram_bytes=>$current_free_bytes},
+       total_delta=>{rom_bytes=>$current_rom_bytes - 3993, ram_bytes=>$current_ram_bytes - 128,
+          activation_bytes=>-20, stack_bytes=>$current_stack_bytes - 8, free_ram_bytes=>$current_free_bytes},
+       free_ram_percent=>100*$current_free_bytes/128,
       useful_game_state_margin=>JSON::PP::true,
       decision=>'retain-general-p0-p1-ball-renderer',
       rationale=>'the official-opcode direct-countdown renderer removes the 48-byte object schedule while retaining P0/P1/Ball capability and expands the gallery margin to 72 bytes',
-      checkpoint_source=>'historical rows through startup-main-cleanup are recorded measurements; absolute-align-link-placement is the current linker result after relocatable .align became an absolute final-address contract',
+       checkpoint_source=>'historical measurements through absolute-align-link-placement; current totals come from the linked map',
       checkpoints=>[
          {step=>'baseline', rom_bytes=>3993, ram_bytes=>128, activation_bytes=>20, stack_bytes=>8, free_ram_bytes=>0, delta_rom_bytes=>0, delta_ram_bytes=>0, delta_activation_bytes=>0, delta_stack_bytes=>0},
          {step=>'item1', rom_bytes=>3993, ram_bytes=>115, activation_bytes=>7, stack_bytes=>8, free_ram_bytes=>13, delta_rom_bytes=>0, delta_ram_bytes=>-13, delta_activation_bytes=>-13, delta_stack_bytes=>0},
@@ -383,7 +389,8 @@ my $report={
       renderer_module_bytes_before=>69, renderer_module_bytes_after=>23,
       gallery_before=>{rom_bytes=>3545, ram_bytes=>102, free_ram_bytes=>26, object_bytes=>98, stack_bytes=>4},
       gallery_after_renderer_fix=>{rom_bytes=>3292, ram_bytes=>56, free_ram_bytes=>72, object_bytes=>52, stack_bytes=>4},
-      gallery_current=>{rom_bytes=>$current_rom_bytes, ram_bytes=>51, free_ram_bytes=>77, object_bytes=>47, stack_bytes=>4},
+       gallery_current=>{rom_bytes=>$current_rom_bytes, ram_bytes=>$current_ram_bytes, free_ram_bytes=>$current_free_bytes,
+          object_bytes=>$current_object_bytes, stack_bytes=>$current_stack_bytes},
       postcloseout_runtime_main_delta=>{rom_bytes=>81, ram_bytes=>-5, free_ram_bytes=>5, object_bytes=>-5},
       absolute_alignment_link_delta=>{rom_bytes=>-133, ram_bytes=>0},
       frame_scheduler_262_rom_cost=>4,
@@ -418,4 +425,4 @@ if ($ENV{VCSC_UPDATE_RAM_GOLDEN}) {
 my $golden=read_file($golden_file);
 $json eq $golden or die "animated-gallery RAM accounting changed; compare $actual_file with $golden_file\n";
 
-print "vcs_animated_gallery_ram_accounting ok: all 128 RIOT bytes, zero main-activation bytes, 77 free bytes, four-byte startup workspace, direct-countdown renderer state, packed persistent gallery state, high-level frame installation, and measured four-byte hardware-stack causes match the authoritative schema-16 JSON baseline\n";
+print "vcs_animated_gallery_ram_accounting ok: all 128 RIOT bytes, zero main-activation bytes, $current_free_bytes free bytes, four-byte startup workspace, direct-countdown renderer state, packed persistent gallery state, high-level frame installation, and measured $current_stack_bytes-byte hardware stack match the authoritative schema-16 JSON baseline\n";

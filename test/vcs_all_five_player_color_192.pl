@@ -58,7 +58,7 @@ $po$pe";
 ";
 my$public_map_text=read_file($public_map);
 # The 4K signature reserves eight tail bytes, versus six vector bytes.
-$public_map_text =~ /^  rom\s+used=3405 bytes .* free=683 bytes/m
+$public_map_text =~ /^  rom\s+used=3358 bytes .* free=730 bytes/m
    or die "public example ROM footprint changed
 ";
 $public_map_text =~ /^  ram\s+used=95 bytes .* free=33 bytes/m

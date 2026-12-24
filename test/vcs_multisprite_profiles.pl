@@ -110,9 +110,9 @@ $score_component =~ /parameter\s+mutable_color\s*:=\s*0/
    or die "six-glyph mutable-color compact pointer/offset contract changed\n";
 
 my @examples=(
-   ['192',qw(examples 04_renderers multisprite no_score multisprite_192_interactive.c26),2510,82,78,4],
-   ['181-score-above',qw(examples 04_renderers multisprite score_above multisprite_181_score_above_interactive.c26),3518,99,95,4],
-   ['181-score-below',qw(examples 04_renderers multisprite score_below multisprite_181_score_below_interactive.c26),3518,99,95,4],
+   ['192',qw(examples 04_renderers multisprite no_score multisprite_192_interactive.c26),2463,82,78,4],
+   ['181-score-above',qw(examples 04_renderers multisprite score_above multisprite_181_score_above_interactive.c26),3471,99,95,4],
+   ['181-score-below',qw(examples 04_renderers multisprite score_below multisprite_181_score_below_interactive.c26),3471,99,95,4],
 );
 my %bins;
 my %maps;

@@ -92,7 +92,7 @@ for my $case (
    -s $bin==4096 or die "$tag is not a 4K cartridge\n";
 
    my $map=read_file($mapfile);
-   $map =~ /rom\s+used=2727 bytes/ or die "$tag ROM accounting changed\n";
+   $map =~ /rom\s+used=2680 bytes/ or die "$tag ROM accounting changed\n";
    $map =~ /ram\s+used=50 bytes.*objects=48 bytes hardware-stack=2 bytes/
       or die "$tag RAM accounting changed\n";
 
