@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xF000;
@@ -114,10 +115,7 @@ private:
    bool vblank_asserted_ = true;
    int frame_ = -1;
    uint64_t frame_start_ = 0;
-   bool timer_active_ = false;
-   uint64_t timer_start_ = 0;
-   uint16_t timer_divisor_ = 1;
-   uint8_t timer_loaded_ = 0;
+   RiotTimer timer_;
 
    [[noreturn]] static void fail(const char *message) {
       std::fprintf(stderr, "vcs_multisprite_profiles: %s\n", message);
@@ -127,15 +125,14 @@ private:
    static void write_bus_thunk(uint16_t address, uint8_t value) { active_->write_bus(address, value); }
    static void clock_thunk(mos6502 *) {}
 
-   bool timer_underflowed() const {
-      if (!timer_active_) return false;
-      return (virtual_cycles_ - timer_start_) / timer_divisor_ > timer_loaded_;
+   bool timer_underflowed() {
+
+      return timer_.interrupt(virtual_cycles_);
+
    }
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks = (virtual_cycles_ - timer_start_) / timer_divisor_;
-      if (ticks <= timer_loaded_) return static_cast<uint8_t>(timer_loaded_ - ticks);
-      return static_cast<uint8_t>(255 - ((ticks - timer_loaded_ - 1) & 255));
+   uint8_t timer_value() {
+      if (!timer_.active()) return memory_[kIntim];
+      return timer_.read(virtual_cycles_);
    }
    uint8_t read_bus(uint16_t address) {
       if (address == kIntim) return timer_value();
@@ -147,16 +144,15 @@ private:
       writes_.push_back({address, value});
    }
    void load_timer(uint16_t address, uint8_t value) {
-      timer_active_ = true;
-      timer_start_ = virtual_cycles_;
-      timer_loaded_ = value;
+      uint16_t divisor = 1;
       switch (address) {
-         case kTim1t: timer_divisor_ = 1; break;
-         case kTim8t: timer_divisor_ = 8; break;
-         case kTim64t: timer_divisor_ = 64; break;
-         case kT1024t: timer_divisor_ = 1024; break;
+         case kTim1t: divisor = 1; break;
+         case kTim8t: divisor = 8; break;
+         case kTim64t: divisor = 64; break;
+         case kT1024t: divisor = 1024; break;
          default: std::abort();
       }
+      timer_.load(virtual_cycles_, divisor, value);
    }
    void apply_writes() {
       for (const Write &write : writes_) {
@@ -240,7 +236,7 @@ public:
    void run(const char *label) {
       label_=label;
       constexpr uint64_t kInstructionLimit=300000000;
-      constexpr uint64_t kExpectedFrameCycles=264*kCyclesPerScanline;
+      constexpr uint64_t kExpectedFrameCycles=262*kCyclesPerScanline;
       size_t completed=0;
       for (uint64_t instructions=0;
            instructions<kInstructionLimit && completed<cases_.size();
@@ -265,7 +261,7 @@ public:
                         const SweepCase &c=cases_[active_case_];
                         std::fprintf(stderr,
                            "vcs_multisprite_profiles: %s coordinate sweep %s P%d=%u "
-                           "has %llu cycles (%llu raw lines), expected 264 raw lines\n",
+                           "has %llu cycles (%llu raw lines), expected 262 raw lines\n",
                            label,c.axis,c.player,c.value,
                            static_cast<unsigned long long>(delta),
                            static_cast<unsigned long long>(delta/kCyclesPerScanline));
@@ -339,11 +335,8 @@ private:
    bool profile192_;
    uint64_t cpu_cycles_=0;
    uint64_t virtual_cycles_=0;
-   uint64_t timer_start_=0;
    uint64_t last_assertion_=0;
-   uint16_t timer_divisor_=1;
-   uint8_t timer_loaded_=0;
-   bool timer_active_=false;
+   RiotTimer timer_;
    bool vsync_asserted_=false;
    bool vblank_asserted_=true;
    int frame_=-1;
@@ -366,15 +359,12 @@ private:
    static uint8_t read_bus_thunk(uint16_t address) { return active_->read_bus(address); }
    static void write_bus_thunk(uint16_t address,uint8_t value) { active_->write_bus(address,value); }
    static void clock_thunk(mos6502 *) {}
-   bool timer_underflowed() const {
-      if (!timer_active_) return false;
-      return (virtual_cycles_-timer_start_)/timer_divisor_ > timer_loaded_;
+   bool timer_underflowed() {
+      return timer_.interrupt(virtual_cycles_);
    }
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks=(virtual_cycles_-timer_start_)/timer_divisor_;
-      if (ticks<=timer_loaded_) return static_cast<uint8_t>(timer_loaded_-ticks);
-      return static_cast<uint8_t>(255-((ticks-timer_loaded_-1)&255));
+   uint8_t timer_value() {
+      if (!timer_.active()) return memory_[kIntim];
+      return timer_.read(virtual_cycles_);
    }
    uint8_t read_bus(uint16_t address) {
       if (address==kIntim) return timer_value();
@@ -386,16 +376,15 @@ private:
       writes_.push_back({address,value});
    }
    void load_timer(uint16_t address,uint8_t value) {
-      timer_active_=true;
-      timer_start_=virtual_cycles_;
-      timer_loaded_=value;
+      uint16_t divisor=1;
       switch(address) {
-         case kTim1t: timer_divisor_=1; break;
-         case kTim8t: timer_divisor_=8; break;
-         case kTim64t: timer_divisor_=64; break;
-         case kT1024t: timer_divisor_=1024; break;
+         case kTim1t: divisor=1; break;
+         case kTim8t: divisor=8; break;
+         case kTim64t: divisor=64; break;
+         case kT1024t: divisor=1024; break;
          default: std::abort();
       }
+      timer_.load(virtual_cycles_, divisor, value);
    }
    void reset_scene() {
       static const uint8_t xs[6]={18,36,62,88,114,140};
@@ -436,7 +425,7 @@ public:
 
    void run(const char *label) {
       constexpr uint64_t kInstructionLimit=50000000;
-      constexpr uint64_t kExpectedFrameCycles=264*kCyclesPerScanline;
+      constexpr uint64_t kExpectedFrameCycles=262*kCyclesPerScanline;
       constexpr int kFramesToCheck=6;
       for (uint64_t instructions=0;
            instructions<kInstructionLimit && checked_frames_<kFramesToCheck;
@@ -459,7 +448,7 @@ public:
                      if (delta!=kExpectedFrameCycles) {
                         std::fprintf(stderr,
                            "vcs_multisprite_profiles: %s overlap frame has %llu cycles "
-                           "(%llu raw lines), expected 264 raw lines\n",
+                           "(%llu raw lines), expected 262 raw lines\n",
                            label,
                            static_cast<unsigned long long>(delta),
                            static_cast<unsigned long long>(delta/kCyclesPerScanline));
@@ -527,11 +516,8 @@ private:
    uint16_t state_base_;
    uint64_t cpu_cycles_=0;
    uint64_t virtual_cycles_=0;
-   uint64_t timer_start_=0;
    uint64_t last_assertion_=0;
-   uint16_t timer_divisor_=1;
-   uint8_t timer_loaded_=0;
-   bool timer_active_=false;
+   RiotTimer timer_;
    bool vsync_asserted_=false;
    bool vblank_asserted_=true;
    bool saw_player1_=false;
@@ -550,15 +536,12 @@ private:
    static uint8_t read_bus_thunk(uint16_t address) { return active_->read_bus(address); }
    static void write_bus_thunk(uint16_t address,uint8_t value) { active_->write_bus(address,value); }
    static void clock_thunk(mos6502 *) {}
-   bool timer_underflowed() const {
-      if (!timer_active_) return false;
-      return (virtual_cycles_-timer_start_)/timer_divisor_ > timer_loaded_;
+   bool timer_underflowed() {
+      return timer_.interrupt(virtual_cycles_);
    }
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks=(virtual_cycles_-timer_start_)/timer_divisor_;
-      if (ticks<=timer_loaded_) return static_cast<uint8_t>(timer_loaded_-ticks);
-      return static_cast<uint8_t>(255-((ticks-timer_loaded_-1)&255));
+   uint8_t timer_value() {
+      if (!timer_.active()) return memory_[kIntim];
+      return timer_.read(virtual_cycles_);
    }
    uint8_t read_bus(uint16_t address) {
       if (address==kIntim) return timer_value();
@@ -570,16 +553,15 @@ private:
       writes_.push_back({address,value});
    }
    void load_timer(uint16_t address,uint8_t value) {
-      timer_active_=true;
-      timer_start_=virtual_cycles_;
-      timer_loaded_=value;
+      uint16_t divisor=1;
       switch(address) {
-         case kTim1t: timer_divisor_=1; break;
-         case kTim8t: timer_divisor_=8; break;
-         case kTim64t: timer_divisor_=64; break;
-         case kT1024t: timer_divisor_=1024; break;
+         case kTim1t: divisor=1; break;
+         case kTim8t: divisor=8; break;
+         case kTim64t: divisor=64; break;
+         case kT1024t: divisor=1024; break;
          default: std::abort();
       }
+      timer_.load(virtual_cycles_, divisor, value);
    }
 };
 FlickerMachine *FlickerMachine::active_=nullptr;
@@ -611,9 +593,9 @@ struct ExpectedProfile {
 }
 
 const ExpectedProfile k192 = {
-   "192", 40, 230,
-   82, {67,67,67,67,67,67,67,67}, 98, 39,
-   {71,103,135,167,199},
+   "192", 39, 229,
+   81, {67,67,67,67,67,67,67,67}, 97, 39,
+   {70,102,134,166,198},
    {
       {5,5,5,5,5,5,5,5},
       {5,5,5,5,5,5,5,5},
@@ -621,15 +603,15 @@ const ExpectedProfile k192 = {
       {5,5,5,5,5,5,5,5},
       {5,5,5,5,5,5,5,5}
    },
-   {69,101,133,165,197}, 25,
-   {67,99,131,163,195}, {63,53,43,38,28},
-   {68,100,132,164,196,0}, {66,66,66,66,66,0}, 5
+   {68,100,132,164,196}, 25,
+   {66,98,130,162,194}, {63,53,43,38,28},
+   {67,99,131,163,195,0}, {66,66,66,66,66,0}, 5
 };
 
 const ExpectedProfile k181Above = {
-   "181-score-above", 51, 230,
-   95, {67,67,67,67,67,67,67,67}, 111, 39,
-   {88,116,144,172,200},
+   "181-score-above", 50, 229,
+   94, {67,67,67,67,67,67,67,67}, 110, 39,
+   {87,115,143,171,199},
    {
       {5,5,5,5,5,5,5,5},
       {5,5,5,5,5,5,5,5},
@@ -637,15 +619,15 @@ const ExpectedProfile k181Above = {
       {5,5,5,5,5,5,5,5},
       {5,5,5,5,5,5,5,5}
    },
-   {86,114,142,170,198}, 25,
-   {84,112,140,168,196}, {63,53,43,38,28},
-   {52,85,113,141,169,197}, {71,66,66,66,66,66}, 6
+   {85,113,141,169,197}, 25,
+   {83,111,139,167,195}, {63,53,43,38,28},
+   {51,84,112,140,168,196}, {71,66,66,66,66,66}, 6
 };
 
 const ExpectedProfile k181Below = {
-   "181-score-below", 40, 219,
-   84, {67,67,67,67,67,67,67,67}, 100, 39,
-   {77,105,133,161,189},
+   "181-score-below", 39, 218,
+   83, {67,67,67,67,67,67,67,67}, 99, 39,
+   {76,104,132,160,188},
    {
       {5,5,5,5,5,5,5,5},
       {5,5,5,5,5,5,5,5},
@@ -653,9 +635,9 @@ const ExpectedProfile k181Below = {
       {5,5,5,5,5,5,5,5},
       {5,5,5,5,5,5,5,5}
    },
-   {75,103,131,159,187}, 25,
-   {73,101,129,157,185}, {63,53,43,38,28},
-   {41,74,102,130,158,186}, {71,66,66,66,66,66}, 6
+   {74,102,130,158,186}, 25,
+   {72,100,128,156,184}, {63,53,43,38,28},
+   {40,73,101,129,157,185}, {71,66,66,66,66,66}, 6
 };
 
 void validate(const std::vector<Event> &events, const ExpectedProfile &p) {
@@ -732,7 +714,7 @@ void validate(const std::vector<Event> &events, const ExpectedProfile &p) {
    // The 181 public proofs use the standard centered score. Lock its physical
    // placement in this composition without depending on ignored strobe-bus data.
    if (std::strstr(p.name,"181-score-")) {
-      const uint64_t entry = std::strstr(p.name,"above") ? 40 : 221;
+      const uint64_t entry = std::strstr(p.name,"above") ? 39 : 220;
       size_t score_rows=0;
       bool score_color=false;
       bool score_reposition=false;
@@ -764,7 +746,7 @@ int main(int argc, char **argv) {
    const unsigned long parsed=std::strtoul(argv[3],&end,0);
    if (!end || *end || parsed>0xffff) return 2;
    TraceMachine machine(argv[1]);
-   const auto events=machine.run(264,profile->name);
+   const auto events=machine.run(262,profile->name);
    validate(events,*profile);
    SweepMachine sweep(argv[1],static_cast<uint16_t>(parsed),profile==&k192);
    sweep.run(profile->name);

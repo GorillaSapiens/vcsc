@@ -166,9 +166,9 @@ $rc==0 && !$sig or die "pair-entry harness build failed\n$out$err";
 $out eq '' && $err eq '' or die "pair-entry harness build wrote output\n$out$err";
 for my $case ([normal => $bin], [reversed => $reverse_bin]) {
    my($name,$rom)=@$case;
-   ($rc,$sig,$out,$err)=capture($entry_exe,$rom,'125','136');
+   ($rc,$sig,$out,$err)=capture($entry_exe,$rom,'124','135');
    $rc==0 && !$sig or die "$name pair-entry contract failed\n$out$err";
-   $out eq "vcs_six_glyph_standalone_entry ok: calibrated lines 125 and 136 entries and 262-line frames\n"
+   $out eq "vcs_six_glyph_standalone_entry ok: calibrated lines 124 and 135 entries and 262-line frames\n"
       or die "unexpected $name pair-entry output: $out";
    $err eq '' or die "$name pair-entry stderr: $err";
 }
@@ -180,11 +180,11 @@ my $raster_exe=File::Spec->catfile($tmp,'vcs_six_glyph_raster');
 $rc==0 && !$sig or die "score-raster harness build failed\n$out$err";
 $out eq '' && $err eq '' or die "score-raster harness build wrote output\n$out$err";
 my @raster_cases=(
-   ['normal',$bin,'125','123456','136','654321',2],
-   ['reversed',$reverse_bin,'125','654321','136','123456',2],
-   ['spaced',$spaced_bin,'70','135790','180','246801',2],
-   ['poison',$poison_bin,'111','908172',1],
-   ['poison-color',$poison_color_bin,'111','314159',1],
+   ['normal',$bin,'124','123456','135','654321',2],
+   ['reversed',$reverse_bin,'124','654321','135','123456',2],
+   ['spaced',$spaced_bin,'69','135790','179','246801',2],
+   ['poison',$poison_bin,'110','908172',1],
+   ['poison-color',$poison_color_bin,'110','314159',1],
 );
 for my $case (@raster_cases) {
    my($name,$rom,@args)=@$case;

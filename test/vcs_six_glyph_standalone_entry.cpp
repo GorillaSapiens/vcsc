@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xF000;
@@ -67,7 +68,7 @@ public:
       if (vsync_assertions_.size() < kRequestedAssertions) {
          fail("instruction limit reached before enough complete frames");
       }
-      const uint64_t expected = 264 * kCyclesPerScanline;
+      const uint64_t expected = 262 * kCyclesPerScanline;
       for (size_t i = 3; i < vsync_assertions_.size(); ++i) {
          if (vsync_assertions_[i] - vsync_assertions_[i - 1] != expected) {
             fail("frame is not exactly 262 raw scanlines");
@@ -90,10 +91,7 @@ private:
    bool vblank_asserted_ = true;
    int frame_ = -1;
    uint64_t frame_start_ = 0;
-   bool timer_active_ = false;
-   uint64_t timer_start_ = 0;
-   uint16_t timer_divisor_ = 1;
-   uint8_t timer_loaded_ = 0;
+   RiotTimer timer_;
 
    [[noreturn]] static void fail(const char *message) {
       std::fprintf(stderr, "vcs_six_glyph_standalone_entry: %s\n", message);
@@ -103,15 +101,12 @@ private:
    static void write_bus_thunk(uint16_t address, uint8_t value) { active_->write_bus(address, value); }
    static void clock_thunk(mos6502 *) {}
 
-   bool timer_underflowed() const {
-      return timer_active_ &&
-         (virtual_cycles_ - timer_start_) / timer_divisor_ > timer_loaded_;
+   bool timer_underflowed() {
+      return timer_.interrupt(virtual_cycles_);
    }
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks = (virtual_cycles_ - timer_start_) / timer_divisor_;
-      if (ticks <= timer_loaded_) return static_cast<uint8_t>(timer_loaded_ - ticks);
-      return static_cast<uint8_t>(255 - ((ticks - timer_loaded_ - 1) & 255));
+   uint8_t timer_value() {
+      if (!timer_.active()) return memory_[kIntim];
+      return timer_.read(virtual_cycles_);
    }
    uint8_t read_bus(uint16_t address) {
       if (address == kIntim) return timer_value();
@@ -123,16 +118,15 @@ private:
       writes_.push_back({address, value});
    }
    void load_timer(uint16_t address, uint8_t value) {
-      timer_active_ = true;
-      timer_start_ = virtual_cycles_;
-      timer_loaded_ = value;
+      uint16_t divisor = 1;
       switch (address) {
-         case kTim1t: timer_divisor_ = 1; break;
-         case kTim8t: timer_divisor_ = 8; break;
-         case kTim64t: timer_divisor_ = 64; break;
-         case kT1024t: timer_divisor_ = 1024; break;
+         case kTim1t: divisor = 1; break;
+         case kTim8t: divisor = 8; break;
+         case kTim64t: divisor = 64; break;
+         case kT1024t: divisor = 1024; break;
          default: std::abort();
       }
+      timer_.load(virtual_cycles_, divisor, value);
    }
    void apply_writes() {
       for (const Write &write : writes_) {
@@ -285,10 +279,10 @@ int main(int argc, char **argv) {
    machine.run();
    const std::vector<Event> &events = machine.events();
    if (argc == 3 && std::strcmp(argv[2], "fingerprint") == 0) {
-      require_right_component_entry(events, 40);
-      require_big_wide_component_entry(events, 127);
-      require_left_component_entry(events, 221);
-      std::printf("vcs_six_glyph_standalone_entry ok: right 40, big-wide 127, left 221 entries and 262-line frames\n");
+      require_right_component_entry(events, 39);
+      require_big_wide_component_entry(events, 126);
+      require_left_component_entry(events, 220);
+      std::printf("vcs_six_glyph_standalone_entry ok: right 39, big-wide 126, left 220 entries and 262-line frames\n");
       return 0;
    }
 

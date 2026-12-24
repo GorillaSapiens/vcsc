@@ -250,7 +250,7 @@ my $score_raster=File::Spec->catfile($tmp,'vcs_multisprite_score_raster');
 ($rc,$sig,$out,$err)=capture($cxx,'-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,
    File::Spec->catfile($repo,qw(test vcs_six_glyph_raster.cpp)),@mos_input,'-o',$score_raster);
 $rc==0 && !$sig && $out eq '' && $err eq '' or die "multisprite score raster harness build failed\n$out$err";
-for my $case (['181-score-above',40],['181-score-below',221]) {
+for my $case (['181-score-above',39],['181-score-below',220]) {
    my($mode,$entry)=@$case;
    ($rc,$sig,$out,$err)=capture($score_raster,$bins{$mode},$entry,'123456');
    $rc==0 && !$sig or die "$mode exact 123456 score raster failed\n$out$err";

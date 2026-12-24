@@ -1348,9 +1348,19 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
   262/312 line counts; `vcs_diagnostic_cartridge.pl` and paddle sampling pass.
 
 **94. Standalone CPU probes still have copies of the old RIOT model.**
-The disassembler's video probe and several specialized raster and chess
-oracles do not use the common timing harness. Audit them separately before
-using their frame counts as evidence of hardware timing.
+- [fixed] Migrated standalone probes/oracles to the common `RiotTimer` model
+  (`simulator/mos6502/riot_timer.h`) instead of their old ad-hoc prescaler math
+  (which decremented after a full divider interval and did not match INTIM/TIMINT
+  read semantics). Updated: `disassembler/dynamic_video_probe.cpp`,
+  `disassembler/concrete_discovery.cpp`, `test/vcs_visible_trace_compare.cpp`,
+  `test/vcs_six_glyph_raster.cpp`, `test/vcs_six_glyph_wide_raster.cpp`,
+  `test/vcs_six_glyph_big_wide_raster.cpp`,
+  `test/vcs_six_glyph_standalone_entry.cpp`, `test/vcs_two_plus_two_controls.cpp`,
+  `test/vcs_multisprite_profiles.cpp`, `test/vcs_multicolor_example_matrix.cpp`,
+  `test/vcs_all_five_interactive_example_matrix.cpp`. Recalibrated stale
+  frame-count/line expectations that were calibrated to the old model
+  (262 raw lines; shifted entry lines) in affected tests/oracles.
+
 
 ### Follow-up suite verification
 

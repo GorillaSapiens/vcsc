@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xF000;
@@ -62,9 +63,9 @@ struct Profile {
 };
 
 Profile parse_profile(const std::string &name) {
-   if (name == "192") return {"192", 264, 70, 95, false, 0};
-   if (name == "above") return {"above", 264, 70, 87, true, 123456};
-   if (name == "below") return {"below", 264, 70, 87, true, 123456};
+   if (name == "192") return {"192", 262, 70, 95, false, 0};
+   if (name == "above") return {"above", 262, 70, 87, true, 123456};
+   if (name == "below") return {"below", 262, 70, 87, true, 123456};
    fail("bad profile");
 }
 
@@ -177,10 +178,7 @@ private:
    std::vector<Write> writes_;
    std::vector<uint64_t> vsync_cycles_;
    bool vsync_asserted_ = false;
-   bool timer_active_ = false;
-   uint64_t timer_start_ = 0;
-   uint16_t timer_divisor_ = 1;
-   uint8_t timer_loaded_ = 0;
+   RiotTimer timer_;
    bool timer_overrun_ = false;
 
    static uint8_t read_bus_thunk(uint16_t address) { return active_->read_bus(address); }
@@ -191,20 +189,20 @@ private:
       if (!condition) fail(std::string(profile_.name) + ": " + message);
    }
 
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks = (virtual_cycles_ - timer_start_) / timer_divisor_;
-      if (ticks <= timer_loaded_) return static_cast<uint8_t>(timer_loaded_ - ticks);
-      return static_cast<uint8_t>(255 - ((ticks - timer_loaded_ - 1) & 255));
+   uint8_t timer_value() {
+
+      if (!timer_.active()) return memory_[kIntim];
+
+      return timer_.read(virtual_cycles_);
+
    }
 
    uint8_t read_bus(uint16_t address) {
       if (address == kSwcha) return swcha_;
       if (address == kSwchb) return swchb_;
       if (address == kIntim) {
-         if (timer_active_ && (virtual_cycles_ - timer_start_) / timer_divisor_ > timer_loaded_)
-            timer_overrun_ = true;
-         return timer_value();
+         if (timer_.interrupt(virtual_cycles_)) timer_overrun_ = true;
+         return timer_.read(virtual_cycles_);
       }
       return memory_[address];
    }
@@ -215,16 +213,21 @@ private:
    }
 
    void load_timer(uint16_t address, uint8_t value) {
-      timer_active_ = true;
-      timer_start_ = virtual_cycles_;
-      timer_loaded_ = value;
+
+      uint16_t divisor = 1;
+
       switch (address) {
-         case kTim1t: timer_divisor_ = 1; break;
-         case kTim8t: timer_divisor_ = 8; break;
-         case kTim64t: timer_divisor_ = 64; break;
-         case kT1024t: timer_divisor_ = 1024; break;
+         case kTim1t: divisor = 1; break;
+         case kTim8t: divisor = 8; break;
+         case kTim64t: divisor = 64; break;
+         case kT1024t: divisor = 1024; break;
+
          default: std::abort();
+
       }
+
+      timer_.load(virtual_cycles_, divisor, value);
+
    }
 
    void apply_writes() {

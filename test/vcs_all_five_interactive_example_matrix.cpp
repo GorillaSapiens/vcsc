@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xF000;
@@ -196,10 +197,7 @@ private:
    std::vector<Write> writes_;
    std::vector<uint64_t> vsync_cycles_;
    bool vsync_asserted_ = false;
-   bool timer_active_ = false;
-   uint64_t timer_start_ = 0;
-   uint16_t timer_divisor_ = 1;
-   uint8_t timer_loaded_ = 0;
+   RiotTimer timer_;
    bool timer_overrun_ = false;
    uint64_t instructions_ = 0;
    bool f8_=false;
@@ -228,11 +226,12 @@ private:
       memory_[score_ready_] = profile_.zero_means_ready ? (value ? 0 : 1) : value;
    }
 
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks = (virtual_cycles_ - timer_start_) / timer_divisor_;
-      if (ticks <= timer_loaded_) return static_cast<uint8_t>(timer_loaded_ - ticks);
-      return static_cast<uint8_t>(255 - ((ticks - timer_loaded_ - 1) & 255));
+   uint8_t timer_value() {
+
+      if (!timer_.active()) return memory_[kIntim];
+
+      return timer_.read(virtual_cycles_);
+
    }
 
    uint8_t read_bus(uint16_t address) {
@@ -249,9 +248,8 @@ private:
       if (address == kSwcha) return swcha_;
       if (address == kSwchb) return swchb_;
       if (address == kIntim) {
-         if (timer_active_ && (virtual_cycles_ - timer_start_) / timer_divisor_ > timer_loaded_)
-            timer_overrun_ = true;
-         return timer_value();
+         if (timer_.interrupt(virtual_cycles_)) timer_overrun_ = true;
+         return timer_.read(virtual_cycles_);
       }
       return memory_[address];
    }
@@ -270,16 +268,21 @@ private:
    }
 
    void load_timer(uint16_t address, uint8_t value) {
-      timer_active_ = true;
-      timer_start_ = virtual_cycles_;
-      timer_loaded_ = value;
+
+      uint16_t divisor = 1;
+
       switch (address) {
-         case kTim1t: timer_divisor_ = 1; break;
-         case kTim8t: timer_divisor_ = 8; break;
-         case kTim64t: timer_divisor_ = 64; break;
-         case kT1024t: timer_divisor_ = 1024; break;
+         case kTim1t: divisor = 1; break;
+         case kTim8t: divisor = 8; break;
+         case kTim64t: divisor = 64; break;
+         case kT1024t: divisor = 1024; break;
+
          default: std::abort();
+
       }
+
+      timer_.load(virtual_cycles_, divisor, value);
+
    }
 
    void apply_writes() {
@@ -466,7 +469,7 @@ private:
 
    void validate_frame_spacing() const {
       require(!timer_overrun_, "frame timer overran");
-      const uint64_t expected = 264 * kCyclesPerLine;
+      const uint64_t expected = 262 * kCyclesPerLine;
       for (size_t i = 4; i < vsync_cycles_.size(); ++i) {
          const uint64_t actual = vsync_cycles_[i] - vsync_cycles_[i - 1];
          if (actual != expected) fail(std::string(profile_.name) + ": frame is not 262 lines");

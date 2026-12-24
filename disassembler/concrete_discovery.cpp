@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../simulator/mos6502/mos6502.h"
+#include "../simulator/mos6502/riot_timer.h"
 
 namespace {
 constexpr unsigned kMaxInstructions = 250000;
@@ -255,10 +256,7 @@ private:
    mos6502 cpu_;
    uint64_t cpu_cycles_ = 0;
    uint64_t virtual_cycles_ = 0;
-   bool timer_active_ = false;
-   uint64_t timer_start_ = 0;
-   uint16_t timer_divisor_ = 1;
-   uint8_t timer_loaded_ = 0;
+   RiotTimer timer_;
    PendingWrite pending_[8]{};
    unsigned pending_count_ = 0;
    uint16_t current_pc_ = 0;
@@ -743,18 +741,14 @@ private:
       }
    }
 
-   uint8_t timer_value() const
+   uint8_t timer_value()
    {
-      if (!timer_active_) return 0;
-      const uint64_t ticks = (virtual_cycles_ - timer_start_) / timer_divisor_;
-      if (ticks <= timer_loaded_) return static_cast<uint8_t>(timer_loaded_ - ticks);
-      return static_cast<uint8_t>(255u - ((ticks - timer_loaded_ - 1u) & 255u));
+      return timer_.read(virtual_cycles_);
    }
 
-   bool timer_underflowed() const
+   bool timer_underflowed()
    {
-      if (!timer_active_) return false;
-      return (virtual_cycles_ - timer_start_) / timer_divisor_ > timer_loaded_;
+      return timer_.interrupt(virtual_cycles_);
    }
 
    uint8_t cart_read(uint16_t bus)
@@ -945,11 +939,9 @@ private:
 
    void load_timer(uint16_t reg, uint8_t value)
    {
-      timer_active_ = true;
-      timer_start_ = virtual_cycles_;
-      timer_loaded_ = value;
-      timer_divisor_ = reg == 0x0294u ? 1u : reg == 0x0295u ? 8u :
-                       reg == 0x0296u ? 64u : 1024u;
+      const uint16_t divisor = reg == 0x0294u ? 1u : reg == 0x0295u ? 8u :
+                               reg == 0x0296u ? 64u : 1024u;
+      timer_.load(virtual_cycles_, divisor, value);
    }
 
    void apply_pending()

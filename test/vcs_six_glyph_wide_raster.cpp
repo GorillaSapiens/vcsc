@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xF000;
@@ -106,10 +107,7 @@ private:
    bool vblank_asserted_ = true;
    int frame_ = -1;
    uint64_t frame_start_ = 0;
-   bool timer_active_ = false;
-   uint64_t timer_start_ = 0;
-   uint16_t timer_divisor_ = 1;
-   uint8_t timer_loaded_ = 0;
+   RiotTimer timer_;
 
    [[noreturn]] static void fail(const char *message) {
       std::fprintf(stderr, "vcs_visible_trace_compare: %s\n", message);
@@ -119,15 +117,14 @@ private:
    static void write_bus_thunk(uint16_t address, uint8_t value) { active_->write_bus(address, value); }
    static void clock_thunk(mos6502 *) {}
 
-   bool timer_underflowed() const {
-      if (!timer_active_) return false;
-      return (virtual_cycles_ - timer_start_) / timer_divisor_ > timer_loaded_;
+   bool timer_underflowed() {
+
+      return timer_.interrupt(virtual_cycles_);
+
    }
-   uint8_t timer_value() const {
-      if (!timer_active_) return memory_[kIntim];
-      const uint64_t ticks = (virtual_cycles_ - timer_start_) / timer_divisor_;
-      if (ticks <= timer_loaded_) return static_cast<uint8_t>(timer_loaded_ - ticks);
-      return static_cast<uint8_t>(255 - ((ticks - timer_loaded_ - 1) & 255));
+   uint8_t timer_value() {
+      if (!timer_.active()) return memory_[kIntim];
+      return timer_.read(virtual_cycles_);
    }
    uint8_t read_bus(uint16_t address) {
       if (address == kIntim) return timer_value();
@@ -139,16 +136,15 @@ private:
       writes_.push_back({address, value});
    }
    void load_timer(uint16_t address, uint8_t value) {
-      timer_active_ = true;
-      timer_start_ = virtual_cycles_;
-      timer_loaded_ = value;
+      uint16_t divisor = 1;
       switch (address) {
-         case kTim1t: timer_divisor_ = 1; break;
-         case kTim8t: timer_divisor_ = 8; break;
-         case kTim64t: timer_divisor_ = 64; break;
-         case kT1024t: timer_divisor_ = 1024; break;
+         case kTim1t: divisor = 1; break;
+         case kTim8t: divisor = 8; break;
+         case kTim64t: divisor = 64; break;
+         case kT1024t: divisor = 1024; break;
          default: std::abort();
       }
+      timer_.load(virtual_cycles_, divisor, value);
    }
    void apply_writes() {
       for (const Write &write : writes_) {
