@@ -36,7 +36,6 @@ static int g_random_inputs_set = 0;
 static uint32_t g_random_state = 1;
 static int g_vcs_riot = 0;
 static RiotTimer g_riot_timer;
-static uint64_t g_wsync_start = 0;
 
 static constexpr size_t MAX_NAME = 128;
 
@@ -1840,14 +1839,12 @@ void write_cb(uint16_t addr, uint8_t val) {
    check_mem_trap(addr, 0);
    if (g_vcs_riot) {
       uint16_t a13 = (uint16_t)(addr & 0x1fffu);
-      uint16_t riot = (uint16_t)(a13 & 0x02ffu);
-      if ((a13 & 0x1080u) == 0x0000u && (a13 & 0x002fu) == 0x0002u) {
-         uint64_t within = (counter - g_wsync_start) % 76u;
-         counter += within ? (76u - within) : 0u; /* already at boundary => no stall */
-      }
-      if (riot >= 0x0294u && riot <= 0x0297u) {
-         static const uint16_t divs[4] = {1,8,64,1024};
-         g_riot_timer.load(counter, divs[riot - 0x0294u], val);
+      if ((a13 & 0x1A80u) == 0x0280u) {
+         uint16_t reg = (uint16_t)(0x280u | (a13 & 0x1fu));
+         if (reg >= 0x0294u && reg <= 0x0297u) {
+            static const uint16_t divs[4] = {1,8,64,1024};
+            g_riot_timer.load(counter, divs[reg - 0x0294u], val);
+         }
       }
    }
 
@@ -2010,9 +2007,11 @@ uint8_t read_cb(uint16_t addr) {
    fe_observe_access(addr, value);
    if (g_vcs_riot) {
       uint16_t a13 = (uint16_t)(addr & 0x1fffu);
-      uint16_t riot = (uint16_t)(a13 & 0x02ffu);
-      if (riot == 0x0284u) value = g_riot_timer.read(counter);
-      else if (riot == 0x0285u) value = g_riot_timer.interrupt(counter) ? 0x80u : 0x00u;
+      if ((a13 & 0x1A80u) == 0x0280u) {
+         uint16_t reg = (uint16_t)(0x280u | (a13 & 0x1fu));
+         if (reg == 0x0284u) value = g_riot_timer.read(counter);
+         else if (reg == 0x0285u) value = g_riot_timer.interrupt(counter) ? 0x80u : 0x00u;
+      }
    }
    if (g_random_inputs_set) {
       uint16_t a13 = (uint16_t)(addr & 0x1fffu);
@@ -2020,7 +2019,7 @@ uint8_t read_cb(uint16_t addr) {
       int tia_read = ((a13 & 0x1280u) == 0x0000u) &&
                      (lo == 0x08u || lo == 0x09u || lo == 0x0au || lo == 0x0bu ||
                       lo == 0x0cu || lo == 0x0du);
-      int sw_port = ((a13 & 0x1280u) == 0x0280u) &&
+      int sw_port = ((a13 & 0x1A80u) == 0x0280u) &&
                     ((a13 & 0x001fu) == 0x0000u || (a13 & 0x001fu) == 0x0002u);
       if (tia_read || sw_port) {
          value = random_u8();
@@ -2271,6 +2270,8 @@ int main (int argc, char **argv) {
    }
 
    cpu = new mos6502(read_cb, write_cb, clock_cb);
+   cpu->IRQ(true);
+   cpu->NMI(true);
 
    g_fe_waiting_data = 0;
    if (g_cfg_loaded && g_cfg.dpc_mapper) {
