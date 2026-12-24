@@ -161,13 +161,8 @@ my $timing_source=File::Spec->catfile($repo,qw(test vcs_frame_timing.cpp));
 my $mos_dir=File::Spec->catdir($repo,qw(simulator mos6502)); my $mos_source=File::Spec->catfile($mos_dir,'mos6502.cpp'); my $mos_obj=File::Spec->catfile($mos_dir,'mos6502.o');
 my $timing=File::Spec->catfile($tmp,'vcs_frame_timing_e0');
 require_ok('compile E0 frame timing','g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES','-I'.$mos_dir,$timing_source,(-f $mos_obj ? $mos_obj : $mos_source),'-o',$timing);
-# Bug #83: the stock splash really runs one line short. The nominal NTSC
-# check must reject the current ROM rather than report 262 for it.
-my($bad_rc,$bad_sig,undef,$bad_err)=capture($timing,$visible,'50','--no-audio');
-$bad_rc!=0 && !$bad_sig && $bad_err =~ /19836 cycles \(261 lines\); expected 262 lines/
-   or die "nominal NTSC check did not reject the short E0 frame:\n$bad_err";
-my($timing_out,$timing_err)=require_ok('time E0 PASS/FAIL frames',$timing,$visible,'50','--no-audio','--raw-lines','261');
-$timing_out eq "vcs_frame_timing ok: 47 frames at 261 lines, 1 AUDV0 writes\n" or die "E0 frame timing was not the currently measured 261 scanlines (bug #83):\n$timing_out";
+my($timing_out,$timing_err)=require_ok('time E0 PASS/FAIL frames',$timing,$visible,'50','--no-audio','--raw-lines','262');
+$timing_out eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n" or die "E0 frame timing was not exactly 262 scanlines:\n$timing_out";
 $timing_err eq '' or die "E0 frame timing wrote stderr:\n$timing_err";
 
 my $s26=File::Spec->catfile($tmp,'e0-visible.s26'); require_ok('disassemble E0 diagnostic',$disas,'-o',$s26,$visible);
@@ -219,7 +214,7 @@ my $snap_frame=200;
    terminate_child($pid); terminate_child($xpid);
    @png==1 or die "Stella E0 produced ".scalar(@png)." snapshots\n";
    # With bank/TIA randomization the recording may begin after startup.
-   vcsc_stella_check_frame_period($snap,$snap_frame-60,$snap_frame,261);
+   vcsc_stella_check_frame_period($snap,$snap_frame-60,$snap_frame,262);
    require_ok('grade E0 Stella frame',$^X,$grade,$png[0],'pass','E0');
 }
 

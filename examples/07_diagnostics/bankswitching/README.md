@@ -70,9 +70,10 @@ standard green PASS or red FAIL screen.
 E0 and the F8/F6/F4 diagnostic family use the phase-controlled 81-line visible
 tail followed by `diagnostic_splash_begin_overscan()`. Its fixed 43-cycle delay
 finishes the last complete pixel row; a calibrated TIM64T preload of 33 accounts
-for the later overscan entry without lengthening the frame. Native tests still
-require all 192 visible rows, full-width boundary rows and unchanged centered
-logo/status pixels; the frame-timing oracle retains its 262-line requirement.
+for the later overscan entry. The shared splash overscan closeout supplies the
+one remaining blanked scanline to reach a 262-line frame without shifting the
+logo or status graphics. Native tests check the actual frame period in
+addition to the visible raster.
 
 After editing the one-bit grayscale image, regenerate the checked-in raster:
 

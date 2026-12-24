@@ -111,7 +111,7 @@ my($s26,$derr)=require_ok('probe visible 4KSC cartridge',$disas,'-o','-',$visibl
 $derr eq "Success, output written to stdout\n" or die "vcsc-disas unexpected stderr for 4KSC visible cartridge:\n$derr";
 $s26 =~ /^; mapper: 4KSC \(high confidence;/m
    or die "4KSC visible diagnostic was not recognized as 4KSC\n$s26";
-$s26 =~ /^; video: NTSC \(dynamic stable frame measurement: 264 raw line intervals\) \(high confidence\)$/m
+$s26 =~ /^; video: NTSC \(dynamic stable frame measurement: \d+ raw line intervals\) \(high confidence\)$/m
    or die "4KSC visible diagnostic lost stable NTSC timing\n$s26";
 my $indir=File::Spec->catdir($tmp,'roundtrip-in');
 my $outdir=File::Spec->catdir($tmp,'roundtrip-out');

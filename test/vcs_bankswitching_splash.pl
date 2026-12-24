@@ -45,7 +45,8 @@ for my $dir (sort glob "$base/*") {
    }
    $source =~ /include "\.\.\/splash\.c26"/ &&
       $source =~ /diagnostic_splash_begin_visible\(\)/ &&
-      $source =~ /diagnostic_splash_finish_prefix\(\)/
+      $source =~ /diagnostic_splash_finish_prefix\(\)/ &&
+      $source =~ /diagnostic_splash_end_overscan\(\)/
       or die "missing splash integration: $dir\n";
    slurp("$dir/Makefile") =~ /:.*\.\.\/splash\.c26/
       or die "missing splash build dependency: $dir\n";

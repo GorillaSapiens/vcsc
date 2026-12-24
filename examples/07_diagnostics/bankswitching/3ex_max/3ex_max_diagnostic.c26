@@ -153,7 +153,7 @@ bank255 void draw_wait(void) {
       }
       status_result_overscan();
       cart_type_overscan();
-      vcs_ntsc_end_overscan();
+      diagnostic_splash_end_overscan();
    }
 }
 
@@ -174,7 +174,7 @@ bank255 void draw_result(void) {
       draw_3ex_max_visible();
       status_result_overscan();
       cart_type_overscan();
-      vcs_ntsc_end_overscan();
+      diagnostic_splash_end_overscan();
    }
 }
 #endif

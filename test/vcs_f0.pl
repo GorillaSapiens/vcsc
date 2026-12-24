@@ -149,9 +149,9 @@ my $timing_source=File::Spec->catfile($repo,qw(test vcs_frame_timing.cpp));
 my $mos_dir=File::Spec->catdir($repo,qw(simulator mos6502)); my $mos_source=File::Spec->catfile($mos_dir,'mos6502.cpp'); my $mos_obj=File::Spec->catfile($mos_dir,'mos6502.o');
 my $timing=File::Spec->catfile($tmp,'vcs_frame_timing_f0');
 require_ok('compile F0 frame timing','g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic','-DILLEGAL_OPCODES','-I'.$mos_dir,$timing_source,(-f $mos_obj ? $mos_obj : $mos_source),'-o',$timing);
-my($timing_out,$timing_err)=require_ok('time F0 PASS/FAIL frames',$timing,$visible,'50','--no-audio','--raw-lines','261');
-$timing_out eq "vcs_frame_timing ok: 47 frames at 261 lines, 1 AUDV0 writes\n"
-   or die "F0 frame timing was not the currently measured 261 scanlines (bug #83):\n$timing_out";
+my($timing_out,$timing_err)=require_ok('time F0 PASS/FAIL frames',$timing,$visible,'50','--no-audio','--raw-lines','262');
+$timing_out eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n"
+   or die "F0 frame timing was not exactly 262 scanlines:\n$timing_out";
 $timing_err eq '' or die "F0 frame timing wrote stderr:\n$timing_err";
 
 my $s26=File::Spec->catfile($tmp,'f0.s26'); require_ok('disassemble F0 diagnostic',$disas,'-o',$s26,$visible);

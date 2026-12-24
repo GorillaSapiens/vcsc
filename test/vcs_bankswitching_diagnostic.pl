@@ -246,6 +246,7 @@ sub run_stella_certification {
       select(undef,undef,undef,0.20);
       local $ENV{DISPLAY}=$display; local $ENV{XAUTHORITY}='/dev/null';
       local $ENV{HOME}=$stella_tmp; local $ENV{SDL_AUDIODRIVER}='dummy';
+      local $ENV{VCSC_KEEP_RAWSTREAM}=1 if $arg{check_period};
       my $snapdir=File::Spec->catdir($snap_root,$label); make_path($snapdir);
       unlink glob(File::Spec->catfile($snapdir,'*.png'));
        my $run_user=File::Spec->catdir($user_root,$label); make_path($run_user);
@@ -302,6 +303,9 @@ sub run_stella_certification {
       # have used, which exhausts the span part-way through a profile list.
       vcsc_release_x_displays();
       $graded or die $last_grade_error;
+      if ($arg{check_period}) {
+         vcsc_stella_check_frame_period($snapdir,$frames[-1]-60,$frames[-1],262);
+      }
    };
 
    for my $profile (profiles()) {
@@ -320,7 +324,7 @@ sub run_stella_certification {
       my($rom)=build_matrix_rom($driver,$vcs,$source,$stella_tmp,$profile,0);
       for my $run (@runs) {
          $run->{rom}=$rom;
-         $run_one->(%$run);
+         $run_one->(%$run,check_period=>1);
       }
    }
    require File::Spec->catfile($repo,qw(test bef_matrix_test_lib.pl));
@@ -463,7 +467,7 @@ sub run_stella_certification {
       my $profile=[F8SC=>2=>'F8SC/mapper.c26'=>1];
       my($rom)=build_matrix_rom($driver,$vcs,$source,$stella_tmp,$profile,0,1);
       $run_one->(label=>'poisoned_failure',mapper=>'F8SC',start=>0,reset=>1,
-                  rom=>$rom,result=>'fail',cart=>'poison');
+                  rom=>$rom,result=>'fail',cart=>'poison',check_period=>1);
    }
    my @omni_runs=grep { $selected->($_->{label}) }
       ({label=>'omni_f4_failure_default'},

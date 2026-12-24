@@ -184,6 +184,14 @@ inline void diagnostic_splash_begin_overscan(void) {
    VBLANK := 2;
    TIM64T := 33;
 }
+
+// The splash/result schedule is one line shorter than the standard frame.
+// Add that line with VBLANK still asserted, after the overscan deadline, so
+// neither the visible raster nor the phase of its boundary writes changes.
+inline void diagnostic_splash_end_overscan(void) {
+   vcs_ntsc_end_overscan();
+   asm sta WSYNC;
+}
 KERNEL
 open my $out, '>:raw', $output or die "write $output: $!\n";
 print {$out} $text or die $!;

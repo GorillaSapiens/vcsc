@@ -151,6 +151,6 @@ bank0 void main(void) {
             spinner_index := (spinner_index + 1) & 3;
          }
       }
-      vcs_ntsc_end_overscan();
+      diagnostic_splash_end_overscan();
    }
 }

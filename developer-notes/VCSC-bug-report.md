@@ -1214,8 +1214,10 @@ joystick sweep, 510 frames ran 313 lines. Where: `libraries/vcs/renderers/multis
 **83. Every bank-switching diagnostic runs 261-line frames:** F8, F6, F4 and their SC forms,
 4KSC, E0, F0, FC, 3E, 3F and 3EX. Where: `examples/07_diagnostics/bankswitching/splash.c26:33`
 (`TIM64T := 95`) and lines 121-130; since 37c989fd (2026-12-04). Its comment and README
-promise 262. After the #87 fix, the nominal 262-line check rejects E0, and the
-diagnostic tests explicitly record the existing 261-line period pending a ROM fix.
+promise 262. The corrected #87 harness exposed the one-line shortfall.
+- [fixed] The shared splash closeout adds one blanked scanline after the
+  overscan deadline, leaving the visible kernel untouched. Stella confirmed
+  262 lines and identical captured artwork across 19 before/after ROM checks.
 
 **84. Cinder Run runs 263 to 266-line frames when you fire while running.** With the joystick
 held right (the world scrolling), the overscan overruns every fourth frame (the
@@ -1249,7 +1251,7 @@ existed to "avoid scratch RAM". `test/vcs_layers_examples.pl:67` builds a frozen
   first decrement, and do not add an extra WSYNC stall at a line boundary.
   Assertions and output use the measured periods. Native Stella agrees on
   262 for blank and the repaired heart examples, 312 for PAL/SECAM, and 261
-  for the still-open E0 diagnostic (#83).
+  for the original E0 diagnostic before the #83 repair.
 
 **88. Assembly checks in run tests are never read.**
 - test.pl reads `expectasm`, `expectasmordered` and `forbidasm` only for compile-only tests. A

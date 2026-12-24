@@ -192,11 +192,11 @@ my @memory_oracle=(
 # Status and cart label HMOVE strobes must stay on the standard rows through
 # both the WAIT loop and the settled result, not just preserve total lines.
 my($timing_out,$timing_err)=require_ok('time and verify complete 3E max run',$timing,$bin,'22000',
-   '--no-audio','--raw-lines','261','--require-safe-visible-boundaries',
+   '--no-audio','--raw-lines','262','--require-safe-visible-boundaries',
    '--expect-tia-write-phase','0x2a','119','3',
    '--expect-tia-write-phase','0x2a','138','3',@memory_oracle);
-$timing_out eq "vcs_frame_timing ok: 21997 frames at 261 lines, 1 AUDV0 writes\n"
-   or die "3E max complete WAIT/result frame timing was not the currently measured 261 scanlines (bug #83):\n$timing_out";
+$timing_out eq "vcs_frame_timing ok: 21997 frames at 262 lines, 1 AUDV0 writes\n"
+   or die "3E max complete WAIT/result frame timing was not exactly 262 scanlines:\n$timing_out";
 $timing_err eq '' or die "3E max frame timing wrote stderr:\n$timing_err";
 
 print "3E max diagnostic passed: 512K ROM, 32K RAM, 65025 lower-pair calls, 65535 total calls, 262-line display\n";
