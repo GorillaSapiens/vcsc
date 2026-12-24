@@ -1299,6 +1299,10 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
 **91. `vcsc-sim` RAM mirroring and decimal-mode ARR.**
 - [open] `$180–$1FF` is separate from `$80–$FF`, so the simulator cannot detect
   stack writes overlapping variables through the RAM mirror (bug 70).
+- [tooling added] `vcsc-sim` now has `--mirror-riot-ram` to mirror 128-byte
+  RIOT RAM ($80-$FF / $180-$1FF) and `--trap-read`/`--trap-write`/`--trap-mem`
+  range traps for catching stack-overflow or forbidden RAM accesses. The default
+  remains non-mirrored for compatibility.
 - [updated, verification pending] The simulator's decimal-mode ARR implementation
   was corrected, but the change has not been rigorously tested.
 - Earlier CPU validation covered 14,340 random cases across 239 opcodes and

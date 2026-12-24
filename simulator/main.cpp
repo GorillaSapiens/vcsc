@@ -129,6 +129,15 @@ static uint8_t g_dpc_music_mode[3] = {};
 static uint8_t g_dpc_random = 1;
 static std::vector<std::vector<uint8_t>> g_split_memory;
 
+struct mem_trap_range_t {
+   uint16_t start;
+   uint16_t end;
+   int on_read;
+   int on_write;
+};
+static std::vector<mem_trap_range_t> g_mem_traps;
+static int g_mirror_riot_ram = 0;
+
 void trace_regs(void);
 void trace_disasm(uint16_t pc);
 
@@ -150,6 +159,10 @@ static void usage(FILE *fp) {
       "  --pc-bank=N         Qualify both PC triggers by physical/file ROM bank N\n"
       "  --split-fill=BYTE    Pre-fill split-address memory before CPU reset\n"
       "  --dump-on-stop       Dump memory as Intel HEX when --stop-pc fires\n"
+      "  --mirror-riot-ram    Mirror 128-byte RIOT RAM so $80-$FF and $180-$1FF overlap\n"
+      "  --trap-read=RANGE    Exit with error on read from ADDR or START-END\n"
+      "  --trap-write=RANGE   Exit with error on write to ADDR or START-END\n"
+      "  --trap-mem=RANGE     Exit with error on any access to ADDR or START-END\n"
       "  -h, --help           Show this help text\n"
       "  -V, --version        Show version information\n"
       "\n"
@@ -845,14 +858,42 @@ static int address_is_read_only(uint16_t addr) {
    return 0;
 }
 
+static uint16_t riot_ram_canonical(uint16_t addr) {
+   if (!g_mirror_riot_ram) return addr;
+   if ((addr & 0x1280u) == 0x0080u)
+      return (uint16_t)((addr & ~0x1f80u) | 0x0080u | (addr & 0x007fu));
+   return addr;
+}
+
+static void check_mem_trap(uint16_t addr, int is_read) {
+   for (size_t i = 0; i < g_mem_traps.size(); ++i) {
+      const mem_trap_range_t *t = &g_mem_traps[i];
+      if (addr < t->start || addr > t->end) continue;
+      if ((is_read && t->on_read) || (!is_read && t->on_write)) {
+         fprintf(stderr,
+            "vcsc-sim: trapped %s at $%04X (range $%04X-$%04X)\n",
+            is_read ? "read" : "write", addr, t->start, t->end);
+         trace_regs();
+         trace_disasm(gpc);
+         exit(1);
+      }
+   }
+}
+
 static void store_mem(uint16_t addr, uint8_t val, int allow_ro_write) {
-   if (!allow_ro_write && address_is_read_only(addr)) {
+   uint16_t canon = riot_ram_canonical(addr);
+   if (!allow_ro_write && address_is_read_only(canon)) {
       fprintf(stderr, "vcsc-sim: write to read-only memory at $%04X\n", addr);
       trace_regs();
       trace_disasm(gpc);
       exit(1);
    }
-   mem[addr] = val;
+   mem[canon] = val;
+   if (g_mirror_riot_ram && (canon & 0x1280u) == 0x0080u) {
+      uint16_t low7 = (uint16_t)(canon & 0x007fu);
+      mem[0x0080u | low7] = val;
+      mem[0x0180u | low7] = val;
+   }
 }
 
 static int assign_option_value(const char **out, const char *current, int *argi, int argc, char **argv, const char *label) {
@@ -866,6 +907,54 @@ static int assign_option_value(const char **out, const char *current, int *argi,
    }
    *out = argv[++(*argi)];
    return 1;
+}
+
+static void parse_mem_trap_range(const char *value, int on_read, int on_write) {
+   char buf[128];
+   char *dash;
+   char *end = NULL;
+   unsigned long a;
+   unsigned long b;
+   if (strlen(value) >= sizeof(buf)) {
+      fprintf(stderr, "vcsc-sim: bad trap range '%s'\n", value);
+      exit(1);
+   }
+   strcpy(buf, value);
+   dash = strchr(buf, '-');
+   if (dash && dash == buf) dash = strchr(buf + 1, '-'); /* allow -0x...-0x... poorly? no */
+   if (!dash) dash = strstr(buf, "..");
+   if (dash) {
+      if (dash[0] == '.') {
+         *dash = '\0';
+         dash += 2;
+      } else {
+         *dash = '\0';
+         dash += 1;
+      }
+      errno = 0; a = strtoul(trim(buf), &end, 0);
+      if (errno != 0 || end == buf || *trim(end) != '\0') {
+         fprintf(stderr, "vcsc-sim: bad trap range '%s'\n", value); exit(1);
+      }
+      errno = 0; b = strtoul(trim(dash), &end, 0);
+      if (errno != 0 || end == dash || *trim(end) != '\0') {
+         fprintf(stderr, "vcsc-sim: bad trap range '%s'\n", value); exit(1);
+      }
+   } else {
+      errno = 0; a = strtoul(trim(buf), &end, 0);
+      if (errno != 0 || end == buf || *trim(end) != '\0') {
+         fprintf(stderr, "vcsc-sim: bad trap range '%s'\n", value); exit(1);
+      }
+      b = a;
+   }
+   if (a > 0xffffu || b > 0xffffu || a > b) {
+      fprintf(stderr, "vcsc-sim: bad trap range '%s'\n", value); exit(1);
+   }
+   mem_trap_range_t trap;
+   trap.start = (uint16_t)a;
+   trap.end = (uint16_t)b;
+   trap.on_read = on_read;
+   trap.on_write = on_write;
+   g_mem_traps.push_back(trap);
 }
 
 static void parse_args(simulator_options_t *opts, int argc, char **argv) {
@@ -1036,6 +1125,33 @@ static void parse_args(simulator_options_t *opts, int argc, char **argv) {
          }
          opts->split_fill = (uint8_t)parsed.value;
          opts->split_fill_set = 1;
+      }
+      else if (strcmp(arg, "--mirror-riot-ram") == 0) {
+         g_mirror_riot_ram = 1;
+      }
+      else if (strncmp(arg, "--trap-read=", 12) == 0) {
+         parse_mem_trap_range(arg + 12, 1, 0);
+      }
+      else if (strcmp(arg, "--trap-read") == 0) {
+         const char *value;
+         assign_option_value(&value, "", &argi, argc, argv, "--trap-read");
+         parse_mem_trap_range(value, 1, 0);
+      }
+      else if (strncmp(arg, "--trap-write=", 13) == 0) {
+         parse_mem_trap_range(arg + 13, 0, 1);
+      }
+      else if (strcmp(arg, "--trap-write") == 0) {
+         const char *value;
+         assign_option_value(&value, "", &argi, argc, argv, "--trap-write");
+         parse_mem_trap_range(value, 0, 1);
+      }
+      else if (strncmp(arg, "--trap-mem=", 11) == 0) {
+         parse_mem_trap_range(arg + 11, 1, 1);
+      }
+      else if (strcmp(arg, "--trap-mem") == 0) {
+         const char *value;
+         assign_option_value(&value, "", &argi, argc, argv, "--trap-mem");
+         parse_mem_trap_range(value, 1, 1);
       }
       else if (strcmp(arg, "--dump-on-stop") == 0) {
          opts->dump_on_stop = 1;
@@ -1228,6 +1344,12 @@ static void mirror_split_byte(size_t region_index, uint16_t offset, uint8_t valu
    g_split_memory[region_index][offset] = value;
    mem[read_addr] = value;
    mem[write_addr] = value;
+   if (g_mirror_riot_ram) {
+      uint16_t r = riot_ram_canonical((uint16_t)read_addr);
+      uint16_t w = riot_ram_canonical((uint16_t)write_addr);
+      if ((r & 0x1280u) == 0x0080u) { uint16_t l=(uint16_t)(r&0x7fu); mem[0x0080u|l]=value; mem[0x0180u|l]=value; }
+      if ((w & 0x1280u) == 0x0080u) { uint16_t l=(uint16_t)(w&0x7fu); mem[0x0080u|l]=value; mem[0x0180u|l]=value; }
+   }
 }
 
 static void initialize_split_memory(uint8_t fill) {
@@ -1581,14 +1703,15 @@ static uint8_t peek_mem(uint16_t addr) {
    size_t region_index;
    uint16_t offset;
    uint16_t canonical = (uint16_t)(addr & 0x1fffu);
+   uint16_t ram_addr = riot_ram_canonical(addr);
    if (g_cfg.threee_mapper && g_3e_ram_selected &&
        canonical >= 0x1000u && canonical < 0x1400u)
       return g_3e_ram[g_3e_ram_bank][canonical - 0x1000u];
-   if (split_memory_offset(addr, 0, &region_index, &offset))
+   if (split_memory_offset(ram_addr, 0, &region_index, &offset))
       return g_split_memory[region_index][offset];
    if (cartridge_window_address(addr))
       return selected_bank_rom_byte(addr);
-   return mem[addr];
+   return mem[ram_addr];
 }
 
 static void load_raw_binary(const char *filename) {
@@ -1658,6 +1781,7 @@ void write_cb(uint16_t addr, uint8_t val) {
    uint16_t offset;
    if (trace_ops & TRACE_OP_WRITES)
       printf("write $%02x -> $%04x\n", val, addr);
+   check_mem_trap(addr, 0);
 
    /* DPC clocks its LFSR before DPC-register and F8-hotspot accesses, matching
       Stella's optimized hardware model.  The $1040-$107F register window is
@@ -1731,17 +1855,20 @@ void write_cb(uint16_t addr, uint8_t val) {
       if ((addr & 0x1fffu) >= 0x1000u)
          return;
    }
-   if (split_memory_offset(addr, 1, &region_index, &offset)) {
-      mirror_split_byte(region_index, offset, val);
-      return;
-   }
-   if (split_memory_offset(addr, 0, &region_index, &offset)) {
-      fprintf(stderr,
-              "vcsc-sim: write to read alias of split-address MEMORY region '%s' at $%04X\n",
-              g_cfg.mem[region_index].name, addr);
-      trace_regs();
-      trace_disasm(gpc);
-      exit(1);
+   {
+      uint16_t ram_addr = riot_ram_canonical(addr);
+      if (split_memory_offset(ram_addr, 1, &region_index, &offset)) {
+         mirror_split_byte(region_index, offset, val);
+         return;
+      }
+      if (split_memory_offset(ram_addr, 0, &region_index, &offset)) {
+         fprintf(stderr,
+                 "vcsc-sim: write to read alias of split-address MEMORY region '%s' at $%04X\n",
+                 g_cfg.mem[region_index].name, addr);
+         trace_regs();
+         trace_disasm(gpc);
+         exit(1);
+      }
    }
    if (cartridge_window_address(addr)) {
       fprintf(stderr, "vcsc-sim: write to read-only cartridge memory at $%04X\n", addr);
@@ -1758,6 +1885,7 @@ uint8_t read_cb(uint16_t addr) {
    size_t read_region_index;
    uint16_t write_offset;
    uint16_t read_offset;
+   check_mem_trap(addr, 1);
    {
       uint16_t canonical = (uint16_t)(addr & 0x1fffu);
       if (g_cfg.fc_mapper && canonical == 0x1ffcu)
@@ -1768,14 +1896,17 @@ uint8_t read_cb(uint16_t addr) {
          trace_regs(); trace_disasm(gpc); exit(1);
       }
    }
-   if (split_memory_offset(addr, 1, &write_region_index, &write_offset) &&
-       !split_memory_offset(addr, 0, &read_region_index, &read_offset)) {
-      fprintf(stderr,
-              "vcsc-sim: read from write alias of split-address MEMORY region '%s' at $%04X\n",
-              g_cfg.mem[write_region_index].name, addr);
-      trace_regs();
-      trace_disasm(gpc);
-      exit(1);
+   {
+      uint16_t ram_addr = riot_ram_canonical(addr);
+      if (split_memory_offset(ram_addr, 1, &write_region_index, &write_offset) &&
+          !split_memory_offset(ram_addr, 0, &read_region_index, &read_offset)) {
+         fprintf(stderr,
+                 "vcsc-sim: read from write alias of split-address MEMORY region '%s' at $%04X\n",
+                 g_cfg.mem[write_region_index].name, addr);
+         trace_regs();
+         trace_disasm(gpc);
+         exit(1);
+      }
    }
    uint8_t value;
    if (dpc_rng_clocked_access(addr))
