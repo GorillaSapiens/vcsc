@@ -164,7 +164,7 @@ for my$case(0..3){
              $sym=~/^layers_player${p}_counter\s+([0-9a-fA-F]{4})\s*$/m or die 'shared counter symbol';
              push@progress,'--expect-memory',hex($1),($y+$p-96)&255;
           }
-          run("$tmp/timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','264',@progress);
+          run("$tmp/timing","$tmp/$n.bin",'420','--no-audio','--released-inputs','--raw-lines','262',@progress);
        }
    }
    my$gold=snapshot("gold_$case");

@@ -105,7 +105,7 @@ C26
          $sym=~/^\Q$p\E\s+([0-9a-fA-F]{4})\s*$/m or die "pointer symbol $p";my$address=hex$1;
          push@pointers,'--expect-memory',$address,$glyph&255,'--expect-memory',$address+1,$glyph>>8;
       }
-      run("$tmp/timing","$tmp/$name.bin",'200','--no-audio','--released-inputs','--raw-lines','264','--expect-memory',$a,$bad?1:0,@pointers);
+      run("$tmp/timing","$tmp/$name.bin",'200','--no-audio','--released-inputs','--raw-lines','262','--expect-memory',$a,$bad?1:0,@pointers);
    }
 }
 print "vcs_layers_objects ok\n";

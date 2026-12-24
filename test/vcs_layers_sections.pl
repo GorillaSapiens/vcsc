@@ -112,7 +112,7 @@ sub source {
 for my$height(2,6,190){
    my$name="sections_$height";my$build=build($name,source([$height,192-$height]));
    $build=~/ram\s+used=(\d+) bytes/&&$1==7 or die 'sections must add no RAM to intro/app';
-   run("$tmp/timing","$tmp/$name.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/timing","$tmp/$name.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
    my($w,$h,$rgb)=@{capture($name)};
    $w==$gold[0][0]&&$h==$gold[0][1] or die 'raster dimensions';
    my%count;$count{substr($gold[0][2],($_*$w+20)*3,3)}++ for 0..$h-1;
@@ -153,28 +153,28 @@ build('hex_height',source(['0xfe',2]));
    $s=~s/^instantiate "layers\/section.c26" as section2 .*\n//m or die 'remove repeat section';
    $s=~s/section2_draw\(\)/section1_draw()/ or die 'repeat instance call';
    build('repeat_instance',$s);
-   run("$tmp/timing","$tmp/repeat_instance.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/timing","$tmp/repeat_instance.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
 }
 {
    my$s=source([2,6]);
    $s=~s/void main\(void\)/instantiate "layers\/section.c26" as section3 (number_of_scanlines:=184, playfield_row:=0x18244281, pf_color:=0x6e, bk_color:=0x84)\nvoid main(void)/ or die 'third instance';
    $s=~s/section2_draw\(\);/section2_draw(); section3_draw();/ or die 'third call';
    build('three_instances',$s);
-   run("$tmp/timing","$tmp/three_instances.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/timing","$tmp/three_instances.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
 }
 {
    my$bad=slurp("$repo/libraries/vcs/layers/section.c26");
    $bad=~s/   asm nop;\n// or die 'phase mutation';save("$tmp/bad_phase_component.c26",$bad);
    my$s=source([6,186]);$s=~s!layers/section.c26!$tmp/bad_phase_component.c26!g;
    build('bad_phase',$s);
-   eval{run("$tmp/timing","$tmp/bad_phase.bin",'200','--no-audio','--released-inputs','--raw-lines','264');1}
+   eval{run("$tmp/timing","$tmp/bad_phase.bin",'200','--no-audio','--released-inputs','--raw-lines','262');1}
       and die 'wrong PF phase accepted';
    $@=~/section PF phase/ or die 'phase mutant failed for the wrong reason';
 }
 {
    my$s=source([6,186]);$s=~s/playfield_row:=0x[0-9a-f]+/playfield_row:=0xffffffff/gi;
    build('uniform',$s);
-   run("$tmp/timing","$tmp/uniform.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/timing","$tmp/uniform.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
 }
 {
    # Transparency only, NOT vertical object advancement: keep all five TIA

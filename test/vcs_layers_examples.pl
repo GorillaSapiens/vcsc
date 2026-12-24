@@ -172,7 +172,7 @@ for my$mode(0..2){my$leaf=$leaves[$mode];my$stem="$tmp/layers_$leaf";
    $cpu=~s/(   for \(const WriteEvent &event : writes\) \{)/$1\n$hook/ or die 'CPU hook';
    save("$tmp/cpu_$mode.cpp",$cpu);
    run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,"$tmp/cpu_$mode.cpp",$obj,'-o',"$tmp/cpu_$mode");
-   run("$tmp/cpu_$mode","$stem.bin",'1600','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/cpu_$mode","$stem.bin",'1600','--no-audio','--released-inputs','--raw-lines','262');
 }
 
 # Exact RGB is calibrated independently with solid fields, not candidate glyphs.
@@ -253,7 +253,7 @@ for my$mode(0..2){my$leaf=$leaves[$mode];my$d="$tmp/installed/$family/$leaf";
    run('make','-C',$d,"VCSC=$repo/driver/vcsc","VCS_DIR=$tmp/installed/libraries/vcs");
    run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$repo/$family/$leaf/main.c26",'-o',"$tmp/source_$leaf.bin");
    slurp("$d/layers_$leaf.bin")eq slurp("$tmp/source_$leaf.bin")or die 'installed example differs from source build';
-   run("$tmp/smoke_timing","$d/layers_$leaf.bin",'1600','--no-audio','--released-inputs','--raw-lines','264');
+   run("$tmp/smoke_timing","$d/layers_$leaf.bin",'1600','--no-audio','--released-inputs','--raw-lines','262');
    run('make','-C',$d,'clean');
    !-e"$d/layers_$leaf.bin"or die 'example clean left its ROM';
 }

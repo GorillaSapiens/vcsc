@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 constexpr uint16_t kRomBase = 0xf000;
@@ -31,14 +32,6 @@ constexpr uint16_t kT1024t = 0x0297;
 
 struct WriteEvent { uint16_t address; uint8_t value; };
 struct TimedWrite { uint64_t cycle; uint16_t address; uint8_t value; };
-struct Timer {
-   bool active = false;
-   uint64_t start = 0;
-   uint16_t divisor = 1;
-   uint8_t loaded = 0;
-   bool underflowed = false;
-   bool interrupt_flag = false;
-};
 
 uint8_t memory_image[65536];
 uint8_t rom_banks[2][kRomSize];
@@ -50,30 +43,12 @@ std::vector<uint64_t> vsync_assertions;
 std::vector<TimedWrite> vblank_writes;
 std::vector<TimedWrite> color_writes;
 bool vsync_asserted = false;
-Timer timer;
+RiotTimer timer;
+mos6502 *timing_cpu = nullptr;
 
 [[noreturn]] void fail(const std::string &m) {
    std::fprintf(stderr, "vcs_frame_50hz_interactive: %s\n", m.c_str());
    std::exit(1);
-}
-
-void sync_timer() {
-   if (!timer.active || timer.underflowed) return;
-   const uint64_t elapsed = virtual_cycles - timer.start;
-   const uint64_t threshold = (uint64_t(timer.loaded) + 1) * timer.divisor;
-   if (elapsed >= threshold) {
-      timer.underflowed = true;
-      timer.interrupt_flag = true;
-   }
-}
-
-uint8_t current_timer_value() {
-   if (!timer.active) return memory_image[kIntim];
-   const uint64_t elapsed = virtual_cycles - timer.start;
-   const uint64_t threshold = (uint64_t(timer.loaded) + 1) * timer.divisor;
-   if (elapsed < threshold)
-      return static_cast<uint8_t>(timer.loaded - elapsed / timer.divisor);
-   return static_cast<uint8_t>(255 - ((elapsed - threshold) & 255));
 }
 
 uint8_t read_bus(uint16_t a) {
@@ -81,15 +56,9 @@ uint8_t read_bus(uint16_t a) {
    else if (f8_rom && (a & 0x1fff) == 0x1ff9) active_bank = 1;
    if (a & 0x1000)
       return rom_banks[active_bank][a & 0x0fff];
-   if (a == kTimint) {
-      sync_timer();
-      return timer.interrupt_flag ? 0x80 : 0;
-   }
-   if (a == kIntim) {
-      sync_timer();
-      const uint8_t v = current_timer_value();
-      timer.interrupt_flag = false;
-      return v;
+   if (timer.active() && (a == kTimint || a == kIntim)) {
+      const uint64_t cycle = virtual_cycles + timing_cpu->GetOperandReadCycle();
+      return a == kIntim ? timer.read(cycle) : timer.interrupt(cycle) ? 0x80 : 0;
    }
    return memory_image[a];
 }
@@ -103,25 +72,15 @@ void write_bus(uint16_t a, uint8_t v) {
 void clock_cycle(mos6502 *) {}
 
 void load_timer(uint16_t a, uint8_t v) {
-   timer.active = true;
-   timer.start = virtual_cycles;
-   timer.loaded = v;
-   timer.underflowed = false;
-   timer.interrupt_flag = false;
-   switch (a) {
-      case kTim1t: timer.divisor = 1; break;
-      case kTim8t: timer.divisor = 8; break;
-      case kTim64t: timer.divisor = 64; break;
-      case kT1024t: timer.divisor = 1024; break;
-      default: std::abort();
-   }
+   constexpr uint16_t dividers[] = {1, 8, 64, 1024};
+   timer.load(virtual_cycles, dividers[a - kTim1t], v);
 }
 
 void apply_writes() {
    for (const auto &e : pending_writes) {
       if (e.address == kWsync) {
          const uint64_t within = virtual_cycles % kCyclesPerLine;
-         virtual_cycles += within ? kCyclesPerLine - within : kCyclesPerLine;
+         virtual_cycles += (kCyclesPerLine - within) % kCyclesPerLine;
       }
       else if (e.address == kVsync) {
          const bool next = (e.value & 2) != 0;
@@ -204,6 +163,7 @@ int main(int argc, char **argv) {
    else fail("bad ROM size");
 
    mos6502 cpu(read_bus, write_bus, clock_cycle);
+   timing_cpu = &cpu;
    cpu.Reset();
    uint64_t cpu_cycles = 0;
    const uint64_t limit = 20000000;
@@ -225,10 +185,10 @@ int main(int argc, char **argv) {
       const auto &end_vblank = find_vblank(start, end, 0, 0);
       const auto &begin_overscan = find_vblank(start, end, 2, 1);
       const uint64_t base = start / kCyclesPerLine;
-      if (end - start != 314 * kCyclesPerLine) {
+      if (end - start != 312 * kCyclesPerLine) {
          char message[224];
          std::snprintf(message, sizeof(message),
-            "frame is %.3f raw lines; VBLANK begin/end/overscan lines are %llu/%llu/%llu, expected 3/48/276",
+            "frame is %.3f lines; VBLANK begin/end/overscan lines are %llu/%llu/%llu, expected 3/47/275",
             double(end - start) / double(kCyclesPerLine),
             (unsigned long long)(begin_vblank.cycle / kCyclesPerLine - base),
             (unsigned long long)(end_vblank.cycle / kCyclesPerLine - base),
@@ -237,17 +197,17 @@ int main(int argc, char **argv) {
       }
       if (begin_vblank.cycle / kCyclesPerLine != base + 3)
          fail("VBLANK did not begin after three VSYNC lines");
-      if (end_vblank.cycle / kCyclesPerLine != base + 48)
-         fail("visible phase did not begin after 45 VBLANK lines");
-      if (begin_overscan.cycle / kCyclesPerLine != base + 276)
+      if (end_vblank.cycle / kCyclesPerLine != base + 47)
+         fail("visible phase did not begin on line 47 relative to VSYNC assertion");
+      if (begin_overscan.cycle / kCyclesPerLine != base + 275)
          fail("overscan did not begin after 228 visible lines");
 
       // The PAL/SECAM example now instantiates the renderer for the complete
       // 228-line visible field.  There must be no synthetic 17/19-line border
       // wrapper: active P0/P1/PF colors are already live on the first visible
       // line and remain live through the last one.
-      check_active_field_colors(base, 48, "first");
-      check_active_field_colors(base, 275, "last");
+      check_active_field_colors(base, 47, "first");
+      check_active_field_colors(base, 274, "last");
    }
    std::puts("vcs_frame_50hz_interactive ok");
    return 0;

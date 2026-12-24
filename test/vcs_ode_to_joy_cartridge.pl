@@ -156,7 +156,7 @@ die "timing harness build exited $exit signal $signal\nstdout:\n$stdout\nstderr:
    if $exit != 0 || $signal != 0;
 die "timing harness build wrote unexpected stdout:\n$stdout" if without_cartridge_usage($stdout) ne '';
 
-($exit,$signal,$stdout,$stderr)=run_capture($timing_exe,$binary,'1500','--audio-start-synced','--audio-retune-muted','--raw-lines','264');
+($exit,$signal,$stdout,$stderr)=run_capture($timing_exe,$binary,'1500','--audio-start-synced','--audio-retune-muted','--raw-lines','262');
 die "timing verification exited $exit signal $signal\nstdout:\n$stdout\nstderr:\n$stderr"
    if $exit != 0 || $signal != 0;
 $stdout =~ /^vcs_frame_timing ok: 1497 frames at 262 lines, \d+ AUDV0 writes\n$/

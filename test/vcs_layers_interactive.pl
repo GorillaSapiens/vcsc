@@ -154,7 +154,7 @@ for my$mode(0..2) {
    $cpu=~s/(   for \(const WriteEvent &event : writes\) \{)/$1\n$hook/ or die 'CPU hook';
    save("$stem.cpp",$cpu);
    run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,"$stem.cpp",$obj,'-o',"$stem.cpu");
-   run("$stem.cpu","$stem.bin",$total+5,'--no-audio','--raw-lines','264','--require-safe-visible-boundaries');
+   run("$stem.cpu","$stem.bin",$total+5,'--no-audio','--raw-lines','262','--require-safe-visible-boundaries');
    # RESET intentionally restarts a frame. Keep the ordinary period assertion
    # above intact; separately verify rebooted state with boundary inspection.
    run("$stem.cpu","$stem.bin",$total+20,'--no-audio','--report-visible-boundaries','--require-safe-visible-boundaries');

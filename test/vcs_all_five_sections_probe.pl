@@ -475,7 +475,7 @@ if(defined$records) {
       push@phase_checks,('--require-stable-tia-write-phase',$_,$line) for('0x08','0x09','0x0f');
    }
 }
-ok('section frame timing',$timing,$rom{sections},'50','--no-audio','--raw-lines','264',@phase_checks);
+ok('section frame timing',$timing,$rom{sections},'50','--no-audio','--raw-lines','262',@phase_checks);
 
 my$stella=findexe($ENV{VCSC_STELLA}||$ENV{STELLA}||'stella');
 my$xvfb=findexe($ENV{VCSC_XVFB}||$ENV{XVFB}||'Xvfb');

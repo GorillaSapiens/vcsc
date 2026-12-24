@@ -10,9 +10,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <string>
 #include <vector>
 
 #include "mos6502.h"
+#include "riot_timer.h"
 
 namespace {
 
@@ -23,13 +25,7 @@ constexpr size_t kF4RomSize = 32768;
 constexpr size_t kMaxThreeRomSize = 512u * 1024u;
 constexpr size_t kMaxRomSize = 1024u * 1024u;
 constexpr uint64_t kCyclesPerScanline = 76;
-constexpr uint64_t kExpectedDisplayedScanlines = 262;
-// This deliberately minimal harness does not model Stella's full TIA frame
-// boundary bookkeeping. Its raw assertion-to-assertion interval is calibrated
-// per cartridge against Stella's verified 262-line NTSC display; the source-only
-// blank and Ode examples use 263 raw harness lines after phase normalization.
-// Do not mistake the harness raw count for displayed scanlines.
-constexpr uint64_t kDefaultVsyncIntervalScanlines = 263;
+constexpr uint64_t kDefaultVsyncIntervalScanlines = 262;
 constexpr uint16_t kVsync = 0x0000;
 constexpr uint16_t kVblank = 0x0001;
 bool report_visible_boundaries = false;
@@ -206,9 +202,24 @@ struct ExpectedMemoryEqualRange {
    unsigned count;
 };
 
+struct FramePeriod {
+   uint64_t min_lines, max_lines;
+
+   bool matches(uint64_t cycles) const {
+      return cycles % kCyclesPerScanline == 0 && cycles / kCyclesPerScanline >= min_lines
+         && cycles / kCyclesPerScanline <= max_lines;
+   }
+
+   std::string description() const {
+      std::string result = std::to_string(min_lines);
+      if (max_lines != min_lines) result += "-" + std::to_string(max_lines);
+      return result + " lines";
+   }
+};
+
 struct RawLineMemoryRule {
    uint8_t value;
-   uint64_t lines;
+   FramePeriod period;
 };
 
 struct RawLineMemoryOracle {
@@ -244,7 +255,7 @@ struct DumpZpRange {
    unsigned count;
 };
 std::vector<DumpZpRange> dump_zp_ranges;
-uint64_t live_expected_raw_cycles = 0;
+FramePeriod expected_period{kDefaultVsyncIntervalScanlines, kDefaultVsyncIntervalScanlines};
 
 std::vector<FixedZpWrite> fixed_zp_writes;
 std::vector<SweepZpWrite> sweep_zp_writes;
@@ -254,7 +265,7 @@ std::vector<ExpectedMemory> expected_memory;
 std::vector<ExpectedMemoryEqualRange> expected_memory_equal_ranges;
 RawLineMemoryOracle raw_line_memory_oracle;
 std::vector<StableTiaWritePhase> stable_tia_write_phases;
-std::vector<uint64_t> frame_expected_raw_cycles;
+std::vector<FramePeriod> frame_expected_periods;
 bool released_inputs = false;
 bool paddle_inputs = false;
 bool paddle_dumped = true;
@@ -297,10 +308,9 @@ uint8_t next_randomized_zp_value(RandomizeZpRange &range) {
    return static_cast<uint8_t>(range.state % range.modulus);
 }
 
-bool timer_active = false;
-uint64_t timer_start = 0;
-uint16_t timer_divisor = 1;
-uint8_t timer_loaded = 0;
+RiotTimer timer;
+mos6502 *timing_cpu = nullptr;
+uint64_t last_clear_timint = 0;
 bool timer_overrun_read = false;
 
 uint64_t audv0_writes = 0;
@@ -313,21 +323,6 @@ uint8_t channel0_volume = 0;
 uint64_t first_nonzero_audv0_cycle = 0;
 std::vector<uint16_t> channel0_write_order;
 size_t first_nonzero_audv0_order = 0;
-
-uint8_t timer_value(uint64_t cycle) {
-   if (!timer_active) {
-      return memory_image[kIntim];
-   }
-
-   const uint64_t elapsed = cycle - timer_start;
-   const uint64_t ticks = elapsed / timer_divisor;
-   if (ticks <= timer_loaded) {
-      return static_cast<uint8_t>(timer_loaded - ticks);
-   }
-
-   const uint64_t after_underflow = ticks - timer_loaded - 1;
-   return static_cast<uint8_t>(255 - (after_underflow & 255));
-}
 
 uint16_t canonical_riot_ram_address(uint16_t address) {
    // A12=0, A9=0, A7=1 selects the RIOT's 128 RAM bytes. A8/A10/A11
@@ -355,9 +350,9 @@ uint8_t peek_memory(uint16_t address) {
    return memory_image[address];
 }
 
-uint64_t raw_lines_for_memory_value(uint8_t value) {
+FramePeriod period_for_memory_value(uint8_t value) {
    for (const RawLineMemoryRule &rule : raw_line_memory_oracle.rules) {
-      if (rule.value == value) return rule.lines;
+      if (rule.value == value) return rule.period;
    }
    std::fprintf(stderr,
       "vcs_frame_timing: no raw-line mapping for memory $%04x value $%02x\n",
@@ -402,21 +397,21 @@ uint8_t read_bus(uint16_t address) {
       }
       return cartridge_image[selected_f4_chunk * kBankSize + offset];
    }
-   if (address == kTimint) {
-      if (!timer_active) {
-         return memory_image[kTimint];
+   if (timer.active() && (address == kIntim || address == kTimint)) {
+      // The core calls reads before it adds the instruction's cycles. The
+      // RIOT sees the operand bus cycle, not the start of the instruction.
+      const uint64_t cycle = virtual_cycles + timing_cpu->GetOperandReadCycle();
+      const bool expired = timer.interrupt(cycle);
+      if (address == kTimint) {
+         last_clear_timint = expired ? 0 : cycle;
+         return expired ? 0x80 : 0;
       }
-      const uint64_t ticks = (virtual_cycles - timer_start) / timer_divisor;
-      return ticks > timer_loaded ? 0x80 : 0x00;
-   }
-   if (address == kIntim) {
-      if (timer_active) {
-         const uint64_t ticks = (virtual_cycles - timer_start) / timer_divisor;
-         if (ticks > timer_loaded) {
-            timer_overrun_read = true;
-         }
-      }
-      return timer_value(virtual_cycles);
+      // A deadline poll can cross the underflow edge in its not-taken BMI
+      // and absolute load (six cycles total). Its next BMI handles this case.
+      const bool poll_crossed_edge = last_clear_timint && cycle - last_clear_timint == 6;
+      timer_overrun_read |= expired && !poll_crossed_edge;
+      last_clear_timint = 0;
+      return timer.read(cycle);
    }
    return memory_image[canonical_riot_ram_address(address)];
 }
@@ -477,16 +472,9 @@ void clock_cycle(mos6502 *) {
 }
 
 void load_timer(uint16_t address, uint8_t value) {
-   timer_active = true;
-   timer_start = virtual_cycles;
-   timer_loaded = value;
-   switch (address) {
-      case kTim1t: timer_divisor = 1; break;
-      case kTim8t: timer_divisor = 8; break;
-      case kTim64t: timer_divisor = 64; break;
-      case kT1024t: timer_divisor = 1024; break;
-      default: std::abort();
-   }
+   constexpr uint16_t dividers[] = {1, 8, 64, 1024};
+   timer.load(virtual_cycles, dividers[address - kTim1t], value);
+   last_clear_timint = 0;
 }
 
 void verify_asymmetric_previous_frame() {
@@ -697,9 +685,10 @@ void apply_writes() {
          }
       }
       if (tia_write && tia_address == kWsync) {
-         const uint64_t within_line = virtual_cycles % kCyclesPerScanline;
-         virtual_cycles += within_line ? kCyclesPerScanline - within_line
-                                       : kCyclesPerScanline;
+         // If the write finishes exactly at the boundary, the next read
+         // can already proceed; do not insert an entire extra scanline.
+         virtual_cycles += (kCyclesPerScanline - virtual_cycles % kCyclesPerScanline)
+                           % kCyclesPerScanline;
       }
       else if (tia_write && tia_address == kVblank) {
          if (paddle_inputs) {
@@ -730,16 +719,16 @@ void apply_writes() {
                const uint64_t delta = vsync_assertions[n - 1] - vsync_assertions[n - 2];
                if (report_visible_boundaries)
                   std::printf("period frame=%zu cycles=%llu\n", n-1, static_cast<unsigned long long>(delta));
-               const uint64_t live_expected = raw_line_memory_oracle.enabled
-                  ? frame_expected_raw_cycles[n - 2]
-                  : live_expected_raw_cycles;
-               if (live_expected && delta != live_expected) {
+               const FramePeriod live_expected = raw_line_memory_oracle.enabled
+                  ? frame_expected_periods[n - 2]
+                  : expected_period;
+               if (!report_visible_boundaries && !live_expected.matches(delta)) {
                   std::fprintf(stderr,
-                     "vcs_frame_timing: live frame %zu has %llu cycles (%llu raw lines); expected %llu\n",
+                     "vcs_frame_timing: live frame %zu has %llu cycles (%llu lines); expected %s\n",
                      n - 1,
                      static_cast<unsigned long long>(delta),
                      static_cast<unsigned long long>(delta / kCyclesPerScanline),
-                     static_cast<unsigned long long>(live_expected));
+                     live_expected.description().c_str());
                   for (const DumpZpRange &range : dump_zp_ranges) {
                      std::fprintf(stderr, "  zp[$%02x..$%02x]=", range.address,
                         static_cast<unsigned>(range.address + range.count - 1));
@@ -752,8 +741,7 @@ void apply_writes() {
             }
             if (raw_line_memory_oracle.enabled) {
                const uint8_t mode = peek_memory(raw_line_memory_oracle.address);
-               const uint64_t lines = raw_lines_for_memory_value(mode);
-               frame_expected_raw_cycles.push_back(lines * kCyclesPerScanline);
+               frame_expected_periods.push_back(period_for_memory_value(mode));
             }
             // Test-only RAM mutation happens exactly at the synchronized frame
             // boundary, before VBLANK work begins.  This lets renderer tests
@@ -835,6 +823,26 @@ void apply_writes() {
    std::exit(1);
 }
 
+// A range is opt-in, for tests deliberately exercising documented overruns.
+FramePeriod parse_period(const char *&cursor) {
+   auto parse_line_count = [&cursor]() {
+      char *end = nullptr;
+      if (*cursor < '0' || *cursor > '9') fail("bad frame line count");
+      const unsigned long lines = std::strtoul(cursor, &end, 10);
+      if (lines < 1 || lines > 65535) fail("bad frame line count");
+      cursor = end;
+      return static_cast<uint64_t>(lines);
+   };
+   const uint64_t min = parse_line_count();
+   uint64_t max = min;
+   if (*cursor == '-') {
+      ++cursor;
+      max = parse_line_count();
+      if (max < min) fail("backward frame line range");
+   }
+   return {min, max};
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -857,7 +865,6 @@ int main(int argc, char **argv) {
    bool require_adjacent_resp = false;
    bool stop_pc_enabled = false;
    uint16_t stop_pc = 0;
-   uint64_t expected_raw_lines = kDefaultVsyncIntervalScanlines;
    for (int i = 3; i < argc; ++i) {
       if (std::strcmp(argv[i], "--no-audio") == 0) {
          require_audio = false;
@@ -898,12 +905,9 @@ int main(int argc, char **argv) {
          if (++i >= argc) {
             fail("--raw-lines requires a value");
          }
-         char *raw_end = nullptr;
-         const unsigned long raw = std::strtoul(argv[i], &raw_end, 10);
-         if (!raw_end || *raw_end != '\0' || raw < 1) {
-            fail("bad --raw-lines value");
-         }
-         expected_raw_lines = static_cast<uint64_t>(raw);
+         const char *cursor = argv[i];
+         expected_period = parse_period(cursor);
+         if (*cursor) fail("bad --raw-lines value");
       }
       else if (std::strcmp(argv[i], "--raw-lines-by-memory") == 0) {
          if (i + 2 >= argc) {
@@ -924,17 +928,10 @@ int main(int argc, char **argv) {
                fail("bad --raw-lines-by-memory value");
             }
             cursor = value_end + 1;
-            char *lines_end = nullptr;
-            const unsigned long lines = std::strtoul(cursor, &lines_end, 10);
-            if (!lines_end || lines_end == cursor || lines < 1) {
-               fail("bad --raw-lines-by-memory lines");
-            }
-            raw_line_memory_oracle.rules.push_back({
-               static_cast<uint8_t>(value), static_cast<uint64_t>(lines)
-            });
-            if (*lines_end == '\0') break;
-            if (*lines_end != ',') fail("bad --raw-lines-by-memory mapping");
-            cursor = lines_end + 1;
+            const FramePeriod period = parse_period(cursor);
+            raw_line_memory_oracle.rules.push_back({static_cast<uint8_t>(value), period});
+            if (!*cursor) break;
+            if (*cursor++ != ',') fail("bad --raw-lines-by-memory mapping");
             if (!*cursor) fail("bad --raw-lines-by-memory mapping");
          }
          if (raw_line_memory_oracle.rules.empty()) {
@@ -1282,9 +1279,6 @@ int main(int argc, char **argv) {
          fail("unknown option");
       }
    }
-   const uint64_t expected_raw_cycles = expected_raw_lines * kCyclesPerScanline;
-   live_expected_raw_cycles = (raw_line_memory_oracle.enabled || report_visible_boundaries) ? 0 : expected_raw_cycles;
-
    char *end = nullptr;
    const long requested = std::strtol(argv[2], &end, 10);
    if (!end || *end != '\0' || requested < 10) {
@@ -1386,6 +1380,7 @@ int main(int argc, char **argv) {
    }
 
    mos6502 cpu(read_bus, write_bus, clock_cycle);
+   timing_cpu = &cpu;
    cpu.Reset();
    uint64_t cpu_cycles = 0;
    constexpr uint64_t kInstructionLimit = 100000000;
@@ -1428,7 +1423,7 @@ int main(int argc, char **argv) {
       fail("no complete visible boundaries checked");
    if (report_visible_boundaries) return 0;
    if (timer_overrun_read) {
-      fail("overscan timer underflowed before the player finished");
+      fail("INTIM was read after the RIOT timer underflowed");
    }
    if (vsync_deassertions.size() + 1 < vsync_assertions.size()) {
       fail("missing VSYNC deassertion");
@@ -1443,32 +1438,16 @@ int main(int argc, char **argv) {
       }
    }
 
-   // Startup occurs before the first complete measured frame, and the first
-   // interval includes reset alignment. From the third interval onward this
-   // harness must reproduce its selected Stella-calibrated raw interval; Stella
-   // itself reports these cartridges as stable 262-line NTSC frames.
+   // Ignore startup alignment. Require the actual VSYNC-to-VSYNC interval
+   // thereafter, with no offset between measured and expected scanlines.
    size_t checked = 0;
+   uint64_t shortest = UINT64_MAX, longest = 0;
    for (size_t i = 3; i < vsync_assertions.size(); ++i) {
       const uint64_t delta = vsync_assertions[i] - vsync_assertions[i - 1];
       const uint64_t interval_lines = delta / kCyclesPerScanline;
-      const bool whole_lines = (delta % kCyclesPerScanline) == 0;
-      const uint64_t frame_expected_cycles = raw_line_memory_oracle.enabled
-         ? frame_expected_raw_cycles[i - 1]
-         : expected_raw_cycles;
-      const uint64_t frame_expected_lines = frame_expected_cycles / kCyclesPerScanline;
-      if (!whole_lines || delta != frame_expected_cycles) {
-         std::fprintf(stderr,
-            "vcs_frame_timing: frame %zu has %llu-cycle VSYNC spacing "
-            "(%llu raw harness lines); expected %llu cycles (%llu raw lines), "
-            "calibrated against Stella's %llu-line display\n",
-            i,
-            static_cast<unsigned long long>(delta),
-            static_cast<unsigned long long>(interval_lines),
-            static_cast<unsigned long long>(frame_expected_cycles),
-            static_cast<unsigned long long>(frame_expected_lines),
-            static_cast<unsigned long long>(kExpectedDisplayedScanlines));
-         return 1;
-      }
+      // The interval was checked at its closing VSYNC, before RAM mutation.
+      if (interval_lines < shortest) shortest = interval_lines;
+      if (interval_lines > longest) longest = interval_lines;
       ++checked;
    }
 
@@ -1616,9 +1595,9 @@ int main(int argc, char **argv) {
       }
    }
 
-   std::printf("vcs_frame_timing ok: %zu frames at %llu lines, %llu AUDV0 writes\n",
-      checked,
-      static_cast<unsigned long long>(kExpectedDisplayedScanlines),
-      static_cast<unsigned long long>(audv0_writes));
+   std::printf("vcs_frame_timing ok: %zu frames at %llu", checked,
+      static_cast<unsigned long long>(shortest));
+   if (longest != shortest) std::printf("-%llu", static_cast<unsigned long long>(longest));
+   std::printf(" lines, %llu AUDV0 writes\n", static_cast<unsigned long long>(audv0_writes));
    return 0;
 }

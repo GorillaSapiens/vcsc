@@ -49,7 +49,7 @@ my$obj=-f"$mos/mos6502.o"?"$mos/mos6502.o":"$mos/mos6502.cpp";
 my($rc,$o,$e)=run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,
    "$repo/test/vcs_frame_timing.cpp",$obj,'-o',"$tmp/timing");
 !$rc or die "timing build: $o$e";
-($rc,$o,$e)=run("$tmp/timing","$tmp/lifecycle.bin",'420','--no-audio','--raw-lines','264');
+($rc,$o,$e)=run("$tmp/timing","$tmp/lifecycle.bin",'420','--no-audio','--raw-lines','262');
 !$rc or die "example timing: $o$e";
 open(my$sf,'<',"$tmp/lifecycle.sym") or die$!; my$sym=<$sf>;close$sf;
 sub address {
@@ -65,7 +65,7 @@ for my$n(qw(game_player0_height game_player1_height game_missile0_height game_mi
    push@state,'--randomize-zp',address($n),1,8,$seed++;
 }
 push@state,'--randomize-zp',address('game_player0_nusiz'),2,256,101;
-($rc,$o,$e)=run("$tmp/timing","$tmp/lifecycle.bin",'420','--no-audio','--raw-lines','264',@state);
+($rc,$o,$e)=run("$tmp/timing","$tmp/lifecycle.bin",'420','--no-audio','--raw-lines','262',@state);
 !$rc or die "runtime position/height/NUSIZ timing: $o$e";
 my@graphics=map{address($_)}qw(p0_graphics p1_graphics);my@pointers;
 for my$n(qw(game_player0_graphics game_player1_graphics)) {
@@ -73,7 +73,7 @@ for my$n(qw(game_player0_graphics game_player1_graphics)) {
    push@pointers,'--frame-sequence',$a,join(',',map{$_&255}@graphics),
       '--frame-sequence',$a+1,join(',',map{$_>>8}@graphics);
 }
-($rc,$o,$e)=run("$tmp/timing","$tmp/lifecycle.bin",'420','--no-audio','--raw-lines','264',@pointers,
+($rc,$o,$e)=run("$tmp/timing","$tmp/lifecycle.bin",'420','--no-audio','--raw-lines','262',@pointers,
    '--expect-memory',address('game_player0_height'),7,
    '--expect-memory',address('game_player1_height'),7);
 !$rc or die "runtime graphics/height restoration: $o$e";

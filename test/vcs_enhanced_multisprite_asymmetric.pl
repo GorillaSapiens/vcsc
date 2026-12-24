@@ -203,7 +203,7 @@ $out eq '' && $err eq '' or die "timing harness build wrote output\n$out$err";
 
 sub expect_timing {
    my($name,$assertions,@args)=@_;
-   my($r,$s,$o,$e)=capture($timing,$bin,$assertions,'--no-audio','--raw-lines','264',@args);
+   my($r,$s,$o,$e)=capture($timing,$bin,$assertions,'--no-audio','--released-inputs','--raw-lines','262',@args);
    $r==0 && !$s or die "$name failed\n$o$e";
    my$checked=$assertions-3;
    $o eq "vcs_frame_timing ok: $checked frames at 262 lines, 1 AUDV0 writes\n"

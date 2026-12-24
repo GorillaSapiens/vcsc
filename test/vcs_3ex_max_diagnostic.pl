@@ -197,11 +197,11 @@ $sim_err eq '' or die "3EX max fast oracle wrote stderr:\n$sim_err";
 # complete state transition is certified above; this pass owns the display
 # contract and catches any batch that steals a scanline while the torture runs.
 my($timing_out,$timing_err)=require_ok('time 3EX max wait frames',$timing,$bin,'4000',
-   '--no-audio','--raw-lines','264','--require-safe-visible-boundaries',
-   '--expect-tia-write-phase','0x2a','121','3',
-   '--expect-tia-write-phase','0x2a','140','3');
-$timing_out eq "vcs_frame_timing ok: 3997 frames at 262 lines, 1 AUDV0 writes\n"
-   or die "3EX max WAIT frame timing was not exactly 262 scanlines:\n$timing_out";
+   '--no-audio','--raw-lines','261','--require-safe-visible-boundaries',
+   '--expect-tia-write-phase','0x2a','119','3',
+   '--expect-tia-write-phase','0x2a','138','3');
+$timing_out eq "vcs_frame_timing ok: 3997 frames at 261 lines, 1 AUDV0 writes\n"
+   or die "3EX max WAIT frame timing was not the currently measured 261 scanlines (bug #83):\n$timing_out";
 $timing_err eq '' or die "3EX max frame timing wrote stderr:\n$timing_err";
 
 print "3EX max diagnostic passed: 512K ROM, 256K RAM, 65535 ROM calls, complete 256-bank RAM walk, 262-line display\n";

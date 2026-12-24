@@ -187,10 +187,10 @@ SELECT debounce, one-shot right-stick actions, health/marker saturation, directi
 roll suppression and RESET. It learns the editable initial pose, then checks
 relative effects; it does not compare public art or RGB. The same driver verifies
 600 frames of each preset ROM against an independent state/phase model, rejects
-any joystick/console reads by that fixture, and checks its fixed 264-line raw
-minimal-harness period and safe visible boundary. Both public and private ROMs
+any joystick/console reads by that fixture, and checks its fixed 262-line
+period and safe visible boundary. Both public and private ROMs
 must restore players at the independent cycle `17+5*(1+(X+2)/15)` and keep the
-20064-cycle raw harness period (264 harness lines, 262 in Stella). Only RESET
+19912-cycle period. Only RESET
 may interrupt a frame. A negative control reinstates the historical ten-cycle
 delay and must fail the phase guard.
 
@@ -315,7 +315,7 @@ points. An independent CPU/input model checks SELECT and direction debouncing, e
 object's independent X/Y movement through both section seams, saturation at each
 layout's limits, position-driven animation pointers, four-digit score selection,
 selection wraparound, decimal-weight edits, BCD carry/borrow, ignored fire, and RESET.
-The timed pass retains the raw 264-line CPU contract and safe-boundary guard;
+The timed pass retains the 262-line CPU contract and safe-boundary guard;
 a separate RESET pass permits the intentional interrupted frame. Native public
 ROM captures at frames 200–201 check idle stability and the three visible
 compositions without pinning art/RGB. Installed Makefile builds must reproduce
@@ -1828,20 +1828,18 @@ The frame timing and NTSC/50 Hz scheduler harnesses measure both VSYNC edges and
 reject any pulse other than exactly 228 CPU cycles.
 
 
-`vcs_frame_ntsc_scheduler.pl` uses a deliberately calibrated pseudo-TIA frame
-period. The CPU-only harness observes **264 raw WSYNC intervals** for cartridges
-that Stella 7.0 reports as **262 scanlines / 60.0 Hz**. This two-line calibration
-is intentional: removing the two blanked end-of-overscan closeout WSYNCs makes
-Stella report 260 / 60.5 Hz even though older simplified harnesses called their
-262 raw intervals "262 lines." The default scheduler and renderer tests therefore
-pin raw 264 while user-facing frame claims remain the Stella-authoritative 262.
+`vcs_frame_ntsc_scheduler.pl` requires **262 scanlines** between VSYNC
+assertions for the normal and deadline-boundary cases. The RIOT starts
+decrementing one CPU cycle after the timer write; `vcs_riot_timer.pl` tests
+that edge, the zero window, and underflow. The common timing harness reports
+the measured periods without an emulator-specific offset. `--raw-lines N`
+asserts an exact scanline count; only tests for documented overruns opt in to
+a bounded `N-M` range.
 
 
 `vcs_frame_50hz_scheduler.pl` independently locks the shared PAL/SECAM scheduler
-at 3 VSYNC + 45 VBLANK + 228 visible + 36 overscan scanlines. The calibrated
-RIOT loads are TIM64T 52/41; the CPU harness observes 314 raw frame intervals
-for Stella's 312-line 50 Hz frame, preserving the same two closeout boundaries
-as the maintained NTSC scheduler. It exercises production, exact-boundary, and
+to 312 scanlines with a 228-line visible field. The calibrated RIOT loads are
+TIM64T 52/41. It exercises production, exact-boundary, and
 both overrun paths for both public front ends. `vcs_frame_50hz_stella.pl` is the required normal-e2e independent pinned-palette Stella smoke test;
 run `make stella-50hz-test
 STELLA=/path/to/stella`. It forces PAL and SECAM formats and requires a stable
@@ -2100,7 +2098,7 @@ the P1 top edge, 181 P0 sort invariance, and the P0 Y=0 broad-stripe regression.
 ## PAL/SECAM 50 Hz coverage
 
 `vcs_frame_50hz_scheduler.pl` locks the shared PAL/SECAM scheduler deadlines,
-phase boundaries, 314-raw/312-Stella frame accounting, and diagnostics.
+phase boundaries, 312-line VSYNC periods, and diagnostics.
 `vcs_frame_50hz_interactive.pl` builds the complete PAL/SECAM native-228
 renderer matrix (`all_five`, `player_color`, `all_five_unofficial`, and
 `multisprite`) with inactive RIOT controls and proves that renderer output begins

@@ -58,7 +58,7 @@ for my$order(qw(above below)) {
    }
    write_file("$tmp/$order.c26",$source);
    capture("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/$order.c26",'-o',"$tmp/$order.bin");
-   capture("$tmp/timing","$tmp/$order.bin",'420','--no-audio','--released-inputs','--raw-lines','264');
+   capture("$tmp/timing","$tmp/$order.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
    capture("$tmp/score","$tmp/$order.bin",'center',$order eq 'above'?40:221);
    capture("$tmp/objects","$tmp/$order.bin",$order,'static','post-resp-player');
 
@@ -71,10 +71,10 @@ for my$order(qw(above below)) {
    capture("$tmp/controls",$bin,"all5_color181_$order",
       address($sym,'game_object_x'),(map{$y+$_}0..4),
       map{address($sym,$_)}qw(selected_object select_switch_latched selected_score_digit right_joystick_latched score_score score_color));
-   capture("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','264');
+   capture("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262');
    # State-dependent sprite paths, all X residues, and arbitrary Y bytes must
    # not change the frame budget, including preparation's bank-call stack.
-   capture("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','264',
+   capture("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262',
       '--randomize-zp',address($sym,'game_object_x'),5,160,731,
       '--randomize-zp',$y,5,256,913,
       '--randomize-zp',address($sym,'game_player0_height'),2,8,101,
@@ -88,7 +88,7 @@ for my$order(qw(above below)) {
       push@pointer_args,'--frame-sequence',$a,join(',',map{$_&255}@graphics),
          '--frame-sequence',$a+1,join(',',map{$_>>8}@graphics);
    }
-   capture("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','264',
+   capture("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262',
       @pointer_args,
       '--expect-memory',address($sym,'game_player0_height'),7,
       '--expect-memory',address($sym,'game_player1_height'),7);
