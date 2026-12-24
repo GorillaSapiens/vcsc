@@ -1890,11 +1890,15 @@ from X/Y-indexed arrays, A-register shifts, and the existing byte ALU and
 compare lowering without materializing intermediate bytes.
 
 The routine grows from 250 to 257 bytes. Bank 5 rises from 1865 to 1872 used
-bytes, leaving 48 free; 126 RIOT bytes and all nine stack metrics are unchanged.
-The focused compiler check passes, as do **763/763** compiler, **208/208**
-chess and **55/55** e2e iteration checks. The changed ROM passes **18/18**
-chess checks. `evaluate.c26` is now assembly-free and the reviewed allowlist
-covers 57 sources. Evidence: `ai-evaluate-433/`.
+bytes, leaving 48 free at this step; 126 RIOT bytes and all nine stack metrics
+are unchanged. The focused compiler check passes, as do **763/763** compiler,
+**208/208** chess and **55/55** e2e iteration checks. The changed ROM passes
+**18/18** chess checks. `evaluate.c26` is now assembly-free and the reviewed
+allowlist covers 57 sources. The final release ROM built from tag
+`2026-12-19-catch-twentytwo` uses 1870 bytes in bank 5 with 50 free
+(`vcs_chess.3e.bin`, 16384 bytes, SHA-256
+`6248a9e4f783447ae77b2d3c1bda6f4c04d12b6b6391f3458a9781bced2add7d`).
+Evidence: `ai-evaluate-433/`.
 
 ### Current validation policy
 

@@ -1307,8 +1307,15 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
   the release ROM has 1,870 and 50. The release ROM's hash isn't recorded anywhere.
 - Test messages lag their pins: `vcs_animated_gallery_ram_accounting.pl:196` checks 79 and says
   "expected 77"; `vcs_chess_ui.pl:106-107` pins $00C1 (193) and says "194-byte".
-- [partially fixed] `9c7a0a97` and `7fa98fd7` correct these two test diagnostics;
-  the other documentation discrepancies listed here were not addressed.
+- [fixed] Documentation updated to match current code/behavior: bank-call docs
+  now describe the normal six-byte bundle and the proven 3F/3E/3EX plain-`JSR`
+  relaxation; compiler docs state that A/flags are not guaranteed across source
+  statements and document proven signed-byte/direct DRA lowering forms;
+  examples/README describes chess as the 16K 3E game and gives the current
+  example Makefile count; E0/F0 READMEs describe the real `entry.s26`
+  normalization ladders; follow-up 433 records the final release ROM bank-5
+  usage and SHA-256. The two stale test diagnostics were already corrected by
+  `9c7a0a97` and `7fa98fd7`.
 
 **93. The field diagnostic can run long frames in some controller modes.**
 Native Stella reproduced 263-line frames in the NTSC paddle-mode fixture

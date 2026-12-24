@@ -559,10 +559,10 @@ offsets from selector base `$0800`; UA/UASW use `$20/$40` from selector base
 `$0200`, with UASW reversing the bank association; 0FA0 uses `$A0/$C0` from
 selector base `$0F00`, corresponding to canonical aliases `$0FA0/$0FC0`.
 
-Call-bundle page carry, indivisible placement, A:X preservation, nested LIFO
-returns, hardware-stack accounting, and ordered source/destination diagnostics
-remain required. The descriptor ABI advances the original stacked return PC by
-three inline bytes rather than two.
+Call-bundle page carry, indivisible placement when a six-byte bundle is emitted,
+A:X preservation, nested LIFO returns, hardware-stack accounting, and ordered
+source/destination diagnostics remain required. The descriptor ABI advances the
+original stacked return PC by three inline bytes rather than two.
 
 Cross-bank ROM data and conditional branches remain permanent errors.
 Diagnostics identify the input object, source layout/address/bank, target

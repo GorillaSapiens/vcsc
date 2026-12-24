@@ -76,11 +76,11 @@ asymmetric multisprite.
 with four multiplexed enemies, jumping, directional shooting, treasure, and
 a whole-lantern life display. See its README for controls.
 
-[`06_games/chess/`](06_games/chess/) is an 8K classic-3E rendering study:
+[`06_games/chess/`](06_games/chess/) is a 16K 3E NTSC chess game:
 16-pixel-wide, 24-scanline-tall reflected-playfield squares and red/blue
 8×8 pieces use alternating-file scanline louvres, with no frame flicker.
-Every piece has an independent side color, including mixed colors on one scanline.
-It shows the standard starting position and a static X cursor, with no gameplay yet.
+It includes legal move generation, castling, promotion, en passant, and a
+computer opponent. See its README for controls and build modes.
 
 ## Diagnostics
 
@@ -90,8 +90,8 @@ and controller diagnostic, and the complete mapper diagnostic family under
 `f864`, `ua`, `3e_max`, and `3ex_max`; F8/F6/F4 and UA/UASW deliberately keep
 multiple related ROMs in a single leaf.
 
-Across all seven categories the tree contains **126 recursively discovered
-runnable example Makefiles**: 108 migrated examples plus 18 later additions.
+Across all seven categories the tree contains **131 recursively discovered
+runnable example Makefiles**.
 
 ## Direct Register Access in examples
 

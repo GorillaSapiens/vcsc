@@ -38,7 +38,8 @@ matching E0 hardware reset.  This is not a shadow of the hardware's arbitrary
 ABI.
 
 The replicated bank-call corridor reserves 112 bytes in each 1K physical bank.
-`entry.s26` is intentionally empty because E0 hardware already starts in
-`[4,5,6,7]`.  Handwritten accesses to E0 selector hotspots own mapper state and
-must restore a canonical state and keep `_vcsc_e0_state` synchronized before
-returning to automatic bank calls.
+`entry.s26` normalizes the three switchable segments to canonical state
+`[4,5,6,7]` before startup so Stella developer-mode randomization still enters
+the expected state; real hardware already powers up there.  Handwritten accesses
+to E0 selector hotspots own mapper state and must restore a canonical state and
+keep `_vcsc_e0_state` synchronized before returning to automatic bank calls.

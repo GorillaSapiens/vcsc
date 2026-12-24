@@ -117,15 +117,16 @@ answers **which mapper state/bank must be selected**. The two facts are
 independent, and several physical banks may legitimately contain the same target
 CPU address.
 
-The six-byte sequence is indivisible function layout. It may cross an ordinary
-256-byte page, but it may not be split across allocation regions or banks.
+This linked call bundle normally occupies six bytes. When present, it may cross
+an ordinary 256-byte page, but it may not be split across allocation regions or
+banks.
 
-Compiler-generated C calls always use this generic inline-target form when the
-selected profile declares `$bankcall`. Per-target legacy JSR trampoline entries
-are reserved for explicit assembly direct cross-bank JSRs. Any later size-based
-relaxation back to a legacy entry must be decided per bank, restricted to
-size-relax-safe call sites with a unique target, and must not change observable
-stack or cycle contracts.
+Compiler-generated C calls use this generic inline-target form when the selected
+profile declares `$bankcall`. Per-target legacy JSR trampoline entries are
+reserved for explicit assembly direct cross-bank JSRs. For 3F, 3E, and 3EX, the
+linker may remove the payload and keep a plain `JSR` only when it proves the
+fixed-ROM callee preserves or restores the caller's mapping; see the linker
+manual for the exact proof and stack/cycle constraints.
 
 ## Source descriptor and trampoline instances
 

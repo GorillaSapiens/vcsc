@@ -825,13 +825,14 @@ call it, and return through mapper-specific machinery without pretending
 the banks are one flat address space.
 
 Selector-controlled profiles that support automatic cross-bank calls declare
-`$bankcall`. The public
-cross-bank direct-call contract is defined in
+`$bankcall`. The public cross-bank direct-call contract is defined in
 [`../BANKSWITCHING.md`](../BANKSWITCHING.md): same-bank calls remain ordinary
-JSRs, while a cross-bank call uses a six-byte linked bundle consisting of the
-JSR, a 16-bit target CPU address, and one mapper-defined destination descriptor
-byte. The caller bank's source descriptor is baked into its trampoline instance
-rather than inferred from the return PC.
+JSRs, while a cross-bank call normally uses a six-byte linked bundle consisting
+of the JSR, a 16-bit target CPU address, and one mapper-defined destination
+descriptor byte. The caller bank's source descriptor is baked into its
+trampoline instance rather than inferred from the return PC. For 3F, 3E, and
+3EX, the linker may relax a proven fixed-ROM return sequence to a plain `JSR`
+without changing the observable stack or cycle contract.
 
 The compiler/assembler/linker emit the descriptor field. F8/F6/F4(+SC), FA,
 DPC, FA2, JANE, 0840, UA/UASW, 0FA0, and WD consume it end-to-end.
@@ -1493,12 +1494,17 @@ The register matrix is deliberately narrow:
 | `$S := $X;` | `TXS` |
 
 A `byte_object` here must be a directly addressable one-byte non-bitfield object
-or absolute `ref`; normal read/write legality still applies. Dynamic subscripts,
-pointer dereferences, wider objects, arithmetic/casts, function arguments or
-returns, compound assignment, increment/decrement, self-assignment, and register
-transfers without a native instruction are rejected rather than expanded into a
-sequence with hidden clobbers. In particular, `$X := $Y`, `$Y := $X`, and general
-memory access through `$S` are not DRA operations.
+or absolute `ref`; normal read/write legality still applies. `$A` also supports
+direct ALU and shift forms (`&`, `|`, `^`, `+`, `-`, `<<`, `>>`) with a constant
+or directly addressable byte operand, and indexed loads `table[$X]` /
+`table[$Y]`. `$X` and `$Y` support the direct one-step forms `$X := $X + 1` and
+`$Y := $Y - 1`. In control-flow conditions, `$A`, `$X`, or `$Y` may be compared
+with a constant or directly addressable byte object. Dynamic subscripts other
+than those indexed-register loads, pointer dereferences, wider objects, casts,
+function arguments or returns, compound assignment, unsupported self-assignment
+forms, and register transfers without a native instruction are rejected rather
+than expanded into a sequence with hidden clobbers. In particular, `$X := $Y`,
+`$Y := $X`, and general memory access through `$S` are not DRA operations.
 
 `$C`, `$Z`, `$N`, and `$V` may be read directly in control-flow truth positions,
 including `!`, `&&`, and `||`; they remain machine flags and are never
@@ -1725,11 +1731,12 @@ Ordinary directly addressable unsigned-byte state uses a compact lowering path.
 Constant `+=`, `-=`, `&=`, `|=`, and `^=` updates, unit increment/decrement,
 copy-plus/minus-constant assignment, logical-not assignment, truth and constant-
 mask tests, and constant comparisons emit direct byte operations without generic
-expression scratch. Packed-BCD, signed, indirect, and bitfield cases continue
-through the general expression machinery. Absolute external bindings preserve
-required read/write side effects even for apparent no-op updates. The compiler
-does not assume A or flags survive across source statements; a comparison after
-an update may reload the byte, but still avoids generic scratch.
+expression scratch. Packed-BCD, indirect, bitfield, and most signed cases
+continue through the general expression machinery; proven signed-byte guards and
+compares also have direct lowerings. Absolute external bindings preserve
+required read/write side effects even for apparent no-op updates. A and flags
+are not guaranteed to survive across source statements; a comparison after an
+update may reload the byte, but still avoids generic scratch.
 
 The same direct-byte path also recognizes compact ROM-table and pointer
 idioms used by ordinary application code. A file-scope pointer initialized
@@ -1760,11 +1767,10 @@ are shared. When a later page-pointer setup is proven to use exactly twice
 the earlier masked/shifted byte offsets and the intervening counted loop
 cannot mutate the pointer or source values, the compiler reuses the existing
 low byte with `ASL` instead of reconstructing the offset. The proof is
-byte-exact modulo 256 and does not allocate a hidden temporary. These
-shortcuts are deliberately narrow: absolute hardware bindings, most
-signed or packed-BCD forms, wider objects, calls/assembly across a reuse
-lifetime, and expressions that need general aliasing semantics still use
-the normal lowering machinery. The few additional direct application-code
+byte-exact modulo 256 and does not allocate a hidden temporary. These shortcuts are deliberately narrow: absolute hardware bindings, most
+signed forms outside the proven direct-byte cases, packed-BCD forms, wider
+objects, calls/assembly across a reuse lifetime, and expressions that need
+general aliasing semantics still use the normal lowering machinery. The few additional direct application-code
 shapes recognized below are explicit exceptions. Ref-array formals are
 deliberately excluded from direct absolute-array stores: their declarator
 retains array shape, but their runtime representation is pointer-backed.

@@ -31,8 +31,9 @@ consumed before switching.
 
 Because F0 has no absolute selector, VCSC cannot repair arbitrary mapper-state
 changes made by handwritten code.  Code that accesses `$1FF0` outside the
-maintained bankcall mechanism owns F0 mapper state.  Reset follows the hardware
-contract and starts in bank 15; `entry.s26` is intentionally empty.
+maintained bankcall mechanism owns F0 mapper state.  Hardware reset starts in
+bank 15; `entry.s26` contains a fifteen-access normalization ladder so Stella
+developer-mode randomization still reaches bank 15 before startup.
 
 The `$FFF0` CPU address aliases the `$1FF0` hotspot, so ordinary code is not
 allocated in the top 288 bytes of each bank and the generated vector bridges
