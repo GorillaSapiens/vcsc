@@ -126,17 +126,16 @@ static void TEMPLATE_finish_deadline(void) {
 static void TEMPLATE_finish_deadline(void) {
    asm {
       @wait:
-      lda TIMINT
-      bmi @timint_overrun
-      ; Preserve A==0 across the INTIM read.  X is caller-clobbered.
-      ldx INTIM
-      bmi @done
+      ldx TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
       bne @wait
-      @done:
       rts
-      ; An asserted TIMINT read is $80, so ASL yields the required zero.
-      @timint_overrun:
-      asl
+      ; TIMINT's PA7 flag is independent of the timer flag. Neither
+      ; underflow path may pass status bits into the VBLANK write.
+      @overrun:
+      lda #0
    }
 }
 #endif

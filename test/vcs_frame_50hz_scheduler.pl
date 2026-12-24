@@ -54,6 +54,7 @@ for my $standard (qw(pal secam)) {
       ['normal',5,4,0],
       ['boundary',43,34,1],
       ['vblank-overrun',45,34,1],
+      ['production-vblank-overrun',45,34,0],
       ['overscan-overrun',43,36,1],
    ) {
       my($mode,$vblank_wait,$overscan_wait,$diagnostics)=@$case;
@@ -97,11 +98,13 @@ SRC
          $map !~ /vcs_${standard}_overrun_(?:flags|phase)/
             or die "$standard production scheduler retained diagnostic RAM\n";
       }
-      ($rc,$sig,$out,$err)=capture($harness,$bin,$mode,$flag_arg);
-      $rc==0 && !$sig or die "$standard $mode scheduler run failed\n$out$err";
-      $out eq "vcs_frame_50hz_scheduler $mode ok\n"
-         or die "unexpected $standard $mode harness output: $out";
-      $err eq '' or die "$standard $mode harness stderr: $err";
+      for my $pa7 (0,1) {
+         ($rc,$sig,$out,$err)=capture($harness,$bin,$mode,$flag_arg,$pa7 ? ('pa7') : ());
+         $rc==0 && !$sig or die "$standard $mode scheduler run failed (PA7=$pa7)\n$out$err";
+         $out eq "vcs_frame_50hz_scheduler $mode ok\n"
+            or die "unexpected $standard $mode harness output: $out";
+         $err eq '' or die "$standard $mode harness stderr: $err";
+      }
    }
 }
 print "vcs_frame_50hz_scheduler ok\n";

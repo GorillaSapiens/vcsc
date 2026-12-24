@@ -1790,63 +1790,60 @@ inline void diagnostic_blank_tia_span(void) {
 // home for those pollers would reintroduce an F4SC bankcall at every VBLANK
 // and overscan deadline.  These compact copies preserve the scheduler's exact
 // production polling contract while keeping the timing-critical boundary local.
+// In particular, PA7 and timer overflow bits must never reach VBLANK.
 bank2 void diagnostic_joystick_finish_deadline(void) {
    asm {
       @wait:
-      lda TIMINT
-      bmi @timint_overrun
-      ldx INTIM
-      bmi @done
+      ldx TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
       bne @wait
-      @done:
       rts
-      @timint_overrun:
-      asl
+      @overrun:
+      lda #0
    }
 }
 
 bank1 void diagnostic_paddle_finish_deadline(void) {
    asm {
       @wait:
-      lda TIMINT
-      bmi @timint_overrun
-      ldx INTIM
-      bmi @done
+      ldx TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
       bne @wait
-      @done:
       rts
-      @timint_overrun:
-      asl
+      @overrun:
+      lda #0
    }
 }
 
 bank3 void diagnostic_keypad_finish_deadline(void) {
    asm {
       @wait:
-      lda TIMINT
-      bmi @timint_overrun
-      ldx INTIM
-      bmi @done
+      ldx TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
       bne @wait
-      @done:
       rts
-      @timint_overrun:
-      asl
+      @overrun:
+      lda #0
    }
 }
 
 bank4 void diagnostic_driving_finish_deadline(void) {
    asm {
       @wait:
-      lda TIMINT
-      bmi @timint_overrun
-      ldx INTIM
-      bmi @done
+      ldx TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
       bne @wait
-      @done:
       rts
-      @timint_overrun:
-      asl
+      @overrun:
+      lda #0
    }
 }
 
@@ -2182,17 +2179,17 @@ bank3 void diagnostic_keypad_frame(void) {
    // changes, even though the work completed well within its timer budget.
    asm {
       @keypad_vblank_wait:
-      lda TIMINT
+      ldx TIMINT
       bmi @keypad_vblank_overrun
-      ldx INTIM
-      bmi @keypad_vblank_done
+      lda INTIM
+      bmi @keypad_vblank_overrun
       bne @keypad_vblank_wait
       @keypad_vblank_done:
       sta WSYNC
       sta VBLANK
       jmp @keypad_vblank_aligned
       @keypad_vblank_overrun:
-      asl
+      lda #0
       jmp @keypad_vblank_done
       @keypad_vblank_aligned:
    }

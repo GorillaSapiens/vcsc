@@ -414,7 +414,8 @@ for my $spec (
       for my $i ($start..$start+7) { $switches[$i]=$down; }
    }
    my $switches=join(',',map { sprintf('0x%02x',$_) } @switches);
-   my($out,$err)=require_ok("$name moving driving timing",$timing,$input_bin,'150','--no-audio',
+   my($out,$err)=require_ok("$name controller timing with PA7 edges",$timing,$input_bin,'150','--no-audio',
+      '--inject-pa7-edge',
       '--released-inputs','--frame-sequence','0x282',$switches,
       '--raw-lines-by-memory',sprintf('0x%04x',$frame_tv_mode),'0:262-263,1:312-313,2:312-313',
       '--read-sequence','0x280','0x33,0x33,0x11,0x11,0x00,0x00,0x22,0x22',

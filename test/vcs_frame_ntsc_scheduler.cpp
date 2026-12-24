@@ -37,6 +37,7 @@ std::vector<TimedWrite> timer_writes;
 bool vsync_asserted = false;
 RiotTimer timer;
 mos6502 *timing_cpu = nullptr;
+bool pa7_edge = false;
 
 [[noreturn]] void fail(const std::string &message) {
    std::fprintf(stderr, "vcs_frame_ntsc_scheduler: %s\n", message.c_str());
@@ -46,7 +47,9 @@ mos6502 *timing_cpu = nullptr;
 uint8_t read_bus(uint16_t address) {
    if (timer.active() && (address == kTimint || address == kIntim)) {
       const uint64_t cycle = virtual_cycles + timing_cpu->GetOperandReadCycle();
-      return address == kIntim ? timer.read(cycle) : timer.interrupt(cycle) ? 0x80 : 0;
+      if (address == kIntim) return timer.read(cycle);
+      // Stress the poller as if a fresh PA7 edge arrived before each read.
+      return (timer.interrupt(cycle) ? 0x80 : 0) | (pa7_edge ? 0x40 : 0);
    }
    return memory_image[address];
 }
@@ -90,8 +93,11 @@ const TimedWrite &find_vblank(uint64_t start, uint64_t end, uint8_t value,
                              size_t occurrence) {
    size_t seen = 0;
    for (const auto &event : vblank_writes) {
-      if (event.cycle < start || event.cycle >= end || event.value != value) continue;
-      if (seen++ == occurrence) return event;
+      if (event.cycle < start || event.cycle >= end || (event.value & 2) != value) continue;
+      if (seen++ == occurrence) {
+         if (event.value != value) fail("unexpected VBLANK input-control bits");
+         return event;
+      }
    }
    fail("missing expected VBLANK write");
 }
@@ -101,7 +107,7 @@ void check_mode(const std::string &mode, uint16_t flag_address) {
    uint8_t expected_flags = 0;
    uint64_t clear_offset = 39;
    uint64_t overscan_offset = 231;
-   if (mode == "vblank-overrun") {
+   if (mode == "vblank-overrun" || mode == "production-vblank-overrun") {
       expected_lines = 264;
       expected_flags = 1;
       clear_offset = 41;
@@ -156,7 +162,7 @@ void check_mode(const std::string &mode, uint16_t flag_address) {
       if (loads != 2) fail("wrong number of scheduler timer loads");
    }
 
-   if (mode == "normal") {
+   if (mode == "normal" || mode == "production-vblank-overrun") {
       if (flag_address != 0xffff) fail("production ROM unexpectedly has diagnostics");
    }
    else {
@@ -167,11 +173,12 @@ void check_mode(const std::string &mode, uint16_t flag_address) {
 } // namespace
 
 int main(int argc, char **argv) {
-   if (argc != 4) {
-      std::fprintf(stderr, "usage: %s ROM MODE FLAG_ADDRESS_OR_NONE\n", argv[0]);
+   if (argc != 4 && !(argc == 5 && std::strcmp(argv[4], "pa7") == 0)) {
+      std::fprintf(stderr, "usage: %s ROM MODE FLAG_ADDRESS_OR_NONE [pa7]\n", argv[0]);
       return 2;
    }
    const std::string mode = argv[2];
+   pa7_edge = argc == 5;
    uint16_t flag_address = 0xffff;
    if (std::strcmp(argv[3], "none") != 0) {
       char *end = nullptr;

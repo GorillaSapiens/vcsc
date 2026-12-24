@@ -79,8 +79,8 @@ $map =~ /rom\s+used=(\d+) bytes .*free=(\d+) bytes/
    or die "animated-gallery map is missing ROM usage\n";
 my($current_rom_bytes,$current_rom_free_bytes)=(0+$1,0+$2);
 # Includes the eight signature/vector bytes and the 47-byte startup reduction.
-$current_rom_bytes==3037 && $current_rom_free_bytes==1051
-   or die "3037-byte current animated-gallery ROM result changed\n";
+$current_rom_bytes==3038 && $current_rom_free_bytes==1050
+   or die "3038-byte current animated-gallery ROM result changed\n";
 $map =~ /^\s+ram\s+used=(\d+) bytes .*free=(\d+) bytes .*objects=(\d+) bytes hardware-stack=(\d+) bytes/m
    or die "animated-gallery map is missing RAM usage\n";
 my($current_ram_bytes,$current_free_bytes,$current_object_bytes,$current_stack_bytes)=map{0+$_}($1,$2,$3,$4);

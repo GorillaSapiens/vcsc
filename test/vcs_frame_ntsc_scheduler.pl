@@ -47,20 +47,21 @@ my @cases=(
    ['normal','normal.c26','none'],
    ['boundary','boundary.c26',undef],
    ['vblank-overrun','vblank_overrun.c26',undef],
+   ['production-vblank-overrun','vblank_overrun.c26','none','-DTEST_PRODUCTION'],
    ['overscan-overrun','overscan_overrun.c26',undef],
 );
 for my $case (@cases) {
-   my($mode,$source_name,$flag_arg)=@$case;
+   my($mode,$source_name,$flag_arg,@flags)=@$case;
    my $source=File::Spec->catfile($fixtures,$source_name);
    my $bin=File::Spec->catfile($tmp,"$mode.bin");
    my $mapfile=File::Spec->catfile($tmp,"$mode.map");
-   ($rc,$sig,$out,$err)=capture($driver,'-I',$vcs,'-Map',$mapfile,$source,'-o',$bin);
+   ($rc,$sig,$out,$err)=capture($driver,'-I',$vcs,@flags,'-Map',$mapfile,$source,'-o',$bin);
    $rc==0 && !$sig or die "$mode build failed\n$out$err";
    without_cartridge_usage($out) eq '' && $err eq ''
       or die "$mode build wrote output\n$out$err";
    -s $bin == 4096 or die "$mode ROM is not exactly 4096 bytes\n";
    my $map=read_file($mapfile);
-   if ($mode eq 'normal') {
+   if (defined $flag_arg) {
       $map !~ /vcs_ntsc_overrun_(?:flags|phase)/
          or die "production scheduler retained diagnostic RAM\n";
    }
@@ -71,10 +72,12 @@ for my $case (@cases) {
       $map =~ /vcs_ntsc_overrun_phase/
          or die "$mode map is missing diagnostic phase byte\n";
    }
-   ($rc,$sig,$out,$err)=capture($harness,$bin,$mode,$flag_arg);
-   $rc==0 && !$sig or die "$mode scheduler run failed\n$out$err";
-   $out eq "vcs_frame_ntsc_scheduler $mode ok\n"
-      or die "unexpected $mode harness output: $out";
-   $err eq '' or die "$mode harness stderr: $err";
+   for my $pa7 (0,1) {
+      ($rc,$sig,$out,$err)=capture($harness,$bin,$mode,$flag_arg,$pa7 ? ('pa7') : ());
+      $rc==0 && !$sig or die "$mode scheduler run failed (PA7=$pa7)\n$out$err";
+      $out eq "vcs_frame_ntsc_scheduler $mode ok\n"
+         or die "unexpected $mode harness output: $out";
+      $err eq '' or die "$mode harness stderr: $err";
+   }
 }
 print "vcs_frame_ntsc_scheduler ok\n";

@@ -29,8 +29,8 @@ my$component=File::Spec->catfile($vcs,qw(renderers all_five_player_color_181 all
 my$example_root=File::Spec->catdir($repo,qw(examples 04_renderers all_five_player_color));
 my@jobs=(
  # The 4K signature reserves eight tail bytes, versus six vector bytes.
- ['above',File::Spec->catfile($repo,qw(test fixtures all_five_player_color_181 static_score_above.c26)),3370,718],
- ['below',File::Spec->catfile($repo,qw(test fixtures all_five_player_color_181 static_score_below.c26)),3370,718],
+ ['above',File::Spec->catfile($repo,qw(test fixtures all_five_player_color_181 static_score_above.c26)),3371,717],
+ ['below',File::Spec->catfile($repo,qw(test fixtures all_five_player_color_181 static_score_below.c26)),3371,717],
 );
 my(%bin,%map,%source);
 for my$j(@jobs){
@@ -107,7 +107,7 @@ for my$j(@interactive_jobs){
    my$im=read_file($imap);
    $interactive_map{$n}=$im;
    # Includes the two-byte tail-jump reduction and 47-byte startup reduction.
-   $im =~ /^  [Rr][Oo][Mm]\s+used=3839 bytes .* free=249 bytes/m
+   $im =~ /^  [Rr][Oo][Mm]\s+used=3840 bytes .* free=248 bytes/m
       or die "$n interactive example ROM footprint changed\n";
    $im =~ /^  ram\s+used=122 bytes .* free=6 bytes/m
       or die "$n interactive example RAM footprint changed\n";

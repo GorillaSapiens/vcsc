@@ -85,7 +85,7 @@ my $map_text=read_file($map);
 # main (786 -> 793); component code and RAM are unchanged. The public example
 # uses the generic wait path and has a separate ROM pin. Both include the
 # 47-byte startup reduction.
-$map_text =~ /rom\s+used=1095 bytes/ or die "wide fixture ROM accounting changed\n";
+$map_text =~ /rom\s+used=1096 bytes/ or die "wide fixture ROM accounting changed\n";
 $map_text =~ /CODE\.__vcsc_function\$main\s+load=\$[0-9A-Fa-f]+\s+size=\$0319\b/
    or die "wide fixture main lost its accounted seven-byte scheduler delta\n";
 $map_text =~ /ram\s+used=25 bytes.*objects=23 bytes hardware-stack=2 bytes/ or die "wide fixture RAM accounting changed\n";
@@ -116,7 +116,7 @@ $rc==0 && !$sig or die "public wide example build failed\n$out$err";
 without_usage($out) eq '' && $err eq '' or die "public wide example wrote output\n$out$err";
 -s $public_bin==2048 or die "public wide example is not 2048 bytes\n";
 my $public_map_text=read_file($public_map);
-$public_map_text =~ /rom\s+used=1152 bytes/ or die "public wide example ROM accounting changed\n";
+$public_map_text =~ /rom\s+used=1153 bytes/ or die "public wide example ROM accounting changed\n";
 $public_map_text =~ /ram\s+used=31 bytes.*objects=29 bytes hardware-stack=2 bytes/ or die "public wide example RAM accounting changed\n";
 
 my $cxx=$ENV{CXX} || 'c++';

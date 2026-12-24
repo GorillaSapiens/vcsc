@@ -219,21 +219,16 @@ bank7 void vcs_ntsc_finish_deadline(void) {
 bank7 void vcs_ntsc_finish_deadline(void) {
    asm {
       @wait:
-      lda TIMINT
-      bmi @timint_overrun
-      ; X is caller-clobbered.  Reading INTIM into X preserves the zero already
-      ; in A, including the race where INTIM underflows between the TIMINT and
-      ; INTIM reads.
-      ldx INTIM
-      bmi @done
+      ldx TIMINT
+      bmi @overrun
+      lda INTIM
+      bmi @overrun
       bne @wait
-      @done:
       rts
-      ; TIMINT is exactly $80 when asserted; one-byte ASL normalizes it to zero.
-      ; This path is already an overrun, so its extra two cycles are irrelevant to
-      ; the normal deadline phase.
-      @timint_overrun:
-      asl
+      ; TIMINT may also have the PA7 flag ($40). Only INTIM == 0 is a
+      ; normal exit; both underflow paths explicitly clear A for VBLANK.
+      @overrun:
+      lda #0
    }
 }
 #endif

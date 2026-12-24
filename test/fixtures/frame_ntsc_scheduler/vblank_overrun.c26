@@ -1,4 +1,6 @@
+#ifndef TEST_PRODUCTION
 alias VCS_NTSC_DIAGNOSTICS 1
+#endif
 include "vcs.c26"
 include "frame_ntsc.c26"
 

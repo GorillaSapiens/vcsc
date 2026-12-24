@@ -1235,6 +1235,11 @@ to 266 lines. Its timing test fires only while standing still. Where:
 (the PA7 edge flag: P0 right, or paddle 0's button) can leave $40 there, which turns on the
 INPT4/5 latches, or $80 after an overrun, which grounds the paddle pots for the whole frame.
 Where: `libraries/vcs/frame_ntsc.c26`, `libraries/vcs/frame_50hz_component.c26`.
+- [fixed] The deadline pollers return zero in A on success and both underflow
+  paths, so TIMINT status bits cannot leak into VBLANK. The normal poll keeps
+  its cycle count. This also covers the chess copy and the field diagnostic's
+  bank-local pollers. Regressions inject PA7 during normal and overdue polls
+  and check both the VBLANK value and scanline phase.
 
 **86. The cooperating-layers examples grew, and their test doesn't see it.** eb822815 converts
 their motion code to C26: ROM +42, +76 and +76 bytes and RAM +2, +4 and +4 (no_score,

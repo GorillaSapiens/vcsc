@@ -312,6 +312,7 @@ RiotTimer timer;
 mos6502 *timing_cpu = nullptr;
 uint64_t last_clear_timint = 0;
 bool timer_overrun_read = false;
+bool inject_pa7_edge = false;
 
 uint64_t audv0_writes = 0;
 bool saw_audv0_zero = false;
@@ -404,7 +405,7 @@ uint8_t read_bus(uint16_t address) {
       const bool expired = timer.interrupt(cycle);
       if (address == kTimint) {
          last_clear_timint = expired ? 0 : cycle;
-         return expired ? 0x80 : 0;
+         return (expired ? 0x80 : 0) | (inject_pa7_edge ? 0x40 : 0);
       }
       // A deadline poll can cross the underflow edge in its not-taken BMI
       // and absolute load (six cycles total). Its next BMI handles this case.
@@ -691,6 +692,11 @@ void apply_writes() {
                            % kCyclesPerScanline;
       }
       else if (tia_write && tia_address == kVblank) {
+         if (inject_pa7_edge && !(event.value & 2) && (event.value & 0xc0)) {
+            std::fprintf(stderr, "vcs_frame_timing: unexpected VBLANK input-control bits: $%02x\n",
+               static_cast<unsigned>(event.value));
+            std::exit(1);
+         }
          if (paddle_inputs) {
             const bool next_dumped = (event.value & 0x80) != 0;
             if (paddle_dumped && !next_dumped) paddle_release_cycle = virtual_cycles;
@@ -852,6 +858,7 @@ int main(int argc, char **argv) {
          argv[0]);
       std::fprintf(stderr,
           "  --require-safe-visible-boundaries rejects coloured overscan fragments in addition to ordinary checks.\n"
+          "  --inject-pa7-edge sets TIMINT bit 6 and rejects visible VBLANK writes with input-control bits set.\n"
           "  --report-visible-boundaries prints VBLANK phases, colours and raw periods instead of ordinary timing/audio assertions.\n"
           "  --expect-tia-write-phase ADDR LINE CYCLE checks an exact frame-relative line and cycle.\n");
       return 2;
@@ -874,6 +881,11 @@ int main(int argc, char **argv) {
       }
       else if (std::strcmp(argv[i], "--require-safe-visible-boundaries") == 0) {
          require_safe_visible_boundaries = true;
+      }
+      else if (std::strcmp(argv[i], "--inject-pa7-edge") == 0) {
+         // Model a fresh PA7 edge before each TIMINT read. VBLANK must not
+         // inherit input-control bits from either timer exit path.
+         inject_pa7_edge = true;
       }
       else if (std::strcmp(argv[i], "--stop-pc") == 0) {
          if (++i >= argc) fail("--stop-pc requires an address");
