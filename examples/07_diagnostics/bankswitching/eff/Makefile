@@ -27,7 +27,7 @@ fonts:
 play: $(TARGET)
 	echo WARNING: this diagnostic overwrites all 2048 bytes of the EFF EEPROM
 	echo WARNING: ignoring user specific settings
-	$(STELLA) -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(abspath $(TARGET))"
+	$(STELLA) -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(abspath $(TARGET))"
 
 clean:
 	rm -f $(TARGET) $(foreach ext,map hex sym lst cfg,$(TARGET:.bin=.$(ext)))

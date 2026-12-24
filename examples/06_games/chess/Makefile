@@ -23,7 +23,7 @@ vcs_chess.3e.bin: chess.c26 ram_layout.c26 ui.c26 rules.c26 renderer.c26 compute
 
 play: all
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs 3E "$(CURDIR)/vcs_chess.3e.bin"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs 3E "$(CURDIR)/vcs_chess.3e.bin"
 
 clean:
 	rm -f vcs_chess.3e.bin vcs_chess.3e.sym vcs_chess.3e.lst vcs_chess.3e.cfg chess.bin chess.map chess-source.c26 chess-source.sym chess-source.lst chess-source.cfg chess.sym chess.lst chess.cfg chess.hex

@@ -76,7 +76,7 @@ unlink($play_log) or die "remove $play_log: $!\n" if -e $play_log;
 }
 my $play=join('',map {
    my $bin=File::Spec->catfile($example,lc($_).'_diagnostic.bin');
-   "-dev.tv.jitter 0 -basedir $example -speed 1234 -userdir $example -bs $_ $bin\n";
+   "-dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir $example -speed 1234 -userdir $example -bs $_ $bin\n";
 } sort map { $_->[0] } bef_profiles());
 read_file($play_log) eq $play or die "BEF play did not launch each variant in order\n";
 

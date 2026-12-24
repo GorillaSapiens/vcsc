@@ -32,11 +32,11 @@ $(REPEATED_TARGET): $(SOURCE) $(VCS_DIR)/vcs.c26 $(VCS_DIR)/frame_ntsc.c26 $(VCS
 play: all
 	for rom in $(TARGET); do \
 		echo WARNING: ignoring user specific settings; \
-		stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$$rom" || exit $$?; \
+		stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$$rom" || exit $$?; \
 	done
 
 play-repeated: repeated
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$(REPEATED_TARGET)"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$(REPEATED_TARGET)"
 
 .PHONY: all clean play repeated play-repeated

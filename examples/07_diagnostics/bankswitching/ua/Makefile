@@ -36,13 +36,13 @@ play: $(TARGETS)
 		bin=$${spec%%:*}; \
 		mapper=$${spec##*:}; \
 		echo WARNING: ignoring user specific settings; \
-		stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs "$$mapper" "$(CURDIR)/$${bin#./}"; \
+		stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs "$$mapper" "$(CURDIR)/$${bin#./}"; \
 	done;
 
 play-ua: ua_diagnostic.bin
-	stella -userdir "$(CURDIR)" -bs UA "$(CURDIR)/ua_diagnostic.bin"
+	stella -dev.settings 1 -dev.stats 1 -userdir "$(CURDIR)" -bs UA "$(CURDIR)/ua_diagnostic.bin"
 
 play-uasw: uasw_diagnostic.bin
-	stella -userdir "$(CURDIR)" -bs UASW "$(CURDIR)/uasw_diagnostic.bin"
+	stella -dev.settings 1 -dev.stats 1 -userdir "$(CURDIR)" -bs UASW "$(CURDIR)/uasw_diagnostic.bin"
 
 .PHONY: all clean play play-ua play-uasw fonts

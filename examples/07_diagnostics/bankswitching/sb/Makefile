@@ -50,7 +50,7 @@ fonts:
 play: $(TARGETS)
 	set -e; for bin in $(abspath $(TARGETS)); do \
 		echo WARNING: ignoring user specific settings; \
-		$(STELLA) -dev.tv.jitter 0 -basedir "$(CURDIR)" -speed $(STELLA_SPEED) -userdir "$(CURDIR)" "$$bin"; \
+		$(STELLA) -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -speed $(STELLA_SPEED) -userdir "$(CURDIR)" "$$bin"; \
 	done
 
 clean:

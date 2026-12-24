@@ -16,7 +16,7 @@ $(TARGET): $(SOURCE) $(COMMON) $(VCS_DIR)/vcs.c26 $(VCS_DIR)/frame_ntsc.c26 $(VC
 
 play: all
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$(TARGET)"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$(TARGET)"
 
 interactive: $(INTERACTIVE)
 
@@ -26,7 +26,7 @@ $(INTERACTIVE): interactive.c26 $(INTERACTIVE_COMMON) $(VCS_DIR)/vcs.c26 $(VCS_D
 
 play-interactive: interactive
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$(INTERACTIVE)"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$(INTERACTIVE)"
 
 clean:
 	rm -f $(TARGET) $(TARGET:.bin=.hex) $(TARGET:.bin=.map) $(TARGET:.bin=.s26) $(TARGET:.bin=.sym) $(TARGET:.bin=.lst) $(TARGET:.bin=.cfg) *.o26

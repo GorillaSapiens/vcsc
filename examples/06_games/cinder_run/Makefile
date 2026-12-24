@@ -14,6 +14,6 @@ clean:
 
 play: all
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs F6SC "$(CURDIR)/cinder_run.bin"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs F6SC "$(CURDIR)/cinder_run.bin"
 
 .PHONY: all clean play

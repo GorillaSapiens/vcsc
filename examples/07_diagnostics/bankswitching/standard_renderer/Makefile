@@ -17,6 +17,6 @@ clean:
 
 play: f8.bin
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs F8 "$(CURDIR)/f8.bin"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs F8 "$(CURDIR)/f8.bin"
 
 .PHONY: all clean play

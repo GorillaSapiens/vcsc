@@ -27,6 +27,6 @@ clean:
 
 play: $(TARGET)
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs DPC "$(CURDIR)/$(TARGET)"
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs DPC "$(CURDIR)/$(TARGET)"
 
 .PHONY: all clean play fonts

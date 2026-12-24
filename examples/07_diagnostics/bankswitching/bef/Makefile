@@ -69,7 +69,7 @@ play: $(TARGETS)
 	set -e; for bin in $(abspath $(TARGETS)); do \
 		stem=$${bin##*/}; mapper=$$(echo "$${stem%_diagnostic.bin}" | tr a-z A-Z); \
 		echo WARNING: ignoring user specific settings; \
-		$(STELLA) -dev.tv.jitter 0 -basedir "$(CURDIR)" -speed $(STELLA_SPEED) -userdir "$(CURDIR)" -bs "$$mapper" "$$bin"; \
+		$(STELLA) -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -speed $(STELLA_SPEED) -userdir "$(CURDIR)" -bs "$$mapper" "$$bin"; \
 	done
 
 .PHONY: all clean play

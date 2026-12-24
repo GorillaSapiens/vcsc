@@ -63,7 +63,7 @@ clean:
 play:
 	for bin in $$(find . -type f -name '*.bin' | sort); do \
 		echo WARNING: ignoring user specific settings; \
-		stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$${bin#./}"; \
+		stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" "$(CURDIR)/$${bin#./}"; \
 	done;
 
 .PHONY: all ordinary superchip poisoned fonts clean play

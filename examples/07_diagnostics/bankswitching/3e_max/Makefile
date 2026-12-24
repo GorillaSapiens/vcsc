@@ -43,6 +43,6 @@ clean:
 
 play: $(TARGET)
 	echo WARNING: ignoring user specific settings
-	$(STELLA) -dev.tv.jitter 0 -basedir "$(CURDIR)" -speed $(STELLA_SPEED) -userdir "$(CURDIR)" -bs 3E "$(CURDIR)/$(TARGET)"
+	$(STELLA) -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -speed $(STELLA_SPEED) -userdir "$(CURDIR)" -bs 3E "$(CURDIR)/$(TARGET)"
 
 .PHONY: all clean play fonts torture

@@ -13,6 +13,6 @@ clean:
 
 play:
 	echo WARNING: ignoring user specific settings
-	stella -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -lc driving -rc driving "$(CURDIR)"/*.bin
+	stella -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -lc driving -rc driving "$(CURDIR)"/*.bin
 
 .PHONY: all clean play

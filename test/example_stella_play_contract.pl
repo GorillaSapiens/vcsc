@@ -23,9 +23,16 @@ for my$path (sort @makefiles) {
       my$line=$lines[$i];
       if($line =~ /^play(?:\s*):/) { $in_play=1; ++$plays; next; }
       $in_play=0 if $in_play && $line =~ /^[^\t\s#].*:/;
-      next unless $in_play;
-      next unless $line =~ /(?:^|\s)(?:stella|\$\(STELLA\))\s/;
+      next unless $line =~ /^\t[ \t]*[@+-]*[ \t]*(?:stella|\$\(STELLA\))[ \t]/;
       ++$launches;
+      for my$flag ('-dev.settings','-dev.stats') {
+         my@values=$line =~ /(?:^|\s)\Q$flag\E\s+(\S+)/g;
+         @values==1 && $values[0] eq '1'
+            or die "$path:".($i+1)." Stella launch must pass $flag 1 exactly once\n";
+      }
+
+      # The main play target has additional directory and warning contracts.
+      next unless $in_play;
       ++$play_launches;
       index($line,'-dev.tv.jitter 0')>=0
          or die "$path:".($i+1)." Stella play launch lacks -dev.tv.jitter 0\n";
@@ -57,7 +64,5 @@ for my$path (sort @makefiles) {
          or die "$path play target has $play_launches Stella launches, expected exactly one\n";
    }
 }
-$plays==$launches
-   or die "example play/Stella launch count mismatch: $plays play targets, $launches launches\n";
-$launches>=100 or die "unexpectedly found only $launches example Stella play launches\n";
-print "example Stella play contract passed ($launches launches)\n";
+$plays>=100 or die "unexpectedly found only $plays example play targets\n";
+print "example Stella play contract passed ($launches launches across $plays play targets and alternate targets)\n";
