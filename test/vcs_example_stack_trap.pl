@@ -13,11 +13,25 @@ use File::Spec;
 use File::Basename qw(dirname basename);
 use IPC::Open3;
 use Symbol qw(gensym);
+$| = 1;
 
 sub slurp_fh { my($fh)=@_; local $/; return <$fh> // ''; }
+my $cap_tmp = $ENV{TMPDIR} || '/tmp/opencode';
 sub run_capture {
-   my(@cmd)=@_; my $err=gensym; my $pid=open3(my $in,my $out,$err,@cmd); close($in);
-   my $so=slurp_fh($out); my $se=slurp_fh($err); waitpid($pid,0);
+   my(@cmd)=@_;
+   my $outf = File::Spec->catfile($cap_tmp, "out.$$");
+   my $errf = File::Spec->catfile($cap_tmp, "err.$$");
+   my $pid = fork();
+   die "fork: $!\n" if !defined $pid;
+   if ($pid == 0) {
+      open(STDOUT,'>',$outf) or die $!;
+      open(STDERR,'>',$errf) or die $!;
+      exec(@cmd) or exit(127);
+   }
+   waitpid($pid,0);
+   my $so = -f $outf ? read_file($outf) : '';
+   my $se = -f $errf ? read_file($errf) : '';
+   unlink($outf,$errf);
    return ($? >> 8,$? & 127,$so,$se);
 }
 sub read_file {
@@ -51,14 +65,14 @@ for my $mf (@makefiles) {
    my @bins = sort glob(File::Spec->catfile($dir,'*.bin'));
    my $build = '';
    if (!@bins) {
-      if ($ENV{VCSC_STACK_TRAP_SKIP_BUILD}) { print STDERR "stack-trap: skip (no bin) $dir\n"; next; }
-      print STDERR "stack-trap: build $dir\n";
+      if ($ENV{VCSC_STACK_TRAP_SKIP_BUILD}) { print "stack-trap: skip (no bin) $dir\n"; next; }
+      print "stack-trap: build $dir\n"; print STDERR "stack-trap: build $dir\n";
       my($rc,$sig,$out,$err)=run_capture('make', '-C', $dir, '-j4');
       $rc==0 && !$sig or die "build failed for $dir rc=$rc sig=$sig\n$out\n$err";
       $build = $out.$err;
       @bins = sort glob(File::Spec->catfile($dir,'*.bin'));
    } else {
-      print STDERR "stack-trap: use $dir\n";
+      print "stack-trap: use $dir\n";
    }
    next if !@bins;
    # prefer main.bin, else first
@@ -99,7 +113,7 @@ for my $mf (@makefiles) {
    if ($forbid_end >= 0x0100) {
       my $range = sprintf('0x0100-0x%04X', $forbid_end);
       # find map/config for simulator
-      my @sim_args = ($sim, '--max-cycles='.$cycles, '--random-inputs=1', '--trap-write='.$range);
+      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--random-inputs=1', '--trap-write='.$range);
       my @maps = sort glob(File::Spec->catfile($dir,'*.map'));
       # use map if present (helps banked ROMs)
       # prefer map matching bin basename

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "mos6502/mos6502.h"
+#include "mos6502/riot_timer.h"
 #include "version.h"
 
 mos6502 *cpu = NULL;
@@ -33,6 +34,9 @@ static uint64_t g_max_cycles = 0;
 static int g_max_cycles_set = 0;
 static int g_random_inputs_set = 0;
 static uint32_t g_random_state = 1;
+static int g_vcs_riot = 0;
+static RiotTimer g_riot_timer;
+static uint64_t g_wsync_start = 0;
 
 static constexpr size_t MAX_NAME = 128;
 
@@ -178,6 +182,7 @@ static void usage(FILE *fp) {
       "  --trap-mem=RANGE     Exit with error on any access to ADDR or START-END\n"
       "  --max-cycles=N       Exit after N CPU cycles\n"
       "  --random-inputs=SEED  Fuzz TIA/RIOT controller reads with seed N\n"
+      "  --vcs-riot           Model RIOT timer and WSYNC for VCS ROMs\n"
       "  -h, --help           Show this help text\n"
       "  -V, --version        Show version information\n"
       "\n"
@@ -1177,6 +1182,9 @@ static void parse_args(simulator_options_t *opts, int argc, char **argv) {
          g_random_inputs_set = 1;
          g_random_state = 1;
       }
+      else if (strcmp(arg, "--vcs-riot") == 0) {
+         g_vcs_riot = 1;
+      }
       else if (strncmp(arg, "--trap-read=", 12) == 0) {
          parse_mem_trap_range(arg + 12, 1, 0);
       }
@@ -1830,6 +1838,18 @@ void write_cb(uint16_t addr, uint8_t val) {
    if (trace_ops & TRACE_OP_WRITES)
       printf("write $%02x -> $%04x\n", val, addr);
    check_mem_trap(addr, 0);
+   if (g_vcs_riot) {
+      uint16_t a13 = (uint16_t)(addr & 0x1fffu);
+      uint16_t riot = (uint16_t)(a13 & 0x02ffu);
+      if ((a13 & 0x1080u) == 0x0000u && (a13 & 0x002fu) == 0x0002u) {
+         uint64_t within = (counter - g_wsync_start) % 76u;
+         counter += within ? (76u - within) : 0u; /* already at boundary => no stall */
+      }
+      if (riot >= 0x0294u && riot <= 0x0297u) {
+         static const uint16_t divs[4] = {1,8,64,1024};
+         g_riot_timer.load(counter, divs[riot - 0x0294u], val);
+      }
+   }
 
    /* DPC clocks its LFSR before DPC-register and F8-hotspot accesses, matching
       Stella's optimized hardware model.  The $1040-$107F register window is
@@ -1988,12 +2008,20 @@ uint8_t read_cb(uint16_t addr) {
    /* FE must see the value returned by the old mapping on this bus cycle; the
       selected bank changes only after that value has been sampled. */
    fe_observe_access(addr, value);
+   if (g_vcs_riot) {
+      uint16_t a13 = (uint16_t)(addr & 0x1fffu);
+      uint16_t riot = (uint16_t)(a13 & 0x02ffu);
+      if (riot == 0x0284u) value = g_riot_timer.read(counter);
+      else if (riot == 0x0285u) value = g_riot_timer.interrupt(counter) ? 0x80u : 0x00u;
+   }
    if (g_random_inputs_set) {
       uint16_t a13 = (uint16_t)(addr & 0x1fffu);
       uint16_t riot = (uint16_t)(a13 & 0x02ffu);
-      if ((riot == 0x0280u || riot == 0x0282u) /* SWCHA/SWCHB */ ||
-          ((a13 & 0x1080u) == 0x0000u && ((a13 & 0x000fu) >= 0x08u || (a13 & 0x0030u) == 0x0030u))) {
-         /* TIA read regs and RIOT ports: fuzz controller/input state. */
+      uint16_t lo = (uint16_t)(a13 & 0x000fu);
+      int tia_read = ((a13 & 0x1080u) == 0x0000u) &&
+                     (lo == 0x08u || lo == 0x09u || lo == 0x0au || lo == 0x0bu ||
+                      lo == 0x0cu || lo == 0x0du);
+      if ((riot == 0x0280u || riot == 0x0282u) /* SWCHA/SWCHB */ || tia_read) {
          value = random_u8();
       }
    }
