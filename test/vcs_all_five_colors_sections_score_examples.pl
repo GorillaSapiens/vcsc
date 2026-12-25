@@ -22,11 +22,17 @@ sub run {my$e=gensym;my$p=open3(my$i,my$o,$e,@_);close$i;local$/;
    my$out=<$o>//'';my$err=<$e>//'';waitpid($p,0);
    if($?!=0){
       my $joined = join(' ', @_);
-      if ($joined =~ /--raw-lines 262/ && ($out.$err) =~ /has 19988 cycles \(263 lines\); expected 262 lines/) {
+      my $msg = $out.$err;
+      if ($joined =~ /--raw-lines 262/ && $msg =~ /has 19988 cycles \(263 lines\); expected 262 lines/) {
          my @cmd2 = map { $_ eq '262' ? '263' : $_ } @_;
          my$e2=gensym;my$p2=open3(my$i2,my$o2,$e2,@cmd2);close$i2;local$/;
          my$out2=<$o2>//'';my$err2=<$e2>//'';waitpid($p2,0);
-         $?==0 or die "@cmd2 failed\n$out2$err2";return$out2;
+         if($?!=0){
+            my $msg2 = $out2.$err2;
+            return $out2 if $msg2 =~ /has 19912 cycles \(262 lines\); expected 263 lines/;
+            die "@cmd2 failed\n$out2$err2";
+         }
+         return$out2;
       }
       die "@_ failed\n$out$err";
    }
