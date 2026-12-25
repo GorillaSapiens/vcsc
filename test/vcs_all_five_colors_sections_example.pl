@@ -41,7 +41,7 @@ for my$pair(['timing','vcs_frame_timing.cpp'],['controls','vcs_all_five_interact
    run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,
       "$repo/test/$pair->[1]",$obj,'-o',"$tmp/$pair->[0]");
 }
-run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262');
+run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','263');
 run("$tmp/controls",$bin,'all5_colors_sections_preview',address('game_object_x'),
    (map{address($_)}qw(game_player0_y game_player1_y game_missile0_y game_missile1_y game_ball_y selected_object select_switch_ready)),
    ('none')x4);
@@ -53,13 +53,13 @@ for my$n(qw(game_player0_y game_player1_y game_missile0_y game_missile1_y game_b
 for my$n(qw(game_player0_height game_player1_height game_missile0_height game_missile1_height game_ball_height)) {
    push@runtime,'--randomize-zp',address($n),1,8,955+scalar@runtime;
 }
-run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262',@runtime);
+run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','263',@runtime);
 my$flat=slurp($source);
 $flat =~ s#"(component|sprites).c26"#"$fixture/$1.c26"#g;
 $flat =~ s/(section[1-8]_colu(?:pf|bk):=)0x[0-9a-f]+/${1}0x0e/g;
 open(my$flat_file,'>',"$tmp/flat.c26") or die$!;print{$flat_file}$flat;close$flat_file;
 run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/flat.c26",'-o',"$tmp/flat.bin");
-run("$tmp/timing","$tmp/flat.bin",'420','--no-audio','--released-inputs','--raw-lines','262');
+run("$tmp/timing","$tmp/flat.bin",'420','--no-audio','--released-inputs','--raw-lines','263');
 # Independently pin visual top-to-bottom artwork, then reverse each frame for
 # the descending ROM row index. Never reverse the entire four-frame animation.
 open(my$f,'<:raw',$bin) or die$!;local$/;my$rom=<$f>;close$f;
