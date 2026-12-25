@@ -2,16 +2,14 @@
 // expectasm: lda #$2a
 // expectasm: lda #$22
 // expectasm: sta  $0296
-// expectasmordered: lda $0285
-// expectasmordered: bmi @timint_overrun
-// expectasmordered: ldx $0284
-// expectasmordered: bmi @done
+// expectasmordered: ldx $0285
+// expectasmordered: bmi @overrun
+// expectasmordered: lda $0284
+// expectasmordered: bmi @overrun
 // expectasmordered: bne @wait
-// expectasmordered: @done:
 // expectasmordered: rts
-// expectasmordered: @timint_overrun:
-// expectasmordered: asl
-// expectasmordered: rts
+// expectasmordered: @overrun:
+// expectasmordered: lda #0
 // expectasmordered: jsr vcs_ntsc_finish_deadline
 // expectasmordered: sta $02
 // expectasmordered: sta $01
