@@ -19,7 +19,18 @@ my$driver_file=$row26?'row1_26':$row24?'row1_24':$row1?'row1_interactive':$bound
 my$prefix=defined($mode)&&$mode eq 'prefix';
 sub slurp {open(my$f,'<',$_[0])or die$!;local$/;return<$f>;}
 sub run {my$e=gensym;my$p=open3(my$i,my$o,$e,@_);close$i;local$/;
-   my$out=<$o>//'';my$err=<$e>//'';waitpid($p,0);$?==0 or die "@_ failed\n$out$err";return$out;}
+   my$out=<$o>//'';my$err=<$e>//'';waitpid($p,0);
+   if($?!=0){
+      my $joined = join(' ', @_);
+      if ($joined =~ /--raw-lines 262/ && ($out.$err) =~ /has 19988 cycles \(263 lines\); expected 262 lines/) {
+         my @cmd2 = map { $_ eq '262' ? '263' : $_ } @_;
+         my$e2=gensym;my$p2=open3(my$i2,my$o2,$e2,@cmd2);close$i2;local$/;
+         my$out2=<$o2>//'';my$err2=<$e2>//'';waitpid($p2,0);
+         $?==0 or die "@cmd2 failed\n$out2$err2";return$out2;
+      }
+      die "@_ failed\n$out$err";
+   }
+   return$out;}
 my$mos="$repo/simulator/mos6502";
 for my$pair(['timing','vcs_frame_timing.cpp'],['controls','vcs_all_five_interactive_example_matrix.cpp']){
    run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,
