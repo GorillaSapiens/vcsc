@@ -86,7 +86,7 @@ my($rc,$sig,$out,$err)=capture($cxx,'-std=c++17','-O2','-DILLEGAL_OPCODES','-I',
    File::Spec->catfile($repo,qw(test vcs_visible_trace_compare.cpp)),@mos_input,'-o',$compare);
 $rc==0 && !$sig or die "visible comparator build failed\n$out$err";
 for my $lines (192,181,170) {
-   ($rc,$sig,$out,$err)=capture($compare,$built{$lines}{official}[0],$built{$lines}{unofficial}[0],'264','264');
+   ($rc,$sig,$out,$err)=capture($compare,$built{$lines}{official}[0],$built{$lines}{unofficial}[0],'262','262');
    $rc==0 && !$sig or die "$lines visible comparison failed\n$out$err";
    $out =~ /^vcs_visible_trace_compare ok: \d+ events and 42 stable frames per ROM\n$/
       or die "unexpected $lines visible comparison output: $out";

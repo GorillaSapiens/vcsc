@@ -97,7 +97,7 @@ my $compare=File::Spec->catfile($tmp,'player_color_181_pair_compare');
 $rc==0 && !$sig or die "pair comparator build failed\n$out$err";
 for my $case (@cases) {
    ($rc,$sig,$out,$err)=capture($compare,$built{$case}{official}[0],
-      $built{$case}{unofficial}[0],'264','264');
+      $built{$case}{unofficial}[0],'262','262');
    $rc==0 && !$sig or die "$case pair comparison failed\n$out$err";
    $out =~ /^vcs_visible_trace_compare ok: \d+ events and 42 stable frames per ROM\n$/
       or die "unexpected $case comparison output: $out";
