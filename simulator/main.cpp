@@ -145,6 +145,7 @@ struct mem_trap_range_t {
 };
 static std::vector<mem_trap_range_t> g_mem_traps;
 static int g_mirror_riot_ram = 0;
+static int g_mirror_riot_ram_explicit = 0;
 
 static uint8_t random_u8(void) {
    uint32_t x = g_random_state;
@@ -1161,6 +1162,11 @@ static void parse_args(simulator_options_t *opts, int argc, char **argv) {
       }
       else if (strcmp(arg, "--mirror-riot-ram") == 0) {
          g_mirror_riot_ram = 1;
+         g_mirror_riot_ram_explicit = 1;
+      }
+      else if (strcmp(arg, "--no-mirror-riot-ram") == 0) {
+         g_mirror_riot_ram = 0;
+         g_mirror_riot_ram_explicit = 1;
       }
       else if (strncmp(arg, "--max-cycles=", 13) == 0) {
          parse_result_t parsed = parse_number(arg + 13);
@@ -2183,6 +2189,7 @@ int main (int argc, char **argv) {
    simulator_options_t opts;
 
    parse_args(&opts, argc, argv);
+   if (!g_mirror_riot_ram_explicit && g_vcs_riot) g_mirror_riot_ram = 1;
 
    if (opts.trace_set) {
       trace_ops = opts.trace;

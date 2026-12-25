@@ -274,6 +274,10 @@ inline void vcs_ntsc_end_vblank(void) {
 // timer, wait for expiry, or perform the final phase transition; all their
 // cycles and WSYNC stalls consume this shared deadline.
 inline void vcs_ntsc_begin_overscan(void) {
+   COLUBK := 0;
+   COLUPF := 0;
+   COLUP0 := 0;
+   COLUP1 := 0;
    VBLANK := 2;
    TIM64T := VCS_NTSC_OVERSCAN_TIM64T`uint8_t;
 }

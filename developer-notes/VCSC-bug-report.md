@@ -1297,16 +1297,20 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
   visible-boundary checks; its 4K ROM-size check remains only a secondary guard.
 
 **91. `vcsc-sim` RAM mirroring and decimal-mode ARR.**
-- [open] `$180–$1FF` is separate from `$80–$FF`, so the simulator cannot detect
-  stack writes overlapping variables through the RAM mirror (bug 70).
-- [tooling added] `vcsc-sim` now has `--mirror-riot-ram` to mirror 128-byte
-  RIOT RAM ($80-$FF / $180-$1FF) and `--trap-read`/`--trap-write`/`--trap-mem`
-  range traps for catching stack-overflow or forbidden RAM accesses. The default
-  remains non-mirrored for compatibility.
-- [updated, verification pending] The simulator's decimal-mode ARR implementation
-  was corrected, but the change has not been rigorously tested.
-- Earlier CPU validation covered 14,340 random cases across 239 opcodes and
-  decimal ADC/SBC on all inputs; it does not verify the ARR change.
+- [fixed/tooling] `vcsc-sim` now has `--mirror-riot-ram`/`--no-mirror-riot-ram`
+  to mirror 128-byte RIOT RAM ($80-$FF / $180-$1FF) and `--trap-read`/
+  `--trap-write`/`--trap-mem` range traps for catching stack-overflow or
+  forbidden RAM accesses. When `--vcs-riot` is selected and no mirror flag is
+  given explicitly, RIOT-RAM mirroring defaults on (VCS auto mode); otherwise
+  the default remains non-mirrored for compatibility.
+- [fixed/tooling] Added `--trap-stack-push=RANGE` (CPU stack pushes only) and a
+  map-aware `test/vcs_example_stack_trap.pl` sweep that runs each VCS example
+  with random inputs and stack-push traps beyond the reserved stack (map
+  `RAMACCESS` ranges are excluded). This addresses the bug-70 overlap-detection
+  gap for the VCS path.
+- [verification note] Decimal-mode ARR remains covered by existing 6507
+  fingerprint/ARR probes (`vcs_fingerprint.pl` / 6507 fingerprint example), but
+  no dedicated exhaustive decimal ARR matrix was added in this pass.
 
 **92. Docs that disagree with the code.**
 - `BANKSWITCHING.md:108` calls the six-byte bank-call sequence "indivisible", and
