@@ -842,7 +842,7 @@ my$mos="$repo/simulator/mos6502";
 my$obj=-f"$mos/mos6502.o"?"$mos/mos6502.o":"$mos/mos6502.cpp";
 run($ENV{CXX}||'c++','-std=c++17','-O2','-DILLEGAL_OPCODES','-I',$mos,
    "$repo/test/vcs_frame_timing.cpp",$obj,'-o',"$tmp/timing");
-run("$tmp/timing","$tmp/probe.bin",'200','--no-audio','--released-inputs','--raw-lines','263');
+run("$tmp/timing","$tmp/probe.bin",'200','--no-audio','--released-inputs','--raw-lines','262');
 my$sym=slurp("$tmp/probe.sym");
 sub address { my$n=shift;$sym =~ /^\Q$n\E\s+([0-9a-fA-F]{4})\s*$/m or die "missing symbol $n";return hex$1; }
 my@runtime=('--randomize-zp',address('game_object_x'),5,160,733,
@@ -850,7 +850,7 @@ my@runtime=('--randomize-zp',address('game_object_x'),5,160,733,
 for my$n(qw(game_player0_height game_player1_height game_missile0_height game_missile1_height game_ball_height)) {
    push@runtime,'--randomize-zp',address($n),1,8,955+scalar@runtime;
 }
-run("$tmp/timing","$tmp/probe.bin",'420','--no-audio','--released-inputs','--raw-lines','263',@runtime);
+run("$tmp/timing","$tmp/probe.bin",'420','--no-audio','--released-inputs','--raw-lines','262',@runtime);
 my@graphics;
 for my$n(qw(game_player0_graphics game_player1_graphics)) {
    my$a=address($n);my@p=map{address($_)}qw(p0_graphics p1_graphics);
@@ -858,7 +858,7 @@ for my$n(qw(game_player0_graphics game_player1_graphics)) {
       '--frame-sequence',$a+1,join(',',map{$_>>8}@p);
 }
 my@restored_heights=$fine_controls||$score_loop_controls?(3,1):(7,7);
-run("$tmp/timing","$tmp/probe.bin",'420','--no-audio','--released-inputs','--raw-lines','263',@graphics,
+run("$tmp/timing","$tmp/probe.bin",'420','--no-audio','--released-inputs','--raw-lines','262',@graphics,
    '--expect-memory',address('game_player0_height'),$restored_heights[0],
    '--expect-memory',address('game_player1_height'),$restored_heights[1],
    $fine_controls||$score_loop_controls?('--expect-memory',address('motion'),19):());

@@ -49,7 +49,7 @@ for my$order(qw(above below)){
    my$s=slurp("$tmp/$order.sym");
    my$address=sub{my$n=shift;$s=~/^\Q$n\E\s+([0-9a-fA-F]{4})\s*$/m or die "missing $n";return hex$1;};
    run("$tmp/controls",$bin,"all5_color181_$order",map{$address->($_)}qw(game_object_x game_player0_y game_player1_y game_missile0_y game_missile1_y game_ball_y selected_object select_latched selected_digit score_latched score_score score_color));
-   run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','263');
+   run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262');
    my@runtime=('--randomize-zp',$address->('game_object_x'),5,160,733,
       '--randomize-zp',$address->('game_player0_nusiz'),2,256,911);
    for my$n(qw(game_player0_y game_player1_y game_missile0_y game_missile1_y game_ball_y)){
@@ -58,7 +58,7 @@ for my$order(qw(above below)){
    for my$n(qw(game_player0_height game_player1_height game_missile0_height game_missile1_height game_ball_height)){
       push@runtime,'--randomize-zp',$address->($n),1,8,955+scalar@runtime;
    }
-   run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','263',@runtime);
+   run("$tmp/timing",$bin,'420','--no-audio','--released-inputs','--raw-lines','262',@runtime);
    my@art=(
       [0x42,0xa5,0xbd,0xff,0xdb,0x7e,0x3c,0x66], [0x24,0x5a,0xbd,0xff,0xdb,0x7e,0x5a,0x99],
       [0x42,0xa5,0xbd,0xff,0xdb,0x7e,0x5a,0x81], [0x81,0x5a,0xbd,0xff,0xdb,0x7e,0x3c,0x24],
