@@ -263,6 +263,8 @@ for (my $first = 0; $first < $lower_banks; $first += $banks_per_object) {
    printf {$fixed} ".import bank%d_link_root\n", $first;
 }
 print {$fixed} ".importzp _vcsc_ptr0\n";
+print {$fixed} "; RAM bankcall stub adds one hidden JSR return level.\n";
+print {$fixed} ".callstackextra 6\n";
 print {$fixed} ".export init_3f_max_torture, step_3f_max_torture, run_3f_max_torture\n\n.segment \"CODE.bank255\"\n\n";
 
 print {$fixed} <<'FIXED';

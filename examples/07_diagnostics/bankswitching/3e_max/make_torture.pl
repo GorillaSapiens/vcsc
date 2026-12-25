@@ -521,6 +521,8 @@ print {$fixed} ".import torture_done, torture_batch, step_remaining\n";
 print {$fixed} ".import ram_phase, ram_bank, ram_page, ram_offset, ram_value, ram_lfsr\n";
 print {$fixed} ".import bankcall_stub\n";
 print {$fixed} ".import step_3e_max_ram, ram_walk_reset\n";
+print {$fixed} "; RAM bankcall stub adds one hidden JSR return level.\n";
+print {$fixed} ".callstackextra 4\n";
 print {$fixed} ".export fixed_probe, finish_3e_max_init, step_3e_max_torture, ram_compiler_access\n\n.segment \"CODE.bank255\"\n\n";
 
 print {$fixed} <<'FIXED';

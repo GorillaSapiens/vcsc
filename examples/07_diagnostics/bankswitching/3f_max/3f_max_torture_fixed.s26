@@ -16,6 +16,9 @@
 .import bank160_link_root
 .import bank192_link_root
 .import bank224_link_root
+
+; RAM bankcall stub adds one hidden JSR return level.
+.callstackextra 6
 .importzp _vcsc_ptr0
 .export init_3f_max_torture, step_3f_max_torture, run_3f_max_torture
 

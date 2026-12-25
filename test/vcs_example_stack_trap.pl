@@ -111,9 +111,7 @@ for my $mf (@makefiles) {
 
    # trap writes below reserved stack top: stack page is $0100-$01FF, grows down.
    # reserve N bytes => allowed $0200-N .. $01FF. forbidden $0100 .. $01FF-N.
-   # Allow 2-byte slack for trampoline/stub call-depth undercounting.
-   my $slack = 2;
-   my $forbid_end = 0x01FF - $stack - $slack;
+   my $forbid_end = 0x01FF - $stack;
    if ($forbid_end >= 0x0100) {
       my $range = sprintf('0x0100-0x%04X', $forbid_end);
       # find map/config for simulator
