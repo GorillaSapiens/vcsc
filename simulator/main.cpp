@@ -911,6 +911,10 @@ static void check_mem_trap(uint16_t addr, int is_read) {
 static void store_mem(uint16_t addr, uint8_t val, int allow_ro_write) {
    uint16_t canon = riot_ram_canonical(addr);
    if (!allow_ro_write && address_is_read_only(canon)) {
+      if (g_cfg_loaded && str_ieq(g_cfg.mapper, "EFF") && canon >= 0x1ff0u && canon <= 0x1ff3u) {
+         /* EFF EEPROM I2C control strobes (SCL/SDA) - no device emulation. */
+         return;
+      }
       fprintf(stderr, "vcsc-sim: write to read-only memory at $%04X\n", addr);
       trace_regs();
       trace_disasm(gpc);
@@ -1954,6 +1958,11 @@ void write_cb(uint16_t addr, uint8_t val) {
       }
    }
    if (cartridge_window_address(addr)) {
+      uint16_t canon = (uint16_t)(addr & 0x1fffu);
+      if (g_cfg_loaded && str_ieq(g_cfg.mapper, "EFF") && canon >= 0x1ff0u && canon <= 0x1ff3u) {
+         /* EFF EEPROM I2C control strobes (SCL/SDA) - no device emulation. */
+         return;
+      }
       fprintf(stderr, "vcsc-sim: write to read-only cartridge memory at $%04X\n", addr);
       trace_regs();
       trace_disasm(gpc);
@@ -2002,6 +2011,8 @@ uint8_t read_cb(uint16_t addr) {
                              ? (uint16_t)(addr & (0x17ffu + g_cfg.bank_count)) : addr;
       value = peek_mem(device_addr);
    }
+   if (g_cfg_loaded && str_ieq(g_cfg.mapper, "EFF") && (addr & 0x1fffu) == 0x1ff4u)
+      value = 0; /* EFF EEPROM SDA read stub (no device emulation) */
    wd_note_selector_read(addr);
    if (trace_ops & TRACE_OP_READS) {
       if (cartridge_window_address(addr)) {
