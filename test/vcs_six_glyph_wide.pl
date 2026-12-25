@@ -129,13 +129,13 @@ my $harness=File::Spec->catfile($tmp,'vcs_six_glyph_wide_raster');
    '-DILLEGAL_OPCODES','-I',$mos,$hsrc,@mos_input,'-o',$harness);
 $rc==0 && !$sig or die "wide raster harness build failed\n$out$err";
 $out eq '' && $err eq '' or die "wide raster harness build wrote output\n$out$err";
-($rc,$sig,$out,$err)=capture($harness,$bin,'131','123456');
+($rc,$sig,$out,$err)=capture($harness,$bin,'130','123456');
 $rc==0 && !$sig or die "wide exact raster schedule failed\n$out$err";
 $out eq "vcs_six_glyph_wide_raster ok: exact 88x8 score schedule and 262-line frames\n"
    or die "unexpected wide raster output: $out";
 $err eq '' or die "wide raster stderr: $err";
 
-($rc,$sig,$out,$err)=capture($harness,$compat_bin,'131','123456');
+($rc,$sig,$out,$err)=capture($harness,$compat_bin,'130','123456');
 $rc==0 && !$sig or die "wide full-pointer exact raster schedule failed\n$out$err";
 $out eq "vcs_six_glyph_wide_raster ok: exact 88x8 score schedule and 262-line frames\n"
    or die "unexpected wide full-pointer raster output: $out";

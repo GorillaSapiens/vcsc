@@ -80,7 +80,7 @@ my $harness=File::Spec->catfile($tmp,'vcs_six_glyph_big_wide_raster');
    '-DILLEGAL_OPCODES','-I',$mos,$hsrc,@mos_input,'-o',$harness);
 $rc==0 && !$sig or die "big-wide raster harness build failed\n$out$err";
 $out eq '' && $err eq '' or die "big-wide raster harness wrote output\n$out$err";
-($rc,$sig,$out,$err)=capture($harness,$bin,'127','123456');
+($rc,$sig,$out,$err)=capture($harness,$bin,'126','123456');
 $rc==0 && !$sig or die "big-wide exact raster failed\n$out$err";
 $out eq "vcs_six_glyph_big_wide_raster ok: exact 88x16 score schedule and 262-line frames\n"
    or die "unexpected big-wide raster output: $out";

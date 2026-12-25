@@ -62,8 +62,8 @@ $rc==0 && !$sig or die "181-line raster harness build failed\n$out$err";
 $out eq '' && $err eq '' or die "181-line raster harness build wrote output\n$out$err";
 
 for my $case (
-   ['above','score_above','wide',40],
-   ['below','score_below','wide',221],
+   ['above','score_above','wide',39],
+   ['below','score_below','wide',220],
 ) {
    my($order,$side,$layout,$entry)=@$case;
    my $leaf=File::Spec->catdir($repo,'examples','04_renderers','player_color',$side,$layout);
