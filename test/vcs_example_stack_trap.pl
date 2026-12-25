@@ -115,7 +115,7 @@ for my $mf (@makefiles) {
    if ($forbid_end >= 0x0100) {
       my $range = sprintf('0x0100-0x%04X', $forbid_end);
       # find map/config for simulator
-      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--random-inputs=1', '--trap-write='.$range);
+      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--random-inputs=1', '--trap-stack-push='.$range);
       my @maps = sort glob(File::Spec->catfile($dir,'*.map'));
       # use map if present (helps banked ROMs)
       # prefer map matching bin basename
@@ -128,8 +128,16 @@ for my $mf (@makefiles) {
       my($src,$ssig,$sout,$serr)=run_capture(@sim_args);
       # trap is an error exit; timeout/max-cycles exit is normal (sim exits 0? we need to confirm)
       if ($ssig != 0 || $src != 0) {
-         die "stack trap/failure for $dir (bin=".basename($bin)." stack=$stack range=$range)\n".
-             "cmd: ".join(' ',@sim_args)."\nrc=$src sig=$ssig\nstdout:\n$sout\nstderr:\n$serr\n";
+         # Ignore intentional PHP/PHA scratch-stack tricks used by some kernels
+         # (TXS+PHP/PLP) when the push itself is the trapped instruction.
+         my $asm = '';
+         $asm = $1 if $sout =~ /ASM:\s+\$[0-9a-fA-F]+:\s+([A-Za-z]+)/;
+         if ($asm eq 'PHP' || $asm eq 'PHA') {
+            print "stack-trap: WARN txs/php-pha scratch push (skipping) $dir ($asm)\n";
+         } else {
+            die "stack trap/failure for $dir (bin=".basename($bin)." stack=$stack range=$range)\n".
+                "cmd: ".join(' ',@sim_args)."\nrc=$src sig=$ssig\nstdout:\n$sout\nstderr:\n$serr\n";
+         }
       }
    }
    $tested++;

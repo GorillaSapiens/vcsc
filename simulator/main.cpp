@@ -141,6 +141,7 @@ struct mem_trap_range_t {
    uint16_t end;
    int on_read;
    int on_write;
+   int push_only;
 };
 static std::vector<mem_trap_range_t> g_mem_traps;
 static int g_mirror_riot_ram = 0;
@@ -179,6 +180,7 @@ static void usage(FILE *fp) {
       "  --trap-read=RANGE    Exit with error on read from ADDR or START-END\n"
       "  --trap-write=RANGE   Exit with error on write to ADDR or START-END\n"
       "  --trap-mem=RANGE     Exit with error on any access to ADDR or START-END\n"
+      "  --trap-stack-push=RANGE Exit on CPU stack push write to ADDR or START-END\n"
       "  --max-cycles=N       Exit after N CPU cycles\n"
       "  --random-inputs=SEED  Fuzz TIA/RIOT controller reads with seed N\n"
       "  --vcs-riot           Model RIOT timer and WSYNC for VCS ROMs\n"
@@ -889,6 +891,12 @@ static void check_mem_trap(uint16_t addr, int is_read) {
       const mem_trap_range_t *t = &g_mem_traps[i];
       if (addr < t->start || addr > t->end) continue;
       if ((is_read && t->on_read) || (!is_read && t->on_write)) {
+         if (t->push_only) {
+            /* Only trap CPU stack pushes (write to $0100+SP). */
+            if (is_read) continue;
+            uint16_t spaddr = (uint16_t)(0x0100u + cpu->GetS());
+            if (addr != spaddr) continue;
+         }
          fprintf(stderr,
             "vcsc-sim: trapped %s at $%04X (range $%04X-$%04X)\n",
             is_read ? "read" : "write", addr, t->start, t->end);
@@ -928,7 +936,7 @@ static int assign_option_value(const char **out, const char *current, int *argi,
    return 1;
 }
 
-static void parse_mem_trap_range(const char *value, int on_read, int on_write) {
+static void parse_mem_trap_range(const char *value, int on_read, int on_write, int push_only) {
    char buf[128];
    char *dash;
    char *end = NULL;
@@ -973,6 +981,7 @@ static void parse_mem_trap_range(const char *value, int on_read, int on_write) {
    trap.end = (uint16_t)b;
    trap.on_read = on_read;
    trap.on_write = on_write;
+   trap.push_only = push_only;
    g_mem_traps.push_back(trap);
 }
 
@@ -1185,28 +1194,36 @@ static void parse_args(simulator_options_t *opts, int argc, char **argv) {
          g_vcs_riot = 1;
       }
       else if (strncmp(arg, "--trap-read=", 12) == 0) {
-         parse_mem_trap_range(arg + 12, 1, 0);
+         parse_mem_trap_range(arg + 12, 1, 0, 0);
       }
       else if (strcmp(arg, "--trap-read") == 0) {
          const char *value;
          assign_option_value(&value, "", &argi, argc, argv, "--trap-read");
-         parse_mem_trap_range(value, 1, 0);
+         parse_mem_trap_range(value, 1, 0, 0);
       }
       else if (strncmp(arg, "--trap-write=", 13) == 0) {
-         parse_mem_trap_range(arg + 13, 0, 1);
+         parse_mem_trap_range(arg + 13, 0, 1, 0);
       }
       else if (strcmp(arg, "--trap-write") == 0) {
          const char *value;
          assign_option_value(&value, "", &argi, argc, argv, "--trap-write");
-         parse_mem_trap_range(value, 0, 1);
+         parse_mem_trap_range(value, 0, 1, 0);
       }
       else if (strncmp(arg, "--trap-mem=", 11) == 0) {
-         parse_mem_trap_range(arg + 11, 1, 1);
+         parse_mem_trap_range(arg + 11, 1, 1, 0);
       }
       else if (strcmp(arg, "--trap-mem") == 0) {
          const char *value;
          assign_option_value(&value, "", &argi, argc, argv, "--trap-mem");
-         parse_mem_trap_range(value, 1, 1);
+         parse_mem_trap_range(value, 1, 1, 0);
+      }
+      else if (strncmp(arg, "--trap-stack-push=", 18) == 0) {
+         parse_mem_trap_range(arg + 18, 0, 1, 1);
+      }
+      else if (strcmp(arg, "--trap-stack-push") == 0) {
+         const char *value;
+         assign_option_value(&value, "", &argi, argc, argv, "--trap-stack-push");
+         parse_mem_trap_range(value, 0, 1, 1);
       }
       else if (strcmp(arg, "--dump-on-stop") == 0) {
          opts->dump_on_stop = 1;
