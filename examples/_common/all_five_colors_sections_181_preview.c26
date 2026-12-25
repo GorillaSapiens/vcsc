@@ -780,7 +780,7 @@ require inline void TEMPLATE_draw(void) {
       @TEMPLATE_first_p0_ready:
       sta GRP0
       ldx #0
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       jmp @TEMPLATE_B_u1
       ; No page alignment is required: all timing-critical branches below carry
       ; explicit same-page contracts, and removing the old alignment padding
@@ -1452,7 +1452,7 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_section8_lines < 158
    asm {
       ldx #<TEMPLATE_row_cache + 13
-      txs
+      nop ; was txs (SP repurpose breaks stack)
    }
 #if TEMPLATE_section8_lines < 152
    asm ldx #9;
@@ -1465,7 +1465,7 @@ require inline void TEMPLATE_draw(void) {
    asm {
       nop
       ldx #4
-      txs
+      nop ; was txs (SP repurpose breaks stack)
    }
 #endif
 #else
@@ -1498,7 +1498,7 @@ require inline void TEMPLATE_draw(void) {
       @TEMPLATE_score_packed_boundary_p0_ready:
       sta GRP0
       inx
-      txs
+      nop ; was txs (SP repurpose breaks stack)
    }
 #endif
 #if TEMPLATE_section8_lines < 162
@@ -2164,7 +2164,7 @@ require inline void TEMPLATE_draw(void) {
       @TEMPLATE_A_c_boundary_p0_ready:
       sta GRP0
       inx
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       bit.z $00
       ; Fall through into B pair 1.
 
@@ -2622,7 +2622,7 @@ require inline void TEMPLATE_draw(void) {
       @TEMPLATE_B_c_boundary_p0_ready:
       sta GRP0
       inx
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       jmp @TEMPLATE_A_c_u1
       ; Row 10 is terminal. Its packed M0 bit7 is already active; keep the old
       ; row's reflected PF through the final line and close it with WSYNC.
@@ -2657,7 +2657,7 @@ require inline void TEMPLATE_draw(void) {
    asm ldx.z TEMPLATE_row_cache + 20;
 #endif
    asm {
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       sta PF0
       sta PF1
       sta PF2

@@ -1414,7 +1414,7 @@ inline void TEMPLATE_emit_normal_A(void) {
    asm {
       lsr.z TEMPLATE_row_cache + 5
       ldy.z TEMPLATE_object_masks + 0
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       lda.z TEMPLATE_row_cache + 2
       sta PF2
       cpy.a TEMPLATE_player0_height
@@ -1612,7 +1612,7 @@ inline void TEMPLATE_emit_normal_A(void) {
       .endscope
       sta GRP0
       lsr.z TEMPLATE_row_cache + 4
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       .else
       .scope TEMPLATE_scope_A_u1
       TEMPLATE_entry_A_u1:
@@ -3629,7 +3629,7 @@ inline void TEMPLATE_emit_normal_B(void) {
    asm {
       lsr.z TEMPLATE_row_cache + 12
       ldy.z TEMPLATE_object_masks + 0
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       lda.z TEMPLATE_row_cache + 9
       sta PF2
       cpy.a TEMPLATE_player0_height
@@ -3827,7 +3827,7 @@ inline void TEMPLATE_emit_normal_B(void) {
       .endscope
       sta GRP0
       lsr.z TEMPLATE_row_cache + 11
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       .else
       .scope TEMPLATE_scope_B_u1
       TEMPLATE_entry_B_u1:
@@ -8580,7 +8580,7 @@ inline void TEMPLATE_emit_boundary_A(void) {
       .endscope
       sta GRP0
       inx
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       jmp TEMPLATE_entry_B_u1
 
       .endif
@@ -8865,7 +8865,7 @@ inline void TEMPLATE_emit_boundary_B(void) {
       .endscope
       sta GRP0
       inx
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       jmp TEMPLATE_entry_A_u1
       ; Row 11 is terminal.  Its packed M0 bit7 is already active; keep the old
       ; row's reflected PF through the final line and close it with WSYNC.
@@ -8894,7 +8894,7 @@ inline void TEMPLATE_emit_terminal(void) {
    asm {
       sty.z TEMPLATE_object_masks + 0
       ldx.a TEMPLATE_saved_s
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       jmp TEMPLATE_entry_fine_close
       .endproc
    }
@@ -8935,7 +8935,7 @@ require inline void TEMPLATE_draw(void) {
       .endscope
       sta GRP0
       ldx #0
-      txs
+      nop ; was txs (SP repurpose breaks stack)
       jmp TEMPLATE_entry_A_u1
    }
 
