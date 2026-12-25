@@ -113,31 +113,43 @@ for my $mf (@makefiles) {
    # reserve N bytes => allowed $0200-N .. $01FF. forbidden $0100 .. $01FF-N.
    my $forbid_end = 0x01FF - $stack;
    if ($forbid_end >= 0x0100) {
-      my $range = sprintf('0x0100-0x%04X', $forbid_end);
-      # find map/config for simulator
-      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--random-inputs=1', '--trap-stack-push='.$range);
       my @maps = sort glob(File::Spec->catfile($dir,'*.map'));
-      # use map if present (helps banked ROMs)
       # prefer map matching bin basename
       my $binbase = basename($bin, '.bin');
       my $map;
       for my $m (@maps) { if (basename($m, '.map') eq $binbase) { $map=$m; last; } }
       $map //= $maps[0] if @maps;
+
+      my @allow;
+      if (defined $map && -f $map) {
+         my $mt = read_file($map);
+         while ($mt =~ /^\s+RAMACCESS\s+\$([0-9A-Fa-f]+)-\$([0-9A-Fa-f]+)/mg) {
+            push @allow, [hex($1), hex($2)];
+         }
+      }
+      my @ranges;
+      my $start = 0x0100;
+      for my $r (sort { $a->[0] <=> $b->[0] } @allow) {
+         my ($a0,$a1)=@$r;
+         next if $a1 < $start || $a0 > $forbid_end;
+         $a0 = $start if $a0 < $start;
+         $a1 = $forbid_end if $a1 > $forbid_end;
+         if ($a0 > $start) { push @ranges, [$start, $a0-1]; }
+         $start = $a1 + 1 if $a1 + 1 > $start;
+         last if $start > $forbid_end;
+      }
+      push @ranges, [$start, $forbid_end] if $start <= $forbid_end;
+      next if !@ranges;
+
+      my @sim_args = ($sim, '--vcs-riot', '--max-cycles='.$cycles, '--random-inputs=1');
+      for my $r (@ranges) { push @sim_args, sprintf('--trap-stack-push=0x%04X-0x%04X', $r->[0], $r->[1]); }
       push @sim_args, '--map='.$map if defined $map;
       push @sim_args, $bin;
       my($src,$ssig,$sout,$serr)=run_capture(@sim_args);
-      # trap is an error exit; timeout/max-cycles exit is normal (sim exits 0? we need to confirm)
       if ($ssig != 0 || $src != 0) {
-         # Ignore intentional PHP/PHA scratch-stack tricks used by some kernels
-         # (TXS+PHP/PLP) when the push itself is the trapped instruction.
-         my $asm = '';
-         $asm = $1 if $sout =~ /ASM:\s+\$[0-9a-fA-F]+:\s+([A-Za-z]+)/;
-         if ($asm eq 'PHP' || $asm eq 'PHA') {
-            print "stack-trap: WARN txs/php-pha scratch push (skipping) $dir ($asm)\n";
-         } else {
-            die "stack trap/failure for $dir (bin=".basename($bin)." stack=$stack range=$range)\n".
-                "cmd: ".join(' ',@sim_args)."\nrc=$src sig=$ssig\nstdout:\n$sout\nstderr:\n$serr\n";
-         }
+         my $range = join(',', map { sprintf('0x%04X-0x%04X', $_->[0], $_->[1]) } @ranges);
+         die "stack trap/failure for $dir (bin=".basename($bin)." stack=$stack range=$range)\n".
+             "cmd: ".join(' ',@sim_args)."\nrc=$src sig=$ssig\nstdout:\n$sout\nstderr:\n$serr\n";
       }
    }
    $tested++;

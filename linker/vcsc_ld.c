@@ -3307,6 +3307,10 @@ static void apply_component_constraints(linker_config_t *cfg, input_set_t *in)
             stack_record_count++;
             continue;
          }
+         if (p[0] == 'R' && p[1] == '$') {
+            /* RAM access annotation: parsed for map output, no layout effect. */
+            continue;
+         }
          if (p[0] == 'L' && p[1] == '$') {
             const char *seg_start = p + 2;
             const char *sep1 = strchr(seg_start, '$');
@@ -14673,6 +14677,28 @@ static void write_call_stack_diagnostics(FILE *fp, const linker_config_t *cfg,
          fprintf(fp,
                  "  HIDDEN bytes=$%04lX reason=.callstackextra object=%s\n",
                  value, obj->origin);
+      }
+   }
+   for (i = 0; i < in->object_count; ++i) {
+      const object_file_t *obj = &in->objects[i];
+      size_t j;
+      for (j = 0; j < obj->export_count; ++j) {
+         const char *name = obj->exports[j].name;
+         const char *p;
+         char *end = NULL;
+         unsigned long start, endv;
+         const char *sep;
+         if (!component_constraint_metadata_has_prefix(name))
+            continue;
+         p = name + sizeof(COMPONENT_CONSTRAINT_META_PREFIX) - 1u;
+         if (p[0] != 'R' || p[1] != '$')
+            continue;
+         start = strtoul(p + 2, &end, 16);
+         if (!end || *end != '$') continue;
+         sep = end + 1;
+         endv = strtoul(sep, &end, 16);
+         if (!end || *end || start > 0xffffu || endv > 0xffffu) continue;
+         fprintf(fp, "  RAMACCESS $%04lX-$%04lX reason=.ramaccess object=%s\n", start, endv, obj->origin);
       }
    }
    if (hidden_total < layout->call_stack_extra) {

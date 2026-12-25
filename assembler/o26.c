@@ -1493,6 +1493,36 @@ static void add_component_constraint_exports(o26_writer_t *wr)
             stack_stmt = stmt;
          }
       }
+      if (!strcmp(dir->name, ".ramaccess")) {
+         unsigned short start;
+         unsigned short endv;
+         if (dir->string || !dir->exprs || (dir->exprs->next && dir->exprs->next->next)) {
+            writer_error(wr->ctx, stmt, ".ramaccess expects one address or start,end range");
+            continue;
+         }
+         if (!component_eval_u16(wr, stmt, dir->exprs->expr, 0, 0xFFFF,
+                                 ".ramaccess", &start))
+            continue;
+         if (dir->exprs->next) {
+            if (!component_eval_u16(wr, stmt, dir->exprs->next->expr, 0, 0xFFFF,
+                                    ".ramaccess", &endv))
+               continue;
+         } else {
+            endv = start;
+         }
+         if (start > endv) {
+            writer_error(wr->ctx, stmt, ".ramaccess start must be <= end");
+            continue;
+         }
+         {
+            char *name = (char *)malloc(strlen(COMPONENT_CONSTRAINT_META_PREFIX) + 32);
+            if (!name) { fprintf(stderr, "out of memory\n"); exit(1); }
+            sprintf(name, "%sR$%X$%X", COMPONENT_CONSTRAINT_META_PREFIX,
+                    (unsigned)start, (unsigned)endv);
+            component_add_metadata_export(wr, name);
+         }
+         continue;
+      }
    }
 
    {
@@ -1813,6 +1843,9 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
          }
 
          if (!strcmp(stmt->u.dir->name, ".indexrange"))
+            return 1;
+
+         if (!strcmp(stmt->u.dir->name, ".ramaccess"))
             return 1;
 
          if (!strcmp(stmt->u.dir->name, ".align")) {

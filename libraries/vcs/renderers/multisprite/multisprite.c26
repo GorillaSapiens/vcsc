@@ -649,6 +649,7 @@ require inline void TEMPLATE_draw(void) {
       sta.z TEMPLATE_state + 44
       lda (TEMPLATE_state + 51),y
       sta.z TEMPLATE_state + 46
+      .ramaccess $011D, $011F
       ldy.z TEMPLATE_state + 53
       ldx #$1f
       txs
