@@ -74,7 +74,8 @@ tools:
 
 rebuild: clean tools
 
-.PHONY: exam exbs
+.PHONY: exam exbs examples
+
 
 fonts:
 	@set -e; \
@@ -110,9 +111,22 @@ exbs:
 		$(MAKE) -C "$$each" play ; \
 	done
 
+examples:
+	@for each in $$(find examples -type f -name Makefile \
+		| sed 's|/Makefile$$||' \
+		| sort); do \
+		echo ==== $$each; \
+		$(MAKE) -C "$$each" || exit 1; \
+	done
+
 clean:
 	rm -rf $(STELLA_BANK_TEST_TMP) $(STELLA_RENDERER_BANK_TEST_TMP) $(STELLA_WIDE_SCORE_TEST_TMP) $(STELLA_THREE_PLUS_THREE_SCORE_TEST_TMP) $(STELLA_HEART_SCORE_TEST_TMP) $(STELLA_PLAYER_COLOR_192_TEST_TMP) $(STELLA_ALL_FIVE_PLAYER_COLOR_192_TEST_TMP) $(STELLA_ALL_FIVE_PLAYER_COLOR_181_TEST_TMP) $(STELLA_MULTISPRITE_TEST_TMP) $(STELLA_50HZ_TEST_TMP) $(STELLA_DIAGNOSTIC_TEST_TMP)
 	rm -f test-times.tsv
+	@for each in $$(find examples -type f -name Makefile \
+		| sed 's|/Makefile$$||' \
+		| sort); do \
+		$(MAKE) --no-print-directory -C "$$each" clean; \
+	done
 	@$(MAKE) --no-print-directory -C ./assembler clean
 	@$(MAKE) --no-print-directory -C ./linker clean
 	@$(MAKE) --no-print-directory -C ./archiver clean
