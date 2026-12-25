@@ -366,6 +366,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
       if (!(str_ieq(cfg->mapper, "F8") || str_ieq(cfg->mapper, "F6") ||
             str_ieq(cfg->mapper, "F4") || str_ieq(cfg->mapper, "BF") ||
             str_ieq(cfg->mapper, "DF") || str_ieq(cfg->mapper, "EF") ||
+            str_ieq(cfg->mapper, "EFF") ||
             str_ieq(cfg->mapper, "FA") ||
             str_ieq(cfg->mapper, "FA2") ||
             str_ieq(cfg->mapper, "OMNI") || str_ieq(cfg->mapper, "JANE") ||
