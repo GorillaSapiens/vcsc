@@ -5,11 +5,12 @@
 // expectasmordered: ldx $0285
 // expectasmordered: bmi @overrun
 // expectasmordered: lda $0284
-// expectasmordered: bmi @overrun
-// expectasmordered: bne @wait
-// expectasmordered: rts
+// expectasmordered: beq @done
+// expectasmordered: bpl @wait
 // expectasmordered: @overrun:
 // expectasmordered: lda #0
+// expectasmordered: @done:
+// expectasmordered: rts
 // expectasmordered: jsr vcs_ntsc_finish_deadline
 // expectasmordered: sta $02
 // expectasmordered: sta $01
