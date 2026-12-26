@@ -122,10 +122,14 @@ void main(void) {
             // Independent wide-arithmetic oracle, not XOR/update lowering.
             expected_state := old;
             expected_pending := pending_cases[p];
-            if (input / 16 != old / 16) {
-               expected_state := (input / 16) * 16 + old % 16;
-               if (input / 16 != 15 && p != 1) {
-                  expected_pending := (input / 16) * 16;
+            {
+               uint8_t input_hi := (uint8_t)input / 16;
+               uint8_t old_hi := (uint8_t)old / 16;
+               if (input_hi != old_hi) {
+                  expected_state := input_hi * 16 + (uint8_t)old % 16;
+                  if (input_hi != 15 && p != 1) {
+                     expected_pending := input_hi * 16;
+                  }
                }
             }
             sample();
