@@ -99,7 +99,7 @@ for my$order(qw(above below)){
           }elsif($mutation eq 'row26_bad_prime'){
              $c=~s/asm lda.a TEMPLATE_prepare_playfield \+ 8;/asm lda.a TEMPLATE_prepare_playfield + 12;/ or die 'row26 next-row prime mutation';
           }else{
-             $c=~s/TEMPLATE_pf1_absolute := TEMPLATE_score_pf0;/TEMPLATE_pf1_absolute := TEMPLATE_score_pf0 ^ 0xff;/ or die 'row26 folded row0 mutation';
+             $c=~s/TEMPLATE_pf1_absolute := TEMPLATE_playfield\[0\];/TEMPLATE_pf1_absolute := TEMPLATE_playfield[0] ^ 0xff;/ or die 'row26 folded row0 mutation';
           }
           save("$tmp/wrong_row26.c26",$c);
           $s=~s!"$repo/test/fixtures/all_five_colors_sections_score/row1_26_component.c26"!"$tmp/wrong_row26.c26"!g;
