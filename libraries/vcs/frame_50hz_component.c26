@@ -129,14 +129,13 @@ static void TEMPLATE_finish_deadline(void) {
       ldx TIMINT
       bmi @overrun
       lda INTIM
-      beq @done
-      bpl @wait
+      bmi @overrun
+      bne @wait
+      rts
       ; TIMINT's PA7 flag is independent of the timer flag. Neither
       ; underflow path may pass status bits into the VBLANK write.
       @overrun:
       lda #0
-      @done:
-      rts
    }
 }
 #endif

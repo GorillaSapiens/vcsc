@@ -221,14 +221,13 @@ static void vcs_ntsc_finish_deadline(void) {
       ldx TIMINT
       bmi @overrun
       lda INTIM
-      beq @done
-      bpl @wait
+      bmi @overrun
+      bne @wait
+      rts
       ; TIMINT may also have the PA7 flag ($40). Only INTIM == 0 is a
       ; normal exit; both underflow paths explicitly clear A for VBLANK.
       @overrun:
       lda #0
-      @done:
-      rts
    }
 }
 #endif
