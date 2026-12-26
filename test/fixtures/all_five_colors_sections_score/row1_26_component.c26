@@ -37,10 +37,6 @@ alias TEMPLATE_SELECT(line,a,b,c,d,e,f,g,h) ((line) < TEMPLATE_END1 ? (a) : (lin
 alias TEMPLATE_PF_AT(line) TEMPLATE_SELECT(line,TEMPLATE_section1_colupf,TEMPLATE_section2_colupf,TEMPLATE_section3_colupf,TEMPLATE_section4_colupf,TEMPLATE_section5_colupf,TEMPLATE_section6_colupf,TEMPLATE_section7_colupf,TEMPLATE_section8_colupf)
 alias TEMPLATE_BK_AT(line) TEMPLATE_SELECT(line,TEMPLATE_section1_colubk,TEMPLATE_section2_colubk,TEMPLATE_section3_colubk,TEMPLATE_section4_colubk,TEMPLATE_section5_colubk,TEMPLATE_section6_colubk,TEMPLATE_section7_colubk,TEMPLATE_section8_colubk)
 #if TEMPLATE_section8_lines < 162
-const uint8_t TEMPLATE_late_pf0 := TEMPLATE_playfield[4];
-const uint8_t TEMPLATE_late_pf1 := TEMPLATE_playfield[5];
-const uint8_t TEMPLATE_late_pf2 := TEMPLATE_playfield[6];
-const uint8_t TEMPLATE_late_pf3 := TEMPLATE_playfield[7];
 #endif
 #if TEMPLATE_section8_lines < 158
 // Three to five pairs leave X4 for the ordinary successor/refill path.
@@ -127,10 +123,6 @@ alias TEMPLATE_PLAYER0_NUSIZ TEMPLATE_player0_nusiz
 alias TEMPLATE_PLAYER1_NUSIZ TEMPLATE_player1_nusiz
 
 extern const uint8_t TEMPLATE_playfield[44];
-const uint8_t TEMPLATE_score_pf0 := TEMPLATE_playfield[0];
-const uint8_t TEMPLATE_score_pf1 := TEMPLATE_playfield[1];
-const uint8_t TEMPLATE_score_pf2 := TEMPLATE_playfield[2];
-const uint8_t TEMPLATE_score_pf3 := TEMPLATE_playfield[3];
 
 extern const uint8_t TEMPLATE_player0_colors[8];
 extern const uint8_t TEMPLATE_player1_colors[8];
@@ -736,7 +728,7 @@ require inline void TEMPLATE_draw(void) {
    asm nop;
 #endif
 #if TEMPLATE_section8_lines < 152
-   asm lda.a TEMPLATE_score_pf0;
+   asm lda.a TEMPLATE_playfield+0;
 #else
    asm lda.a TEMPLATE_row_cache + 7;
 #endif
@@ -784,9 +776,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
    asm @TEMPLATE_score_pf_barrier_1_0:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_1_1:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm lsr.z TEMPLATE_row_cache + 13;
@@ -796,7 +788,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
    asm @TEMPLATE_score_pf_barrier_1_2:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm lda.z TEMPLATE_row_cache + 11;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_B_u1_p1_active;
@@ -818,19 +810,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_palette2_barrier:;
    COLUBK := TEMPLATE_BK_AT(2);
    asm @TEMPLATE_score_pf_barrier_1_3:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_1_4:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm lsr.z TEMPLATE_row_cache + 12;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_score_pf_barrier_1_5:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_score_pf_barrier_1_6:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm bcs.same @TEMPLATE_B_u1_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_B_u1_p0_ready;
@@ -848,9 +840,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
    asm @TEMPLATE_score_pf_barrier_2_0:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_2_1:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm lsr.z TEMPLATE_row_cache + 13;
@@ -860,7 +852,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
    asm @TEMPLATE_score_pf_barrier_2_2:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm lda.z TEMPLATE_row_cache + 11;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_B_u2_p1_active;
@@ -882,19 +874,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_palette3_barrier:;
    COLUBK := TEMPLATE_BK_AT(4);
    asm @TEMPLATE_score_pf_barrier_2_3:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_2_4:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm lsr.z TEMPLATE_row_cache + 12;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_score_pf_barrier_2_5:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_score_pf_barrier_2_6:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm bcs.same @TEMPLATE_B_u2_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_B_u2_p0_ready;
@@ -912,9 +904,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
    asm @TEMPLATE_score_pf_barrier_3_0:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_3_1:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm lsr.z TEMPLATE_row_cache + 13;
@@ -924,7 +916,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
    asm @TEMPLATE_score_pf_barrier_3_2:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm lda.z TEMPLATE_row_cache + 11;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_B_u3_p1_active;
@@ -946,19 +938,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_palette4_barrier:;
    COLUBK := TEMPLATE_BK_AT(6);
    asm @TEMPLATE_score_pf_barrier_3_3:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_3_4:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm lsr.z TEMPLATE_row_cache + 12;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_score_pf_barrier_3_5:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_score_pf_barrier_3_6:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm bcs.same @TEMPLATE_B_u3_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_B_u3_p0_ready;
@@ -976,9 +968,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
    asm @TEMPLATE_score_pf_barrier_4_0:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_4_1:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm lsr.z TEMPLATE_row_cache + 13;
@@ -988,7 +980,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
    asm @TEMPLATE_score_pf_barrier_4_2:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm lda.z TEMPLATE_row_cache + 11;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_B_u4_p1_active;
@@ -1010,19 +1002,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_palette5_barrier:;
    COLUBK := TEMPLATE_BK_AT(8);
    asm @TEMPLATE_score_pf_barrier_4_3:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_4_4:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm lsr.z TEMPLATE_row_cache + 12;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_score_pf_barrier_4_5:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_score_pf_barrier_4_6:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm bcs.same @TEMPLATE_B_u4_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_B_u4_p0_ready;
@@ -1040,9 +1032,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
    asm @TEMPLATE_score_pf_barrier_5_0:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_5_1:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm lsr.z TEMPLATE_row_cache + 13;
@@ -1052,7 +1044,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
    asm @TEMPLATE_score_pf_barrier_5_2:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm lda.z TEMPLATE_row_cache + 11;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_B_u5_p1_active;
@@ -1074,19 +1066,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_palette6_barrier:;
    COLUBK := TEMPLATE_BK_AT(10);
    asm @TEMPLATE_score_pf_barrier_5_3:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_5_4:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm lsr.z TEMPLATE_row_cache + 12;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_score_pf_barrier_5_5:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_score_pf_barrier_5_6:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm bcs.same @TEMPLATE_B_u5_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_B_u5_p0_ready;
@@ -1104,9 +1096,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
    asm @TEMPLATE_score_pf_barrier_6_0:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_6_1:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm nop;
@@ -1117,7 +1109,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
    asm @TEMPLATE_score_pf_barrier_6_2:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm lda.z TEMPLATE_row_cache + 11;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_B_u6_p1_active;
@@ -1139,19 +1131,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_palette7_barrier:;
    COLUBK := TEMPLATE_BK_AT(12);
    asm @TEMPLATE_score_pf_barrier_6_3:;
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm @TEMPLATE_score_pf_barrier_6_4:;
-   PF2 := TEMPLATE_score_pf1;
+   PF2 := TEMPLATE_playfield[1];
    asm lsr.z TEMPLATE_row_cache + 12;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_score_pf_barrier_6_5:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_score_pf_barrier_6_6:;
-   PF1 := TEMPLATE_score_pf3;
+   PF1 := TEMPLATE_playfield[3];
    asm bcs.same @TEMPLATE_B_u6_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_B_u6_p0_ready;
@@ -1169,7 +1161,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 13;
    asm sta ENAM0;
 #if TEMPLATE_section8_lines < 152
-   TEMPLATE_pf1_absolute := TEMPLATE_score_pf0;
+   TEMPLATE_pf1_absolute := TEMPLATE_playfield[0];
 #else
    asm lda.z TEMPLATE_row_cache + 7;
    asm sta PF1;
@@ -1208,7 +1200,7 @@ require inline void TEMPLATE_draw(void) {
    COLUPF := TEMPLATE_PF_AT(14);
    asm @TEMPLATE_palette8_active_barrier:;
    COLUBK := TEMPLATE_BK_AT(14);
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm lda.z TEMPLATE_row_cache + 8;
    asm sta PF2;
    asm ldy.z TEMPLATE_object_masks + 0;
@@ -1242,7 +1234,7 @@ require inline void TEMPLATE_draw(void) {
    COLUPF := TEMPLATE_PF_AT(14);
    asm @TEMPLATE_palette8_zero_barrier:;
    COLUBK := TEMPLATE_BK_AT(14);
-   PF1 := TEMPLATE_score_pf0;
+   PF1 := TEMPLATE_playfield[0];
    asm lda.z TEMPLATE_row_cache + 8;
    asm sta PF2;
    asm ldy.z TEMPLATE_object_masks + 0;
@@ -1272,7 +1264,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 4;
    asm sta ENABL;
 #if TEMPLATE_section8_lines < 152
-   TEMPLATE_pf1_absolute := TEMPLATE_score_pf0;
+   TEMPLATE_pf1_absolute := TEMPLATE_playfield[0];
 #else
    asm lda.z TEMPLATE_row_cache + 7;
    asm sta PF1;
@@ -1294,7 +1286,7 @@ require inline void TEMPLATE_draw(void) {
 #if TEMPLATE_section8_lines < 162
    // Recover the extra LDX cycle without moving this right-half PF2 write.
    asm @TEMPLATE_boundary_out_pf2:;
-   PF2 := TEMPLATE_score_pf2;
+   PF2 := TEMPLATE_playfield[2];
 #else
    asm lda.z TEMPLATE_row_cache + 9;
    asm sta PF2;
@@ -1321,9 +1313,9 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_boundary_palette_barrier:;
    COLUBK := TEMPLATE_BK_AT(16);
    asm @TEMPLATE_boundary_pf0:;
-   PF1 := TEMPLATE_late_pf0;
+   PF1 := TEMPLATE_playfield[4];
    asm @TEMPLATE_boundary_pf1:;
-   PF2 := TEMPLATE_late_pf1;
+   PF2 := TEMPLATE_playfield[5];
    asm lsr.z TEMPLATE_row_cache + 5;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm dey;
@@ -1331,9 +1323,9 @@ require inline void TEMPLATE_draw(void) {
    asm cpy.z TEMPLATE_player0_height;
    asm nop;
    asm @TEMPLATE_boundary_pf2:;
-   PF2 := TEMPLATE_late_pf2;
+   PF2 := TEMPLATE_playfield[6];
    asm @TEMPLATE_boundary_pf3:;
-   PF1 := TEMPLATE_late_pf3;
+   PF1 := TEMPLATE_playfield[7];
    asm bcs.same @TEMPLATE_score_packed_boundary_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm jmp @TEMPLATE_score_packed_boundary_p0_ready;
@@ -1401,9 +1393,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 6;
    asm sta ENAM0;
    asm @TEMPLATE_late_barrier_0:;
-   PF1 := TEMPLATE_late_pf0;
+   PF1 := TEMPLATE_playfield[4];
    asm @TEMPLATE_late_barrier_1:;
-   PF2 := TEMPLATE_late_pf1;
+   PF2 := TEMPLATE_playfield[5];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm sty.z TEMPLATE_object_masks + 1;
@@ -1411,9 +1403,9 @@ require inline void TEMPLATE_draw(void) {
    asm cpy.z TEMPLATE_player1_height;
    asm dec.z TEMPLATE_object_masks + 0;
    asm @TEMPLATE_late_loop_pf2:;
-   PF2 := TEMPLATE_late_pf2;
+   PF2 := TEMPLATE_playfield[6];
    asm @TEMPLATE_late_barrier_2:;
-   PF1 := TEMPLATE_late_pf3;
+   PF1 := TEMPLATE_playfield[7];
    asm lda.z TEMPLATE_row_cache + 4;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_score_late_u1_p1_active;
@@ -1443,18 +1435,18 @@ require inline void TEMPLATE_draw(void) {
 #endif
    asm sta COLUBK;
    asm @TEMPLATE_late_barrier_3:;
-   PF1 := TEMPLATE_late_pf0;
+   PF1 := TEMPLATE_playfield[4];
    asm @TEMPLATE_late_barrier_4:;
-   PF2 := TEMPLATE_late_pf1;
+   PF2 := TEMPLATE_playfield[5];
    asm lsr.z TEMPLATE_row_cache + 5;
    asm lsr.z TEMPLATE_row_cache + 4;
    asm dex;
    asm @TEMPLATE_late_barrier_5:;
-   PF2 := TEMPLATE_late_pf2;
+   PF2 := TEMPLATE_playfield[6];
    asm ldy.z TEMPLATE_object_masks + 0;
    asm cpy.z TEMPLATE_player0_height;
    asm @TEMPLATE_late_barrier_6:;
-   PF1 := TEMPLATE_late_pf3;
+   PF1 := TEMPLATE_playfield[7];
    asm bcs.same @TEMPLATE_score_late_u1_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm sta GRP0;
@@ -1471,9 +1463,9 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 6;
    asm sta ENAM0;
    asm @TEMPLATE_late_barrier_0:;
-   PF1 := TEMPLATE_late_pf0;
+   PF1 := TEMPLATE_playfield[4];
    asm @TEMPLATE_late_barrier_1:;
-   PF2 := TEMPLATE_late_pf1;
+   PF2 := TEMPLATE_playfield[5];
    asm ldy.z TEMPLATE_object_masks + 1;
    asm dey;
    asm lsr.z TEMPLATE_row_cache + 6;
@@ -1483,7 +1475,7 @@ require inline void TEMPLATE_draw(void) {
    asm lda.z TEMPLATE_row_cache + 2;
    asm sta PF2;
    asm @TEMPLATE_late_barrier_2:;
-   PF1 := TEMPLATE_late_pf3;
+   PF1 := TEMPLATE_playfield[7];
    asm lda.z TEMPLATE_row_cache + 4;
    asm sta ENABL;
    asm bcc.same @TEMPLATE_score_late_u1_p1_active;
@@ -1505,19 +1497,19 @@ require inline void TEMPLATE_draw(void) {
    asm @TEMPLATE_late_palette_barrier:;
    COLUBK := TEMPLATE_BK_AT(18);
    asm @TEMPLATE_late_barrier_3:;
-   PF1 := TEMPLATE_late_pf0;
+   PF1 := TEMPLATE_playfield[4];
    asm @TEMPLATE_late_barrier_4:;
-   PF2 := TEMPLATE_late_pf1;
+   PF2 := TEMPLATE_playfield[5];
    asm lsr.z TEMPLATE_row_cache + 5;
    asm sty.z TEMPLATE_object_masks + 1;
    asm ldy.z TEMPLATE_object_masks + 0;
    asm ldx #2;
    asm bit.z $00;
    asm @TEMPLATE_late_barrier_5:;
-   PF2 := TEMPLATE_late_pf2;
+   PF2 := TEMPLATE_playfield[6];
    asm cpy.a TEMPLATE_player0_height;
    asm @TEMPLATE_late_barrier_6:;
-   PF1 := TEMPLATE_late_pf3;
+   PF1 := TEMPLATE_playfield[7];
    asm bcs.same @TEMPLATE_score_late_u1_p0_zero;
    asm lda.iy (TEMPLATE_player0_graphics),y;
    asm sta GRP0;

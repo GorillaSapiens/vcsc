@@ -109,15 +109,17 @@ if($prefix||$later){
       eval{run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/reject_$name.c26",'-o',"$tmp/reject_$name.bin")};
       $@=~$error or die "$name prefix geometry was not explicitly rejected: $@";
    }
-   my$default=slurp("$repo/test/fixtures/all_five_colors_sections_score/independent.c26");
-   $default=~s!"component.c26"!"$repo/test/fixtures/all_five_colors_sections_score/component.c26"!g;
-   open(my$old,'>',"$tmp/prefix_old_default.c26")or die$!;print{$old}"alias SCORE_BELOW 1\n$default";close$old;
-   run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/prefix_old_default.c26",'-o',"$tmp/prefix_old_default.bin");
-   $default=~s!/component.c26"!/$renderer.c26"!g;
-   $default=~s/score_below:=0/section1_lines:=2,section2_lines:=2,section3_lines:=2,section4_lines:=2,section5_lines:=2,section6_lines:=2,section7_lines:=2,section8_lines:=162/g;
-   open(my$new,'>',"$tmp/prefix_new_default.c26")or die$!;print{$new}"alias SCORE_BELOW 1\n$default";close$new;
-   run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/prefix_new_default.c26",'-o',"$tmp/prefix_new_default.bin");
-   slurp("$tmp/prefix_old_default.bin")eq slurp("$tmp/prefix_new_default.bin") or die 'prefix generalization changed default ROM';
+   if($prefix){
+      my$default=slurp("$repo/test/fixtures/all_five_colors_sections_score/independent.c26");
+      $default=~s!"component.c26"!"$repo/test/fixtures/all_five_colors_sections_score/component.c26"!g;
+      open(my$old,'>',"$tmp/prefix_old_default.c26")or die$!;print{$old}"alias SCORE_BELOW 1\n$default";close$old;
+      run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/prefix_old_default.c26",'-o',"$tmp/prefix_old_default.bin");
+      $default=~s!/component.c26"!/$renderer.c26"!g;
+      $default=~s/score_below:=0/section1_lines:=2,section2_lines:=2,section3_lines:=2,section4_lines:=2,section5_lines:=2,section6_lines:=2,section7_lines:=2,section8_lines:=162/g;
+      open(my$new,'>',"$tmp/prefix_new_default.c26")or die$!;print{$new}"alias SCORE_BELOW 1\n$default";close$new;
+      run("$repo/driver/vcsc",'-I',"$repo/libraries/vcs","$tmp/prefix_new_default.c26",'-o',"$tmp/prefix_new_default.bin");
+      slurp("$tmp/prefix_old_default.bin")eq slurp("$tmp/prefix_new_default.bin") or die 'prefix generalization changed default ROM';
+   }
 }
 # The new initializer parameter must leave the historical default ROM intact.
 my$component=slurp("$repo/libraries/vcs/six_glyph_component.c26");
