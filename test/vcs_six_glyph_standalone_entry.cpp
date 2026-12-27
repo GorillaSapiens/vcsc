@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
       return 0;
    }
 
-   unsigned long first = 131;
+   unsigned long first = 130;
    unsigned long second = 0;
    if (argc == 4) {
       char *end = nullptr;

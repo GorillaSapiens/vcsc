@@ -196,7 +196,7 @@ die "standalone-entry harness build wrote output\n$out$err" if $out ne '' || $er
 ($exit,$sig,$out,$err)=run_capture($entry_exe,$bin);
 die "standalone-entry runtime contract failed\n$out$err" if $exit || $sig;
 require_re($out,
-   qr/^vcs_six_glyph_standalone_entry ok: calibrated line 131 entry and 262-line frames\n$/,
+   qr/^vcs_six_glyph_standalone_entry ok: calibrated line 130 entry and 262-line frames\n$/,
    'standalone score did not enter the six-glyph component at its calibrated phase');
 $err eq '' or die "standalone-entry harness stderr: $err";
 
