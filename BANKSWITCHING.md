@@ -43,8 +43,8 @@ mapper support. Document any simulator or disassembler limitations explicitly.
 
 | Status | Count | Stella names |
 | --- | ---: | --- |
-| VCSC profile | 35 | `0840`, `0FA0`, `2K`, `3E`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `X07` |
-| No VCSC profile | 17 | `03E0`, `3E+`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY`, `WF8` |
+| VCSC profile | 36 | `0840`, `0FA0`, `2K`, `3E`, `3E+` (`3EP`), `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `X07` |
+| No VCSC profile | 16 | `03E0`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY`, `WF8` |
 | Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
 | Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
 | Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
@@ -57,10 +57,16 @@ OMNI has seven read-only windows and a writable window at `$1000`.
 Compatibility details that affect profile selection:
 
 - **3E+ is distinct from both 3E and 3EX.** `Cart3EPlus.cxx` uses the top two
-  selector bits to choose one of four 1K segments. The VCSC 3E/3EX profiles
-  retain a fixed upper 2K ROM window. Stella classic 3E has 32 × 1K RAM banks;
-  VCSC allows 256. For Stella above bank 31 use **3EX**: this checkout's
-  `Cart3EX.cxx` sizes RAM from image byte `size-6` (count minus one) in 1K units.
+  selector bits to choose one of four 1K segments and the low 6 bits for the 1K
+  ROM/RAM bank (`$3F` ROM, `$3E` RAM). The VCSC `3EP` profile is a constrained
+  3E+ layout: fixed 1K ROM bank 0 at `$1C00` (segment 3), selectable 2K ROM
+  pairs at `$1400-$1BFF` (segments 1+2 switched together), and 512B RAM at
+  `$1000-$13FF` (segment 0, read/write aliases). Logical VCSC banks are 2K
+  pairs; the mapper translates to physical 1K segment writes. It does not
+  support arbitrary 4-segment shuffling with bankcall. Stella classic 3E has
+  32 × 1K RAM banks; VCSC allows 256. For Stella above bank 31 use **3EX**:
+  this checkout's `Cart3EX.cxx` sizes RAM from image byte `size-6` (count minus
+  one) in 1K units.
 - **E7 is missing**: its fixed upper ROM, selectable lower ROM/RAM and separately
   banked 256-byte RAM window (`CartE7.hxx`) are not provided by VCSC's E0 profile.
 - **EFF** reuses EF's ROM selectors and adds a 2 KiB I²C EEPROM. The library's

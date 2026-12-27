@@ -1,0 +1,129 @@
+; This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+;
+; Descriptor-ABI cross-bank JSR/RTS trampoline for 3E+ (constrained VCSC
+; profile).
+;
+; Logical banks are 2K ROM pairs mapped at $1400-$1BFF (segment 1 = $1400,
+; segment 2 = $1800).  The fixed 1K bank 0 is permanently mapped at
+; $1C00-$1FFF (segment 3).  $1000-$13FF is reserved for RAM (segment 0).
+;
+; Selectable pair descriptor P (0..31) selects physical ROM 1K bank (2*P+1)
+; into segment 1 and (2*P+2) into segment 2.  Descriptor $FF means fixed
+; bank 0 (no ROM switch).
+;
+; 3E+ ROM select: write to $3F value = (segment<<6) | (1K_bank & $3F).
+;   segment 1 ($1400) = $40 + bank
+;   segment 2 ($1800) = $80 + bank
+
+.ifndef VCSC_BANKCALL_PTR0
+VCSC_BANKCALL_PTR0 = $0080
+.endif
+.ifndef VCSC_BANKCALL_SOURCE_DESCRIPTOR
+VCSC_BANKCALL_SOURCE_DESCRIPTOR = $FF
+.endif
+.ifndef VCSC_BANKCALL_SELECTOR_BASE
+VCSC_BANKCALL_SELECTOR_BASE = $0000
+.endif
+
+; TEMPLATE ASSEMBLY ORIGIN ONLY.
+.segmentdef "CODE", $6000, $0100
+.segment "CODE"
+
+.export __vcsc_generic_bankcall_begin
+.export __vcsc_generic_bankreturn
+.export __vcsc_generic_bankcall_switch_and_jump
+.export __vcsc_generic_bankcall_end
+.export __vcsc_generic_bankcall_reserved_end
+
+__vcsc_generic_bankcall_begin:
+    ; JSR stacked the address of its final operand byte.
+    tsx
+    lda $0101,x
+    sta VCSC_BANKCALL_PTR0
+    lda $0102,x
+    sta VCSC_BANKCALL_PTR0 + 1
+
+    ; Final RTS must skip target-low, target-high, and destination descriptor.
+    lda $0101,x
+    clc
+    adc #3
+    sta $0101,x
+    bcc.same @return_adjusted
+    inc $0102,x
+@return_adjusted:
+
+    ; Read payload before any segment change.
+    ldy #3
+    lda (VCSC_BANKCALL_PTR0),y
+    tax                         ; destination descriptor (pair index or $FF)
+    dey
+    lda (VCSC_BANKCALL_PTR0),y
+    pha
+    dey
+    lda (VCSC_BANKCALL_PTR0),y
+    sta VCSC_BANKCALL_PTR0
+    pla
+    sta VCSC_BANKCALL_PTR0 + 1
+
+    ; Baked source descriptor ($FF = fixed).
+    lda #VCSC_BANKCALL_SOURCE_DESCRIPTOR
+    pha
+
+    ; Patched by linker to the fixed-bank switch helper.
+    jsr __vcsc_generic_bankcall_switch_and_jump
+
+__vcsc_generic_bankreturn:
+    ; Preserve A:X return value around optional source-pair restoration.
+    sta VCSC_BANKCALL_PTR0
+    stx VCSC_BANKCALL_PTR0 + 1
+    pla
+    tax
+    cpx #$FF
+    beq.same @source_fixed
+    ; Restore source pair: segment 1 gets 2*P+1, segment 2 gets 2*P+2.
+    txa
+    asl
+    adc #1          ; carry clear (P<=31)
+    ora #$40
+    sta $3F
+    and #$3F
+    clc
+    adc #1
+    ora #$80
+    sta $3F
+@source_fixed:
+    lda VCSC_BANKCALL_PTR0
+    ldx VCSC_BANKCALL_PTR0 + 1
+    rts
+
+__vcsc_generic_bankcall_switch_and_jump:
+    ; Fixed-bank copy. Force return to fixed-bank bankreturn copy.
+    ; Preserve destination descriptor in Y while TSX borrows X.
+    txa
+    tay
+    tsx
+    lda $0102,x
+    ora #$04        ; $1C00-$1FFF fixed bank return (bit 2 => $1Cxx)
+    sta $0102,x
+    tya
+    tax
+
+    ; $FF destination means callee is in fixed bank 0.
+    cpx #$FF
+    beq.same @destination_fixed
+    ; Select destination pair: segment 1 gets 2*P+1, segment 2 gets 2*P+2.
+    txa
+    asl
+    adc #1
+    ora #$40
+    sta $3F
+    and #$3F
+    clc
+    adc #1
+    ora #$80
+    sta $3F
+@destination_fixed:
+    jmp (VCSC_BANKCALL_PTR0)
+
+__vcsc_generic_bankcall_end:
+__vcsc_generic_bankcall_reserved_end:

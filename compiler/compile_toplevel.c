@@ -517,6 +517,7 @@ bool compile_cartridge_supports_bankcall(void) {
           !strcmp(compiled_cartridge_signature, "3F") ||
           !strcmp(compiled_cartridge_signature, "3E") ||
           !strcmp(compiled_cartridge_signature, "3EX") ||
+          !strcmp(compiled_cartridge_signature, "3EP") ||
           !strcmp(compiled_cartridge_signature, "FC") ||
           !strcmp(compiled_cartridge_signature, "F0") ||
           !strcmp(compiled_cartridge_signature, "E0"));
@@ -662,6 +663,7 @@ void compile_bank_decl_stmt(ASTNode *node) {
           strcmp(compiled_cartridge_signature, "3F") &&
           strcmp(compiled_cartridge_signature, "3E") &&
           strcmp(compiled_cartridge_signature, "3EX") &&
+          strcmp(compiled_cartridge_signature, "3EP") &&
           strcmp(compiled_cartridge_signature, "FC") &&
           strcmp(compiled_cartridge_signature, "F0") &&
           strcmp(compiled_cartridge_signature, "E0"))

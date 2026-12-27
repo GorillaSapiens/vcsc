@@ -33,6 +33,7 @@
 #include "wd_bankcall_template.h"
 #include "m3f_bankcall_template.h"
 #include "m3e_bankcall_template.h"
+#include "m3eplus_bankcall_template.h"
 #include "m3ex_bankcall_template.h"
 #include "fc_bankcall_template.h"
 #include "f0_bankcall_template.h"
@@ -2055,6 +2056,18 @@ static int c26_topology_is_3ex(const linker_config_t *cfg)
           cart->signature[2] == 'X' && cart->signature[3] == 0;
 }
 
+//! @brief Return whether the C26 topology is Tigervision 3E+ (constrained VCSC profile).
+static int c26_topology_is_3eplus(const linker_config_t *cfg)
+{
+   const topology_cartridge_t *cart;
+   if (!cfg || cfg->topology_bank_count < 2u || cfg->topology_bank_count > 33u)
+      return 0;
+   cart = &cfg->topology_cartridge;
+   return (cart->present_mask & 0x80u) &&
+          cart->signature[0] == '3' && cart->signature[1] == 'E' &&
+          cart->signature[2] == 'P' && cart->signature[3] == 0;
+}
+
 //! @brief Return whether the topology is EF with the EFF EEPROM extension.
 static int c26_topology_is_eff(const linker_config_t *cfg)
 {
@@ -2138,7 +2151,7 @@ static void apply_c26_topology_to_linker_config(linker_config_t *cfg)
    cfg->banks = NULL;
    cfg->bank_count = 0;
    cfg->mapper[0] = '\0';
-   cfg->cartridge_banked = selector_count != 0 || c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg);
+   cfg->cartridge_banked = selector_count != 0 || c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg);
    cfg->cartridge_fill_value = cfg->topology_cartridge.fill_value;
 
    if (cfg->cartridge_banked) {
@@ -2523,6 +2536,60 @@ static void validate_c26_3f_family_topology(const linker_config_t *cfg)
    }
 }
 
+//! @brief Validate constrained 3E+ topology (fixed 1K at $1C00, selectable 2K pairs at $1400).
+static void validate_c26_3eplus_topology(const linker_config_t *cfg)
+{
+   size_t i;
+   size_t startup_count = 0;
+
+   for (i = 0; i < cfg->topology_bank_count; ++i) {
+      const topology_bank_t *bank = &cfg->topology_banks[i];
+      if (bank->has_selector) {
+         fprintf(stderr,
+                 "vcsc-ld: 3E+ bank '%s' must not use address-only $select_access metadata; selection is value-written TIA state\n",
+                 bank->name);
+         exit(1);
+      }
+      if (bank->file_index == 0u) {
+         if (bank->image_size != 0x0400u || bank->image_offset != 0 ||
+             bank->map_size != 0x0400u || bank->cpu_start != 0x1C00u ||
+             (bank->link_start & 0x1fffu) != 0x1C00u) {
+            fprintf(stderr,
+                    "vcsc-ld: 3E+ fixed bank '%s' must be one fully mapped 1K chunk at $1C00-$1FFF\n",
+                    bank->name);
+            exit(1);
+         }
+         if (!bank->startup) {
+            fprintf(stderr,
+                    "vcsc-ld: 3E+ fixed bank '%s' must be the startup/home bank\n",
+                    bank->name);
+            exit(1);
+         }
+         startup_count++;
+      } else {
+         if (bank->image_size != 0x0800u || bank->image_offset != 0 ||
+             bank->map_size != 0x0800u || bank->cpu_start != 0x1400u ||
+             (bank->link_start & 0x1fffu) != 0x1400u) {
+            fprintf(stderr,
+                    "vcsc-ld: 3E+ selectable bank '%s' must be one fully mapped 2K pair at $1400-$1BFF\n",
+                    bank->name);
+            exit(1);
+         }
+         if (bank->startup) {
+            fprintf(stderr,
+                    "vcsc-ld: 3E+ selectable bank '%s' must not be startup\n",
+                    bank->name);
+            exit(1);
+         }
+      }
+   }
+   if (startup_count != 1u) {
+      fprintf(stderr,
+              "vcsc-ld: 3E+ topology requires fixed 1K bank 0 as the single startup/home bank\n");
+      exit(1);
+   }
+}
+
 //! @brief Validate Amiga Power Play FC's staged full-window topology.
 static void validate_c26_fc_topology(const linker_config_t *cfg)
 {
@@ -2785,6 +2852,7 @@ static void validate_c26_topology(linker_config_t *cfg)
    int dpc_profile;
    int fa2_profile;
    int threef_family;
+   int threeeplus_profile;
    int fc_profile;
    int f0_profile;
 
@@ -2805,6 +2873,7 @@ static void validate_c26_topology(linker_config_t *cfg)
    dpc_profile = c26_topology_is_dpc(cfg);
    fa2_profile = c26_topology_is_fa2(cfg);
    threef_family = c26_topology_is_3f_family(cfg);
+   threeeplus_profile = c26_topology_is_3eplus(cfg);
    fc_profile = c26_topology_is_fc(cfg);
    f0_profile = c26_topology_is_f0(cfg);
 
@@ -2892,7 +2961,7 @@ static void validate_c26_topology(linker_config_t *cfg)
             linker/CPU address window.  Physical identity is carried by the
             file-index image plane; overlap is only an allocation error within
             one owned mem region, not between separate cartridge banks. */
-         if (!e0_profile && !wd_profile && !fe_profile && !threef_family && !fc_profile && !f0_profile && !bank->has_selector && !other->has_selector &&
+         if (!e0_profile && !wd_profile && !fe_profile && !threef_family && !threeeplus_profile && !fc_profile && !f0_profile && !bank->has_selector && !other->has_selector &&
              ranges_overlap_u32(bank->cpu_start, bank->map_size,
                                 other->cpu_start, other->map_size)) {
             fprintf(stderr, "vcsc-ld: directly mapped CPU ranges '%s' and '%s' overlap\n",
@@ -2920,6 +2989,8 @@ static void validate_c26_topology(linker_config_t *cfg)
       validate_c26_fa2_topology(cfg);
    if (threef_family)
       validate_c26_3f_family_topology(cfg);
+   if (threeeplus_profile)
+      validate_c26_3eplus_topology(cfg);
    if (fc_profile)
       validate_c26_fc_topology(cfg);
    if (f0_profile)
@@ -3979,6 +4050,41 @@ static void validate_linker_config(linker_config_t *cfg)
             if (bank->hotspot == cfg->banks[j].hotspot) {
                fprintf(stderr, "vcsc-ld: duplicate bank hotspot $%04X for '%s' and '%s'\n",
                        bank->hotspot, bank->name, cfg->banks[j].name);
+               exit(1);
+            }
+         }
+      }
+   } else if (c26_topology_is_3eplus(cfg)) {
+      for (i = 0; i < cfg->bank_count; ++i) {
+         cartridge_bank_t *bank = &cfg->banks[i];
+         const topology_bank_t *top = NULL;
+         for (j = 0; j < cfg->topology_bank_count; ++j)
+            if (!strcmp(cfg->topology_banks[j].name, bank->name)) { top = &cfg->topology_banks[j]; break; }
+         if (!top) {
+            fprintf(stderr, "vcsc-ld: 3E+ bank '%s' has no topology entry\n", bank->name);
+            exit(1);
+         }
+         if (!bank->has_bankcall_descriptor) {
+            fprintf(stderr, "vcsc-ld: 3E+ bank '%s' lacks a bank-call descriptor\n", bank->name);
+            exit(1);
+         }
+         if (top->file_index == 0u) {
+            if (bank->size != 0x0400u || bank->start != 0x1C00u ||
+                bank->bankcall_descriptor != 0xffu || !bank->startup) {
+               fprintf(stderr, "vcsc-ld: 3E+ fixed bank '%s' must map $1C00 size $0400 with descriptor $FF and startup\n", bank->name);
+               exit(1);
+            }
+         } else {
+            if (bank->size != 0x0800u || bank->start != 0x1400u ||
+                bank->bankcall_descriptor != (uint8_t)(top->file_index - 1u) || bank->startup) {
+               fprintf(stderr, "vcsc-ld: 3E+ selectable bank '%s' must map $1400 size $0800 with descriptor pair index and no startup\n", bank->name);
+               exit(1);
+            }
+         }
+         if (bank->startup) startup_count++;
+         for (j = i + 1; j < cfg->bank_count; ++j) {
+            if (str_ieq(bank->name, cfg->banks[j].name)) {
+               fprintf(stderr, "vcsc-ld: duplicate BANKS entry '%s'\n", bank->name);
                exit(1);
             }
          }
@@ -11683,7 +11789,7 @@ static int bankcall_descriptor_abi_enabled(const linker_config_t *cfg)
    size_t i;
    int saw_selector = 0;
    if (!cfg) return 0;
-   if (c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg)) {
+   if (c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg)) {
       if (cfg->bank_count != cfg->topology_bank_count) return 0;
       for (i = 0; i < cfg->bank_count; ++i)
          if (!cfg->banks[i].has_bankcall_descriptor) return 0;
@@ -11712,6 +11818,7 @@ static uint16_t generic_bankcall_selector_base(const linker_config_t *cfg)
    int threef = c26_topology_is_3f(cfg);
    int threee = c26_topology_is_3e(cfg);
    int threeex = c26_topology_is_3ex(cfg);
+   int threeeplus = c26_topology_is_3eplus(cfg);
    int fc = c26_topology_is_fc(cfg);
    int f0 = c26_topology_is_f0(cfg);
 
@@ -11722,6 +11829,29 @@ static uint16_t generic_bankcall_selector_base(const linker_config_t *cfg)
 
    if (c26_topology_is_x07(cfg) || c26_topology_is_sb(cfg))
       return 0x0800u; /* All descriptor offsets stay on this page. */
+
+   if (threeeplus) {
+      /*
+       * 3E+ constrained profile: fixed 1K bank 0 at $1C00, selectable 2K pairs
+       * at $1400.  Descriptors are pair indices (0..N-2) for selectable banks
+       * and $FF for fixed bank 0.  Selection is value-written to TIA $3F.
+       */
+      for (i = 0; i < cfg->bank_count; ++i) {
+         const cartridge_bank_t *bank = &cfg->banks[i];
+         if (bank->startup) {
+            if (bank->start != 0x1C00u || bank->size != 0x0400u || bank->bankcall_descriptor != 0xffu) {
+               fprintf(stderr, "vcsc-ld: 3E+ startup bank '%s' must be $1C00 size $0400 descriptor $FF\n", bank->name);
+               exit(1);
+            }
+         } else {
+            if (bank->start != 0x1400u || bank->size != 0x0800u || bank->bankcall_descriptor >= 0xffu) {
+               fprintf(stderr, "vcsc-ld: 3E+ selectable bank '%s' must be $1400 size $0800 with pair descriptor\n", bank->name);
+               exit(1);
+            }
+         }
+      }
+      return 0u; /* 3E+ ROM writes descriptor values to TIA $3F; no selector base. */
+   }
 
    if (e0) {
       static const uint16_t expected_start[8] = {
@@ -11932,6 +12062,8 @@ static uint16_t generic_bankcall_reserved_size(const linker_config_t *cfg)
       return VCSC_M3E_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_3ex(cfg))
       return VCSC_M3EX_BANKCALL_RESERVED_SIZE;
+   if (c26_topology_is_3eplus(cfg))
+      return VCSC_M3EPLUS_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_e0(cfg))
       return VCSC_E0_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_fc(cfg))
@@ -12140,6 +12272,9 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
       The generic entry advances the stacked return address past the three-byte
       inline target.  Rewriting a same-bank instance to a plain direct JSR
       would return into that payload and execute it as opcodes. */
+   if (control == O26_RTYPE_CONTROL_JSR) {
+
+   }
    if (control == O26_RTYPE_CONTROL_JSR &&
        jsr_has_inline_bank_target(obj, image_segid, r)) {
       uint32_t address;
@@ -13265,6 +13400,22 @@ static void encode_generic_bank_jsr_block(uint8_t *table,
          source_descriptor,
          VCSC_M3EX_BANKCALL_SWITCH_OFFSET,
          VCSC_M3EX_BANKCALL_INTERNAL_JSR_OPERAND_OFFSET,
+         selector_base, canonical_base, ptr0);
+   }
+   else if (c26_topology_is_3eplus(cfg)) {
+      instantiate_bankcall_template(table,
+         vcsc_m3eplus_bankcall_template,
+         VCSC_M3EPLUS_BANKCALL_TEMPLATE_SIZE,
+         VCSC_M3EPLUS_BANKCALL_RESERVED_SIZE,
+         vcsc_m3eplus_bankcall_ptr_patches,
+         VCSC_M3EPLUS_BANKCALL_PTR_PATCH_COUNT,
+         vcsc_m3eplus_bankcall_selector_patches,
+         VCSC_M3EPLUS_BANKCALL_SELECTOR_PATCH_COUNT,
+         vcsc_m3eplus_bankcall_source_descriptor_patches,
+         VCSC_M3EPLUS_BANKCALL_SOURCE_DESCRIPTOR_PATCH_COUNT,
+         source_descriptor,
+         VCSC_M3EPLUS_BANKCALL_SWITCH_OFFSET,
+         VCSC_M3EPLUS_BANKCALL_INTERNAL_JSR_OPERAND_OFFSET,
          selector_base, canonical_base, ptr0);
    }
    else if (c26_topology_is_e0(cfg)) {

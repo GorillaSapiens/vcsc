@@ -1,0 +1,232 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+
+// Tigervision 3E+ (constrained VCSC profile).
+//
+// Real 3E+ has four independently switchable 1K segments at $1000/$1400/
+// $1800/$1C00, selected by writes to $3F (ROM) or $3E (RAM) with the top two
+// bits naming the segment and the low six bits naming the 1K bank.
+//
+// This VCSC profile keeps that hardware encoding but constrains layout for a
+// sane bankcall ABI:
+//   $1C00-$1FFF  fixed 1K ROM bank 0 (segment 3, startup/vectors/trampoline)
+//   $1400-$1BFF  selectable 2K ROM pair (segments 1+2 switched together)
+//   $1000-$13FF  512B RAM window (segment 0: read $1000-$11FF, write $1200-$13FF)
+//
+// Logical VCSC "banks" are 2K pairs (not physical 1K segments). A logical pair
+// descriptor P selects physical ROM 1K bank (2*P+1) into segment 1 and
+// (2*P+2) into segment 2. Descriptor $FF means fixed bank (no ROM switch).
+//
+// VCS_3EP_PAIRS is the number of selectable 2K ROM pairs, 1..31.
+
+parameter VCS_3EP_PAIRS;
+
+// 3E+ claims the low TIA page for mapper writes; use the $40-$7F mirror.
+alias VCS_TIA_USE_40_MIRROR 1
+include "vcs.c26"
+
+cartridge {
+   $bankcall
+   $fill:0xff $signature:3EP
+   $trampoline_offset:0x0360 $trampoline_size:0x0080
+   $vector_bridge_offset:0x03e0 $vector_bridge_size:0x0012
+   $vectors_offset:0x03fa $vectors_size:0x0006
+};
+
+// Fixed 1K startup bank (physical ROM bank 0, segment 3).
+bank bank0 {
+   $image_size:0x0400 $file_index:0 $image_offset:0 $link_start:0x1C00 $cpu_start:0x1C00 $map_size:0x0400 $startup $bankcall_descriptor:0xff
+};
+mem bank0 { $start:0x1C00 $size:0x0360 $ro $priority:2 $bank:bank0 };
+
+#if VCS_3EP_PAIRS > 0
+bank bank1 {
+   $image_size:0x0800 $file_index:1 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x00
+};
+mem bank1 { $start:0x1400 $size:0x0360 $ro $bank:bank1 };
+#endif
+#if VCS_3EP_PAIRS > 1
+bank bank2 {
+   $image_size:0x0800 $file_index:2 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x01
+};
+mem bank2 { $start:0x1400 $size:0x0360 $ro $bank:bank2 };
+#endif
+#if VCS_3EP_PAIRS > 2
+bank bank3 {
+   $image_size:0x0800 $file_index:3 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x02
+};
+mem bank3 { $start:0x1400 $size:0x0360 $ro $bank:bank3 };
+#endif
+#if VCS_3EP_PAIRS > 3
+bank bank4 {
+   $image_size:0x0800 $file_index:4 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x03
+};
+mem bank4 { $start:0x1400 $size:0x0360 $ro $bank:bank4 };
+#endif
+#if VCS_3EP_PAIRS > 4
+bank bank5 {
+   $image_size:0x0800 $file_index:5 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x04
+};
+mem bank5 { $start:0x1400 $size:0x0360 $ro $bank:bank5 };
+#endif
+#if VCS_3EP_PAIRS > 5
+bank bank6 {
+   $image_size:0x0800 $file_index:6 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x05
+};
+mem bank6 { $start:0x1400 $size:0x0360 $ro $bank:bank6 };
+#endif
+#if VCS_3EP_PAIRS > 6
+bank bank7 {
+   $image_size:0x0800 $file_index:7 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x06
+};
+mem bank7 { $start:0x1400 $size:0x0360 $ro $bank:bank7 };
+#endif
+#if VCS_3EP_PAIRS > 7
+bank bank8 {
+   $image_size:0x0800 $file_index:8 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x07
+};
+mem bank8 { $start:0x1400 $size:0x0360 $ro $bank:bank8 };
+#endif
+#if VCS_3EP_PAIRS > 8
+bank bank9 {
+   $image_size:0x0800 $file_index:9 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x08
+};
+mem bank9 { $start:0x1400 $size:0x0360 $ro $bank:bank9 };
+#endif
+#if VCS_3EP_PAIRS > 9
+bank bank10 {
+   $image_size:0x0800 $file_index:10 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x09
+};
+mem bank10 { $start:0x1400 $size:0x0360 $ro $bank:bank10 };
+#endif
+#if VCS_3EP_PAIRS > 10
+bank bank11 {
+   $image_size:0x0800 $file_index:11 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x0a
+};
+mem bank11 { $start:0x1400 $size:0x0360 $ro $bank:bank11 };
+#endif
+#if VCS_3EP_PAIRS > 11
+bank bank12 {
+   $image_size:0x0800 $file_index:12 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x0b
+};
+mem bank12 { $start:0x1400 $size:0x0360 $ro $bank:bank12 };
+#endif
+#if VCS_3EP_PAIRS > 12
+bank bank13 {
+   $image_size:0x0800 $file_index:13 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x0c
+};
+mem bank13 { $start:0x1400 $size:0x0360 $ro $bank:bank13 };
+#endif
+#if VCS_3EP_PAIRS > 13
+bank bank14 {
+   $image_size:0x0800 $file_index:14 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x0d
+};
+mem bank14 { $start:0x1400 $size:0x0360 $ro $bank:bank14 };
+#endif
+#if VCS_3EP_PAIRS > 14
+bank bank15 {
+   $image_size:0x0800 $file_index:15 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x0e
+};
+mem bank15 { $start:0x1400 $size:0x0360 $ro $bank:bank15 };
+#endif
+#if VCS_3EP_PAIRS > 15
+bank bank16 {
+   $image_size:0x0800 $file_index:16 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x0f
+};
+mem bank16 { $start:0x1400 $size:0x0360 $ro $bank:bank16 };
+#endif
+#if VCS_3EP_PAIRS > 16
+bank bank17 {
+   $image_size:0x0800 $file_index:17 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x10
+};
+mem bank17 { $start:0x1400 $size:0x0360 $ro $bank:bank17 };
+#endif
+#if VCS_3EP_PAIRS > 17
+bank bank18 {
+   $image_size:0x0800 $file_index:18 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x11
+};
+mem bank18 { $start:0x1400 $size:0x0360 $ro $bank:bank18 };
+#endif
+#if VCS_3EP_PAIRS > 18
+bank bank19 {
+   $image_size:0x0800 $file_index:19 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x12
+};
+mem bank19 { $start:0x1400 $size:0x0360 $ro $bank:bank19 };
+#endif
+#if VCS_3EP_PAIRS > 19
+bank bank20 {
+   $image_size:0x0800 $file_index:20 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x13
+};
+mem bank20 { $start:0x1400 $size:0x0360 $ro $bank:bank20 };
+#endif
+#if VCS_3EP_PAIRS > 20
+bank bank21 {
+   $image_size:0x0800 $file_index:21 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x14
+};
+mem bank21 { $start:0x1400 $size:0x0360 $ro $bank:bank21 };
+#endif
+#if VCS_3EP_PAIRS > 21
+bank bank22 {
+   $image_size:0x0800 $file_index:22 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x15
+};
+mem bank22 { $start:0x1400 $size:0x0360 $ro $bank:bank22 };
+#endif
+#if VCS_3EP_PAIRS > 22
+bank bank23 {
+   $image_size:0x0800 $file_index:23 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x16
+};
+mem bank23 { $start:0x1400 $size:0x0360 $ro $bank:bank23 };
+#endif
+#if VCS_3EP_PAIRS > 23
+bank bank24 {
+   $image_size:0x0800 $file_index:24 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x17
+};
+mem bank24 { $start:0x1400 $size:0x0360 $ro $bank:bank24 };
+#endif
+#if VCS_3EP_PAIRS > 24
+bank bank25 {
+   $image_size:0x0800 $file_index:25 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x18
+};
+mem bank25 { $start:0x1400 $size:0x0360 $ro $bank:bank25 };
+#endif
+#if VCS_3EP_PAIRS > 25
+bank bank26 {
+   $image_size:0x0800 $file_index:26 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x19
+};
+mem bank26 { $start:0x1400 $size:0x0360 $ro $bank:bank26 };
+#endif
+#if VCS_3EP_PAIRS > 26
+bank bank27 {
+   $image_size:0x0800 $file_index:27 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x1a
+};
+mem bank27 { $start:0x1400 $size:0x0360 $ro $bank:bank27 };
+#endif
+#if VCS_3EP_PAIRS > 27
+bank bank28 {
+   $image_size:0x0800 $file_index:28 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x1b
+};
+mem bank28 { $start:0x1400 $size:0x0360 $ro $bank:bank28 };
+#endif
+#if VCS_3EP_PAIRS > 28
+bank bank29 {
+   $image_size:0x0800 $file_index:29 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x1c
+};
+mem bank29 { $start:0x1400 $size:0x0360 $ro $bank:bank29 };
+#endif
+#if VCS_3EP_PAIRS > 29
+bank bank30 {
+   $image_size:0x0800 $file_index:30 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x1d
+};
+mem bank30 { $start:0x1400 $size:0x0360 $ro $bank:bank30 };
+#endif
+#if VCS_3EP_PAIRS > 30
+bank bank31 {
+   $image_size:0x0800 $file_index:31 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x1e
+};
+mem bank31 { $start:0x1400 $size:0x0360 $ro $bank:bank31 };
+#endif
+#if VCS_3EP_PAIRS > 31
+bank bank32 {
+   $image_size:0x0800 $file_index:32 $image_offset:0 $link_start:0x1400 $cpu_start:0x1400 $map_size:0x0800 $bankcall_descriptor:0x1f
+};
+mem bank32 { $start:0x1400 $size:0x0360 $ro $bank:bank32 };
+#endif

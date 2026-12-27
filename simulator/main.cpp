@@ -75,6 +75,7 @@ struct simulator_config_t {
    int fe_mapper;
    int threef_mapper;
    int threee_mapper;
+   int threeeplus_mapper;
    int fc_mapper;
    int f0_mapper;
    int x07_mapper;
@@ -115,6 +116,10 @@ static std::vector<std::vector<uint8_t>> g_cartridge_rom;
 static size_t g_e0_segment_bank[3] = {0, 0, 0};
 static int g_3e_ram_selected = 0;
 static uint8_t g_3e_ram_bank = 0;
+static uint8_t g_3eplus_segment_is_ram[4] = {0,0,0,0};
+static uint8_t g_3eplus_rom_bank[4] = {0,0,0,0}; /* 1K ROM bank number per segment */
+static uint8_t g_3eplus_ram_bank[4] = {0,0,0,0}; /* 512B RAM bank number per segment */
+static uint8_t g_3eplus_ram[64][512] = {};
 static uint8_t g_fc_pending = 0;
 static int g_fe_waiting_data = 0;
 static uint8_t g_wd_config = 0;
@@ -347,6 +352,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    cfg->fe_mapper = str_ieq(cfg->mapper, "FE");
    cfg->threef_mapper = str_ieq(cfg->mapper, "3F");
    cfg->threee_mapper = str_ieq(cfg->mapper, "3E") || str_ieq(cfg->mapper, "3EX");
+   cfg->threeeplus_mapper = str_ieq(cfg->mapper, "3E+") || str_ieq(cfg->mapper, "3EPLUS") || str_ieq(cfg->mapper, "3EP");
    cfg->fc_mapper = str_ieq(cfg->mapper, "FC");
    cfg->f0_mapper = str_ieq(cfg->mapper, "F0");
    cfg->x07_mapper = str_ieq(cfg->mapper, "X07");
@@ -358,7 +364,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
          any_hotspot = 1;
    cfg->cartridge_banked = !cfg->cartridge_direct_multi &&
       (cfg->bank_count > 1u || any_hotspot || cfg->e0_mapper || cfg->wd_mapper ||
-       cfg->fe_mapper || cfg->threef_mapper || cfg->threee_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper);
+       cfg->fe_mapper || cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper);
 
    if (cfg->bank_count == 0)
       return;
@@ -374,7 +380,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
             str_ieq(cfg->mapper, "0840") || str_ieq(cfg->mapper, "UA") ||
             str_ieq(cfg->mapper, "UASW") || str_ieq(cfg->mapper, "0FA0") ||
             cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper ||
-            cfg->threef_mapper || cfg->threee_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
+            cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
             cfg->superchip_mapper || cfg->x07_mapper || cfg->sb_mapper)) {
          fprintf(stderr, "vcsc-sim: unsupported mapper '%s'\n", cfg->mapper);
          exit(1);
@@ -413,16 +419,19 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
       size_t file_index = 0;
       uint16_t wanted_size = cfg->e0_mapper ? 0x0400u :
                              (cfg->threef_mapper || cfg->threee_mapper) ? 0x0800u : 0x1000u;
+      if (cfg->threeeplus_mapper)
+         wanted_size = cfg->banks[i].startup ? 0x0400u : 0x0800u;
       if ((cfg->cartridge_banked || cfg->cartridge_direct_multi) &&
           !cfg->cartridge_direct_multi && cfg->banks[i].size != wanted_size) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' is not %s\n",
                  cfg->mapper, cfg->banks[i].name,
+                 cfg->threeeplus_mapper ? (cfg->banks[i].startup ? "1K" : "2K") :
                  cfg->e0_mapper ? "1K" :
                  (cfg->threef_mapper || cfg->threee_mapper) ? "2K" : "4K");
          exit(1);
       }
       if ((cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
-           cfg->x07_mapper || cfg->sb_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
+           cfg->x07_mapper || cfg->sb_mapper || cfg->threeeplus_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' requires an explicit fileindex\n",
                  cfg->mapper, cfg->banks[i].name);
          exit(1);
@@ -475,6 +484,11 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    if ((cfg->threef_mapper || cfg->threee_mapper) &&
        cfg->banks[cfg->startup_bank].file_index != cfg->bank_count - 1u) {
       fprintf(stderr, "vcsc-sim: 3F/3E/3EX startup bank must be the fixed final physical/file bank\n");
+      exit(1);
+   }
+   if (cfg->threeeplus_mapper &&
+       cfg->banks[cfg->startup_bank].file_index != 0u) {
+      fprintf(stderr, "vcsc-sim: 3E+ startup bank must be the fixed 1K bank 0 ($1C00 segment)\n");
       exit(1);
    }
    if (cfg->fc_mapper && cfg->banks[cfg->startup_bank].file_index != 0u) {
@@ -1728,11 +1742,31 @@ static uint8_t wd_physical_chunk_for_address(uint16_t addr) {
    return g_wd_bank_org[g_wd_config & 7u][segment];
 }
 
+static uint8_t m3eplus_segment_for_addr(uint16_t addr) {
+   uint16_t canonical = (uint16_t)(addr & 0x1fffu);
+   return (uint8_t)((canonical - 0x1000u) >> 10); /* 0..3 */
+}
+
+static size_t m3eplus_rom_file_index_for_bank(uint8_t rom_bank) {
+   if (rom_bank == 0) return 0u;
+   return (size_t)(((rom_bank - 1u) / 2u) + 1u);
+}
+
+static uint16_t m3eplus_rom_offset_for_bank(uint8_t rom_bank, uint16_t addr) {
+   uint16_t in_seg = (uint16_t)((addr & 0x1fffu) - 0x1000u) & 0x03ffu;
+   if (rom_bank == 0) return in_seg;
+   return (uint16_t)((((rom_bank - 1u) % 2u) * 1024u) + in_seg);
+}
+
 static size_t selected_bank_index_for_address(uint16_t addr) {
    uint16_t canonical = (uint16_t)(addr & 0x1fffu);
    if (g_cfg.wd_mapper) {
       uint8_t physical_chunk = wd_physical_chunk_for_address(addr);
       return bank_index_for_file_index((size_t)(physical_chunk >> 2));
+   }
+   if (g_cfg.threeeplus_mapper) {
+      uint8_t seg = m3eplus_segment_for_addr(addr);
+      return bank_index_for_file_index(m3eplus_rom_file_index_for_bank(g_3eplus_rom_bank[seg]));
    }
    if (g_cfg.threef_mapper || g_cfg.threee_mapper) {
       if (canonical >= 0x1800u)
@@ -1757,6 +1791,10 @@ static uint16_t selected_bank_offset(uint16_t addr) {
       uint16_t window_base = (uint16_t)(0x1000u + ((canonical - 0x1000u) & 0x0c00u));
       return (uint16_t)(((physical_chunk & 3u) << 10) +
                         (canonical - window_base));
+   }
+   if (g_cfg.threeeplus_mapper) {
+      uint8_t seg = m3eplus_segment_for_addr(addr);
+      return m3eplus_rom_offset_for_bank(g_3eplus_rom_bank[seg], addr);
    }
    if (g_cfg.threef_mapper || g_cfg.threee_mapper) {
       uint16_t window_base = canonical < 0x1800u ? 0x1000u : 0x1800u;
@@ -1787,6 +1825,18 @@ static uint8_t peek_mem(uint16_t addr) {
    uint16_t offset;
    uint16_t canonical = (uint16_t)(addr & 0x1fffu);
    uint16_t ram_addr = riot_ram_canonical(addr);
+   if (g_cfg.threeeplus_mapper && canonical >= 0x1000u) {
+      uint8_t seg = m3eplus_segment_for_addr(addr);
+      uint16_t in_seg = (uint16_t)(canonical - 0x1000u) & 0x03ffu;
+      if (g_3eplus_segment_is_ram[seg]) {
+         if (in_seg < 0x0200u)
+            return g_3eplus_ram[g_3eplus_ram_bank[seg]][in_seg];
+         /* read from write alias - ignore like 3E would be odd; just return RAM */
+         return g_3eplus_ram[g_3eplus_ram_bank[seg]][in_seg - 0x0200u];
+      }
+      /* ROM segment */
+      return selected_bank_rom_byte(addr);
+   }
    if (g_cfg.threee_mapper && g_3e_ram_selected &&
        canonical >= 0x1000u && canonical < 0x1400u)
       return g_3e_ram[g_3e_ram_bank][canonical - 0x1000u];
@@ -1914,6 +1964,30 @@ void write_cb(uint16_t addr, uint8_t val) {
       }
       if (g_cfg.f0_mapper && canonical == 0x1ff0u) {
          f0_advance_bank();
+         return;
+      }
+      if (g_cfg.threeeplus_mapper && (canonical == 0x003fu || canonical == 0x003eu)) {
+         uint8_t seg = (uint8_t)((val >> 6) & 0x03u);
+         uint8_t bank = (uint8_t)(val & 0x3fu);
+         if (canonical == 0x003fu) {
+            g_3eplus_segment_is_ram[seg] = 0;
+            g_3eplus_rom_bank[seg] = bank;
+         } else {
+            g_3eplus_segment_is_ram[seg] = 1;
+            g_3eplus_ram_bank[seg] = bank;
+         }
+      }
+      if (g_cfg.threeeplus_mapper && canonical >= 0x1000u) {
+         uint8_t seg = m3eplus_segment_for_addr(addr);
+         uint16_t in_seg = (uint16_t)(canonical - 0x1000u) & 0x03ffu;
+         if (g_3eplus_segment_is_ram[seg]) {
+            if (in_seg >= 0x0200u) {
+               g_3eplus_ram[g_3eplus_ram_bank[seg]][in_seg - 0x0200u] = val;
+            }
+            /* write alias/read alias in RAM segment - ignore write */
+            return;
+         }
+         /* ROM segment - ignore write */
          return;
       }
       if (g_cfg.threef_mapper && canonical <= 0x003fu) {
@@ -2267,6 +2341,28 @@ int main (int argc, char **argv) {
             g_selected_bank = bank_index_for_file_index(opts.start_bank);
          } else {
             g_selected_bank = bank_index_for_file_index(15u);
+         }
+      }
+      else if (g_cfg.threeeplus_mapper) {
+         /* Real 3E+: segment 3 initialized to ROM bank 0. */
+         g_3eplus_segment_is_ram[0] = 0; g_3eplus_rom_bank[0] = 0; g_3eplus_ram_bank[0] = 0;
+         g_3eplus_segment_is_ram[1] = 0; g_3eplus_rom_bank[1] = 1; g_3eplus_ram_bank[1] = 0;
+         g_3eplus_segment_is_ram[2] = 0; g_3eplus_rom_bank[2] = 2; g_3eplus_ram_bank[2] = 0;
+         g_3eplus_segment_is_ram[3] = 0; g_3eplus_rom_bank[3] = 0; g_3eplus_ram_bank[3] = 0;
+         if (opts.start_bank_set) {
+            /* start bank is pair index (logical bank file index) */
+            if (opts.start_bank >= g_cfg.bank_count) {
+               fprintf(stderr, "vcsc-sim: 3E+ start bank %zu is outside 0..%zu\n",
+                       opts.start_bank, g_cfg.bank_count - 1);
+               return 1;
+            }
+            if (opts.start_bank == 0) {
+               g_3eplus_rom_bank[1] = 1; g_3eplus_rom_bank[2] = 2;
+            } else {
+               size_t p = opts.start_bank - 1;
+               g_3eplus_rom_bank[1] = (uint8_t)(2*p + 1);
+               g_3eplus_rom_bank[2] = (uint8_t)(2*p + 2);
+            }
          }
       }
       else if (g_cfg.threef_mapper || g_cfg.threee_mapper) {
