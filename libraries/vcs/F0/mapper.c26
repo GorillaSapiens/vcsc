@@ -7,7 +7,7 @@ include "vcs.c26"
 
 cartridge {
    $bankcall
-   $fill:0xff $signature:F0
+   $fill:0xff $signature:"F0"
    $trampoline_offset:0x0f00 $trampoline_size:0x0060
    // Three 48-byte vector ladders exactly fill $FF60-$FFEF.  $FFF0 is the
    // increment hotspot, so no generated instruction fetch reaches it.

@@ -418,6 +418,7 @@ static bool topology_parse_signature_flag(const ASTNode *origin, const char *tex
                                           uint8_t value[4]) {
    size_t key_len, len, i;
    const char *src;
+   int quoted = 0;
 
    if (!text || !key || !seen || !value)
       return false;
@@ -430,16 +431,28 @@ static bool topology_parse_signature_flag(const ASTNode *origin, const char *tex
    }
    src = text + key_len + 1;
    len = strlen(src);
+   if (len >= 2u && src[0] == '"' && src[len - 1u] == '"') {
+      quoted = 1;
+      src++;
+      len -= 2u;
+   }
    if (len < 1u || len > 4u)
-      error_user("[%s:%d.%d] cartridge signature must be 1-4 ASCII alphanumeric bytes",
-                 origin->file, origin->line, origin->column);
+      error_user("[%s:%d.%d] cartridge signature must be 1-4 ASCII bytes%s",
+                 origin->file, origin->line, origin->column,
+                 quoted ? "" : " (use quotes for non-alphanumeric signatures)");
    memset(value, 0, 4u);
    for (i = 0; i < len; ++i) {
       unsigned char c = (unsigned char)src[i];
-      if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-            (c >= '0' && c <= '9')))
-         error_user("[%s:%d.%d] cartridge signature must be 1-4 ASCII alphanumeric bytes",
-                    origin->file, origin->line, origin->column);
+      if (quoted) {
+         if (c < 0x20u || c == '"' || c == '\\')
+            error_user("[%s:%d.%d] cartridge signature contains unsupported quoted character",
+                       origin->file, origin->line, origin->column);
+      } else {
+         if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+               (c >= '0' && c <= '9')))
+            error_user("[%s:%d.%d] cartridge signature must be 1-4 ASCII alphanumeric bytes (use quotes for symbols like 3E+)",
+                       origin->file, origin->line, origin->column);
+      }
       value[i] = c;
    }
    *seen = true;
@@ -517,7 +530,7 @@ bool compile_cartridge_supports_bankcall(void) {
           !strcmp(compiled_cartridge_signature, "3F") ||
           !strcmp(compiled_cartridge_signature, "3E") ||
           !strcmp(compiled_cartridge_signature, "3EX") ||
-          !strcmp(compiled_cartridge_signature, "3EP") ||
+          !strcmp(compiled_cartridge_signature, "3E+") || !strcmp(compiled_cartridge_signature, "3EP") ||
           !strcmp(compiled_cartridge_signature, "FC") ||
           !strcmp(compiled_cartridge_signature, "F0") ||
           !strcmp(compiled_cartridge_signature, "E0"));
@@ -663,6 +676,7 @@ void compile_bank_decl_stmt(ASTNode *node) {
           strcmp(compiled_cartridge_signature, "3F") &&
           strcmp(compiled_cartridge_signature, "3E") &&
           strcmp(compiled_cartridge_signature, "3EX") &&
+          strcmp(compiled_cartridge_signature, "3E+") &&
           strcmp(compiled_cartridge_signature, "3EP") &&
           strcmp(compiled_cartridge_signature, "FC") &&
           strcmp(compiled_cartridge_signature, "F0") &&

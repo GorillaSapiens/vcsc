@@ -7,7 +7,7 @@ include "vcs.c26"
 
 cartridge {
    $bankcall
-   $fill:0xff $signature:FC
+   $fill:0xff $signature:"FC"
    $trampoline_offset:0x0f00 $trampoline_size:0x0070
    $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

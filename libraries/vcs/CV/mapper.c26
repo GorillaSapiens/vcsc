@@ -8,7 +8,7 @@ include "CV/ram.c26"
 // There are no selector hotspots or bank-switch state.
 mem rom { $start:0xf800 $size:0x07f8 $ro $priority:1 };
 cartridge {
-   $fill:0xff $signature:CV
+   $fill:0xff $signature:"CV"
    $vectors_offset:0x07fa $vectors_size:0x0006
 };
 bank bank0 {

@@ -13,7 +13,7 @@ include "vcs.c26"
 // addressable ROM.  bank0/$F000 is the startup/home placement island. There are
 // no selector hotspots, wrong-bank startup states, reset bridges, or trampolines.
 cartridge {
-   $fill:0xff $signature:OMNI
+   $fill:0xff $signature:"OMNI"
    $vectors_offset:0x0ffa $vectors_size:0x0006
 };
 

@@ -13,7 +13,7 @@ include "FA/ram.c26"
 // runtime $F200 and each physical bank has 3584 bytes of mapped ROM.
 
 cartridge {
-   $fill:0xff $signature:FA
+   $fill:0xff $signature:"FA"
    $bankcall
    $trampoline_offset:0x0f00 $trampoline_size:0x00e0
    $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012

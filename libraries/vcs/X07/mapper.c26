@@ -10,7 +10,7 @@ include "vcs.c26"
 // mirror. Raw TIA operands (including dummy reads) still need that care.
 cartridge {
    $bankcall
-   $fill:0xff $signature:X07
+   $fill:0xff $signature:"X07"
    $trampoline_offset:0x0f00 $trampoline_size:0x00e0
    $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

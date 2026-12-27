@@ -11,7 +11,7 @@ include "vcs.c26"
 // state-preserving NMOS absolute NOP reads rather than writes.
 cartridge {
    $bankcall
-   $fill:0xff $signature:0FA0
+   $fill:0xff $signature:"0FA0"
    $trampoline_offset:0x0f00 $trampoline_size:0x00e0
    $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

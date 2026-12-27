@@ -16,7 +16,7 @@ include "vcs.c26"
 // VCSC therefore keeps unqualified ROM in bank0 and permits reviewed direct
 // cross-bank JSRs only from main. There are no generic FE JMP/data bridges.
 cartridge {
-   $fill:0xff $signature:FE
+   $fill:0xff $signature:"FE"
    $vectors_offset:0x0ffa $vectors_size:0x0006
 };
 

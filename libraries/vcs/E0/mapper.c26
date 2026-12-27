@@ -21,7 +21,7 @@ include "vcs.c26"
 // restore a canonical state and synchronize this internal byte.
 cartridge {
    $bankcall
-   $fill:0xff $signature:E0
+   $fill:0xff $signature:"E0"
    $vector_bridge_offset:0x0340 $vector_bridge_size:0x0024
    $trampoline_offset:0x0370 $trampoline_size:0x0070
    $vectors_offset:0x03fa $vectors_size:0x0006

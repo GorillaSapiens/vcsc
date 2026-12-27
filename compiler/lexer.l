@@ -2532,7 +2532,7 @@ HEX_CHAR  \\x[0-9a-fA-F]{2}
 UNI_CHAR  \\u[0-9a-fA-F]{4}
 CHAR      \'({ANY_CHAR}|{ESC_CHAR}|{HEX_CHAR}|{UNI_CHAR})\'
 
-FLAG      \$[A-Za-z0-9_]+(:[A-Za-z0-9_]+)?
+FLAG      \$[A-Za-z0-9_]+(:([A-Za-z0-9_]+|\"[^\"]+\"))?
 
 ANY_STR   [^\n\"\\]
 ESC_STR   \\.

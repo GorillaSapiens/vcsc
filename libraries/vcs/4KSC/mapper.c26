@@ -10,7 +10,7 @@ include "4KSC/ram.c26"
 
 mem rom { $start:0xf100 $size:0x0ef8 $ro $priority:1 };
 cartridge {
-   $fill:0xff $signature:4KSC
+   $fill:0xff $signature:"4KSC"
    $vectors_offset:0x0ffa $vectors_size:0x0006
 };
 bank bank0 {

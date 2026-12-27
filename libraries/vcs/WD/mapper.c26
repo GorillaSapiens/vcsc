@@ -56,7 +56,7 @@ include "vcs.c26"
 // chunk occupies segment 0, so both compiler banks reserve offsets $000-$07F.
 cartridge {
    $bankcall
-   $fill:0xff $signature:WD
+   $fill:0xff $signature:"WD"
    $trampoline_offset:0x0f00 $trampoline_size:0x00e0
    $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

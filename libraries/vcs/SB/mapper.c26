@@ -10,7 +10,7 @@ alias VCSC_SB_BANKS 32
 
 cartridge {
    $bankcall
-   $fill:0xff $signature:SB
+   $fill:0xff $signature:"SB"
    $trampoline_offset:0x0f00 $trampoline_size:0x00e0
    $vector_bridge_offset:0x0fe0 $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006

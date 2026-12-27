@@ -8,7 +8,7 @@ include "vcs.c26"
 // to physical/file bank numbers, so bank1 is the startup/home bank.
 cartridge {
    $bankcall
-   $fill:0xff $signature:JANE
+   $fill:0xff $signature:"JANE"
    $trampoline_offset:0x0f00 $trampoline_size:0x00e0
    $vector_bridge_offset:0x0ee0 $vector_bridge_size:0x0012
    $vectors_offset:0x0ffa $vectors_size:0x0006
