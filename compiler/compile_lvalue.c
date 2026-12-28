@@ -13,6 +13,7 @@
 #include "compile.h"
 #include "compile_init.h"
 #include "compile_internal.h"
+extern uint8_t get_compiled_cartridge_bankcall_payload_bytes(void);
 #include "compile_support.h"
 #include "compile_lvalue.h"
 #include "compile_expr_info.h"
