@@ -1457,7 +1457,7 @@ static void emit_copy_scratch_to_swapram_symbol(const char *symbol, int src_offs
       snprintf(helper, sizeof(helper), "swapram_write%d", chunk);
       remember_symbol_import(helper);
       emit(&es_code, "    jsr %s\n", helper);
-      emit(&es_code, "    .banktarget %s\n", helper);
+      emit(&es_code, (get_compiled_cartridge_bankcall_payload_bytes() == 4) ? "    .banktarget4 %s\n" : "    .banktarget %s\n", helper);
       done += chunk;
    }
 }
@@ -1474,7 +1474,7 @@ static void emit_zero_swapram_symbol(const char *symbol, int size) {
    emit(&es_code, "    sta ptr2+1\n");
    remember_symbol_import("swapram_zero");
    emit(&es_code, "    jsr swapram_zero\n");
-   emit(&es_code, "    .banktarget swapram_zero\n");
+   emit(&es_code, (get_compiled_cartridge_bankcall_payload_bytes() == 4) ? "    .banktarget4 swapram_zero\n" : "    .banktarget swapram_zero\n");
 }
 
 //! @brief Emit runtime global init function for compiler initializer lowering diagnostics or output files.

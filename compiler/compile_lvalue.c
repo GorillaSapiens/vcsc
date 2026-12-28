@@ -1549,7 +1549,7 @@ bool emit_swapram_read_to_ptr2(Context *ctx, const LValueRef *src, int size) {
    snprintf(helper, sizeof(helper), "swapram_read%d", size);
    remember_symbol_import(helper);
    emit(&es_code, "    jsr %s\n", helper);
-   emit(&es_code, "    .banktarget %s\n", helper);
+   emit(&es_code, (get_compiled_cartridge_bankcall_payload_bytes() == 4) ? "    .banktarget4 %s\n" : "    .banktarget %s\n", helper);
    return true;
 }
 
@@ -1627,7 +1627,7 @@ bool emit_swapram_write_from_ptr2(Context *ctx, const LValueRef *dst, int size) 
    snprintf(helper, sizeof(helper), "swapram_write%d", size);
    remember_symbol_import(helper);
    emit(&es_code, "    jsr %s\n", helper);
-   emit(&es_code, "    .banktarget %s\n", helper);
+   emit(&es_code, (get_compiled_cartridge_bankcall_payload_bytes() == 4) ? "    .banktarget4 %s\n" : "    .banktarget %s\n", helper);
    return true;
 }
 

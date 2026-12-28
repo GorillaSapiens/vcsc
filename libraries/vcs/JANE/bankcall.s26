@@ -2,7 +2,7 @@
 ;
 ; Descriptor-ABI cross-bank JSR/RTS trampoline for Atari JANE.
 ;
-; The caller emits JSR __bankcall followed by a four-byte .banktarget payload:
+; The caller emits JSR __bankcall followed by a three-byte .banktarget payload:
 ; 16-bit target address, then the destination bank-call descriptor.  JANE uses
 ; the low byte of its selector hotspot as the descriptor: $F0,$F1,$F8,$F9 for
 ; physical/logical banks 0,1,2,3.  Selecting/restoring a bank is therefore an
@@ -44,10 +44,10 @@ __vcsc_generic_bankcall_begin:
     lda $0102,x
     sta VCSC_BANKCALL_PTR0 + 1
 
-    ; Final RTS must skip target-low, target-high, destination descriptor, and reserved byte.
+    ; Final RTS must skip target-low, target-high, and destination descriptor.
     lda $0101,x
     clc
-    adc #4
+    adc #3
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x

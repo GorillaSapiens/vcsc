@@ -15,6 +15,7 @@
 #include "compile_expr_info.h"
 #include "compile_function.h"
 #include "compile_internal.h"
+extern uint8_t get_compiled_cartridge_bankcall_payload_bytes(void);
 #include "compile_inline_specialize.h"
 #include "compile_inline_inliner.h"
 #include "compile_lvalue.h"
@@ -671,7 +672,7 @@ static bool compile_direct_symbol_call(Context *ctx, ContextEntry *dst,
          marks the following logical target word as call metadata rather than a
          forbidden cross-bank data reference. */
       emit(&es_code, "    jsr %s\n", callee_sym);
-      emit(&es_code, "    .banktarget %s\n", callee_sym);
+      emit(&es_code, (get_compiled_cartridge_bankcall_payload_bytes() == 4) ? "    .banktarget4 %s\n" : "    .banktarget %s\n", callee_sym);
       remember_symbol_import_mode("_vcsc_ptr0", true);
       if (tail_call && !tail_fallthrough) emit(&es_code, "    rts\n");
    }

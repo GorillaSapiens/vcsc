@@ -496,6 +496,8 @@ static char *topology_source_suffix(const ASTNode *node) {
 
 static char compiled_cartridge_signature[5];
 static bool compiled_cartridge_bankcall = false;
+uint8_t compiled_cartridge_bankcall_payload_bytes = 0;
+uint8_t get_compiled_cartridge_bankcall_payload_bytes(void) { return compiled_cartridge_bankcall_payload_bytes ? compiled_cartridge_bankcall_payload_bytes : 3; }
 
 //! @brief Return whether the current profile uses the descriptor bank-call ABI.
 bool compile_cartridge_supports_bankcall(void) {
@@ -598,6 +600,8 @@ void compile_cartridge_decl_stmt(ASTNode *node) {
    if (seen[BANKCALL_PAYLOAD_BYTES] && value[BANKCALL_PAYLOAD_BYTES] != 3 && value[BANKCALL_PAYLOAD_BYTES] != 4)
       error_user("[%s:%d.%d] cartridge $bankcall_payload_bytes must be 3 or 4",
                  node->file, node->line, node->column);
+   if (seen[BANKCALL_PAYLOAD_BYTES])
+      compiled_cartridge_bankcall_payload_bytes = (uint8_t)value[BANKCALL_PAYLOAD_BYTES];
    for (int f = 0; f < FIELD_COUNT; f++)
       if (seen[f]) mask |= 1u << f;
    source_suffix = topology_source_suffix(node);

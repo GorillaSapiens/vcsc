@@ -2,7 +2,7 @@
 ;
 ; Descriptor-ABI cross-bank JSR/RTS trampoline for Brazilian Fotomania 0FA0.
 ;
-; The caller emits JSR __bankcall followed by a four-byte .banktarget payload:
+; The caller emits JSR __bankcall followed by a three-byte .banktarget payload:
 ; 16-bit target address, then the destination bank-call descriptor. 0FA0 uses
 ; the low byte of its canonical selector alias as the descriptor: $A0 selects
 ; physical/file bank 0 (logical bank1) through $0FA0 and $C0 selects physical/
@@ -50,7 +50,7 @@ __vcsc_generic_bankcall_begin:
 
     lda $0101,x
     clc
-    adc #4
+    adc #3
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x

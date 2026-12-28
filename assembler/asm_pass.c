@@ -2640,8 +2640,9 @@ static int directive_emit_pass2(asm_context_t *ctx,
       return 0;
    }
 
-   if (!strcmp(dir->name, ".word") || !strcmp(dir->name, ".banktarget")) {
-      int is_banktarget = !strcmp(dir->name, ".banktarget");
+   if (!strcmp(dir->name, ".word") || !strcmp(dir->name, ".banktarget") || !strcmp(dir->name, ".banktarget4")) {
+      int is_banktarget = !strcmp(dir->name, ".banktarget") || !strcmp(dir->name, ".banktarget4");
+      int banktarget_bytes = !strcmp(dir->name, ".banktarget4") ? 2 : 1; /* desc (+restore) */
       for (node = dir->exprs; node; node = node->next) {
          if (eval_or_report(ctx, node->expr, &ctx->symbols, stmt->scope, stmt->file, logical_pc, &value, stmt))
             return -1;
@@ -2654,19 +2655,15 @@ static int directive_emit_pass2(asm_context_t *ctx,
          pc += 2;
          logical_pc += 2;
          if (is_banktarget) {
-            /* descriptor + restore descriptor filled by linker */
-            if (!emit_byte(ctx, pc, 0, stmt))
-               return -1;
-            if (rec_count < (int)sizeof(rec))
-               rec[rec_count++] = 0;
-            pc++;
-            logical_pc++;
-            if (!emit_byte(ctx, pc, 0, stmt))
-               return -1;
-            if (rec_count < (int)sizeof(rec))
-               rec[rec_count++] = 0;
-            pc++;
-            logical_pc++;
+            int bi;
+            for (bi = 0; bi < banktarget_bytes; bi++) {
+               if (!emit_byte(ctx, pc, 0, stmt))
+                  return -1;
+               if (rec_count < (int)sizeof(rec))
+                  rec[rec_count++] = 0;
+               pc++;
+               logical_pc++;
+            }
          }
       }
       if (ctx->listing)
