@@ -41,6 +41,7 @@ bank1 void draw_result(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
+      vcs_ntsc_end_vblank();
       vcs_ntsc_wait_scanlines(192);
       vcs_ntsc_begin_overscan();
       vcs_ntsc_end_overscan();
