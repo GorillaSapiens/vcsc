@@ -16,20 +16,90 @@ bank2 uint8_t bank2_probe(void) { call_count := call_count + 1; return 0x32; }
 bank3 uint8_t bank3_probe(void) { call_count := call_count + 1; return 0x33; }
 
 #ifndef SIMULATOR_TEST
+// 8-row glyphs, 1 byte per row, MSB-left as PF1-style bits (simple).
+// order: space,P,A,S,F,I,L,3,E,+
+bank0 page const uint8_t glyphs[80] := {
+   0,0,0,0,0,0,0,0,                         // space
+   0b01111110,0b01100110,0b01100110,0b00111110,0b00000110,0b00000110,0b00000110,0b00000000, // P
+   0b00111100,0b01100110,0b01100110,0b01111110,0b01100110,0b01100110,0b01100110,0b00000000, // A
+   0b00111100,0b01100110,0b00000110,0b00111100,0b01100000,0b01100110,0b00111100,0b00000000, // S
+   0b01111110,0b00000110,0b00000110,0b00111110,0b00000110,0b00000110,0b00000110,0b00000000, // F
+   0b00111100,0b00011000,0b00011000,0b00011000,0b00011000,0b00011000,0b00111100,0b00000000, // I
+   0b00000110,0b00000110,0b00000110,0b00000110,0b00000110,0b00000110,0b01111110,0b00000000, // L
+   0b00111100,0b01100110,0b01100000,0b00111000,0b01100000,0b01100110,0b00111100,0b00000000, // 3
+   0b01111110,0b00000110,0b00000110,0b00111110,0b00000110,0b00000110,0b01111110,0b00000000, // E
+   0b00000000,0b00011000,0b00011000,0b01111110,0b00011000,0b00011000,0b00000000,0b00000000  // +
+};
+
 bank0 void draw_result(void) {
+   uint8_t row;
+   uint8_t rep;
+   uint8_t c0;
+   uint8_t c1;
+   uint8_t c2;
+   uint8_t c3;
    while (1) {
       vcs_ntsc_vsync();
       vcs_ntsc_begin_vblank();
       COLUBK := failure ? 0x40 : 0xC4;
+      COLUPF := 0x0E;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0; PF1 := 0; PF2 := 0;
-      GRP0 := 0; GRP1 := 0;
-      ENAM0 := 0; ENAM1 := 0; ENABL := 0;
-      CTRLPF := 0;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0x01; // mirror/playfield simple
       diagnostic_splash_begin_visible();
       diagnostic_splash_finish_prefix();
-      vcs_ntsc_wait_scanlines(192);
+      // simple PF "PASS"/"FAIL" banner (4 glyphs, 8 rows * 6 scanlines)
+      row := 0;
+      while (row < 8) {
+         if (failure) {
+            c0 := glyphs[32 + row]; // F
+            c1 := glyphs[16 + row]; // A
+            c2 := glyphs[40 + row]; // I
+            c3 := glyphs[48 + row]; // L
+         } else {
+            c0 := glyphs[8 + row];  // P
+            c1 := glyphs[16 + row]; // A
+            c2 := glyphs[24 + row]; // S
+            c3 := glyphs[24 + row]; // S
+         }
+         rep := 0;
+         while (rep < 6) {
+            PF2 := c0;
+            PF1 := c1;
+            WSYNC := 0;
+            rep := rep + 1;
+         }
+         row := row + 1;
+      }
+      // gap
+      PF1 := 0; PF2 := 0;
+      row := 0;
+      while (row < 16) { WSYNC := 0; row := row + 1; }
+      // "3E+" small label
+      row := 0;
+      while (row < 8) {
+         c0 := glyphs[56 + row]; // 3
+         c1 := glyphs[64 + row]; // E
+         c2 := glyphs[72 + row]; // +
+         rep := 0;
+         while (rep < 3) {
+            PF2 := c0;
+            PF1 := c1;
+            WSYNC := 0;
+            rep := rep + 1;
+         }
+         row := row + 1;
+      }
+      PF1 := 0; PF2 := 0;
+      vcs_ntsc_wait_scanlines(81);
       vcs_ntsc_begin_overscan();
       diagnostic_splash_end_overscan();
    }
