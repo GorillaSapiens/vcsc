@@ -2064,10 +2064,8 @@ static int c26_topology_is_3eplus(const linker_config_t *cfg)
       return 0;
    cart = &cfg->topology_cartridge;
    return (cart->present_mask & 0x80u) &&
-          ((cart->signature[0] == '3' && cart->signature[1] == 'E' &&
-            cart->signature[2] == '+' && cart->signature[3] == 0) ||
-           (cart->signature[0] == '3' && cart->signature[1] == 'E' &&
-            cart->signature[2] == 'P' && cart->signature[3] == 0));
+          cart->signature[0] == '3' && cart->signature[1] == 'E' &&
+          cart->signature[2] == '+' && cart->signature[3] == 0;
 }
 
 //! @brief Return whether the topology is EF with the EFF EEPROM extension.

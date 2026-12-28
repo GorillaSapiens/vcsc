@@ -352,7 +352,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    cfg->fe_mapper = str_ieq(cfg->mapper, "FE");
    cfg->threef_mapper = str_ieq(cfg->mapper, "3F");
    cfg->threee_mapper = str_ieq(cfg->mapper, "3E") || str_ieq(cfg->mapper, "3EX");
-   cfg->threeeplus_mapper = str_ieq(cfg->mapper, "3E+") || str_ieq(cfg->mapper, "3EPLUS") || str_ieq(cfg->mapper, "3EP");
+   cfg->threeeplus_mapper = str_ieq(cfg->mapper, "3E+");
    cfg->fc_mapper = str_ieq(cfg->mapper, "FC");
    cfg->f0_mapper = str_ieq(cfg->mapper, "F0");
    cfg->x07_mapper = str_ieq(cfg->mapper, "X07");

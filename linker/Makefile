@@ -39,7 +39,7 @@ M3E_BANKCALL_TEMPLATE_HEADER = m3e_bankcall_template.h
 M3EX_BANKCALL_TEMPLATE_SOURCE = ../libraries/vcs/3EX/bankcall.s26
 M3EX_BANKCALL_TEMPLATE_HEADER = m3ex_bankcall_template.h
 
-M3EPLUS_BANKCALL_TEMPLATE_SOURCE = ../libraries/vcs/3EPLUS/bankcall.s26
+M3EPLUS_BANKCALL_TEMPLATE_SOURCE = ../libraries/vcs/3E+/bankcall.s26
 M3EPLUS_BANKCALL_TEMPLATE_HEADER = m3eplus_bankcall_template.h
 FC_BANKCALL_TEMPLATE_SOURCE = ../libraries/vcs/FC/bankcall.s26
 FC_BANKCALL_TEMPLATE_HEADER = fc_bankcall_template.h
@@ -59,7 +59,7 @@ ENTRY_TEMPLATE_SOURCES = \
 	../libraries/vcs/UASW/entry.s26 ../libraries/vcs/0FA0/entry.s26 \
 	../libraries/vcs/WD/entry.s26 ../libraries/vcs/3F/entry.s26 \
 	../libraries/vcs/3E/entry.s26 ../libraries/vcs/3EX/entry.s26 \
-	../libraries/vcs/3EPLUS/entry.s26 \
+	../libraries/vcs/3E+/entry.s26 \
 	../libraries/vcs/FC/entry.s26 ../libraries/vcs/F0/entry.s26 \
 	../libraries/vcs/E0/entry.s26
 
@@ -134,7 +134,7 @@ $(ENTRY_TEMPLATE_HEADER): $(ENTRY_TEMPLATE_SOURCES) $(ENTRY_TEMPLATE_GENERATOR) 
 		UASW=../libraries/vcs/UASW/entry.s26 M0FA0=../libraries/vcs/0FA0/entry.s26 \
 		WD=../libraries/vcs/WD/entry.s26 M3F=../libraries/vcs/3F/entry.s26 \
 		M3E=../libraries/vcs/3E/entry.s26 M3EX=../libraries/vcs/3EX/entry.s26 \
-		M3EPLUS=../libraries/vcs/3EPLUS/entry.s26 \
+		M3EPLUS=../libraries/vcs/3E+/entry.s26 \
 		FC=../libraries/vcs/FC/entry.s26 F0=../libraries/vcs/F0/entry.s26 \
 		E0=../libraries/vcs/E0/entry.s26
 

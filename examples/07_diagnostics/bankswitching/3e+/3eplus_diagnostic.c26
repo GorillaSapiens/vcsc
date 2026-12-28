@@ -1,0 +1,85 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+
+// Tigervision 3E+ PASS/FAIL diagnostic (constrained VCSC 3E+ profile).
+// Fixed 1K ROM is at $1C00 (bank0). Selectable 2K ROM pairs are at $1400.
+instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_PAIRS:=3)
+
+#ifndef SIMULATOR_TEST
+include "frame_ntsc.c26"
+#endif
+
+uint8_t failure;
+uint8_t call_count;
+
+bank1 uint8_t bank1_probe(void) {
+   call_count := call_count + 1;
+   return 0x31;
+}
+bank2 uint8_t bank2_probe(void) {
+   call_count := call_count + 1;
+   return 0x32;
+}
+bank3 uint8_t bank3_probe(void) {
+   call_count := call_count + 1;
+   return 0x33;
+}
+
+#ifndef SIMULATOR_TEST
+bank1 void draw_result(void) {
+   while (1) {
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      COLUBK := failure ? 0x40 : 0xC4;
+      COLUP0 := 0x0E;
+      COLUP1 := 0x0E;
+      PF0 := 0;
+      PF1 := 0;
+      PF2 := 0;
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
+      vcs_ntsc_wait_scanlines(192);
+      vcs_ntsc_begin_overscan();
+      vcs_ntsc_end_overscan();
+   }
+}
+#endif
+
+#ifdef SIMULATOR_TEST
+bank0 void simulator_done(void) {
+   while (1) {
+   }
+}
+#endif
+
+bank0 void main(void) {
+   failure := 0;
+   call_count := 0;
+
+   if (bank1_probe() != 0x31) {
+      failure := 0x01;
+   }
+
+   if (bank2_probe() != 0x32) {
+      failure := 0x11;
+   }
+
+   if (bank3_probe() != 0x33) {
+      failure := 0x30;
+   }
+   if (bank1_probe() != 0x31) {
+      failure := 0x31;
+   }
+   if (call_count != 4) {
+      failure := 0x7f;
+   }
+
+#ifdef SIMULATOR_TEST
+   asm jmp simulator_done;
+#else
+   draw_result();
+#endif
+}
