@@ -12652,9 +12652,18 @@ static void apply_segment_relocs(const input_set_t *in,
                const cartridge_bank_t *dest = target.owner_layout
                   ? bank_placement_layout_bank(cfg, target.owner_layout)
                   : unique_cartridge_bank_for_address(cfg, target.owner_address);
-               const cartridge_bank_t *source_bank =
-                  NULL;
+               const cartridge_bank_t *source_bank = NULL;
                uint8_t restore_desc = 0u;
+               {
+                  size_t _li;
+                  for (_li = 0; _li < obj->layout_count; ++_li) {
+                     const object_layout_t *ol = &obj->layouts[_li];
+                     if (ol->segid == image_segid && r->offset >= ol->image_base && r->offset < ol->image_base + ol->size) {
+                        source_bank = bank_placement_layout_bank(cfg, ol);
+                        break;
+                     }
+                  }
+               }
                if (!dest && !target.owner_layout)
                   dest = unique_cartridge_bank_for_address(cfg, target.address);
                if (r->offset + 3u >= seg->length) {
