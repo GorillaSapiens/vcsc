@@ -1488,6 +1488,13 @@ static bool link_inputs_have_3ex_topology(const strvec_t *inputs)
    /* Topology metadata retains literal "3EX\0" even though the emitted ROM
       tail uses byte size-6 for Stella's RAM-bank-count metadata. */
    return link_inputs_contain_literal(inputs, "$G33455800$");
+} 
+
+//! @brief Return whether the selected C26 topology identifies Tigervision 3E+.
+static bool link_inputs_have_3eplus_topology(const strvec_t *inputs)
+{
+   /* "3E+\0" is 33 45 2B 00. */
+   return link_inputs_contain_literal(inputs, "$G33452B00$");
 }
 
 //! @brief Return whether generated code references one of the swapram mover entry points.
@@ -1823,20 +1830,23 @@ int main(int argc, char **argv)
       {
          bool threee = link_inputs_have_3e_topology(&link_inputs);
          bool threeex = link_inputs_have_3ex_topology(&link_inputs);
-         if ((threee || threeex) && link_inputs_need_swapram_helpers(&link_inputs)) {
-            const char *provider = threeex ? "__vcsc_3ex_swapram_provider" : "__vcsc_3e_swapram_provider";
+         bool threeeplus = link_inputs_have_3eplus_topology(&link_inputs);
+         if ((threee || threeex || threeeplus) && link_inputs_need_swapram_helpers(&link_inputs)) {
+            const char *provider = threeex ? "__vcsc_3ex_swapram_provider" :
+                                   threeeplus ? "__vcsc_3eplus_swapram_provider" :
+                                   "__vcsc_3e_swapram_provider";
             if (!link_inputs_contain_literal(&link_inputs, provider)) {
                char vcs_4k_dir[PATH_MAX];
                char vcs_root[PATH_MAX];
                char helper_path[PATH_MAX];
                const char *helper_obj;
-               const char *mapper = threeex ? "3EX" : "3E";
+               const char *mapper = threeex ? "3EX" : threeeplus ? "3E+" : "3E";
                path_dirname(vcs_profile_path, vcs_4k_dir, sizeof(vcs_4k_dir));
                path_dirname(vcs_4k_dir, vcs_root, sizeof(vcs_root));
                join_path3(helper_path, sizeof(helper_path), vcs_root, mapper, "swapram.s26");
                if (!path_is_accessible(helper_path, R_OK))
                   die("%s swapram access requires mapper helper '%s'", mapper, helper_path);
-               helper_obj = temp_store_make_file(&temps, threeex ? "3ex_swapram" : "3e_swapram", ".o26");
+               helper_obj = temp_store_make_file(&temps, threeex ? "3ex_swapram" : threeeplus ? "3eplus_swapram" : "3e_swapram", ".o26");
                run_as(as_path, &opt, runtime_inc, helper_path, helper_obj);
                strvec_push(&link_inputs, helper_obj);
             }
