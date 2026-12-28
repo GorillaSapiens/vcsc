@@ -1,139 +1,53 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 
-// Tigervision 3E+ PASS/FAIL diagnostic (constrained VCSC 3E+ profile).
-// Fixed 1K ROM is at $1C00 (bank0). Selectable 2K ROM pairs are at $1400.
-instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_PAIRS:=3)
+// Tigervision 3E+ PASS/FAIL diagnostic (constrained VCSC 3E+ profile, 256-ID model).
+instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=4)
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
 include "../splash.c26"
-include "fonts/default_decimal.c26"
-instantiate "six_glyph_big_wide_component.c26" as status_result
-instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
 #endif
 
 uint8_t failure;
 uint8_t call_count;
 
-bank1 uint8_t bank1_probe(void) {
-   call_count := call_count + 1;
-   return 0x31;
-}
-bank2 uint8_t bank2_probe(void) {
-   call_count := call_count + 1;
-   return 0x32;
-}
-bank3 uint8_t bank3_probe(void) {
-   call_count := call_count + 1;
-   return 0x33;
-}
+bank1 uint8_t bank1_probe(void) { call_count := call_count + 1; return 0x31; }
+bank2 uint8_t bank2_probe(void) { call_count := call_count + 1; return 0x32; }
+bank3 uint8_t bank3_probe(void) { call_count := call_count + 1; return 0x33; }
 
 #ifndef SIMULATOR_TEST
-include "status_font.c26"
-
-inline void load_pass(void) {
-   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
-   status_result_pointers[1] := (uint16_t)&status_glyphs[16];
-   status_result_pointers[2] := (uint16_t)&status_glyphs[32];
-   status_result_pointers[3] := (uint16_t)&status_glyphs[48];
-   status_result_pointers[4] := (uint16_t)&status_glyphs[48];
-   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
-}
-
-inline void load_fail(void) {
-   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
-   status_result_pointers[1] := (uint16_t)&status_glyphs[64];
-   status_result_pointers[2] := (uint16_t)&status_glyphs[80];
-   status_result_pointers[3] := (uint16_t)&status_glyphs[96];
-   status_result_pointers[4] := (uint16_t)&status_glyphs[112];
-   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
-}
-
-include "cart_type_font.c26"
-
-inline void load_mapper_type(void) {
-   // " 3E+  "
-   cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
-   cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[8];
-   cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[16];
-   cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[24];
-   cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
-   cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
-}
-
-bank2 void draw_result(void) {
-   status_result_score := 0;
-   cart_type_score := 0;
-   status_result_init();
-   cart_type_init();
+bank0 void draw_result(void) {
    while (1) {
       vcs_ntsc_vsync();
       vcs_ntsc_begin_vblank();
-      status_result_vblank();
-      cart_type_vblank();
-      if (failure) {
-         load_fail();
-      }
-      else {
-         load_pass();
-      }
-      load_mapper_type();
-      status_result_color := 0x0E;
-      COLUBK := failure ? 0x20 : 0xC4;
+      COLUBK := failure ? 0x40 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
-      PF0 := 0;
-      PF1 := 0;
-      PF2 := 0;
-      GRP0 := 0;
-      GRP1 := 0;
-      ENAM0 := 0;
-      ENAM1 := 0;
-      ENABL := 0;
+      PF0 := 0; PF1 := 0; PF2 := 0;
+      GRP0 := 0; GRP1 := 0;
+      ENAM0 := 0; ENAM1 := 0; ENABL := 0;
       CTRLPF := 0;
       diagnostic_splash_begin_visible();
       diagnostic_splash_finish_prefix();
-      status_result_draw();
-      vcs_ntsc_component_handoff();
-      cart_type_draw();
-      vcs_ntsc_wait_scanlines(81);
+      vcs_ntsc_wait_scanlines(192);
       vcs_ntsc_begin_overscan();
-      status_result_overscan();
-      cart_type_overscan();
       diagnostic_splash_end_overscan();
    }
 }
 #endif
 
 #ifdef SIMULATOR_TEST
-bank0 void simulator_done(void) {
-   while (1) {
-   }
-}
+bank0 void simulator_done(void) { while (1) { } }
 #endif
 
 bank0 void main(void) {
    failure := 0;
    call_count := 0;
-
-   if (bank1_probe() != 0x31) {
-      failure := 0x01;
-   }
-
-   if (bank2_probe() != 0x32) {
-      failure := 0x11;
-   }
-
-   if (bank3_probe() != 0x33) {
-      failure := 0x30;
-   }
-   if (bank1_probe() != 0x31) {
-      failure := 0x31;
-   }
-   if (call_count != 4) {
-      failure := 0x7f;
-   }
-
+   if (bank1_probe() != 0x31) { failure := 0x01; }
+   if (bank2_probe() != 0x32) { failure := 0x11; }
+   if (bank3_probe() != 0x33) { failure := 0x30; }
+   if (bank1_probe() != 0x31) { failure := 0x31; }
+   if (call_count != 4) { failure := 0x7f; }
 #ifdef SIMULATOR_TEST
    asm jmp simulator_done;
 #else

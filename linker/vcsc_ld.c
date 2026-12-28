@@ -2554,7 +2554,7 @@ static void validate_c26_3f_family_topology(const linker_config_t *cfg)
    }
 }
 
-//! @brief Validate constrained 3E+ topology (fixed 1K at $1C00, selectable 2K pairs at $1400).
+//! @brief Validate 3E+ topology (256 logical IDs, 1K banks).
 static void validate_c26_3eplus_topology(const linker_config_t *cfg)
 {
    size_t i;
@@ -2562,40 +2562,27 @@ static void validate_c26_3eplus_topology(const linker_config_t *cfg)
 
    for (i = 0; i < cfg->topology_bank_count; ++i) {
       const topology_bank_t *bank = &cfg->topology_banks[i];
+      uint16_t start = (uint16_t)(bank->link_start & 0x1fffu);
       if (bank->has_selector) {
          fprintf(stderr,
-                 "vcsc-ld: 3E+ bank '%s' must not use address-only $select_access metadata; selection is value-written TIA state\n",
+                 "vcsc-ld: 3E+ bank '%s' must not use $select_access metadata; selection is value-written TIA state\n",
                  bank->name);
          exit(1);
       }
-      if (bank->file_index == 0u) {
-         if (bank->image_size != 0x0400u || bank->image_offset != 0 ||
-             bank->map_size != 0x0400u || bank->cpu_start != 0x1C00u ||
-             (bank->link_start & 0x1fffu) != 0x1C00u) {
-            fprintf(stderr,
-                    "vcsc-ld: 3E+ fixed bank '%s' must be one fully mapped 1K chunk at $1C00-$1FFF\n",
-                    bank->name);
-            exit(1);
-         }
-         if (!bank->startup) {
-            fprintf(stderr,
-                    "vcsc-ld: 3E+ fixed bank '%s' must be the startup/home bank\n",
-                    bank->name);
-            exit(1);
-         }
+      if (bank->image_size != 0x0400u || bank->image_offset != 0 ||
+          bank->map_size != 0x0400u ||
+          (start != 0x1000u && start != 0x1400u && start != 0x1800u && start != 0x1C00u) ||
+          bank->cpu_start != start) {
+         fprintf(stderr,
+                 "vcsc-ld: 3E+ bank '%s' must be one fully mapped 1K bank at $1000/$1400/$1800/$1C00\n",
+                 bank->name);
+         exit(1);
+      }
+      if (bank->startup) {
          startup_count++;
-      } else {
-         if (bank->image_size != 0x0800u || bank->image_offset != 0 ||
-             bank->map_size != 0x0800u || bank->cpu_start != 0x1400u ||
-             (bank->link_start & 0x1fffu) != 0x1400u) {
+         if (start != 0x1C00u) {
             fprintf(stderr,
-                    "vcsc-ld: 3E+ selectable bank '%s' must be one fully mapped 2K pair at $1400-$1BFF\n",
-                    bank->name);
-            exit(1);
-         }
-         if (bank->startup) {
-            fprintf(stderr,
-                    "vcsc-ld: 3E+ selectable bank '%s' must not be startup\n",
+                    "vcsc-ld: 3E+ startup bank '%s' must be in segment 3 ($1C00)\n",
                     bank->name);
             exit(1);
          }
@@ -2603,7 +2590,7 @@ static void validate_c26_3eplus_topology(const linker_config_t *cfg)
    }
    if (startup_count != 1u) {
       fprintf(stderr,
-              "vcsc-ld: 3E+ topology requires fixed 1K bank 0 as the single startup/home bank\n");
+              "vcsc-ld: 3E+ topology requires exactly one startup bank in segment 3 ($1C00)\n");
       exit(1);
    }
 }
@@ -4075,34 +4062,37 @@ static void validate_linker_config(linker_config_t *cfg)
    } else if (c26_topology_is_3eplus(cfg)) {
       for (i = 0; i < cfg->bank_count; ++i) {
          cartridge_bank_t *bank = &cfg->banks[i];
-         const topology_bank_t *top = NULL;
-         for (j = 0; j < cfg->topology_bank_count; ++j)
-            if (!strcmp(cfg->topology_banks[j].name, bank->name)) { top = &cfg->topology_banks[j]; break; }
-         if (!top) {
-            fprintf(stderr, "vcsc-ld: 3E+ bank '%s' has no topology entry\n", bank->name);
-            exit(1);
-         }
+         uint16_t seg;
+         uint16_t expected_start;
          if (!bank->has_bankcall_descriptor) {
             fprintf(stderr, "vcsc-ld: 3E+ bank '%s' lacks a bank-call descriptor\n", bank->name);
             exit(1);
          }
-         if (top->file_index == 0u) {
-            if (bank->size != 0x0400u || bank->start != 0x1C00u ||
-                bank->bankcall_descriptor != 0xffu || !bank->startup) {
-               fprintf(stderr, "vcsc-ld: 3E+ fixed bank '%s' must map $1C00 size $0400 with descriptor $FF and startup\n", bank->name);
-               exit(1);
-            }
-         } else {
-            if (bank->size != 0x0800u || bank->start != 0x1400u ||
-                bank->bankcall_descriptor != (uint8_t)(top->file_index - 1u) || bank->startup) {
-               fprintf(stderr, "vcsc-ld: 3E+ selectable bank '%s' must map $1400 size $0800 with descriptor pair index and no startup\n", bank->name);
-               exit(1);
-            }
+         if (bank->size != 0x0400u) {
+            fprintf(stderr, "vcsc-ld: 3E+ bank '%s' must be 1K ($0400)\n", bank->name);
+            exit(1);
+         }
+         seg = (uint16_t)((bank->bankcall_descriptor >> 6) & 0x03u);
+         expected_start = (uint16_t)(0x1000u + seg * 0x0400u);
+         if (bank->start != expected_start) {
+            fprintf(stderr, "vcsc-ld: 3E+ bank '%s' descriptor $%02X requires start $%04X (got $%04X)\n",
+                    bank->name, bank->bankcall_descriptor, expected_start, bank->start);
+            exit(1);
+         }
+         if (bank->startup && seg != 3u) {
+            fprintf(stderr, "vcsc-ld: 3E+ startup bank '%s' must be in segment 3 ($1C00)\n", bank->name);
+            exit(1);
          }
          if (bank->startup) startup_count++;
          for (j = i + 1; j < cfg->bank_count; ++j) {
             if (str_ieq(bank->name, cfg->banks[j].name)) {
                fprintf(stderr, "vcsc-ld: duplicate BANKS entry '%s'\n", bank->name);
+               exit(1);
+            }
+            if (cfg->banks[j].has_bankcall_descriptor &&
+                cfg->banks[j].bankcall_descriptor == bank->bankcall_descriptor) {
+               fprintf(stderr, "vcsc-ld: duplicate 3E+ bank descriptor $%02X for '%s' and '%s'\n",
+                       bank->bankcall_descriptor, bank->name, cfg->banks[j].name);
                exit(1);
             }
          }
@@ -11851,28 +11841,20 @@ static uint16_t generic_bankcall_selector_base(const linker_config_t *cfg)
       return 0x0800u; /* All descriptor offsets stay on this page. */
 
    if (threeeplus) {
-      /*
-       * 3E+ constrained profile: fixed 1K bank 0 at $1C00, selectable 2K pairs
-       * at $1400.  Descriptors are pair indices (0..N-2) for selectable banks
-       * and $FF for fixed bank 0.  Selection is value-written to TIA $3F.
-       */
+      /* 3E+ 256-ID model: 1K banks at $1000/$1400/$1800/$1C00. Descriptor is
+       * logical ID (segment*64 + phys), written to $3F. */
       for (i = 0; i < cfg->bank_count; ++i) {
          const cartridge_bank_t *bank = &cfg->banks[i];
-         if (bank->startup) {
-            if (bank->start != 0x1C00u || bank->size != 0x0400u || bank->bankcall_descriptor != 0xffu) {
-               fprintf(stderr, "vcsc-ld: 3E+ startup bank '%s' must be $1C00 size $0400 descriptor $FF\n", bank->name);
-               exit(1);
-            }
-         } else {
-            if (bank->start != 0x1400u || bank->size != 0x0800u || bank->bankcall_descriptor >= 0xffu) {
-               fprintf(stderr, "vcsc-ld: 3E+ selectable bank '%s' must be $1400 size $0800 with pair descriptor\n", bank->name);
-               exit(1);
-            }
+         uint16_t seg = (uint16_t)((bank->bankcall_descriptor >> 6) & 0x03u);
+         uint16_t expected_start = (uint16_t)(0x1000u + seg * 0x0400u);
+         if (bank->start != expected_start || bank->size != 0x0400u) {
+            fprintf(stderr, "vcsc-ld: 3E+ bank '%s' must be 1K at $%04X for descriptor $%02X\n",
+                    bank->name, expected_start, bank->bankcall_descriptor);
+            exit(1);
          }
       }
       return 0u; /* 3E+ ROM writes descriptor values to TIA $3F; no selector base. */
    }
-
    if (e0) {
       static const uint16_t expected_start[8] = {
          0x1000u, 0x1400u, 0x1000u, 0x1400u,

@@ -1748,14 +1748,13 @@ static uint8_t m3eplus_segment_for_addr(uint16_t addr) {
 }
 
 static size_t m3eplus_rom_file_index_for_bank(uint8_t rom_bank) {
-   if (rom_bank == 0) return 0u;
-   return (size_t)(((rom_bank - 1u) / 2u) + 1u);
+   /* 256-ID flat model: file_index == physical 1K ROM bank number. */
+   return (size_t)rom_bank;
 }
 
 static uint16_t m3eplus_rom_offset_for_bank(uint8_t rom_bank, uint16_t addr) {
-   uint16_t in_seg = (uint16_t)((addr & 0x1fffu) - 0x1000u) & 0x03ffu;
-   if (rom_bank == 0) return in_seg;
-   return (uint16_t)((((rom_bank - 1u) % 2u) * 1024u) + in_seg);
+   (void)rom_bank;
+   return (uint16_t)(((addr & 0x1fffu) - 0x1000u) & 0x03ffu);
 }
 
 static size_t selected_bank_index_for_address(uint16_t addr) {
@@ -2344,24 +2343,24 @@ int main (int argc, char **argv) {
          }
       }
       else if (g_cfg.threeeplus_mapper) {
-         /* Real 3E+: segment 3 initialized to ROM bank 0. */
-         g_3eplus_segment_is_ram[0] = 0; g_3eplus_rom_bank[0] = 0; g_3eplus_ram_bank[0] = 0;
-         g_3eplus_segment_is_ram[1] = 0; g_3eplus_rom_bank[1] = 1; g_3eplus_ram_bank[1] = 0;
-         g_3eplus_segment_is_ram[2] = 0; g_3eplus_rom_bank[2] = 2; g_3eplus_ram_bank[2] = 0;
+         /* 256-ID flat model: default to phys0 in each segment.
+            Entry stub will normalize ROM segment selections. */
+         g_3eplus_segment_is_ram[0] = 1; g_3eplus_rom_bank[0] = 0; g_3eplus_ram_bank[0] = 0;
+         g_3eplus_segment_is_ram[1] = 0; g_3eplus_rom_bank[1] = 0; g_3eplus_ram_bank[1] = 0;
+         g_3eplus_segment_is_ram[2] = 0; g_3eplus_rom_bank[2] = 0; g_3eplus_ram_bank[2] = 0;
          g_3eplus_segment_is_ram[3] = 0; g_3eplus_rom_bank[3] = 0; g_3eplus_ram_bank[3] = 0;
          if (opts.start_bank_set) {
-            /* start bank is pair index (logical bank file index) */
             if (opts.start_bank >= g_cfg.bank_count) {
                fprintf(stderr, "vcsc-sim: 3E+ start bank %zu is outside 0..%zu\n",
                        opts.start_bank, g_cfg.bank_count - 1);
                return 1;
             }
-            if (opts.start_bank == 0) {
-               g_3eplus_rom_bank[1] = 1; g_3eplus_rom_bank[2] = 2;
-            } else {
-               size_t p = opts.start_bank - 1;
-               g_3eplus_rom_bank[1] = (uint8_t)(2*p + 1);
-               g_3eplus_rom_bank[2] = (uint8_t)(2*p + 2);
+            size_t bi = bank_index_for_file_index(opts.start_bank);
+            if (bi < g_cfg.bank_count) {
+               uint8_t seg = (uint8_t)(((g_cfg.banks[bi].start - 0x1000u) >> 10) & 3u);
+               uint8_t phys = g_cfg.banks[bi].has_file_index ? (uint8_t)(g_cfg.banks[bi].file_index & 0x3fu) : 0u;
+               g_3eplus_segment_is_ram[seg] = 0;
+               g_3eplus_rom_bank[seg] = phys;
             }
          }
       }

@@ -1,23 +1,23 @@
 ; This file is covered under CC0-1.0. See libraries/LICENSE.txt.
-;
-; 3E+ constrained profile entry normalization.
-; Hardware initializes segment 3 ($1C00-$1FFF) to ROM bank 0.  Other segments
-; are not guaranteed.  Normalize segment 1/2 to logical pair 0 (physical ROM
-; 1K banks 1/2) and segment 0 to RAM bank 0.
 
-; TEMPLATE ASSEMBLY ORIGIN ONLY.
-; $6000 is never executed or presented to the 6507 bus.
-.segmentdef "CODE", $6000, $0020
+.segmentdef "CODE", $6000, $0100
 .segment "CODE"
 
 .export __vcsc_mapper_entry_begin
 .export __vcsc_mapper_entry_end
 
 __vcsc_mapper_entry_begin:
-    lda #$41          ; segment 1 ($1400), ROM bank 1
-    sta $3F
-    lda #$82          ; segment 2 ($1800), ROM bank 2
-    sta $3F
-    lda #$00          ; segment 0 ($1000), RAM bank 0
+    ; Normalize 3E+ segment selections on cold start.
+    ; Segment 0 RAM bank 0.
+    lda #$00
     sta $3E
+    ; Segment 1 ROM bank 0.
+    lda #$40
+    sta $3F
+    ; Segment 2 ROM bank 0.
+    lda #$80
+    sta $3F
+    ; Segment 3 ROM bank 0.
+    lda #$C0
+    sta $3F
 __vcsc_mapper_entry_end:
