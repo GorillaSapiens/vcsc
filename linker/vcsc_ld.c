@@ -2068,6 +2068,24 @@ static int c26_topology_is_3eplus(const linker_config_t *cfg)
           cart->signature[2] == '+' && cart->signature[3] == 0;
 }
 
+//! @brief Effective 3E+ trampoline offset for a bank (selectable 2K banks use +$0400).
+static uint16_t c26_trampoline_offset_for_bank(const linker_config_t *cfg, const cartridge_bank_t *bank)
+{
+   uint16_t off = cfg->trampoline_offset;
+   if (c26_topology_is_3eplus(cfg) && bank && bank->size == 0x0800u)
+      off = (uint16_t)(off + 0x0400u);
+   return off;
+}
+
+//! @brief Effective 3E+ vector-bridge offset for a bank (selectable 2K banks use +$0400).
+static uint16_t c26_vector_bridge_offset_for_bank(const linker_config_t *cfg, const cartridge_bank_t *bank)
+{
+   uint16_t off = cfg->vector_bridge_offset;
+   if (c26_topology_is_3eplus(cfg) && bank && bank->size == 0x0800u)
+      off = (uint16_t)(off + 0x0400u);
+   return off;
+}
+
 //! @brief Return whether the topology is EF with the EFF EEPROM extension.
 static int c26_topology_is_eff(const linker_config_t *cfg)
 {
@@ -4349,12 +4367,14 @@ static void validate_linker_config(linker_config_t *cfg)
          continue;
       {
          uint32_t mem_end = (uint32_t)mem->start + mem->size;
+         uint16_t tramp_off = c26_trampoline_offset_for_bank(cfg, bank);
+         uint16_t bridge_off = c26_vector_bridge_offset_for_bank(cfg, bank);
          uint16_t logical_trampoline =
-            (uint16_t)(bank->start + cfg->trampoline_offset);
+            (uint16_t)(bank->start + tramp_off);
          uint32_t logical_trampoline_end =
             (uint32_t)logical_trampoline + cfg->trampoline_size;
          uint16_t logical_bridge =
-            (uint16_t)(bank->start + cfg->vector_bridge_offset);
+            (uint16_t)(bank->start + bridge_off);
          uint32_t logical_bridge_end =
             (uint32_t)logical_bridge + vector_bridge_size_for_config(cfg);
          if (mem->start < logical_trampoline_end && logical_trampoline < mem_end) {
@@ -12297,7 +12317,7 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
                  "vcsc-ld: internal error: inline bank target reached without reserved generic bank-call block\n");
          exit(1);
       }
-      address = (uint32_t)source_bank->start + cfg->trampoline_offset;
+      address = (uint32_t)source_bank->start + c26_trampoline_offset_for_bank(cfg, source_bank);
       if (address > 0xFFFFu) {
          fprintf(stderr,
                  "vcsc-ld: generated generic JSR trampoline address overflow\n");
@@ -12449,7 +12469,7 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
       }
       entry = find_or_add_bank_jsr_trampoline_entry(layout, cfg, target,
                                                     source_bank, final_bank);
-      address = (uint32_t)source_bank->start + cfg->trampoline_offset +
+      address = (uint32_t)source_bank->start + c26_trampoline_offset_for_bank(cfg, source_bank) +
                 entry->table_offset;
       if (address > 0xFFFFu) {
          fprintf(stderr, "vcsc-ld: generated JSR trampoline address overflow\n");
@@ -13693,6 +13713,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
       if (layout->bank_trampoline_used > 0) {
          uint8_t *trampoline;
          size_t j;
+         uint16_t startup_tramp_off = c26_trampoline_offset_for_bank(cfg, startup);
          trampoline = (uint8_t *)xmalloc(layout->bank_trampoline_used);
          memset(trampoline, cfg->cartridge_fill_value, layout->bank_trampoline_used);
          /* Generated below per bank because descriptor-ABI trampoline copies
@@ -13700,9 +13721,9 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
          for (j = 0; j < layout->bank_trampoline_entry_count; ++j) {
             const bank_trampoline_entry_t *entry = &layout->bank_trampoline_entries[j];
             uint16_t canonical_entry = (uint16_t)(startup->start +
-               cfg->trampoline_offset + entry->table_offset);
+               startup_tramp_off + entry->table_offset);
             uint16_t canonical_pointer = (uint16_t)(startup->start +
-               cfg->trampoline_offset + entry->table_offset + 13u);
+               startup_tramp_off + entry->table_offset + 13u);
             if ((canonical_pointer & 0x00FFu) == 0x00FFu) {
                fprintf(stderr,
                        "vcsc-ld: generated inline JMP target pointer at $%04X triggers the NMOS page-wrap bug\n",
@@ -13713,10 +13734,11 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
                                   canonical_entry, canonical_pointer);
          }
          for (j = 0; j < cfg->bank_count; ++j) {
-            uint16_t bank_trampoline = (uint16_t)(cfg->banks[j].start + cfg->trampoline_offset);
+            uint16_t bank_tramp_off = c26_trampoline_offset_for_bank(cfg, &cfg->banks[j]);
+            uint16_t bank_trampoline = (uint16_t)(cfg->banks[j].start + bank_tramp_off);
             if (layout->bank_generic_jsr_used) {
                uint16_t ptr0 = lookup_global_addr(layout, "_vcsc_ptr0");
-               uint16_t canonical_base = (uint16_t)(startup->start + cfg->trampoline_offset);
+               uint16_t canonical_base = (uint16_t)(startup->start + startup_tramp_off);
                uint16_t selector_base = c26_topology_is_e0(cfg)
                   ? lookup_global_addr(layout, "_vcsc_e0_state")
                   : generic_bankcall_selector_base(cfg);
@@ -13731,7 +13753,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
          free(trampoline);
       }
 
-      bridge_base = (uint16_t)(startup->start + cfg->vector_bridge_offset);
+      bridge_base = (uint16_t)(startup->start + c26_vector_bridge_offset_for_bank(cfg, startup));
       if (build_mapper_entry(cfg, startup, mapper_entry, mapper_entry_size) != mapper_entry_size) {
          fprintf(stderr, "vcsc-ld: mapper entry size changed during bridge generation\n");
          exit(1);
@@ -13756,7 +13778,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
 
       for (i = 0; i < cfg->bank_count; ++i) {
          uint16_t bank_bridge =
-            (uint16_t)(cfg->banks[i].start + cfg->vector_bridge_offset);
+            (uint16_t)(cfg->banks[i].start + c26_vector_bridge_offset_for_bank(cfg, &cfg->banks[i]));
          uint16_t bank_vectors =
             (uint16_t)(cfg->banks[i].start + cfg->banks[i].size - 6u);
          size_t plane = link_image_plane_for_bank_name(cfg, cfg->banks[i].name);

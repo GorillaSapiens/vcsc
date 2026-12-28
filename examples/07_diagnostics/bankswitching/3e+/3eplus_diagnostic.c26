@@ -6,6 +6,10 @@ instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_PAIRS:=3)
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
+include "../splash.c26"
+include "fonts/default_decimal.c26"
+instantiate "six_glyph_big_wide_component.c26" as status_result
+instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
 #endif
 
 uint8_t failure;
@@ -25,11 +29,57 @@ bank3 uint8_t bank3_probe(void) {
 }
 
 #ifndef SIMULATOR_TEST
-bank1 void draw_result(void) {
+include "status_font.c26"
+
+inline void load_pass(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := (uint16_t)&status_glyphs[16];
+   status_result_pointers[2] := (uint16_t)&status_glyphs[32];
+   status_result_pointers[3] := (uint16_t)&status_glyphs[48];
+   status_result_pointers[4] := (uint16_t)&status_glyphs[48];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+}
+
+inline void load_fail(void) {
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := (uint16_t)&status_glyphs[64];
+   status_result_pointers[2] := (uint16_t)&status_glyphs[80];
+   status_result_pointers[3] := (uint16_t)&status_glyphs[96];
+   status_result_pointers[4] := (uint16_t)&status_glyphs[112];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+}
+
+include "cart_type_font.c26"
+
+inline void load_mapper_type(void) {
+   // " 3E+  "
+   cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[8];
+   cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[16];
+   cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[24];
+   cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
+}
+
+bank2 void draw_result(void) {
+   status_result_score := 0;
+   cart_type_score := 0;
+   status_result_init();
+   cart_type_init();
    while (1) {
       vcs_ntsc_vsync();
       vcs_ntsc_begin_vblank();
-      COLUBK := failure ? 0x40 : 0xC4;
+      status_result_vblank();
+      cart_type_vblank();
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
+      load_mapper_type();
+      status_result_color := 0x0E;
+      COLUBK := failure ? 0x20 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
       PF0 := 0;
@@ -41,10 +91,16 @@ bank1 void draw_result(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
-      vcs_ntsc_end_vblank();
-      vcs_ntsc_wait_scanlines(192);
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
+      status_result_draw();
+      vcs_ntsc_component_handoff();
+      cart_type_draw();
+      vcs_ntsc_wait_scanlines(81);
       vcs_ntsc_begin_overscan();
-      vcs_ntsc_end_overscan();
+      status_result_overscan();
+      cart_type_overscan();
+      diagnostic_splash_end_overscan();
    }
 }
 #endif

@@ -8,7 +8,8 @@ VCSC_BUILD_DEPS := $(VCSC) $(ROOT)/compiler/vcsc-cc1 $(ROOT)/assembler/vcsc-as \
 SOURCE := 3eplus_diagnostic.c26
 TARGET := 3eplus_diagnostic.bin
 all: $(TARGET)
-$(TARGET): $(SOURCE) $(VCSC_BUILD_DEPS)
+$(TARGET): ../splash.c26
+$(TARGET): $(SOURCE) $(VCSC_BUILD_DEPS) status_font.c26 cart_type_font.c26
 	$(VCSC) -I $(VCS_DIR) -Map 3eplus_diagnostic.map $(SOURCE) -o $@
 
 clean:
