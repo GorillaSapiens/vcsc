@@ -4,13 +4,9 @@
 ;
 ; Logical bank ID = (segment << 6) | phys_bank (0-255), written directly to
 ; $3F (ROM select). No $FF sentinel, no pinning.
-;   segment 0: $1000 (ID 0-63)
-;   segment 1: $1400 (ID 64-127)
-;   segment 2: $1800 (ID 128-191)
-;   segment 3: $1C00 (ID 192-255)
 ;
-; The trampoline is copied into every bank. switch_and_jump/bankreturn execute
-; from the stable startup bank copy (segment 3, $1C00).
+; Payload (4 bytes): target_lo, target_hi, target_desc, restore_desc
+; restore_desc is the logical ID to restore in the target segment on return.
 
 .ifndef VCSC_BANKCALL_PTR0
 VCSC_BANKCALL_PTR0 = $0080
@@ -40,19 +36,22 @@ __vcsc_generic_bankcall_begin:
     lda $0102,x
     sta VCSC_BANKCALL_PTR0 + 1
 
-    ; Final RTS must skip target-low, target-high, and destination descriptor.
+    ; Final RTS must skip target-low, target-high, target-desc, restore-desc.
     lda $0101,x
     clc
-    adc #3
+    adc #4
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x
 @return_adjusted:
 
     ; Read payload before any segment change.
-    ldy #3
+    ldy #4
     lda (VCSC_BANKCALL_PTR0),y
-    tax                         ; destination descriptor (logical ID)
+    pha                         ; restore descriptor
+    dey
+    lda (VCSC_BANKCALL_PTR0),y
+    tax                         ; destination descriptor
     dey
     lda (VCSC_BANKCALL_PTR0),y
     pha
@@ -62,10 +61,6 @@ __vcsc_generic_bankcall_begin:
     pla
     sta VCSC_BANKCALL_PTR0 + 1
 
-    ; Baked source descriptor (logical ID).
-    lda #VCSC_BANKCALL_SOURCE_DESCRIPTOR
-    pha
-
     ; Patched by linker to the stable switch helper.
     jsr __vcsc_generic_bankcall_switch_and_jump
 
@@ -74,7 +69,7 @@ __vcsc_generic_bankreturn:
     sta VCSC_BANKCALL_PTR0
     stx VCSC_BANKCALL_PTR0 + 1
     pla
-    tax
+    tax                         ; restore descriptor
     stx $3F
     lda VCSC_BANKCALL_PTR0
     ldx VCSC_BANKCALL_PTR0 + 1
@@ -82,7 +77,6 @@ __vcsc_generic_bankreturn:
 
 __vcsc_generic_bankcall_switch_and_jump:
     ; Stable-bank copy. Force return to stable bankreturn copy.
-    ; Preserve destination descriptor in Y while TSX borrows X.
     txa
     tay
     tsx

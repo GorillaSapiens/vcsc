@@ -1786,11 +1786,11 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
                }
                off += 2;
                if (is_banktarget) {
-                  if (!buf_write_byte(buf, off, 0)) {
-                     writer_error(wr->ctx, stmt, "failed to reserve .banktarget descriptor byte");
+                  if (!buf_write_byte(buf, off, 0) || !buf_write_byte(buf, off + 1, 0)) {
+                     writer_error(wr->ctx, stmt, "failed to reserve .banktarget descriptor bytes");
                      return 0;
                   }
-                  off++;
+                  off += 2;
                }
             }
             return 1;

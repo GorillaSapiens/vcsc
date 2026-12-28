@@ -420,12 +420,12 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
       uint16_t wanted_size = cfg->e0_mapper ? 0x0400u :
                              (cfg->threef_mapper || cfg->threee_mapper) ? 0x0800u : 0x1000u;
       if (cfg->threeeplus_mapper)
-         wanted_size = cfg->banks[i].startup ? 0x0400u : 0x0800u;
+         wanted_size = 0x0400u;
       if ((cfg->cartridge_banked || cfg->cartridge_direct_multi) &&
           !cfg->cartridge_direct_multi && cfg->banks[i].size != wanted_size) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' is not %s\n",
                  cfg->mapper, cfg->banks[i].name,
-                 cfg->threeeplus_mapper ? (cfg->banks[i].startup ? "1K" : "2K") :
+                 cfg->threeeplus_mapper ? "1K" :
                  cfg->e0_mapper ? "1K" :
                  (cfg->threef_mapper || cfg->threee_mapper) ? "2K" : "4K");
          exit(1);

@@ -11027,7 +11027,7 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
             if (image->relocs[i].offset == target->image_base + at + 1u &&
                 jsr_has_inline_bank_target(obj, target->image_segid, &image->relocs[i]))
                inline_target = 1;
-         if (inline_target) size += 3;
+         if (inline_target) size += 4;
       }
       if (!restores && (access == NMOS_ACCESS_WRITE || access == NMOS_ACCESS_RMW)) {
          nmos_addr_mode_t mode = (nmos_addr_mode_t)nmos6502_addr_mode[op];
@@ -11186,7 +11186,7 @@ static int resident_restore_cell_entries(const linker_config_t *cfg, input_set_t
                 resident_tail_operand(in, obj, rel, replica_reloc_word(image, rel), &delta) != target || delta)
                return 0;
             payload = jsr_has_inline_bank_target(obj, source->image_segid, rel);
-            if (payload) size += 3;
+            if (payload) size += 4;
             if (rel != candidate && !payload && !rel->checked_resident_jsr) return 0;
             keep_cell[pc] = rel == candidate || (!payload && rel->checked_resident_jsr);
             break;
@@ -11661,7 +11661,7 @@ static int resident_prove_site_y(input_set_t *in, object_file_t *obj,
       if (op == 0x20 || op == 0x4c) {
          const reloc_t *rel;
          if (!resident_restore_operand(image, at, 3, &rel) || !rel) return 0;
-         if (op == 0x20 && jsr_has_inline_bank_target(obj, source->image_segid, rel)) size += 3;
+         if (op == 0x20 && jsr_has_inline_bank_target(obj, source->image_segid, rel)) size += 4;
       }
       else if (op == 0x6c || op == 0x40) return 0;
       else if (nmos6502_is_branch(op)) {
@@ -12652,18 +12652,29 @@ static void apply_segment_relocs(const input_set_t *in,
                const cartridge_bank_t *dest = target.owner_layout
                   ? bank_placement_layout_bank(cfg, target.owner_layout)
                   : unique_cartridge_bank_for_address(cfg, target.owner_address);
+               const cartridge_bank_t *source_bank =
+                  NULL;
+               uint8_t restore_desc = 0u;
                if (!dest && !target.owner_layout)
                   dest = unique_cartridge_bank_for_address(cfg, target.address);
-               if (r->offset + 2u >= seg->length) {
-                  fprintf(stderr, "vcsc-ld: .banktarget descriptor byte is out of range in %s\n", who);
+               if (r->offset + 3u >= seg->length) {
+                  fprintf(stderr, "vcsc-ld: .banktarget descriptor bytes are out of range in %s\n", who);
                   exit(1);
                }
                if (bankcall_descriptor_abi_enabled(cfg) && (!dest || !dest->has_bankcall_descriptor)) {
                   fprintf(stderr, "vcsc-ld: descriptor-ABI .banktarget in %s has no destination descriptor\n", who);
                   exit(1);
                }
+               if (source_bank && source_bank->has_bankcall_descriptor && dest && dest->has_bankcall_descriptor) {
+                  uint8_t src_seg = (uint8_t)((source_bank->bankcall_descriptor >> 6) & 0x03u);
+                  uint8_t dst_seg = (uint8_t)((dest->bankcall_descriptor >> 6) & 0x03u);
+                  restore_desc = (src_seg == dst_seg)
+                     ? source_bank->bankcall_descriptor
+                     : (uint8_t)(dst_seg << 6); /* default mapping for target segment */
+               }
                seg->data[r->offset + 2u] = dest && dest->has_bankcall_descriptor
                   ? dest->bankcall_descriptor : 0u;
+               seg->data[r->offset + 3u] = restore_desc;
             }
             break;
          default:
