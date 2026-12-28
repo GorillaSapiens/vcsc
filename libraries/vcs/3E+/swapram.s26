@@ -1,0 +1,118 @@
+; This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+;
+; Fixed-bank byte movers for 3E+ swap RAM (segment 0, 512B banks).
+;
+; Compiler/private ABI:
+;   arg0 = logical swapram address bits 16..23
+;   ptr1 = logical swapram address bits 0..15
+;   ptr2 = ordinary CPU-addressable source/destination buffer
+;
+; Logical address = bank*512 + offset.  Writing the derived 6-bit bank selector
+; to TIA $3E selects that RAM bank in segment 0 ($1000).  Reads use
+; $1000-$11FF; writes use $1200-$13FF.
+; Runs from startup/fixed ROM so switching segment 0 is safe.
+
+.include "vcsc-runtime.inc"
+.importzp _vcsc_arg0, _vcsc_ptr1, _vcsc_ptr2
+
+.export __vcsc_3eplus_swapram_provider
+.export swapram_read1
+.export swapram_read2
+.export swapram_read3
+.export swapram_read4
+.export swapram_write1
+.export swapram_write2
+.export swapram_write3
+.export swapram_write4
+.export swapram_zero
+
+.segment "STARTUP"
+
+__vcsc_3eplus_swapram_provider:
+swapram_read1:
+    ldy #1
+    bne swapram_read_common
+swapram_read2:
+    ldy #2
+    bne swapram_read_common
+swapram_read3:
+    ldy #3
+    bne swapram_read_common
+swapram_read4:
+    ldy #4
+
+swapram_read_common:
+    ; Save offset bit 8, derive 512B bank selector (bits 9..14).
+    lda _vcsc_ptr1+1
+    and #$01
+    pha
+    lda _vcsc_ptr1+1
+    lsr
+    sta $3E
+    ; Rebuild ptr1 as read alias $1000 + 9-bit offset.
+    pla
+    ora #$10
+    sta _vcsc_ptr1+1
+    dey
+@read_loop:
+    lda (_vcsc_ptr1),y
+    sta (_vcsc_ptr2),y
+    dey
+    bpl @read_loop
+    rts
+
+swapram_write1:
+    ldy #1
+    bne swapram_write_common
+swapram_write2:
+    ldy #2
+    bne swapram_write_common
+swapram_write3:
+    ldy #3
+    bne swapram_write_common
+swapram_write4:
+    ldy #4
+
+swapram_write_common:
+    lda _vcsc_ptr1+1
+    and #$01
+    pha
+    lda _vcsc_ptr1+1
+    lsr
+    sta $3E
+    ; Rebuild ptr1 as write alias $1200 + 9-bit offset.
+    pla
+    ora #$12
+    sta _vcsc_ptr1+1
+    dey
+@write_loop:
+    lda (_vcsc_ptr2),y
+    sta (_vcsc_ptr1),y
+    dey
+    bpl @write_loop
+    rts
+
+swapram_zero:
+    lda _vcsc_ptr1+1
+    and #$01
+    pha
+    lda _vcsc_ptr1+1
+    lsr
+    sta $3E
+    pla
+    ora #$12
+    sta _vcsc_ptr1+1
+    ; ptr2 is byte count (1..512). Zero descending.
+    ldy #0
+    lda #0
+@zero_loop:
+    sta (_vcsc_ptr1),y
+    iny
+    bne @zero_next
+    ; crossed page; decrement high count not needed for <=512
+@zero_next:
+    dec _vcsc_ptr2
+    bne @zero_loop
+    dec _vcsc_ptr2+1
+    bpl @zero_loop
+    rts
