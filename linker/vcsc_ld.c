@@ -626,6 +626,8 @@ static int topology_metadata_has_prefix(const char *name)
    return name &&
       (strncmp(name, CARTRIDGE_TOPOLOGY_META_PREFIX,
                sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX) - 1) == 0 ||
+       strncmp(name, CARTRIDGE_TOPOLOGY_META_PREFIX_V2,
+               sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX_V2) - 1) == 0 ||
        strncmp(name, CARTRIDGE_TOPOLOGY_META_PREFIX_V1,
                sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX_V1) - 1) == 0 ||
        strncmp(name, BANK_TOPOLOGY_META_PREFIX,
@@ -1397,15 +1399,19 @@ static int parse_cartridge_topology_metadata(const char *name,
                                              topology_cartridge_t *out)
 {
    const char *p;
-   unsigned int mask, fill, to, ts, bo, bs, vo, vs, g0, g1, g2, g3;
+   unsigned int mask, fill, to, ts, bo, bs, vo, vs, g0, g1, g2, g3, nbytes = 0;
    int consumed = 0;
    int version;
    if (!name || !out)
       return 0;
    if (strncmp(name, CARTRIDGE_TOPOLOGY_META_PREFIX,
                sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX) - 1) == 0) {
-      version = 2;
+      version = 3;
       p = name + sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX) - 1;
+   } else if (strncmp(name, CARTRIDGE_TOPOLOGY_META_PREFIX_V2,
+                      sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX_V2) - 1) == 0) {
+      version = 2;
+      p = name + sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX_V2) - 1;
    } else if (strncmp(name, CARTRIDGE_TOPOLOGY_META_PREFIX_V1,
                       sizeof(CARTRIDGE_TOPOLOGY_META_PREFIX_V1) - 1) == 0) {
       version = 1;
@@ -1414,11 +1420,19 @@ static int parse_cartridge_topology_metadata(const char *name,
       return 0;
    }
    g0 = g1 = g2 = g3 = 0;
-   if (version == 2) {
+   if (version >= 2) {
       if (sscanf(p, "P%2X$F%2X$T%4X$Z%4X$B%4X$Y%4X$V%4X$W%4X$G%2X%2X%2X%2X%n",
                  &mask, &fill, &to, &ts, &bo, &bs, &vo, &vs,
-                 &g0, &g1, &g2, &g3, &consumed) != 12)
+                 &g0, &g1, &g2, &g3, &consumed) != 12) {
+         fprintf(stderr, "DEBUG bad main\n");
          return -1;
+      }
+      if (version == 3 && p[consumed] == '$' && p[consumed+1] == 'K') {
+         char h1 = p[consumed+2], h2 = p[consumed+3];
+         int v1 = (h1 >= '0' && h1 <= '9') ? h1-'0' : (h1 >= 'A' && h1 <= 'F') ? h1-'A'+10 : (h1 >= 'a' && h1 <= 'f') ? h1-'a'+10 : -1;
+         int v2 = (h2 >= '0' && h2 <= '9') ? h2-'0' : (h2 >= 'A' && h2 <= 'F') ? h2-'A'+10 : (h2 >= 'a' && h2 <= 'f') ? h2-'a'+10 : -1;
+         if (v1 >= 0 && v2 >= 0) { nbytes = (unsigned int)(v1*16 + v2); consumed += 4; }
+      }
    } else if (sscanf(p, "P%2X$F%2X$T%4X$Z%4X$B%4X$Y%4X$V%4X$W%4X%n",
                      &mask, &fill, &to, &ts, &bo, &bs, &vo, &vs,
                      &consumed) != 8) {
@@ -1441,6 +1455,7 @@ static int parse_cartridge_topology_metadata(const char *name,
    out->signature[1] = (uint8_t)g1;
    out->signature[2] = (uint8_t)g2;
    out->signature[3] = (uint8_t)g3;
+   out->bankcall_payload_bytes = (uint8_t)nbytes;
    return 1;
 }
 
@@ -1513,6 +1528,7 @@ static int topology_cartridge_equal(const topology_cartridge_t *a,
           a->fill_value == b->fill_value &&
           a->trampoline_offset == b->trampoline_offset &&
           a->trampoline_size == b->trampoline_size &&
+          a->bankcall_payload_bytes == b->bankcall_payload_bytes &&
           a->vector_bridge_offset == b->vector_bridge_offset &&
           a->vector_bridge_size == b->vector_bridge_size &&
           a->vectors_offset == b->vectors_offset &&
@@ -1549,8 +1565,8 @@ static void collect_c26_topology(linker_config_t *cfg, const input_set_t *in)
          topology_bank_t bank;
          int parsed = parse_cartridge_topology_metadata(symbol, &cart);
          if (parsed < 0) {
-            fprintf(stderr, "vcsc-ld: malformed cartridge topology metadata in %s\n",
-                    obj->origin);
+            fprintf(stderr, "vcsc-ld: malformed cartridge topology metadata in %s (%s)\n",
+                    obj->origin, symbol);
             exit(1);
          }
          if (parsed > 0) {
@@ -2180,6 +2196,9 @@ static void apply_c26_topology_to_linker_config(linker_config_t *cfg)
       cfg->has_trampoline_offset = 1;
       cfg->has_trampoline_size = 1;
       cfg->has_vector_bridge_offset = 1;
+      cfg->bankcall_payload_bytes = cfg->topology_cartridge.bankcall_payload_bytes;
+      if (cfg->bankcall_payload_bytes == 0)
+         cfg->bankcall_payload_bytes = 4; /* default/legacy */
    }
 
    /* Keep one logical placement record for every CPU-mapped C26 output region,
@@ -12654,7 +12673,7 @@ static void apply_segment_relocs(const input_set_t *in,
                   : unique_cartridge_bank_for_address(cfg, target.owner_address);
                if (!dest && !target.owner_layout)
                   dest = unique_cartridge_bank_for_address(cfg, target.address);
-               if (r->offset + 2u >= seg->length) {
+               if (r->offset + 3u >= seg->length) {
                   fprintf(stderr, "vcsc-ld: .banktarget descriptor bytes are out of range in %s\n", who);
                   exit(1);
                }
@@ -12664,6 +12683,7 @@ static void apply_segment_relocs(const input_set_t *in,
                }
                seg->data[r->offset + 2u] = dest && dest->has_bankcall_descriptor
                   ? dest->bankcall_descriptor : 0u;
+               seg->data[r->offset + 3u] = 0u; /* restore desc (used by 3E+ trampoline ABI) */
             }
             break;
          default:

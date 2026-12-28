@@ -42,7 +42,7 @@ __vcsc_generic_bankcall_begin:
     ; Skip target-low, target-high, and destination descriptor on final RTS.
     lda $0101,x
     clc
-    adc #3
+    adc #4
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x

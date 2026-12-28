@@ -51,10 +51,10 @@ __vcsc_generic_bankcall_begin:
     lda $0102,x
     sta VCSC_BANKCALL_PTR0 + 1
 
-    ; Final RTS must skip target-low, target-high, and destination descriptor.
+    ; Final RTS must skip target-low, target-high, destination descriptor, and reserved byte.
     lda $0101,x
     clc
-    adc #3
+    adc #4
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x

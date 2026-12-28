@@ -2,7 +2,7 @@
 ;
 ; Descriptor-ABI cross-bank JSR/RTS trampoline for UASW.
 ;
-; The caller emits JSR __bankcall followed by a three-byte .banktarget payload:
+; The caller emits JSR __bankcall followed by a four-byte .banktarget payload:
 ; 16-bit target address, then the destination bank-call descriptor. UASW uses
 ; the selector offset from $0200 as the descriptor, with UA's association
 ; reversed: $40 selects physical/logical bank 0 and $20 selects bank 1.
@@ -48,7 +48,7 @@ __vcsc_generic_bankcall_begin:
 
     lda $0101,x
     clc
-    adc #3
+    adc #4
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x

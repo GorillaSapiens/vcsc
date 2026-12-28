@@ -75,7 +75,8 @@
 #define MEM_DECL_META_PREFIX_V5 "__memdecl$V5$"
 #define MEM_DECL_META_PREFIX "__memdecl$V6$"
 #define CARTRIDGE_TOPOLOGY_META_PREFIX_V1 "__cartmeta$V1$"
-#define CARTRIDGE_TOPOLOGY_META_PREFIX "__cartmeta$V2$"
+#define CARTRIDGE_TOPOLOGY_META_PREFIX_V2 "__cartmeta$V2$"
+#define CARTRIDGE_TOPOLOGY_META_PREFIX "__cartmeta$V3$"
 #define BANK_TOPOLOGY_META_PREFIX_V1 "__bankmeta$V1$"
 #define BANK_TOPOLOGY_META_PREFIX "__bankmeta$V3$"
 #define COMPONENT_CONSTRAINT_META_PREFIX "__componentmeta$V1$"
@@ -174,6 +175,7 @@ typedef struct {
    uint16_t vectors_offset;
    uint16_t vectors_size;
    uint8_t signature[4];
+   uint8_t bankcall_payload_bytes; /* 3 or 4; 0 = legacy/default */
    char source[MAX_PATH];
    char declaration[MAX_PATH + 32];
 } topology_cartridge_t;
@@ -197,6 +199,7 @@ typedef struct {
    uint16_t trampoline_size;
    int has_trampoline_offset;
    int has_trampoline_size;
+   uint8_t bankcall_payload_bytes;
    int cartridge_banked;
    int call_stack_enabled;
    char call_stack_region[MAX_NAME];

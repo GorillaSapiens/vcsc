@@ -378,7 +378,7 @@ void compile_function_decl(ASTNode *node) {
    current_call_graph_node = saved_call_graph_node;
 }
 
-#define CARTRIDGE_TOPOLOGY_META_PREFIX "__cartmeta$V2$"
+#define CARTRIDGE_TOPOLOGY_META_PREFIX "__cartmeta$V3$"
 #define BANK_TOPOLOGY_META_PREFIX "__bankmeta$V3$"
 
 static Set *emitted_topology_metadata;
@@ -539,11 +539,11 @@ bool compile_cartridge_supports_bankcall(void) {
 //! @brief Lower one output-wide cartridge declaration to linker-visible metadata.
 void compile_cartridge_decl_stmt(ASTNode *node) {
    const ASTNode *flags = node && node->count ? node->children[0] : NULL;
-   enum { FILL, TRAMP_O, TRAMP_Z, BRIDGE_O, BRIDGE_Z, VECTORS_O, VECTORS_Z, SIGNATURE, FIELD_COUNT };
+   enum { FILL, TRAMP_O, TRAMP_Z, BRIDGE_O, BRIDGE_Z, VECTORS_O, VECTORS_Z, SIGNATURE, BANKCALL_PAYLOAD_BYTES, FIELD_COUNT };
    static const char *keys[FIELD_COUNT] = {
       "$fill", "$trampoline_offset", "$trampoline_size",
       "$vector_bridge_offset", "$vector_bridge_size",
-      "$vectors_offset", "$vectors_size", "$signature"
+      "$vectors_offset", "$vectors_size", "$signature", "$bankcall_payload_bytes"
    };
    bool seen[FIELD_COUNT] = { false };
    unsigned int value[FIELD_COUNT] = { 0 };
@@ -573,6 +573,9 @@ void compile_cartridge_decl_stmt(ASTNode *node) {
       if (!matched && topology_parse_signature_flag(node, text, keys[SIGNATURE],
                                                     &seen[SIGNATURE], signature))
          matched = true;
+      if (!matched && topology_parse_numeric_flag(node, text, keys[BANKCALL_PAYLOAD_BYTES], 4,
+                                                  &seen[BANKCALL_PAYLOAD_BYTES], &value[BANKCALL_PAYLOAD_BYTES]))
+         matched = true;
       if (!matched)
          error_user("[%s:%d.%d] cartridge declaration has unknown flag '%s'",
                     node->file, node->line, node->column, text ? text : "?");
@@ -592,14 +595,18 @@ void compile_cartridge_decl_stmt(ASTNode *node) {
       error_user("[%s:%d.%d] cartridge generated ranges require matching offset and size flags",
                  node->file, node->line, node->column);
    }
+   if (seen[BANKCALL_PAYLOAD_BYTES] && value[BANKCALL_PAYLOAD_BYTES] != 3 && value[BANKCALL_PAYLOAD_BYTES] != 4)
+      error_user("[%s:%d.%d] cartridge $bankcall_payload_bytes must be 3 or 4",
+                 node->file, node->line, node->column);
    for (int f = 0; f < FIELD_COUNT; f++)
       if (seen[f]) mask |= 1u << f;
    source_suffix = topology_source_suffix(node);
    snprintf(symbol, sizeof(symbol),
-            CARTRIDGE_TOPOLOGY_META_PREFIX "P%02X$F%02X$T%04X$Z%04X$B%04X$Y%04X$V%04X$W%04X$G%02X%02X%02X%02X%s",
+            CARTRIDGE_TOPOLOGY_META_PREFIX "P%02X$F%2X$T%04X$Z%04X$B%04X$Y%04X$V%04X$W%04X$G%02X%02X%02X%02X$K%02X%s",
             mask, value[FILL], value[TRAMP_O], value[TRAMP_Z],
             value[BRIDGE_O], value[BRIDGE_Z], value[VECTORS_O], value[VECTORS_Z],
-            signature[0], signature[1], signature[2], signature[3], source_suffix);
+            signature[0], signature[1], signature[2], signature[3],
+            seen[BANKCALL_PAYLOAD_BYTES] ? value[BANKCALL_PAYLOAD_BYTES] : 0u, source_suffix);
    free(source_suffix);
    emit_topology_metadata_symbol(symbol);
 }

@@ -15,6 +15,9 @@
 .ifndef VCSC_BANKCALL_PTR0
 VCSC_BANKCALL_PTR0 = $0080
 .endif
+.ifndef VCSC_BANKCALL_PTR1
+VCSC_BANKCALL_PTR1 = $0082
+.endif
 .ifndef VCSC_BANKCALL_SOURCE_DESCRIPTOR
 VCSC_BANKCALL_SOURCE_DESCRIPTOR = $C0
 .endif
@@ -40,10 +43,10 @@ __vcsc_generic_bankcall_begin:
     lda $0102,x
     sta VCSC_BANKCALL_PTR0 + 1
 
-    ; Final RTS must skip target-low, target-high, and destination descriptor.
+    ; Final RTS must skip target-low, target-high, destination descriptor, and reserved byte.
     lda $0101,x
     clc
-    adc #3
+    adc #4
     sta $0101,x
     bcc.same @return_adjusted
     inc $0102,x
@@ -62,7 +65,9 @@ __vcsc_generic_bankcall_begin:
     pla
     sta VCSC_BANKCALL_PTR0 + 1
 
-    ; Baked source descriptor (logical ID).
+    ; Save dest desc for restore computation, then source desc.
+    txa
+    pha
     lda #VCSC_BANKCALL_SOURCE_DESCRIPTOR
     pha
 
@@ -74,6 +79,19 @@ __vcsc_generic_bankreturn:
     sta VCSC_BANKCALL_PTR0
     stx VCSC_BANKCALL_PTR0 + 1
     pla
+    tay
+    pla
+    and #$C0
+    sta VCSC_BANKCALL_PTR1
+    tya
+    and #$C0
+    cmp VCSC_BANKCALL_PTR1
+    beq @restore_source
+    lda VCSC_BANKCALL_PTR1
+    bne @do_restore
+@restore_source:
+    tya
+@do_restore:
     tax
     stx $3F
     lda VCSC_BANKCALL_PTR0
