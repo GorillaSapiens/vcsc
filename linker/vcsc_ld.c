@@ -12652,21 +12652,9 @@ static void apply_segment_relocs(const input_set_t *in,
                const cartridge_bank_t *dest = target.owner_layout
                   ? bank_placement_layout_bank(cfg, target.owner_layout)
                   : unique_cartridge_bank_for_address(cfg, target.owner_address);
-               const cartridge_bank_t *source_bank = NULL;
-               uint8_t restore_desc = 0u;
-               {
-                  size_t _li;
-                  for (_li = 0; _li < obj->layout_count; ++_li) {
-                     const object_layout_t *ol = &obj->layouts[_li];
-                     if (ol->segid == image_segid && r->offset >= ol->image_base && r->offset < ol->image_base + ol->size) {
-                        source_bank = bank_placement_layout_bank(cfg, ol);
-                        break;
-                     }
-                  }
-               }
                if (!dest && !target.owner_layout)
                   dest = unique_cartridge_bank_for_address(cfg, target.address);
-               if (r->offset + 3u >= seg->length) {
+               if (r->offset + 2u >= seg->length) {
                   fprintf(stderr, "vcsc-ld: .banktarget descriptor bytes are out of range in %s\n", who);
                   exit(1);
                }
@@ -12674,16 +12662,8 @@ static void apply_segment_relocs(const input_set_t *in,
                   fprintf(stderr, "vcsc-ld: descriptor-ABI .banktarget in %s has no destination descriptor\n", who);
                   exit(1);
                }
-               if (source_bank && source_bank->has_bankcall_descriptor && dest && dest->has_bankcall_descriptor) {
-                  uint8_t src_seg = (uint8_t)((source_bank->bankcall_descriptor >> 6) & 0x03u);
-                  uint8_t dst_seg = (uint8_t)((dest->bankcall_descriptor >> 6) & 0x03u);
-                  restore_desc = (src_seg == dst_seg)
-                     ? source_bank->bankcall_descriptor
-                     : (uint8_t)(dst_seg << 6); /* default mapping for target segment */
-               }
                seg->data[r->offset + 2u] = dest && dest->has_bankcall_descriptor
                   ? dest->bankcall_descriptor : 0u;
-               seg->data[r->offset + 3u] = restore_desc;
             }
             break;
          default:

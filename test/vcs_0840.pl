@@ -68,7 +68,7 @@ $mk =~ /^\s*stella\s+-dev\.settings\s+1\s+-dev\.stats\s+1\s+-dev\.tv\.jitter\s+0
 my $pt=read_file($profile);
 $pt =~ /cartridge\s*\{\s*\$bankcall/s &&
 index($pt,'VCSC_INLINE_BANKCALL') < 0 &&
-$pt =~ /\$signature:0840\b/ &&
+$pt =~ /\$signature:"0840"/ &&
 $pt =~ /bank\s+bank0\s*\{.*?\$file_index:0.*?\$select_access:0x0800\s+\$bankcall_descriptor:0x00\s+\$startup/s &&
 $pt =~ /bank\s+bank1\s*\{.*?\$file_index:1.*?\$select_access:0x0840\s+\$bankcall_descriptor:0x40/s &&
 $pt =~ /\$vector_bridge_offset:0x0fe0\s+\$vector_bridge_size:0x0012/

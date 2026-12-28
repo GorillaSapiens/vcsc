@@ -2654,13 +2654,7 @@ static int directive_emit_pass2(asm_context_t *ctx,
          pc += 2;
          logical_pc += 2;
          if (is_banktarget) {
-            /* target descriptor + restore descriptor (linker-filled) */
-            if (!emit_byte(ctx, pc, 0, stmt))
-               return -1;
-            if (rec_count < (int)sizeof(rec))
-               rec[rec_count++] = 0;
-            pc++;
-            logical_pc++;
+            /* bank descriptor filled by linker */
             if (!emit_byte(ctx, pc, 0, stmt))
                return -1;
             if (rec_count < (int)sizeof(rec))
