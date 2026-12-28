@@ -11,9 +11,18 @@ include "../splash.c26"
 uint8_t failure;
 uint8_t call_count;
 
-bank1 uint8_t bank1_probe(void) { call_count := call_count + 1; return 0x31; }
-bank2 uint8_t bank2_probe(void) { call_count := call_count + 1; return 0x32; }
-bank3 uint8_t bank3_probe(void) { call_count := call_count + 1; return 0x33; }
+bank1 uint8_t bank1_probe(void) {
+   call_count := call_count + 1;
+   return 0x31;
+}
+bank2 uint8_t bank2_probe(void) {
+   call_count := call_count + 1;
+   return 0x32;
+}
+bank3 uint8_t bank3_probe(void) {
+   call_count := call_count + 1;
+   return 0x33;
+}
 
 #ifndef SIMULATOR_TEST
 // 8-row glyphs, 1 byte per row, MSB-left as PF1-style bits (simple).
@@ -64,8 +73,9 @@ bank0 void draw_result(void) {
             c1 := glyphs[16 + row]; // A
             c2 := glyphs[40 + row]; // I
             c3 := glyphs[48 + row]; // L
-         } else {
-            c0 := glyphs[8 + row];  // P
+         }
+         else {
+            c0 := glyphs[8 + row]; // P
             c1 := glyphs[16 + row]; // A
             c2 := glyphs[24 + row]; // S
             c3 := glyphs[24 + row]; // S
@@ -80,9 +90,13 @@ bank0 void draw_result(void) {
          row := row + 1;
       }
       // gap
-      PF1 := 0; PF2 := 0;
+      PF1 := 0;
+      PF2 := 0;
       row := 0;
-      while (row < 16) { WSYNC := 0; row := row + 1; }
+      while (row < 16) {
+         WSYNC := 0;
+         row := row + 1;
+      }
       // "3E+" small label
       row := 0;
       while (row < 8) {
@@ -98,7 +112,8 @@ bank0 void draw_result(void) {
          }
          row := row + 1;
       }
-      PF1 := 0; PF2 := 0;
+      PF1 := 0;
+      PF2 := 0;
       vcs_ntsc_wait_scanlines(81);
       vcs_ntsc_begin_overscan();
       diagnostic_splash_end_overscan();
@@ -107,17 +122,30 @@ bank0 void draw_result(void) {
 #endif
 
 #ifdef SIMULATOR_TEST
-bank0 void simulator_done(void) { while (1) { } }
+bank0 void simulator_done(void) {
+   while (1) {
+   }
+}
 #endif
 
 bank0 void main(void) {
    failure := 0;
    call_count := 0;
-   if (bank1_probe() != 0x31) { failure := 0x01; }
-   if (bank2_probe() != 0x32) { failure := 0x11; }
-   if (bank3_probe() != 0x33) { failure := 0x30; }
-   if (bank1_probe() != 0x31) { failure := 0x31; }
-   if (call_count != 4) { failure := 0x7f; }
+   if (bank1_probe() != 0x31) {
+      failure := 0x01;
+   }
+   if (bank2_probe() != 0x32) {
+      failure := 0x11;
+   }
+   if (bank3_probe() != 0x33) {
+      failure := 0x30;
+   }
+   if (bank1_probe() != 0x31) {
+      failure := 0x31;
+   }
+   if (call_count != 4) {
+      failure := 0x7f;
+   }
 #ifdef SIMULATOR_TEST
    asm jmp simulator_done;
 #else
