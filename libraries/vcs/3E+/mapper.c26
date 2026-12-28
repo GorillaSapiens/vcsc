@@ -417,4 +417,4 @@ mem bank63 { $start:0x1400 $size:0x0360 $ro $bank:bank63 };
 #endif
 // 3E+ RAM: 6-bit-selected 512B RAM banks in segment 0 ($1000-$13FF).
 // Read alias $1000-$11FF, write alias $1200-$13FF.  Selection via $3E.
-mem swapram { $size:0x8000 $bank_size:0x0200 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
+mem swapram { $size:0x20000 $bank_size:0x0200 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
