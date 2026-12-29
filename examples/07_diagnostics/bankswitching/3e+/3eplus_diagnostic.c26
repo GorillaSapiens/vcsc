@@ -4,6 +4,9 @@
 instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=4)
 
 include "frame_ntsc.c26"
+#ifndef SIMULATOR_TEST
+include "../splash.c26"
+#endif
 
 uint8_t failure;
 uint8_t call_count;
@@ -52,6 +55,31 @@ bank0 void draw_result(void) {
    }
 }
 
+bank0 void show_splash_frame(void) {
+#ifndef SIMULATOR_TEST
+   uint8_t i;
+   VSYNC := 2;
+   WSYNC := $A;
+   WSYNC := $A;
+   WSYNC := $A;
+   VSYNC := 0;
+   TIM64T := 41;
+   while (INTIM != 0) {
+      WSYNC := $A;
+   }
+   VBLANK := 0;
+   diagnostic_splash_begin_visible();
+   diagnostic_splash_finish_prefix();
+   i := 0;
+   while (i < 96) {
+      WSYNC := $A;
+      i := i + 1;
+   }
+   VBLANK := 2;
+   diagnostic_splash_end_overscan();
+#endif
+}
+
 #ifdef SIMULATOR_TEST
 bank0 void simulator_done(void) {
    while (1) {
@@ -60,8 +88,16 @@ bank0 void simulator_done(void) {
 #endif
 
 bank0 void main(void) {
+   uint8_t splash_i;
    failure := 0;
    call_count := 0;
+#ifndef SIMULATOR_TEST
+   splash_i := 0;
+   while (splash_i < 2) {
+      show_splash_frame();
+      splash_i := splash_i + 1;
+   }
+#endif
    if (bank1_probe() != 0x31) {
       failure := 0x01;
    }
