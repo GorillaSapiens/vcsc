@@ -12474,6 +12474,14 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
                  obj->origin);
          exit(1);
       }
+      if (c26_topology_is_3f_family(cfg) || c26_topology_is_3e(cfg) ||
+          c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg)) {
+         fprintf(stderr,
+                 "vcsc-ld: legacy direct cross-bank JSR in %s layout '%s' at $%04X (%s) targets '%s' at $%04X (%s); use the mapper bankcall ABI (inline banktarget payload) instead of a raw cross-bank JSR\n",
+                 obj->origin, source_layout->name, source_address, source_bank->name,
+                 target->name, target->address, final_bank->name);
+         exit(1);
+      }
       entry = find_or_add_bank_jsr_trampoline_entry(layout, cfg, target,
                                                     source_bank, final_bank);
       address = (uint32_t)source_bank->start + c26_trampoline_offset_for_bank(cfg, source_bank) +

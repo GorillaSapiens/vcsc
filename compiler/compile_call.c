@@ -45,7 +45,11 @@ static bool direct_call_uses_inline_bank_bundle(const ASTNode *fn) {
       return false;
    caller_region = function_single_code_region_name(current_call_graph_function);
    callee_region = function_single_code_region_name(fn);
-   return caller_region && callee_region && strcmp(caller_region, callee_region) != 0;
+   if (caller_region && callee_region)
+      return strcmp(caller_region, callee_region) != 0;
+   /* Unknown/automatic placement: emit bankcall conservatively. The linker
+      relaxes provably same-bank/fixed calls. */
+   return true;
 }
 
 static bool validate_specialized_ref_argument(ASTNode *expr, Context *ctx,
