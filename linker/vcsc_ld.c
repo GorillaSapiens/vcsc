@@ -11725,6 +11725,8 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, in
 {
    size_t i, s, r;
    int changed = 0;
+   if (c26_topology_is_3eplus(cfg))
+      return;
    for (i = 0; i < in->object_count; ++i) {
       object_file_t *obj = &in->objects[i];
       o26_segment_t *segments[2] = { &obj->text, &obj->data };
@@ -12701,13 +12703,12 @@ static void apply_segment_relocs(const input_set_t *in,
                   seg->data[r->offset + 2u] = dest && dest->has_bankcall_descriptor
                      ? dest->bankcall_descriptor : 0u;
                   if (payload == 4u) {
-                     const object_layout_t *src_layout = NULL;
-                     const cartridge_bank_t *src = NULL;
-                     size_t li;
-                     for (li = 0; li < obj->layout_count; ++li) {
-                        if (!strcmp(obj->layouts[li].name, seg_name)) { src_layout = &obj->layouts[li]; break; }
+                     const object_layout_t *src_layout = find_layout_for_image_offset(obj, image_segid, r->offset);
+                     const cartridge_bank_t *src = src_layout ? bank_placement_layout_bank(cfg, src_layout) : NULL;
+                     if (bankcall_descriptor_abi_enabled(cfg) && (!src || !src->has_bankcall_descriptor)) {
+                        fprintf(stderr, "vcsc-ld: descriptor-ABI .banktarget in %s has no source descriptor\n", who);
+                        exit(1);
                      }
-                     src = src_layout ? bank_placement_layout_bank(cfg, src_layout) : NULL;
                      seg->data[r->offset + 3u] = src && src->has_bankcall_descriptor
                         ? src->bankcall_descriptor : 0u; /* source descriptor (ABI4) */
                   }
