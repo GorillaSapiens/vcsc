@@ -11685,7 +11685,7 @@ static int resident_prove_site_y(input_set_t *in, object_file_t *obj,
       if (op == 0x20 || op == 0x4c) {
          const reloc_t *rel;
          if (!resident_restore_operand(image, at, 3, &rel) || !rel) return 0;
-         if (op == 0x20 && jsr_has_inline_bank_target(obj, source->image_segid, rel)) size += 4;
+         if (op == 0x20 && jsr_has_inline_bank_target(obj, source->image_segid, rel)) size += 3;
       }
       else if (op == 0x6c || op == 0x40) return 0;
       else if (nmos6502_is_branch(op)) {
@@ -11737,7 +11737,8 @@ static void relax_resident_calls(const linker_config_t *cfg, input_set_t *in, in
             object_layout_t *target;
             const object_layout_t *source;
             int payload;
-            if ((call->type & O26_RTYPE_CONTROL_MASK) != O26_RTYPE_CONTROL_JSR ||
+            if (relocation_is_bank_target(call) ||
+                (call->type & O26_RTYPE_CONTROL_MASK) != O26_RTYPE_CONTROL_JSR ||
                 call->checked_resident_jsr) continue;
             payload = jsr_has_inline_bank_target(obj, segids[s], call);
             target = read_hazard_reloc_target(in, obj, call,
