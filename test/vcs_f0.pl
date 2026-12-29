@@ -69,7 +69,7 @@ for ($driver,$sim,$disas,$source,$profile,$bankcall,$entry,$makefile) { -e $_ or
 my $pt=read_file($profile);
 my $bank_decl_count=()=$pt =~ /^bank\s+bank\d+\s*\{/mg;
 $bank_decl_count==16 or die "F0 profile contains $bank_decl_count bank declarations instead of 16\n";
-$pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:F0.*?\$trampoline_offset:0x0f00.*?\$trampoline_size:0x0060.*?\$vector_bridge_offset:0x0f60.*?\$vector_bridge_size:0x0090/s
+$pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:"?F0"?.*?\$trampoline_offset:0x0f00.*?\$trampoline_size:0x0060.*?\$vector_bridge_offset:0x0f60.*?\$vector_bridge_size:0x0090/s
    or die "F0 profile lost bankcall/hotspot-safe corridor contract\n";
 for my $bank (0..15) {
    my $hex=sprintf('%02x',$bank);

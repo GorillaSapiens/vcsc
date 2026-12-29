@@ -313,7 +313,7 @@ static int stmt_emits_load_image_bytes(const stmt_t *stmt)
          return 1;
 
       case STMT_DIR:
-         return !strcmp(stmt->u.dir->name, ".byte") || !strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget") ||
+         return !strcmp(stmt->u.dir->name, ".byte") || !strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget") || !strcmp(stmt->u.dir->name, ".banktarget4") ||
                 !strcmp(stmt->u.dir->name, ".text") || !strcmp(stmt->u.dir->name, ".ascii") ||
                 !strcmp(stmt->u.dir->name, ".asciiz");
 
@@ -1764,8 +1764,9 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
             return 1;
          }
 
-         if (!strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget")) {
-            int is_banktarget = !strcmp(stmt->u.dir->name, ".banktarget");
+         if (!strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget") || !strcmp(stmt->u.dir->name, ".banktarget4")) {
+            int is_banktarget = !strcmp(stmt->u.dir->name, ".banktarget") || !strcmp(stmt->u.dir->name, ".banktarget4");
+            int extra_bytes = !strcmp(stmt->u.dir->name, ".banktarget4") ? 2 : 1;
             unsigned char extra = is_banktarget ? O26_RTYPE_BANK_TARGET : 0;
             if (extra && (!stmt->u.dir->exprs || stmt->u.dir->exprs->next)) {
                writer_error(wr->ctx, stmt, ".banktarget expects exactly one relocatable target");
@@ -1786,11 +1787,14 @@ static int write_segment_stmt(o26_writer_t *wr, const stmt_t *stmt)
                }
                off += 2;
                if (is_banktarget) {
-                  if (!buf_write_byte(buf, off, 0) || !buf_write_byte(buf, off + 1, 0)) {
-                     writer_error(wr->ctx, stmt, "failed to reserve .banktarget descriptor bytes");
-                     return 0;
+                  int bi;
+                  for (bi = 0; bi < extra_bytes; bi++) {
+                     if (!buf_write_byte(buf, off, 0)) {
+                        writer_error(wr->ctx, stmt, "failed to reserve .banktarget descriptor bytes");
+                        return 0;
+                     }
+                     off++;
                   }
-                  off += 2;
                }
             }
             return 1;
@@ -2173,9 +2177,9 @@ static long listing_stmt_byte_count(o26_writer_t *wr, const stmt_t *stmt)
          count++;
       return count;
    }
-   if (!strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget")) {
+   if (!strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget") || !strcmp(stmt->u.dir->name, ".banktarget4")) {
       for (node = stmt->u.dir->exprs; node; node = node->next)
-         count += !strcmp(stmt->u.dir->name, ".banktarget") ? 3 : 2;
+         count += !strcmp(stmt->u.dir->name, ".banktarget4") ? 4 : (!strcmp(stmt->u.dir->name, ".banktarget") ? 3 : 2);
       return count;
    }
    if (!strcmp(stmt->u.dir->name, ".text") || !strcmp(stmt->u.dir->name, ".ascii") || !strcmp(stmt->u.dir->name, ".asciiz")) {

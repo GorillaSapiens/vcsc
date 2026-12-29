@@ -70,7 +70,7 @@ my $as = File::Spec->catfile($repo, 'assembler', 'vcsc-as');
 -f $fixture or die "F8 profile diagnostic fixture is missing\n";
 
 my $profile_text = slurp($profile);
-$profile_text =~ /\$signature:F8\b/ &&
+$profile_text =~ /\$signature:"?F8"?\b/ &&
 $profile_text =~ /bank\s+bank0\s*\{.*?\$file_index:1.*?\$select_access:0x1ff9\s+\$bankcall_descriptor:0xf9\s+\$startup/s &&
 $profile_text =~ /bank\s+bank1\s*\{.*?\$file_index:0.*?\$select_access:0x1ff8\s+\$bankcall_descriptor:0xf8/s &&
 $profile_text =~ /mem\s+bank0\s*\{.*?\$start:0xf000.*?\$size:0x0f00.*?\$ro/s &&

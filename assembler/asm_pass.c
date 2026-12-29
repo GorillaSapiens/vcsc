@@ -1827,10 +1827,10 @@ int asm_pass1(asm_context_t *ctx, int pass_index)
                break;
             }
 
-            if (!strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget")) {
+            if (!strcmp(stmt->u.dir->name, ".word") || !strcmp(stmt->u.dir->name, ".banktarget") || !strcmp(stmt->u.dir->name, ".banktarget4")) {
                int count = 0;
                const expr_list_node_t *node;
-               int width = !strcmp(stmt->u.dir->name, ".banktarget") ? 3 : 2;
+               int width = !strcmp(stmt->u.dir->name, ".banktarget4") ? 4 : (!strcmp(stmt->u.dir->name, ".banktarget") ? 3 : 2);
 
                for (node = stmt->u.dir->exprs; node; node = node->next)
                   count++;

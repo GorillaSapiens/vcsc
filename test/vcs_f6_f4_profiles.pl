@@ -247,7 +247,7 @@ for my $mapper (qw(F6 F4)) {
    my $profile = File::Spec->catfile($vcs, $profile_name);
    -f $profile or die "public $profile_name is missing\n";
    my $profile_text = slurp($profile);
-   $profile_text =~ /\$signature:\Q$mapper\E\b/
+   $profile_text =~ /\$signature:\s*"?\Q$mapper\E"?\b/
       or die "$profile_name does not declare signature $mapper\n";
 
    for my $bank (0 .. $count - 1) {

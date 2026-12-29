@@ -89,7 +89,7 @@ $mk =~ /^play:\s*\$\(TARGET\)\s*$/m &&
 $mk_flat =~ /^\s*stella\s+-dev\.tv\.jitter\s+0\s+-basedir\s+"\$\(CURDIR\)"\s+-userdir\s+"\$\(CURDIR\)"\s+-bs\s+FE\s+"\$\(CURDIR\)\/\$\(TARGET\)"\s*$/m
    or die "FE play target must force Stella -bs FE\n";
 my $pt=read_file($profile);
-$pt =~ /\$signature:FE\b/ && $pt !~ /\$select_access:/ &&
+$pt =~ /\$signature:"?FE"?\b/ && $pt !~ /\$select_access:/ &&
 $pt =~ /bank\s+bank0\s*\{.*?\$file_index:0.*?\$link_start:0xf000.*?\$cpu_start:0xf000.*?\$startup/s &&
 $pt =~ /bank\s+bank1\s*\{.*?\$file_index:1.*?\$link_start:0xd000.*?\$cpu_start:0xd000/s
    or die "FE C26 profile does not describe the two delayed-latch banks\n";

@@ -84,7 +84,7 @@ bank0 void draw_result(void) {
          while (rep < 6) {
             PF2 := c0;
             PF1 := c1;
-            WSYNC := 0;
+            WSYNC := $A;
             rep := rep + 1;
          }
          row := row + 1;
@@ -94,7 +94,7 @@ bank0 void draw_result(void) {
       PF2 := 0;
       row := 0;
       while (row < 16) {
-         WSYNC := 0;
+         WSYNC := $A;
          row := row + 1;
       }
       // "3E+" small label
@@ -107,7 +107,7 @@ bank0 void draw_result(void) {
          while (rep < 3) {
             PF2 := c0;
             PF1 := c1;
-            WSYNC := 0;
+            WSYNC := $A;
             rep := rep + 1;
          }
          row := row + 1;

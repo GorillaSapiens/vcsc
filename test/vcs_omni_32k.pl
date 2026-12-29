@@ -61,7 +61,7 @@ my $profile_text=read_file($profile);
 $profile_text =~ s/#ifdef OMNI_ROM_IDENTITIES\n.*?#else\n(.*?)#endif/$1/s
    or die "OMNI diagnostic ROM identity reservation is missing\n";
 $profile_text =~ /No real hardware currently supports this configuration/ &&
-$profile_text =~ /\$signature:OMNI/ &&
+$profile_text =~ /\$signature:"?OMNI"?/ &&
 (()=$profile_text =~ /\$image_size:0x1000/g)==8 &&
 (()=$profile_text =~ /\$select_access:/g)==0 &&
 (()=$profile_text =~ /\$ro\b/g)==7 &&

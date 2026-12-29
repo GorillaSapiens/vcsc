@@ -82,7 +82,7 @@ for ($driver,$sim,$disas,$source,$profile,$bankcall,$entry,$makefile) {
 
 my $pt=read_file($profile);
 $pt =~ /parameter\s+VCS_FC_BANKS\s*;/ or die "FC profile lost VCS_FC_BANKS parameter\n";
-$pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:FC.*?\$trampoline_offset:0x0f00.*?\$trampoline_size:0x0070/s
+$pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:"?FC"?.*?\$trampoline_offset:0x0f00.*?\$trampoline_size:0x0070/s
    or die "FC profile lost descriptor-bankcall cartridge contract\n";
 my $bank_decl_count=()=$pt =~ /^bank\s+bank\d+\s*\{/mg;
 $bank_decl_count==256 or die "FC profile contains $bank_decl_count bank declarations instead of 256\n";

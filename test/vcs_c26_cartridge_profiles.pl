@@ -130,7 +130,7 @@ for my $p (@profiles) {
                or die "$name signature was duplicated into file bank $file_bank\n";
          }
       }
-      $text =~ /\$signature:\Q$tag\E\b/
+      $text =~ /\$signature:\s*"?\Q$tag\E"?\b/
          or die "$name profile does not declare its cartridge signature\n";
    }
 

@@ -92,7 +92,7 @@ $src =~ /call_count\s*!=\s*16/ && $src =~ /nested_count\s*!=\s*1/
    or die "JANE diagnostic does not enforce the complete 4x4 call matrix\n";
 
 my $pt=read_file($profile);
-$pt =~ /\$signature:JANE\b/ &&
+$pt =~ /\$signature:"?JANE"?\b/ &&
 $pt =~ /cartridge\s*\{\s*\$bankcall/s &&
 index($pt,'VCSC_INLINE_BANKCALL') < 0 &&
 $pt =~ /\$vector_bridge_offset:0x0ee0\s+\$vector_bridge_size:0x0012/ &&

@@ -67,7 +67,7 @@ for ($driver,$sim,$disas,$roundtrip,$profile,$bankcall,$entry,$source,$example_m
 
 my $pt=read_file($profile);
 (()=$pt =~ /^bank\s+bank\d+\s*\{/mg)==8 or die "E0 profile must contain exactly eight physical banks\n";
-$pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:E0.*?\$vector_bridge_offset:0x0340.*?\$trampoline_offset:0x0370.*?\$trampoline_size:0x0070/s
+$pt =~ /cartridge\s*\{.*?\$bankcall.*?\$signature:"?E0"?.*?\$vector_bridge_offset:0x0340.*?\$trampoline_offset:0x0370.*?\$trampoline_size:0x0070/s
    or die "E0 profile lost automatic-call transition corridor\n";
 my @start=(0x1000,0x1400,0x1000,0x1400,0x1000,0x1400,0x1800,0x1c00);
 my @desc=(0,0,1,1,2,2,0xff,0xff);

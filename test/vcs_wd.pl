@@ -106,7 +106,7 @@ $pt =~ /VCSC bank1 == WD state 2 == physical chunks 4,5,6,7/ &&
 $pt =~ /alias\s+VCS_TIA_USE_40_MIRROR\s+1/ &&
 $pt =~ /\$bankcall/ &&
 (()=$pt =~ /\bbank\s+bank\d+\s*\{/g)==2 &&
-$pt =~ /\$signature:WD\b/ &&
+$pt =~ /\$signature:"?WD"?\b/ &&
 $pt =~ /bank\s+bank0\s*\{.*?\$image_size:0x1000\s+\$file_index:0\s+\$image_offset:0x0080.*?\$link_start:0xf080\s+\$cpu_start:0xf080\s+\$map_size:0x0f80.*?\$select_access:0x0039\s+\$bankcall_descriptor:0x01\s+\$startup/s &&
 $pt =~ /bank\s+bank1\s*\{.*?\$image_size:0x1000\s+\$file_index:1\s+\$image_offset:0x0080.*?\$link_start:0xd080\s+\$cpu_start:0xf080\s+\$map_size:0x0f80.*?\$select_access:0x003a\s+\$bankcall_descriptor:0x02/s &&
 $pt =~ /mem\s+cartram\s*\{.*?\$read_start:0xf000.*?\$write_start:0xf040.*?\$size:0x0040/s
