@@ -147,6 +147,7 @@ sub profile_from_source {
    return '3f' if $text =~ /^\s*instantiate\s+"3F\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3F_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
    return '3e' if $text =~ /^\s*instantiate\s+"3E\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3E_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
    return '3ex' if $text =~ /^\s*instantiate\s+"3EX\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3EX_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
+   return '3eplus' if $text =~ /^\s*instantiate\s+"3E\+\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3EPLUS_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
    return 'fc' if $text =~ /^\s*instantiate\s+"FC\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_FC_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
    return 'f0' if $text =~ /^\s*include\s+"F0\/mapper\.c26"\s*$/m;
    return 'eff' if $text =~ /^\s*include\s+"EFF\/mapper\.c26"\s*$/m;
@@ -350,13 +351,13 @@ for my $entry (@examples) {
       or die "$dir produced ".length($rom)." bytes, expected $expected_size\n";
    my %known_signature=map { $_=>1 } (
       "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "F6\0\0", "F6SC",
-       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFF\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "FC\0\0", "F0\0\0", "DPC\0",
+       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFF\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "3E+\0", "FC\0\0", "F0\0\0", "DPC\0",
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC
    # appends non-CPU-addressable display/poly data after its two F8 program
    # banks, so its signature and vectors remain at the end of program bank 1.
-   my $signature_offset = $profile eq 'dpc' ? 0x1ff8 : $expected_size - 8;
-   my $vector_offset = $profile eq 'dpc' ? 0x1ffa : $expected_size - 6;
+   my $signature_offset = $profile eq 'dpc' ? 0x1ff8 : $profile eq '3eplus' ? 0x03f8 : $expected_size - 8;
+   my $vector_offset = $profile eq 'dpc' ? 0x1ffa : $profile eq '3eplus' ? 0x03fa : $expected_size - 6;
    my $tail_signature=substr($rom,$signature_offset,4);
    if ($profile eq '2k' || $profile eq '4k') {
       $tail_signature eq uc($profile) . "\0\0"
@@ -369,6 +370,8 @@ for my $entry (@examples) {
             ? ($v>=0xd000 && $v<=0xdfff)
             : ($profile eq '3f' || $profile eq '3e')
             ? ($v>=0x1800 && $v<=0x1fff)
+            : $profile eq '3eplus'
+            ? ($v>=0x1000 && $v<=0x1fff)
             : $profile eq 'e0'
             ? ($v>=0x1c00 && $v<=0x1fff)
             : $profile eq 'fe'
@@ -378,7 +381,8 @@ for my $entry (@examples) {
       }
    } else {
       for my $v ($nmi,$reset,$irq) {
-         $v>=0xf000 && $v<=0xffff or die sprintf("%s vector %04X is outside ROM\n",$dir,$v);
+         my $ok = $profile eq '3eplus' ? ($v>=0x1000 && $v<=0x1fff) : ($v>=0xf000 && $v<=0xffff);
+         $ok or die sprintf("%s vector %04X is outside ROM\n",$dir,$v);
       }
    }
 }

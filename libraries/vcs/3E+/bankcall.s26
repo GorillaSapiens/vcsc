@@ -105,7 +105,7 @@ __vcsc_generic_bankcall_switch_and_jump:
     tay
     tsx
     lda $0102,x
-    ora #$04        ; $1C00-$1FFF stable bank return
+    ora #$0C        ; force return to $1C00-$1FFF stable segment 3 copy
     sta $0102,x
     tya
     tax
