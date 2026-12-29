@@ -97,7 +97,7 @@ for my $c (@cases) {
    $pt =~ /#if\s+\Q$param\E\s*>\s*4.*?bank\s+bank3\s*\{.*?\$file_index:3.*?\$link_start:0x1000.*?\$bankcall_descriptor:0x03.*?#elif\s+\Q$param\E\s*==\s*4.*?bank\s+bank3\s*\{.*?\$file_index:3.*?\$cpu_start:0x1800.*?\$startup.*?\$bankcall_descriptor:0xff/s &&
    $pt =~ /#elif\s+\Q$param\E\s*==\s*8.*?bank\s+bank7\s*\{.*?\$file_index:7.*?\$cpu_start:0x1800.*?\$startup.*?\$bankcall_descriptor:0xff/s
       or die "$m parameterized profile lost its canonical selectable/fixed topology ladder\n";
-   $pt =~ /\$signature:\Q$m\E\b/ && $pt !~ /\$select_access:/
+   $pt =~ /\$signature:"\Q$m\E"/ && $pt !~ /\$select_access:/
       or die "$m profile lost signature/direct segmented topology\n";
    $pt =~ /alias\s+VCS_TIA_USE_40_MIRROR\s+1/
       or die "$m profile must select the safe TIA \$40-\$7F mirror\n";
