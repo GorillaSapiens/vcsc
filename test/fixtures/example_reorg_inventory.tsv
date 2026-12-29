@@ -77,6 +77,7 @@ existing	09_bankswitching__10_0fa0	09_bankswitching/10_0fa0	07_diagnostics/banks
 existing	09_bankswitching__11_e0	09_bankswitching/11_e0	07_diagnostics/bankswitching/e0	Makefile
 existing	09_bankswitching__12_3f	09_bankswitching/12_3f	07_diagnostics/bankswitching/3f	Makefile
 existing	09_bankswitching__13_3e	09_bankswitching/13_3e	07_diagnostics/bankswitching/3e	Makefile
+new	09_bankswitching__3eplus	-	07_diagnostics/bankswitching/3e+	Makefile
 existing	09_bankswitching__14_fe	09_bankswitching/14_fe	07_diagnostics/bankswitching/fe	Makefile
 existing	09_bankswitching__15_wd	09_bankswitching/15_wd	07_diagnostics/bankswitching/wd	Makefile
 existing	09_bankswitching__16_dpc	09_bankswitching/16_dpc	07_diagnostics/bankswitching/dpc	Makefile
