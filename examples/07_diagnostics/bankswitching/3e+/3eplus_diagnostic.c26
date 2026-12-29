@@ -79,9 +79,9 @@ bank4 void draw_result(void) {
       CTRLPF := 0;
       diagnostic_splash_begin_visible();
       diagnostic_splash_finish_prefix();
-      vcs_ntsc_wait_scanlines(24);
+      vcs_ntsc_wait_scanlines(19);
       cart_type_draw();
-      vcs_ntsc_wait_scanlines(57);
+      vcs_ntsc_wait_scanlines(81);
       vcs_ntsc_begin_overscan();
       cart_type_overscan();
       diagnostic_splash_end_overscan();
