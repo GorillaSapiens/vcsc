@@ -124,7 +124,7 @@ $(E0_BANKCALL_TEMPLATE_HEADER): $(E0_BANKCALL_TEMPLATE_SOURCE) $(BANKCALL_TEMPLA
 	$(PERL) $(BANKCALL_TEMPLATE_GENERATOR) $(VCSC_AS) $(E0_BANKCALL_TEMPLATE_SOURCE) $@ E0
 
 $(ENTRY_TEMPLATE_HEADER): $(ENTRY_TEMPLATE_SOURCES) $(ENTRY_TEMPLATE_GENERATOR) $(VCSC_AS) FORCE
-	@tmp=$@.tmp; \
+	@set -e; tmp=$@.tmp; \
 	$(PERL) $(ENTRY_TEMPLATE_GENERATOR) $(VCSC_AS) $$tmp \
 		F8=../libraries/vcs/F8/entry.s26 F8SC=../libraries/vcs/F8SC/entry.s26 \
 		F6=../libraries/vcs/F6/entry.s26 F6SC=../libraries/vcs/F6SC/entry.s26 \
