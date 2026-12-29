@@ -6,7 +6,7 @@ instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=8)
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
-alias DIAGNOSTIC_SPLASH_BANK bank6
+alias DIAGNOSTIC_SPLASH_BANK bank7
 include "../splash.c26"
 include "fonts/default_decimal.c26"
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
@@ -47,7 +47,7 @@ bank0 uint8_t probe7(void) {
 #ifndef SIMULATOR_TEST
 include "cart_type_font.c26"
 
-bank5 void load_mapper_type(void) {
+bank7 void load_mapper_type(void) {
    // "  3E+ "
    cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
    cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[0];

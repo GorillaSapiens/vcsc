@@ -3,7 +3,7 @@
 
 alias CART_TYPE_GLYPHS_GLYPH(a,b,c,d,e,f,g,h) h,g,f,e,d,c,b,a
 
-bank5 page const uint8_t cart_type_glyphs[32] := {
+bank7 page const uint8_t cart_type_glyphs[32] := {
    // 0x20 space
    CART_TYPE_GLYPHS_GLYPH(
       0b........,
