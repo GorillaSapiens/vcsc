@@ -5,7 +5,7 @@
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 
-#include "../host_stdio.h"
+#include "../common/host_stdio.h"
 
 #include <errno.h>
 #include <fcntl.h>

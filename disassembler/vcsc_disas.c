@@ -1,4 +1,4 @@
-#include "../host_stdio.h"
+#include "../common/host_stdio.h"
 
 #include <ctype.h>
 #include <errno.h>

@@ -39,7 +39,7 @@ $(TARGET): version.h $(OBJ)
 version: version.h
 
 version.h: FORCE
-	perl ../gen_version_h.pl $@
+	perl ../common/gen_version_h.pl $@
 
 main.o: version.h
 

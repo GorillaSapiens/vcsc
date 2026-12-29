@@ -23,7 +23,7 @@ all: version.h opcode_table.inc $(TARGET)
 version: version.h
 
 version.h: FORCE
-	perl ../gen_version_h.pl $@
+	perl ../common/gen_version_h.pl $@
 
 opcode_table.inc: gen_opcode_table.pl ../assembler/default.cfg
 	perl ./gen_opcode_table.pl ../assembler/default.cfg > $@.tmp

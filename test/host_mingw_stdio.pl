@@ -20,11 +20,11 @@ sub run {
 my@units=qw(linker/vcsc_ld.c linker/vcsc_ld_input.c linker/vcsc_ld_abi.c disassembler/vcsc_disas.c compiler/builtin_rgb.c driver/vcsc.c);
 for my$unit(@units){
    my$text=slurp("$repo/$unit");
-   $text=~/^\s*#\s*include\s+([^\n]+)/m && $1 eq '"../host_stdio.h"'
+   $text=~/^\s*#\s*include\s+([^\n]+)/m && $1 eq '"../common/host_stdio.h"'
       or die "$unit must select C99 stdio before any system header\n";
 }
 my$probe=<<'C';
-#include "host_stdio.h"
+#include "common/host_stdio.h"
 #include <inttypes.h>
 #include <stdint.h>
 #include <string.h>
@@ -63,7 +63,7 @@ for my$dir(split/:/,$ENV{PATH}//''){
 if($mingw){
    open my$bad,'>',"$tmp/bad-format.c"or die$!;
    print {$bad} <<'C';
-#include "host_stdio.h"
+#include "common/host_stdio.h"
 int main(void) {
    return fprintf(stdout,"%zu", "not a size_t");
 }

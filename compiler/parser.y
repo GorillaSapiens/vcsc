@@ -17,7 +17,7 @@
 #include "typename.h"
 #include "xform.h"
 #include "xray.h"
-#include "../bankaddr.h"
+#include "../common/bankaddr.h"
 
 // this flattens out fields in structs and unions.
 // we need it here because append/prepend is problematic

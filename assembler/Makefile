@@ -55,7 +55,7 @@ all:
 version: version.h
 
 version.h: FORCE
-	perl ../gen_version_h.pl $@
+	perl ../common/gen_version_h.pl $@
 
 $(TARGET): version.h $(GENHDR) $(GENSRC) $(OBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $(TARGET) $(OBJ)

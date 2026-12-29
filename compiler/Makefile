@@ -86,7 +86,7 @@ all:
 version: version.h
 
 version.h: FORCE
-	perl ../gen_version_h.pl $@
+	perl ../common/gen_version_h.pl $@
 
 part:
 	@make --no-print-directory clean

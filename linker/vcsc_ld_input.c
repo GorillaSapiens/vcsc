@@ -2,8 +2,8 @@
 //! @brief Implements linker input loading for the VCSC linker.
 //! @ingroup linker
 
-#include "../host_stdio.h"
-#include "../bankaddr.h"
+#include "../common/host_stdio.h"
+#include "../common/bankaddr.h"
 #include <stdlib.h>
 #include <string.h>
 

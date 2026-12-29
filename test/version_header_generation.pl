@@ -11,7 +11,7 @@ use File::Spec;
 use File::Temp qw(tempdir);
 
 my $repo = abs_path($ARGV[0] // File::Spec->catdir(File::Spec->curdir(), '..'));
-my $generator = File::Spec->catfile($repo, 'gen_version_h.pl');
+my $generator = File::Spec->catfile($repo, 'common', 'gen_version_h.pl');
 -f $generator or die "missing $generator\n";
 
 sub run {
@@ -111,8 +111,8 @@ $plain_again eq $plain
 
 for my $component (qw(driver compiler assembler linker archiver simulator tagger disassembler)) {
    my $makefile = slurp(File::Spec->catfile($repo, $component, 'Makefile'));
-   $makefile =~ /version\.h: FORCE\n\tperl \.\.\/gen_version_h\.pl \$\@\n/
-      or die "$component/Makefile does not use top-level gen_version_h.pl\n";
+   $makefile =~ /version\.h: FORCE\n\tperl \.\.\/common\/gen_version_h\.pl \$\@\n/
+      or die "$component/Makefile does not use common/gen_version_h.pl\n";
    $makefile !~ /git branch --show-current/
       or die "$component/Makefile still contains duplicated Git version logic\n";
 }

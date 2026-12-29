@@ -13,7 +13,7 @@ all: version.h vcsc-tag
 version: version.h
 
 version.h: FORCE
-	perl ../gen_version_h.pl $@
+	perl ../common/gen_version_h.pl $@
 
 vcsc-tag: tagger.c version.h
 	$(CC) $(CFLAGS) tagger.c -o vcsc-tag

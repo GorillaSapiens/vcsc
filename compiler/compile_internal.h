@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "../bankaddr.h"
+#include "../common/bankaddr.h"
 #include "ast.h"
 #include "pair.h"
 #include "set.h"

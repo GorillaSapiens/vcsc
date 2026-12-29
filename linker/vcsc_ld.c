@@ -2,8 +2,8 @@
 //! @brief Implements linker command-line entry point for the VCSC linker.
 //! @ingroup linker
 
-#include "../host_stdio.h"
-#include "../bankaddr.h"
+#include "../common/host_stdio.h"
+#include "../common/bankaddr.h"
 
 #include <ctype.h>
 #include <errno.h>
