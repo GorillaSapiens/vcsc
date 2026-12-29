@@ -2081,7 +2081,7 @@ static int c26_topology_is_3ex(const linker_config_t *cfg)
 static int c26_topology_is_3eplus(const linker_config_t *cfg)
 {
    const topology_cartridge_t *cart;
-   if (!cfg || cfg->topology_bank_count < 2u || cfg->topology_bank_count > 33u)
+   if (!cfg || cfg->topology_bank_count < 2u || cfg->topology_bank_count > 64u)
       return 0;
    cart = &cfg->topology_cartridge;
    return (cart->present_mask & 0x80u) &&

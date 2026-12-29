@@ -1,0 +1,51 @@
+// Generated for 3E+ diagnostic (chars: space, 3, E, +)
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+
+alias CART_TYPE_GLYPHS_GLYPH(a,b,c,d,e,f,g,h) h,g,f,e,d,c,b,a
+
+bank5 page const uint8_t cart_type_glyphs[32] := {
+   // 0x20 space
+   CART_TYPE_GLYPHS_GLYPH(
+      0b........,
+      0b........,
+      0b........,
+      0b........,
+      0b........,
+      0b........,
+      0b........,
+      0b........
+   ),
+   // 0x33 3
+   CART_TYPE_GLYPHS_GLYPH(
+      0b..XXXXX.,
+      0b.XX...XX,
+      0b......XX,
+      0b...XXXX.,
+      0b......XX,
+      0b......XX,
+      0b.XX...XX,
+      0b..XXXXX.
+   ),
+   // 0x45 E
+   CART_TYPE_GLYPHS_GLYPH(
+      0b.XXXXXXX,
+      0b.XX.....,
+      0b.XX.....,
+      0b.XXXXXX.,
+      0b.XX.....,
+      0b.XX.....,
+      0b.XX.....,
+      0b.XXXXXXX
+   ),
+   // 0x2B +
+   CART_TYPE_GLYPHS_GLYPH(
+      0b........,
+      0b...XX...,
+      0b...XX...,
+      0b.XXXXXX.,
+      0b.XXXXXX.,
+      0b...XX...,
+      0b...XX...,
+      0b........
+   )
+};

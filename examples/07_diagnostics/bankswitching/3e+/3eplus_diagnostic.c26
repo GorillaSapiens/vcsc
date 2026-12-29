@@ -1,84 +1,73 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 
-// Tigervision 3E+ PASS/FAIL diagnostic (constrained VCSC 3E+ profile, 256-ID model).
-instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=4)
+// Tigervision 3E+ PASS/FAIL diagnostic (256-ID model, 8 declared 1K ROM banks).
+// Exercises bankcalls into every declared bank.
+instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=8)
 
-include "frame_ntsc.c26"
 #ifndef SIMULATOR_TEST
+include "frame_ntsc.c26"
+alias DIAGNOSTIC_SPLASH_BANK bank6
 include "../splash.c26"
+include "fonts/default_decimal.c26"
+instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
 #endif
 
 uint8_t failure;
 uint8_t call_count;
 
-bank0 uint8_t bank1_probe(void) {
-   call_count := call_count + 1;
-   return 0x31;
-}
-bank0 uint8_t bank2_probe(void) {
-   call_count := call_count + 1;
-   return 0x32;
-}
-bank0 uint8_t bank3_probe(void) {
-   call_count := call_count + 1;
-   return 0x33;
+bank0 uint8_t probe1(void) { call_count := call_count + 1; return 0x01; }
+bank2 uint8_t probe2(void) { call_count := call_count + 1; return 0x02; }
+bank3 uint8_t probe3(void) { call_count := call_count + 1; return 0x03; }
+bank4 uint8_t probe4(void) { call_count := call_count + 1; return 0x04; }
+bank5 uint8_t probe5(void) { call_count := call_count + 1; return 0x05; }
+bank6 uint8_t probe6(void) { call_count := call_count + 1; return 0x06; }
+bank0 uint8_t probe7(void) { call_count := call_count + 1; return 0x07; }
+
+#ifndef SIMULATOR_TEST
+include "cart_type_font.c26"
+
+bank5 void load_mapper_type(void) {
+   // "  3E+ "
+   cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[8];
+   cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[16];
+   cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[24];
+   cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
 }
 
-bank0 void draw_result(void) {
-   uint8_t i;
+bank4 void draw_result(void) {
+   cart_type_score := 0;
+   cart_type_init();
    while (1) {
-      VSYNC := 2;
-      WSYNC := $A;
-      WSYNC := $A;
-      WSYNC := $A;
-      VSYNC := 0;
-      TIM64T := 41;
-      while (INTIM != 0) {
-         WSYNC := $A;
-      }
-      VBLANK := 0;
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      cart_type_vblank();
+      load_mapper_type();
       COLUBK := failure ? 0x40 : 0xC4;
-      COLUPF := 0x0E;
+      COLUP0 := 0x0E;
+      COLUP1 := 0x0E;
       PF0 := 0;
       PF1 := 0;
       PF2 := 0;
-      i := 0;
-      while (i < 192) {
-         WSYNC := $A;
-         i := i + 1;
-      }
-      VBLANK := 2;
-      TIM64T := 35;
-      while (INTIM != 0) {
-         WSYNC := $A;
-      }
+      GRP0 := 0;
+      GRP1 := 0;
+      ENAM0 := 0;
+      ENAM1 := 0;
+      ENABL := 0;
+      CTRLPF := 0;
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
+      vcs_ntsc_wait_scanlines(24);
+      vcs_ntsc_component_handoff();
+      cart_type_draw();
+      vcs_ntsc_wait_scanlines(57);
+      vcs_ntsc_begin_overscan();
+      cart_type_overscan();
+      diagnostic_splash_end_overscan();
    }
 }
-
-bank0 void show_splash_frame(void) {
-#ifndef SIMULATOR_TEST
-   uint8_t i;
-   VSYNC := 2;
-   WSYNC := $A;
-   WSYNC := $A;
-   WSYNC := $A;
-   VSYNC := 0;
-   TIM64T := 41;
-   while (INTIM != 0) {
-      WSYNC := $A;
-   }
-   VBLANK := 0;
-   diagnostic_splash_begin_visible();
-   diagnostic_splash_finish_prefix();
-   i := 0;
-   while (i < 96) {
-      WSYNC := $A;
-      i := i + 1;
-   }
-   VBLANK := 2;
-   diagnostic_splash_end_overscan();
 #endif
-}
 
 #ifdef SIMULATOR_TEST
 bank0 void simulator_done(void) {
@@ -88,31 +77,30 @@ bank0 void simulator_done(void) {
 #endif
 
 bank0 void main(void) {
-   uint8_t splash_i;
    failure := 0;
    call_count := 0;
-#ifndef SIMULATOR_TEST
-   splash_i := 0;
-   while (splash_i < 2) {
-      show_splash_frame();
-      splash_i := splash_i + 1;
-   }
-#endif
-   if (bank1_probe() != 0x31) {
-      failure := 0x01;
-   }
-   if (bank2_probe() != 0x32) {
-      failure := 0x11;
-   }
-   if (bank3_probe() != 0x33) {
-      failure := 0x30;
-   }
-   if (bank1_probe() != 0x31) {
-      failure := 0x31;
-   }
-   if (call_count != 4) {
-      failure := 0x7f;
-   }
+   if (probe1() != 0x01) { failure := 0x01; }
+   if (probe2() != 0x02) { failure := 0x02; }
+   if (probe3() != 0x03) { failure := 0x03; }
+   if (probe4() != 0x04) { failure := 0x04; }
+   if (probe5() != 0x05) { failure := 0x05; }
+   if (probe6() != 0x06) { failure := 0x06; }
+   if (probe7() != 0x07) { failure := 0x07; }
+   if (probe1() != 0x01) { failure := 0x11; }
+   if (probe2() != 0x02) { failure := 0x12; }
+   if (probe3() != 0x03) { failure := 0x13; }
+   if (probe4() != 0x04) { failure := 0x14; }
+   if (probe5() != 0x05) { failure := 0x15; }
+   if (probe6() != 0x06) { failure := 0x16; }
+   if (probe7() != 0x07) { failure := 0x17; }
+   if (probe7() != 0x07) { failure := 0x27; }
+   if (probe6() != 0x06) { failure := 0x26; }
+   if (probe5() != 0x05) { failure := 0x25; }
+   if (probe4() != 0x04) { failure := 0x24; }
+   if (probe3() != 0x03) { failure := 0x23; }
+   if (probe2() != 0x02) { failure := 0x22; }
+   if (probe1() != 0x01) { failure := 0x21; }
+   if (call_count != 21) { failure := 0x7f; }
 #ifdef SIMULATOR_TEST
    asm jmp simulator_done;
 #else
