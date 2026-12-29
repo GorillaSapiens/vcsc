@@ -135,7 +135,6 @@ $(ENTRY_TEMPLATE_HEADER): $(ENTRY_TEMPLATE_SOURCES) $(ENTRY_TEMPLATE_GENERATOR) 
 		UASW=../libraries/vcs/UASW/entry.s26 M0FA0=../libraries/vcs/0FA0/entry.s26 \
 		WD=../libraries/vcs/WD/entry.s26 M3F=../libraries/vcs/3F/entry.s26 \
 		M3E=../libraries/vcs/3E/entry.s26 M3EX=../libraries/vcs/3EX/entry.s26 \
-		M3EPLUS=../libraries/vcs/3E+/entry.s26 \
 		FC=../libraries/vcs/FC/entry.s26 F0=../libraries/vcs/F0/entry.s26 \
 		E0=../libraries/vcs/E0/entry.s26; \
 	if ! cmp -s $$tmp $@ 2>/dev/null; then mv $$tmp $@; else rm -f $$tmp; fi
