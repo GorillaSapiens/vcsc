@@ -26,25 +26,37 @@ sub signature {
    # Comments must not satisfy the declaration check. No quoted string is
    # accepted as a signature token: the cartridge grammar uses bare TEXT.
    $text =~ s{//[^\n]*|/\*.*?\*/}{ }gs;
-   my @all = $text =~ /\$signature\s*:\s*([^\s;}]+)/g;
+   my @all = $text =~ /\$signature\s*:\s*("([^"]*)"|([^\s;}]+))/g;
+   # @all captures (full, quoted-inner, bare) triples; keep full tokens
+   my @alltok = $text =~ /\$signature\s*:\s*("([^"]*)"|([^\s;}]+))/g;
+   my @tokens;
+   for (my $i = 0; $i < @alltok; $i += 3) {
+      if (defined($alltok[$i+1]) && $alltok[$i] =~ /^"/) { push @tokens, $alltok[$i+1]; }
+      else { push @tokens, $alltok[$i+2]; }
+   }
    my @cartridges = $text =~ /\bcartridge\s*\{([^{}]*)\}/g;
-   if (@all != 1 || @cartridges != 1) {
+   if (@tokens != 1 || @cartridges != 1) {
       push @$errors, "$path: expected exactly one cartridge and one \$signature (found " .
-         scalar(@cartridges) . ' and ' . scalar(@all) . ')';
+         scalar(@cartridges) . ' and ' . scalar(@tokens) . ')';
       return;
    }
-   my @inside = $cartridges[0] =~ /\$signature\s*:\s*([^\s;}]+)/g;
-   if (@inside != 1 || $all[0] !~ /\A[A-Za-z0-9]{1,4}\z/) {
-      push @$errors, "$path: \$signature must be 1-4 ASCII alphanumeric bytes inside cartridge";
+   my @inside_tok = $cartridges[0] =~ /\$signature\s*:\s*("([^"]*)"|([^\s;}]+))/g;
+   my @inside;
+   for (my $i = 0; $i < @inside_tok; $i += 3) {
+      if (defined($inside_tok[$i+1]) && $inside_tok[$i] =~ /^"/) { push @inside, $inside_tok[$i+1]; }
+      else { push @inside, $inside_tok[$i+2]; }
+   }
+   if (@inside != 1 || $tokens[0] !~ /\A[A-Za-z0-9+]{1,4}\z/) {
+      push @$errors, "$path: \$signature must be 1-4 ASCII alphanumeric/+ bytes inside cartridge";
       return;
    }
-   return $all[0] . ('\\0' x (4 - length($all[0])));
+   return $tokens[0] . ('\\0' x (4 - length($tokens[0])));
 }
 
 sub catalog_tokens {
    my ($text) = @_;
    my %tokens;
-   while ($text =~ /`([A-Za-z0-9]+(?:\\0)*)`/g) {
+   while ($text =~ /`([A-Za-z0-9+]+(?:\\0)*)`/g) {
       my $token = $1;
       (my $bytes = $token) =~ s/\\0/\x00/g;
       $tokens{$token . ('\\0' x (4 - length($bytes)))} = 1
@@ -52,7 +64,7 @@ sub catalog_tokens {
    }
    # Signature columns in fenced plaintext/Markdown tables are catalogs too.
    if ($text =~ /\bsignatures?\b/i) {
-      while ($text =~ /^.*?\s+([A-Za-z0-9]+(?:\\0)*)\s*\|?\s*$/mg) {
+      while ($text =~ /^.*?\s+([A-Za-z0-9+]+(?:\\0)*)\s*\|?\s*$/mg) {
          my $token = $1;
          (my $bytes = $token) =~ s/\\0/\x00/g;
          $tokens{$token . ('\\0' x (4 - length($bytes)))} = 1
@@ -111,7 +123,7 @@ sub self_test {
    my @errors;
    signature('// $signature:F8' . "\ncartridge { \$fill:0xff };", 'comment', \@errors);
    die "comment accepted\n" unless @errors;
-   for my $bad ('', 'ABCDE', 'F-8', '"F8"', "F\x808") {
+   for my $bad ('', 'ABCDE', 'F-8', '"F+8!"', "F\x808") {
       @errors = ();
       signature("cartridge { \$signature:$bad };", 'invalid', \@errors);
       die "invalid signature accepted\n" unless @errors;
@@ -119,6 +131,9 @@ sub self_test {
    @errors = ();
    my $value = signature('cartridge { $signature:F8 };', 'valid', \@errors);
    die "padding failed\n" unless !@errors && $value eq 'F8\\0\\0';
+   @errors = ();
+   my $q = signature('cartridge { $signature:"3E+" };', 'quoted', \@errors);
+   die "quoted signature failed\n" unless !@errors && $q eq '3E+\\0';
    @errors = ();
    signature('cartridge { $signature:F8 $signature:F6 };', 'duplicate', \@errors);
    die "duplicate accepted\n" unless @errors;

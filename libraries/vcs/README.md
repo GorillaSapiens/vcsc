@@ -703,7 +703,7 @@ The complete public mapper-signature catalog (including unbanked profiles) is
 `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`,
 `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
-`3E\0\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
+`3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
 the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
 
 `SB/mapper.c26` emits thirty-two 4 KiB file banks by default (128 KiB).
