@@ -1747,8 +1747,12 @@ static uint8_t m3eplus_segment_for_addr(uint16_t addr) {
    return (uint8_t)((canonical - 0x1000u) >> 10); /* 0..3 */
 }
 
-static size_t m3eplus_rom_file_index_for_bank(uint8_t rom_bank) {
-   /* 256-ID flat model: file_index == physical 1K ROM bank number. */
+static size_t m3eplus_rom_file_index_for_bank(uint8_t seg, uint8_t rom_bank) {
+   /* VCSC 3E+ 256-ID layout: seg3 phys0 -> bank0 (file 0),
+      seg1 physN -> bank(1+2*N), seg2 physN -> bank(2+2*N). */
+   if (seg == 3u) return 0u;
+   if (seg == 1u) return (size_t)(1u + 2u * (size_t)rom_bank);
+   if (seg == 2u) return (size_t)(2u + 2u * (size_t)rom_bank);
    return (size_t)rom_bank;
 }
 
@@ -1765,7 +1769,7 @@ static size_t selected_bank_index_for_address(uint16_t addr) {
    }
    if (g_cfg.threeeplus_mapper) {
       uint8_t seg = m3eplus_segment_for_addr(addr);
-      return bank_index_for_file_index(m3eplus_rom_file_index_for_bank(g_3eplus_rom_bank[seg]));
+      return bank_index_for_file_index(m3eplus_rom_file_index_for_bank(seg, g_3eplus_rom_bank[seg]));
    }
    if (g_cfg.threef_mapper || g_cfg.threee_mapper) {
       if (canonical >= 0x1800u)
