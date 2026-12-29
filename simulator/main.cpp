@@ -742,7 +742,7 @@ static void parse_c26_map_file(simulator_config_t *cfg, const char *path) {
          const std::string first = map_first_word(line);
          if (first.empty())
             continue;
-         if (first.find("output-size=") == 0) {
+         if (line.find("output-size=") != std::string::npos) {
             std::string signature;
             if (!map_number_value(line, "output-size", &output_size)) {
                fprintf(stderr, "vcsc-sim: malformed C26 output-size in '%s'\n", path);
