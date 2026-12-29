@@ -11051,7 +11051,7 @@ static int resident_call_preserves_mapping(const linker_config_t *cfg,
             if (image->relocs[i].offset == target->image_base + at + 1u &&
                 jsr_has_inline_bank_target(obj, target->image_segid, &image->relocs[i]))
                inline_target = 1;
-         if (inline_target) size += 4;
+         if (inline_target) size += 3;
       }
       if (!restores && (access == NMOS_ACCESS_WRITE || access == NMOS_ACCESS_RMW)) {
          nmos_addr_mode_t mode = (nmos_addr_mode_t)nmos6502_addr_mode[op];
@@ -11210,7 +11210,7 @@ static int resident_restore_cell_entries(const linker_config_t *cfg, input_set_t
                 resident_tail_operand(in, obj, rel, replica_reloc_word(image, rel), &delta) != target || delta)
                return 0;
             payload = jsr_has_inline_bank_target(obj, source->image_segid, rel);
-            if (payload) size += 4;
+            if (payload) size += 3;
             if (rel != candidate && !payload && !rel->checked_resident_jsr) return 0;
             keep_cell[pc] = rel == candidate || (!payload && rel->checked_resident_jsr);
             break;
