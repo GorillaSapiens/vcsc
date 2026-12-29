@@ -1,3 +1,5 @@
+<!-- This file is covered under CC0-1.0. See examples/LICENSE.txt. -->
+
 # 3E+ diagnostic (constrained 3E+ profile)
 
 Tigervision 3E+ PASS/FAIL diagnostic for the VCSC constrained 3EP profile.
