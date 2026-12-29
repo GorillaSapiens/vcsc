@@ -80,7 +80,6 @@ bank4 void draw_result(void) {
       diagnostic_splash_begin_visible();
       diagnostic_splash_finish_prefix();
       vcs_ntsc_wait_scanlines(24);
-      vcs_ntsc_component_handoff();
       cart_type_draw();
       vcs_ntsc_wait_scanlines(57);
       vcs_ntsc_begin_overscan();
