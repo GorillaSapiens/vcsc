@@ -15,13 +15,34 @@ instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
 uint8_t failure;
 uint8_t call_count;
 
-bank0 uint8_t probe1(void) { call_count := call_count + 1; return 0x01; }
-bank2 uint8_t probe2(void) { call_count := call_count + 1; return 0x02; }
-bank3 uint8_t probe3(void) { call_count := call_count + 1; return 0x03; }
-bank4 uint8_t probe4(void) { call_count := call_count + 1; return 0x04; }
-bank5 uint8_t probe5(void) { call_count := call_count + 1; return 0x05; }
-bank6 uint8_t probe6(void) { call_count := call_count + 1; return 0x06; }
-bank0 uint8_t probe7(void) { call_count := call_count + 1; return 0x07; }
+bank0 uint8_t probe1(void) {
+   call_count := call_count + 1;
+   return 0x01;
+}
+bank2 uint8_t probe2(void) {
+   call_count := call_count + 1;
+   return 0x02;
+}
+bank3 uint8_t probe3(void) {
+   call_count := call_count + 1;
+   return 0x03;
+}
+bank4 uint8_t probe4(void) {
+   call_count := call_count + 1;
+   return 0x04;
+}
+bank5 uint8_t probe5(void) {
+   call_count := call_count + 1;
+   return 0x05;
+}
+bank6 uint8_t probe6(void) {
+   call_count := call_count + 1;
+   return 0x06;
+}
+bank0 uint8_t probe7(void) {
+   call_count := call_count + 1;
+   return 0x07;
+}
 
 #ifndef SIMULATOR_TEST
 include "cart_type_font.c26"
@@ -79,28 +100,72 @@ bank0 void simulator_done(void) {
 bank0 void main(void) {
    failure := 0;
    call_count := 0;
-   if (probe1() != 0x01) { failure := 0x01; }
-   if (probe2() != 0x02) { failure := 0x02; }
-   if (probe3() != 0x03) { failure := 0x03; }
-   if (probe4() != 0x04) { failure := 0x04; }
-   if (probe5() != 0x05) { failure := 0x05; }
-   if (probe6() != 0x06) { failure := 0x06; }
-   if (probe7() != 0x07) { failure := 0x07; }
-   if (probe1() != 0x01) { failure := 0x11; }
-   if (probe2() != 0x02) { failure := 0x12; }
-   if (probe3() != 0x03) { failure := 0x13; }
-   if (probe4() != 0x04) { failure := 0x14; }
-   if (probe5() != 0x05) { failure := 0x15; }
-   if (probe6() != 0x06) { failure := 0x16; }
-   if (probe7() != 0x07) { failure := 0x17; }
-   if (probe7() != 0x07) { failure := 0x27; }
-   if (probe6() != 0x06) { failure := 0x26; }
-   if (probe5() != 0x05) { failure := 0x25; }
-   if (probe4() != 0x04) { failure := 0x24; }
-   if (probe3() != 0x03) { failure := 0x23; }
-   if (probe2() != 0x02) { failure := 0x22; }
-   if (probe1() != 0x01) { failure := 0x21; }
-   if (call_count != 21) { failure := 0x7f; }
+   if (probe1() != 0x01) {
+      failure := 0x01;
+   }
+   if (probe2() != 0x02) {
+      failure := 0x02;
+   }
+   if (probe3() != 0x03) {
+      failure := 0x03;
+   }
+   if (probe4() != 0x04) {
+      failure := 0x04;
+   }
+   if (probe5() != 0x05) {
+      failure := 0x05;
+   }
+   if (probe6() != 0x06) {
+      failure := 0x06;
+   }
+   if (probe7() != 0x07) {
+      failure := 0x07;
+   }
+   if (probe1() != 0x01) {
+      failure := 0x11;
+   }
+   if (probe2() != 0x02) {
+      failure := 0x12;
+   }
+   if (probe3() != 0x03) {
+      failure := 0x13;
+   }
+   if (probe4() != 0x04) {
+      failure := 0x14;
+   }
+   if (probe5() != 0x05) {
+      failure := 0x15;
+   }
+   if (probe6() != 0x06) {
+      failure := 0x16;
+   }
+   if (probe7() != 0x07) {
+      failure := 0x17;
+   }
+   if (probe7() != 0x07) {
+      failure := 0x27;
+   }
+   if (probe6() != 0x06) {
+      failure := 0x26;
+   }
+   if (probe5() != 0x05) {
+      failure := 0x25;
+   }
+   if (probe4() != 0x04) {
+      failure := 0x24;
+   }
+   if (probe3() != 0x03) {
+      failure := 0x23;
+   }
+   if (probe2() != 0x02) {
+      failure := 0x22;
+   }
+   if (probe1() != 0x01) {
+      failure := 0x21;
+   }
+   if (call_count != 21) {
+      failure := 0x7f;
+   }
 #ifdef SIMULATOR_TEST
    asm jmp simulator_done;
 #else
