@@ -65,7 +65,7 @@ my $diagnostic='examples/07_diagnostics/field_diagnostic/vcsc_diagnostic.c26';
 my $chess_frame='examples/06_games/chess/frame.c26';
 my $bef_guard='examples/07_diagnostics/bankswitching/bef/guard_kernel.s26';
 my $threeeplus_frame='examples/07_diagnostics/bankswitching/3e+/3eplus_diagnostic.c26';
-my @expected=($blank_screen,@c26_frame_owners,$diagnostic,$chess_frame,$bef_guard,$threeeplus_frame);
+my @expected=($blank_screen,@c26_frame_owners,$diagnostic,$chess_frame,$bef_guard);
 join("\n",@direct) eq join("\n",sort @expected)
      or die "direct example VSYNC writers changed:\n".join("\n",@direct)."\n";
 

@@ -31,6 +31,11 @@ sub tigervision_bank_count_from_source {
    return -($1 + 0) if $text =~ /^\s*instantiate\s+"FC\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_FC_BANKS\s*:=\s*([0-9]+)[^\n]*\)\s*$/m;
    return undef;
 }
+sub threeeplus_bank_count_from_source {
+   my($text)=@_;
+   return $1 + 0 if $text =~ /^\s*instantiate\s+"3E\+\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3EPLUS_BANKS\s*:=\s*([0-9]+)[^\n]*\)\s*$/m;
+   return undef;
+}
 
 my $repo=shift @ARGV // usage();
 my $tmp=shift @ARGV // usage();
@@ -335,8 +340,10 @@ for my $entry (@examples) {
    check_visible_boundary($profile,$bin,$source);
    print {$manifest_fh} join("\t",File::Spec->abs2rel($source,$repo),$profile,$bin),"\n" if defined($manifest);
    my $tigervision_banks=tigervision_bank_count_from_source($source_text);
+   my $threeeplus_banks=threeeplus_bank_count_from_source($source_text);
    my $expected_size = ($file eq 'bankswitching_diagnostic.c26' ||
                         $file eq 'banked_standard_renderer.c26') ? 8192
+      : defined($threeeplus_banks) ? 1024 * $threeeplus_banks
       : defined($tigervision_banks) ? ($tigervision_banks < 0 ? 4096 * -$tigervision_banks : 2048 * $tigervision_banks)
       : ($profile eq '2k' || $profile eq 'cv') ? 2048
       : ($profile eq 'f8' || $profile eq 'f8sc' || $profile eq '0840' || $profile eq 'ua' || $profile eq 'uasw' || $profile eq '0fa0' || $profile eq 'e0' || $profile eq 'fe' || $profile eq 'wd') ? 8192
