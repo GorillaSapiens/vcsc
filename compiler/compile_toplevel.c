@@ -606,7 +606,7 @@ void compile_cartridge_decl_stmt(ASTNode *node) {
       if (seen[f]) mask |= 1u << f;
    source_suffix = topology_source_suffix(node);
    snprintf(symbol, sizeof(symbol),
-            CARTRIDGE_TOPOLOGY_META_PREFIX "P%02X$F%2X$T%04X$Z%04X$B%04X$Y%04X$V%04X$W%04X$G%02X%02X%02X%02X$K%02X%s",
+            CARTRIDGE_TOPOLOGY_META_PREFIX "P%03X$F%2X$T%04X$Z%04X$B%04X$Y%04X$V%04X$W%04X$G%02X%02X%02X%02X$K%02X%s",
             mask, value[FILL], value[TRAMP_O], value[TRAMP_Z],
             value[BRIDGE_O], value[BRIDGE_Z], value[VECTORS_O], value[VECTORS_Z],
             signature[0], signature[1], signature[2], signature[3],
