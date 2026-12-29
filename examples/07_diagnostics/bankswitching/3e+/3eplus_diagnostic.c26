@@ -47,7 +47,7 @@ bank0 uint8_t probe7(void) {
 #ifndef SIMULATOR_TEST
 include "cart_type_font.c26"
 
-bank7 void load_mapper_type(void) {
+bank5 void load_mapper_type(void) {
    // "  3E+ "
    cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
    cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[0];

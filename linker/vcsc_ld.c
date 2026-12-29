@@ -12692,8 +12692,17 @@ static void apply_segment_relocs(const input_set_t *in,
                   }
                   seg->data[r->offset + 2u] = dest && dest->has_bankcall_descriptor
                      ? dest->bankcall_descriptor : 0u;
-                  if (payload == 4u)
-                     seg->data[r->offset + 3u] = 0u; /* restore desc / reserved (ABI4) */
+                  if (payload == 4u) {
+                     const object_layout_t *src_layout = NULL;
+                     const cartridge_bank_t *src = NULL;
+                     size_t li;
+                     for (li = 0; li < obj->layout_count; ++li) {
+                        if (!strcmp(obj->layouts[li].name, seg_name)) { src_layout = &obj->layouts[li]; break; }
+                     }
+                     src = src_layout ? bank_placement_layout_bank(cfg, src_layout) : NULL;
+                     seg->data[r->offset + 3u] = src && src->has_bankcall_descriptor
+                        ? src->bankcall_descriptor : 0u; /* source descriptor (ABI4) */
+                  }
                }
             }
             break;

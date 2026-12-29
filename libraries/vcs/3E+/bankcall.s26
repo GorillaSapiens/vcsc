@@ -53,22 +53,27 @@ __vcsc_generic_bankcall_begin:
 @return_adjusted:
 
     ; Read payload before any segment change.
-    ldy #3
+    ldy #4
+    lda (VCSC_BANKCALL_PTR0),y
+    pha                         ; source descriptor (temp)
+    dey
     lda (VCSC_BANKCALL_PTR0),y
     tax                         ; destination descriptor (logical ID)
     dey
     lda (VCSC_BANKCALL_PTR0),y
-    pha
+    pha                         ; target hi
     dey
     lda (VCSC_BANKCALL_PTR0),y
-    sta VCSC_BANKCALL_PTR0
+    sta VCSC_BANKCALL_PTR0      ; target lo
     pla
-    sta VCSC_BANKCALL_PTR0 + 1
+    sta VCSC_BANKCALL_PTR0 + 1  ; target hi
 
     ; Save dest desc for restore computation, then source desc.
+    pla                         ; source desc
+    tay
     txa
     pha
-    lda #VCSC_BANKCALL_SOURCE_DESCRIPTOR
+    tya
     pha
 
     ; Patched by linker to the stable switch helper.
