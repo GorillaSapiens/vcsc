@@ -67,7 +67,7 @@ $mk =~ /^\s*stella\s+-dev\.settings\s+1\s+-dev\.stats\s+1\s+-dev\.tv\.jitter\s+0
 index($mk,'-DVCSC_INLINE_BANKCALL=1')<0
    or die "0FA0 play target must force Stella -bs 0FA0 without an inline-bankcall pilot define\n";
 my $pt=read_file($profile);
-$pt =~ /\$signature:0FA0\b/ &&
+$pt =~ /\$signature:"0FA0"/ &&
 $pt =~ /cartridge\s*\{\s*\$bankcall/s &&
 index($pt,'VCSC_INLINE_BANKCALL') < 0 &&
 $pt =~ /\(A & \$16E0\)==\$06A0/ &&
