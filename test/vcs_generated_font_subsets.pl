@@ -104,6 +104,7 @@ my @cases=(
    [qw(f864 bankswitching_diagnostic.c26)],
    [qw(fa_ram_plus fa_ram_plus_diagnostic.c26)],
    [qw(4ksc 4ksc_diagnostic.c26)],
+   [qw(unbanked unbanked_diagnostic.c26)],
    [qw(omni omni_diagnostic.c26)],
    [qw(cv cv_diagnostic.c26)],
    [qw(jane jane_diagnostic.c26)],

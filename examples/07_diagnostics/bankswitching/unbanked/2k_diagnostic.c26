@@ -1,0 +1,5 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+
+include "2K/mapper.c26"
+alias UNBANKED_DIGIT_OFFSET 8
+include "unbanked_diagnostic.c26"

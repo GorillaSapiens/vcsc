@@ -15,6 +15,10 @@ reset from arbitrary initially selected banks, RIOT-RAM signatures, and
 hardware-stack balance. Ordinary application JMPs remain bank-local; only the
 reset/vector bridge may perform a mapper-changing one-way transfer.
 
+The [plain 2K and 4K diagnostics](unbanked/) serve as unbanked references.
+They check RIOT RAM startup and display the same PASS/FAIL screen with a
+`2K` or `4K` label. Both are covered by signature-blind mapper detection tests.
+
 Every diagnostic here except `standard_renderer/` displays the white 48×11
 [`splash.png`](splash.png) graphic at the top center, including the maximum-size
 diagnostics' blue WAIT frames. The shared [`splash.c26`](splash.c26) raster uses

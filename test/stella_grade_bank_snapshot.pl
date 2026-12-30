@@ -122,7 +122,7 @@ my $waiting=$expect eq 'wait';
             !defined($spinner) && ($expect eq 'pass' || $expect eq 'fail'))
    or die "result must be pass, fail, or wait with a spinner glyph\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E\+?|DPC|X07|EFF|SB|poison)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|2K|4K(?:SC)?|OMNI|E0|FE|WD|3F|3E\+?|DPC|X07|EFF|SB|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -401,10 +401,11 @@ my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected)
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
 
-if ($cart eq '3E+') {
+if ($cart =~ /^(?:3E\+|[24]K)$/) {
    my $upper_y=$expect eq 'pass' ? 100 : 97;
+   my $label_x=$cart eq '3E+' ? 65 : 73;
    $height == 228 && $top == 16 && $ub[1] == $upper_y && $lb[1] == 114 &&
-      $ub[0] == 52*$scale && $lb[0] == 65*$scale
+      $ub[0] == 52*$scale && $lb[0] == $label_x*$scale
        or die "$cart $expect screen does not match the standard layout\n";
 }
 
