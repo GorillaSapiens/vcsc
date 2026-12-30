@@ -9101,8 +9101,6 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                   ? items[source_item].pin_bank : NULL;
                const cartridge_bank_t *target_fixed = items[target_item].directly_pinned
                   ? items[target_item].pin_bank : NULL;
-               const cartridge_bank_t *source_pin = items[source_item].pin_bank;
-               const cartridge_bank_t *target_pin = items[target_item].pin_bank;
                int visible = target_fixed &&
                   c26_bank_directly_visible(cfg, source_fixed, target_fixed);
                if (control == O26_RTYPE_CONTROL_JMP &&
@@ -9115,14 +9113,8 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
                           target_fixed->name);
                   exit(1);
                }
-               if (!visible) {
-                  if (source_pin && target_pin && source_pin != target_pin) {
-                     /* Cross-bank reference between hard-pinned layouts: co-location is
-                        impossible. Non-JMP cases are validated by bankcall/bridge checks. */
-                  } else {
-                     bank_placement_union(items, source_item, target_item);
-                  }
-               }
+               if (!visible)
+                  bank_placement_union(items, source_item, target_item);
             }
             else if (target_item >= 0) {
                const memory_region_t *source_memory =
@@ -9157,16 +9149,12 @@ static void assign_automatic_bank_placements(const linker_config_t *cfg,
             find_layout_for_value(obj, branch->segid, branch->target);
          int source_item = bank_placement_find_item(items, item_count, source);
          int target_item = bank_placement_find_item(items, item_count, target);
-         if (source_item >= 0 && target_item >= 0) {
-            int both_pinned = items[source_item].pin_bank && items[target_item].pin_bank;
-            int different_pins = both_pinned &&
-               items[source_item].pin_bank != items[target_item].pin_bank;
-            int visible_pins = both_pinned &&
+         if (source_item >= 0 && target_item >= 0 &&
+             !(items[source_item].directly_pinned &&
+               items[target_item].directly_pinned &&
                c26_bank_directly_visible(cfg, items[source_item].pin_bank,
-                                         items[target_item].pin_bank);
-            if (!visible_pins && !different_pins)
-               bank_placement_union(items, source_item, target_item);
-         }
+                                          items[target_item].pin_bank)))
+            bank_placement_union(items, source_item, target_item);
       }
    }
 
