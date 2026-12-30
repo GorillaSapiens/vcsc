@@ -11,13 +11,13 @@ __vcsc_mapper_entry_begin:
     ; Segment 0 RAM bank 0.
     lda #$00
     sta $3E
-    ; Segment 1 ROM bank 0.
-    lda #$40
+    ; Segment 1 ROM bank 1 (default bank1, phys 1).
+    lda #$41
     sta $3F
-    ; Segment 2 ROM bank 0.
-    lda #$80
+    ; Segment 2 ROM bank 2 (default bank2, phys 2).
+    lda #$82
     sta $3F
-    ; Segment 3 ROM bank 0.
+    ; Segment 3 ROM bank 0 (startup bank0, phys 0).
     lda #$C0
     sta $3F
 __vcsc_mapper_entry_end:

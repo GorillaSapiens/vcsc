@@ -1748,11 +1748,9 @@ static uint8_t m3eplus_segment_for_addr(uint16_t addr) {
 }
 
 static size_t m3eplus_rom_file_index_for_bank(uint8_t seg, uint8_t rom_bank) {
-   /* VCSC 3E+ 256-ID layout: seg3 phys0 -> bank0 (file 0),
-      seg1 physN -> bank(1+2*N), seg2 physN -> bank(2+2*N). */
-   if (seg == 3u) return 0u;
-   if (seg == 1u) return (size_t)(1u + 2u * (size_t)rom_bank);
-   if (seg == 2u) return (size_t)(2u + 2u * (size_t)rom_bank);
+   /* Stella-compatible 3E+: physical bank number == file index.
+      Selector value is (segment<<6)|phys_bank; phys_bank is the ROM file bank. */
+   (void)seg;
    return (size_t)rom_bank;
 }
 
