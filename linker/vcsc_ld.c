@@ -5115,7 +5115,7 @@ static uint16_t enforce_symbol_backed_call_graph(const input_set_t *in,
          (int)i, edges, edge_count, node_banks, weighted_depth_memo);
       if (stack_out)
          stack = call_graph_peak_stack_visit((int)i, edges, edge_count, node_banks,
-                                            bankcall_descriptor_abi_enabled(cfg) != 0, stack_memo);
+                                            bankcall_descriptor_abi_enabled(cfg) ? ((cfg->bankcall_payload_bytes == 4u) ? 2 : 1) : 0, stack_memo);
       if (main_root && tail_main) {
          if (depth > 0)
             depth--;
@@ -5651,6 +5651,10 @@ static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
    if (init_count > 0 && bytes < 4u)
       bytes = 4u;
    bytes += target->callstack_extra;
+   /* 3E+ ABI4 bankcalls keep an extra source-descriptor byte on stack
+      and the conservative bankcall path can leave one extra bridge frame. */
+   if (c26_topology_is_3eplus(cfg) && bytes > 0u)
+      bytes += 6u;
    end = (uint32_t)target->start + (uint32_t)target->size;
    if (end > 0x10000u) {
       fprintf(stderr, "vcsc-ld: MEMORY region '%s' extends beyond address space\n", target->name);
