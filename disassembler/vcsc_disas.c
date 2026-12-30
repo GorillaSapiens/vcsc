@@ -56,6 +56,7 @@ typedef enum {
    MAP_E7 = VCSC_VIDEO_MAP_E7,
    MAP_3F = VCSC_VIDEO_MAP_3F,
    MAP_3E = VCSC_VIDEO_MAP_3E,
+   MAP_3EPLUS = VCSC_VIDEO_MAP_3EPLUS,
    MAP_CV = VCSC_VIDEO_MAP_CV,
    MAP_JANE = VCSC_VIDEO_MAP_JANE,
    MAP_0840 = VCSC_VIDEO_MAP_0840,
@@ -865,6 +866,7 @@ static int parse_mapper_name(const char *s, mapper_t *mapper, int *superchip)
    else if (strcmp(s, "e7") == 0) *mapper = MAP_E7;
    else if (strcmp(s, "3f") == 0) *mapper = MAP_3F;
    else if (strcmp(s, "3e") == 0) *mapper = MAP_3E;
+   else if (strcmp(s, "3e+") == 0) *mapper = MAP_3EPLUS;
    else if (strcmp(s, "cv") == 0) *mapper = MAP_CV;
    else if (strcmp(s, "jane") == 0) *mapper = MAP_JANE;
    else if (strcmp(s, "0840") == 0) *mapper = MAP_0840;
@@ -913,7 +915,7 @@ static void usage(const char *argv0)
       "   -o, --output <file>      write generated VCSC assembly (.s26)\n"
       "       --container <name>   force 2IN1|4IN1|8IN1|32IN1 outer container topology\n"
       "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07|sb\n"
-      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
+      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3e+|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
       "       --reset-bank <n>     force power-on/reset physical bank\n"
       "       --ignore-signature  infer from RESET flow without mapper signature priors\n"
       "       --origin <b:addr>    force logical origin for a bank (repeatable)\n"
@@ -1423,6 +1425,9 @@ static int mapper_dimensions(mapper_t mapper, size_t rom_size,
    case MAP_E0: *bank_size = 1024u; *bank_count = 8u; return rom_size == 8192u;
    case MAP_E7: *bank_size = 2048u; *bank_count = rom_size / 2048u;
       return rom_size == 8192u || rom_size == 12288u || rom_size == 16384u;
+   case MAP_3EPLUS:
+      *bank_size = 1024u; *bank_count = rom_size / 1024u;
+      return *bank_count >= 1u && *bank_count <= 64u && (rom_size % 1024u) == 0u;
    case MAP_3F:
    case MAP_3E:
       *bank_size = 2048u; *bank_count = rom_size / 2048u;
@@ -1772,10 +1777,20 @@ static size_t fe_jsr_target_bank(uint16_t target)
    return fe_bank_from_data((uint8_t)(target >> 8));
 }
 
+static mapper_t declared_mapper(const uint8_t *rom, size_t size)
+{
+   size_t bank_size, bank_count;
+   if (size >= 1024u &&
+       memcmp(rom + size - 8u, "3E+\0", 4u) == 0 &&
+       mapper_dimensions(MAP_3EPLUS, size, &bank_size, &bank_count))
+      return MAP_3EPLUS;
+   return signed_large_4k_mapper(rom, size);
+}
+
 static mapper_t infer_mapper(const uint8_t *rom, size_t size,
                              size_t *bank_size, size_t *bank_count)
 {
-   mapper_t mapper = signed_large_4k_mapper(rom, size);
+   mapper_t mapper = declared_mapper(rom, size);
    if (mapper != MAP_RAW) {
       (void)mapper_dimensions(mapper, size, bank_size, bank_count);
       return mapper;
@@ -1864,6 +1879,7 @@ static const char *mapper_name(mapper_t mapper)
    case MAP_E7: return "E7";
    case MAP_3F: return "3F";
    case MAP_3E: return "3E";
+   case MAP_3EPLUS: return "3E+";
    case MAP_CV: return "CV";
    case MAP_JANE: return "JANE";
    case MAP_0840: return "0840";
@@ -2134,10 +2150,39 @@ static int wd_hotspot_config(uint16_t address, uint8_t *config)
 #define THREEF_CONFIG_UNKNOWN ((uint16_t)0xffffu)
 #define THREEE_CONFIG_RAM_FLAG ((uint16_t)0x8000u)
 #define THREEE_RAM_BANK_COUNT 32u
+#define THREEEPLUS_RAM_FLAG 0x40u
+#define THREEEPLUS_RESET_CONFIG ((mapper_config_t)THREEEPLUS_RAM_FLAG)
+#define THREEEPLUS_UNKNOWN_CONFIG UINT32_MAX
 
 static int mapper_is_three_family(mapper_t mapper)
 {
-   return mapper == MAP_3F || mapper == MAP_3E;
+   return mapper == MAP_3F || mapper == MAP_3E || mapper == MAP_3EPLUS;
+}
+
+/* Each independently selected 1K window uses one byte of configuration:
+ * six physical-bank bits, a RAM bit, and $FF for an unproven selection. */
+static unsigned threeeplus_slot(uint16_t address)
+{
+   return (unsigned)((address & 0x0c00u) >> 10);
+}
+
+static unsigned threeeplus_selection(mapper_config_t config, uint16_t address)
+{
+   return (unsigned)((config >> (threeeplus_slot(address) * 8u)) & 0xffu);
+}
+
+static mapper_config_t threeeplus_select(mapper_config_t config, unsigned segment,
+                                          unsigned selection)
+{
+   unsigned shift = segment * 8u;
+   return (config & ~(UINT32_C(0xff) << shift)) | ((mapper_config_t)selection << shift);
+}
+
+static mapper_config_t three_seed_config(const analysis_t *a, size_t bank, uint16_t pc)
+{
+   if (a->mapper == MAP_3EPLUS)
+      return threeeplus_select(THREEEPLUS_UNKNOWN_CONFIG, threeeplus_slot(pc), (unsigned)bank);
+   return (pc & 0x1fffu) < 0x1800u ? (mapper_config_t)bank : 0u;
 }
 
 static int threee_config_is_ram(uint16_t config)
@@ -2508,12 +2553,19 @@ static uint16_t e7_seed_config(size_t bank, uint16_t pc, size_t bank_count)
 }
 
 
-static int threef_map_address(const analysis_t *a, uint16_t selected_bank,
+static int threef_map_address(const analysis_t *a, mapper_config_t selected_bank,
                               uint16_t address, size_t *bank, size_t *off)
 {
    uint16_t bus = (uint16_t)(address & 0x1fffu);
    if (!mapper_is_three_family(a->mapper) || bus < 0x1000u ||
        a->bank_count == 0u) return 0;
+   if (a->mapper == MAP_3EPLUS) {
+      unsigned selection = threeeplus_selection(selected_bank, bus);
+      if (selection >= THREEEPLUS_RAM_FLAG || selection >= a->bank_count) return 0;
+      *bank = selection;
+      *off = bus & 0x03ffu;
+      return 1;
+   }
    if (bus < 0x1800u) {
       if (selected_bank == THREEF_CONFIG_UNKNOWN) return 0;
       /* 3E can replace the switchable 2K ROM window with one 1K RAM bank.
@@ -2902,7 +2954,13 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
          b->origin_score = 100;
          b->reset_vector_evidence = i + 1u == a->bank_count;
       }
-      else if (mapper_is_three_family(a->mapper)) {
+      else if (a->mapper == MAP_3EPLUS) {
+         /* Only the reset bank has a known window before tracing selectors. */
+         b->origin = i == 0u ? 0x1c00u : 0x1000u;
+         b->origin_score = i == 0u ? 100 : 0;
+         b->reset_vector_evidence = i == 0u;
+      }
+      else if (mapper_is_three_family(a->mapper) && a->mapper != MAP_3EPLUS) {
          /* 3F/3E map a selectable 2K bank at $F000-$F7FF and permanently
           * map the final physical 2K at $F800-$FFFF.  3E may replace the
           * switchable window with RAM, but that RAM is external to the ROM
@@ -2928,7 +2986,7 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
                                (a->mapper != MAP_E7 || i + 1u == a->bank_count) &&
                                (a->mapper != MAP_FE || i == 0u) &&
                                (!mapper_is_three_family(a->mapper) ||
-                                i + 1u == a->bank_count);
+                                (a->mapper == MAP_3EPLUS ? i == 0u : i + 1u == a->bank_count));
       b->cv_fixed_upper_half = a->mapper == MAP_CV;
       if (!allocate_bank(b, b->size)) return 0;
    }
@@ -2984,9 +3042,8 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
    }
 
    if (mapper_is_three_family(a->mapper)) {
-      /* The final 2K is fixed at $F800-$FFFF and therefore supplies RESET.
-       * The selectable lower 2K starts in ROM bank 0 for both 3F and 3E. */
-      a->reset_bank = a->bank_count - 1u;
+      /* 3F/3E own the final 2K. 3E+ instead starts with bank 0 in the top 1K. */
+      a->reset_bank = a->mapper == MAP_3EPLUS ? 0u : a->bank_count - 1u;
       a->banks[a->reset_bank].vector_tail_enabled = 1u;
       a->banks[a->reset_bank].reset_vector_evidence = 1;
       return 1;
@@ -3712,8 +3769,7 @@ static int push_work_state(analysis_t *a, size_t bank, size_t offset,
                      (a->mapper == MAP_GL ? gl_seed_config(bank, pc) :
                      (a->mapper == MAP_CM ? cm_config_make((uint8_t)(0x10u | (bank & 3u)), 0x13u) :
                      (a->mapper == MAP_E7 ? e7_seed_config(bank, pc, a->bank_count) :
-                     (mapper_is_three_family(a->mapper) && (pc & 0x1fffu) < 0x1800u ?
-                        (uint16_t)bank : 0u))));
+                     (mapper_is_three_family(a->mapper) ? three_seed_config(a, bank, pc) : 0u))));
    return push_work_state_ctx(a, bank, offset, state, pc, config);
 }
 
@@ -3786,7 +3842,7 @@ static int push_e7_address_state(analysis_t *a, uint16_t config,
 }
 
 static int threef_relative_branch_needs_raw(const analysis_t *a, size_t source_bank,
-                                              size_t source_off, uint16_t config,
+                                              size_t source_off, mapper_config_t config,
                                               uint16_t runtime_pc, int8_t displacement)
 {
    size_t target_bank, target_off;
@@ -3800,7 +3856,7 @@ static int threef_relative_branch_needs_raw(const analysis_t *a, size_t source_b
    if (!threef_map_address(a, config, runtime_target, &target_bank, &target_off))
       return 0;
 
-   /* A physical 2K bank in 3F/3E can be visible in more than one runtime
+   /* A physical bank in the 3F/3E family can be visible in more than one runtime
     * window.  Most relative branches survive presentation under the bank's
     * canonical .rorg because source and target move by the same mirror delta.
     * The fixed final bank is the exception when it is also selected into the
@@ -3833,13 +3889,14 @@ static int gl_relative_branch_needs_raw(const analysis_t *a, size_t source_bank,
    return presentation_target != target_presentation;
 }
 
-static int push_threef_address_state(analysis_t *a, uint16_t config,
+static int push_threef_address_state(analysis_t *a, mapper_config_t config,
                                      uint16_t address,
                                      const abstract_state_t *state)
 {
    size_t bank, off;
    uint16_t bus = (uint16_t)(address & 0x1fffu);
-   if (config == THREEF_CONFIG_UNKNOWN && bus >= 0x1000u && bus < 0x1800u) {
+   if (a->mapper != MAP_3EPLUS && config == THREEF_CONFIG_UNKNOWN &&
+       bus >= 0x1000u && bus < 0x1800u) {
       size_t i;
       for (i = 0; i < a->bank_count; ++i) {
          if (!threef_map_address(a, (uint16_t)i, address, &bank, &off) ||
@@ -4194,7 +4251,7 @@ static int three_write_selector(const analysis_t *a,
                                 const abstract_state_t *state,
                                 uint8_t opcode, address_mode_t mode,
                                 uint16_t operand, int *value_known,
-                                uint16_t *new_config, int *exact_ref,
+                                mapper_config_t *new_config, int *exact_ref,
                                 int *ram_ref)
 {
    uint16_t effective;
@@ -4217,6 +4274,15 @@ static int three_write_selector(const analysis_t *a,
       *ram_ref = bus == 0x003eu;
    }
    *value_known = threef_store_value(state, opcode, &value);
+   if (a->mapper == MAP_3EPLUS) {
+      if (*value_known)
+         *new_config = threeeplus_select(*new_config, value >> 6,
+                                         (value & 0x3fu) | (*ram_ref ? THREEEPLUS_RAM_FLAG : 0u));
+      else
+         *new_config = THREEEPLUS_UNKNOWN_CONFIG;
+      return 1;
+   }
+   if (!*value_known) *new_config = THREEF_CONFIG_UNKNOWN;
    if (*value_known) {
       if (a->mapper == MAP_3E && *ram_ref)
          *new_config = threee_ram_config(value);
@@ -4470,6 +4536,15 @@ static cartram_port_kind_t cartram_port_info(const analysis_t *a,
             off = (uint32_t)(bus & 0x03ffu);
             kind = CARTRAM_PORT_SYMMETRIC;
          }
+      }
+   }
+
+   if (kind == CARTRAM_PORT_NONE && a->mapper == MAP_3EPLUS && bus >= 0x1000u) {
+      unsigned selection = threeeplus_selection(mapper_config, bus);
+      if (selection >= THREEEPLUS_RAM_FLAG && selection < 0x80u) {
+         region = 7u; bank = selection & 0x3fu;
+         off = bus & 0x01ffu;
+         kind = (bus & 0x0200u) ? CARTRAM_PORT_WRITE_ALIAS : CARTRAM_PORT_READ_ALIAS;
       }
    }
 
@@ -5845,7 +5920,7 @@ static int speculative_direct_mapper_hardware_access(const analysis_t *a,
    }
    if (mapper_is_three_family(a->mapper) && (access & ACCESS_WRITE)) {
       int value_known = 0, exact_ref = 0, ram_ref = 0;
-      uint16_t next_config = 0u;
+      mapper_config_t next_config = 0u;
       if (three_write_selector(a, &state, opcode, mode, operand,
                                &value_known, &next_config,
                                &exact_ref, &ram_ref))
@@ -5992,6 +6067,8 @@ static int speculative_nonmapper_write_sink(const analysis_t *a,
    if (a->mapper == MAP_3E && bus >= 0x1000u && bus < 0x1800u &&
        config_known && threee_config_is_ram(mapper_config))
       return bus >= 0x1400u;
+   if (a->mapper == MAP_3EPLUS && config_known)
+      return cartram_port_info(a, mapper_config, address, NULL) == CARTRAM_PORT_WRITE_ALIAS;
 
    /* This helper answers whether a detached store has a meaningful effect,
     * not whether the CPU bus cycle is legal.  Writes to mapped ROM (and to the
@@ -6052,6 +6129,11 @@ static int mapper_specific_cart_ram_access(const analysis_t *a,
           bus >= 0x1400u && bus < 0x1800u) return 1;
    }
    if (a->mapper == MAP_GL && gl_ram_port(mapper_config, address)) return 1;
+   if (a->mapper == MAP_3EPLUS) {
+      cartram_port_kind_t port = cartram_port_info(a, mapper_config, address, NULL);
+      return (access == ACCESS_READ && port == CARTRAM_PORT_READ_ALIAS) ||
+             (access == ACCESS_WRITE && port == CARTRAM_PORT_WRITE_ALIAS);
+   }
    if (a->mapper == MAP_CM && bus >= 0x1800u && cm_ram_enabled(mapper_config)) {
       if (access & ACCESS_READ) return 1;
       if ((access & ACCESS_WRITE) && cm_ram_write_enabled(mapper_config)) return 1;
@@ -6418,7 +6500,7 @@ static int ram_exec_push_target(analysis_t *a, ram_exec_fp_t *fp,
    if (a->mapper == MAP_E7)
       return push_e7_address_state(a, (uint16_t)mapper_config, address, state);
    if (mapper_is_three_family(a->mapper))
-      return push_threef_address_state(a, (uint16_t)mapper_config, address, state);
+      return push_threef_address_state(a, mapper_config, address, state);
    if (active_bank < a->bank_count &&
        cart_target_offset(&a->banks[active_bank], address, &off)) {
       mark_label(&a->banks[active_bank], off);
@@ -6562,10 +6644,10 @@ static int trace_riot_ram_code(analysis_t *a, size_t start_bank,
       }
       else if (mapper_is_three_family(a->mapper)) {
          int known = 0, explicit_ref = 0, ram_ref = 0;
-         uint16_t cfg = (uint16_t)item.mapper_config;
+         mapper_config_t cfg = item.mapper_config;
          if (three_write_selector(a, &item.state, opcode, mode, operand,
                                   &known, &cfg, &explicit_ref, &ram_ref)) {
-            next_config = known ? cfg : THREEF_CONFIG_UNKNOWN;
+            next_config = cfg;
             if (explicit_ref) {
                ++a->hotspot_refs;
                ++a->generated_mapper_selectors;
@@ -7066,7 +7148,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       uint16_t e7_successor_config;
       int threef_switched = 0, threef_value_known = 0;
       int threef_explicit_ref = 0, threee_ram_ref = 0;
-      uint16_t threef_successor_config;
+      mapper_config_t threef_successor_config;
       int first_count = 0;
       int mapper_access = 0;
 
@@ -7252,7 +7334,6 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                                     &threef_value_known, &threef_successor_config,
                                     &threef_explicit_ref, &threee_ram_ref)) {
          threef_switched = 1;
-         if (!threef_value_known) threef_successor_config = THREEF_CONFIG_UNKNOWN;
          if (ctx->counted && threef_explicit_ref) ++ctx->mapper_switches;
       }
       else if (flow == FLOW_NEXT &&
@@ -7544,11 +7625,9 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
          }
          else if (mapper_is_three_family(a->mapper)) {
             uint16_t next_pc = (uint16_t)(canonical_pc + len);
-            uint16_t next_config = threef_switched ? threef_successor_config : mapper_config;
+            mapper_config_t next_config = threef_switched ? threef_successor_config : mapper_config;
             size_t next_bank, next_off;
-            if (!(next_config == THREEF_CONFIG_UNKNOWN &&
-                  ((next_pc & 0x1fffu) < 0x1800u)) &&
-                threef_map_address(a, next_config, next_pc, &next_bank, &next_off)) {
+            if (threef_map_address(a, next_config, next_pc, &next_bank, &next_off)) {
                size_t old_bank, old_off;
                if (threef_switched && threef_value_known &&
                    threef_map_address(a, mapper_config, next_pc, &old_bank, &old_off) &&
@@ -7884,7 +7963,7 @@ static spec_result_t speculative_flow(const analysis_t *a, size_t bi,
    else if (a->mapper == MAP_GL) config = gl_seed_config(bi, pc);
    else if (a->mapper == MAP_CM) config = (mapper_config_t)(0xfcu | (bi & 3u));
    else if (a->mapper == MAP_E7) config = e7_seed_config(bi, pc, a->bank_count);
-   else if (mapper_is_three_family(a->mapper) && ((pc & 0x1fffu) < 0x1800u)) config = (uint16_t)bi;
+   else if (mapper_is_three_family(a->mapper)) config = three_seed_config(a, bi, pc);
    return speculative_flow_ctx(a, bi, off, pc, config, input_state, ctx);
 }
 
@@ -8023,7 +8102,8 @@ static int push_static_branch_address_state(analysis_t *a, size_t active_bank,
    }
    if (mapper_is_three_family(a->mapper)) {
       uint16_t bus = (uint16_t)(address & 0x1fffu);
-      if (mapper_config == THREEF_CONFIG_UNKNOWN && bus >= 0x1000u && bus < 0x1800u) {
+      if (a->mapper != MAP_3EPLUS && mapper_config == THREEF_CONFIG_UNKNOWN &&
+          bus >= 0x1000u && bus < 0x1800u) {
          size_t i;
          for (i = 0; i < a->bank_count; ++i) {
             if (!threef_map_address(a, (uint16_t)i, address, &bank, &off)) continue;
@@ -8061,8 +8141,7 @@ static int speculative_linear_jam_end(const analysis_t *a, size_t bi,
                             (a->mapper == MAP_E0 ? e0_seed_config(bi, pc) :
                             (a->mapper == MAP_GL ? gl_seed_config(bi, pc) :
                             (a->mapper == MAP_E7 ? e7_seed_config(bi, pc, a->bank_count) :
-                            (mapper_is_three_family(a->mapper) && ((pc & 0x1fffu) < 0x1800u) ?
-                             (uint16_t)bi : 0u))));
+                            (mapper_is_three_family(a->mapper) ? three_seed_config(a, bi, pc) : 0u))));
    memset(&state, 0, sizeof(state));
 
    /* This walk is strictly linear and advances by at least one byte on every
@@ -8174,7 +8253,7 @@ static int speculative_linear_jam_end(const analysis_t *a, size_t bi,
          else if (mapper_is_three_family(a->mapper)) {
             uint16_t next_pc = (uint16_t)(pc + len);
             int value_known = 0, explicit_ref = 0, ram_ref = 0;
-            uint16_t next_config = mapper_config;
+            mapper_config_t next_config = mapper_config;
             size_t next_bank, next_off;
             if (three_write_selector(a, &state, opcode, mode, operand,
                                     &value_known, &next_config, &explicit_ref, &ram_ref)) {
@@ -8864,7 +8943,7 @@ static void mark_possible_rom_address(analysis_t *a, size_t current_bank,
    }
    if (mapper_is_three_family(a->mapper)) {
       if (bus < 0x1000u) return;
-      if (bus < 0x1800u && mapper_config == THREEF_CONFIG_UNKNOWN) {
+      if (a->mapper != MAP_3EPLUS && bus < 0x1800u && mapper_config == THREEF_CONFIG_UNKNOWN) {
          size_t sel;
          /* Unknown 3F/3E ROM selection means any physical ROM bank can supply
           * the lower 2K window.  3E RAM is also possible, but RAM has no ROM
@@ -9042,9 +9121,10 @@ static int trace_analysis_internal(analysis_t *a, const options_t *opt,
       }
    }
    else if (mapper_is_three_family(a->mapper)) {
-      /* 3F/3E vectors are always in the fixed final physical 2K.  Power-on
-       * selects lower ROM bank 0. */
-      bank_t *vb = &a->banks[a->bank_count - 1u];
+      size_t vector_bank = a->mapper == MAP_3EPLUS ? a->reset_bank : a->bank_count - 1u;
+      mapper_config_t config = a->mapper == MAP_3EPLUS
+         ? threeeplus_select(THREEEPLUS_RESET_CONFIG, 3u, (unsigned)vector_bank) : 0u;
+      bank_t *vb = &a->banks[vector_bank];
       unsigned v;
       unsigned first_v = 1u;
       unsigned last_v = 1u;
@@ -9054,15 +9134,15 @@ static int trace_analysis_internal(analysis_t *a, const options_t *opt,
          size_t tbank, toff;
          int mapped;
          int via_open_bus_brk = 0;
-         mapped = threef_map_address(a, 0u, target, &tbank, &toff);
+         mapped = threef_map_address(a, config, target, &tbank, &toff);
          if (!mapped)
             via_open_bus_brk = resolve_reset_open_bus_brk(
-               a, a->bank_count - 1u, 0u, target, &target, &tbank, &toff);
+               a, vector_bank, config, target, &target, &tbank, &toff);
          if (mapped || via_open_bus_brk) {
             abstract_state_t state;
             mark_label(&a->banks[tbank], toff);
             memset(&state, 0, sizeof(state));
-            if (!push_work_state_ctx(a, tbank, toff, &state, target, 0u)) return 0;
+            if (!push_work_state_ctx(a, tbank, toff, &state, target, config)) return 0;
             if (v == 1u) reset_seeded = 1;
             if (via_open_bus_brk && v == 1u) a->reset_open_bus_brk = 1;
          }
@@ -9223,7 +9303,7 @@ drain_work:
       int threef_value_known = 0;
       int threef_explicit_ref = 0;
       int threee_ram_ref = 0;
-      uint16_t threef_successor_config = item.mapper_config;
+      mapper_config_t threef_successor_config = item.mapper_config;
       abstract_state_t input_state;
       abstract_state_t output_state;
 
@@ -9429,7 +9509,7 @@ drain_work:
                }
                else if (mapper_is_three_family(a->mapper)) {
                   uint16_t bus_addr = (uint16_t)(effective & 0x1fffu);
-                  if (item.mapper_config == THREEF_CONFIG_UNKNOWN &&
+                  if (a->mapper != MAP_3EPLUS && item.mapper_config == THREEF_CONFIG_UNKNOWN &&
                       bus_addr >= 0x1000u && bus_addr < 0x1800u) {
                      size_t sel;
                      for (sel = 0; sel < a->bank_count; ++sel) {
@@ -9560,7 +9640,6 @@ drain_work:
                                &threef_value_known, &threef_successor_config,
                                &threef_explicit_ref, &threee_ram_ref)) {
          threef_switched = 1;
-         if (!threef_value_known) threef_successor_config = THREEF_CONFIG_UNKNOWN;
          if (threef_explicit_ref) ++a->hotspot_refs;
          if (threee_ram_ref) ++a->threee_ram_select_refs;
          if (threef_explicit_ref && threef_value_known &&
@@ -9695,8 +9774,8 @@ drain_work:
          }
          else if (mapper_is_three_family(a->mapper)) {
             uint16_t next_pc = (uint16_t)(canonical_pc + len);
-            uint16_t next_config = threef_switched ? threef_successor_config
-                                                   : item.mapper_config;
+            mapper_config_t next_config = threef_switched ? threef_successor_config
+                                                          : item.mapper_config;
             if (threef_switched && threef_value_known) {
                size_t old_bank, old_off, next_bank, next_off;
                if (threef_map_address(a, item.mapper_config, next_pc, &old_bank, &old_off) &&
@@ -10230,6 +10309,8 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
    case MAP_X07:
    case MAP_SB:
       return mapper_tail_signature_matches(a->rom, a->rom_size, a->mapper);
+   case MAP_3EPLUS:
+      return 1;
    case MAP_CV:
    case MAP_WD:
    case MAP_WDSW:
@@ -10290,6 +10371,11 @@ static int run_concrete_discovery(analysis_t *a)
          size_t off;
          for (off = 0; off < b->size; ++off) {
             size_t physical = b->file_offset + off;
+            if (a->mapper == MAP_3EPLUS && b->origin_score == 0 && !b->origin_overridden &&
+                a->concrete_rom_exec[physical]) {
+               b->origin = origin_from_target(a->concrete_rom_pc[physical], b->size);
+               b->origin_score = 100;
+            }
             if (physical < a->rom_size && a->concrete_rom_data_read[physical])
                b->roles[off] |= ROLE_DATA_READ;
          }
@@ -10382,6 +10468,7 @@ static int mapper_tail_signature_matches(const uint8_t *rom, size_t size,
    case MAP_E7: return memcmp(p, "E7\0\0", 4u) == 0;
    case MAP_FE: return memcmp(p, "FE\0\0", 4u) == 0;
    case MAP_3E: return memcmp(p, "3E\0\0", 4u) == 0;
+   case MAP_3EPLUS: return declared_mapper(rom, size) == MAP_3EPLUS;
    case MAP_3F: return memcmp(p, "3F\0\0", 4u) == 0;
    case MAP_0840: return memcmp(p, "0840", 4u) == 0;
    case MAP_UA: return memcmp(p, "UA\0\0", 4u) == 0;
@@ -10614,7 +10701,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
     * at a collection of independently selectable games. Still execute the
     * hypothesis to validate RESET and control flow. */
    if (!opt->ignore_signature) {
-      mapper_t declared = signed_large_4k_mapper(analysis_rom, analysis_size);
+      mapper_t declared = declared_mapper(analysis_rom, analysis_size);
       if (declared != MAP_RAW)
          return mapper_hypothesis_add_cart(detail, declared, analysis_rom,
                                           analysis_size, 0);
@@ -10754,12 +10841,14 @@ static int hypothesis_reset_entry(const analysis_t *a, size_t *bank_out,
                                       &target, &bank, &off)) return 0;
    }
    else if (mapper_is_three_family(a->mapper)) {
-      vb = &a->banks[a->bank_count - 1u];
-      config = 0u;
+      size_t vector_bank = a->mapper == MAP_3EPLUS ? a->reset_bank : a->bank_count - 1u;
+      vb = &a->banks[vector_bank];
+      config = a->mapper == MAP_3EPLUS
+         ? threeeplus_select(THREEEPLUS_RESET_CONFIG, 3u, (unsigned)vector_bank) : 0u;
       if (vb->size < 4u) return 0;
       target = read_word(a->rom + vb->file_offset + vb->size - 4u);
       if (!threef_map_address(a, config, target, &bank, &off) &&
-          !resolve_reset_open_bus_brk(a, a->bank_count - 1u, config, target,
+          !resolve_reset_open_bus_brk(a, vector_bank, config, target,
                                       &target, &bank, &off)) return 0;
    }
    else if (mapper_is_wd_family(a->mapper)) {
@@ -11618,7 +11707,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
    /* Known ARM-assisted CDF-family images are outside the current execution
     * model.  Do not let one coincidentally executable supported hypothesis turn
     * an unsupported cartridge into a confident F4/F0/etc. declaration. */
-   if (!detail->ignore_signature && signed_large_4k_mapper(rom, size) == MAP_RAW &&
+   if (!detail->ignore_signature && declared_mapper(rom, size) == MAP_RAW &&
        has_unsupported_cdf_family_signature(rom, size)) {
       for (i = 0u; i < detail->hypothesis_count; ++i) {
          if (!h[i].viable) continue;
@@ -11634,7 +11723,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       return MAP_RAW;
    }
 
-   if (!detail->ignore_signature && signed_large_4k_mapper(rom, size) == MAP_RAW &&
+   if (!detail->ignore_signature && declared_mapper(rom, size) == MAP_RAW &&
        has_unsupported_dpcplus_signature(rom, size)) {
       for (i = 0u; i < detail->hypothesis_count; ++i) {
          if (!h[i].viable) continue;
@@ -16441,7 +16530,7 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
       }
       fprintf(fp, "; reset/power-on bank: %zu (%s)\n", a->reset_bank,
               a->reset_bank_overridden ? "override" :
-              large_4k_index(a->mapper) < LARGE_4K_COUNT ? "mapper default" :
+              (large_4k_index(a->mapper) < LARGE_4K_COUNT || a->mapper == MAP_3EPLUS) ? "mapper default" :
               (a->mapper == MAP_FA ? "FA hardware default" :
                (a->mapper == MAP_FA2 ? "FA2 hardware bank 0" :
                (a->mapper == MAP_JANE ? "JANE hardware default" :
@@ -16511,6 +16600,10 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
       if (a->mapper == MAP_3F) {
          fprintf(fp, "; 3F segments: $1000-$17FF is a value-selected 2K bank; $1800-$1FFF is the fixed final physical 2K\n");
          fprintf(fp, "; 3F selector semantics: every write to TIA $00-$3F selects lower bank = written value modulo physical-bank count; power-on lower bank is 0; explicit $3F writes are mapper-identification evidence\n");
+      }
+      if (a->mapper == MAP_3EPLUS) {
+         fprintf(fp, "; 3E+ selectors: writes to $3F (ROM) or $3E (RAM); bits 7-6 select a 1K CPU window, bits 5-0 select a physical bank\n");
+         fprintf(fp, "; 3E+ RAM aliases within a selected window: read +$000-$1FF, write +$200-$3FF\n");
       }
       if (a->mapper == MAP_FC) {
          fprintf(fp, "; FC switching: write low selector to $1FF8, write high selector to $1FF9, then access $1FFC to commit; code remains in the old bank until commit; bank 0 and pending target 0 power up\n");
@@ -17535,7 +17628,7 @@ int main(int argc, char **argv)
    analysis_rom = rom;
    analysis_size = rom_size;
    if (duplicate_unique_size < rom_size &&
-       (opt.ignore_signature || signed_large_4k_mapper(rom, rom_size) == MAP_RAW) &&
+       (opt.ignore_signature || declared_mapper(rom, rom_size) == MAP_RAW) &&
        opt.container_override_games == 0u &&
        !multicart_user_layout_override(&opt)) {
       analysis_size = duplicate_unique_size;

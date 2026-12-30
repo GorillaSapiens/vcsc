@@ -34,6 +34,7 @@ constexpr int kMapE0 = VCSC_VIDEO_MAP_E0;
 constexpr int kMapE7 = VCSC_VIDEO_MAP_E7;
 constexpr int kMap3F = VCSC_VIDEO_MAP_3F;
 constexpr int kMap3E = VCSC_VIDEO_MAP_3E;
+constexpr int kMap3EPlus = VCSC_VIDEO_MAP_3EPLUS;
 constexpr int kMapCV = VCSC_VIDEO_MAP_CV;
 constexpr int kMapJANE = VCSC_VIDEO_MAP_JANE;
 constexpr int kMap0840 = VCSC_VIDEO_MAP_0840;
@@ -115,6 +116,8 @@ public:
       active_ = this;
       std::memset(ram_, 0, sizeof(ram_));
       std::memset(cart_ram_, 0, sizeof(cart_ram_));
+      if (mapper_ == kMap3EPlus)
+         three_config_ = 0x40u | (static_cast<uint32_t>(reset_bank) << 24);
       if (mapper_ == kMapCV && rom_size_ == 4096u)
          std::memcpy(cart_ram_, rom_, 1024u);  // Stella 4K CV save-image RAM seed.
       if (mapper_ == kMapGL && rom_size_ == 6144u)
@@ -282,7 +285,7 @@ private:
    bool gl_prom_enabled_ = false;
    unsigned e7_lower_ = 0u;
    unsigned e7_ram_block_ = 0u;
-   uint16_t three_config_ = 0u;
+   vcsc_mapper_config_t three_config_ = 0u;
    bool fe_waiting_data_ = false;
 
    static DiscoveryMachine *active_;
@@ -319,7 +322,7 @@ private:
          e7_lower_ = static_cast<unsigned>(seed.mapper_config & 0x0fu);
          e7_ram_block_ = static_cast<unsigned>((seed.mapper_config >> 4) & 3u);
       }
-      if (mapper_ == kMap3F || mapper_ == kMap3E)
+      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EPlus)
          three_config_ = seed.mapper_config;
       fe_waiting_data_ = false;
       cpu_.SetPC(seed.pc);
@@ -511,11 +514,31 @@ private:
 
    unsigned threee_ram_bank() const { return static_cast<unsigned>(three_config_ & 0x1fu); }
 
+   unsigned threeeplus_selection(uint16_t bus) const
+   {
+      return (three_config_ >> (((bus >> 10) & 3u) * 8u)) & 0xffu;
+   }
+
+   bool threeeplus_ram_address(uint16_t bus, size_t *index) const
+   {
+      if (mapper_ != kMap3EPlus) return false;
+      const unsigned selection = threeeplus_selection(bus);
+      if (selection < 0x40u || selection >= 0x80u) return false;
+      *index = (selection & 0x3fu) * 512u + (bus & 0x01ffu);
+      return true;
+   }
+
    void three_write_selector(uint16_t bus, uint8_t value)
    {
       if (mapper_ == kMap3F) {
          if (bus <= 0x003fu && bank_count_ != 0u)
             three_config_ = static_cast<uint16_t>(value % bank_count_);
+         return;
+      }
+      if (mapper_ == kMap3EPlus && (bus == 0x003eu || bus == 0x003fu)) {
+         const unsigned shift = (value >> 6) * 8u;
+         const uint32_t selection = (value & 0x3fu) | (bus == 0x003eu ? 0x40u : 0u);
+         three_config_ = (three_config_ & ~(UINT32_C(0xff) << shift)) | (selection << shift);
          return;
       }
       if (mapper_ != kMap3E) return;
@@ -597,6 +620,12 @@ private:
          *physical = pb * 2048u + static_cast<size_t>(bus & 0x07ffu);
          return pb < bank_count_ && *physical < rom_size_;
       }
+      if (mapper_ == kMap3EPlus) {
+         const size_t pb = threeeplus_selection(bus);
+         if (pb >= 64u || pb >= bank_count_) return false;
+         *physical = pb * 1024u + (bus & 0x03ffu);
+         return *physical < rom_size_;
+      }
       if (mapper_ == kMap3F || mapper_ == kMap3E) {
          size_t pb;
          if (bus < 0x1800u) {
@@ -658,6 +687,9 @@ private:
             return cart_ram_[threee_ram_bank() * 1024u + (bus & 0x03ffu)];
          return 0u;
       }
+      size_t ri;
+      if (threeeplus_ram_address(bus, &ri))
+         return (bus & 0x0200u) ? 0u : cart_ram_[ri];
       size_t physical;
       if (map_cart(bus, &physical)) return rom_[physical];
       return 0xffu;
@@ -689,7 +721,7 @@ private:
       }
       if (mapper_ == kMapE7)
          return static_cast<uint16_t>((e7_lower_ & 0x0fu) | ((e7_ram_block_ & 3u) << 4));
-      if (mapper_ == kMap3F || mapper_ == kMap3E) return three_config_;
+      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EPlus) return three_config_;
       return 0u;
    }
 
@@ -782,6 +814,7 @@ private:
 
    void cart_write(uint16_t bus, uint8_t value)
    {
+      size_t threeeplus_index;
       if ((mapper_ == kMapFA || mapper_ == kMapFA2) && bus >= 0x1000u && bus <= 0x10ffu) {
          cart_ram_[bus & 0xffu] = value;
       }
@@ -806,6 +839,9 @@ private:
       }
       else if (threee_ram_selected() && bus >= 0x1000u && bus < 0x1400u) {
          cart_ram_[threee_ram_bank() * 1024u + (bus & 0x03ffu)] = value;
+      }
+      else if ((bus & 0x0200u) && threeeplus_ram_address(bus, &threeeplus_index)) {
+         cart_ram_[threeeplus_index] = value;
       }
 
       (void)select_simple_bank(bus);
@@ -1113,6 +1149,7 @@ extern "C" int vcsc_concrete_discover(const uint8_t *rom, size_t rom_size,
    case kMapE7:
    case kMap3F:
    case kMap3E:
+   case kMap3EPlus:
    case kMapCV:
    case kMapJANE:
    case kMap0840:

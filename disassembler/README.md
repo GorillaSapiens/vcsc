@@ -55,7 +55,7 @@ generated source:
 
 Supported mapper overrides are `1k`, `2k`, `4k`, `4ksc`, `f8`, `f8sc`, `f6`,
 `f6sc`, `f4`, `f4sc`, `bf`, `bfsc`, `df`, `dfsc`, `ef`, `efsc`, `eff`, `sb`, `x07`,
-`fa`, `fa2`, `dpc`, `wd`, `wdsw`, `fc`, `f0`, `e0`, `e7`, `3e`, `3f`, `gl`,
+`fa`, `fa2`, `dpc`, `wd`, `wdsw`, `fc`, `f0`, `e0`, `e7`, `3e`, `3e+`, `3f`, `gl`,
 `cm`, `cv`, `jane`, `0840`, `ua`, `uasw`, `0fa0`, `fe`, and `ar`.
 `--origin BANK:ADDRESS`, `--entry BANK:ADDRESS`,
 `--code BANK:START-END`, `--data BANK:START-END`, `--table BANK:START-END`, and
@@ -505,6 +505,14 @@ Pure `$3F` traffic is not 3E evidence; automatic inference requires the
 distinguishing `$3E` RAM selector, an explicit VCSC signature, or the canonical
 legacy `STA $3E` plus repeated `STA $3F` pattern. RMW against either RAM alias
 is legal and diagnostic only; it neither establishes nor contradicts 3E.
+
+3E+ is distinct from 3E: the four 1K cartridge windows can each select a
+physical ROM bank through `$3F` or a 512-byte RAM bank through `$3E`. Bits 7–6
+select the window, and bits 5–0 select the bank. The lower half of a RAM
+window is the read alias, and the upper half is the write alias. Reset starts
+in physical ROM bank 0 in the top window. Automatic selection recognizes the
+VCSC `3E+\0` tail signature before applying size heuristics; use `--mapper
+3e+` for an unsigned image.
 
 FE/SCABS is modeled as two 4K physical banks with the mapper's delayed
 `$01FE` stack-bus latch. Released FE cartridges use a JSR idiom: the low return
