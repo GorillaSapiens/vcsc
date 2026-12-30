@@ -64,7 +64,6 @@ bank4 void draw_result(void) {
       vcs_ntsc_vsync();
       vcs_ntsc_begin_vblank();
       cart_type_vblank();
-      load_mapper_type();
       COLUBK := failure ? 0x40 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
@@ -78,6 +77,7 @@ bank4 void draw_result(void) {
       ENABL := 0;
       CTRLPF := 0;
       diagnostic_splash_begin_visible();
+      load_mapper_type();
       diagnostic_splash_finish_prefix();
       cart_type_draw();
       vcs_ntsc_wait_scanlines(81);
