@@ -1,12 +1,18 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 
-// Tigervision 3E+ PASS/FAIL diagnostic (256-ID model, 9 declared 1K ROM banks).
-// Exercises bankcalls across the code banks and reads the font from segment 0.
-instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=9)
+// Tigervision 3E+ PASS/FAIL diagnostic (eight 1K ROM banks).
+// Use the standard layout for the seven code banks. The last physical bank
+// uses segment 0 so the big font stays visible alongside code in segment 2
+// and the splash/small font in segment 1.
+instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=7)
+bank bank7 {
+   $image_size:0x0400 $file_index:7 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0400 $bankcall_descriptor:0x07
+};
+mem bank7 { $start:0x1000 $size:0x0340 $ro $bank:bank7 };
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
-alias DIAGNOSTIC_SPLASH_BANK bank7
+alias DIAGNOSTIC_SPLASH_BANK bank5
 include "../splash.c26"
 instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
@@ -61,7 +67,7 @@ bank5 void load_mapper_type(void) {
 }
 
 bank2 void draw_labels(void) {
-   // The splash used segment 1. Map bank5 back in for the small label;
+   // Ensure bank5 is mapped in segment 1 for the small label;
    // segment 0 still holds the big font and this code runs in segment 2.
    ROM_SELECT := 0x45;
    // The bankcall into this routine must finish BEFORE the timed WSYNC.
@@ -78,8 +84,8 @@ bank2 void draw_labels(void) {
 bank4 void draw_result(void) {
    status_result_init();
    cart_type_init();
-   // Bank8 is a font-only bank, with status_glyphs at the start of the
-   // segment-0 window. The pointers stay valid while bank8 is mapped there.
+   // Bank7 is a font-only bank, with status_glyphs at the start of the
+   // segment-0 window. The pointers stay valid while bank7 is mapped there.
    status_result_pointers[0] := (uint16_t)0x1000;
    status_result_pointers[1] := failure ? (uint16_t)0x1040 : (uint16_t)0x1010;
    status_result_pointers[2] := failure ? (uint16_t)0x1050 : (uint16_t)0x1020;
@@ -87,7 +93,7 @@ bank4 void draw_result(void) {
    status_result_pointers[4] := failure ? (uint16_t)0x1070 : (uint16_t)0x1030;
    status_result_pointers[5] := (uint16_t)0x1000;
    load_mapper_type();
-   ROM_SELECT := 0x08;
+   ROM_SELECT := 0x07;
    status_result_color := 0x0E;
    COLUBK := failure ? 0x20 : 0xC4;
    PF0 := 0;

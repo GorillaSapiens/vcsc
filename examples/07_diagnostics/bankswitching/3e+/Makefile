@@ -17,7 +17,7 @@ $(TARGET): $(SOURCE) $(VCSC_BUILD_DEPS)
 	$(VCSC) -I $(VCS_DIR) -Map 3eplus_diagnostic.map $(SOURCE) -o $@
 
 fonts:
-	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) --bank bank8 $(VCS_DIR)/fonts/big_ascii.c26 $(FONT_SUBSET_DIR)/status_font.c26 status_glyphs ' pasFAIL'
+	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) --bank bank7 $(VCS_DIR)/fonts/big_ascii.c26 $(FONT_SUBSET_DIR)/status_font.c26 status_glyphs ' pasFAIL'
 	$(PERL) $(FONT_SUBSET_TOOL) $(FONT_SUBSET_FLAGS) --bank bank5 $(VCS_DIR)/fonts/default_ascii.c26 $(FONT_SUBSET_DIR)/cart_type_font.c26 cart_type_glyphs ' 3E+'
 
 clean:

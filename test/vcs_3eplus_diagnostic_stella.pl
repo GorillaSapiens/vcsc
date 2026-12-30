@@ -92,7 +92,8 @@ for my $case (['pass', $source], ['fail', $bad_source]) {
    my $map = "$tmp/$name.map";
    run_logged("$tmp/$name.build.log", "$repo/driver/vcsc", '-I', "$repo/libraries/vcs",
       '-I', $example, '-Map', $map, $input, '-o', $rom);
-   slurp($map) =~ /RODATA\.bank8\.__vcsc_object\$status_glyphs load=\$1000 size=\$0080\b/
+   -s $rom == 8192 or die "$name: expected an 8 KiB 3E+ ROM\n";
+   slurp($map) =~ /RODATA\.bank7\.__vcsc_object\$status_glyphs load=\$1000 size=\$0080\b/
       or die "$name: big glyph table moved from the segment-0 font window\n";
    my $snap = "$tmp/snap-$name";
    run_logged("$tmp/$name.stella.log", vcsc_stella_capture_launcher($repo, $stella),
