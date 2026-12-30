@@ -1,14 +1,15 @@
 // This file is covered under CC0-1.0. See examples/LICENSE.txt.
 
-// Tigervision 3E+ PASS/FAIL diagnostic (256-ID model, 8 declared 1K ROM banks).
+// Tigervision 3E+ PASS/FAIL diagnostic (256-ID model, 9 declared 1K ROM banks).
 // Exercises bankcalls into every declared bank.
-instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=8)
+instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=9)
 
 #ifndef SIMULATOR_TEST
 include "frame_ntsc.c26"
 alias DIAGNOSTIC_SPLASH_BANK bank7
 include "../splash.c26"
-include "fonts/default_decimal.c26"
+include "default_decimal_replicated.c26"
+instantiate "six_glyph_big_wide_component_callable_bank2.c26" as status_result
 instantiate "six_glyph_component.c26" as cart_type (compact_font:=0)
 #endif
 
@@ -23,7 +24,7 @@ bank1 uint8_t probe2(void) {
    call_count := call_count + 1;
    return 0x02;
 }
-bank2 uint8_t probe3(void) {
+bank3 uint8_t probe3(void) {
    call_count := call_count + 1;
    return 0x03;
 }
@@ -45,36 +46,54 @@ bank6 uint8_t probe7(void) {
 }
 
 #ifndef SIMULATOR_TEST
+include "status_font.c26"
 include "cart_type_font.c26"
 
+inline void load_pass(void) {
+   status_result_pointers[0] := (uint16_t)0x1000;
+   status_result_pointers[1] := (uint16_t)0x1010;
+   status_result_pointers[2] := (uint16_t)0x1050;
+   status_result_pointers[3] := (uint16_t)0x1030;
+   status_result_pointers[4] := (uint16_t)0x1030;
+   status_result_pointers[5] := (uint16_t)0x1000;
+}
+
+inline void load_fail(void) {
+   status_result_pointers[0] := (uint16_t)0x1000;
+   status_result_pointers[1] := (uint16_t)0x1040;
+   status_result_pointers[2] := (uint16_t)0x1050;
+   status_result_pointers[3] := (uint16_t)0x1060;
+   status_result_pointers[4] := (uint16_t)0x1070;
+   status_result_pointers[5] := (uint16_t)0x1000;
+}
+
 bank5 void load_mapper_type(void) {
-   if (failure) {
-      // "FAIL3+"
-      cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[32];
-      cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[16];
-      cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[40];
-      cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[48];
-      cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[56];
-      cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[72];
-   }
-   else {
-      // "PASS3+"
-      cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[8];
-      cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[16];
-      cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[24];
-      cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[24];
-      cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[56];
-      cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[72];
-   }
+   // "  3E+ "
+   cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[8];
+   cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[16];
+   cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[24];
+   cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
 }
 
 bank4 void draw_result(void) {
+   status_result_score := 0;
    cart_type_score := 0;
+   status_result_init();
    cart_type_init();
    while (1) {
       vcs_ntsc_vsync();
       vcs_ntsc_begin_vblank();
+      status_result_vblank();
       cart_type_vblank();
+      if (failure) {
+         load_fail();
+      }
+      else {
+         load_pass();
+      }
+      status_result_color := 0x0E;
       COLUBK := failure ? 0x40 : 0xC4;
       COLUP0 := 0x0E;
       COLUP1 := 0x0E;
@@ -87,12 +106,20 @@ bank4 void draw_result(void) {
       ENAM1 := 0;
       ENABL := 0;
       CTRLPF := 0;
+      // Map seg0 ($1000-$13FF) to bank8 for big PASS/FAIL font.
+      asm {
+         lda #$08
+         sta $3F
+      }
       diagnostic_splash_begin_visible();
-      load_mapper_type();
       diagnostic_splash_finish_prefix();
+      status_result_draw();
+      vcs_ntsc_component_handoff();
+      load_mapper_type();
       cart_type_draw();
       vcs_ntsc_wait_scanlines(81);
       vcs_ntsc_begin_overscan();
+      status_result_overscan();
       cart_type_overscan();
       diagnostic_splash_end_overscan();
    }
