@@ -19,6 +19,8 @@ stella.sqlite3-journal
 stella.sqlite3-wal
 stella.sqlite3-shm
 eff_diagnostic_eeprom.dat
+# Stella's default snapshot name for the 3E+ diagnostic.
+/07_diagnostics/bankswitching/3e+/3eplus_diagnostic.png
 
 # No such directory exists and nothing tracked matches this name.  Left as found
 # rather than deleted: if the example returns, its .s26 still needs re-including.
