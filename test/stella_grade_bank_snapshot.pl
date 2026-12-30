@@ -122,7 +122,7 @@ my $waiting=$expect eq 'wait';
             !defined($spinner) && ($expect eq 'pass' || $expect eq 'fail'))
    or die "result must be pass, fail, or wait with a spinner glyph\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E|DPC|X07|EFF|SB|poison)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|4KSC|OMNI|E0|FE|WD|3F|3E\+?|DPC|X07|EFF|SB|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -261,6 +261,7 @@ my %small=(
    B=>[qw(01111110 01100011 01100011 01111110 01100011 01100011 01100011 01111110)],
    A=>[qw(00111110 01100011 01100011 01100011 01111111 01100011 01100011 01100011)],
    3=>[qw(00111110 01100011 00000011 00011110 00000011 00000011 01100011 00111110)],
+   '+'=>[qw(00000000 00001000 00001000 01111111 01111111 00001000 00001000 00000000)],
    4=>[qw(00000110 00011110 00110110 01100110 01000110 01111111 00000110 00000110)],
    K=>[qw(01100011 01100110 01111100 01110000 01111100 01100110 01100011 01100011)],
     6=>[qw(00111110 01100011 01100000 01111110 01100011 01100011 01100011 00111110)],
@@ -362,7 +363,7 @@ sub grade_line {
    # glyph slots. Three-letter labels deliberately use one leading and two
    # trailing blank slots, so their visible pixels sit half a glyph left while
    # the six-slot field itself remains centered.
-   $expected_cx -= 4*$xs if $cart =~ /^(?:DPC|FA2|X07|EFF)$/ && $name =~ /^cart type/;
+   $expected_cx -= 4*$xs if $cart =~ /^(?:DPC|FA2|X07|EFF|3E\+)$/ && $name =~ /^cart type/;
    abs($cx-$expected_cx) <= 2*$xs
       or die "$name is not horizontally centered: bbox=$minx-$maxx image_width=$width\n";
    return ($minx,$miny,$maxx,$maxy,$xs,$ys);
@@ -379,7 +380,7 @@ my $cart_text;
 if ($cart eq 'poison') {
    $cart_text='poison';
 }
-elsif ($cart =~ /^(?:DPC|FA2|X07|EFF)$/) {
+elsif ($cart =~ /^(?:DPC|FA2|X07|EFF|3E\+)$/) {
    $cart_text=' '.$cart.'  ';
 }
 elsif ($cart =~ /SC$/ || $cart eq 'OMNI') {
@@ -399,6 +400,13 @@ my $small_expected=expected_bitmap($cart_text,\%small,8);
 my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected);
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
+
+if ($cart eq '3E+') {
+   my $upper_y=$expect eq 'pass' ? 100 : 97;
+   $height == 228 && $top == 16 && $ub[1] == $upper_y && $lb[1] == 114 &&
+      $ub[0] == 52*$scale && $lb[0] == 65*$scale
+       or die "$cart $expect screen does not match the standard layout\n";
+}
 
 if ($waiting || $cart eq 'SB' || ($expect eq 'fail' && $cart =~ /^(?:(?:BF|DF|EF)(?:SC)?|X07|EFF)$/)) {
    # Match standard FAIL positioning and colors, including the normal raster

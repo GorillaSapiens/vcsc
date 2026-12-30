@@ -112,6 +112,7 @@ my @cases=(
    [qw(e0 e0_diagnostic.c26)],
    [qw(3f 3f_diagnostic.c26)],
    [qw(3e 3e_diagnostic.c26)],
+   [qw(3e+ 3eplus_diagnostic.c26)],
    [qw(dpc dpc_diagnostic.c26)],
    [qw(x07 x07_diagnostic.c26)],
    [qw(sb sb_diagnostic.c26)],
