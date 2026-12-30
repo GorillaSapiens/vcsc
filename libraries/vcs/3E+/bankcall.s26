@@ -80,23 +80,13 @@ __vcsc_generic_bankcall_begin:
     jsr __vcsc_generic_bankcall_switch_and_jump
 
 __vcsc_generic_bankreturn:
-    ; Preserve A:X return value around source-segment restoration.
+    ; Preserve A:X return value around source-bank restoration.
     sta VCSC_BANKCALL_PTR0
     stx VCSC_BANKCALL_PTR0 + 1
     pla
-    tay
-    pla
-    and #$C0
-    sta VCSC_BANKCALL_PTR1
+    tay                 ; source descriptor
+    pla                 ; destination descriptor (discard)
     tya
-    and #$C0
-    cmp VCSC_BANKCALL_PTR1
-    beq @restore_source
-    lda VCSC_BANKCALL_PTR1
-    bne @do_restore
-@restore_source:
-    tya
-@do_restore:
     tax
     stx $3F
     lda VCSC_BANKCALL_PTR0
