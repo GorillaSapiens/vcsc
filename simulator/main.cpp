@@ -2459,6 +2459,10 @@ int main (int argc, char **argv) {
          trace_disasm(gpc);
       }
       cpu->Run(1, counter, mos6502::INST_COUNT);
+      if (cpu->illegalOpcode) {
+         fprintf(stderr, "vcsc-sim: illegal opcode at $%04X\n", gpc);
+         return 1;
+      }
       wd_commit_after_instruction();
       if ((!g_cfg_loaded || !g_cfg.cartridge_banked) && cpu->GetPC() == 0xFFFF) {
 
@@ -2470,6 +2474,10 @@ int main (int argc, char **argv) {
          store_mem(0xFFFF, 0x60, 1); // insert an RTS there
 
          cpu->Run(1, counter, mos6502::INST_COUNT);
+      if (cpu->illegalOpcode) {
+         fprintf(stderr, "vcsc-sim: illegal opcode at $%04X\n", gpc);
+         return 1;
+      }
       wd_commit_after_instruction();
 
          store_mem(0xFFFF, tmp, 1); // restore original value
