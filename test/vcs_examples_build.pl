@@ -31,11 +31,6 @@ sub tigervision_bank_count_from_source {
    return -($1 + 0) if $text =~ /^\s*instantiate\s+"FC\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_FC_BANKS\s*:=\s*([0-9]+)[^\n]*\)\s*$/m;
    return undef;
 }
-sub threeeplus_bank_count_from_source {
-   my($text)=@_;
-   return $1 + 0 if $text =~ /^\s*instantiate\s+"3E\+\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3EPLUS_BANKS\s*:=\s*([0-9]+)[^\n]*\)\s*$/m;
-   return undef;
-}
 
 my $repo=shift @ARGV // usage();
 my $tmp=shift @ARGV // usage();
@@ -340,10 +335,11 @@ for my $entry (@examples) {
    check_visible_boundary($profile,$bin,$source);
    print {$manifest_fh} join("\t",File::Spec->abs2rel($source,$repo),$profile,$bin),"\n" if defined($manifest);
    my $tigervision_banks=tigervision_bank_count_from_source($source_text);
-   my $threeeplus_banks=threeeplus_bank_count_from_source($source_text);
+    # The 3E+ diagnostic instantiates seven standard banks and declares its
+    # segment-0 font bank separately. The example's complete image is 8 KiB.
    my $expected_size = ($file eq 'bankswitching_diagnostic.c26' ||
                         $file eq 'banked_standard_renderer.c26') ? 8192
-      : defined($threeeplus_banks) ? 1024 * $threeeplus_banks
+       : $profile eq '3eplus' ? 8192
       : defined($tigervision_banks) ? ($tigervision_banks < 0 ? 4096 * -$tigervision_banks : 2048 * $tigervision_banks)
       : ($profile eq '2k' || $profile eq 'cv') ? 2048
       : ($profile eq 'f8' || $profile eq 'f8sc' || $profile eq '0840' || $profile eq 'ua' || $profile eq 'uasw' || $profile eq '0fa0' || $profile eq 'e0' || $profile eq 'fe' || $profile eq 'wd') ? 8192
@@ -362,14 +358,18 @@ for my $entry (@examples) {
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC
    # appends non-CPU-addressable display/poly data after its two F8 program
-   # banks, so its signature and vectors remain at the end of program bank 1.
-   my $signature_offset = $profile eq 'dpc' ? 0x1ff8 : $profile eq '3eplus' ? 0x03f8 : $expected_size - 8;
+    # banks, so its signature and vectors remain at the end of program bank 1.
+    # 3E+ keeps its signature at the image tail and boots from bank 0's vectors.
+    my $signature_offset = $profile eq 'dpc' ? 0x1ff8 : $expected_size - 8;
    my $vector_offset = $profile eq 'dpc' ? 0x1ffa : $profile eq '3eplus' ? 0x03fa : $expected_size - 6;
    my $tail_signature=substr($rom,$signature_offset,4);
-   if ($profile eq '2k' || $profile eq '4k') {
-      $tail_signature eq uc($profile) . "\0\0"
-         or die "$dir missing $profile cartridge signature\n";
-   }
+    if ($profile eq '2k' || $profile eq '4k') {
+       $tail_signature eq uc($profile) . "\0\0"
+          or die "$dir missing $profile cartridge signature\n";
+    }
+    if ($profile eq '3eplus') {
+       $tail_signature eq "3E+\0" or die "$dir missing 3E+ cartridge signature\n";
+    }
    my($nmi,$reset,$irq)=unpack('v3',substr($rom,$vector_offset,6));
    if ($known_signature{$tail_signature}) {
       for my $v ($reset,$irq) {
@@ -377,8 +377,8 @@ for my $entry (@examples) {
             ? ($v>=0xd000 && $v<=0xdfff)
             : ($profile eq '3f' || $profile eq '3e')
             ? ($v>=0x1800 && $v<=0x1fff)
-            : $profile eq '3eplus'
-            ? ($v>=0x1000 && $v<=0x1fff)
+             : $profile eq '3eplus'
+             ? ($v>=0x1c00 && $v<=0x1fff)
             : $profile eq 'e0'
             ? ($v>=0x1c00 && $v<=0x1fff)
             : $profile eq 'fe'
@@ -388,8 +388,7 @@ for my $entry (@examples) {
       }
    } else {
       for my $v ($nmi,$reset,$irq) {
-         my $ok = $profile eq '3eplus' ? ($v>=0x1000 && $v<=0x1fff) : ($v>=0xf000 && $v<=0xffff);
-         $ok or die sprintf("%s vector %04X is outside ROM\n",$dir,$v);
+          ($v>=0xf000 && $v<=0xffff) or die sprintf("%s vector %04X is outside ROM\n",$dir,$v);
       }
    }
 }
