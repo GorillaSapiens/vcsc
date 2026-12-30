@@ -106,7 +106,7 @@ bank0 void simulator_done(void) {
 }
 #endif
 
-bank0 void main(void) {
+void relocatable_main(void) {
    failure := 0;
    call_count := 0;
    if (probe1() != 0x01) {
@@ -180,4 +180,8 @@ bank0 void main(void) {
 #else
    draw_result();
 #endif
+}
+
+bank0 void main(void) {
+   relocatable_main();
 }
