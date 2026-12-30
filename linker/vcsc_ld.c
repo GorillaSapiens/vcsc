@@ -5655,6 +5655,8 @@ static void reserve_call_stack_from_call_graph(linker_config_t *cfg,
       and the conservative bankcall path can leave one extra bridge frame. */
    if (c26_topology_is_3eplus(cfg) && bytes > 0u)
       bytes += 6u;
+   else if ((c26_topology_is_3e(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3ex(cfg)) && bytes > 0u)
+      bytes += 2u;
    end = (uint32_t)target->start + (uint32_t)target->size;
    if (end > 0x10000u) {
       fprintf(stderr, "vcsc-ld: MEMORY region '%s' extends beyond address space\n", target->name);
