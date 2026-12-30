@@ -12449,10 +12449,11 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
    if (relocation_is_bank_target(r)) {
       /* The two inline bytes are deliberately a logical far target.  They are
          consumed by __bankcall while the source bank is still mapped and are
-         not an ordinary CPU data reference. */
-      if (!final_bank || final_bank == source_bank) {
+         not an ordinary CPU data reference. Same-bank targets can arise from
+         conservative bankcall emission or after placement decisions. */
+      if (!final_bank) {
          fprintf(stderr,
-                 "vcsc-ld: inline .banktarget in %s at $%04X does not resolve to a different destination bank\n",
+                 "vcsc-ld: inline .banktarget in %s at $%04X does not resolve to a destination bank\n",
                  obj->origin, source_address);
          exit(1);
       }

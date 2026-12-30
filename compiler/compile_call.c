@@ -47,9 +47,10 @@ static bool direct_call_uses_inline_bank_bundle(const ASTNode *fn) {
    callee_region = function_single_code_region_name(fn);
    if (caller_region && callee_region)
       return strcmp(caller_region, callee_region) != 0;
-   /* Unknown/automatic placement: emit bankcall conservatively. The linker
-      relaxes provably same-bank/fixed calls. */
-   return true;
+   /* Unknown/automatic placement: emit bankcall conservatively for 3E+,
+      where same-segment visibility cannot be proven by name alone. The linker
+      can still relax provably safe cases. */
+   return compile_cartridge_is_3eplus();
 }
 
 static bool validate_specialized_ref_argument(ASTNode *expr, Context *ctx,

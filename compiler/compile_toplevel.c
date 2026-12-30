@@ -499,6 +499,11 @@ static bool compiled_cartridge_bankcall = false;
 uint8_t compiled_cartridge_bankcall_payload_bytes = 0;
 uint8_t get_compiled_cartridge_bankcall_payload_bytes(void) { return compiled_cartridge_bankcall_payload_bytes ? compiled_cartridge_bankcall_payload_bytes : 3; }
 
+//! @brief Return whether the current cartridge profile is 3E+.
+bool compile_cartridge_is_3eplus(void) {
+   return !strcmp(compiled_cartridge_signature, "3E+");
+}
+
 //! @brief Return whether the current profile uses the descriptor bank-call ABI.
 bool compile_cartridge_supports_bankcall(void) {
    return compiled_cartridge_bankcall &&
