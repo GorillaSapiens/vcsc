@@ -2459,7 +2459,7 @@ int main (int argc, char **argv) {
          trace_disasm(gpc);
       }
       cpu->Run(1, counter, mos6502::INST_COUNT);
-      if (cpu->illegalOpcode) {
+      if (cpu->GetIllegalOpcode()) {
          fprintf(stderr, "vcsc-sim: illegal opcode at $%04X\n", gpc);
          return 1;
       }
@@ -2474,7 +2474,7 @@ int main (int argc, char **argv) {
          store_mem(0xFFFF, 0x60, 1); // insert an RTS there
 
          cpu->Run(1, counter, mos6502::INST_COUNT);
-      if (cpu->illegalOpcode) {
+      if (cpu->GetIllegalOpcode()) {
          fprintf(stderr, "vcsc-sim: illegal opcode at $%04X\n", gpc);
          return 1;
       }

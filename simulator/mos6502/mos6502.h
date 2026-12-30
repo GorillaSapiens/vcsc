@@ -238,6 +238,7 @@ class mos6502
       // Various getter/setters
 
       uint16_t GetPC();
+      bool GetIllegalOpcode();
       uint8_t GetS();
       uint8_t GetP();
       uint8_t GetA();

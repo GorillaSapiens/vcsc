@@ -1721,6 +1721,11 @@ void mos6502::Exec(Instr i)
    operand_read_cycle = 0;
 }
 
+bool mos6502::GetIllegalOpcode()
+{
+    return illegalOpcode;
+}
+
 uint16_t mos6502::GetPC()
 {
    return pc;
