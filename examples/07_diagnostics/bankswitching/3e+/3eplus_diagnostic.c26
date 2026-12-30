@@ -56,7 +56,8 @@ bank5 void load_mapper_type(void) {
       cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[48];
       cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[56];
       cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[72];
-   } else {
+   }
+   else {
       // "PASS3+"
       cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[8];
       cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[16];
