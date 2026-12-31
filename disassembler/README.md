@@ -339,9 +339,12 @@ bits modulo the ROM bank count, otherwise Stella's hardware model falls back to
 bank.  A read or write access to `$1FFC` commits the prepared selector, and the
 next opcode fetch comes from the newly mapped bank.  Reads of `$1FF8/$1FF9` do
 not stage anything.  Reset starts with physical bank 0 mapped and prepared
-selector 0.  Automatic FC inference uses Stella's characteristic staged-select
-byte signatures; `--mapper fc` is available when explicit identification is
-needed.
+selector 0. Without signatures, a bounded run on a viable RESET path can
+establish FC by observing writes to both `$1FF8` and `$1FF9` after the previous
+commit (or RESET), followed by a read or write to `$1FFC` that changes the
+bank supplying subsequent instructions. Either write order counts as evidence
+but can produce a different target because `$1FF8` replaces the latch. Legacy
+Stella byte patterns are still recognized; `--mapper fc` forces the model.
 
 E0 is modeled as eight physical 1K ROM banks mapped into four 1K runtime
 segments. Accesses to `$1FE0-$1FE7`, `$1FE8-$1FEF`, and `$1FF0-$1FF7` select

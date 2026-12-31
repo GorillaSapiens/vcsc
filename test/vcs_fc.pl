@@ -69,6 +69,7 @@ make_path($tmp); $tmp=abs_path($tmp) // die "resolve temp\n";
 my $driver=File::Spec->catfile($repo,qw(driver vcsc));
 my $sim=File::Spec->catfile($repo,qw(simulator vcsc-sim));
 my $disas=File::Spec->catfile($repo,qw(disassembler vcsc-disas));
+my $roundtrip=File::Spec->catfile($repo,qw(disassembler roundtrip.pl));
 my $vcs=File::Spec->catdir($repo,qw(libraries vcs));
 my $dir=File::Spec->catdir($repo,qw(examples 07_diagnostics/bankswitching fc));
 my $source=File::Spec->catfile($dir,'fc_diagnostic.c26');
@@ -155,13 +156,76 @@ $timing_out eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n"
    or die "FC frame timing was not exactly 262 scanlines:\n$timing_out";
 $timing_err eq '' or die "FC frame timing wrote stderr:\n$timing_err";
 
-# The visible image must auto-detect as FC and retain the staged-protocol model.
-my $s26=File::Spec->catfile($tmp,'fc.s26');
-require_ok('disassemble FC diagnostic',$disas,'-o',$s26,$visible);
-my $dis=read_file($s26);
-$dis =~ /^; mapper: FC \(high confidence;/m or die "vcsc-disas did not infer FC with high confidence\n";
-$dis =~ /^; FC switching: write low selector to \$1FF8, write high selector to \$1FF9, then access \$1FFC to commit;/m
-   or die "FC disassembly lost staged switching annotation\n";
+# The visible image must auto-detect as FC even without its tail signature.
+my $stripped=File::Spec->catfile($tmp,'fc-stripped.bin');
+my $stripped_rom=read_file($visible);
+substr($stripped_rom,-8,4)="\xFF" x 4;
+write_file($stripped,$stripped_rom);
+for my $mode (qw(signed blind stripped)) {
+   my $s26=File::Spec->catfile($tmp,"fc-$mode.s26");
+   my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+   require_ok("disassemble FC diagnostic ($mode)",$disas,@opts,'-o',$s26,
+      $mode eq 'stripped' ? $stripped : $visible);
+   my $dis=read_file($s26);
+   $dis =~ /^; mapper: FC \(high confidence;/m &&
+   $dis =~ /^; FC switching: write low selector to \$1FF8, write high selector to \$1FF9, then access \$1FFC to commit;/m
+      or die "FC disassembly lost mapper or staged switching annotation ($mode; see $s26)\n";
+   if ($mode ne 'signed') {
+      $dis =~ /FC staging writes to \$1FF8\/\$1FF9 followed by a switched fetch after \$1FFC/
+         or die "missing FC staged-commit evidence ($mode; see $s26)\n";
+   }
+}
+
+my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
+my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
+make_path($rt_in,$rt_out);
+copy($visible,File::Spec->catfile($rt_in,'fc.bin')) or die "copy FC roundtrip input: $!\n";
+require_ok('round-trip FC without signatures',$^X,$roundtrip,'--ignore-signature',$rt_in,$rt_out);
+read_file(File::Spec->catfile($rt_out,'fc.bin')) eq read_file($visible)
+   or die "FC disassembler round trip was not byte-exact\n";
+
+# Keep the staging code mirrored so that the F4 interpretation is viable too.
+# The written values also distinguish high-first from low-first latch behavior.
+my $low="\xA9\x02\x8D\xF8\x1F";
+my $high="\xA9\x01\x8D\xF9\x1F";
+my $read_commit="\xAD\xFC\x1F";
+my $write_commit="\x8D\xFC\x1F";
+for my $case (
+   ['low-high-read',   $low.$high.$read_commit, 6],
+   ['low-high-write',  $low.$high.$write_commit, 6],
+   ['high-low-read',   $high.$low.$read_commit, 2],
+   ['high-low-write',  $high.$low.$write_commit, 2],
+   ['no-commit',       $low.$high, undef],
+   ['commit-too-soon', $read_commit.$low.$high, undef],
+   ['split-by-commit', $low.$read_commit.$high.$read_commit, undef],
+   ['read-not-stage',  $low."\xAD\xF9\x1F".$read_commit, undef],
+) {
+   my ($name,$code,$expected_bank)=@$case;
+   my $image="\xEA" x (8*4096);
+   my $pc=0xF100+length($code);
+   for my $b (0..7) {
+      substr($image,$b*4096,1)=chr($b); # break SC shape / exact copies
+      substr($image,$b*4096+0x100,length($code))=$code;
+      my $body=$b==2 || $b==6 ? "\xA2".chr($b) : "\xEA\xEA";
+      substr($image,$b*4096+($pc&0xFFF),5)=$body.pack('Cv',0x4C,$pc);
+      substr($image,$b*4096+0xFFA,6)=pack('v3',(0xF100) x 3);
+   }
+   my $path=File::Spec->catfile($tmp,"$name.bin");
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   write_file($path,$image);
+   require_ok("disassemble FC protocol fixture $name",$disas,'--ignore-signature','-o',$listing,$path);
+   my $dis=read_file($listing);
+   if (defined $expected_bank) {
+      my $label=sprintf('B%d_%04X',$expected_bank,$pc);
+      my $index=sprintf('%02X',$expected_bank);
+      $dis =~ /^; mapper: FC \(/m &&
+      $dis =~ /^\Q$label\E:\n\s+LDX\s+#\$\Q$index\E\b/m
+         or die "$name: did not report FC and continuation in bank $expected_bank (see $listing)\n";
+   } else {
+      $dis !~ /^; mapper: FC \(/m
+         or die "$name: incomplete FC protocol accepted (see $listing)\n";
+   }
+}
 
 # Maximum descriptor edge.  Keep the executable tiny while forcing a complete
 # 256 x 4K physical image.  This proves descriptor $FF, high selector staging,

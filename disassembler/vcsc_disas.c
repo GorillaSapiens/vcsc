@@ -221,6 +221,7 @@ typedef struct {
    unsigned ua_evidence;
    unsigned canonical_selector_ports;
    unsigned e0_fetch_windows;
+   int fc_staged_commit;
    int threeex_extended_ram;
    int wd_mirrors_and_ram;
    size_t state_space_switch_saves;
@@ -7204,7 +7205,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       int switched_specific = 0;
       int wd_switched = 0;
       uint8_t wd_successor_config = (uint8_t)mapper_config;
-      int fc_changed = 0, fc_specific = 0, fc_commit = 0, fc_value_known = 0;
+      int fc_changed = 0, fc_commit = 0, fc_value_known = 0;
       uint16_t fc_successor_config;
       int e0_switched = 0;
       uint16_t e0_successor_config;
@@ -7331,22 +7332,9 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       if (fc_instruction_transition(a, &item.state, opcode, mode, operand,
                                     mapper_config, &fc_successor_config,
                                     &fc_commit, &fc_value_known)) {
-         uint16_t fc_effective;
          fc_changed = 1;
-         /* A bare access to $1FFC is observationally just an ordinary ROM
-          * access until an FC target has been staged.  Only the write-side
-          * staging registers are independently FC-specific here; the full
-          * staged protocol is also recognized by the detector signature. */
-         if ((opcode_memory_access(opcode) & ACCESS_WRITE) &&
-             resolve_effective_address(&item.state, mode, operand, &fc_effective)) {
-            uint16_t fc_bus = (uint16_t)(fc_effective & 0x1fffu);
-            /* A lone write to either staging address overlaps ordinary ROM
-             * traffic in several other schemes.  The write remains FC activity
-             * for execution, but identity comes from a coherent switch-save,
-             * explicit metadata, or the established staged-protocol signature. */
-            (void)fc_bus;
-            fc_specific = 0;
-         }
+         /* Individual FC accesses overlap ordinary ROM traffic and F4/F8
+          * selectors. Only a whole staged commit can establish the protocol. */
          if (ctx->counted) ++ctx->mapper_switches;
       }
       else if (flow == FLOW_NEXT && a->mapper == MAP_E0 &&
@@ -7499,7 +7487,6 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       }
       if ((switched && switched_specific) ||
           (wd_switched && wd_successor_config != (uint8_t)mapper_config) ||
-          fc_specific ||
           (e0_switched == 1 && mode == AM_ABSOLUTE &&
            e0_successor_config != mapper_config) ||
           (e7_switched && e7_specific) ||
@@ -11160,6 +11147,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->ua_evidence = UA_NO_EVIDENCE;
    h->canonical_selector_ports = 0u;
    h->e0_fetch_windows = 0u;
+   h->fc_staged_commit = 0;
    h->threeex_extended_ram = 0;
    h->wd_mirrors_and_ram = 0;
    h->state_space_switch_saves = 0u;
@@ -11353,6 +11341,16 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                }
                if (probe.concrete_available)
                   h->e0_fetch_windows |= probe.concrete.e0_switched_fetch_windows;
+            }
+            if (h->mapper == MAP_FC && h->bank_count > 1u &&
+                !h->explicit_signature && !h->forced && vctx.viable_mapper_accesses != 0u) {
+               /* The bounded RESET run preserves the entire staging
+                * sequence even if an indirect bank call limits A5. */
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               h->fc_staged_commit |= probe.concrete_available && probe.concrete.fc_staged_commit;
             }
             /* The abstract walk cannot always resolve descriptor-driven
              * indirect calls. Corroborate a live 3E+ startup that reaches
@@ -11850,6 +11848,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
+       h->fc_staged_commit ||
        h->e0_fetch_windows != 0u ||
        h->wd_mirrors_and_ram ||
        h->ua_evidence != UA_NO_EVIDENCE ||
@@ -11874,6 +11873,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_specific_semantics(h) ||
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
+          h->fc_staged_commit ||
           h->e0_fetch_windows != 0u ||
           h->wd_mirrors_and_ram ||
           h->ua_evidence != UA_NO_EVIDENCE ||
@@ -12129,6 +12129,23 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
          return MAP_RAW;
       }
       return mapper_a7_finish_unique(detail, MAPPER_SELECTION_SINGLE_VIABLE, legacy);
+   }
+
+   /* A witnessed complete FC transaction disambiguates its two staging
+    * addresses from F4/F8 hotspots: neither of those commits at $1FFC. */
+   for (i = 0u; i < detail->cart_hypothesis_count; ++i) {
+      size_t j;
+      if (!h[i].viable || !h[i].fc_staged_commit) continue;
+      for (j = 0u; j < detail->cart_hypothesis_count; ++j)
+         if (j != i && h[j].viable && h[j].explicit_signature) break;
+      if (j != detail->cart_hypothesis_count) continue;
+      for (j = 0u; j < detail->hypothesis_count; ++j)
+         if (j != i && h[j].viable) {
+            h[j].viable = 0;
+            h[j].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+         }
+      return mapper_a7_finish_unique(detail, MAPPER_SELECTION_A7_POSITIVE_EVIDENCE,
+                                     legacy);
    }
 
    /* A distinctive multi-access protocol signature is independent evidence,
@@ -16498,6 +16515,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       if (h->e0_fetch_windows != 0u) {
          fprintf(fp, "; E0 switched instruction fetches in multiple 1K windows (mask=$%X)",
                  h->e0_fetch_windows);
+         said = 1;
+      }
+      if (h->fc_staged_commit) {
+         fputs("; FC staging writes to $1FF8/$1FF9 followed by a switched fetch after $1FFC", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

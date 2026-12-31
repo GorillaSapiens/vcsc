@@ -178,6 +178,10 @@ public:
             break;
          }
          note_instruction(pc, opcode);
+         const bool fc_switched_fetch = fc_commit_fetch_pending_ &&
+            current_rom_physical_ != static_cast<size_t>(-1) &&
+            opcode != rom_[fc_bank_before_commit_ * 4096u + (pc & 0x0fffu)];
+         if (fc_switched_fetch) fc_commit_fetch_pending_ = false;
 
          const uint64_t before = cpu_cycles_;
          cpu_.Run(1, cpu_cycles_, mos6502::INST_COUNT);
@@ -187,6 +191,7 @@ public:
             break;
          }
          ++executed;
+         if (fc_switched_fetch) result_->fc_staged_commit = 1;
          virtual_cycles_ += delta;
          apply_pending();
          /* Reads made by a store or RMW do not demonstrate RAM readback. */
@@ -315,6 +320,9 @@ private:
    bool current_cart_write_ = false;
    bool wd_ram_readback_ = false;
    uint16_t fc_pending_ = 0u;
+   unsigned fc_staged_ports_ = 0u;
+   bool fc_commit_fetch_pending_ = false;
+   size_t fc_bank_before_commit_ = 0u;
    uint8_t e0_segment_[3] = { 4u, 5u, 6u };
    unsigned e0_exclusive_windows_ = 0u;
    unsigned e0_fetch_windows_ = 0u;
@@ -471,9 +479,11 @@ private:
    {
       if (mapper_ != kMapFC || bank_count_ == 0u) return;
       if (bus == 0x1ff8u) {
+         fc_staged_ports_ |= 1u;
          fc_pending_ = static_cast<uint16_t>(value & 3u);
       }
       else if (bus == 0x1ff9u) {
+         fc_staged_ports_ |= 2u;
          const unsigned high = static_cast<unsigned>(value) << 2;
          if (high < bank_count_)
             fc_pending_ = static_cast<uint16_t>((fc_pending_ + high) % bank_count_);
@@ -484,8 +494,12 @@ private:
 
    void fc_commit_if_needed(uint16_t bus)
    {
-      if (mapper_ == kMapFC && bus == 0x1ffcu && bank_count_ != 0u)
-         bank_ = static_cast<size_t>(fc_pending_ % bank_count_);
+      if (mapper_ != kMapFC || bus != 0x1ffcu || bank_count_ == 0u) return;
+      const size_t target = fc_pending_ % bank_count_;
+      fc_commit_fetch_pending_ = fc_staged_ports_ == 3u && target != bank_;
+      fc_bank_before_commit_ = bank_;
+      fc_staged_ports_ = 0u;
+      bank_ = target;
    }
 
    void e0_select(uint16_t bus)
@@ -1176,6 +1190,7 @@ static unsigned merge_run(size_t rom_size,
    dst->input_read_mask |= src.input_read_mask;
    dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
+   dst->fc_staged_commit |= src.fc_staged_commit;
    dst->wd_mirrors_and_ram |= src.wd_mirrors_and_ram;
    dst->threeex_distinct_ram |= src.threeex_distinct_ram;
    dst->halted |= src.halted;
