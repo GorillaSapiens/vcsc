@@ -67,7 +67,7 @@ uint8_t cartridge_image[kMaxRomSize];
 uint8_t superchip_ram[128];
 uint8_t threee_ram[256][1024];
 size_t cartridge_size = 0;
-enum class CartridgeTimingMapper { Plain, F8, F4SC, ThreeF, ThreeE, FC, F0, E0 };
+enum class CartridgeTimingMapper { Plain, F8, WF8, F4SC, ThreeF, ThreeE, FC, F0, E0 };
 CartridgeTimingMapper cartridge_mapper = CartridgeTimingMapper::Plain;
 unsigned selected_f8_chunk = 1;
 bool f8_superchip = false;
@@ -384,7 +384,8 @@ uint8_t read_bus(uint16_t address) {
       return read_f0_cartridge(address);
    if (cartridge_mapper == CartridgeTimingMapper::E0 && (address & 0x1000))
       return read_e0_cartridge(address);
-   if (cartridge_mapper == CartridgeTimingMapper::F8 && (address & 0x1000)) {
+   if ((cartridge_mapper == CartridgeTimingMapper::F8 ||
+        cartridge_mapper == CartridgeTimingMapper::WF8) && (address & 0x1000)) {
       const uint16_t offset = address & 0x0fff;
       if (f8_superchip && offset >= 0x0080 && offset <= 0x00ff) {
          return superchip_ram[offset - 0x0080];
@@ -422,6 +423,11 @@ void write_bus(uint16_t address, uint8_t value) {
    const uint16_t bus = address & 0x1fff;
    if (cartridge_mapper == CartridgeTimingMapper::F0 && bus == 0x1ff0u) {
       selected_f0_bank = (selected_f0_bank + 1u) & 0x0fu;
+   }
+   if (cartridge_mapper == CartridgeTimingMapper::WF8 && bus >= 0x1000u) {
+      if (bus == 0x1ff8u) map_f8_chunk((value & 4u) >> 2u);
+      writes.push_back({address, value});
+      return;
    }
    if (cartridge_mapper == CartridgeTimingMapper::FC && bus == 0x1ff8u) {
       pending_fc_bank = static_cast<unsigned>(value & 0x03u);
@@ -1327,6 +1333,10 @@ int main(int argc, char **argv) {
       selected_e0_bank[0] = 4u;
       selected_e0_bank[1] = 5u;
       selected_e0_bank[2] = 6u;
+   }
+   else if (cartridge_size == kF8RomSize && std::memcmp(signature, "WF8", 4) == 0) {
+      cartridge_mapper = CartridgeTimingMapper::WF8;
+      map_f8_chunk(0);
    }
    else if ((cartridge_size % kBankSize) == 0u &&
        cartridge_size <= 256u * kBankSize &&

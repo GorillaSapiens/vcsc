@@ -17,7 +17,7 @@ shared ABI.
 The descriptor ABI in this document is the public ABI for `$bankcall`.
 The compiler, assembler, and linker emit the three-byte `.banktarget` field.
 F8/F8SC/F6/F6SC/F4/F4SC, BF/BFSC/DF/DFSC/EF/EFSC/EFF, SB, X07, FA, DPC,
-FA2-24/28, JANE, 0840, UA, UASW, 0FA0, WD, 3F, 3E, 3EX, FC, F0, and E0
+FA2-24/28, JANE, 0840, UA, UASW, 0FA0, WD, WF8, 3F, 3E, 3EX, FC, F0, and E0
 use the descriptor ABI: their bank-local trampolines consume the
 destination descriptor directly and carry a baked source descriptor on the
 hardware stack.
@@ -43,8 +43,8 @@ mapper support. Document any simulator or disassembler limitations explicitly.
 
 | Status | Count | Stella names |
 | --- | ---: | --- |
-| VCSC profile | 36 | `0840`, `0FA0`, `2K`, `3E`, `3E+`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `X07` |
-| No VCSC profile | 16 | `03E0`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY`, `WF8` |
+| VCSC profile | 37 | `0840`, `0FA0`, `2K`, `3E`, `3E+`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `WF8`, `X07` |
+| No VCSC profile | 15 | `03E0`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY` |
 | Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
 | Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
 | Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
@@ -55,6 +55,10 @@ is not an alias: `CartDevCard.hxx` specifies six writable 4K windows, whereas
 OMNI has seven read-only windows and a writable window at `$1000`.
 
 Compatibility details that affect profile selection:
+
+- **WF8** uses one write port at `$1FF8`. The bank-call descriptor is the
+  stored byte (`$00` for physical bank 0, `$04` for bank 1), not a hotspot
+  address. Both banks use the same `$F000–$FFFF` window.
 
 - **3E+ is distinct from both 3E and 3EX.** `Cart3EPlus.cxx` uses the top two
   selector bits to choose one of four 1K segments and the low 6 bits for the 1K

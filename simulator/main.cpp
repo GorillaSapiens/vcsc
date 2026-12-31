@@ -78,6 +78,7 @@ struct simulator_config_t {
    int threeeplus_mapper;
    int fc_mapper;
    int f0_mapper;
+   int wf8_mapper;
    int x07_mapper;
    int sb_mapper;
    int dpc_mapper;
@@ -355,6 +356,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    cfg->threeeplus_mapper = str_ieq(cfg->mapper, "3E+");
    cfg->fc_mapper = str_ieq(cfg->mapper, "FC");
    cfg->f0_mapper = str_ieq(cfg->mapper, "F0");
+   cfg->wf8_mapper = str_ieq(cfg->mapper, "WF8");
    cfg->x07_mapper = str_ieq(cfg->mapper, "X07");
    cfg->sb_mapper = str_ieq(cfg->mapper, "SB");
    cfg->dpc_mapper = str_ieq(cfg->mapper, "DPC");
@@ -364,7 +366,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
          any_hotspot = 1;
    cfg->cartridge_banked = !cfg->cartridge_direct_multi &&
       (cfg->bank_count > 1u || any_hotspot || cfg->e0_mapper || cfg->wd_mapper ||
-       cfg->fe_mapper || cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper);
+       cfg->fe_mapper || cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->wf8_mapper || cfg->dpc_mapper);
 
    if (cfg->bank_count == 0)
       return;
@@ -381,7 +383,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
             str_ieq(cfg->mapper, "UASW") || str_ieq(cfg->mapper, "0FA0") ||
             cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper ||
             cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
-            cfg->superchip_mapper || cfg->x07_mapper || cfg->sb_mapper)) {
+            cfg->superchip_mapper || cfg->x07_mapper || cfg->sb_mapper || cfg->wf8_mapper)) {
          fprintf(stderr, "vcsc-sim: unsupported mapper '%s'\n", cfg->mapper);
          exit(1);
       }
@@ -403,6 +405,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
       }
       if (cfg->f0_mapper && cfg->bank_count != 16u) {
          fprintf(stderr, "vcsc-sim: F0 requires exactly sixteen physical 4K banks\n");
+         exit(1);
+      }
+      if (cfg->wf8_mapper && cfg->bank_count != 2u) {
+         fprintf(stderr, "vcsc-sim: WF8 requires exactly two physical 4K banks\n");
          exit(1);
       }
       if (cfg->x07_mapper && cfg->bank_count != 16u) {
@@ -430,7 +436,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
                  (cfg->threef_mapper || cfg->threee_mapper) ? "2K" : "4K");
          exit(1);
       }
-      if ((cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
+      if ((cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->wf8_mapper || cfg->dpc_mapper ||
            cfg->x07_mapper || cfg->sb_mapper || cfg->threeeplus_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' requires an explicit fileindex\n",
                  cfg->mapper, cfg->banks[i].name);
@@ -441,6 +447,11 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
             if (cfg->banks[j].start < cfg->banks[i].start)
                file_index++;
          cfg->banks[i].file_index = file_index;
+      }
+      if (cfg->wf8_mapper && (cfg->banks[i].hotspot || cfg->banks[i].start != 0xf000u ||
+                             cfg->banks[i].startup != (cfg->banks[i].file_index == 0u))) {
+         fprintf(stderr, "vcsc-sim: WF8 requires full $F000 windows without read hotspots and startup in file bank 0\n");
+         exit(1);
       }
       if (cfg->banks[i].startup) {
          cfg->startup_bank = i;
@@ -1967,6 +1978,10 @@ void write_cb(uint16_t addr, uint8_t val) {
          f0_advance_bank();
          return;
       }
+      if (g_cfg.wf8_mapper && canonical == 0x1ff8u) {
+         g_selected_bank = bank_index_for_file_index((val & 4u) >> 2u);
+         return;
+      }
       if (g_cfg.threeeplus_mapper && (canonical == 0x003fu || canonical == 0x003eu)) {
          uint8_t seg = (uint8_t)((val >> 6) & 0x03u);
          uint8_t bank = (uint8_t)(val & 0x3fu);
@@ -2439,6 +2454,8 @@ int main (int argc, char **argv) {
          }
          if (g_cfg_loaded && g_cfg.f0_mapper)
             g_selected_bank = bank_index_for_file_index(15u);
+         if (g_cfg_loaded && g_cfg.wf8_mapper)
+            g_selected_bank = bank_index_for_file_index(0u);
          cpu->Reset();
          reset_on_pc_done = 1;
          continue;

@@ -540,6 +540,7 @@ bool compile_cartridge_supports_bankcall(void) {
           !strcmp(compiled_cartridge_signature, "3E+") ||
           !strcmp(compiled_cartridge_signature, "FC") ||
           !strcmp(compiled_cartridge_signature, "F0") ||
+          !strcmp(compiled_cartridge_signature, "WF8") ||
           !strcmp(compiled_cartridge_signature, "E0"));
 }
 
@@ -695,6 +696,7 @@ void compile_bank_decl_stmt(ASTNode *node) {
           strcmp(compiled_cartridge_signature, "3E+") &&
           strcmp(compiled_cartridge_signature, "FC") &&
           strcmp(compiled_cartridge_signature, "F0") &&
+          strcmp(compiled_cartridge_signature, "WF8") &&
           strcmp(compiled_cartridge_signature, "E0"))
          error_user("[%s:%d.%d] bank '%s' cannot use '$bankcall_descriptor:' without '$select_access:'",
                     node->file, node->line, node->column, name);

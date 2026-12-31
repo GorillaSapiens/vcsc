@@ -58,7 +58,8 @@ enum {
    VCSC_VIDEO_MAP_SB,
    VCSC_VIDEO_MAP_3EPLUS,
    VCSC_VIDEO_MAP_3EX,
-   VCSC_VIDEO_MAP_OMNI
+   VCSC_VIDEO_MAP_OMNI,
+   VCSC_VIDEO_MAP_WF8
 };
 
 /* OMNI recovers the upper address bits when A12 selects the cartridge.

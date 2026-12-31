@@ -1,0 +1,76 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+include "WF8/mapper.c26"
+
+uint8_t failure;
+uint8_t calls;
+
+bank0 uint8_t home_probe(void) {
+   calls++;
+   return 0x5a;
+}
+
+bank1 uint16_t away_probe(void) {
+   calls++;
+   // Exercise 1 -> 0 -> 1 before returning to the original bank 0 caller.
+   if (home_probe() != 0x5a) {
+      failure := 1;
+   }
+   calls++;
+   return 0xbeef;
+}
+
+alias VCS_NTSC_DEADLINE_BANK bank0
+alias DIAGNOSTIC_SPLASH_BANK bank0
+include "frame_ntsc.c26"
+include "../splash.c26"
+instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
+instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
+include "../unbanked/status_font.c26"
+include "fonts/default_ascii.c26"
+
+bank0 void draw_result(void) {
+   status_result_init();
+   cart_type_init();
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := failure ? (uint16_t)&status_glyphs[64] : (uint16_t)&status_glyphs[16];
+   status_result_pointers[2] := failure ? (uint16_t)&status_glyphs[80] : (uint16_t)&status_glyphs[32];
+   status_result_pointers[3] := failure ? (uint16_t)&status_glyphs[96] : (uint16_t)&status_glyphs[48];
+   status_result_pointers[4] := failure ? (uint16_t)&status_glyphs[112] : (uint16_t)&status_glyphs[48];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+   cart_type_pointers[0] := (uint16_t)&score_font[0];
+   cart_type_pointers[1] := (uint16_t)&score_font[('W' - ' ') * 8];
+   cart_type_pointers[2] := (uint16_t)&score_font[('F' - ' ') * 8];
+   cart_type_pointers[3] := (uint16_t)&score_font[('8' - ' ') * 8];
+   cart_type_pointers[4] := (uint16_t)&score_font[0];
+   cart_type_pointers[5] := (uint16_t)&score_font[0];
+   status_result_color := 0x0e;
+   COLUBK := failure ? 0x20 : 0xc4;
+   while (1) {
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      status_result_vblank();
+      cart_type_vblank();
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
+      status_result_draw();
+      vcs_ntsc_component_handoff();
+      cart_type_draw();
+      vcs_ntsc_wait_scanlines(81);
+      vcs_ntsc_begin_overscan();
+      status_result_overscan();
+      cart_type_overscan();
+      diagnostic_splash_end_overscan();
+   }
+}
+
+bank0 void main(void) {
+   failure := 0;
+   calls := 0;
+   if (away_probe() != 0xbeef) {
+      failure := 2;
+   }
+   if (home_probe() != 0x5a || calls != 4) {
+      failure := 3;
+   }
+   draw_result();
+}

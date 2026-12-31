@@ -122,7 +122,7 @@ my $waiting=$expect eq 'wait';
             !defined($spinner) && ($expect eq 'pass' || $expect eq 'fail'))
    or die "result must be pass, fail, or wait with a spinner glyph\n";
 my $cart=$ARGV[2] // 'F8';
-$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|2K|4K(?:SC)?|OMNI|E0|FE|WD|3F|3E\+?|DPC|X07|EFF|SB|poison)$/
+$cart =~ /^(?:(?:F[0468]|[BDE]F)(?:SC)?|FA|FA2|2K|4K(?:SC)?|OMNI|E0|FE|WD|WF8|3F|3E\+?|DPC|X07|EFF|SB|poison)$/
    or die "unsupported diagnostic cart type '$cart'\n";
 
 my($width,$height,$rgb_at)=decode_png_rgb($ARGV[0]);
@@ -363,7 +363,7 @@ sub grade_line {
    # glyph slots. Three-letter labels deliberately use one leading and two
    # trailing blank slots, so their visible pixels sit half a glyph left while
    # the six-slot field itself remains centered.
-   $expected_cx -= 4*$xs if $cart =~ /^(?:DPC|FA2|X07|EFF|3E\+)$/ && $name =~ /^cart type/;
+   $expected_cx -= 4*$xs if $cart =~ /^(?:DPC|FA2|WF8|X07|EFF|3E\+)$/ && $name =~ /^cart type/;
    abs($cx-$expected_cx) <= 2*$xs
       or die "$name is not horizontally centered: bbox=$minx-$maxx image_width=$width\n";
    return ($minx,$miny,$maxx,$maxy,$xs,$ys);
@@ -380,7 +380,7 @@ my $cart_text;
 if ($cart eq 'poison') {
    $cart_text='poison';
 }
-elsif ($cart =~ /^(?:DPC|FA2|X07|EFF|3E\+)$/) {
+elsif ($cart =~ /^(?:DPC|FA2|WF8|X07|EFF|3E\+)$/) {
    $cart_text=' '.$cart.'  ';
 }
 elsif ($cart =~ /SC$/ || $cart eq 'OMNI') {
@@ -401,9 +401,9 @@ my @ub=grade_line("$result_kind result '$result_text'",\@upper,$result_expected)
 my @lb=grade_line("cart type '$cart_text'",\@lower,$small_expected);
 $ub[1] < $lb[1] or die "cart type is not below result word\n";
 
-if ($cart =~ /^(?:3E\+|[24]K)$/) {
+if ($cart =~ /^(?:3E\+|WF8|[24]K)$/) {
    my $upper_y=$expect eq 'pass' ? 100 : 97;
-   my $label_x=$cart eq '3E+' ? 65 : 73;
+   my $label_x=$cart =~ /^(?:3E\+|WF8)$/ ? 65 : 73;
    $height == 228 && $top == 16 && $ub[1] == $upper_y && $lb[1] == 114 &&
       $ub[0] == 52*$scale && $lb[0] == $label_x*$scale
        or die "$cart $expect screen does not match the standard layout\n";

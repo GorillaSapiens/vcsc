@@ -26,8 +26,11 @@ The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
 `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`, `FA\0\0`, `FA2\0`,
 `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`,
 `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`,
-`FC\0\0`, `SB\0\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
+`FC\0\0`, `SB\0\0`, `WF8\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
 uses a four-character detection tag.
+
+`vcs_wf8.pl` checks the write-data selector, reset from either bank, nested
+bank calls, signature-blind inference, and the public diagnostic in Stella.
 
 `vcs_x07.pl` builds `examples/07_diagnostics/bankswitching/x07/x07_diagnostic.bin`
 through the public Makefile in an isolated directory. It runs all 256 ordered
