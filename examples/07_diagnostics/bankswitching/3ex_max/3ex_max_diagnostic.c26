@@ -187,17 +187,38 @@ bank255 void simulator_done(void) {
 #endif
 
 bank255 void main(void) {
-#ifdef SIMULATOR_TEST
    init_3ex_max_torture();
    finish_3ex_max_init();
+   // Verify that the extended RAM bank does not alias its 32-bank 3E
+   // counterpart before entering the long ROM matrix. The full RAM test
+   // will overwrite both bytes later.
+   asm {
+      lda #$ff
+      sta $3e
+      lda #$a5
+      sta $1400
+      lda #$1f
+      sta $3e
+      lda #$5a
+      sta $1400
+      lda #$ff
+      sta $3e
+      lda $1000
+      cmp #$a5
+      beq.same @extended_ram_ok
+      lda #$e3
+      sta failure
+@extended_ram_ok:
+      lda #0
+      sta $3f
+   }
+#ifdef SIMULATOR_TEST
    while (!torture_done) {
       torture_batch := 255;
       step_3ex_max_torture();
    }
    asm jmp simulator_done;
 #else
-   init_3ex_max_torture();
-   finish_3ex_max_init();
    draw_wait();
    draw_result();
 #endif

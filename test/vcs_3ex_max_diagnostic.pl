@@ -43,6 +43,11 @@ sub read_file {
    my($p)=@_; open(my $fh,'<:raw',$p) or die "read $p: $!\n"; local $/;
    my $d=<$fh>; close($fh); return $d // '';
 }
+sub write_file {
+   my($p,$data)=@_; open(my $fh,'>:raw',$p) or die "write $p: $!\n";
+   print {$fh} $data or die "write $p: $!\n";
+   close($fh) or die "close $p: $!\n";
+}
 sub map_symbol {
    my($map,$name)=@_; $map =~ /^\s*\$([0-9A-Fa-f]{4})\s+\Q$name\E\b/m
       or die "map missing $name\n"; return hex($1);
@@ -103,6 +108,68 @@ for (my $i=0; $i < length($rom)-3; ++$i) {
 $stella_marker_hits==2
    or die "3EX max detector markers are not independently visible to Stella\n";
 ord(substr($rom,-6,1))==0xff or die "3EX max size-6 RAM-bank-count metadata is not 255\n";
+
+my $disas=File::Spec->catfile($repo,qw(disassembler vcsc-disas));
+my $roundtrip=File::Spec->catfile($repo,qw(disassembler roundtrip.pl));
+my $stripped=File::Spec->catfile($tmp,'3ex-stripped.bin');
+my $unsigned=$rom;
+$unsigned =~ s/3EX/\xFF\xFF\xFF/g;
+write_file($stripped,$unsigned);
+for my $mode (qw(signed stripped)) {
+   my $listing=File::Spec->catfile($tmp,"3ex-$mode.s26");
+   require_ok("disassemble $mode 3EX",$disas,'-o',$listing,$mode eq 'signed' ? $bin : $stripped);
+   my $s=read_file($listing);
+   $s =~ /^; mapper: 3EX \(high confidence;/m &&
+   $s =~ /^; reset\/power-on bank: 255 \(3EX fixed final-2K vector bank;/m &&
+   $s =~ /^; 3EX cartridge RAM: 256 x 1 KiB banks\b/m &&
+   $s =~ /\.byte \$FF, \$00\s+; 3EX RAM bank count minus one/m
+      or die "3EX $mode disassembly lost mapper geometry (see $listing)\n";
+   if ($mode eq 'stripped') {
+      $s =~ /extended RAM readback distinguishes 3EX from 32-bank 3E/
+         or die "3EX without markers did not report extended RAM evidence\n";
+   }
+}
+my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
+my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
+make_path($rt_in,$rt_out);
+write_file(File::Spec->catfile($rt_in,'3ex.bin'),$rom);
+require_ok('round-trip 512K 3EX without signatures',$^X,$roundtrip,'--ignore-signature',$rt_in,$rt_out);
+my $rebuilt_listing=read_file(File::Spec->catfile($rt_out,'3ex.s26'));
+$rebuilt_listing =~ /^; mapper: 3EX \(high confidence;/m &&
+$rebuilt_listing =~ /extended RAM readback distinguishes 3EX from 32-bank 3E/ &&
+read_file(File::Spec->catfile($rt_out,'3ex.bin')) eq $rom
+   or die "3EX signature-blind round trip did not preserve mapper and bytes\n";
+
+# 37 RAM banks: $FF wraps to $21, while ordinary 3E aliases $FF to $1F.
+# Both fixtures have the same geometry and accesses; only the checked value
+# tells whether the program expects the banks to be independent.
+for my $case (['extended',0x5A],['aliased',0xA5]) {
+   my ($name,$expected)=@$case;
+   my $small="\xFF" x 8192;
+   my $code= "\xA9\x1F\x85\x3E\xA9\x5A\x8D\x00\x14" . # bank $1F <- $5A
+             "\xA9\xFF\x85\x3E\xA9\xA5\x8D\x00\x14" . # bank $21 <- $A5
+             "\xA9\x1F\x85\x3E\xAD\x00\x10\xC9".chr($expected) .
+             "\xA9\x02\x85\x3F\x4C\x00\x11";                # fetch from ROM bank 2
+   substr($small,0x1900,length($code))=$code;
+   substr($small,0x1100,3)="\x4C\x00\x11";
+   substr($small,-6)=pack('CCvv',36,0,0x1900,0x1900);
+   my $path=File::Spec->catfile($tmp,"$name.bin");
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   write_file($path,$small);
+   require_ok("disassemble $name 3EX candidate",$disas,'--ignore-signature','-o',$listing,$path);
+   my $s=read_file($listing);
+   my $is_3ex=$s =~ /^; mapper: 3EX \(/m;
+   if ($name eq 'extended') {
+      $is_3ex && $s =~ /^; 3EX cartridge RAM: 37 x 1 KiB banks\b/m &&
+      $s =~ /^B2_F100:\n\s+JMP\s+\$1100\b/m
+         or die "3EX smaller image lost metadata or switched ROM flow (see $listing)\n";
+   } else {
+      !$is_3ex or die "a 3E-style aliased readback was incorrectly promoted to 3EX\n";
+      require_ok('force 3EX without its markers',$disas,'--mapper','3ex','-o',$listing,$path);
+      read_file($listing) =~ /^; mapper: 3EX \(override;/m
+         or die "forced 3EX mapper did not apply\n";
+   }
+}
 
 my $map=read_file($map_path);
 my %file_index;

@@ -36,6 +36,7 @@ constexpr int kMapE0 = VCSC_VIDEO_MAP_E0;
 constexpr int kMapE7 = VCSC_VIDEO_MAP_E7;
 constexpr int kMap3F = VCSC_VIDEO_MAP_3F;
 constexpr int kMap3E = VCSC_VIDEO_MAP_3E;
+constexpr int kMap3EX = VCSC_VIDEO_MAP_3EX;
 constexpr int kMap3EPlus = VCSC_VIDEO_MAP_3EPLUS;
 constexpr int kMapCV = VCSC_VIDEO_MAP_CV;
 constexpr int kMapJANE = VCSC_VIDEO_MAP_JANE;
@@ -112,18 +113,20 @@ public:
         base_swchb_(swchb), swchb_press_mask_(swchb_press_mask),
         press_at_(press_at), release_at_(release_at), finish_at_(finish_at),
         pulse_by_vblank_(pulse_by_vblank),
-        min_vblank_assertions_(min_vblank_assertions), seeded_(seed != nullptr),
+        min_vblank_assertions_(min_vblank_assertions),
+        cart_ram_(mapper == kMap3EX ? 1024u * (1u + rom[rom_size - 6u]) : kCartRamBytes),
+        threeex_written_(mapper == kMap3EX ? cart_ram_.size() : 0u),
+        threee_shadow_(mapper == kMap3EX ? kCartRamBytes : 0u), seeded_(seed != nullptr),
         cpu_(read_thunk, write_thunk, nullptr)
    {
       active_ = this;
       std::memset(ram_, 0, sizeof(ram_));
-      std::memset(cart_ram_, 0, sizeof(cart_ram_));
       if (mapper_ == kMap3EPlus)
          three_config_ = 0x40u | (static_cast<uint32_t>(reset_bank) << 24);
       if (mapper_ == kMapCV && rom_size_ == 4096u)
-         std::memcpy(cart_ram_, rom_, 1024u);  // Stella 4K CV save-image RAM seed.
+         std::memcpy(cart_ram_.data(), rom_, 1024u);  // Stella 4K CV save-image RAM seed.
       if (mapper_ == kMapGL && rom_size_ == 6144u)
-         std::memcpy(cart_ram_, rom_ + 4096u, 2048u); // GameLine downloaded RAM seed.
+         std::memcpy(cart_ram_.data(), rom_ + 4096u, 2048u); // GameLine downloaded RAM seed.
       std::fill(ram_source_, ram_source_ + VCSC_CONCRETE_RIOT_RAM_SIZE, VCSC_CONCRETE_NO_SOURCE);
       std::memset(result_, 0, sizeof(*result_));
       for (unsigned i = 0; i < VCSC_CONCRETE_RIOT_RAM_SIZE; ++i)
@@ -157,9 +160,14 @@ public:
          current_data_value_ = 0;
          current_data_reads_ = 0;
          wd_current_ram_reads_ = 0u;
-         wd_current_cart_write_ = false;
+         current_cart_write_ = false;
+         threeex_different_read_ = false;
          pending_count_ = 0;
          uint8_t opcode = peek_opcode(pc);
+         if (threeex_previous_distinct_read_ && opcode == 0xc9u &&
+             cpu_.GetA() == peek_opcode(static_cast<uint16_t>(pc + 1u)))
+            result_->threeex_distinct_ram = 1;
+         threeex_previous_distinct_read_ = false;
          current_opcode_ = opcode;
          current_len_ = instruction_length(opcode);
          const char *mnemonic = mos6502::GetCode(opcode);
@@ -182,8 +190,11 @@ public:
          virtual_cycles_ += delta;
          apply_pending();
          /* Reads made by a store or RMW do not demonstrate RAM readback. */
-         if (!wd_current_cart_write_ && (wd_current_ram_reads_ & wd_ram_writes_) != 0u)
+         if (!current_cart_write_ && (wd_current_ram_reads_ & wd_ram_writes_) != 0u)
             wd_ram_readback_ = true;
+         if (!current_cart_write_ && threeex_different_read_ && mnemonic &&
+             std::strcmp(mnemonic, "LDA") == 0)
+            threeex_previous_distinct_read_ = true;
          if (current_rom_physical_ != static_cast<size_t>(-1) &&
              current_rom_physical_ < rom_size_ &&
              conditional_branch_opcode(opcode) &&
@@ -264,7 +275,13 @@ private:
    uint8_t inpt_[6] = { 0x80u, 0x80u, 0x80u, 0x80u, 0x80u, 0x80u };
    uint8_t ram_[VCSC_CONCRETE_RIOT_RAM_SIZE];
    uint32_t ram_source_[VCSC_CONCRETE_RIOT_RAM_SIZE];
-   uint8_t cart_ram_[kCartRamBytes];
+   std::vector<uint8_t> cart_ram_;
+   std::vector<uint8_t> threeex_written_;
+   // Value + validity bit for the matching byte in the 32-bank 3E model.
+   std::vector<uint16_t> threee_shadow_;
+   unsigned threee_selector_value_ = 0u;
+   bool threeex_different_read_ = false;
+   bool threeex_previous_distinct_read_ = false;
    bool seeded_ = false;
    mos6502 cpu_;
    uint64_t cpu_cycles_ = 0;
@@ -292,7 +309,7 @@ private:
    std::bitset<64> wd_tia_mirrors_;
    uint64_t wd_current_ram_reads_ = 0u;
    uint64_t wd_ram_writes_ = 0u;
-   bool wd_current_cart_write_ = false;
+   bool current_cart_write_ = false;
    bool wd_ram_readback_ = false;
    uint16_t fc_pending_ = 0u;
    uint8_t e0_segment_[3] = { 4u, 5u, 6u };
@@ -341,7 +358,7 @@ private:
          e7_lower_ = static_cast<unsigned>(seed.mapper_config & 0x0fu);
          e7_ram_block_ = static_cast<unsigned>((seed.mapper_config >> 4) & 3u);
       }
-      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EPlus)
+      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EX || mapper_ == kMap3EPlus)
          three_config_ = seed.mapper_config;
       fe_waiting_data_ = false;
       cpu_.SetPC(seed.pc);
@@ -533,10 +550,21 @@ private:
 
    bool threee_ram_selected() const
    {
-      return mapper_ == kMap3E && (three_config_ & kThreeERamFlag) != 0u;
+      return (mapper_ == kMap3E || mapper_ == kMap3EX) &&
+             (three_config_ & kThreeERamFlag) != 0u;
    }
 
-   unsigned threee_ram_bank() const { return static_cast<unsigned>(three_config_ & 0x1fu); }
+   unsigned threee_ram_bank() const { return static_cast<unsigned>(three_config_ & 0xffu); }
+
+   size_t threee_ram_index(uint16_t bus) const
+   {
+      return (threee_ram_bank() << 10) | (bus & 0x03ffu);
+   }
+
+   size_t threee_shadow_index(uint16_t bus) const
+   {
+      return ((threee_selector_value_ % kThreeERamBanks) << 10) | (bus & 0x03ffu);
+   }
 
    unsigned threeeplus_selection(uint16_t bus) const
    {
@@ -565,9 +593,12 @@ private:
          three_config_ = (three_config_ & ~(UINT32_C(0xff) << shift)) | (selection << shift);
          return;
       }
-      if (mapper_ != kMap3E) return;
-      if (bus == 0x003eu)
-         three_config_ = static_cast<uint16_t>(kThreeERamFlag | (value % kThreeERamBanks));
+      if (mapper_ != kMap3E && mapper_ != kMap3EX) return;
+      if (bus == 0x003eu || (mapper_ == kMap3EX && bus == 0x003fu && value >= bank_count_)) {
+         const size_t ram_banks = mapper_ == kMap3EX ? cart_ram_.size() / 1024u : kThreeERamBanks;
+         threee_selector_value_ = bus == 0x003eu ? value : value - bank_count_;
+         three_config_ = static_cast<uint16_t>(kThreeERamFlag | (threee_selector_value_ % ram_banks));
+      }
       else if (bus == 0x003fu && bank_count_ != 0u)
          three_config_ = static_cast<uint16_t>(value % bank_count_);
    }
@@ -650,7 +681,7 @@ private:
          *physical = pb * 1024u + (bus & 0x03ffu);
          return *physical < rom_size_;
       }
-      if (mapper_ == kMap3F || mapper_ == kMap3E) {
+      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EX) {
          size_t pb;
          if (bus < 0x1800u) {
             if (threee_ram_selected()) return false;
@@ -707,8 +738,7 @@ private:
          }
       }
       if (threee_ram_selected() && bus >= 0x1000u && bus < 0x1800u) {
-         if (bus >= 0x1400u)
-            return cart_ram_[threee_ram_bank() * 1024u + (bus & 0x03ffu)];
+         if (bus < 0x1400u) return cart_ram_[threee_ram_index(bus)];
          return 0u;
       }
       size_t ri;
@@ -745,7 +775,8 @@ private:
       }
       if (mapper_ == kMapE7)
          return static_cast<uint16_t>((e7_lower_ & 0x0fu) | ((e7_ram_block_ & 3u) << 4));
-      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EPlus) return three_config_;
+      if (mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EX || mapper_ == kMap3EPlus)
+         return three_config_;
       return 0u;
    }
 
@@ -824,6 +855,20 @@ private:
       const uint8_t value = cart_peek(bus);
       const uint16_t delta = static_cast<uint16_t>(bus - bus_address(current_pc_));
       const bool fetch_byte = delta < current_len_;
+      if (mapper_ == kMap3EX && threee_ram_selected() && bus < 0x1800u) {
+         const size_t index = threee_ram_index(bus);
+         const size_t shadow = threee_shadow_index(bus);
+         if (bus >= 0x1400u) {
+            // Read from the write port: open-bus value, not a known write.
+            cart_ram_[index] = value;
+            threeex_written_[index] = 0u;
+            threee_shadow_[shadow] = 0u;
+         } else if (!fetch_byte && threeex_written_[index] &&
+                    (threee_shadow_[shadow] & 0x100u) &&
+                    static_cast<uint8_t>(threee_shadow_[shadow]) != value) {
+            threeex_different_read_ = true;
+         }
+      }
       if (mapper_is_wd() && bus <= 0x103fu && !fetch_byte)
          wd_current_ram_reads_ |= UINT64_C(1) << (bus & 0x3fu);
       if (rom_value && !fetch_byte) {
@@ -845,7 +890,7 @@ private:
    void cart_write(uint16_t bus, uint8_t value)
    {
       size_t threeeplus_index;
-      if (mapper_is_wd()) wd_current_cart_write_ = true;
+      if (mapper_is_wd() || mapper_ == kMap3EX) current_cart_write_ = true;
       if ((mapper_ == kMapFA || mapper_ == kMapFA2) && bus >= 0x1000u && bus <= 0x10ffu) {
          cart_ram_[bus & 0xffu] = value;
       }
@@ -873,8 +918,16 @@ private:
          else if (bus >= 0x1800u && bus < 0x1900u)
             cart_ram_[1024u + e7_ram_block_ * 256u + (bus & 0xffu)] = value;
       }
-      else if (threee_ram_selected() && bus >= 0x1000u && bus < 0x1400u) {
-         cart_ram_[threee_ram_bank() * 1024u + (bus & 0x03ffu)] = value;
+      else if (threee_ram_selected() && bus >= 0x1400u && bus < 0x1800u) {
+         const size_t index = threee_ram_index(bus);
+         cart_ram_[index] = value;
+         if (mapper_ == kMap3EX) {
+            const char *m = mos6502::GetCode(current_opcode_);
+            const bool store = m && (std::strcmp(m, "STA") == 0 || std::strcmp(m, "STX") == 0 ||
+                                     std::strcmp(m, "STY") == 0 || std::strcmp(m, "SAX") == 0);
+            threeex_written_[index] = store;
+            threee_shadow_[threee_shadow_index(bus)] = store ? (0x100u | value) : 0u;
+         }
       }
       else if ((bus & 0x0200u) && threeeplus_ram_address(bus, &threeeplus_index)) {
          cart_ram_[threeeplus_index] = value;
@@ -1099,6 +1152,7 @@ static unsigned merge_run(size_t rom_size,
    dst->input_read_mask |= src.input_read_mask;
    dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->wd_mirrors_and_ram |= src.wd_mirrors_and_ram;
+   dst->threeex_distinct_ram |= src.threeex_distinct_ram;
    dst->halted |= src.halted;
    dst->instruction_limit |= src.instruction_limit;
    dst->converged |= src.converged;
@@ -1195,6 +1249,7 @@ extern "C" int vcsc_concrete_discover(const uint8_t *rom, size_t rom_size,
    case kMapE7:
    case kMap3F:
    case kMap3E:
+   case kMap3EX:
    case kMap3EPlus:
    case kMapCV:
    case kMapJANE:

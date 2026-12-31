@@ -117,7 +117,7 @@ position from runtime 6507 addresses:
 The disassembler currently recognizes unbanked 1K/2K/4K, the F8/F6/F4 family
 (with Superchip evidence reported as 4KSC/F8SC/F6SC/F4SC), BF/BFSC, DF/DFSC,
 EF/EFSC, EFF, SB, X07, CBS RAM Plus / FA, Harmony FA2, CommaVid CV, Parker Brothers
-E0, M-Network E7, Tigervision 3F/3E, JANE, 0840/EconoBanking, UA/UASW,
+E0, M-Network E7, Tigervision 3F/3E/3EX/3E+, JANE, 0840/EconoBanking, UA/UASW,
 0FA0/Fotomania, DPC, Wickstead Design / WD/WDSW, Amiga Power Play / FC,
 Dynacom/Megaboy F0, GameLine GL, CompuMate CM, and Starpath/Arcadia
 Supercharger / AR. Standard DPC
@@ -510,6 +510,18 @@ Pure `$3F` traffic is not 3E evidence; automatic inference requires the
 distinguishing `$3E` RAM selector, an explicit VCSC signature, or the canonical
 legacy `STA $3E` plus repeated `STA $3F` pattern. RMW against either RAM alias
 is legal and diagnostic only; it neither establishes nor contradicts 3E.
+
+3EX uses the same two 2 KiB windows, with the last physical bank fixed at
+`$1800-$1FFF`. The byte at file offset `size-6` declares the number of 1 KiB
+RAM banks minus one, allowing 1–256 banks. `$3E` selects RAM modulo that count;
+RAM reads use `$1000-$13FF` and writes use `$1400-$17FF`. `$3F` selects a ROM
+bank, or a RAM bank if the index exceeds the available ROM bank indices, as in
+Stella's combined bank table. The disassembler preserves the RAM count byte
+separately from RESET and IRQ/BRK. It recognizes Stella's two separated `3EX`
+markers. Without signatures, an extended RAM declaration needs corroboration
+from a viable RESET path: a bounded run checks for a RAM readback that the
+32-bank 3E decoder would alias. Use `--mapper 3ex` for unsigned software that
+does not demonstrate this behavior during discovery.
 
 3E+ is distinct from 3E: the four 1K cartridge windows can each select a
 physical ROM bank through `$3F` or a 512-byte RAM bank through `$3E`. Bits 7–6

@@ -18,6 +18,9 @@ This is the Stella-compatible maximum-size Tigervision 3EX PASS/FAIL diagnostic:
 - ROM byte `size-6` contains `$FF`, Stella's `RAM bank count - 1` metadata.
 - Two Stella-detectable `3EX` strings are embedded in the fixed final bank, separated so Stella's detector counts both hits.
 
+Startup checks that RAM banks `$FF` and `$1F` hold independent bytes rather
+than aliasing as they would on a 32-bank 3E cartridge.
+
 The ROM self-test executes every ordered source/destination pair among the 255
 selectable lower banks: 255 x 255 = 65,025 calls. Same-bank pairs use direct
 JSR. Cross-bank pairs use VCSC's generic three-byte bankcall descriptor through

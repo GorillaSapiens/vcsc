@@ -56,7 +56,8 @@ enum {
    VCSC_VIDEO_MAP_EFF,
    VCSC_VIDEO_MAP_X07,
    VCSC_VIDEO_MAP_SB,
-   VCSC_VIDEO_MAP_3EPLUS
+   VCSC_VIDEO_MAP_3EPLUS,
+   VCSC_VIDEO_MAP_3EX
 };
 
 /* Shared decoder for the large, directly selected 4K ROM mappers. The
