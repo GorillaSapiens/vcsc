@@ -14,14 +14,12 @@ instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_po
 
 uint8_t failure;
 uint8_t call_count;
-uint8_t alias_seen;
 
 bank0 uint8_t bank0_probe(void) {
    call_count := call_count + 1;
    return 0x30;
 }
 bank1 uint8_t bank1_probe(void) {
-   alias_seen := 1;
    call_count := call_count + 1;
    return 0x31;
 }
@@ -133,22 +131,6 @@ bank3 void simulator_done(void) {
 
 bank3 void main(void) {
    failure := 0;
-   alias_seen := 0;
-   // Only 3F switches on $3D. The $40-mirror COLUBK write must not
-   // switch back to bank 0. Bank 1's probe starts at its $1000 entry.
-   asm {
-      lda #1
-      sta $3d
-   }
-   COLUBK := 0;
-   asm jsr $1000;
-   if (!alias_seen) {
-      failure := 0x3d;
-   }
-   asm {
-      lda #0
-      sta $3d
-   }
    call_count := 0;
    // All cross-region calls below are compiler/linker-managed 3F transitions.
    // The fixed bank uses descriptor $FF; lower banks use their written bank ID.

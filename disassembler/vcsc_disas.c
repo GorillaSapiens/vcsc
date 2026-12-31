@@ -222,7 +222,9 @@ typedef struct {
    unsigned canonical_selector_ports;
    unsigned e0_fetch_windows;
    int fc_staged_commit;
-   int threef_low_port_fetch;
+   vcsc_three_bus_trace_t three_bus;
+   int threef_rom_protocol;
+   int threee_ram_protocol;
    int threeex_extended_ram;
    int wd_mirrors_and_ram;
    size_t state_space_switch_saves;
@@ -11149,7 +11151,9 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->canonical_selector_ports = 0u;
    h->e0_fetch_windows = 0u;
    h->fc_staged_commit = 0;
-   h->threef_low_port_fetch = 0;
+   memset(&h->three_bus, 0, sizeof(h->three_bus));
+   h->threef_rom_protocol = 0;
+   h->threee_ram_protocol = 0;
    h->threeex_extended_ram = 0;
    h->wd_mirrors_and_ram = 0;
    h->state_space_switch_saves = 0u;
@@ -11324,14 +11328,6 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                }
                h->wd_mirrors_and_ram = probe.concrete_available && probe.concrete.wd_mirrors_and_ram;
             }
-            if (h->mapper == MAP_3EX && !h->explicit_signature && !h->forced &&
-                vctx.viable_specific_selectors != 0u) {
-               if (!collect_concrete_discovery(&probe)) {
-                  free_analysis(&probe);
-                  return 0;
-               }
-               h->threeex_extended_ram = probe.concrete_available && probe.concrete.threeex_distinct_ram;
-            }
             /* Indexed selectors in an indirect bank-call trampoline may
              * escape abstract analysis. A sampled run can corroborate a
              * live RESET path that already reaches an E0 selector. */
@@ -11354,27 +11350,25 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                }
                h->fc_staged_commit |= probe.concrete_available && probe.concrete.fc_staged_commit;
             }
-            if (h->mapper == MAP_3F && !h->explicit_signature && !h->forced &&
+            /* All of these mappers start from a single RESET mapping.
+             * Indirect bank calls can stop abstract analysis before the
+             * program uses the selected bank or begins its display loop. */
+            if (mapper_is_three_family(h->mapper) && !h->explicit_signature && !h->forced &&
                 vctx.viable_specific_selectors != 0u) {
                if (!collect_concrete_discovery(&probe)) {
                   free_analysis(&probe);
                   return 0;
                }
-               h->threef_low_port_fetch |= probe.concrete_available && probe.concrete.threef_low_port_fetch;
-            }
-            /* The abstract walk cannot always resolve descriptor-driven
-             * indirect calls. Corroborate a live 3E+ startup that reaches
-             * the selector port with actual mapped instruction fetches.
-             * This witness does not depend on the ROM signature or rescue
-             * an abstract RESET contradiction. */
-            if (h->mapper == MAP_3EPLUS && !h->explicit_signature && !h->forced &&
-                vctx.viable_specific_selectors != 0u &&
-                !multiple_windows(h->threeeplus_rom_windows)) {
-               if (!collect_concrete_discovery(&probe)) {
-                  free_analysis(&probe);
-                  return 0;
+               if (probe.concrete_available) {
+                  h->three_bus = probe.concrete.three_bus;
+                  h->threef_rom_protocol = probe.concrete.threef_rom_protocol &&
+                     h->three_bus.ports == 2u && h->three_bus.max_value[1] < h->bank_count;
+                  h->threee_ram_protocol = probe.concrete.threee_ram_protocol &&
+                     h->three_bus.max_value[0] < THREEE_RAM_BANK_COUNT;
+                  h->threeex_extended_ram = probe.concrete.threeex_distinct_ram;
+                  if (h->mapper == MAP_3EPLUS)
+                     h->threeeplus_fetch_windows |= threeeplus_switched_fetch_windows(&probe);
                }
-               h->threeeplus_fetch_windows |= threeeplus_switched_fetch_windows(&probe);
             }
             h->hotspots += (int)vctx.viable_mapper_accesses;
             h->cross_bank_switches += vctx.viable_bank_changes;
@@ -11859,7 +11853,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
        h->fc_staged_commit ||
-       h->threef_low_port_fetch ||
+       h->threef_rom_protocol || h->threee_ram_protocol ||
        h->e0_fetch_windows != 0u ||
        h->wd_mirrors_and_ram ||
        h->ua_evidence != UA_NO_EVIDENCE ||
@@ -11885,7 +11879,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
           h->fc_staged_commit ||
-          h->threef_low_port_fetch ||
+          h->threef_rom_protocol || h->threee_ram_protocol ||
           h->e0_fetch_windows != 0u ||
           h->wd_mirrors_and_ram ||
           h->ua_evidence != UA_NO_EVIDENCE ||
@@ -12262,7 +12256,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
          unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram || h[i].e0_fetch_windows != 0u ||
-                         h[i].threef_low_port_fetch ||
+                         h[i].threef_rom_protocol || h[i].threee_ram_protocol ||
                          mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
          if (rank > best_rank) {
@@ -16534,8 +16528,22 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
          fputs("; FC staging writes to $1FF8/$1FF9 followed by a switched fetch after $1FFC", fp);
          said = 1;
       }
-      if (h->threef_low_port_fetch) {
-         fputs("; 3F $3F write and switched instruction fetch after an unused low TIA port write", fp);
+      if (h->three_bus.ports) {
+         unsigned port;
+         for (port = 0u; port < 2u; ++port) if (h->three_bus.ports & (1u << port))
+            fprintf(fp, "; $%02X selector values $%02X-$%02X", 0x3eu + port,
+                    h->three_bus.min_value[port], h->three_bus.max_value[port]);
+         if (h->three_bus.sync_mirror_reads || h->three_bus.sync_mirror_writes)
+            fprintf(fp, "; TIA WSYNC/RSYNC mirror offsets observed (reads=$%X, writes=$%X; bits 0/1)",
+                    h->three_bus.sync_mirror_reads, h->three_bus.sync_mirror_writes);
+         said = 1;
+      }
+      if (h->threef_rom_protocol) {
+         fputs("; 3F $3F ROM switching with mirrored sync I/O and no observed $3E writes", fp);
+         said = 1;
+      }
+      if (h->threee_ram_protocol) {
+         fputs("; 3E split-RAM readback after $3E selection", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

@@ -137,6 +137,7 @@ require_ok('round-trip 512K 3EX without signatures',$^X,$roundtrip,'--ignore-sig
 my $rebuilt_listing=read_file(File::Spec->catfile($rt_out,'3ex.s26'));
 $rebuilt_listing =~ /^; mapper: 3EX \(high confidence;/m &&
 $rebuilt_listing =~ /extended RAM readback distinguishes 3EX from 32-bank 3E/ &&
+$rebuilt_listing =~ /\$3E selector values \$[0-9A-F]{2}-\$FF/ &&
 read_file(File::Spec->catfile($rt_out,'3ex.bin')) eq $rom
    or die "3EX signature-blind round trip did not preserve mapper and bytes\n";
 

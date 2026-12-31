@@ -66,8 +66,8 @@ for my $case (['signed-blind', 'signed', '--ignore-signature'],
    run("$tmp/$name.log", $^X, $roundtrip, @options, "$tmp/$input", "$tmp/$name");
    my $text = slurp("$tmp/$name/diagnostic.s26");
    $text =~ /^; mapper: 3E\+ \(/m &&
-      $text =~ /^; physical banks: 8 x 1024 bytes$/m &&
-      $text =~ /^;   3E\+: survives; (?:observed switched ROM fetches|viable ROM switches) in multiple 1K windows/m
+       $text =~ /^; physical banks: 8 x 1024 bytes$/m &&
+       $text =~ /^;   3E\+: survives; (?:observed switched ROM fetches|viable ROM switches) in multiple 1K windows[^\n]*\$3F selector values \$[0-9A-F]{2}-\$[4-9A-F][0-9A-F]/m
       or die "$name diagnostic did not establish 3E+ from switched execution\n";
 }
 

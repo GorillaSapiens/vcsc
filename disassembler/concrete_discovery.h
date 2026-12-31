@@ -65,6 +65,14 @@ typedef struct {
 } vcsc_concrete_rom_state_t;
 
 typedef struct {
+   uint8_t ports;              /* bits 0/1: writes to $3E/$3F */
+   uint8_t min_value[2];
+   uint8_t max_value[2];
+   uint8_t sync_mirror_reads;  /* bits 0/1: WSYNC/RSYNC address offsets */
+   uint8_t sync_mirror_writes;
+} vcsc_three_bus_trace_t;
+
+typedef struct {
    unsigned instructions;
    unsigned rom_instruction_starts;
    unsigned rom_data_bytes_read;
@@ -76,7 +84,9 @@ typedef struct {
    int canonical_selector_pair;
    unsigned e0_switched_fetch_windows;
    int fc_staged_commit;
-   int threef_low_port_fetch;
+   vcsc_three_bus_trace_t three_bus;
+   int threef_rom_protocol;
+   int threee_ram_protocol;
    int wd_mirrors_and_ram;
    int threeex_distinct_ram;
    int halted;

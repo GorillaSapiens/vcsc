@@ -408,10 +408,13 @@ fetch as a cross-bank edge when the lower mapping changes. On the original
 four-bank cart this uses the low two bits. `$3F` selects a bank without
 writing a TIA register, and software can use `$40-$7F` for ordinary TIA I/O
 without changing banks. A `$3F` write alone does not distinguish 3F from 3E.
-Without signatures, a bounded RESET run can corroborate 3F by observing a `$3F`
-write and a changed instruction fetch after writing an otherwise unused low
-TIA port (`$2D-$3D`). Ordinary TIA traffic is not enough. Unknown write values
-remain conservative rather than inventing a single bank.
+Without signatures, the trace records `$3E` and `$3F` write ranges and accesses
+to mirrored WSYNC and RSYNC offsets (for example `$42` and `$43`). A read at
+those offsets accesses a TIA read register, not the sync strobe. A viable
+RESET run can favor 3F when in-range `$3F` writes change lower-window code,
+the program uses the sync mirrors, and no `$3E` write is observed. Writes to
+other low TIA ports still switch banks in the model but do not count as
+identification evidence.
 
 A run that discovers zero instructions is an error. `vcsc-disas` does not call a
 100%-`.byte` dump a successful disassembly; unsupported/raw layouts therefore
@@ -515,7 +518,12 @@ one of 32 RAM banks for the lower window; RAM is read through `$F000-$F3FF`
 and written through `$F400-$F7FF`. A write to `$3F` restores a 2K ROM bank.
 Pure `$3F` traffic is not 3E evidence; automatic inference requires the
 distinguishing `$3E` RAM selector, an explicit VCSC signature, or the canonical
-legacy `STA $3E` plus repeated `STA $3F` pattern. RMW against either RAM alias
+legacy `STA $3E` plus repeated `STA $3F` pattern. With signatures ignored, the
+trace can corroborate 3E by observing both selectors, values in the 32-bank
+RAM range on `$3E`, and a read from a RAM byte previously written through its
+other alias. 3EX still needs evidence that the extended RAM does not alias;
+3E+ uses the high two bits of each selector value to address independent
+windows. Neither is inferred from a large selector value alone. RMW against either RAM alias
 is legal and diagnostic only; it neither establishes nor contradicts 3E.
 
 3EX uses the same two 2 KiB windows, with the last physical bank fixed at

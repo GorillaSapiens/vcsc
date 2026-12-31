@@ -86,21 +86,26 @@ my @cases=(
    { mapper=>'3E', dir=>'3e', source=>'3e_diagnostic.c26', ram=>1 },
 );
 
-# Keep both possible lower-window continuations executable. A noncanonical
-# 3F write is evidence only when it changes the bank supplying the next code.
+# Keep both lower-window continuations executable. Neither a $3D write nor
+# ordinary non-sync TIA I/O should establish the family. The positive cases
+# use only the canonical selector and mirrored sync addresses.
 for my $case (
-   ['unused-port', 0x3D, 1, 1],
-   ['same-bank',   0x3D, 0, 0],
-   ['mirror-port', 0x7D, 1, 0],
-   ['common-port', 0x3F, 1, 0],
-   ['tia-write',   0x09, 1, 0],
+   ['wsync-mirror', "\xA9\x01\x85\x3F", "\x85\x42", 1],
+   ['rsync-mirror', "\xA9\x01\x85\x3F", "\x85\x43", 1],
+   ['sync-read',    "\xA9\x01\x85\x3F", "\xA5\x42", 1],
+   ['unmirrored',   "\xA9\x01\x85\x3F", "\x85\x02", 0],
+   ['unrelated',    "\xA9\x01\x85\x3F", "\x85\x49", 0],
+   ['out-of-range', "\xA9\x05\x85\x3F", "\x85\x42", 0],
+   ['same-bank',    "\xA9\x00\x85\x3F", "\x85\x42", 0],
+   ['unused-port',  "\xA9\x01\x85\x3D", "\x85\x42", 0],
+   ['writes-3e',    "\xA9\x00\x85\x3E\xA9\x01\x85\x3F", "\x85\x42", 0],
 ) {
-   my ($name,$port,$value,$expect_3f)=@$case;
+   my ($name,$select,$sync,$expect_3f)=@$case;
    my $image="\xFF" x 8192;
    substr($image,0x100,2)="\x18\x60";
    substr($image,0x900,2)="\x38\x60";
-   my $code="\xA9\x00\x85\x3F\xA9".chr($value)."\x85".chr($port).
-            "\xA9\x00\x85\x49\x20\x00\xF1\x4C\x0F\xF9";
+   my $code="\xA9\x00\x85\x3F".$select.$sync."\x20\x00\xF1";
+   $code.=pack('Cv',0x4C,0xF900+length($code));
    substr($image,0x1900,length($code))=$code;
    substr($image,-6,6)=pack('v3',(0xF900) x 3);
    my $bin=File::Spec->catfile($tmp,"3f-$name.bin");
@@ -110,8 +115,9 @@ for my $case (
    my $listing=read_file($s26);
    if ($expect_3f) {
       $listing =~ /^; mapper: 3F \(/m &&
-      $listing =~ /switched instruction fetch after an unused low TIA port write/
-         or die "$name: did not recognize 3F and its low-port switch (see $s26)\n";
+      $listing =~ /\$3F selector values \$00-\$01/ &&
+      $listing =~ /3F \$3F ROM switching with mirrored sync I\/O/
+         or die "$name: did not recognize 3F and its sync/selector evidence (see $s26)\n";
    } else {
       $listing !~ /^; mapper: 3F \(/m
          or die "$name: insufficient evidence promoted to 3F (see $s26)\n";
@@ -191,10 +197,6 @@ for my $c (@cases) {
    $map =~ /^\s+common-offset=\$780\s+reserved=\$\Q$trampoline_size\E\s+used=\$\Q$trampoline_size\E.*generic-jsr=\$\Q$trampoline_size\E/m
       or die "$m map lost fixed-final descriptor-bankcall/zero-entry topology\n";
    for my $i (0..2) { map_symbol($map,"bank${i}_probe"); }
-   if ($m eq '3F') {
-      map_symbol($map,'bank1_probe')==0x1000
-         or die "3F manual lower-window probe lost bank 1's \$1000 entry\n";
-   }
    if ($m eq '3E') {
       $map =~ /^\s*BSS\.swapram\.__vcsc_object\$ram_bank0\s+logical=\$00000\s+swapram-bank=0\s+swapram-offset=\$0000\s+size=\$0400\b/m &&
       $map =~ /^\s*BSS\.swapram\.__vcsc_activation\$swapram_probe\s+logical=\$00400\s+swapram-bank=1\s+swapram-offset=\$0000\s+size=\$0001\b/m
@@ -226,19 +228,6 @@ $map";
    if ($m eq '3F') {
       $dis =~ /^; 3F segments: \$1000-\$17FF is a value-selected 2K bank; \$1800-\$1FFF is the fixed final physical 2K$/m
          or die "vcsc-disas did not recognize 3F segmented semantics\n$dis";
-      my $stripped=File::Spec->catfile($tmp,'3f-stripped.bin');
-      my $stripped_rom=$vrom;
-      substr($stripped_rom,-8,4)="\xFF" x 4;
-      write_file($stripped,$stripped_rom);
-      for my $mode (qw(blind stripped)) {
-         my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
-         require_ok("disassemble 3F diagnostic ($mode)",$disas,@opts,'-o',$s26,
-            $mode eq 'blind' ? $visible : $stripped);
-         my $listing=read_file($s26);
-         $listing =~ /^; mapper: 3F \(high confidence;/m &&
-         $listing =~ /switched instruction fetch after an unused low TIA port write/
-            or die "3F diagnostic did not report low-port switching evidence ($mode; see $s26)\n";
-      }
    } else {
       $dis =~ /^; reset\/power-on bank: 3 \(3E fixed final-2K vector bank; lower ROM bank 0 at power-on\)$/m
          or die "vcsc-disas did not recognize 3E fixed-final semantics\n$dis";
@@ -248,12 +237,28 @@ $map";
    $dis =~ /STA VSYNC \+ \$40\s+; mirror of VSYNC \(\$0000\)/
       or die "$m disassembly did not preserve the required TIA mirror address\n";
 
+   my $stripped=File::Spec->catfile($tmp,"$lc-stripped.bin");
+   my $stripped_rom=$vrom;
+   substr($stripped_rom,-8,4)="\xFF" x 4;
+   write_file($stripped,$stripped_rom);
+   for my $mode (qw(blind stripped)) {
+      my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+      require_ok("disassemble $m diagnostic ($mode)",$disas,@opts,'-o',$s26,
+         $mode eq 'blind' ? $visible : $stripped);
+      my $listing=read_file($s26);
+      $listing =~ /^; mapper: \Q$m\E \(high confidence;/m &&
+      $listing =~ /\$3F selector values \$00-\$02/ &&
+      $listing =~ /TIA WSYNC\/RSYNC mirror offsets observed/ &&
+      ($m eq '3F' ? $listing =~ /3F \$3F ROM switching with mirrored sync I\/O/ :
+         $listing =~ /\$3E selector values \$00-\$01/ &&
+         $listing =~ /3E split-RAM readback after \$3E selection/)
+         or die "$m diagnostic did not report sync/selector evidence ($mode; see $s26)\n";
+   }
 
    my $rt_in=File::Spec->catdir($tmp,"rt-$lc-in");
    my $rt_out=File::Spec->catdir($tmp,"rt-$lc-out"); make_path($rt_in,$rt_out);
    copy($visible,File::Spec->catfile($rt_in,"$lc.bin")) or die "copy $m roundtrip input: $!\n";
-   my @rt_opts=$m eq '3F' ? ('--ignore-signature') : ();
-   require_ok("round-trip $m cartridge",$^X,$roundtrip,@rt_opts,$rt_in,$rt_out);
+   require_ok("round-trip $m cartridge",$^X,$roundtrip,'--ignore-signature',$rt_in,$rt_out);
    read_file(File::Spec->catfile($rt_out,"$lc.bin")) eq $vrom
       or die "$m disassembler round trip is not byte-exact\n";
 

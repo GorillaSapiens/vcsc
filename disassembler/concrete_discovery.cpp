@@ -115,7 +115,7 @@ public:
         pulse_by_vblank_(pulse_by_vblank),
         min_vblank_assertions_(min_vblank_assertions),
         cart_ram_(mapper == kMap3EX ? 1024u * (1u + rom[rom_size - 6u]) : kCartRamBytes),
-        threeex_written_(mapper == kMap3EX ? cart_ram_.size() : 0u),
+        threee_written_(mapper == kMap3E || mapper == kMap3EX ? cart_ram_.size() : 0u),
         threee_shadow_(mapper == kMap3EX ? kCartRamBytes : 0u), seeded_(seed != nullptr),
         cpu_(read_thunk, write_thunk, nullptr)
    {
@@ -161,6 +161,7 @@ public:
          current_data_reads_ = 0;
          wd_current_ram_reads_ = 0u;
          current_cart_write_ = false;
+         threee_ram_read_ = false;
          threeex_different_read_ = false;
          pending_count_ = 0;
          uint8_t opcode = peek_opcode(pc);
@@ -183,9 +184,13 @@ public:
             opcode != rom_[fc_bank_before_commit_ * 4096u + (pc & 0x0fffu)];
          if (fc_switched_fetch) fc_commit_fetch_pending_ = false;
          const uint16_t bus = bus_address(pc);
-         const bool threef_switched_fetch = threef_low_port_pending_ &&
+         const bool threef_switched_fetch = threef_rom_pending_ &&
             bus >= 0x1000u && bus < 0x1800u &&
-            opcode != rom_[threef_previous_bank_ * 2048u + (bus & 0x07ffu)];
+            current_rom_physical_ != static_cast<size_t>(-1) &&
+            (bus & 0x07ffu) + current_len_ <= 2048u &&
+            std::memcmp(rom_ + current_rom_physical_,
+                        rom_ + threef_previous_bank_ * 2048u + (bus & 0x07ffu),
+                        current_len_) != 0;
 
          const uint64_t before = cpu_cycles_;
          cpu_.Run(1, cpu_cycles_, mos6502::INST_COUNT);
@@ -196,12 +201,13 @@ public:
          }
          ++executed;
          if (fc_switched_fetch) result_->fc_staged_commit = 1;
-         if (threef_switched_fetch) threef_saw_low_port_fetch_ = true;
+         if (threef_switched_fetch) threef_saw_rom_fetch_ = true;
          virtual_cycles_ += delta;
          apply_pending();
          /* Reads made by a store or RMW do not demonstrate RAM readback. */
          if (!current_cart_write_ && (wd_current_ram_reads_ & wd_ram_writes_) != 0u)
             wd_ram_readback_ = true;
+         if (!current_cart_write_ && threee_ram_read_) threee_saw_readback_ = true;
          if (!current_cart_write_ && threeex_different_read_ && mnemonic &&
              std::strcmp(mnemonic, "LDA") == 0)
             threeex_previous_distinct_read_ = true;
@@ -242,7 +248,11 @@ public:
       }
       result_->instructions = executed;
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
-      result_->threef_low_port_fetch = threef_saw_3f_ && threef_saw_low_port_fetch_;
+      const auto &trace = result_->three_bus;
+      result_->threef_rom_protocol = mapper_ == kMap3F && trace.ports == 2u &&
+         (trace.sync_mirror_reads || trace.sync_mirror_writes) &&
+         trace.max_value[1] < bank_count_ && threef_saw_rom_fetch_;
+      result_->threee_ram_protocol = mapper_ == kMap3E && trace.ports == 3u && threee_saw_readback_;
       // Do not combine partial witnesses from different input scenarios.
       if ((e0_fetch_windows_ & (e0_fetch_windows_ - 1u)) && e0_exclusive_fetch_)
          result_->e0_switched_fetch_windows = e0_fetch_windows_;
@@ -290,7 +300,7 @@ private:
    uint8_t ram_[VCSC_CONCRETE_RIOT_RAM_SIZE];
    uint32_t ram_source_[VCSC_CONCRETE_RIOT_RAM_SIZE];
    std::vector<uint8_t> cart_ram_;
-   std::vector<uint8_t> threeex_written_;
+   std::vector<uint8_t> threee_written_;
    // Value + validity bit for the matching byte in the 32-bank 3E model.
    std::vector<uint16_t> threee_shadow_;
    unsigned threee_selector_value_ = 0u;
@@ -329,10 +339,11 @@ private:
    unsigned fc_staged_ports_ = 0u;
    bool fc_commit_fetch_pending_ = false;
    size_t fc_bank_before_commit_ = 0u;
-   bool threef_saw_3f_ = false;
-   bool threef_low_port_pending_ = false;
-   bool threef_saw_low_port_fetch_ = false;
+   bool threef_rom_pending_ = false;
+   bool threef_saw_rom_fetch_ = false;
    size_t threef_previous_bank_ = 0u;
+   bool threee_ram_read_ = false;
+   bool threee_saw_readback_ = false;
    uint8_t e0_segment_[3] = { 4u, 5u, 6u };
    unsigned e0_exclusive_windows_ = 0u;
    unsigned e0_fetch_windows_ = 0u;
@@ -619,14 +630,23 @@ private:
 
    void three_write_selector(uint16_t bus, uint8_t value)
    {
+      if ((bus == 0x003eu || bus == 0x003fu) && three_family()) {
+         auto &trace = result_->three_bus;
+         const unsigned port = bus & 1u;
+         const unsigned bit = 1u << port;
+         if (!(trace.ports & bit)) trace.min_value[port] = trace.max_value[port] = value;
+         else {
+            trace.min_value[port] = std::min(trace.min_value[port], value);
+            trace.max_value[port] = std::max(trace.max_value[port], value);
+         }
+         trace.ports |= bit;
+      }
       if (mapper_ == kMap3F) {
          if (bus <= 0x003fu && bank_count_ != 0u) {
             const auto next = static_cast<uint16_t>(value % bank_count_);
-            threef_saw_3f_ |= bus == 0x003fu;
             if (next != three_config_) {
-               // Ordinary TIA writes also switch on 3F hardware, but they
-               // do not by themselves distinguish 3F from another cartridge.
-               threef_low_port_pending_ = bus >= 0x002du && bus <= 0x003du;
+               // Model all low-page writes, but use only $3F as evidence.
+               threef_rom_pending_ = bus == 0x003fu;
                threef_previous_bank_ = three_config_;
             }
             three_config_ = next;
@@ -647,6 +667,19 @@ private:
       }
       else if (bus == 0x003fu && bank_count_ != 0u)
          three_config_ = static_cast<uint16_t>(value % bank_count_);
+   }
+
+   bool three_family() const
+   {
+      return mapper_ == kMap3F || mapper_ == kMap3E || mapper_ == kMap3EX || mapper_ == kMap3EPlus;
+   }
+
+   void note_three_sync_mirror(uint16_t bus, bool write)
+   {
+      const unsigned reg = bus & 0x3fu;
+      if (!three_family() || bus < 0x40u || (reg != 2u && reg != 3u)) return;
+      auto &mask = write ? result_->three_bus.sync_mirror_writes : result_->three_bus.sync_mirror_reads;
+      mask |= 1u << (reg - 2u);
    }
 
    static size_t fe_bank_from_data(uint8_t value)
@@ -912,18 +945,19 @@ private:
       const uint8_t value = cart_peek(bus);
       const uint16_t delta = static_cast<uint16_t>(bus - bus_address(current_pc_));
       const bool fetch_byte = delta < current_len_;
-      if (mapper_ == kMap3EX && threee_ram_selected() && bus < 0x1800u) {
+      if (threee_ram_selected() && bus < 0x1800u) {
          const size_t index = threee_ram_index(bus);
-         const size_t shadow = threee_shadow_index(bus);
          if (bus >= 0x1400u) {
             // Read from the write port: open-bus value, not a known write.
             cart_ram_[index] = value;
-            threeex_written_[index] = 0u;
-            threee_shadow_[shadow] = 0u;
-         } else if (!fetch_byte && threeex_written_[index] &&
-                    (threee_shadow_[shadow] & 0x100u) &&
-                    static_cast<uint8_t>(threee_shadow_[shadow]) != value) {
-            threeex_different_read_ = true;
+            threee_written_[index] = 0u;
+            if (mapper_ == kMap3EX) threee_shadow_[threee_shadow_index(bus)] = 0u;
+         } else if (!fetch_byte && threee_written_[index]) {
+            threee_ram_read_ = true;
+            if (mapper_ == kMap3EX) {
+               const auto shadow = threee_shadow_[threee_shadow_index(bus)];
+               threeex_different_read_ |= (shadow & 0x100u) && static_cast<uint8_t>(shadow) != value;
+            }
          }
       }
       if (mapper_is_wd() && bus <= 0x103fu && !fetch_byte)
@@ -947,7 +981,7 @@ private:
    void cart_write(uint16_t bus, uint8_t value)
    {
       size_t threeeplus_index;
-      if (mapper_is_wd() || mapper_ == kMap3EX) current_cart_write_ = true;
+      if (mapper_is_wd() || three_family()) current_cart_write_ = true;
       if ((mapper_ == kMapFA || mapper_ == kMapFA2) && bus >= 0x1000u && bus <= 0x10ffu) {
          cart_ram_[bus & 0xffu] = value;
       }
@@ -978,13 +1012,12 @@ private:
       else if (threee_ram_selected() && bus >= 0x1400u && bus < 0x1800u) {
          const size_t index = threee_ram_index(bus);
          cart_ram_[index] = value;
-         if (mapper_ == kMap3EX) {
-            const char *m = mos6502::GetCode(current_opcode_);
-            const bool store = m && (std::strcmp(m, "STA") == 0 || std::strcmp(m, "STX") == 0 ||
-                                     std::strcmp(m, "STY") == 0 || std::strcmp(m, "SAX") == 0);
-            threeex_written_[index] = store;
+         const char *m = mos6502::GetCode(current_opcode_);
+         const bool store = m && (std::strcmp(m, "STA") == 0 || std::strcmp(m, "STX") == 0 ||
+                                  std::strcmp(m, "STY") == 0 || std::strcmp(m, "SAX") == 0);
+         threee_written_[index] = store;
+         if (mapper_ == kMap3EX)
             threee_shadow_[threee_shadow_index(bus)] = store ? (0x100u | value) : 0u;
-         }
       }
       else if ((bus & 0x0200u) && threeeplus_ram_address(bus, &threeeplus_index)) {
          cart_ram_[threeeplus_index] = value;
@@ -1025,6 +1058,7 @@ private:
       uint8_t value = 0u;
       if (tia_selected(bus)) {
          const uint8_t reg = static_cast<uint8_t>(bus & 0x3fu);
+         note_three_sync_mirror(bus, false);
          if (reg >= 0x08u && reg <= 0x0du) {
             result_->input_read_mask |= kInputINPT0 << (reg - 0x08u);
             value = inpt_[reg - 0x08u];
@@ -1095,6 +1129,7 @@ private:
       three_write_selector(bus, value);
       if (tia_selected(bus)) {
          const uint16_t reg = static_cast<uint16_t>(bus & 0x3fu);
+         note_three_sync_mirror(bus, true);
          if (mapper_is_wd() && bus >= 0x40u && reg <= 0x2cu)
             wd_tia_mirrors_.set(reg);
          if (reg == 0x01u) {
@@ -1210,7 +1245,23 @@ static unsigned merge_run(size_t rom_size,
    dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->fc_staged_commit |= src.fc_staged_commit;
-   dst->threef_low_port_fetch |= src.threef_low_port_fetch;
+   for (unsigned port = 0u; port < 2u; ++port) {
+      const unsigned bit = 1u << port;
+      if (!(src.three_bus.ports & bit)) continue;
+      auto &dest = dst->three_bus;
+      if (!(dest.ports & bit)) {
+         dest.min_value[port] = src.three_bus.min_value[port];
+         dest.max_value[port] = src.three_bus.max_value[port];
+      } else {
+         dest.min_value[port] = std::min(dest.min_value[port], src.three_bus.min_value[port]);
+         dest.max_value[port] = std::max(dest.max_value[port], src.three_bus.max_value[port]);
+      }
+      dest.ports |= bit;
+   }
+   dst->three_bus.sync_mirror_reads |= src.three_bus.sync_mirror_reads;
+   dst->three_bus.sync_mirror_writes |= src.three_bus.sync_mirror_writes;
+   dst->threef_rom_protocol |= src.threef_rom_protocol;
+   dst->threee_ram_protocol |= src.threee_ram_protocol;
    dst->wd_mirrors_and_ram |= src.wd_mirrors_and_ram;
    dst->threeex_distinct_ram |= src.threeex_distinct_ram;
    dst->halted |= src.halted;
