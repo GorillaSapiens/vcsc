@@ -13,7 +13,8 @@ $(TARGET): wf8_diagnostic.c26 ../splash.c26 ../unbanked/status_font.c26 $(VCS_DI
 	$(VCSC) -I $(VCS_DIR) -Map $(@:.bin=.map) $< -o $@
 
 play: $(TARGET)
-	$(STELLA) -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs WF8 "$(abspath $(TARGET))"
+	echo WARNING: ignoring user specific settings
+	$(STELLA) -dev.settings 1 -dev.stats 1 -dev.tv.jitter 0 -basedir "$(CURDIR)" -userdir "$(CURDIR)" -bs WF8 "$(abspath $(TARGET))"
 
 clean:
 	rm -f $(TARGET) $(foreach ext,map hex sym lst cfg,$(TARGET:.bin=.$(ext)))
