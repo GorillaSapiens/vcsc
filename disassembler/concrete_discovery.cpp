@@ -232,6 +232,9 @@ public:
       }
       result_->instructions = executed;
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
+      // Do not combine partial witnesses from different input scenarios.
+      if ((e0_fetch_windows_ & (e0_fetch_windows_ - 1u)) && e0_exclusive_fetch_)
+         result_->e0_switched_fetch_windows = e0_fetch_windows_;
       result_->wd_mirrors_and_ram = wd_config_changed_ && wd_ram_readback_ &&
                                    wd_tia_mirrors_.count() >= kWdMinTiaMirrorRegisters;
       if (instructions == kMaxInstructions) result_->instruction_limit = 1;
@@ -313,6 +316,9 @@ private:
    bool wd_ram_readback_ = false;
    uint16_t fc_pending_ = 0u;
    uint8_t e0_segment_[3] = { 4u, 5u, 6u };
+   unsigned e0_exclusive_windows_ = 0u;
+   unsigned e0_fetch_windows_ = 0u;
+   bool e0_exclusive_fetch_ = false;
    uint8_t gl_segment_[4] = { 0u, 0u, 0u, 0u };
    bool gl_write_mode_[4] = { false, false, false, false };
    bool gl_prom_enabled_ = false;
@@ -486,7 +492,14 @@ private:
    {
       if (mapper_ != kMapE0 || bus < 0x1fe0u || bus > 0x1ff7u) return;
       const unsigned segment = static_cast<unsigned>((bus - 0x1fe0u) >> 3);
-      if (segment < 3u) e0_segment_[segment] = static_cast<uint8_t>(bus & 7u);
+      const uint8_t next = static_cast<uint8_t>(bus & 7u);
+      if (next == e0_segment_[segment]) return;
+      e0_segment_[segment] = next;
+      // 8K E7 also decodes $1FE4-$1FEB. At least one witnessed remap
+      // must come from outside those overlapping ports.
+      const unsigned bit = 1u << segment;
+      if (bus < 0x1fe4u || bus > 0x1febu) e0_exclusive_windows_ |= bit;
+      else e0_exclusive_windows_ &= ~bit;
    }
 
    void gl_select(uint16_t bus)
@@ -789,6 +802,17 @@ private:
          size_t physical;
          if (map_cart(bus, &physical)) {
             current_rom_physical_ = physical;
+            if (mapper_ == kMapE0 && bus < 0x1c00u) {
+               const unsigned segment = (bus - 0x1000u) >> 10;
+               const size_t reset_byte = (segment + 4u) * 1024u + (bus & 0x03ffu);
+               // Identical opcodes in a reset bank do not demonstrate
+               // that the program depends on this window's new mapping.
+               if (opcode != rom_[reset_byte]) {
+                  const unsigned bit = 1u << segment;
+                  e0_fetch_windows_ |= bit;
+                  e0_exclusive_fetch_ |= (e0_exclusive_windows_ & bit) != 0u;
+               }
+            }
             if (pending_away_fetch_) {
                saw_away_fetch_ = true;
                pending_away_fetch_ = false;
@@ -1151,6 +1175,7 @@ static unsigned merge_run(size_t rom_size,
    dst->instructions += src.instructions;
    dst->input_read_mask |= src.input_read_mask;
    dst->canonical_selector_pair |= src.canonical_selector_pair;
+   dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->wd_mirrors_and_ram |= src.wd_mirrors_and_ram;
    dst->threeex_distinct_ram |= src.threeex_distinct_ram;
    dst->halted |= src.halted;

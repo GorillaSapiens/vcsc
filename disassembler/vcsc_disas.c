@@ -220,6 +220,7 @@ typedef struct {
    int cv_write_port;
    unsigned ua_evidence;
    unsigned canonical_selector_ports;
+   unsigned e0_fetch_windows;
    int threeex_extended_ram;
    int wd_mirrors_and_ram;
    size_t state_space_switch_saves;
@@ -11158,6 +11159,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->cv_write_port = 0;
    h->ua_evidence = UA_NO_EVIDENCE;
    h->canonical_selector_ports = 0u;
+   h->e0_fetch_windows = 0u;
    h->threeex_extended_ram = 0;
    h->wd_mirrors_and_ram = 0;
    h->state_space_switch_saves = 0u;
@@ -11339,6 +11341,18 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                   return 0;
                }
                h->threeex_extended_ram = probe.concrete_available && probe.concrete.threeex_distinct_ram;
+            }
+            /* Indexed selectors in an indirect bank-call trampoline may
+             * escape abstract analysis. A sampled run can corroborate a
+             * live RESET path that already reaches an E0 selector. */
+            if (h->mapper == MAP_E0 && !h->explicit_signature && !h->forced &&
+                vctx.viable_mapper_accesses != 0u) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               if (probe.concrete_available)
+                  h->e0_fetch_windows |= probe.concrete.e0_switched_fetch_windows;
             }
             /* The abstract walk cannot always resolve descriptor-driven
              * indirect calls. Corroborate a live 3E+ startup that reaches
@@ -11836,6 +11850,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
+       h->e0_fetch_windows != 0u ||
        h->wd_mirrors_and_ram ||
        h->ua_evidence != UA_NO_EVIDENCE ||
        mapper_a7_canonical_selector_pair(h) ||
@@ -11859,6 +11874,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_specific_semantics(h) ||
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
+          h->e0_fetch_windows != 0u ||
           h->wd_mirrors_and_ram ||
           h->ua_evidence != UA_NO_EVIDENCE ||
           mapper_a7_canonical_selector_pair(h) ||
@@ -12216,7 +12232,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       size_t best = detail->hypothesis_count;
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
-         unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram ||
+         unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram || h[i].e0_fetch_windows != 0u ||
                          mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
          if (rank > best_rank) {
@@ -16477,6 +16493,11 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       }
       if (h->threeex_extended_ram) {
          fputs("; extended RAM readback distinguishes 3EX from 32-bank 3E", fp);
+         said = 1;
+      }
+      if (h->e0_fetch_windows != 0u) {
+         fprintf(fp, "; E0 switched instruction fetches in multiple 1K windows (mask=$%X)",
+                 h->e0_fetch_windows);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

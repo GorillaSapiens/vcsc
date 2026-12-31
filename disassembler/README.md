@@ -349,12 +349,13 @@ physical banks for the first, second, and third segments respectively; the top
 segment always maps physical bank 7. Deterministic reset starts with banks
 4,5,6,7 mapped in order. Mapper state is therefore part of each E0 control-flow
 edge: a selector can make the next opcode come from another physical 1K bank
-even though the runtime PC simply advances normally. Automatic E0 family
-admission deliberately requires one of the narrow established detector signatures (or explicit VCSC
-mapper metadata): arbitrary indexed ROM table reads near
-`$FFE0-$FFF7` can otherwise manufacture apparently self-consistent E0 selector
-traffic when an ordinary F8 image is interpreted through the wrong segmented
-mapping. A canonical E0 signature remains strong enough to keep E0 viable
+even though the runtime PC simply advances normally. For 8 KiB images with a
+viable RESET path, a bounded run can corroborate E0 without signatures by
+observing changed instruction fetches in at least two selectable windows.
+At least one such remap must come from a selector outside E7's overlapping
+`$1FE4-$1FEB` range. A lone indexed ROM read in an F8 image cannot establish E0,
+and stronger evidence of a competing mapper's switching still wins. A canonical
+E0 signature remains strong enough to keep E0 viable
 through a merely possible JAM arm, after which established cross-bank execution
 can still defeat it if another mapper proves a narrower interpretation.
 

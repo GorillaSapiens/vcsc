@@ -1,7 +1,6 @@
 # Mapper, exact observed --ignore-signature result, reason the audit is not yet strict.
 3E	unknown/raw	Signature-blind inference leaves competing mapper models unresolved.
 3F	unknown/raw	Signature-blind inference leaves competing mapper models unresolved.
-E0	F8	The F8 model wins on the diagnostic without an E0 signature.
 FC	F4	The F4 model wins on the diagnostic without an FC signature.
 FE	F8	The F8 model wins on the diagnostic without an FE signature.
 OMNI	F4	vcsc-disas has no OMNI model; this image is interpreted as F4.

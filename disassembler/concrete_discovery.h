@@ -74,6 +74,7 @@ typedef struct {
    unsigned scenarios_with_new_reachability;
    uint32_t input_read_mask;
    int canonical_selector_pair;
+   unsigned e0_switched_fetch_windows;
    int wd_mirrors_and_ram;
    int threeex_distinct_ram;
    int halted;

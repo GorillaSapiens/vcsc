@@ -30,6 +30,7 @@ sub require_ok { my($label,@cmd)=@_; my($rc,$sig,$out,$err)=capture(@cmd);
    return ($out,$err);
 }
 sub read_file { my($p)=@_; open(my $fh,'<:raw',$p) or die "read $p: $!\n"; local $/; my $d=<$fh>; close($fh); return $d // ''; }
+sub write_file { my($p,$d)=@_; open(my $fh,'>:raw',$p) or die "write $p: $!\n"; print {$fh} $d; close($fh) or die "close $p: $!\n"; }
 sub map_symbol { my($map,$name)=@_; $map =~ /^\s*\$([0-9A-Fa-f]{4})\s+\Q$name\E\b/m or die "map missing $name\n"; return hex($1); }
 sub parse_hex_dump { my($text)=@_; my @mem=(0)x65536; for my $line (split /\n/,$text) {
    next unless $line =~ /^:([0-9A-Fa-f]{2})([0-9A-Fa-f]{4})00([0-9A-Fa-f]*)([0-9A-Fa-f]{2})$/;
@@ -165,15 +166,60 @@ my($timing_out,$timing_err)=require_ok('time E0 PASS/FAIL frames',$timing,$visib
 $timing_out eq "vcs_frame_timing ok: 47 frames at 262 lines, 1 AUDV0 writes\n" or die "E0 frame timing was not exactly 262 scanlines:\n$timing_out";
 $timing_err eq '' or die "E0 frame timing wrote stderr:\n$timing_err";
 
-my $s26=File::Spec->catfile($tmp,'e0-visible.s26'); require_ok('disassemble E0 diagnostic',$disas,'-o',$s26,$visible);
-my $dis=read_file($s26);
-$dis =~ /^; mapper: E0 \(high confidence;/m &&
-$dis =~ /^; reset\/power-on bank: 7 \(E0 fixed vector bank\)$/m &&
-$dis =~ /^; E0 segments: \$1000-\$13FF, \$1400-\$17FF, \$1800-\$1BFF are independently banked 1K windows; \$1C00-\$1FFF is fixed physical bank 7$/m
-   or die "vcsc-disas did not recognize E0 semantics\n$dis";
+my $stripped=File::Spec->catfile($tmp,'e0-stripped.bin');
+my $stripped_rom=read_file($visible);
+substr($stripped_rom,-8,4)="\xFF" x 4;
+write_file($stripped,$stripped_rom);
+for my $mode (qw(signed blind stripped)) {
+   my $s26=File::Spec->catfile($tmp,"e0-$mode.s26");
+   my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+   require_ok("disassemble E0 diagnostic ($mode)",$disas,@opts,'-o',$s26,
+      $mode eq 'stripped' ? $stripped : $visible);
+   my $dis=read_file($s26);
+   $dis =~ /^; mapper: E0 \(high confidence;/m &&
+   $dis =~ /^; reset\/power-on bank: 7 \(E0 fixed vector bank\)$/m &&
+   $dis =~ /^; E0 segments: \$1000-\$13FF, \$1400-\$17FF, \$1800-\$1BFF are independently banked 1K windows; \$1C00-\$1FFF is fixed physical bank 7$/m
+      or die "vcsc-disas did not recognize E0 semantics ($mode; see $s26)\n";
+   if ($mode ne 'signed') {
+      $dis =~ /E0 switched instruction fetches in multiple 1K windows/
+         or die "missing E0 switched-fetch evidence ($mode; see $s26)\n";
+   }
+}
+
+# Indexed reads/writes alone are not enough. All these fixtures have a viable
+# continuation even when no banks are switched, so require multiple remaps,
+# including one from a hotspot outside E7's range. A real F8 switch takes priority.
+for my $case (
+   ['read-write',   "\xBD\xE0\xFF\x9D\xF0\xFF", 0xF900, '', 'E0'],
+   ['one-window',   "\xBD\xE0\xFF\xEA\xEA\xEA", 0xF900, '', undef],
+   ['e7-overlap',   "\xBD\xE4\xFF\x9D\xE8\xFF", 0xF500, '', undef],
+   ['f8-hotspot',   "\xBD\xE0\xFF\x9D\xF0\xFF", 0xF900, "\xAD\xF8\x1F", 'F8'],
+) {
+   my ($name,$switch,$second,$extra,$expected)=@$case;
+   my $image="\xEA" x 8192;
+   substr($image,0,1)=substr($image,4096,1)="\0"; # not Superchip-shaped
+   # Bank 1 is selected by the main pair of accesses; bank 5 is selected by
+   # the overlapping first access. The default windows have different code.
+   for my $b (0,4,6) { substr($image,$b*1024+0x100,2)="\x18\x60"; }
+   for my $b (1,5) { substr($image,$b*1024+0x100,1)="\x60"; }
+   my $code="\xA2\x01".$switch.pack('CvCv',0x20,0xF100,0x20,$second).$extra;
+   my $loop=pack('Cv',0x4C,0xFCE0+length($code));
+   substr($image,0x1CE0,length($code)+3)=$code.$loop;
+   substr($image,0xCE0+length($code),3)=$loop;
+   substr($image,0xFFA,6)="\0" x 6;
+   substr($image,0x1FFA,6)=pack('v3',(0xFCE0) x 3);
+   my $path=File::Spec->catfile($tmp,"$name.bin");
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   write_file($path,$image);
+   require_ok("disassemble E0 evidence fixture $name",$disas,'--ignore-signature','-o',$listing,$path);
+   my ($reported)=read_file($listing) =~ /^; mapper: (.*?) \(/m;
+   defined($reported) && (defined($expected) ? $reported eq $expected : $reported ne 'E0')
+      or die "$name: unexpected mapper ".($reported // 'missing')." (see $listing)\n";
+}
+
 my $rt_in=File::Spec->catdir($tmp,'roundtrip-in'); my $rt_out=File::Spec->catdir($tmp,'roundtrip-out'); make_path($rt_in,$rt_out);
 copy($visible,File::Spec->catfile($rt_in,'e0-visible.bin')) or die "copy E0 roundtrip input: $!\n";
-require_ok('round-trip E0 cartridge',$^X,$roundtrip,$rt_in,$rt_out);
+require_ok('round-trip E0 cartridge without signatures',$^X,$roundtrip,'--ignore-signature',$rt_in,$rt_out);
 read_file(File::Spec->catfile($rt_out,'e0-visible.bin')) eq read_file($visible) or die "E0 disassembler round trip is not byte-exact\n";
 
 if ($stella_mode) {
