@@ -1628,13 +1628,13 @@ my $gl_uncorroborated_ram = make_rom(4096, 0xF000, 0x0100,
 write_bin(File::Spec->catfile($in, 'gl_uncorroborated_ram.bin'),
    $gl_uncorroborated_ram);
 
-# A broad UA-family alias can make a second physical bank reachable and thus
-# manufacture complete coverage.  The losing F8 startup state is deliberately
-# dead, but absent a UA/UASW signature or switch-save that broad-decoder
-# coverage is not independent identity evidence.
+# A noncanonical UA-family alias can make a second physical bank reachable and
+# manufacture complete coverage. The losing F8 startup state is deliberately
+# dead, but this $02A0 read is neither a canonical $0220/$0240 access nor an
+# established legacy byte signature, and it does not provide a switch-save.
 my $uasw_uncorroborated_coverage = chr(0xEA) x 8192;
 break_sc_layout(\$uasw_uncorroborated_coverage);
-substr($uasw_uncorroborated_coverage, 0x0100, 4, "\xAD\x20\x02\x60");
+substr($uasw_uncorroborated_coverage, 0x0100, 4, "\xAD\xA0\x02\x60");
 substr($uasw_uncorroborated_coverage, 0x1000 + 0x0103, 1, "\x60");
 for my $v (0, 2, 4) {
    put16(\$uasw_uncorroborated_coverage, 0x0FFA + $v, 0xF100);

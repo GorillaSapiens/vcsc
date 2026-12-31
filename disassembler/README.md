@@ -424,14 +424,12 @@ halt without demonstrating their switching mechanism are still eliminated.
 Raw selector-hit counts are not compared across mapper families because broad
 alias decoders can create misleadingly high counts. A selector transition that
 demonstrably avoids an old-mapping HLT/JAM/KIL and resumes valid code in the new
-mapping is especially strong control-flow evidence. Bank changes produced only
-by broad partial-address decoders such as 0840/UA/0FA0 are not, by themselves,
-allowed to establish that mapper family. UA/UASW therefore require independent
-UA-family byte/metadata evidence or a switch that demonstrably avoids a JAM; once
-the family is established, a bank-changing edge under only one of UA/UASW may
-distinguish the selector polarity. A raw UA-family byte signature nominates that
-family but cannot suppress another mapper that has already demonstrated a real
-bank-changing edge through a narrow cartridge selector (for example F8 $1FF8/$1FF9).
+mapping is especially strong control-flow evidence. Bank changes through broad
+partial-address aliases such as those of 0840/UA/0FA0 do not establish the
+mapper family on their own. For UA/UASW, the exact `$0220/$0240` bus addresses
+are stronger evidence than their other aliases. That heuristic and raw UA-family
+signatures cannot suppress stronger selector evidence from a mapper such as F8
+using `$1FF8/$1FF9`.
 Deliberate VCSC mapper signatures and legacy raw-byte detector patterns are
 tie-break evidence, not a reason to override contradictory executable control
 flow. One narrow exception is an established multi-access protocol signature:
@@ -576,12 +574,12 @@ UA and UASW are 8K two-bank layouts with alias-decoded selectors below the
 cartridge window. UA uses `(A & $1260)==$0220` for bank 0 and `==$0240` for bank
 1; UASW swaps those associations. `vcsc-disas` recognizes VCSC's `UA\0\0`
 and `UASW` tail signatures plus the established historical UA access patterns.
-Those raw patterns nominate the UA family, not necessarily its polarity: mapper-
-aware RESET flow distinguishes UA from UASW when one model actually changes bank
-and the other does not. A raw signature is not allowed to erase independently
-established narrow-selector flow from another mapper such as F8. Broad alias
-traffic without independent family evidence is not enough to invent UA/UASW. Both variants power on in physical bank 0 and
-round-trip byte-exactly.
+Without signatures, a reachable read or write at the exact `$0220` or `$0240`
+bus address favors the variant in which it changes banks rather than reselecting
+the current bank. A mirrored RESET stub that reads one of those ports with an
+absolute NOP and jumps into startup takes precedence over that heuristic: it is
+assumed to deliberately select physical bank 0. A tie does not establish either
+variant. Both variants power on in physical bank 0 and round-trip byte-exactly.
 
 
 Conditional branches are always emitted with the VCSC timing contract

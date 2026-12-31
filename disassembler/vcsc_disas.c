@@ -217,6 +217,7 @@ typedef struct {
    size_t state_space_bank_changes;
    size_t state_space_cart_ram_accesses;
    int cv_write_port;
+   unsigned ua_evidence;
    size_t state_space_switch_saves;
    unsigned eff_ports;
    unsigned threeeplus_rom_windows;
@@ -5678,6 +5679,7 @@ typedef struct {
    size_t viable_bank_changes;
    size_t viable_cart_ram_accesses;
    int viable_cv_write_port;
+   int viable_ua_canonical_switch;
    size_t viable_switch_saves;
    unsigned viable_eff_ports;
    unsigned viable_threeeplus_rom_windows;
@@ -6736,6 +6738,7 @@ typedef enum {
 #define SPEC_MAPPER_EVIDENCE_EFF_SAMPLE    0x80u
 #define SPEC_MAPPER_EVIDENCE_EFF_PORTS     0xe0u
 #define SPEC_MAPPER_EVIDENCE_CV_WRITE      0x100u
+#define SPEC_MAPPER_EVIDENCE_UA_SWITCH     0x200u
 
 /* Only called for a proven direction-correct cartridge RAM access. */
 static unsigned spec_cart_ram_evidence(const analysis_t *a, unsigned access)
@@ -7105,6 +7108,7 @@ static void spec_mark_viable_mapper_evidence(const spec_fp_t *fp,
       if (e & SPEC_MAPPER_EVIDENCE_BANK_CHANGE) ++ctx->viable_bank_changes;
       if (e & SPEC_MAPPER_EVIDENCE_CART_RAM) ++ctx->viable_cart_ram_accesses;
       if (e & SPEC_MAPPER_EVIDENCE_CV_WRITE) ctx->viable_cv_write_port = 1;
+      if (e & SPEC_MAPPER_EVIDENCE_UA_SWITCH) ctx->viable_ua_canonical_switch = 1;
       if (e & SPEC_MAPPER_EVIDENCE_SWITCH_SAVE) ++ctx->viable_switch_saves;
       ctx->viable_eff_ports |= e & SPEC_MAPPER_EVIDENCE_EFF_PORTS;
       ctx->viable_threeeplus_rom_windows |= fp->states[i].threeeplus_rom_window;
@@ -7394,6 +7398,14 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
             switched_specific = (opcode_memory_access(opcode) & ACCESS_READ) &&
                bus >= 0x0800u && bus < 0x0800u + a->bank_count &&
                (successor_bank != bi || mode == AM_ABSOLUTE);
+         }
+         /* Only exact $0220/$0240 bus accesses get this vote. The full
+          * hardware aliases can easily arise from ordinary console I/O. */
+         if ((a->mapper == MAP_UA || a->mapper == MAP_UASW) && successor_bank != bi &&
+             resolve_effective_address(&item.state, mode, operand, &selector_effective)) {
+            uint16_t bus = (uint16_t)(selector_effective & 0x1fffu);
+            if (bus == 0x0220u || bus == 0x0240u)
+               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_UA_SWITCH;
          }
          /* JANE overlaps ordinary F6 at $1FF8/$1FF9.  Those two addresses
           * cannot prove JANE merely because the JANE hypothesis interprets
@@ -10944,6 +10956,29 @@ static int hypothesis_reset_entry(const analysis_t *a, size_t *bank_out,
    return 1;
 }
 
+/* A mirrored RESET stub that strobes a canonical port, then jumps to the
+ * real startup code, sets a known home bank. Do not interpret this particular
+ * self-select as evidence for the opposite polarity. */
+static int ua_reset_selects_home(const analysis_t *a, size_t root_off, uint16_t root_pc)
+{
+   const bank_t *home = &a->banks[0], *other = &a->banks[1];
+   const uint8_t *stub = a->rom + home->file_offset + root_off;
+   const uint8_t *mirror = a->rom + other->file_offset;
+   uint16_t port;
+   size_t dest, target;
+   if (root_off + 6u > home->size || root_off + 6u > other->size ||
+       read_word(a->rom + home->file_offset + home->size - 4u) != root_pc ||
+       read_word(mirror + other->size - 4u) != root_pc ||
+       memcmp(stub, mirror + root_off, 6u) != 0 || stub[0] != 0x0cu || stub[3] != 0x4cu)
+      return 0;
+   port = (uint16_t)(read_word(stub + 1u) & 0x1fffu);
+   return (port == 0x0220u || port == 0x0240u) &&
+          selector_bank(a, port, 0u, &dest) && dest == 0u &&
+          cart_target_offset(home, read_word(stub + 4u), &target) && target != root_off;
+}
+
+enum { UA_NO_EVIDENCE, UA_CANONICAL_SWITCH, UA_RESET_HOME };
+
 static void bank_account_seed_content(const analysis_t *a,
                                       uint8_t evidence[BANK_EVIDENCE_MAX_BANKS])
 {
@@ -11042,6 +11077,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->state_space_bank_changes = 0u;
    h->state_space_cart_ram_accesses = 0u;
    h->cv_write_port = 0;
+   h->ua_evidence = UA_NO_EVIDENCE;
    h->state_space_switch_saves = 0u;
    h->threeeplus_rom_windows = 0u;
    h->threeeplus_fetch_windows = 0u;
@@ -11179,6 +11215,12 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
             h->state_space_bank_changes += vctx.viable_bank_changes;
             h->state_space_cart_ram_accesses += vctx.viable_cart_ram_accesses;
             h->cv_write_port |= vctx.viable_cv_write_port;
+            if (h->mapper == MAP_UA || h->mapper == MAP_UASW) {
+               if (root_bank == 0u && ua_reset_selects_home(&probe, root_off, root_pc))
+                  h->ua_evidence = UA_RESET_HOME;
+               else if (vctx.viable_ua_canonical_switch && h->ua_evidence == UA_NO_EVIDENCE)
+                  h->ua_evidence = UA_CANONICAL_SWITCH;
+            }
             h->state_space_switch_saves += vctx.viable_switch_saves;
             h->eff_ports |= vctx.viable_eff_ports;
             h->threeeplus_rom_windows |= vctx.viable_threeeplus_rom_windows;
@@ -11668,6 +11710,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
+       h->ua_evidence != UA_NO_EVIDENCE ||
        h->generated_mapper_selectors != 0u ||
        h->state_space_switch_saves != 0u)
       return 1;
@@ -11688,6 +11731,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_specific_semantics(h) ||
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
+          h->ua_evidence != UA_NO_EVIDENCE ||
           mapper_a7_credible_complete_coverage(h) ||
           h->explicit_signature ||
           h->detector_signature;
@@ -12011,20 +12055,32 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       }
    }
 
-   /* An intentional store to CV's write alias has a useful effect on CV but
-    * not on plain ROM. Prefer CV after stronger selector evidence and exact
-    * declarations, without relying on a signature or allowing reads alone. */
-   for (i = 0u; i < detail->cart_hypothesis_count; ++i)
-      if (h[i].viable && h[i].cv_write_port) {
-         size_t j;
-         for (j = 0u; j < detail->hypothesis_count; ++j)
-            if (j != i && h[j].viable) {
-               h[j].viable = 0;
-               h[j].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+   /* Prefer viable CV write-port use or a uniquely supported UA polarity
+    * after stronger selector evidence and exact declarations. A tie between
+    * UA polarities is not a reason to choose one or to eliminate F8. */
+   {
+      size_t best = detail->hypothesis_count;
+      unsigned best_rank = 0u;
+      for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
+         /* CV and UA never compete: they have different ROM sizes. */
+         unsigned rank = h[i].cv_write_port ? 1u : h[i].ua_evidence;
+         if (rank > best_rank) {
+            best = i;
+            best_rank = rank;
+         } else if (rank != 0u && rank == best_rank) {
+            best = detail->hypothesis_count;
+         }
+      }
+      if (best < detail->hypothesis_count) {
+         for (i = 0u; i < detail->hypothesis_count; ++i)
+            if (i != best && h[i].viable) {
+               h[i].viable = 0;
+               h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
             }
          return mapper_a7_finish_unique(detail, MAPPER_SELECTION_A7_POSITIVE_EVIDENCE,
                                         legacy);
       }
+   }
 
    /* Four or more independently executable constituents are positive container
     * structure, not merely another hypothetical decoder.  Prefer the finest
@@ -16248,6 +16304,11 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       }
       if (h->cv_write_port) {
          fputs("; viable CV write to $1400-$17FF", fp);
+         said = 1;
+      }
+      if (h->ua_evidence != UA_NO_EVIDENCE) {
+         fputs(h->ua_evidence == UA_RESET_HOME ? "; mirrored RESET stub selects physical bank 0" :
+               "; viable bank change at canonical UA port $0220/$0240", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

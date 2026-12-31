@@ -92,6 +92,57 @@ my @variants=(
    },
 );
 
+sub require_mapper {
+   my ($name,$path,$mapper,@opts)=@_;
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   require_ok("disassemble $name",$disas,@opts,'-o',$listing,$path);
+   my $listing_text=read_file($listing);
+   my ($reported)=$listing_text =~ /^; mapper: (.*?) \(/m;
+   defined($reported) && $reported eq $mapper
+      or die "$name: expected $mapper, got ".($reported // 'no mapper header')." (see $listing)\n";
+   return $listing_text;
+}
+
+# There is a valid continuation regardless of whether the selector switches.
+# Only the first physical bank has a valid RESET vector. These distinguish the
+# polarities by the reachable canonical access, not by a JAM or a fingerprint.
+for my $v (@variants) {
+   for my $op (0xAD, 0x8D) { # LDA abs, STA abs
+      my $name=sprintf('%s-canonical-%02x',$v->{name},$op);
+      my $path=File::Spec->catfile($tmp,"$name.bin");
+      my $rom="\xEA" x 8192;
+      substr($rom,0x100,6)=pack('CvCv',$op,$v->{bank1},0x4C,0xF103);
+      substr($rom,0x1103,4)=pack('CCv',0x18,0x4C,0xF103);
+      substr($rom,0x0FFA,6)=pack('v3',(0xF100) x 3);
+      substr($rom,0x1FFA,6)="\0" x 6;
+      write_file($path,$rom);
+      my $dis=require_mapper($name,$path,$v->{mapper},'--ignore-signature');
+      $dis =~ /viable bank change at canonical UA port/m
+         or die "$name did not report its selector evidence\n";
+   }
+}
+
+# Both polarities can explain a switch in this ROM; without a startup stub,
+# neither should win just because one was enumerated first.
+my $tie="\xEA" x 8192;
+substr($tie,0x100,9)="\xAD\x20\x02\xAD\x40\x02\x4C\x06\xF1";
+substr($tie,0x1106,3)="\x4C\x06\xF1";
+substr($tie,0x0FFA,6)=pack('v3',(0xF100) x 3);
+substr($tie,0x1FFA,6)="\0" x 6;
+my $tie_path=File::Spec->catfile($tmp,'ua-tied.bin');
+write_file($tie_path,$tie);
+require_mapper('ua-tied',$tie_path,'unknown/raw','--ignore-signature');
+
+# Reachable $0220 traffic is still legal console I/O in an F8 cartridge.
+# A subsequent real F8 selector must outrank the apparent UASW switch.
+my $f8=$tie;
+substr($f8,0,1)="\x00"; # Do not look like duplicated Superchip port storage.
+substr($f8,4096,1)="\x00";
+substr($f8,0x100,9)="\xAD\x20\x02\xAD\xF9\x1F\x4C\x06\xF1";
+my $f8_path=File::Spec->catfile($tmp,'f8-with-ua-port.bin');
+write_file($f8_path,$f8);
+require_mapper('f8-with-ua-port',$f8_path,'F8','--ignore-signature');
+
 for my $v (@variants) {
    my $profile=File::Spec->catfile($vcs,$v->{profile});
    my $source=File::Spec->catfile($example_dir,$v->{source});
@@ -204,20 +255,30 @@ for my $v (@variants) {
    length($vrom)==8192 && substr($vrom,4096+0x0ff8,4) eq $v->{signature}
       or die "$v->{mapper} visible diagnostic lost its signature/layout\n";
 
-   my $s26=File::Spec->catfile($tmp,"$v->{name}-visible.s26");
-   require_ok("disassemble $v->{mapper} cartridge",$disas,'-o',$s26,$visible);
-   my $dis=read_file($s26);
-   $dis =~ /^; mapper: \Q$v->{mapper}\E \(high confidence;/m &&
-   $dis =~ /^; reset\/power-on bank: 0 \(UA hardware default\)$/m &&
-   $dis =~ $v->{selector_comment}
-      or die "vcsc-disas did not recognize $v->{mapper} semantics\n$dis";
+   my $stripped=File::Spec->catfile($tmp,"$v->{name}-stripped.bin");
+   my $stripped_rom=$vrom;
+   substr($stripped_rom,0x1FF8,4)="\xFF" x 4;
+   write_file($stripped,$stripped_rom);
+   for my $mode (qw(signed blind stripped)) {
+      my $dis=require_mapper("$v->{name}-$mode",$mode eq 'stripped' ? $stripped : $visible,
+                             $v->{mapper},$mode eq 'blind' ? ('--ignore-signature') : ());
+      $dis =~ /^; mapper: \Q$v->{mapper}\E \(high confidence;/m &&
+      $dis =~ /^; reset\/power-on bank: 0 \(UA hardware default\)$/m &&
+      $dis =~ $v->{selector_comment}
+         or die "vcsc-disas did not recognize $v->{mapper} semantics ($mode)\n$dis";
+      if ($mode ne 'signed') {
+         $dis =~ /mirrored RESET stub selects physical bank 0/m
+            or die "$v->{mapper} did not report the RESET stub ($mode)\n";
+      }
+   }
 
    my $rt_in=File::Spec->catdir($tmp,"roundtrip-$v->{name}-in");
    my $rt_out=File::Spec->catdir($tmp,"roundtrip-$v->{name}-out");
    make_path($rt_in,$rt_out);
    copy($visible,File::Spec->catfile($rt_in,"$v->{name}-visible.bin"))
       or die "copy $v->{mapper} roundtrip input: $!\n";
-   require_ok("round-trip $v->{mapper} cartridge",$^X,$roundtrip,$rt_in,$rt_out);
+   require_ok("round-trip $v->{mapper} cartridge without signatures",$^X,$roundtrip,
+              '--ignore-signature',$rt_in,$rt_out);
    read_file(File::Spec->catfile($rt_out,"$v->{name}-visible.bin")) eq $vrom
       or die "$v->{mapper} disassembler round trip is not byte-exact\n";
 }
