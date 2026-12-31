@@ -17,6 +17,9 @@
 .include "vcsc-runtime.inc"
 .importzp _vcsc_arg0, _vcsc_ptr1, _vcsc_ptr2
 
+; The segment-3 relay hides one JSR frame and one PHA from the C26 graph.
+.callstackextra 3
+
 .export __vcsc_3eplus_swapram_provider
 .export swapram_read1
 .export swapram_read2
@@ -44,34 +47,8 @@ swapram_read4:
     ldy #4
 
 swapram_read_common:
-    ; Save offset bit 8.
-    lda _vcsc_ptr1+1
-    and #$01
-    pha
-    ; ID = (ptr1+1 >> 1) low 8 bits (arg0 ignored for 128KB space)
-    lda _vcsc_ptr1+1
-    lsr
-    sta $3E                 ; select RAM ID (segment+bank)
-    ; Compute window base high byte: $10 + segment*4
-    ; segment = ID >> 6
-    and #$C0
-    lsr
-    lsr
-    lsr
-    lsr                     ; segment * 4
-    clc
-    adc #$10
-    sta _vcsc_ptr1+1        ; base high (read)
-    pla
-    ora _vcsc_ptr1+1
-    sta _vcsc_ptr1+1
-    dey
-@read_loop:
-    lda (_vcsc_ptr1),y
-    sta (_vcsc_ptr2),y
-    dey
-    bpl @read_loop
-    rts
+    lda #0
+    beq swapram_prepare
 
 swapram_write1:
     ldy #1
@@ -86,63 +63,130 @@ swapram_write4:
     ldy #4
 
 swapram_write_common:
+    lda #2
+    bne swapram_prepare
+
+swapram_zero:
+    ldy #0                  ; Zero uses 16-bit count in ptr2 instead.
+    lda #2
+
+swapram_prepare:
+    pha                     ; $00 for read, $02 for write/zero
+    lda _vcsc_arg0
+    lsr                     ; logical bit 16 -> selector bit 7 via carry
     lda _vcsc_ptr1+1
-    and #$01
-    pha
-    lda _vcsc_ptr1+1
-    lsr
-    sta $3E
-    ; window base high byte: $10 + segment*4 + $02 (write alias)
+    ror
+    tax                     ; X = all eight selector bits, including $FF
     and #$C0
     lsr
     lsr
     lsr
     lsr
-    clc
-    adc #$12                ; $10 + $02
-    sta _vcsc_ptr1+1
+    ora #$10                ; $10 + segment * 4
+    sta _vcsc_arg0
     pla
-    ora _vcsc_ptr1+1
+    ora _vcsc_arg0
+    sta _vcsc_arg0
+    lda _vcsc_ptr1+1
+    and #$01                ; offset bit 8
+    ora _vcsc_arg0
     sta _vcsc_ptr1+1
+    cpx #$C0
+    bcs swapram_copy
+    stx $3E
+    bcc swapram_kernel
+
+; Copy only the part that actually needs to execute outside segment 3.
+; The ROM loops can keep the counters and the ordinary buffer in place.
+swapram_byte:
+    stx $3E
+swapram_byte_operation:
+    lda (_vcsc_ptr1),y      ; patched to STA ($nn),Y when writing
+    pha
+    lda #$C0                ; physical bank 0 in startup segment 3
+    sta $3F
+    pla
+    rts
+.set swapram_byte_size = *-swapram_byte
+.set swapram_byte_opcode = swapram_byte_operation-swapram_byte
+
+swapram_copy:
+    txa
+    pha
+    ldx #swapram_byte_size-1
+@copy:
+    lda swapram_byte,x
+    sta swapram_byte_ram,x
+    dex
+    bpl @copy
+    lda _vcsc_ptr1+1
+    and #$02
+    beq @read_mode
+    lda #$91                ; STA (zp),Y
+    sta swapram_byte_ram+swapram_byte_opcode
+@read_mode:
+    pla
+    tax
+
+swapram_kernel:
+    cpy #0
+    beq @zero_check
     dey
+    lda _vcsc_ptr1+1
+    and #$02
+    bne @write_loop
+@read_loop:
+    cpx #$C0
+    bcc @read_rom
+    jsr swapram_byte_ram
+    bcs @read_result        ; The RAM relay preserves carry.
+@read_rom:
+    lda (_vcsc_ptr1),y
+@read_result:
+    sta (_vcsc_ptr2),y
+    dey
+    bpl @read_loop
+    rts
 @write_loop:
     lda (_vcsc_ptr2),y
+    cpx #$C0
+    bcc @write_rom
+    jsr swapram_byte_ram
+    bcs @write_next
+@write_rom:
     sta (_vcsc_ptr1),y
+@write_next:
     dey
     bpl @write_loop
     rts
-
-swapram_zero:
-    lda _vcsc_ptr1+1
-    and #$01
-    pha
-    lda _vcsc_ptr1+1
-    lsr
-    sta $3E
-    and #$C0
-    lsr
-    lsr
-    lsr
-    lsr
-    clc
-    adc #$12
-    sta _vcsc_ptr1+1
-    pla
-    ora _vcsc_ptr1+1
-    sta _vcsc_ptr1+1
-    lda #0
-    ldy #0
+@zero_check:
+    lda _vcsc_ptr2
+    ora _vcsc_ptr2+1
+    beq @done
 @zero_loop:
-    cpy _vcsc_ptr2
-    bne @zero_store
-    ldx _vcsc_ptr2+1
-    beq @zero_done
-@zero_store:
+    lda #0
+    cpx #$C0
+    bcc @zero_rom
+    jsr swapram_byte_ram
+    bcs @zero_next
+@zero_rom:
     sta (_vcsc_ptr1),y
-    iny
-    bne @zero_loop
+@zero_next:
+    inc _vcsc_ptr1
+    bne @decrement
     inc _vcsc_ptr1+1
+@decrement:
+    lda _vcsc_ptr2
+    bne @low
     dec _vcsc_ptr2+1
+@low:
+    dec _vcsc_ptr2
     bne @zero_loop
-@zero_done:
+    lda _vcsc_ptr2+1
+    bne @zero_loop
+@done:
     rts
+
+.segment "ZEROPAGE"
+swapram_byte_ram:
+    .res swapram_byte_size

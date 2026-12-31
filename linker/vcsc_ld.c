@@ -3821,6 +3821,7 @@ static void validate_linker_config(linker_config_t *cfg)
    size_t i;
    size_t j;
    size_t startup_count = 0;
+   int threeeplus_swapram_seen = 0;
 
    for (i = 0; i < cfg->mem_count; ++i) {
       memory_region_t *mem = &cfg->mem[i];
@@ -3842,6 +3843,16 @@ static void validate_linker_config(linker_config_t *cfg)
                     "vcsc-ld: swapram MEMORY region '%s' must be compiler-declared logical rw storage with a nonzero bank_size evenly dividing size and no CPU/bank/stack metadata\n",
                     mem->name);
             exit(1);
+         }
+         if (c26_topology_is_3eplus(cfg)) {
+            if (threeeplus_swapram_seen || mem->bank_size != 0x0200u || mem->size > 0x8000u ||
+                !mem->has_swapram_windows || mem->swapram_read_window < 0x1000u ||
+                mem->swapram_read_window > 0x1c00u || (mem->swapram_read_window & 0x03ffu) ||
+                mem->swapram_write_window != mem->swapram_read_window + 0x0200u) {
+               fprintf(stderr, "vcsc-ld: 3E+ requires a single swapram region of at most 32 KiB with 512-byte banks and one valid segment's read/write aliases\n");
+               exit(1);
+            }
+            threeeplus_swapram_seen = 1;
          }
       }
       else if (mem->bank_size) {
@@ -4101,6 +4112,10 @@ static void validate_linker_config(linker_config_t *cfg)
          if (bank->start != expected_start) {
             fprintf(stderr, "vcsc-ld: 3E+ bank '%s' descriptor $%02X requires start $%04X (got $%04X)\n",
                     bank->name, bank->bankcall_descriptor, expected_start, bank->start);
+            exit(1);
+         }
+         if (bank->startup && threeeplus_swapram_seen && bank->bankcall_descriptor != 0xc0u) {
+            fprintf(stderr, "vcsc-ld: 3E+ swapram requires the startup ROM descriptor $C0\n");
             exit(1);
          }
          if (bank->startup && seg != 3u) {
@@ -6031,6 +6046,14 @@ static memory_cursor_t *ensure_cursor(layout_t *layout, const linker_config_t *c
 
 static int range_fits_one_page(uint32_t addr, uint16_t size);
 
+//! @brief Bias a physical swapram offset to encode the chosen 3E+ CPU window.
+static uint32_t swapram_logical_base(const linker_config_t *cfg, const memory_region_t *mem)
+{
+   if (c26_topology_is_3eplus(cfg))
+      return ((uint32_t)(mem->swapram_read_window - 0x1000u) >> 10) * 0x8000u;
+   return 0u;
+}
+
 //! @brief Record a final runtime placement, preserving full swapram identity.
 static void set_layout_runtime_address(const linker_config_t *cfg,
                                        object_layout_t *lay,
@@ -6049,14 +6072,26 @@ static void set_layout_runtime_address(const linker_config_t *cfg,
    lay->swapram_memory = NULL;
    if (mem->swapram) {
       uint32_t offset;
+      uint32_t logical;
       uint32_t bank;
-      if (!mem->bank_size || addr < mem->start || addr >= (uint32_t)mem->start + mem->size) {
+      /* The assembler's empty default layout can follow a full region.
+       * It consumes no bank and owns no relocatable bytes. */
+      if (addr == (uint32_t)mem->start + mem->size && lay->size == 0u &&
+          strcmp(lay->name, "BSS.swapram") == 0)
+         return;
+      if (!mem->bank_size || addr < mem->start) {
          fprintf(stderr, "vcsc-ld: invalid swapram placement for %s in region '%s'\n",
                  lay->name, mem->name);
          exit(1);
       }
       offset = addr - mem->start;
-      bank = offset / mem->bank_size;
+      if (offset >= mem->size || lay->size > mem->size - offset) {
+         fprintf(stderr, "vcsc-ld: swapram region '%s' overflow placing %s (capacity $%05" PRIX32 ")\n",
+                 mem->name, lay->name, mem->size);
+         exit(1);
+      }
+      logical = swapram_logical_base(cfg, mem) + offset;
+      bank = logical / mem->bank_size;
       if (bank > 255u) {
          fprintf(stderr,
                  "vcsc-ld: swapram placement for %s requires bank %" PRIu32 "; current swapram ABI supports at most 256 banks\n",
@@ -6064,7 +6099,7 @@ static void set_layout_runtime_address(const linker_config_t *cfg,
          exit(1);
       }
       lay->is_swapram = 1;
-      lay->swapram_logical = offset;
+      lay->swapram_logical = logical;
       lay->swapram_bank = (uint8_t)bank;
       lay->swapram_memory = mem;
       lay->run_addr = (uint16_t)(offset % mem->bank_size);
@@ -14602,8 +14637,8 @@ static uint32_t memory_region_runtime_used_bytes(const linker_config_t *cfg,
    if (mem == NULL || in == NULL)
       return 0;
    if (mem->swapram) {
-      start = 0;
-      end = mem->size;
+      start = swapram_logical_base(cfg, mem);
+      end = start + mem->size;
    }
    else {
       start = mem->start;

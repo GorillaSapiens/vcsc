@@ -1367,6 +1367,16 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
 
 **95. Compiler-managed 3E+ `swapram` does not validate end to end.**
 
+- [fixed] The standard profile now allocates 32 KiB of physical `swapram` and
+  allows selecting any one of the four windows with
+  `VCS_3EPLUS_SWAPRAM_SEGMENT`. The linker rejects aliasing/oversized regions,
+  permits exact-capacity allocations, and emits the segment bits in both
+  helper addresses and `swapram_bank` relocations. Segment 3 uses an 11-byte
+  RIOT-RAM relay to restore home ROM before resuming. `swapram_zero` uses a
+  full 16-bit count. `test/vcs_3eplus_swapram.pl` checks the on-bus selectors
+  for all 256 IDs, exact zero writes at page boundaries, and caller/stack
+  restoration. The original failures are recorded below.
+
 - The public `3E+/mapper.c26` no longer declares `mem swapram`; a minimal
   fixture fails at the declaration with `unexpected IDENTIFIER`:
 

@@ -799,6 +799,23 @@ Assembly blocks do not replace required control-flow braces.
 - `renderers/standard_4k_ntsc/` and `renderers/standard_4k_ntsc_playercolors/` are maintained standalone compatibility profiles. They were originally derived from upstream BASIC, but their C26/S26 sources are now authoritative and no imported upstream renderer tree is required.
 - The VCS hardware mirrors TIA and RIOT addresses heavily. The bindings use the conventional canonical addresses.
 
+### 3E+ banked `swapram`
+
+`3E+/mapper.c26` provides `swapram` for ordinary C26 reads, writes and
+initializers. Objects share 64 physical 512-byte banks (32 KiB); an individual
+object must fit in one bank. The default window is segment 0. To use another,
+pass `-DVCS_3EPLUS_SWAPRAM_SEGMENT=1`, `=2`, or `=3` consistently when building
+the cartridge. `swapram_bank(object)` reports the full byte written to `$3E`:
+bits 7–6 select the window, and bits 5–0 select the physical bank. The read
+window starts at `$1000 + segment * $0400`; the write alias starts `$0200`
+bytes higher. Different windows do not add capacity.
+
+Compiler-managed helpers can temporarily replace the selected ROM window. A
+bank call restores its caller's ROM mapping; segment 3 also restores startup
+ROM before leaving the helper. Don't assume that a separately managed mapping
+in the selected window survives an access. Mapping a window directly with
+`$3E` is still the caller's responsibility.
+
 ### Common `cartram` source name
 
 Every public VCSC profile that provides mapper-owned cartridge RAM exposes it to

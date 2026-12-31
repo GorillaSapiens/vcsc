@@ -420,3 +420,18 @@ bank bank63 {
 };
 mem bank63 { $start:0x1400 $size:0x0340 $ro $bank:bank63 };
 #endif
+
+// All windows address the same 64 physical RAM banks. Choose one window
+// for compiler-managed objects; 256 selector values are not 128 KiB.
+#ifndef VCS_3EPLUS_SWAPRAM_SEGMENT
+alias VCS_3EPLUS_SWAPRAM_SEGMENT 0
+#endif
+#if VCS_3EPLUS_SWAPRAM_SEGMENT == 0
+mem swapram { $size:0x8000 $bank_size:0x0200 $read_window:0x1000 $write_window:0x1200 $rw $swapram };
+#elif VCS_3EPLUS_SWAPRAM_SEGMENT == 1
+mem swapram { $size:0x8000 $bank_size:0x0200 $read_window:0x1400 $write_window:0x1600 $rw $swapram };
+#elif VCS_3EPLUS_SWAPRAM_SEGMENT == 2
+mem swapram { $size:0x8000 $bank_size:0x0200 $read_window:0x1800 $write_window:0x1a00 $rw $swapram };
+#elif VCS_3EPLUS_SWAPRAM_SEGMENT == 3
+mem swapram { $size:0x8000 $bank_size:0x0200 $read_window:0x1c00 $write_window:0x1e00 $rw $swapram };
+#endif
