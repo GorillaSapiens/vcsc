@@ -663,7 +663,7 @@ continuation must remain credible. Three consecutive rejected starts form a
 sequential-flow barrier. When all three failures reach JAM/KIL through
 straight-line fallthrough, the furthest halt also gives a conservative end for
 that non-code span. A candidate after that span is promoted only if it also
-passes `stego`-style credibility checks (coherent multi-instruction flow, opcode
+passes credibility checks (coherent multi-instruction flow, opcode
 plausibility, no conflicts with established code/data, and a credible
 terminal/join). Established vectors/JMPs/JSRs and intentional reachable JAM/KIL
 always override this negative evidence.
@@ -981,8 +981,8 @@ The repository hardening gates go further than the standalone verifier. All
 `vcs_examples_build_*of8.test` shards. `vcsc_disassembler_hardening.pl` also
 pins deterministic source output, duplicated and padded supported images,
 filenames containing shell metacharacters, stale-output rejection, malformed
-sizes adjacent to every supported layout, zero-instruction failures for every
-size-selected mapper family, and an independently compiled `stego` smoke case.
+sizes adjacent to every supported layout, and zero-instruction failures for
+every size-selected mapper family.
 Deterministic fuzz additionally rejects accidental graphics, pointer-table, and
 TIA-color-table promotion in arbitrary data.
 

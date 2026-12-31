@@ -109,7 +109,7 @@ my $plain_again = generate($nogit);
 $plain_again eq $plain
    or die "no-git version changed across an unchanged tree\nfirst: $plain second: $plain_again";
 
-for my $component (qw(driver compiler assembler linker archiver simulator tagger disassembler)) {
+for my $component (qw(driver compiler assembler linker archiver simulator disassembler)) {
    my $makefile = slurp(File::Spec->catfile($repo, $component, 'Makefile'));
    $makefile =~ /version\.h: FORCE\n\tperl \.\.\/common\/gen_version_h\.pl \$\@\n/
       or die "$component/Makefile does not use common/gen_version_h.pl\n";
