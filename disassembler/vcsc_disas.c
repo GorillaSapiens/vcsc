@@ -218,7 +218,7 @@ typedef struct {
    size_t state_space_cart_ram_accesses;
    int cv_write_port;
    unsigned ua_evidence;
-   unsigned econobanking_ports;
+   unsigned canonical_selector_ports;
    size_t state_space_switch_saves;
    unsigned eff_ports;
    unsigned threeeplus_rom_windows;
@@ -5681,7 +5681,7 @@ typedef struct {
    size_t viable_cart_ram_accesses;
    int viable_cv_write_port;
    int viable_ua_canonical_switch;
-   unsigned viable_econobanking_ports;
+   unsigned viable_canonical_selector_ports;
    size_t viable_switch_saves;
    unsigned viable_eff_ports;
    unsigned viable_threeeplus_rom_windows;
@@ -6741,9 +6741,9 @@ typedef enum {
 #define SPEC_MAPPER_EVIDENCE_EFF_PORTS     0xe0u
 #define SPEC_MAPPER_EVIDENCE_CV_WRITE      0x100u
 #define SPEC_MAPPER_EVIDENCE_UA_SWITCH     0x200u
-#define SPEC_MAPPER_EVIDENCE_0840_BANK0    0x400u
-#define SPEC_MAPPER_EVIDENCE_0840_BANK1    0x800u
-#define SPEC_MAPPER_EVIDENCE_0840_PORTS     (SPEC_MAPPER_EVIDENCE_0840_BANK0 | SPEC_MAPPER_EVIDENCE_0840_BANK1)
+#define SPEC_MAPPER_EVIDENCE_HOME_PORT     0x400u
+#define SPEC_MAPPER_EVIDENCE_AWAY_PORT     0x800u
+#define SPEC_MAPPER_EVIDENCE_PORT_PAIR     (SPEC_MAPPER_EVIDENCE_HOME_PORT | SPEC_MAPPER_EVIDENCE_AWAY_PORT)
 
 /* Only called for a proven direction-correct cartridge RAM access. */
 static unsigned spec_cart_ram_evidence(const analysis_t *a, unsigned access)
@@ -7114,7 +7114,7 @@ static void spec_mark_viable_mapper_evidence(const spec_fp_t *fp,
       if (e & SPEC_MAPPER_EVIDENCE_CART_RAM) ++ctx->viable_cart_ram_accesses;
       if (e & SPEC_MAPPER_EVIDENCE_CV_WRITE) ctx->viable_cv_write_port = 1;
       if (e & SPEC_MAPPER_EVIDENCE_UA_SWITCH) ctx->viable_ua_canonical_switch = 1;
-      ctx->viable_econobanking_ports |= e & SPEC_MAPPER_EVIDENCE_0840_PORTS;
+      ctx->viable_canonical_selector_ports |= e & SPEC_MAPPER_EVIDENCE_PORT_PAIR;
       if (e & SPEC_MAPPER_EVIDENCE_SWITCH_SAVE) ++ctx->viable_switch_saves;
       ctx->viable_eff_ports |= e & SPEC_MAPPER_EVIDENCE_EFF_PORTS;
       ctx->viable_threeeplus_rom_windows |= fp->states[i].threeeplus_rom_window;
@@ -7413,13 +7413,14 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
             if (bus == 0x0220u || bus == 0x0240u)
                fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_UA_SWITCH;
          }
-         if (a->mapper == MAP_0840 &&
+         if ((a->mapper == MAP_0840 || a->mapper == MAP_0FA0) &&
              resolve_effective_address(&item.state, mode, operand, &selector_effective)) {
-            uint16_t bus = (uint16_t)(selector_effective & 0x1fffu);
-            if (bus == 0x0800u)
-               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_0840_BANK0;
-            if (bus == 0x0840u && successor_bank != bi)
-               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_0840_BANK1;
+            vcsc_canonical_selector_role_t role = vcsc_canonical_selector_role(
+               a->mapper, (uint16_t)(selector_effective & 0x1fffu));
+            if (role == VCSC_CANONICAL_SELECTOR_HOME)
+               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_HOME_PORT;
+            if (role == VCSC_CANONICAL_SELECTOR_AWAY && successor_bank != bi)
+               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_AWAY_PORT;
          }
          /* JANE overlaps ordinary F6 at $1FF8/$1FF9.  Those two addresses
           * cannot prove JANE merely because the JANE hypothesis interprets
@@ -11092,7 +11093,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->state_space_cart_ram_accesses = 0u;
    h->cv_write_port = 0;
    h->ua_evidence = UA_NO_EVIDENCE;
-   h->econobanking_ports = 0u;
+   h->canonical_selector_ports = 0u;
    h->state_space_switch_saves = 0u;
    h->threeeplus_rom_windows = 0u;
    h->threeeplus_fetch_windows = 0u;
@@ -11230,7 +11231,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
             h->state_space_bank_changes += vctx.viable_bank_changes;
             h->state_space_cart_ram_accesses += vctx.viable_cart_ram_accesses;
             h->cv_write_port |= vctx.viable_cv_write_port;
-            h->econobanking_ports |= vctx.viable_econobanking_ports;
+            h->canonical_selector_ports |= vctx.viable_canonical_selector_ports;
             if (h->mapper == MAP_UA || h->mapper == MAP_UASW) {
                if (root_bank == 0u && ua_reset_selects_home(&probe, root_off, root_pc))
                   h->ua_evidence = UA_RESET_HOME;
@@ -11244,15 +11245,15 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
              * operand in the abstract walk. Ask for both canonical addresses
              * and a switched fetch in one sampled execution, but only after
              * a live RESET path has established part of the evidence. */
-            if (h->mapper == MAP_0840 && !h->explicit_signature && !h->forced &&
-                h->econobanking_ports != 0u &&
-                h->econobanking_ports != SPEC_MAPPER_EVIDENCE_0840_PORTS) {
+            if (!h->explicit_signature && !h->forced &&
+                h->canonical_selector_ports != 0u &&
+                h->canonical_selector_ports != SPEC_MAPPER_EVIDENCE_PORT_PAIR) {
                if (!collect_concrete_discovery(&probe)) {
                   free_analysis(&probe);
                   return 0;
                }
-               if (probe.concrete_available && probe.concrete.econobanking_selector_pair)
-                  h->econobanking_ports = SPEC_MAPPER_EVIDENCE_0840_PORTS;
+               if (probe.concrete_available && probe.concrete.canonical_selector_pair)
+                  h->canonical_selector_ports = SPEC_MAPPER_EVIDENCE_PORT_PAIR;
             }
             /* The abstract walk cannot always resolve descriptor-driven
              * indirect calls. Corroborate a live 3E+ startup that reaches
@@ -11735,11 +11736,11 @@ static int mapper_a7_strong_nin1_structure(const mapper_hypothesis_t *h)
           h->state_space_weak_startup_states == 0u;
 }
 
-static int mapper_a7_econobanking_selectors(const mapper_hypothesis_t *h)
+static int mapper_a7_canonical_selector_pair(const mapper_hypothesis_t *h)
 {
-   /* Both exact bus addresses, with $0840 reaching physical bank 1, are
-    * stronger than a lone TIA mirror access or a broad decoder coincidence. */
-   return h->econobanking_ports == SPEC_MAPPER_EVIDENCE_0840_PORTS;
+   /* Both exact bus addresses, including an actual switch away from the
+    * home bank, are stronger than a lone mirror or broad decoder coincidence. */
+   return h->canonical_selector_ports == SPEC_MAPPER_EVIDENCE_PORT_PAIR;
 }
 
 static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
@@ -11748,7 +11749,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
        h->ua_evidence != UA_NO_EVIDENCE ||
-       mapper_a7_econobanking_selectors(h) ||
+       mapper_a7_canonical_selector_pair(h) ||
        h->generated_mapper_selectors != 0u ||
        h->state_space_switch_saves != 0u)
       return 1;
@@ -11770,7 +11771,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
           h->ua_evidence != UA_NO_EVIDENCE ||
-          mapper_a7_econobanking_selectors(h) ||
+          mapper_a7_canonical_selector_pair(h) ||
           mapper_a7_credible_complete_coverage(h) ||
           h->explicit_signature ||
           h->detector_signature;
@@ -12100,7 +12101,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       size_t best = detail->hypothesis_count;
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
-         unsigned rank = h[i].cv_write_port || mapper_a7_econobanking_selectors(&h[i])
+         unsigned rank = h[i].cv_write_port || mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
          if (rank > best_rank) {
             best = i;
@@ -16349,8 +16350,9 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
                "; viable bank change at canonical UA port $0220/$0240", fp);
          said = 1;
       }
-      if (mapper_a7_econobanking_selectors(h)) {
-         fputs("; viable canonical 0840 ports $0800/$0840 switch to bank 1", fp);
+      if (mapper_a7_canonical_selector_pair(h)) {
+         fputs(h->mapper == MAP_0840 ? "; viable canonical 0840 ports $0800/$0840 switch to bank 1" :
+               "; viable canonical 0FA0 ports $0FA0/$0FC0 switch to bank 0", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

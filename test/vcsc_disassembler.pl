@@ -1648,7 +1648,7 @@ write_bin(File::Spec->catfile($in, 'uasw_uncorroborated_coverage.bin'),
 # signature is independent raw-image corroboration and must be carried into
 # A7.  F8 deliberately has complete startup-union coverage here without any F8
 # hotspot; 0FA0 starts in bank 1, executes the signed $0FC0 access, then uses
-# $0FA0 to reach bank 0.  The static prior must therefore break the execution
+# the noncanonical $07A0 alias to reach bank 0. The static prior must break the execution
 # tie in favor of 0FA0 rather than generic F8 coverage.
 my $zerofa0_detector_prior = chr(0xEA) x 8192;
 break_sc_layout(\$zerofa0_detector_prior);
@@ -1656,7 +1656,7 @@ substr($zerofa0_detector_prior, 0x0000 + 0x0100, 1, "\x60");
 substr($zerofa0_detector_prior, 0x0000 + 0x0106, 1, "\x60");
 substr($zerofa0_detector_prior, 0x1000 + 0x0100, 7,
    "\x8D\xC0\x0F" .       # STA $0FC0: established 0FA0 detector signature
-   "\x8D\xA0\x0F" .       # STA $0FA0: select bank 0 under 0FA0
+   "\x8D\xA0\x07" .       # STA $07A0: select bank 0 without the canonical port pair
    "\x60");                  # F8 bank-1 continuation
 for my $v (0, 2, 4) {
    put16(\$zerofa0_detector_prior, 0x0FFA + $v, 0xF100);

@@ -179,6 +179,30 @@ $amem->[0x0080]==0x5A && $amem->[0x0081]==0xA5 && $amem->[0x0082]==0x3C &&
 $amem->[0x07A7]==0x5A && $amem->[0x0ECF]==0xA5
    or die "0FA0 masked read/write aliases did not switch banks and preserve underlying accesses\n";
 
+# Keep plausible continuations in both banks so the canonical port pair, not
+# a JAM, decides. $0FE0 must not stand in for $0FC0, and real F8 flow wins.
+for my $case (
+   ['canonical-reads',  "\xAD\xC0\x0F\xAD\xA0\x0F\xEA\xEA\xEA", '0FA0'],
+   ['canonical-writes', "\x8D\xC0\x0F\x8D\xA0\x0F\xEA\xEA\xEA", '0FA0'],
+   ['not-home-port',    "\xAD\xE0\x0F\xAD\xA0\x0F\xEA\xEA\xEA", undef],
+   ['f8-with-0fa0',     "\xAD\xC0\x0F\xAD\xA0\x0F\xAD\xF8\x1F", 'F8'],
+) {
+   my ($name,$code,$expected)=@$case;
+   my $img="\xEA" x 8192;
+   substr($img,0,1)=substr($img,4096,1)="\x00"; # not Superchip-shaped
+   substr($img,0x1100,12)=$code."\x4C\x09\xF1";
+   substr($img,0x109,3)="\x4C\x09\xF1";
+   substr($img,0x1FFA,6)=pack('v3',(0xF100) x 3);
+   substr($img,0x0FFA,6)="\0" x 6;
+   my $path=File::Spec->catfile($tmp,"$name.bin");
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   write_file($path,$img);
+   require_ok("disassemble $name",$disas,'--ignore-signature','-o',$listing,$path);
+   my ($reported)=read_file($listing) =~ /^; mapper: (.*?) \(/m;
+   defined($reported) && (defined($expected) ? $reported eq $expected : $reported ne '0FA0')
+      or die "$name: unexpected mapper ".($reported // 'missing')." (see $listing)\n";
+}
+
 my $visible=File::Spec->catfile($tmp,'0fa0-visible.bin');
 require_ok('build visible 0FA0 PASS/FAIL cartridge',$driver,'-I',$vcs,$source,'-o',$visible);
 my $vrom=read_file($visible);
@@ -187,19 +211,32 @@ index($vrom,pack('C*',0x2c,0xc0,0x0f))>=0
    or die "visible 0FA0 diagnostic lost its layout/Stella detector signature\n";
 
 my $s26=File::Spec->catfile($tmp,'0fa0-visible.s26');
-require_ok('disassemble 0FA0 cartridge',$disas,'-o',$s26,$visible);
-my $dis=read_file($s26);
-$dis =~ /^; mapper: 0FA0 \(high confidence;/m &&
-$dis =~ /^; reset\/power-on bank: 1 \(0FA0 hardware default\)$/m &&
-$dis =~ /^; 0FA0 selectors: \(A & \$16E0\)==\$06A0->\$0, ==\$06C0->\$1; canonical aliases \$0FA0\/\$0FC0; bank 1 powers up$/m
-   or die "vcsc-disas did not recognize 0FA0 semantics\n$dis";
+my $stripped=File::Spec->catfile($tmp,'0fa0-stripped.bin');
+my $stripped_rom=$vrom;
+substr($stripped_rom,0x1FF8,4)="\xFF" x 4;
+write_file($stripped,$stripped_rom);
+for my $mode (qw(signed blind stripped)) {
+   my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+   require_ok("disassemble 0FA0 cartridge ($mode)",$disas,@opts,'-o',$s26,
+              $mode eq 'stripped' ? $stripped : $visible);
+   my $dis=read_file($s26);
+   $dis =~ /^; mapper: 0FA0 \(high confidence;/m &&
+   $dis =~ /^; reset\/power-on bank: 1 \(0FA0 hardware default\)$/m &&
+   $dis =~ /^; 0FA0 selectors: \(A & \$16E0\)==\$06A0->\$0, ==\$06C0->\$1; canonical aliases \$0FA0\/\$0FC0; bank 1 powers up$/m
+      or die "vcsc-disas did not recognize 0FA0 semantics ($mode; see $s26)\n";
+   if ($mode ne 'signed') {
+      $dis =~ /viable canonical 0FA0 ports/m
+         or die "vcsc-disas did not report 0FA0 selector evidence ($mode; see $s26)\n";
+   }
+}
 
 my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
 my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
 make_path($rt_in,$rt_out);
 copy($visible,File::Spec->catfile($rt_in,'0fa0-visible.bin'))
    or die "copy 0FA0 roundtrip input: $!\n";
-require_ok('round-trip 0FA0 cartridge',$^X,$roundtrip,$rt_in,$rt_out);
+require_ok('round-trip 0FA0 cartridge without signatures',$^X,$roundtrip,
+           '--ignore-signature',$rt_in,$rt_out);
 read_file(File::Spec->catfile($rt_out,'0fa0-visible.bin')) eq $vrom
    or die "0FA0 disassembler round trip is not byte-exact\n";
 

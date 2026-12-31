@@ -16,6 +16,32 @@ extern "C" {
 
 typedef uint32_t vcsc_mapper_config_t;
 
+/* Exact bus ports used as detection evidence. This is not the hardware's
+ * broader address decoder: callers must already have decoded a selector. */
+typedef enum {
+   VCSC_CANONICAL_SELECTOR_NONE,
+   VCSC_CANONICAL_SELECTOR_HOME,
+   VCSC_CANONICAL_SELECTOR_AWAY
+} vcsc_canonical_selector_role_t;
+
+static inline vcsc_canonical_selector_role_t
+vcsc_canonical_selector_role(int mapper, uint16_t bus)
+{
+   switch (mapper) {
+   case VCSC_VIDEO_MAP_0840:
+      if (bus == 0x0800u) return VCSC_CANONICAL_SELECTOR_HOME;
+      if (bus == 0x0840u) return VCSC_CANONICAL_SELECTOR_AWAY;
+      break;
+   case VCSC_VIDEO_MAP_0FA0:
+      if (bus == 0x0fc0u) return VCSC_CANONICAL_SELECTOR_HOME;
+      if (bus == 0x0fa0u) return VCSC_CANONICAL_SELECTOR_AWAY;
+      break;
+   default:
+      break;
+   }
+   return VCSC_CANONICAL_SELECTOR_NONE;
+}
+
 typedef struct {
    uint16_t pc;
    vcsc_mapper_config_t mapper_config;
@@ -47,7 +73,7 @@ typedef struct {
    unsigned scenarios_run;
    unsigned scenarios_with_new_reachability;
    uint32_t input_read_mask;
-   int econobanking_selector_pair;
+   int canonical_selector_pair;
    int halted;
    int instruction_limit;
    int converged;
@@ -71,7 +97,7 @@ typedef struct {
 /* Execute bounded sampled concrete discovery from RESET for the already selected
  * mapper. A3 uses the abstract fixed-point state-space engine so unknown
  * inputs fork symbolically. The sampled run is normally a presentation helper;
- * it can also corroborate live 3E+ and 0840 hypotheses by witnessing
+ * it can also corroborate live 3E+, 0840 and 0FA0 hypotheses by witnessing
  * actual selector-dependent instruction fetches. It does not decide
  * abstract viability.
  * Here the first run uses inactive controller/console inputs; additional

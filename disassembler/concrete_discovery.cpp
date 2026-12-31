@@ -213,7 +213,7 @@ public:
          }
       }
       result_->instructions = executed;
-      result_->econobanking_selector_pair = saw_0800_ && saw_0840_fetch_;
+      result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
       if (instructions == kMaxInstructions) result_->instruction_limit = 1;
       result_->final_pc = cpu_.GetPC();
       result_->final_a = cpu_.GetA();
@@ -288,9 +288,9 @@ private:
    unsigned e7_ram_block_ = 0u;
    vcsc_mapper_config_t three_config_ = 0u;
    bool fe_waiting_data_ = false;
-   bool saw_0800_ = false;
-   bool pending_0840_fetch_ = false;
-   bool saw_0840_fetch_ = false;
+   bool saw_home_port_ = false;
+   bool pending_away_fetch_ = false;
+   bool saw_away_fetch_ = false;
 
    static DiscoveryMachine *active_;
    static uint8_t read_thunk(uint16_t address) { return active_->read(address); }
@@ -401,15 +401,8 @@ private:
       }
       else if (mapper_ == kMap0840) {
          switch (bus & 0x1840u) {
-         case 0x0800u:
-            next = 0u; hit = true;
-            saw_0800_ |= bus == 0x0800u;
-            pending_0840_fetch_ = false;
-            break;
-         case 0x0840u:
-            next = 1u; hit = true;
-            if (bank_ == 0u) pending_0840_fetch_ = bus == 0x0840u;
-            break;
+         case 0x0800u: next = 0u; hit = true; break;
+         case 0x0840u: next = 1u; hit = true; break;
          default: break;
          }
       }
@@ -427,7 +420,12 @@ private:
          default: break;
          }
       }
-      if (hit && next < bank_count_) bank_ = next;
+      if (hit && next < bank_count_) {
+         const auto role = vcsc_canonical_selector_role(mapper_, bus);
+         if (role == VCSC_CANONICAL_SELECTOR_HOME) saw_home_port_ = true;
+         if (next != bank_) pending_away_fetch_ = role == VCSC_CANONICAL_SELECTOR_AWAY;
+         bank_ = next;
+      }
       return hit;
    }
 
@@ -745,7 +743,10 @@ private:
          size_t physical;
          if (map_cart(bus, &physical)) {
             current_rom_physical_ = physical;
-            if (pending_0840_fetch_ && bank_ == 1u) saw_0840_fetch_ = true;
+            if (pending_away_fetch_) {
+               saw_away_fetch_ = true;
+               pending_away_fetch_ = false;
+            }
             if (!rom_exec_start_[physical]) {
                vcsc_concrete_rom_state_t &st = rom_exec_state_[physical];
                rom_exec_start_[physical] = 1;
@@ -1065,7 +1066,7 @@ static unsigned merge_run(size_t rom_size,
    unsigned new_reachability = 0;
    dst->instructions += src.instructions;
    dst->input_read_mask |= src.input_read_mask;
-   dst->econobanking_selector_pair |= src.econobanking_selector_pair;
+   dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->halted |= src.halted;
    dst->instruction_limit |= src.instruction_limit;
    dst->converged |= src.converged;

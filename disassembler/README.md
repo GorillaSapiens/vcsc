@@ -426,7 +426,7 @@ alias decoders can create misleadingly high counts. A selector transition that
 demonstrably avoids an old-mapping HLT/JAM/KIL and resumes valid code in the new
 mapping is especially strong control-flow evidence. Bank changes through broad
 partial-address aliases such as those of 0840/UA/0FA0 do not establish the
-mapper family on their own. For 0840 and UA/UASW, the canonical bus addresses
+mapper family on their own. For 0840, UA/UASW and 0FA0, the canonical bus addresses
 are stronger evidence than their other aliases. These heuristics and raw family
 signatures cannot suppress stronger selector evidence from a mapper such as F8
 using `$1FF8/$1FF9`.
@@ -599,10 +599,13 @@ ambiguous operand shapes.
 
 
 0FA0/Fotomania is an 8K two-bank layout with physical bank 1 as the hardware
-default. `vcsc-disas` recognizes VCSC's `0FA0` tail signature or established
-`BIT/STA/LDA $0FC0` detector sequences, reports the explicit `(A & $16E0)`
-selector rule, and follows any matching alias in control-flow analysis. `$06A0`
+default. `vcsc-disas` recognizes VCSC's `0FA0` tail signature and established
+`BIT/STA/LDA $0FC0` detector sequences. Without signatures, it looks for
+reachable reads or writes to both `$0FC0` and `$0FA0`, with `$0FA0` switching
+execution into physical bank 0. A bounded run can confirm an indexed switch.
+Control-flow analysis still follows aliases under `(A & $16E0)`: `$06A0`
 selects physical bank 0 and `$06C0` selects physical bank 1 after masking.
+`$0FE0` matches neither selector.
 
 ## Hardware symbols and mirrors
 
