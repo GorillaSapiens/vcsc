@@ -132,3 +132,4 @@ new	bankswitching_bef	-	07_diagnostics/bankswitching/bef	Makefile
 new	bankswitching_eff	-	07_diagnostics/bankswitching/eff	Makefile
 new	bankswitching_x07	-	07_diagnostics/bankswitching/x07	Makefile
 new	bankswitching_sb	-	07_diagnostics/bankswitching/sb	Makefile
+new	bankswitching_wf8	-	07_diagnostics/bankswitching/wf8	Makefile
