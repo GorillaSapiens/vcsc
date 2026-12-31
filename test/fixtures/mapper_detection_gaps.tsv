@@ -1,3 +1,2 @@
 # Mapper, exact observed --ignore-signature result, reason the audit is not yet strict.
-FE	F8	The F8 model wins on the diagnostic without an FE signature.
 OMNI	F4	vcsc-disas has no OMNI model; this image is interpreted as F4.

@@ -154,6 +154,31 @@ my $rmem=parse_hex_dump($rout);
 $rmem->[0x0081]==0x55 && $rmem->[0x0080]==0xAA
    or die "FE latch switched too early or RTS failed to restore startup bank\n";
 
+# A live mirrored JSR alone does not establish FE, even with SP=$FF. Nor
+# does a different callee if the stack sequence is wrong or no RTS is observed.
+for my $case (qw(mirrored-callee wrong-stack no-return)) {
+   my $decoy="\xEA" x 8192;
+   for my $base (0,4096) {
+      substr($decoy,$base+0x100,scalar(@caller))=pack('C*',@caller);
+      substr($decoy,$base,5)="\xA9\x55\x85\x81\x60";
+      substr($decoy,$base+0x0ffa,6)=pack('v*',(0xf100) x 3);
+   }
+   substr($decoy,0x1700,1)="\xFF"; # Do not normalize two identical halves.
+   if ($case eq 'wrong-stack') {
+      substr($decoy,0x0101,1)="\xFE";
+      substr($decoy,0x1001,1)="\x56";
+   } elsif ($case eq 'no-return') {
+      substr($decoy,0x1000,3)="\x4C\x00\xD0";
+   }
+   my $path=File::Spec->catfile($tmp,"$case.bin");
+   my $listing=File::Spec->catfile($tmp,"$case.s26");
+   write_file($path,$decoy);
+   require_ok("disassemble FE decoy ($case)",$disas,'--ignore-signature','-o',$listing,$path);
+   my $text=read_file($listing);
+   $text !~ /^; mapper: FE\b/m && $text !~ /FE \$01FE latch switches on JSR/
+      or die "$case incorrectly established FE\n";
+}
+
 # A nested cross-bank JSR is unsafe because its low return-byte push is not
 # guaranteed to address $01FE. Reject it instead of generating accidental FE.
 my $bad=File::Spec->catfile($tmp,'nested_fe.c26');
@@ -186,11 +211,24 @@ $dis =~ /^; mapper: FE \(high confidence;/m &&
 $dis =~ /^; reset\/power-on bank: 0 \(FE deterministic bank 0\)$/m &&
 $dis =~ /^; FE\/SCABS switching: stack access to \$01FE arms a one-cycle delayed bank latch;/m
    or die "vcsc-disas did not recognize FE/SCABS semantics\n$dis";
+my $stripped_rom=$vrom;
+substr($stripped_rom,-8,4)="\xFF" x 4;
+my $stripped=File::Spec->catfile($tmp,'fe-stripped.bin');
+write_file($stripped,$stripped_rom);
+for my $mode (qw(blind stripped)) {
+   my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+   require_ok("disassemble FE diagnostic ($mode)",$disas,@opts,'-o',$s26,
+      $mode eq 'blind' ? $visible : $stripped);
+   my $listing=read_file($s26);
+   $listing =~ /^; mapper: FE \(high confidence;/m &&
+   $listing =~ /^;   FE: survives;.*FE \$01FE latch switches on JSR \$Dxxx from \$Fxxx and restores caller bank on RTS/m
+      or die "FE diagnostic did not report stack-latch evidence ($mode; see $s26)\n";
+}
 my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
 my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
 make_path($rt_in,$rt_out);
 copy($visible,File::Spec->catfile($rt_in,'fe-visible.bin')) or die "copy FE roundtrip input: $!\n";
-require_ok('round-trip FE cartridge',$^X,$roundtrip,$rt_in,$rt_out);
+require_ok('signature-blind round-trip FE cartridge',$^X,$roundtrip,'--ignore-signature',$rt_in,$rt_out);
 read_file(File::Spec->catfile($rt_out,'fe-visible.bin')) eq $vrom
    or die "FE disassembler round trip is not byte-exact\n";
 

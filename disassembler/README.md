@@ -555,11 +555,13 @@ FE/SCABS is modeled as two 4K physical banks with the mapper's delayed
 address push hits `$01FE`, and the following JSR target-high byte determines the
 bank that supplies the subroutine (`$E0-$FF` selects physical bank 0 and
 `$C0-$DF` selects bank 1). `vcsc-disas` carries that selected bank across the
-call while RTS returns to the caller continuation in its original bank. Automatic
-FE inference requires one of the established released-cart FE call signatures,
-so an ordinary JSR in an unrelated 8K ROM cannot promote the mapper merely by
-having a convenient target high byte. `--mapper fe` forces the same mapping for
-investigation of uncatalogued cases.
+call while RTS returns to the caller continuation in its original bank. In
+addition to established signatures, a bounded RESET run can recognize the
+released idiom in an 8K image with a bank-0 RESET vector in `$Fxxx`: a
+`JSR $Dxxx` from `$Fxxx` with `SP=$FF` switches banks on the target-high
+fetch, executes code that differs from the bank-0 mirror, and restores bank 0
+on RTS. A matching target address alone is not enough. `--mapper fe` forces
+the same mapping for investigation of uncatalogued cases.
 
 Split-address cartridge RAM is treated semantically rather than as a byte
 signature. Superchip, CBS RAM Plus/FA, CommaVid CV, WD, E7, and 3E expose

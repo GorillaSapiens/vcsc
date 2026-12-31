@@ -156,6 +156,7 @@ public:
                                         result_->ram_instruction_starts;
          const uint16_t pc = cpu_.GetPC();
          current_pc_ = pc;
+         fe_switch_bus_ = 0u;
          current_data_source_ = VCSC_CONCRETE_NO_SOURCE;
          current_data_value_ = 0;
          current_data_reads_ = 0;
@@ -193,6 +194,7 @@ public:
                         current_len_) != 0;
 
          const uint64_t before = cpu_cycles_;
+         const uint8_t sp_before = cpu_.GetS();
          cpu_.Run(1, cpu_cycles_, mos6502::INST_COUNT);
          const uint64_t delta = cpu_cycles_ - before;
          if (delta == 0) {
@@ -200,6 +202,8 @@ public:
             break;
          }
          ++executed;
+         if (mapper_ == kMapFE && !seeded_ && !result_->fe_stack_call)
+            note_fe_stack_call(pc, opcode, sp_before);
          if (fc_switched_fetch) result_->fc_staged_commit = 1;
          if (threef_switched_fetch) threef_saw_rom_fetch_ = true;
          virtual_cycles_ += delta;
@@ -355,6 +359,9 @@ private:
    unsigned e7_ram_block_ = 0u;
    vcsc_mapper_config_t three_config_ = 0u;
    bool fe_waiting_data_ = false;
+   uint16_t fe_switch_bus_ = 0u;
+   uint16_t fe_return_pc_ = 0u;
+   bool fe_distinct_code_ = false;
    bool saw_home_port_ = false;
    bool pending_away_fetch_ = false;
    bool saw_away_fetch_ = false;
@@ -693,10 +700,39 @@ private:
       const bool was_waiting = fe_waiting_data_;
       if (was_waiting && bank_count_ >= 2u) {
          const size_t next = fe_bank_from_data(value);
-         if (next < bank_count_) bank_ = next;
+         if (next != bank_) {
+            bank_ = next;
+            fe_switch_bus_ = bus;
+         }
          fe_waiting_data_ = false;
       }
       if (bus == 0x01feu) fe_waiting_data_ = true;
+   }
+
+   void note_fe_stack_call(uint16_t pc, uint8_t opcode, uint8_t sp_before)
+   {
+      const size_t physical = current_rom_physical_;
+      const uint16_t next_pc = cpu_.GetPC();
+      if (opcode == 0x20u && jsr_depth_ == 0u && sp_before == 0xffu &&
+          pc >= 0xf000u && pc <= 0xfffcu && physical < 4096u &&
+          fe_switch_bus_ == bus_address(static_cast<uint16_t>(pc + 2u)) &&
+          bank_ == 1u && (next_pc & 0xf000u) == 0xd000u) {
+         fe_return_pc_ = static_cast<uint16_t>(pc + 3u);
+         fe_distinct_code_ = false;
+      } else if (fe_return_pc_ != 0u) {
+         // Identical code in both banks is indistinguishable from a ROM mirror.
+         if (physical >= 4096u && physical < rom_size_ && current_len_ <= rom_size_ - physical &&
+             std::memcmp(rom_ + physical, rom_ + physical - 4096u, current_len_) != 0)
+            fe_distinct_code_ = true;
+         if (opcode == 0x60u && jsr_depth_ == 1u) {
+            // The high byte popped from $01FF, after the low byte at
+            // $01FE, must switch back to the caller's bank.
+            result_->fe_stack_call = fe_distinct_code_ && physical >= 4096u && physical < rom_size_ &&
+               sp_before == 0xfdu && cpu_.GetS() == 0xffu && fe_switch_bus_ == 0x01ffu &&
+               bank_ == 0u && next_pc == fe_return_pc_;
+            fe_return_pc_ = 0u;
+         }
+      }
    }
 
    bool map_cart(uint16_t bus, size_t *physical) const
@@ -1245,6 +1281,7 @@ static unsigned merge_run(size_t rom_size,
    dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->fc_staged_commit |= src.fc_staged_commit;
+   dst->fe_stack_call |= src.fe_stack_call;
    for (unsigned port = 0u; port < 2u; ++port) {
       const unsigned bit = 1u << port;
       if (!(src.three_bus.ports & bit)) continue;

@@ -222,6 +222,7 @@ typedef struct {
    unsigned canonical_selector_ports;
    unsigned e0_fetch_windows;
    int fc_staged_commit;
+   int fe_stack_call;
    vcsc_three_bus_trace_t three_bus;
    int threef_rom_protocol;
    int threee_ram_protocol;
@@ -7898,9 +7899,9 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                   /* Every JSR pushes through $01FE for one stack-pointer value;
                    * under an FE hypothesis that can reinterpret an otherwise
                    * ordinary target-high byte as a bankswitch.  Do not let that
-                   * self-prove FE unless raw-image evidence independently
-                   * establishes the family.  A switch-save remains separate,
-                   * stronger execution evidence below. */
+                   * self-prove FE. Only credit established signatures here;
+                   * the bounded RESET run can separately witness the latch.
+                   * A switch-save remains stronger evidence below. */
                    if (!a->ignore_signature &&
                        (is_probably_fe(a->rom, a->rom_size) ||
                         mapper_tail_signature_matches(a->rom, a->rom_size, MAP_FE)))
@@ -11151,6 +11152,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->canonical_selector_ports = 0u;
    h->e0_fetch_windows = 0u;
    h->fc_staged_commit = 0;
+   h->fe_stack_call = 0;
    memset(&h->three_bus, 0, sizeof(h->three_bus));
    h->threef_rom_protocol = 0;
    h->threee_ram_protocol = 0;
@@ -11349,6 +11351,15 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                   return 0;
                }
                h->fc_staged_commit |= probe.concrete_available && probe.concrete.fc_staged_commit;
+            }
+            if (h->mapper == MAP_FE && !h->explicit_signature && !h->forced &&
+                root_bank == 0u && (root_pc & 0xf000u) == 0xf000u &&
+                vctx.viable_bank_changes != 0u) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               h->fe_stack_call = probe.concrete_available && probe.concrete.fe_stack_call;
             }
             /* All of these mappers start from a single RESET mapping.
              * Indirect bank calls can stop abstract analysis before the
@@ -11852,7 +11863,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
-       h->fc_staged_commit ||
+       h->fc_staged_commit || h->fe_stack_call ||
        h->threef_rom_protocol || h->threee_ram_protocol ||
        h->e0_fetch_windows != 0u ||
        h->wd_mirrors_and_ram ||
@@ -11878,7 +11889,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_specific_semantics(h) ||
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
-          h->fc_staged_commit ||
+          h->fc_staged_commit || h->fe_stack_call ||
           h->threef_rom_protocol || h->threee_ram_protocol ||
           h->e0_fetch_windows != 0u ||
           h->wd_mirrors_and_ram ||
@@ -12256,6 +12267,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
          unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram || h[i].e0_fetch_windows != 0u ||
+                         h[i].fe_stack_call ||
                          h[i].threef_rom_protocol || h[i].threee_ram_protocol ||
                          mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
@@ -16526,6 +16538,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       }
       if (h->fc_staged_commit) {
          fputs("; FC staging writes to $1FF8/$1FF9 followed by a switched fetch after $1FFC", fp);
+         said = 1;
+      }
+      if (h->fe_stack_call) {
+         fputs("; FE $01FE latch switches on JSR $Dxxx from $Fxxx and restores caller bank on RTS", fp);
          said = 1;
       }
       if (h->three_bus.ports) {

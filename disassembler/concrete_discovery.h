@@ -84,6 +84,7 @@ typedef struct {
    int canonical_selector_pair;
    unsigned e0_switched_fetch_windows;
    int fc_staged_commit;
+   int fe_stack_call;
    vcsc_three_bus_trace_t three_bus;
    int threef_rom_protocol;
    int threee_ram_protocol;
