@@ -168,6 +168,31 @@ my $wmem=parse_hex_dump($wout);
 $wmem->[0x0080]==0x5A && $wmem->[0x0840]==0x5A
    or die "0840 write did not both switch bank and reach underlying memory\n";
 
+# Both banks have valid continuations without a forced JAM. Check that a
+# reachable canonical pair beats size-only inference, but a lone port or a
+# pair followed by a genuine F8 switch does not establish 0840.
+for my $case (
+   ['canonical-reads',  "\xAD\x00\x08\xAD\x40\x08\xEA\xEA\xEA", '0840'],
+   ['canonical-writes', "\x8D\x00\x08\x8D\x40\x08\xEA\xEA\xEA", '0840'],
+   ['lone-port',        "\xAD\x00\x08\xEA\xEA\xEA\xEA\xEA\xEA", undef],
+   ['f8-with-0840',     "\xAD\x00\x08\xAD\x40\x08\xAD\xF9\x1F", 'F8'],
+) {
+   my ($name,$code,$expected)=@$case;
+   my $img="\xEA" x 8192;
+   substr($img,0,1)=substr($img,4096,1)="\x00"; # not Superchip-shaped
+   substr($img,0x100,12)=$code."\x4C\x09\xF1";
+   substr($img,0x1109,3)="\x4C\x09\xF1";
+   substr($img,0x0FFA,6)=pack('v3',(0xF100) x 3);
+   substr($img,0x1FFA,6)="\0" x 6;
+   my $path=File::Spec->catfile($tmp,"$name.bin");
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   write_file($path,$img);
+   require_ok("disassemble $name",$disas,'--ignore-signature','-o',$listing,$path);
+   my ($reported)=read_file($listing) =~ /^; mapper: (.*?) \(/m;
+   defined($reported) && (defined($expected) ? $reported eq $expected : $reported ne '0840')
+      or die "$name: unexpected mapper ".($reported // 'missing')." (see $listing)\n";
+}
+
 my $visible=File::Spec->catfile($tmp,'0840-visible.bin');
 require_ok('build visible 0840 PASS/FAIL cartridge',$driver,'-I',$vcs,$source,'-o',$visible);
 my $vrom=read_file($visible);
@@ -176,19 +201,32 @@ length($vrom)==8192 && substr($vrom,4096+0x0ff8,4) eq '0840' &&
    or die "visible 0840 diagnostic lost its layout/detector pattern\n";
 
 my $s26=File::Spec->catfile($tmp,'0840-visible.s26');
-require_ok('disassemble 0840 cartridge',$disas,'-o',$s26,$visible);
-my $dis=read_file($s26);
-$dis =~ /^; mapper: 0840 \(high confidence;/m &&
-$dis =~ /^; reset\/power-on bank: 0 \(0840 hardware default\)$/m &&
-$dis =~ /^; 0840 selectors: below-window accesses with A11=1 use A6 \(\$0800->\$0, \$0840->\$1\); bank 0 powers up$/m
-   or die "vcsc-disas did not recognize 0840 semantics\n$dis";
+my $stripped=File::Spec->catfile($tmp,'0840-stripped.bin');
+my $stripped_rom=$vrom;
+substr($stripped_rom,0x1FF8,4)="\xFF" x 4;
+write_file($stripped,$stripped_rom);
+for my $mode (qw(signed blind stripped)) {
+   my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+   require_ok("disassemble 0840 cartridge ($mode)",$disas,@opts,'-o',$s26,
+              $mode eq 'stripped' ? $stripped : $visible);
+   my $dis=read_file($s26);
+   $dis =~ /^; mapper: 0840 \(high confidence;/m &&
+   $dis =~ /^; reset\/power-on bank: 0 \(0840 hardware default\)$/m &&
+   $dis =~ /^; 0840 selectors: below-window accesses with A11=1 use A6 \(\$0800->\$0, \$0840->\$1\); bank 0 powers up$/m
+      or die "vcsc-disas did not recognize 0840 semantics ($mode; see $s26)\n";
+   if ($mode ne 'signed') {
+      $dis =~ /viable canonical 0840 ports/m
+         or die "vcsc-disas did not report 0840 selector evidence ($mode; see $s26)\n";
+   }
+}
 
 my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
 my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
 make_path($rt_in,$rt_out);
 copy($visible,File::Spec->catfile($rt_in,'0840-visible.bin'))
    or die "copy 0840 roundtrip input: $!\n";
-require_ok('round-trip 0840 cartridge',$^X,$roundtrip,$rt_in,$rt_out);
+require_ok('round-trip 0840 cartridge without signatures',$^X,$roundtrip,
+           '--ignore-signature',$rt_in,$rt_out);
 read_file(File::Spec->catfile($rt_out,'0840-visible.bin')) eq $vrom
    or die "0840 disassembler round trip is not byte-exact\n";
 

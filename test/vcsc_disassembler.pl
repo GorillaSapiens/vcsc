@@ -1665,16 +1665,15 @@ for my $v (0, 2, 4) {
 write_bin(File::Spec->catfile($in, 'zerofa0_detector_prior.bin'),
    $zerofa0_detector_prior);
 
-# 0840 has the same A7 contract: broad-decoder execution needs independent
-# corroboration, and its established repeated direct-selector detector is that
-# corroboration.  F8 again has complete startup-union coverage without an F8
-# hotspot, while 0840 starts in bank 0 and uses $0840 to reach bank 1.
+# A broad 0840 alias still needs independent corroboration. F8 reaches both
+# physical banks via its startup states, not a hotspot. 0840 starts in bank 0
+# and uses $08C0 to reach bank 1, so the repeated $0800 detector must decide.
 my $m0840_detector_prior = chr(0xEA) x 8192;
 break_sc_layout(\$m0840_detector_prior);
 substr($m0840_detector_prior, 0x0000 + 0x0100, 10,
    "\xAD\x00\x08" .       # LDA $0800
    "\xAD\x00\x08" .       # repeated direct selector: established 0840 signature
-   "\xAD\x40\x08" .       # LDA $0840: select bank 1 under 0840
+   "\xAD\xC0\x08" .       # LDA $08C0: select bank 1 under 0840
    "\x60");                  # F8 bank-0 continuation
 substr($m0840_detector_prior, 0x1000 + 0x0100, 1, "\x60");
 substr($m0840_detector_prior, 0x1000 + 0x0109, 1, "\x60");

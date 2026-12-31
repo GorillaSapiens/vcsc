@@ -47,6 +47,7 @@ typedef struct {
    unsigned scenarios_run;
    unsigned scenarios_with_new_reachability;
    uint32_t input_read_mask;
+   int econobanking_selector_pair;
    int halted;
    int instruction_limit;
    int converged;
@@ -70,8 +71,8 @@ typedef struct {
 /* Execute bounded sampled concrete discovery from RESET for the already selected
  * mapper. A3 uses the abstract fixed-point state-space engine so unknown
  * inputs fork symbolically. The sampled run is normally a presentation helper;
- * for 3E+ it can also corroborate a live abstract hypothesis by witnessing
- * switched instruction fetches in multiple windows. It does not decide
+ * it can also corroborate live 3E+ and 0840 hypotheses by witnessing
+ * actual selector-dependent instruction fetches. It does not decide
  * abstract viability.
  * Here the first run uses inactive controller/console inputs; additional
  * one-active-low-input scenarios are run only for input families observed by an

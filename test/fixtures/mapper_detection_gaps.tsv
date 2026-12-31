@@ -1,5 +1,4 @@
 # Mapper, exact observed --ignore-signature result, reason the audit is not yet strict.
-0840	unknown/raw	The decoded mirror accesses do not distinguish 0840 from competing models.
 0FA0	unknown/raw	The decoded mirror accesses do not distinguish 0FA0 from competing models.
 3E	unknown/raw	Signature-blind inference leaves competing mapper models unresolved.
 3EX	unknown/raw	vcsc-disas has no 3EX model.

@@ -426,8 +426,8 @@ alias decoders can create misleadingly high counts. A selector transition that
 demonstrably avoids an old-mapping HLT/JAM/KIL and resumes valid code in the new
 mapping is especially strong control-flow evidence. Bank changes through broad
 partial-address aliases such as those of 0840/UA/0FA0 do not establish the
-mapper family on their own. For UA/UASW, the exact `$0220/$0240` bus addresses
-are stronger evidence than their other aliases. That heuristic and raw UA-family
+mapper family on their own. For 0840 and UA/UASW, the canonical bus addresses
+are stronger evidence than their other aliases. These heuristics and raw family
 signatures cannot suppress stronger selector evidence from a mapper such as F8
 using `$1FF8/$1FF9`.
 Deliberate VCSC mapper signatures and legacy raw-byte detector patterns are
@@ -565,10 +565,12 @@ The read port is not the same execution veto because code may deliberately run
 from populated cartridge RAM. Explicit VCSC SC signatures remain authoritative.
 `--mapper f8sc|f6sc|f4sc` remains available for ambiguous cases.
 0840/EconoBanking is an 8K two-bank layout whose selectors live below the
-cartridge window. `vcsc-disas` recognizes the VCSC `0840` tail signature or the
-legacy hotspot-access patterns used by current emulator detectors. It reports
-physical bank 0 as power-on, decodes the `$0800/$0840` selector families, and
-round-trips VCSC-generated 0840 images byte-exactly.
+cartridge window. `vcsc-disas` recognizes the VCSC `0840` tail signature and
+legacy hotspot-access patterns. Without signatures, it looks for reachable
+reads or writes to both `$0800` and `$0840`, with `$0840` switching execution
+into physical bank 1. A bounded run can confirm the switch when the static
+trace loses the index of a bank-call selector. A lone access or broad alias
+is not enough for this heuristic. Physical bank 0 powers on.
 
 UA and UASW are 8K two-bank layouts with alias-decoded selectors below the
 cartridge window. UA uses `(A & $1260)==$0220` for bank 0 and `==$0240` for bank
