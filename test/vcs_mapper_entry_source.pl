@@ -42,11 +42,11 @@ for my $mapper (@mapper) {
       index($text, 'empty fragment') >= 0
          or die "$mapper entry must be an empty fixed-bank hook\n";
    }
-    elsif ($mapper eq 'F0') {
-       my @step = ($text =~ /^\s*op0C\s+\$1FF0\b/gmi);
-       @step == 15
-          or die "F0 entry must contain the 15-step randomized-start bank-advance ladder\n";
-    }
+   elsif ($mapper eq 'F0') {
+      my @step = ($text =~ /^\s*op0C\s+\$1FF0\b/gmi);
+      @step == 15
+         or die "F0 entry must contain the 15-step randomized-start bank-advance ladder\n";
+   }
    elsif ($mapper eq 'WF8') {
       $text =~ /__vcsc_mapper_entry_begin:\s*lda\s+#\$00\s+sta\s+\$1FF8\s+__vcsc_mapper_entry_end:/i
          or die "WF8 entry must write \$00 to \$1FF8 to select bank 0\n";
