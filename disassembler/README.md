@@ -573,9 +573,15 @@ hotspots or alternate startup banks, and detached F4 compatibility trailers
 are not used as entry points. Fixed origins and vector placement make
 `--origin` and `--reset-bank` inapplicable.
 
-An `OMNI` signature at file offset `$7FF8` enables the model. Use
-`--mapper omni` on an unsigned image or together with `--ignore-signature`;
-signature-blind OMNI inference is not implemented.
+An `OMNI` signature at file offset `$7FF8` declares the layout. Without it,
+bounded RESET execution of a 32 KiB image looks for `JMP`/`JSR` and reads that
+reach different ROM contents than the corresponding 13-bit mirror. It also
+tracks cross-island writes, same-address RAM write/readback, and changes from
+RAM read-modify-write instructions. A write to a read-only island is reported
+but does not establish OMNI. A single mirror, access, or unexecuted operand
+cannot establish the family. The trace reports destination masks in file
+order (bit 0 is `$1000`, bit 7 is `$F000`). Use `--mapper omni` to force the
+layout when automatic evidence is insufficient.
 
 Split-address cartridge RAM is treated semantically rather than as a byte
 signature. Superchip, CBS RAM Plus/FA, CommaVid CV, WD, E7, and 3E expose

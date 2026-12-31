@@ -258,6 +258,24 @@ join(',',@vectors) eq 'NMI,RESET,IRQ/BRK' &&
 $listing =~ /^\s+JSR B2_5002\s*$/m && $listing =~ /^\s+LDA B6_D000\s*$/m
    or die "OMNI vector ownership or cross-island labels were lost\n";
 
+my $blind_in=File::Spec->catdir($tmp,'blind-in');
+my $blind_out=File::Spec->catdir($tmp,'blind-out');
+make_path($blind_in);
+my $unsigned=$vrom;
+substr($unsigned,0x7ff8,4)="\xFF" x 4;
+write_file(File::Spec->catfile($blind_in,'signed.bin'),$vrom);
+write_file(File::Spec->catfile($blind_in,'stripped.bin'),$unsigned);
+require_ok('round-trip both OMNI diagnostics without signature evidence',$^X,$roundtrip,
+   '--ignore-signature',$blind_in,$blind_out);
+for my $case (['signed',$vrom],['stripped',$unsigned]) {
+   my ($name,$bytes)=@$case;
+   my $text=read_file(File::Spec->catfile($blind_out,"$name.s26"));
+   $text =~ /^; mapper: OMNI \(high confidence;/m &&
+   $text =~ /^;   OMNI: survives; OMNI direct-island trace \(JMP=\$00, JSR=\$FE, reads=\$FF, writes=\$01; RAM readback=yes,/m &&
+   read_file(File::Spec->catfile($blind_out,"$name.bin")) eq $bytes
+      or die "$name diagnostic was not identified from OMNI execution\n";
+}
+
 # Unsigned fixture: RESET in $3000, JSR/RTS across islands, then a pointer
 # written to mutable cartridge RAM. A write to the ROM at the same 4K
 # offset must do nothing. The second JMP uses the NMOS page-wrap behavior.
@@ -267,7 +285,7 @@ make_path($forced_in);
 my $direct="\x02" x 32768;
 substr($direct,0x7ffc,2)=pack('v',0x3000);
 my @regions=(
-   [0x1000,'A2FF9A2000708D0010A9908D0110A9008D00906C0010'],
+   [0x1000,'A2FF9A2000708D0010A9908D0110A9008D0090EE02106C0010'],
    [0x3000,'A92060'],
    [0x4000,'39'], [0x4020,'AD0090C939D0036CFFB002'],
    [0x5000,'D0'], [0x50ff,'40F0'],
@@ -288,5 +306,34 @@ $direct_listing =~ /^\s+LDA B4_9000\s*$/m && $direct_listing =~ /^B6_D040:$/m &&
 $direct_listing =~ /^; video: NTSC \(dynamic stable frame measurement: 262 raw line intervals\)/m &&
 read_file(File::Spec->catfile($forced_out,'direct.bin')) eq $direct
    or die "forced OMNI lost cross-island execution, writable RAM, or exact bytes\n";
+
+my $auto_output=File::Spec->catfile($tmp,'auto-direct.s26');
+require_ok('detect unsigned OMNI with indirect JMP and cartridge-RAM RMW',$disas,
+   '-o',$auto_output,File::Spec->catfile($forced_in,'direct.bin'));
+my $auto_listing=read_file($auto_output);
+$auto_listing =~ /^; mapper: OMNI \(high confidence;/m &&
+$auto_listing =~ /OMNI direct-island trace \(JMP=\$50, JSR=\$08, reads=\$21, writes=\$11; RAM readback=yes, RAM RMW=yes;/
+   or die "unsigned OMNI did not identify the jump, call, read, write, and RMW evidence (see $auto_output)\n";
+
+# A real F4 selector plus harmless 13-bit mirrors is not OMNI. A write or
+# RMW against ROM, or reading a different byte from one written, is not RAM readback.
+my $f4_decoy="\xEA" x 32768;
+for my $bank (0..7) {
+   my $base=$bank*4096;
+   substr($f4_decoy,$base,1)=chr($bank);
+   my $code=pack('H*','A2FF9A2050D1AD60B18D0090EE80F1A9018D0110AD02102CF41F4C17F1');
+   substr($f4_decoy,$base+0x100,length($code))=$code;
+   substr($f4_decoy,$base+0x150,1)="\x60";
+   substr($f4_decoy,$base+0xffc,2)=pack('v',0xf100);
+}
+my $f4_decoy_path=File::Spec->catfile($tmp,'f4-decoy.bin');
+my $f4_decoy_listing=File::Spec->catfile($tmp,'f4-decoy.s26');
+write_file($f4_decoy_path,$f4_decoy);
+require_ok('reject OMNI-like aliases in F4 cartridge',$disas,'--ignore-signature',
+   '-o',$f4_decoy_listing,$f4_decoy_path);
+my $f4_text=read_file($f4_decoy_listing);
+$f4_text =~ /^; mapper: F4 \(/m &&
+$f4_text =~ /OMNI direct-island trace \(JMP=\$00, JSR=\$00, reads=\$00, writes=\$11; RAM readback=no, RAM RMW=no; rank=0\)/
+   or die "F4 mirror/ROM decoy produced false OMNI evidence (see $f4_decoy_listing)\n";
 
 print "OMNI 32K direct profile passed\n";

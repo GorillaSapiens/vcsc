@@ -224,6 +224,7 @@ typedef struct {
    unsigned e0_fetch_windows;
    int fc_staged_commit;
    int fe_stack_call;
+   vcsc_omni_trace_t omni;
    vcsc_three_bus_trace_t three_bus;
    int threef_rom_protocol;
    int threee_ram_protocol;
@@ -10511,8 +10512,8 @@ drain_work:
  * does not secretly turn on a stronger helper for the same mapper/bytes. */
 static int sampled_concrete_presentation_safe(const analysis_t *a)
 {
-   /* OMNI cannot win by size or signature-blind inference. Once selected,
-    * its fixed address map is known even when signature priors are disabled. */
+   /* Once OMNI is declared, forced, or independently corroborated by RESET
+    * execution, its fixed address map is known even without a signature. */
    if (a->mapper == MAP_OMNI) return 1;
    if (a->ignore_signature) return 0;
    switch (a->mapper) {
@@ -10931,7 +10932,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
       MAP_1K, MAP_2K, MAP_4K, MAP_F8, MAP_F6, MAP_F4, MAP_FA, MAP_FA2,
       MAP_DPC, MAP_WD, MAP_WDSW, MAP_FC, MAP_F0, MAP_GL, MAP_CM, MAP_E0, MAP_E7,
       MAP_3F, MAP_3E, MAP_CV, MAP_JANE, MAP_0840, MAP_UA, MAP_UASW,
-      MAP_0FA0, MAP_FE, MAP_AR, MAP_3EPLUS, MAP_3EX
+      MAP_0FA0, MAP_FE, MAP_AR, MAP_3EPLUS, MAP_3EX, MAP_OMNI
    };
    static const unsigned nin1_games[] = { 32u, 8u, 4u, 2u };
    size_t i;
@@ -10990,6 +10991,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
       size_t bs = 0u, bc = 0u;
       if (mapper_hypothesis_has_cart(detail, cart_models[i])) continue;
       if (!mapper_dimensions(cart_models[i], analysis_size, &bs, &bc)) continue;
+      if (cart_models[i] == MAP_OMNI && physical_size != 32768u) continue;
       /* 3E+ starts in physical bank 0 in the top 1K window. Inference
        * without a declaration needs a RESET entry in that window. */
       if (cart_models[i] == MAP_3EPLUS) {
@@ -11297,6 +11299,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->e0_fetch_windows = 0u;
    h->fc_staged_commit = 0;
    h->fe_stack_call = 0;
+   memset(&h->omni, 0, sizeof(h->omni));
    memset(&h->three_bus, 0, sizeof(h->three_bus));
    h->threef_rom_protocol = 0;
    h->threee_ram_protocol = 0;
@@ -11504,6 +11507,13 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                   return 0;
                }
                h->fe_stack_call = probe.concrete_available && probe.concrete.fe_stack_call;
+            }
+            if (h->mapper == MAP_OMNI && !h->explicit_signature && !h->forced) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               if (probe.concrete_available) h->omni = probe.concrete.omni;
             }
             /* All of these mappers start from a single RESET mapping.
              * Indirect bank calls can stop abstract analysis before the
@@ -12007,7 +12017,8 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
-       h->fc_staged_commit || h->fe_stack_call ||
+      h->fc_staged_commit || h->fe_stack_call ||
+       h->omni.rank != 0u ||
        h->threef_rom_protocol || h->threee_ram_protocol ||
        h->e0_fetch_windows != 0u ||
        h->wd_mirrors_and_ram ||
@@ -12034,6 +12045,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
           h->fc_staged_commit || h->fe_stack_call ||
+          h->omni.rank != 0u ||
           h->threef_rom_protocol || h->threee_ram_protocol ||
           h->e0_fetch_windows != 0u ||
           h->wd_mirrors_and_ram ||
@@ -12136,6 +12148,10 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       }
       if (h[i].mapper == MAP_3EX && !h[i].explicit_signature && !h[i].forced &&
           !h[i].threeex_extended_ram) {
+         h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+         continue;
+      }
+      if (h[i].mapper == MAP_OMNI && !h[i].explicit_signature && !h[i].forced && !h[i].omni.rank) {
          h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
          continue;
       }
@@ -12308,6 +12324,35 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       return mapper_a7_finish_unique(detail, MAPPER_SELECTION_A7_POSITIVE_EVIDENCE,
                                      legacy);
    }
+
+   /* The OMNI diagnostic's F4 fallback deliberately exercises a selector
+    * when its address-island checks fail. Strong evidence for direct islands
+    * can outweigh that path, but not an explicit layout or a switch that
+    * demonstrably avoids a halt. Weaker traces must not override real
+    * selector, cartridge-RAM, or independently executable container evidence. */
+   for (i = 0u; i < detail->cart_hypothesis_count; ++i) {
+      size_t j;
+      if (!h[i].viable || !h[i].omni.rank) continue;
+      for (j = 0u; j < detail->hypothesis_count; ++j) {
+         if (i == j || !h[j].viable) continue;
+         if (h[j].explicit_signature || h[j].state_space_switch_saves ||
+             mapper_a7_strong_protocol_signature(&h[j]) ||
+             (h[i].omni.rank == 1u && (mapper_a7_specific_semantics(&h[j]) ||
+              mapper_a7_cart_ram_semantics(&h[j]) || mapper_a7_strong_nin1_structure(&h[j])))) break;
+      }
+      if (j != detail->hypothesis_count) {
+         h[i].viable = 0;
+         h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+         continue;
+      }
+      for (j = 0u; j < detail->hypothesis_count; ++j)
+         if (i != j && h[j].viable) {
+            h[j].viable = 0;
+            h[j].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+         }
+      return mapper_a7_finish_unique(detail, MAPPER_SELECTION_A7_POSITIVE_EVIDENCE, legacy);
+   }
+   survivors = mapper_a7_survivor_count(detail);
 
    /* A distinctive multi-access protocol signature is independent evidence,
     * unlike a candidate model reinterpreting a single overlapping hotspot. */
@@ -16650,6 +16695,11 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
    emit_mapper_hypothesis_name(fp, h);
    fprintf(fp, ": %s", h->viable ? "survives" :
            (hard ? "contradicted" : (unsupported ? "suppressed" : "outcompeted")));
+   if (h->omni.jump_windows || h->omni.call_windows || h->omni.read_windows || h->omni.write_windows)
+      fprintf(fp, "; OMNI direct-island trace (JMP=$%02X, JSR=$%02X, reads=$%02X, writes=$%02X; RAM readback=%s, RAM RMW=%s; rank=%u)",
+              h->omni.jump_windows, h->omni.call_windows, h->omni.read_windows,
+              h->omni.write_windows, h->omni.ram_readback ? "yes" : "no",
+              h->omni.ram_rmw ? "yes" : "no", h->omni.rank);
    if (h->viable) {
       int said = 0;
       if (h->mapper == MAP_3EPLUS && multiple_windows(h->threeeplus_rom_windows)) {

@@ -1,2 +1,1 @@
 # Mapper, exact observed --ignore-signature result, reason the audit is not yet strict.
-OMNI	F4	The direct OMNI model requires the OMNI signature or --mapper omni; signature-blind inference is not implemented.

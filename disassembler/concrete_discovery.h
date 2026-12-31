@@ -73,6 +73,16 @@ typedef struct {
 } vcsc_three_bus_trace_t;
 
 typedef struct {
+   uint8_t jump_windows;       /* Destination masks in OMNI file order. */
+   uint8_t call_windows;
+   uint8_t read_windows;
+   uint8_t write_windows;      /* Includes ignored writes to ROM. */
+   uint8_t ram_readback;
+   uint8_t ram_rmw;
+   uint8_t rank;               /* 0: insufficient, 1: corroborated, 2: strong. */
+} vcsc_omni_trace_t;
+
+typedef struct {
    unsigned instructions;
    unsigned rom_instruction_starts;
    unsigned rom_data_bytes_read;
@@ -85,6 +95,7 @@ typedef struct {
    unsigned e0_switched_fetch_windows;
    int fc_staged_commit;
    int fe_stack_call;
+   vcsc_omni_trace_t omni;
    vcsc_three_bus_trace_t three_bus;
    int threef_rom_protocol;
    int threee_ram_protocol;

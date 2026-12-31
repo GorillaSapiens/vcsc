@@ -12,6 +12,7 @@
 
 namespace {
 constexpr unsigned kMaxInstructions = 250000;
+constexpr unsigned kOmniMaxInstructions = 500000; // Allow a full RAM clear and scan before the display loop.
 constexpr unsigned kConvergenceInstructions = 16384;
 constexpr unsigned kBaselineVblankAssertions = 10;
 constexpr unsigned kButtonPhaseVblankAssertions = 10;
@@ -152,7 +153,8 @@ public:
       unsigned instructions;
       unsigned executed = 0;
       unsigned stale = 0;
-      for (instructions = 0; instructions < kMaxInstructions; ++instructions) {
+      const unsigned limit = mapper_ == VCSC_VIDEO_MAP_OMNI ? kOmniMaxInstructions : kMaxInstructions;
+      for (instructions = 0; instructions < limit; ++instructions) {
          update_scripted_inputs(instructions);
          const unsigned starts_before = result_->rom_instruction_starts +
                                         result_->ram_instruction_starts;
@@ -164,6 +166,9 @@ public:
          current_data_reads_ = 0;
          wd_current_ram_reads_ = 0u;
          current_cart_write_ = false;
+         omni_ram_read_address_ = 0u;
+         omni_readback_pending_ = false;
+         omni_new_ram_access_ = false;
          threee_ram_read_ = false;
          threeex_different_read_ = false;
          pending_count_ = 0;
@@ -204,6 +209,11 @@ public:
             break;
          }
          ++executed;
+         if (mapper_ == VCSC_VIDEO_MAP_OMNI && !seeded_) {
+            note_omni_transfer(opcode);
+            if (!current_cart_write_ && omni_readback_pending_)
+               result_->omni.ram_readback = 1u;
+         }
          if (mapper_ == kMapFE && !seeded_ && !result_->fe_stack_call)
             note_fe_stack_call(pc, opcode, sp_before);
          if (fc_switched_fetch) result_->fc_staged_commit = 1;
@@ -236,7 +246,10 @@ public:
             else if (std::strcmp(mnemonic, "BRK") == 0) ++interrupt_depth_;
             else if (std::strcmp(mnemonic, "RTI") == 0 && interrupt_depth_ != 0u) --interrupt_depth_;
          }
-         if (result_->rom_instruction_starts + result_->ram_instruction_starts == starts_before)
+         // Clearing or checking the entire OMNI RAM island can repeat the
+         // same instructions thousands of times before reaching the program.
+         if (!omni_new_ram_access_ &&
+             result_->rom_instruction_starts + result_->ram_instruction_starts == starts_before)
             ++stale;
          else
             stale = 0;
@@ -253,6 +266,8 @@ public:
          }
       }
       result_->instructions = executed;
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI && !seeded_ && !result_->halted)
+         rank_omni_trace();
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
       const auto &trace = result_->three_bus;
       result_->threef_rom_protocol = mapper_ == kMap3F && trace.ports == 2u &&
@@ -264,7 +279,7 @@ public:
          result_->e0_switched_fetch_windows = e0_fetch_windows_;
       result_->wd_mirrors_and_ram = wd_config_changed_ && wd_ram_readback_ &&
                                    wd_tia_mirrors_.count() >= kWdMinTiaMirrorRegisters;
-      if (instructions == kMaxInstructions) result_->instruction_limit = 1;
+      if (instructions == limit) result_->instruction_limit = 1;
       result_->final_pc = cpu_.GetPC();
       result_->final_a = cpu_.GetA();
       result_->final_x = cpu_.GetX();
@@ -324,6 +339,14 @@ private:
    size_t current_rom_physical_ = static_cast<size_t>(-1);
    vcsc_mapper_config_t current_mapper_config_at_fetch_ = 0u;
    unsigned current_len_ = 1;
+   std::bitset<4096> omni_ram_written_{};
+   std::bitset<4096> omni_ram_read_{};
+   uint16_t omni_ram_read_address_ = 0u;
+   bool omni_readback_pending_ = false;
+   bool omni_new_ram_access_ = false;
+   size_t omni_transfer_from_ = 0u;
+   size_t omni_transfer_to_ = 0u;
+   uint8_t omni_transfer_opcode_ = 0u;
    uint32_t current_data_source_ = VCSC_CONCRETE_NO_SOURCE;
    uint8_t current_data_value_ = 0;
    unsigned current_data_reads_ = 0;
@@ -826,6 +849,50 @@ private:
       return bank_ < bank_count_ && *physical < rom_size_;
    }
 
+   void note_omni_transfer(uint8_t opcode)
+   {
+      const size_t physical = current_rom_physical_;
+      if (omni_transfer_opcode_) {
+         if ((physical >> 12) != omni_transfer_to_) omni_transfer_opcode_ = 0u;
+         else {
+            // Calls may enter identical prologues. Look for an executed byte
+            // that differs before leaving this island, not just at its entry.
+            const size_t off = physical & 0x0fffu;
+            if (off + current_len_ <= 4096u &&
+                std::memcmp(rom_ + physical, rom_ + omni_transfer_from_ * 4096u + off, current_len_) != 0) {
+               auto &mask = omni_transfer_opcode_ == 0x20u ? result_->omni.call_windows
+                                                          : result_->omni.jump_windows;
+               mask |= 1u << omni_transfer_to_;
+               omni_transfer_opcode_ = 0u;
+            }
+         }
+      }
+      if (opcode == 0x20u || opcode == 0x4cu || opcode == 0x6cu) {
+         size_t to;
+         if (physical < rom_size_ && map_cart(cpu_.GetPC(), &to) && (physical >> 12) != (to >> 12)) {
+            omni_transfer_from_ = physical >> 12;
+            omni_transfer_to_ = to >> 12;
+            omni_transfer_opcode_ = opcode;
+         }
+      }
+   }
+
+   void rank_omni_trace()
+   {
+      auto &t = result_->omni;
+      const unsigned code = t.jump_windows | t.call_windows;
+      const unsigned reads = t.read_windows & 0xfeu;
+      const unsigned windows = code | reads;
+      const bool multiple = (windows & (windows - 1u)) != 0u;
+      const bool paired_ram = t.ram_readback || t.ram_rmw;
+      if (multiple && code && (paired_ram || ((code & (code - 1u)) && (reads & (reads - 1u)))))
+         t.rank = 2u;
+      else if ((code && (reads || paired_ram)) ||
+               (multiple && (code || paired_ram || (t.write_windows & 1u))) ||
+               std::bitset<8>(reads).count() >= 3u)
+         t.rank = 1u;
+   }
+
    uint8_t cart_peek(uint16_t bus) const
    {
       if (mapper_ == VCSC_VIDEO_MAP_OMNI && vcsc_omni_ram_address(bus))
@@ -991,6 +1058,21 @@ private:
       const uint8_t value = cart_peek(bus);
       const uint16_t delta = static_cast<uint16_t>(bus - bus_address(current_pc_));
       const bool fetch_byte = delta < current_len_;
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI && !seeded_ && !fetch_byte &&
+          current_rom_physical_ < rom_size_) {
+         const size_t from = current_rom_physical_ & ~size_t(0x0fffu);
+         const size_t to = vcsc_omni_file_offset(bus);
+         const size_t off = to & 0x0fffu;
+         const bool different = value != rom_[from + off];
+         if (different && (to >> 12) != (from >> 12))
+            result_->omni.read_windows |= 1u << (to >> 12);
+         if (vcsc_omni_ram_address(bus)) {
+            omni_ram_read_address_ = bus;
+            omni_readback_pending_ |= different && omni_ram_written_.test(off);
+            omni_new_ram_access_ |= !omni_ram_read_.test(off);
+            omni_ram_read_.set(off);
+         }
+      }
       if (threee_ram_selected() && bus < 0x1800u) {
          const size_t index = threee_ram_index(bus);
          if (bus >= 0x1400u) {
@@ -1027,7 +1109,22 @@ private:
    void cart_write(uint16_t bus, uint8_t value)
    {
       if (mapper_ == VCSC_VIDEO_MAP_OMNI) {
-         if (vcsc_omni_ram_address(bus)) cart_ram_[bus & 0x0fffu] = value;
+         const size_t to = vcsc_omni_file_offset(bus);
+         const size_t off = to & 0x0fffu;
+         const bool ram = vcsc_omni_ram_address(bus);
+         current_cart_write_ = true;
+         if (!seeded_ && current_rom_physical_ < rom_size_) {
+            const size_t from = current_rom_physical_ & ~size_t(0x0fffu);
+            if ((to >> 12) != (from >> 12))
+               result_->omni.write_windows |= 1u << (to >> 12);
+            if (ram) {
+               if (omni_ram_read_address_ == bus && cart_ram_[off] != value && value != rom_[from + off])
+                  result_->omni.ram_rmw = 1u;
+               omni_new_ram_access_ |= !omni_ram_written_.test(off);
+               omni_ram_written_.set(off);
+            }
+         }
+         if (ram) cart_ram_[off] = value;
          return;
       }
       size_t threeeplus_index;
@@ -1296,6 +1393,13 @@ static unsigned merge_run(size_t rom_size,
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->fc_staged_commit |= src.fc_staged_commit;
    dst->fe_stack_call |= src.fe_stack_call;
+   dst->omni.jump_windows |= src.omni.jump_windows;
+   dst->omni.call_windows |= src.omni.call_windows;
+   dst->omni.read_windows |= src.omni.read_windows;
+   dst->omni.write_windows |= src.omni.write_windows;
+   dst->omni.ram_readback |= src.omni.ram_readback;
+   dst->omni.ram_rmw |= src.omni.ram_rmw;
+   dst->omni.rank = std::max(dst->omni.rank, src.omni.rank);
    for (unsigned port = 0u; port < 2u; ++port) {
       const unsigned bit = 1u << port;
       if (!(src.three_bus.ports & bit)) continue;
