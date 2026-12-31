@@ -216,6 +216,7 @@ typedef struct {
    size_t state_space_specific_selectors;
    size_t state_space_bank_changes;
    size_t state_space_cart_ram_accesses;
+   int cv_write_port;
    size_t state_space_switch_saves;
    unsigned eff_ports;
    unsigned threeeplus_rom_windows;
@@ -5676,6 +5677,7 @@ typedef struct {
    size_t viable_specific_selectors;
    size_t viable_bank_changes;
    size_t viable_cart_ram_accesses;
+   int viable_cv_write_port;
    size_t viable_switch_saves;
    unsigned viable_eff_ports;
    unsigned viable_threeeplus_rom_windows;
@@ -6733,6 +6735,14 @@ typedef enum {
 #define SPEC_MAPPER_EVIDENCE_EFF_SDA       0x40u
 #define SPEC_MAPPER_EVIDENCE_EFF_SAMPLE    0x80u
 #define SPEC_MAPPER_EVIDENCE_EFF_PORTS     0xe0u
+#define SPEC_MAPPER_EVIDENCE_CV_WRITE      0x100u
+
+/* Only called for a proven direction-correct cartridge RAM access. */
+static unsigned spec_cart_ram_evidence(const analysis_t *a, unsigned access)
+{
+   return SPEC_MAPPER_EVIDENCE_CART_RAM |
+      (a->mapper == MAP_CV && access == ACCESS_WRITE ? SPEC_MAPPER_EVIDENCE_CV_WRITE : 0u);
+}
 
 typedef struct {
    size_t to;
@@ -6750,7 +6760,7 @@ typedef struct {
    uint8_t queued;
    uint8_t kind;
    uint8_t weak_exit;
-   uint8_t mapper_evidence;
+   uint16_t mapper_evidence;
    uint8_t threeeplus_rom_window;
    abstract_state_t state;
 } spec_fp_state_t;
@@ -7094,6 +7104,7 @@ static void spec_mark_viable_mapper_evidence(const spec_fp_t *fp,
       if (e & SPEC_MAPPER_EVIDENCE_SPECIFIC) ++ctx->viable_specific_selectors;
       if (e & SPEC_MAPPER_EVIDENCE_BANK_CHANGE) ++ctx->viable_bank_changes;
       if (e & SPEC_MAPPER_EVIDENCE_CART_RAM) ++ctx->viable_cart_ram_accesses;
+      if (e & SPEC_MAPPER_EVIDENCE_CV_WRITE) ctx->viable_cv_write_port = 1;
       if (e & SPEC_MAPPER_EVIDENCE_SWITCH_SAVE) ++ctx->viable_switch_saves;
       ctx->viable_eff_ports |= e & SPEC_MAPPER_EVIDENCE_EFF_PORTS;
       ctx->viable_threeeplus_rom_windows |= fp->states[i].threeeplus_rom_window;
@@ -7486,7 +7497,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                continue;
             }
             if (mapper_specific_cart_ram_access(a, mapper_config, effective, access))
-               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_CART_RAM;
+               fp.states[si].mapper_evidence |= spec_cart_ram_evidence(a, access);
             if (first_count && hc == SPEC_HW_CANONICAL) {
                ++ctx->canonical_hardware_accesses;
                ctx->plausibility_score += 2;
@@ -7501,7 +7512,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
             if (mapper_specific_cart_ram_access_proven(a, mapper_config,
                                                        &item.state, mode, operand,
                                                        access))
-               fp.states[si].mapper_evidence |= SPEC_MAPPER_EVIDENCE_CART_RAM;
+               fp.states[si].mapper_evidence |= spec_cart_ram_evidence(a, access);
          }
       }
 
@@ -10490,6 +10501,8 @@ static int mapper_tail_signature_matches(const uint8_t *rom, size_t size,
    if (size < 8u) return 0;
    p = rom + size - 8u;
    switch (mapper) {
+   case MAP_2K: return size == 2048u && memcmp(p, "2K\0\0", 4u) == 0;
+   case MAP_4K: return size == 4096u && memcmp(p, "4K\0\0", 4u) == 0;
    case MAP_CV: return memcmp(p, "CV\0\0", 4u) == 0;
    case MAP_F8: return memcmp(p, "F8\0\0", 4u) == 0 ||
                        memcmp(p, "F8SC", 4u) == 0;
@@ -11028,6 +11041,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->state_space_specific_selectors = 0u;
    h->state_space_bank_changes = 0u;
    h->state_space_cart_ram_accesses = 0u;
+   h->cv_write_port = 0;
    h->state_space_switch_saves = 0u;
    h->threeeplus_rom_windows = 0u;
    h->threeeplus_fetch_windows = 0u;
@@ -11164,6 +11178,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
             h->state_space_specific_selectors += vctx.viable_specific_selectors;
             h->state_space_bank_changes += vctx.viable_bank_changes;
             h->state_space_cart_ram_accesses += vctx.viable_cart_ram_accesses;
+            h->cv_write_port |= vctx.viable_cv_write_port;
             h->state_space_switch_saves += vctx.viable_switch_saves;
             h->eff_ports |= vctx.viable_eff_ports;
             h->threeeplus_rom_windows |= vctx.viable_threeeplus_rom_windows;
@@ -11572,12 +11587,10 @@ static int mapper_a7_strong_protocol_signature(const mapper_hypothesis_t *h)
    return h->mapper == MAP_FC || h->mapper == MAP_3E;
 }
 
-/* CV and WD overlay ordinary cartridge/TIA address space with mapper-owned
- * RAM.  Direction-correct traffic under those hypothetical models is not
- * independent evidence by itself: otherwise the model can prove itself by
- * relabeling an ordinary access as RAM.  Their established static signatures
- * provide the independent corroboration needed before RAM traffic gets an A7
- * vote. */
+/* Generic cartridge RAM accesses in these models require corroboration:
+ * an ordinary ROM read should not become evidence just by relabeling it as
+ * RAM. CV write-port stores are tracked separately and ranked below explicit
+ * mapper declarations. */
 static int mapper_a7_cart_ram_semantics(const mapper_hypothesis_t *h)
 {
    if (h->state_space_cart_ram_accesses == 0u) return 0;
@@ -11654,7 +11667,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
 {
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
-   if (h->explicit_signature || h->detector_signature ||
+   if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
        h->generated_mapper_selectors != 0u ||
        h->state_space_switch_saves != 0u)
       return 1;
@@ -11674,6 +11687,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
    return h->state_space_switch_saves != 0u ||
           mapper_a7_specific_semantics(h) ||
           mapper_a7_cart_ram_semantics(h) ||
+          h->cv_write_port ||
           mapper_a7_credible_complete_coverage(h) ||
           h->explicit_signature ||
           h->detector_signature;
@@ -11996,6 +12010,21 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
                                            legacy);
       }
    }
+
+   /* An intentional store to CV's write alias has a useful effect on CV but
+    * not on plain ROM. Prefer CV after stronger selector evidence and exact
+    * declarations, without relying on a signature or allowing reads alone. */
+   for (i = 0u; i < detail->cart_hypothesis_count; ++i)
+      if (h[i].viable && h[i].cv_write_port) {
+         size_t j;
+         for (j = 0u; j < detail->hypothesis_count; ++j)
+            if (j != i && h[j].viable) {
+               h[j].viable = 0;
+               h[j].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+            }
+         return mapper_a7_finish_unique(detail, MAPPER_SELECTION_A7_POSITIVE_EVIDENCE,
+                                        legacy);
+      }
 
    /* Four or more independently executable constituents are positive container
     * structure, not merely another hypothetical decoder.  Prefer the finest
@@ -16215,6 +16244,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
          fprintf(fp, "; %zu direction-correct cartridge-RAM access%s",
                  h->state_space_cart_ram_accesses,
                  h->state_space_cart_ram_accesses == 1u ? "" : "es");
+         said = 1;
+      }
+      if (h->cv_write_port) {
+         fputs("; viable CV write to $1400-$17FF", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

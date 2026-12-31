@@ -107,18 +107,57 @@ index($vrom,pack('C*',0x99,0x00,0xF4))>=0
    or die "visible CV diagnostic lost its fixed layout/signatures\n";
 
 my $s26=File::Spec->catfile($tmp,'cv-visible.s26');
-require_ok('disassemble CV cartridge',$disas,'-o',$s26,$visible);
-my $dis=read_file($s26);
-$dis =~ /^; mapper: CV \(high confidence;/m &&
-$dis =~ /^; CV cartridge RAM: read \$1000-\$13FF, write \$1400-\$17FF \(1024 bytes\)$/m
-   or die "vcsc-disas did not recognize CV/RAM layout\n$dis";
+for my $mode ('normal', '--ignore-signature') {
+   my @opts = $mode eq 'normal' ? () : ($mode);
+   require_ok("disassemble CV cartridge ($mode)",$disas,@opts,'-o',$s26,$visible);
+   my $dis=read_file($s26);
+   $dis =~ /^; mapper: CV \(high confidence;/m &&
+   $dis =~ /^; CV cartridge RAM: read \$1000-\$13FF, write \$1400-\$17FF \(1024 bytes\)$/m
+      or die "vcsc-disas did not recognize CV/RAM layout ($mode)\n$dis";
+}
+
+# Synthetic images exercise the address test without a CV tail or Stella's
+# indexed-store fingerprint. Each program ends in a self-loop in the upper 2K.
+for my $case (
+   ['absolute',        "\x8D\x00\x14", 'CV'],          # STA $1400
+   ['mirror_end',      "\x8D\xFF\xF7", 'CV'],          # STA $F7FF
+   ['unknown_x',       "\x9D\x00\x35", 'CV'],          # STA $3500,X (all X in range)
+   ['reads_only',      "\xAD\x00\x10\xAD\x00\x14", 'unbanked 2K'],
+   ['wrong_alias',     "\x8D\xFF\x13", 'unbanked 2K'], # STA $13FF
+   ['above_alias',     "\x8D\x00\x18", 'unbanked 2K'], # STA $1800
+   ['crossing_index',  "\x99\xFF\x17", 'unbanked 2K'], # STA $17FF,Y
+   ['rmw',             "\xEE\x00\x14", 'unbanked 2K'], # INC $1400
+   ['unreachable',    "\x4C\x00\xF8\x99\x00\xF4", 'unbanked 2K'],
+   ['declared_2k',     "\x8D\x00\x14", 'unbanked 2K', "2K\0\0"],
+   ['declared_4k',     "\x8D\x00\x14", 'unbanked 4K', "4K\0\0", 1],
+) {
+   my ($name, $program, $mapper, $signature, $prefixed) = @$case;
+   my $fixture = "\xFF" x 2048;
+   my $loop = pack('Cv', 0x4C, 0xF800 + length($program));
+   substr($fixture,0,length($program.$loop),$program.$loop);
+   substr($fixture,0x7FA,6,pack('v3',(0xF800) x 3));
+   substr($fixture,0x7F8,4,$signature) if defined $signature;
+   $fixture = ("\0" x 2048) . $fixture if $prefixed;
+   my $path=File::Spec->catfile($tmp,"cv-$name.bin");
+   open(my $fh,'>:raw',$path) or die "write $path: $!\n";
+   print {$fh} $fixture;
+   close($fh) or die "close $path: $!\n";
+   for my $mode (defined $signature ? ('normal', '--ignore-signature') : ('--ignore-signature')) {
+      my @opts = $mode eq 'normal' ? () : ($mode);
+      my $expected = defined($signature) && @opts ? 'CV' : $mapper;
+      require_ok("disassemble CV fixture $name ($mode)",$disas,@opts,'-o',$s26,$path);
+      my $dis=read_file($s26);
+      $dis =~ /^; mapper: \Q$expected\E \(/m
+         or die "CV fixture $name ($mode) did not identify as $expected\n$dis";
+   }
+}
 
 my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
 my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
 make_path($rt_in,$rt_out);
 my $rt_bin=File::Spec->catfile($rt_in,'cv-visible.bin');
 copy($visible,$rt_bin) or die "copy CV roundtrip input: $!\n";
-require_ok('round-trip CV cartridge',$^X,$roundtrip,$rt_in,$rt_out);
+require_ok('round-trip CV cartridge without signatures',$^X,$roundtrip,'--ignore-signature',$rt_in,$rt_out);
 read_file(File::Spec->catfile($rt_out,'cv-visible.bin')) eq $vrom
    or die "CV disassembler round trip is not byte-exact\n";
 

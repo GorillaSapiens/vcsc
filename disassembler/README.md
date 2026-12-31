@@ -479,10 +479,12 @@ supports Stella's 4096-byte CV preservation form: the final 2K are the actual RO
 the first 1K seeds cartridge RAM, and the intervening 1K is preserved storage.
 A byte-identical doubled 2K CV dump is handled by the same 4K storage path. Both
 forms are emitted so the complete original input round-trips byte-for-byte.
-Direction-correct traffic in the hypothetical CV RAM window is not, by itself,
-automatic-CV evidence: ordinary ROM traffic can occupy the same addresses, so
-RAM semantics get an A7 vote only after an independent CV signature establishes
-the family.
+Without a signature, a store on a viable RESET path to the CV write window
+(`$1400-$17FF` on the 6507 bus, including mirrors such as `$F400-$F7FF`)
+is evidence for CV: the same store would do nothing to plain ROM. An indexed
+store counts only when its effective address is known or every possible index
+stays in that window. Reads and read-modify-write instructions do not establish
+CV on their own. Explicit mapper declarations take precedence over this heuristic.
 FA2 is the Harmony extension of the same split-RAM idea. VCSC supports clean native 24K (six-bank) and 28K (seven-bank) payloads: `$1FF5-$1FFA` and optional `$1FFB` directly select 4K banks, bank 0 powers up, and the 256-byte RAM ports remain write `$1000-$10FF` / read `$1100-$11FF`. `--mapper fa2` accepts those native payload sizes. The optional Harmony `$1FF4` flash-persistence service and 29K/32K wrapper forms are not part of the core VCSC FA2 output contract.
 
 
