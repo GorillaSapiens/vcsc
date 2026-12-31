@@ -19,6 +19,38 @@ The [plain 2K and 4K diagnostics](unbanked/) serve as unbanked references.
 They check RIOT RAM startup and display the same PASS/FAIL screen with a
 `2K` or `4K` label. Both are covered by signature-blind mapper detection tests.
 
+## Diagnostic coverage by mapper
+
+| Mapper profiles | Public diagnostic |
+| --- | --- |
+| `2K`, `4K` | [Unbanked references](unbanked/) |
+| `4KSC` | [Superchip RAM](4ksc/) |
+| `F8`, `F8SC`, `F6`, `F6SC`, `F4`, `F4SC` | [F8/F6/F4 family](f864/) |
+| `BF`, `BFSC`, `DF`, `DFSC`, `EF`, `EFSC` | [BF/DF/EF family](bef/) |
+| `EFF` | [EEPROM diagnostic](eff/) |
+| `0840` | [EconoBanking](0840/) |
+| `0FA0` | [Fotomania](0fa0/) |
+| `3E` | [Tigervision 3E](3e/) |
+| `3E+` | [Tigervision 3E+](3e+/) |
+| `3EX` | [Maximum-size 3EX](3ex_max/) |
+| `3F` | [Tigervision 3F](3f/) |
+| `CV` | [CommaVid](cv/) |
+| `DPC` | [Display Processor Chip](dpc/) |
+| `E0` | [Parker Brothers E0](e0/) |
+| `F0` | [Dynacom Megaboy](f0/) |
+| `FA` | [CBS RAM Plus](fa_ram_plus/) |
+| `FA2` | [Harmony FA2](fa2/) |
+| `FC` | [Amiga Power Play](fc/) |
+| `FE` | [Activision SCABS](fe/) |
+| `JANE` | [Atari JANE](jane/) |
+| `OMNI` | [OmniCart](omni/) |
+| `SB` | [Superbank](sb/) |
+| `UA`, `UASW` | [UA and swapped UA](ua/) |
+| `WD` | [Wickstead Design](wd/) |
+| `X07` | [AtariAge X07](x07/) |
+
+The matrix below describes the individual self-tests and their variants.
+
 Every diagnostic here except `standard_renderer/` displays the white 48×11
 [`splash.png`](splash.png) graphic at the top center, including the maximum-size
 diagnostics' blue WAIT frames. The shared [`splash.c26`](splash.c26) raster uses

@@ -9,16 +9,21 @@
 
 `test/test.pl` is the single test runner for this tree.
 
-`mapper_hygiene.pl` checks every `libraries/vcs/*/mapper.c26` for exactly one
-1–4-byte ASCII alphanumeric `$signature` inside its cartridge declaration,
-rejects duplicate signatures, and checks Markdown signature catalogs against
-the dynamically discovered profiles. Multiple recognized signatures listed
-together identify a catalog; single-profile descriptions are not catalogs.
-It runs in the full e2e suite, not the chess iteration gate. Run its parser and
-incomplete-catalog mutation checks with `perl test/mapper_hygiene.pl --self-test`.
+`mapper_hygiene.pl` discovers mapper families from `libraries/vcs/*/mapper*.c26`.
+It checks signature declarations and Markdown catalogs, requires a documented
+public diagnostic for each family, and builds those diagnostics in an isolated
+directory. It verifies the linked signature and checks the actual mapper name
+reported by `vcsc-disas --ignore-signature` (not just whether disassembly exits
+successfully).
+
+The full e2e suite runs this audit. Known detection gaps are reported and pinned
+to their exact observed result in `fixtures/mapper_detection_gaps.tsv`; new
+failures and stale entries fail the test. To require every mapper to detect
+correctly, run `perl test/mapper_hygiene.pl --strict`. Run only the parser and
+catalog mutation checks with `perl test/mapper_hygiene.pl --self-test`.
 
 The complete public mapper-signature catalog is `2K\0\0`, `4K\0\0`, `4KSC`,
-`F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`, `FA\0\0`,
+`F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`, `FA\0\0`, `FA2\0`,
 `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`, `E0\0\0`,
 `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`,
 `FC\0\0`, `SB\0\0`, and `X07\0`; short names are ASCII-NUL padded unless the mapper
