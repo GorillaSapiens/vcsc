@@ -208,7 +208,7 @@ bank255 void main(void) {
       beq.same @extended_ram_ok
       lda #$e3
       sta failure
-@extended_ram_ok:
+      @extended_ram_ok:
       lda #0
       sta $3f
    }
