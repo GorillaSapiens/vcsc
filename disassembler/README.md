@@ -409,8 +409,8 @@ four-bank cart this uses the low two bits. `$3F` selects a bank without
 writing a TIA register, and software can use `$40-$7F` for ordinary TIA I/O
 without changing banks. A `$3F` write alone does not distinguish 3F from 3E.
 Without signatures, the trace records `$3E` and `$3F` write ranges and accesses
-to mirrored WSYNC and RSYNC offsets (for example `$42` and `$43`). A read at
-those offsets accesses a TIA read register, not the sync strobe. A viable
+to mirrored VBLANK and WSYNC offsets (for example `$41` and `$42`). A read at
+those offsets accesses a TIA read register, not VBLANK or the WSYNC strobe. A viable
 RESET run can favor 3F when in-range `$3F` writes change lower-window code,
 the program uses the sync mirrors, and no `$3E` write is observed. Writes to
 other low TIA ports still switch banks in the model but do not count as

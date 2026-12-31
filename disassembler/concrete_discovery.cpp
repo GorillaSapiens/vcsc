@@ -677,9 +677,9 @@ private:
    void note_three_sync_mirror(uint16_t bus, bool write)
    {
       const unsigned reg = bus & 0x3fu;
-      if (!three_family() || bus < 0x40u || (reg != 2u && reg != 3u)) return;
+      if (!three_family() || bus < 0x40u || (reg != 1u && reg != 2u)) return;
       auto &mask = write ? result_->three_bus.sync_mirror_writes : result_->three_bus.sync_mirror_reads;
-      mask |= 1u << (reg - 2u);
+      mask |= 1u << (reg - 1u);
    }
 
    static size_t fe_bank_from_data(uint8_t value)

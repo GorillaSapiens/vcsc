@@ -91,7 +91,8 @@ my @cases=(
 # use only the canonical selector and mirrored sync addresses.
 for my $case (
    ['wsync-mirror', "\xA9\x01\x85\x3F", "\x85\x42", 1],
-   ['rsync-mirror', "\xA9\x01\x85\x3F", "\x85\x43", 1],
+   ['vblank-mirror', "\xA9\x01\x85\x3F", "\x85\x41", 1],
+   ['rsync-mirror', "\xA9\x01\x85\x3F", "\x85\x43", 0],
    ['sync-read',    "\xA9\x01\x85\x3F", "\xA5\x42", 1],
    ['unmirrored',   "\xA9\x01\x85\x3F", "\x85\x02", 0],
    ['unrelated',    "\xA9\x01\x85\x3F", "\x85\x49", 0],
@@ -248,7 +249,7 @@ $map";
       my $listing=read_file($s26);
       $listing =~ /^; mapper: \Q$m\E \(high confidence;/m &&
       $listing =~ /\$3F selector values \$00-\$02/ &&
-      $listing =~ /TIA WSYNC\/RSYNC mirror offsets observed/ &&
+      $listing =~ /TIA VBLANK\/WSYNC mirror offsets observed/ &&
       ($m eq '3F' ? $listing =~ /3F \$3F ROM switching with mirrored sync I\/O/ :
          $listing =~ /\$3E selector values \$00-\$01/ &&
          $listing =~ /3E split-RAM readback after \$3E selection/)

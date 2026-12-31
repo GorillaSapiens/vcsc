@@ -68,7 +68,7 @@ typedef struct {
    uint8_t ports;              /* bits 0/1: writes to $3E/$3F */
    uint8_t min_value[2];
    uint8_t max_value[2];
-   uint8_t sync_mirror_reads;  /* bits 0/1: WSYNC/RSYNC address offsets */
+   uint8_t sync_mirror_reads;  /* bits 0/1: VBLANK/WSYNC address offsets */
    uint8_t sync_mirror_writes;
 } vcsc_three_bus_trace_t;
 

@@ -16534,7 +16534,7 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
             fprintf(fp, "; $%02X selector values $%02X-$%02X", 0x3eu + port,
                     h->three_bus.min_value[port], h->three_bus.max_value[port]);
          if (h->three_bus.sync_mirror_reads || h->three_bus.sync_mirror_writes)
-            fprintf(fp, "; TIA WSYNC/RSYNC mirror offsets observed (reads=$%X, writes=$%X; bits 0/1)",
+            fprintf(fp, "; TIA VBLANK/WSYNC mirror offsets observed (reads=$%X, writes=$%X; bits 0/1)",
                     h->three_bus.sync_mirror_reads, h->three_bus.sync_mirror_writes);
          said = 1;
       }
