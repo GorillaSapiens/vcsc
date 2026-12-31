@@ -74,6 +74,7 @@ typedef struct {
    unsigned scenarios_with_new_reachability;
    uint32_t input_read_mask;
    int canonical_selector_pair;
+   int wd_mirrors_and_ram;
    int halted;
    int instruction_limit;
    int converged;
@@ -97,9 +98,9 @@ typedef struct {
 /* Execute bounded sampled concrete discovery from RESET for the already selected
  * mapper. A3 uses the abstract fixed-point state-space engine so unknown
  * inputs fork symbolically. The sampled run is normally a presentation helper;
- * it can also corroborate live 3E+, 0840 and 0FA0 hypotheses by witnessing
- * actual selector-dependent instruction fetches. It does not decide
- * abstract viability.
+ * it can also corroborate live mapper hypotheses by witnessing actual
+ * selector-dependent fetches or WD's TIA-mirror and split-RAM usage. It does
+ * not decide abstract viability.
  * Here the first run uses inactive controller/console inputs; additional
  * one-active-low-input scenarios are run only for input families observed by an
  * already executed path. rom_exec_start,

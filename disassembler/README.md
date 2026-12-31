@@ -317,7 +317,12 @@ and eight fixed four-segment arrangements selected by reads from TIA `$30-$3F`.
 The cartridge also contains 64 bytes of RAM, read at `$1000-$103F` and written
 at `$1040-$107F`. Stella uses two names for the two known file layouts: `WD` is
 the corrected 8192-byte image and is recognized by the distinctive `LDA $39;
-JMP` byte signature; `WDSW` is the historical 8195-byte preservation dump. Both
+JMP` byte signature. Without signatures, a bounded run from a viable WD RESET
+path can establish WD by observing an arrangement change, accesses to at least
+four distinct TIA register offsets through mirrors at `$0040` or above, and
+reading a RAM byte back through `$1000-$103F` after writing its corresponding
+`$1040-$107F` alias. None of those clues qualifies on its own. `WDSW` is the
+historical 8195-byte preservation dump. Both
 run through the same WD hardware model. For WDSW analysis, physical 1K chunks 2
 and 3 are interpreted in the corrected logical order used by Stella, while
 source emission keeps the original file order and retains the three non-emulated
@@ -538,9 +543,9 @@ unpredictable read-from-write-port value and overwrites the backing byte; writin
 the write alias stores normally. Consequently a 6502 RMW is legal on either
 alias. It is retained as a diagnostic count but is neutral mapper evidence—never
 a veto and never positive family proof. Only pure direction-correct accesses may
-contribute positive RAM evidence, and CV/WD still require independent family
-evidence so a hypothetical RAM overlay cannot prove itself from accesses it
-reinterprets. Provenance is invalidated whenever an exact or finite-index write
+contribute positive RAM evidence. Ordinary ROM reads cannot establish CV or WD
+just because an alternative model would reinterpret them as RAM. Provenance is
+invalidated whenever an exact or finite-index write
 may alter a backing RAM byte; unresolved indirect destructive accesses drop the
 affected split-RAM provenance conservatively.
 

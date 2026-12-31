@@ -218,6 +218,36 @@ my $mmem=parse_hex_dump($mout);
 $mmem->[0x0081]==0x3B
    or die "WD simulator no longer exposes non-ABI hardware arrangement 3 to manual assembly\n";
 
+# The startup path in physical chunk 3 remains viable under both WD and F8.
+# Distinguish the behavioral signature from each of its incidental parts.
+my $mirrors="\x85\x46\x85\x47\x85\x48\x85\x49";
+my $ram="\x8D\x7F\x10\xAD\x3F\x10";
+for my $case (
+   ['combined',       "\xA5\x39".$mirrors.$ram, 'WD'],
+   ['mirror-read',    "\xA5\x79".$mirrors.$ram, undef],
+   ['repeated-reg',   "\xA5\x39".("\x85\x46" x 8).$ram, undef],
+   ['reversed-ports', "\xA5\x39".$mirrors."\x8D\x3F\x10\xAD\x7F\x10", undef],
+   ['different-byte', "\xA5\x39".$mirrors."\x8D\x7F\x10\xAD\x3E\x10", undef],
+   ['rmw-not-store',  "\xA5\x39".$mirrors."\xEE\x7F\x10\xAD\x3F\x10", undef],
+   ['f8-hotspot',     "\xA5\x39".$mirrors.$ram."\xAD\xF9\x1F", 'F8'],
+) {
+   my ($name,$code,$expected)=@$case;
+   my $image="\xEA" x 8192;
+   substr($image,0,1)=substr($image,4096,1)="\0"; # not Superchip-shaped
+   my $loop=pack('Cv',0x4C,0xFD00+length($code));
+   substr($image,0xD00,length($code)+3)=$code.$loop;
+   substr($image,0x1D00+length($code),3)=$loop;
+   substr($image,0xFFA,6)=pack('v3',(0xFD00) x 3);
+   substr($image,0x1FFA,6)="\0" x 6;
+   my $path=File::Spec->catfile($tmp,"$name.bin");
+   my $listing=File::Spec->catfile($tmp,"$name.s26");
+   write_file($path,$image);
+   require_ok("disassemble WD evidence fixture $name",$disas,'--ignore-signature','-o',$listing,$path);
+   my ($reported)=read_file($listing) =~ /^; mapper: (.*?) \(/m;
+   defined($reported) && (defined($expected) ? $reported eq $expected : $reported ne 'WD')
+      or die "$name: unexpected mapper ".($reported // 'missing')." (see $listing)\n";
+}
+
 my $visible=File::Spec->catfile($tmp,'wd-visible.bin');
 my $visible_map=File::Spec->catfile($tmp,'wd-visible.map');
 require_ok('build visible WD PASS/FAIL cartridge',$driver,'-I',$vcs,
@@ -232,18 +262,31 @@ $vmap =~ /RODATA\.bank0\.__vcsc_object\$cart_type_glyphs.*bank=bank0/s &&
 $vmap =~ /generic-jsr=\$048\b.*\bentries=0\s+jmp=0\s+jsr=0\b/
    or die "visible WD diagnostic is not using bank0 display data plus the fixed descriptor ABI\n";
 my $s26=File::Spec->catfile($tmp,'wd-visible.s26');
-require_ok('disassemble WD cartridge',$disas,'-o',$s26,$visible);
-my $dis=read_file($s26);
-$dis =~ /^; mapper: WD \(high confidence;/m &&
-$dis =~ /^; reset\/power-on bank: 3 \(WD configuration-0 vector bank\)$/m &&
-$dis =~ /^; WD cartridge RAM: read \$1000-\$103F, write \$1040-\$107F \(64 bytes\)$/m &&
-$dis =~ /^; WD selector reads: TIA \$30-\$3F choose one of eight four-segment 1K arrangements$/m
-   or die "vcsc-disas did not retain the actual eight-arrangement WD hardware semantics\n$dis";
+my $stripped=File::Spec->catfile($tmp,'wd-stripped.bin');
+my $stripped_rom=$vrom;
+substr($stripped_rom,-8,4)="\xFF" x 4;
+write_file($stripped,$stripped_rom);
+for my $mode (qw(signed blind stripped)) {
+   my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+   require_ok("disassemble WD cartridge ($mode)",$disas,@opts,'-o',$s26,
+              $mode eq 'stripped' ? $stripped : $visible);
+   my $dis=read_file($s26);
+   $dis =~ /^; mapper: WD \(high confidence;/m &&
+   $dis =~ /^; reset\/power-on bank: 3 \(WD configuration-0 vector bank\)$/m &&
+   $dis =~ /^; WD cartridge RAM: read \$1000-\$103F, write \$1040-\$107F \(64 bytes\)$/m &&
+   $dis =~ /^; WD selector reads: TIA \$30-\$3F choose one of eight four-segment 1K arrangements$/m
+      or die "vcsc-disas did not retain WD hardware semantics ($mode; see $s26)\n";
+   if ($mode ne 'signed') {
+      $dis =~ /WD arrangement change, mirrored TIA I\/O and split-RAM readback observed/m
+         or die "vcsc-disas did not report WD I/O evidence ($mode; see $s26)\n";
+   }
+}
 my $rt_in=File::Spec->catdir($tmp,'roundtrip-in');
 my $rt_out=File::Spec->catdir($tmp,'roundtrip-out');
 make_path($rt_in,$rt_out);
 copy($visible,File::Spec->catfile($rt_in,'wd-visible.bin')) or die "copy WD roundtrip input: $!\n";
-require_ok('round-trip WD cartridge',$^X,$roundtrip,$rt_in,$rt_out);
+require_ok('round-trip WD cartridge without signatures',$^X,$roundtrip,
+           '--ignore-signature',$rt_in,$rt_out);
 read_file(File::Spec->catfile($rt_out,'wd-visible.bin')) eq $vrom
    or die "WD disassembler round trip is not byte-exact\n";
 

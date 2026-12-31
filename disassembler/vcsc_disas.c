@@ -219,6 +219,7 @@ typedef struct {
    int cv_write_port;
    unsigned ua_evidence;
    unsigned canonical_selector_ports;
+   int wd_mirrors_and_ram;
    size_t state_space_switch_saves;
    unsigned eff_ports;
    unsigned threeeplus_rom_windows;
@@ -11094,6 +11095,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->cv_write_port = 0;
    h->ua_evidence = UA_NO_EVIDENCE;
    h->canonical_selector_ports = 0u;
+   h->wd_mirrors_and_ram = 0;
    h->state_space_switch_saves = 0u;
    h->threeeplus_rom_windows = 0u;
    h->threeeplus_fetch_windows = 0u;
@@ -11254,6 +11256,17 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                }
                if (probe.concrete_available && probe.concrete.canonical_selector_pair)
                   h->canonical_selector_ports = SPEC_MAPPER_EVIDENCE_PORT_PAIR;
+            }
+            /* A WD selector alone can be ordinary TIA traffic. A bounded
+             * run can corroborate a live RESET path that reaches a selector,
+             * even when abstract flow can't follow the delayed bankcall. */
+            if (h->mapper == MAP_WD && !h->explicit_signature && !h->forced &&
+                vctx.viable_specific_selectors != 0u) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               h->wd_mirrors_and_ram = probe.concrete_available && probe.concrete.wd_mirrors_and_ram;
             }
             /* The abstract walk cannot always resolve descriptor-driven
              * indirect calls. Corroborate a live 3E+ startup that reaches
@@ -11643,7 +11656,8 @@ static size_t mapper_a7_survivor_count(const mapper_refinement_t *detail)
 
 static int mapper_a7_specific_semantics(const mapper_hypothesis_t *h)
 {
-   return h->state_space_specific_selectors != 0u ||
+   /* A state-changing WD read can be a normal TIA read on competing carts. */
+   return (!mapper_is_wd_family(h->mapper) && h->state_space_specific_selectors != 0u) ||
           h->generated_mapper_selectors != 0u;
 }
 
@@ -11668,8 +11682,10 @@ static int mapper_a7_cart_ram_semantics(const mapper_hypothesis_t *h)
 {
    if (h->state_space_cart_ram_accesses == 0u) return 0;
    if (h->kind != MAPPER_HYPOTHESIS_CART) return 1;
-   if (h->mapper == MAP_CV || h->mapper == MAP_WD ||
-       h->mapper == MAP_E7 || h->mapper == MAP_GL)
+   if (h->mapper == MAP_WD)
+      return h->detector_signature || h->explicit_signature ||
+             h->state_space_switch_saves != 0u || h->generated_mapper_selectors != 0u;
+   if (h->mapper == MAP_CV || h->mapper == MAP_E7 || h->mapper == MAP_GL)
       return h->detector_signature || h->explicit_signature ||
              h->state_space_switch_saves != 0u ||
              h->state_space_specific_selectors != 0u ||
@@ -11748,6 +11764,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
    if (h->kind == MAPPER_HYPOTHESIS_NIN1)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
+       h->wd_mirrors_and_ram ||
        h->ua_evidence != UA_NO_EVIDENCE ||
        mapper_a7_canonical_selector_pair(h) ||
        h->generated_mapper_selectors != 0u ||
@@ -11770,6 +11787,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_specific_semantics(h) ||
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
+          h->wd_mirrors_and_ram ||
           h->ua_evidence != UA_NO_EVIDENCE ||
           mapper_a7_canonical_selector_pair(h) ||
           mapper_a7_credible_complete_coverage(h) ||
@@ -12095,13 +12113,14 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       }
    }
 
-   /* Prefer these canonical ports after stronger selector evidence and exact
+   /* Prefer these I/O patterns after stronger selector evidence and exact
     * declarations. A tie is not a reason to choose a mapper or eliminate F8. */
    {
       size_t best = detail->hypothesis_count;
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
-         unsigned rank = h[i].cv_write_port || mapper_a7_canonical_selector_pair(&h[i])
+         unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram ||
+                         mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
          if (rank > best_rank) {
             best = i;
@@ -16353,6 +16372,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       if (mapper_a7_canonical_selector_pair(h)) {
          fputs(h->mapper == MAP_0840 ? "; viable canonical 0840 ports $0800/$0840 switch to bank 1" :
                "; viable canonical 0FA0 ports $0FA0/$0FC0 switch to bank 0", fp);
+         said = 1;
+      }
+      if (h->wd_mirrors_and_ram) {
+         fputs("; WD arrangement change, mirrored TIA I/O and split-RAM readback observed", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

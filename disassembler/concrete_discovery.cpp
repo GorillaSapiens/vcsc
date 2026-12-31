@@ -1,6 +1,7 @@
 #include "concrete_discovery.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -16,6 +17,7 @@ constexpr unsigned kBaselineVblankAssertions = 10;
 constexpr unsigned kButtonPhaseVblankAssertions = 10;
 constexpr unsigned kButtonFallbackPressAt = 8192;
 constexpr unsigned kButtonFallbackReleaseAt = 16384;
+constexpr unsigned kWdMinTiaMirrorRegisters = 4u;
 constexpr uint64_t kCyclesPerLine = 76;
 constexpr int kMap1K = VCSC_VIDEO_MAP_1K;
 constexpr int kMap2K = VCSC_VIDEO_MAP_2K;
@@ -154,6 +156,8 @@ public:
          current_data_source_ = VCSC_CONCRETE_NO_SOURCE;
          current_data_value_ = 0;
          current_data_reads_ = 0;
+         wd_current_ram_reads_ = 0u;
+         wd_current_cart_write_ = false;
          pending_count_ = 0;
          uint8_t opcode = peek_opcode(pc);
          current_opcode_ = opcode;
@@ -177,6 +181,9 @@ public:
          ++executed;
          virtual_cycles_ += delta;
          apply_pending();
+         /* Reads made by a store or RMW do not demonstrate RAM readback. */
+         if (!wd_current_cart_write_ && (wd_current_ram_reads_ & wd_ram_writes_) != 0u)
+            wd_ram_readback_ = true;
          if (current_rom_physical_ != static_cast<size_t>(-1) &&
              current_rom_physical_ < rom_size_ &&
              conditional_branch_opcode(opcode) &&
@@ -214,6 +221,8 @@ public:
       }
       result_->instructions = executed;
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
+      result_->wd_mirrors_and_ram = wd_config_changed_ && wd_ram_readback_ &&
+                                   wd_tia_mirrors_.count() >= kWdMinTiaMirrorRegisters;
       if (instructions == kMaxInstructions) result_->instruction_limit = 1;
       result_->final_pc = cpu_.GetPC();
       result_->final_a = cpu_.GetA();
@@ -279,6 +288,12 @@ private:
    uint8_t wd_config_ = 0u;
    bool wd_pending_ = false;
    uint8_t wd_pending_config_ = 0u;
+   bool wd_config_changed_ = false;
+   std::bitset<64> wd_tia_mirrors_;
+   uint64_t wd_current_ram_reads_ = 0u;
+   uint64_t wd_ram_writes_ = 0u;
+   bool wd_current_cart_write_ = false;
+   bool wd_ram_readback_ = false;
    uint16_t fc_pending_ = 0u;
    uint8_t e0_segment_[3] = { 4u, 5u, 6u };
    uint8_t gl_segment_[4] = { 0u, 0u, 0u, 0u };
@@ -809,6 +824,8 @@ private:
       const uint8_t value = cart_peek(bus);
       const uint16_t delta = static_cast<uint16_t>(bus - bus_address(current_pc_));
       const bool fetch_byte = delta < current_len_;
+      if (mapper_is_wd() && bus <= 0x103fu && !fetch_byte)
+         wd_current_ram_reads_ |= UINT64_C(1) << (bus & 0x3fu);
       if (rom_value && !fetch_byte) {
          rom_data_read_[physical] = 1u;
          current_data_source_ = static_cast<uint32_t>(physical);
@@ -828,6 +845,7 @@ private:
    void cart_write(uint16_t bus, uint8_t value)
    {
       size_t threeeplus_index;
+      if (mapper_is_wd()) wd_current_cart_write_ = true;
       if ((mapper_ == kMapFA || mapper_ == kMapFA2) && bus >= 0x1000u && bus <= 0x10ffu) {
          cart_ram_[bus & 0xffu] = value;
       }
@@ -839,6 +857,11 @@ private:
       }
       else if (mapper_is_wd() && bus >= 0x1040u && bus <= 0x107fu) {
          cart_ram_[bus & 0x3fu] = value;
+         const char *m = mos6502::GetCode(current_opcode_);
+         /* An RMW of either alias is not a normal split-port store. */
+         if (m && (std::strcmp(m, "STA") == 0 || std::strcmp(m, "STX") == 0 ||
+                   std::strcmp(m, "STY") == 0 || std::strcmp(m, "SAX") == 0))
+            wd_ram_writes_ |= UINT64_C(1) << (bus & 0x3fu);
       }
       else if (mapper_ == kMapGL) {
          size_t ri;
@@ -896,9 +919,14 @@ private:
             result_->input_read_mask |= kInputINPT0 << (reg - 0x08u);
             value = inpt_[reg - 0x08u];
          }
-         if (mapper_is_wd() && reg >= 0x30u && reg <= 0x3fu) {
-            wd_pending_ = true;
-            wd_pending_config_ = static_cast<uint8_t>(reg & 7u);
+         if (mapper_is_wd()) {
+            const uint16_t page_offset = bus & 0xffu;
+            if (page_offset >= 0x30u && page_offset <= 0x3fu) {
+               wd_pending_ = true;
+               wd_pending_config_ = static_cast<uint8_t>(reg & 7u);
+            } else if (bus >= 0x40u && (reg & 0x0fu) <= 0x0du) {
+               wd_tia_mirrors_.set(reg & 0x0fu);
+            }
          }
          fe_observe_access(bus, value);
          return value;
@@ -957,6 +985,8 @@ private:
       three_write_selector(bus, value);
       if (tia_selected(bus)) {
          const uint16_t reg = static_cast<uint16_t>(bus & 0x3fu);
+         if (mapper_is_wd() && bus >= 0x40u && reg <= 0x2cu)
+            wd_tia_mirrors_.set(reg);
          if (reg == 0x01u) {
             const bool asserted = (value & 0x02u) != 0u;
             if (asserted && (!vblank_value_known_ || !vblank_asserted_))
@@ -1006,6 +1036,7 @@ private:
       }
       pending_count_ = 0;
       if (wd_pending_) {
+         wd_config_changed_ |= wd_config_ != wd_pending_config_;
          wd_config_ = wd_pending_config_;
          wd_pending_ = false;
       }
@@ -1067,6 +1098,7 @@ static unsigned merge_run(size_t rom_size,
    dst->instructions += src.instructions;
    dst->input_read_mask |= src.input_read_mask;
    dst->canonical_selector_pair |= src.canonical_selector_pair;
+   dst->wd_mirrors_and_ram |= src.wd_mirrors_and_ram;
    dst->halted |= src.halted;
    dst->instruction_limit |= src.instruction_limit;
    dst->converged |= src.converged;
