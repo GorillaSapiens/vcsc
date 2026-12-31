@@ -1365,6 +1365,41 @@ migration comments exist. `context_history_format.pl` and `addons_vim.pl` print 
   frame-count/line expectations that were calibrated to the old model
   (262 raw lines; shifted entry lines) in affected tests/oracles.
 
+**95. Compiler-managed 3E+ `swapram` does not validate end to end.**
+
+- The public `3E+/mapper.c26` no longer declares `mem swapram`; a minimal
+  fixture fails at the declaration with `unexpected IDENTIFIER`:
+
+  ```c26
+  instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=3)
+  swapram uint8_t slot;
+  bank0 void main(void) { slot := 0x5a; while (1) { } }
+  ```
+
+- To test past that failure, add a test-local declaration immediately after the
+  `instantiate`: `mem swapram { $size:0x20000 $bank_size:0x0200
+  $read_window:0x1000 $write_window:0x1200 $rw $swapram };`. Link with `-Map` to
+  verify the object's logical ID and run `vcsc-sim --map MAP --trace=2` to
+  verify the actual write to `$003E`; a read of the same lvalue isn't an
+  independent check. A sweep of all 256 IDs found `$00–$7F` emitted exactly and
+  `$80–$FF` emitted as `$00–$7F` (e.g. `$FF` emitted `$7F`). The helper shifts
+  `ptr1+1` but ignores bit 0 of `arg0`, so it never actually selects segments
+  2 or 3. All 256 per-ID lvalue write/read checks returned the written value
+  because both helper paths lost the same bit. Padding was split across object
+  files; the `$FF` probe used 511 bytes because a full final 512-byte object
+  hit `invalid swapram placement for BSS.swapram` at exact capacity.
+- The 256 IDs are selector values, **not** independent storage. In a combined
+  fixture, writing `$A5` at offset zero through ID `$40` replaced the `$5A`
+  previously stored through ID `$00`. Both select physical RAM bank 0 in
+  different CPU segments. Stella and `vcsc-sim` both model 64 physical
+  512-byte banks (32 KiB). Also, a real `$FF` write to `$3E` from startup ROM
+  replaces segment 3 before the next opcode fetch; restoring the selector's
+  high bit alone would therefore break a helper executing in that segment.
+- An uninitialized global `swapram uint8_t slot[257]` produced 256 startup
+  zero writes; `[511]` did the same. The write trace was exact for lengths
+  1, 255, 256, and 512. Test the writes or pre-dirty the RAM: initially zero
+  simulator RAM can hide the shortened `swapram_zero` operation.
+
 
 ### Follow-up suite verification
 
