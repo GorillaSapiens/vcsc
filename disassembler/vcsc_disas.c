@@ -218,6 +218,8 @@ typedef struct {
    size_t state_space_cart_ram_accesses;
    size_t state_space_switch_saves;
    unsigned eff_ports;
+   unsigned threeeplus_rom_windows;
+   unsigned threeeplus_fetch_windows;
    size_t bank_account_size;
    size_t bank_account_count;
    size_t bank_account_required;
@@ -5676,6 +5678,7 @@ typedef struct {
    size_t viable_cart_ram_accesses;
    size_t viable_switch_saves;
    unsigned viable_eff_ports;
+   unsigned viable_threeeplus_rom_windows;
    uint8_t *bank_evidence;
    size_t bank_evidence_count;
 } spec_context_t;
@@ -6748,6 +6751,7 @@ typedef struct {
    uint8_t kind;
    uint8_t weak_exit;
    uint8_t mapper_evidence;
+   uint8_t threeeplus_rom_window;
    abstract_state_t state;
 } spec_fp_state_t;
 
@@ -7092,6 +7096,7 @@ static void spec_mark_viable_mapper_evidence(const spec_fp_t *fp,
       if (e & SPEC_MAPPER_EVIDENCE_CART_RAM) ++ctx->viable_cart_ram_accesses;
       if (e & SPEC_MAPPER_EVIDENCE_SWITCH_SAVE) ++ctx->viable_switch_saves;
       ctx->viable_eff_ports |= e & SPEC_MAPPER_EVIDENCE_EFF_PORTS;
+      ctx->viable_threeeplus_rom_windows |= fp->states[i].threeeplus_rom_window;
    }
 }
 
@@ -7157,6 +7162,7 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
        * processing so a self-edge that widens it can schedule another pass. */
       fp.states[si].queued = 0u;
       fp.states[si].kind = SPEC_NODE_UNSET;
+      fp.states[si].threeeplus_rom_window = 0u;
       bi = item.bank;
       off = item.off;
       runtime_pc = item.pc;
@@ -7334,6 +7340,15 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                                     &threef_value_known, &threef_successor_config,
                                     &threef_explicit_ref, &threee_ram_ref)) {
          threef_switched = 1;
+         if (a->mapper == MAP_3EPLUS && threef_value_known && !threee_ram_ref) {
+            uint8_t selector;
+            /* Only count proven, in-range ROM selections that actually change
+             * a window. A 3E/3F-style write or a no-op is not enough. */
+            if (threef_store_value(&item.state, opcode, &selector) &&
+                (selector & 0x3fu) < a->bank_count &&
+                threef_successor_config != mapper_config)
+               fp.states[si].threeeplus_rom_window |= (uint8_t)(1u << (selector >> 6));
+         }
          if (ctx->counted && threef_explicit_ref) ++ctx->mapper_switches;
       }
       else if (flow == FLOW_NEXT &&
@@ -10345,10 +10360,9 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
    }
 }
 
-static int run_concrete_discovery(analysis_t *a)
+static int collect_concrete_discovery(analysis_t *a)
 {
    size_t bi;
-   if (!sampled_concrete_presentation_safe(a)) return 1;
    a->concrete_rom_exec = (uint8_t *)calloc(a->rom_size, 1);
    a->concrete_rom_pc = (uint16_t *)calloc(a->rom_size, sizeof(*a->concrete_rom_pc));
    a->concrete_rom_data_read = (uint8_t *)calloc(a->rom_size, 1);
@@ -10382,6 +10396,29 @@ static int run_concrete_discovery(analysis_t *a)
       }
    }
    return 1;
+}
+
+static int run_concrete_discovery(analysis_t *a)
+{
+   return !sampled_concrete_presentation_safe(a) || collect_concrete_discovery(a);
+}
+
+static int multiple_windows(unsigned mask)
+{
+   return (mask & (mask - 1u)) != 0u;
+}
+
+static unsigned threeeplus_switched_fetch_windows(const analysis_t *a)
+{
+   unsigned windows = 0u;
+   size_t i;
+   if (!a->concrete_available) return 0u;
+   /* Every ROM window initially holds bank 0 (or RAM). Fetches from other
+    * banks prove that the executable's selector values control those slots. */
+   for (i = a->bank_size; i < a->rom_size; ++i)
+      if (a->concrete_rom_exec[i])
+         windows |= 1u << threeeplus_slot(a->concrete_rom_pc[i]);
+   return windows;
 }
 
 static int trace_analysis(analysis_t *a, const options_t *opt)
@@ -10665,7 +10702,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
       MAP_1K, MAP_2K, MAP_4K, MAP_F8, MAP_F6, MAP_F4, MAP_FA, MAP_FA2,
       MAP_DPC, MAP_WD, MAP_WDSW, MAP_FC, MAP_F0, MAP_GL, MAP_CM, MAP_E0, MAP_E7,
       MAP_3F, MAP_3E, MAP_CV, MAP_JANE, MAP_0840, MAP_UA, MAP_UASW,
-      MAP_0FA0, MAP_FE, MAP_AR
+      MAP_0FA0, MAP_FE, MAP_AR, MAP_3EPLUS
    };
    static const unsigned nin1_games[] = { 32u, 8u, 4u, 2u };
    size_t i;
@@ -10724,6 +10761,12 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
       size_t bs = 0u, bc = 0u;
       if (mapper_hypothesis_has_cart(detail, cart_models[i])) continue;
       if (!mapper_dimensions(cart_models[i], analysis_size, &bs, &bc)) continue;
+      /* 3E+ starts in physical bank 0 in the top 1K window. Inference
+       * without a declaration needs a RESET entry in that window. */
+      if (cart_models[i] == MAP_3EPLUS) {
+         uint16_t reset = (uint16_t)(read_word(analysis_rom + 0x03fcu) & 0x1fffu);
+         if (reset < 0x1c00u || reset >= 0x1ffau) continue;
+      }
       if (!mapper_hypothesis_add_cart(detail, cart_models[i], analysis_rom,
                                       analysis_size, 0))
          return 0;
@@ -10986,6 +11029,8 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->state_space_bank_changes = 0u;
    h->state_space_cart_ram_accesses = 0u;
    h->state_space_switch_saves = 0u;
+   h->threeeplus_rom_windows = 0u;
+   h->threeeplus_fetch_windows = 0u;
    h->generated_mapper_selectors = 0u;
    h->evaluated = 0;
    h->viable = 0;
@@ -11121,6 +11166,21 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
             h->state_space_cart_ram_accesses += vctx.viable_cart_ram_accesses;
             h->state_space_switch_saves += vctx.viable_switch_saves;
             h->eff_ports |= vctx.viable_eff_ports;
+            h->threeeplus_rom_windows |= vctx.viable_threeeplus_rom_windows;
+            /* The abstract walk cannot always resolve descriptor-driven
+             * indirect calls. Corroborate a live 3E+ startup that reaches
+             * the selector port with actual mapped instruction fetches.
+             * This witness does not depend on the ROM signature or rescue
+             * an abstract RESET contradiction. */
+            if (h->mapper == MAP_3EPLUS && !h->explicit_signature && !h->forced &&
+                vctx.viable_specific_selectors != 0u &&
+                !multiple_windows(h->threeeplus_rom_windows)) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               h->threeeplus_fetch_windows |= threeeplus_switched_fetch_windows(&probe);
+            }
             h->hotspots += (int)vctx.viable_mapper_accesses;
             h->cross_bank_switches += vctx.viable_bank_changes;
             h->switch_avoided_halts += vctx.viable_switch_saves;
@@ -11699,6 +11759,14 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       if (h[i].evaluated) ++detail->tested;
       if (!h[i].state_space_evaluated || !h[i].state_space_viable) {
          h[i].reject_reason = MAPPER_REJECT_A7_HARD_CONTRADICTION;
+         continue;
+      }
+      /* Without a declaration, require evidence of independent 1K windows.
+       * A single $3F port write also fits legacy 3F/3E or unused TIA space. */
+      if (h[i].mapper == MAP_3EPLUS && !h[i].explicit_signature &&
+          !multiple_windows(h[i].threeeplus_rom_windows) &&
+          !multiple_windows(h[i].threeeplus_fetch_windows)) {
+         h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
          continue;
       }
       h[i].viable = 1;
@@ -16112,6 +16180,16 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
            (hard ? "contradicted" : (unsupported ? "suppressed" : "outcompeted")));
    if (h->viable) {
       int said = 0;
+      if (h->mapper == MAP_3EPLUS && multiple_windows(h->threeeplus_rom_windows)) {
+         fprintf(fp, "; viable ROM switches in multiple 1K windows (mask $%X)",
+                 h->threeeplus_rom_windows);
+         said = 1;
+      }
+      else if (h->mapper == MAP_3EPLUS && multiple_windows(h->threeeplus_fetch_windows)) {
+         fprintf(fp, "; observed switched ROM fetches in multiple 1K windows (mask $%X)",
+                 h->threeeplus_fetch_windows);
+         said = 1;
+      }
       if (h->state_space_switch_saves != 0u) {
          fprintf(fp, "; %zu viable bank switch%s avoid HLT/JAM/KIL",
                  h->state_space_switch_saves,

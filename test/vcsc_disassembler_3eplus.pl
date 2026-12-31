@@ -23,6 +23,13 @@ sub slurp {
    return do { local $/; <$fh> };
 }
 
+sub write_rom {
+   my ($path, $bytes) = @_;
+   open my $fh, '>:raw', $path or die "write $path: $!\n";
+   print {$fh} $bytes;
+   close $fh or die "close $path: $!\n";
+}
+
 sub run {
    my ($log, @command) = @_;
    my $pid = fork();
@@ -48,6 +55,38 @@ $diagnostic =~ /^; mapper: 3E\+ \(/m &&
    $diagnostic =~ /^; bank 6: .*origin \$1800/m
    or die "3E+ diagnostic mapper, geometry, or decoded bank windows are wrong\n";
 
+# Require the same mapper selection when signature priors are disabled and
+# when the bytes of the signature are actually absent. Both paths round-trip.
+my $no_signature = slurp("$tmp/signed/diagnostic.bin");
+substr($no_signature, -8, 4, "\xff" x 4);
+write_rom("$tmp/unsigned/diagnostic.bin", $no_signature);
+for my $case (['signed-blind', 'signed', '--ignore-signature'],
+              ['unsigned-auto', 'unsigned'], ['unsigned-blind', 'unsigned', '--ignore-signature']) {
+   my ($name, $input, @options) = @$case;
+   run("$tmp/$name.log", $^X, $roundtrip, @options, "$tmp/$input", "$tmp/$name");
+   my $text = slurp("$tmp/$name/diagnostic.s26");
+   $text =~ /^; mapper: 3E\+ \(/m &&
+      $text =~ /^; physical banks: 8 x 1024 bytes$/m &&
+      $text =~ /^;   3E\+: survives; (?:observed switched ROM fetches|viable ROM switches) in multiple 1K windows/m
+      or die "$name diagnostic did not establish 3E+ from switched execution\n";
+}
+
+# A plain 4K image can have a plausible bank-0 3E+ reset vector in its data
+# and even a live $3F write under that interpretation, without using banking.
+make_path("$tmp/decoy");
+my $decoy = "\xff" x 4096;
+my $loop = pack('C*', 0xa9, 0x41, 0x85, 0x3f, 0x4c, 0x04, 0xfc);
+substr($decoy, 0, length($loop), $loop);
+substr($decoy, 0x0c00, length($loop), $loop);
+substr($decoy, $_, 2, pack('v', 0xfc00)) for (0x03fc, 0x0ffc);
+write_rom("$tmp/decoy/decoy.bin", $decoy);
+run("$tmp/decoy.log", $^X, $roundtrip, '--ignore-signature',
+   "$tmp/decoy", "$tmp/decoy-output");
+my $decoy_source = slurp("$tmp/decoy-output/decoy.s26");
+$decoy_source =~ /^; mapper: unbanked 4K \(/m &&
+   $decoy_source =~ /^; hypothesis state-space: 3E\+ startups=1 live=1\b/m
+   or die "one-window decoy should remain plain 4K even with a live 3E+ hypothesis\n";
+
 # Unsigned 64-bank image: exercise the entire selector byte, including $FF
 # selecting ROM bank 63 in the currently executing window. The terminal JMP
 # is reached only if two different windows alias the same 512-byte RAM bank
@@ -65,12 +104,11 @@ substr($rom, 0, length($startup), $startup);
 substr($rom, 0x3fa, 6, pack('v3', (0x1c00) x 3));
 substr($rom, 1024, 3, pack('C*', 0x4c, 0x00, 0x10)); # JMP $1000
 substr($rom, 63 * 1024 + length($startup), 3, pack('C*', 0x4c, 0x00, 0x10));
-open my $fh, '>:raw', "$tmp/unsigned/selector.bin" or die "write ROM: $!\n";
-print {$fh} $rom;
-close $fh or die "close ROM: $!\n";
-run("$tmp/unsigned.log", $^X, $roundtrip, '--mapper', '3e+',
-   "$tmp/unsigned", "$tmp/unsigned-output");
-my $selector = slurp("$tmp/unsigned-output/selector.s26");
+make_path("$tmp/forced");
+write_rom("$tmp/forced/selector.bin", $rom);
+run("$tmp/forced.log", $^X, $roundtrip, '--mapper', '3e+',
+   "$tmp/forced", "$tmp/forced-output");
+my $selector = slurp("$tmp/forced-output/selector.s26");
 $selector =~ /^; mapper: 3E\+ \(/m &&
    $selector =~ /^; physical banks: 64 x 1024 bytes$/m &&
    $selector =~ /^; bank 1: .*origin \$1000, score 100\b/m &&

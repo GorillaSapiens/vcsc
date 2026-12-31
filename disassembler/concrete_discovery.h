@@ -68,9 +68,11 @@ typedef struct {
 } vcsc_concrete_result_t;
 
 /* Execute bounded sampled concrete discovery from RESET for the already selected
- * mapper.  This is a secondary dynamic-code/presentation helper, not the A3
- * mapper-hypothesis executor and not mapper-selection evidence.  A3 uses the
- * abstract fixed-point state-space engine so unknown inputs fork symbolically.
+ * mapper. A3 uses the abstract fixed-point state-space engine so unknown
+ * inputs fork symbolically. The sampled run is normally a presentation helper;
+ * for 3E+ it can also corroborate a live abstract hypothesis by witnessing
+ * switched instruction fetches in multiple windows. It does not decide
+ * abstract viability.
  * Here the first run uses inactive controller/console inputs; additional
  * one-active-low-input scenarios are run only for input families observed by an
  * already executed path. rom_exec_start,

@@ -511,8 +511,12 @@ physical ROM bank through `$3F` or a 512-byte RAM bank through `$3E`. Bits 7–6
 select the window, and bits 5–0 select the bank. The lower half of a RAM
 window is the read alias, and the upper half is the write alias. Reset starts
 in physical ROM bank 0 in the top window. Automatic selection recognizes the
-VCSC `3E+\0` tail signature before applying size heuristics; use `--mapper
-3e+` for an unsigned image.
+VCSC `3E+\0` tail signature before applying size heuristics. Without that
+signature (or with `--ignore-signature`), inference requires a live RESET
+path and evidence of ROM selection in multiple 1K windows. A bounded run can
+corroborate switched instruction fetches when indirect bank calls limit the
+static trace. A single `$3F` write is not enough; use `--mapper 3e+` if an
+unsigned image does not exercise enough of the mapper to distinguish it.
 
 FE/SCABS is modeled as two 4K physical banks with the mapper's delayed
 `$01FE` stack-bus latch. Released FE cartridges use a JSR idiom: the low return
