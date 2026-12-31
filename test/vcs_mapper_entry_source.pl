@@ -29,7 +29,7 @@ my %selector = (
    FA2=>0x1ff5, JANE=>0x1ff1, '0840'=>0x0800, UA=>0x0220,
    UASW=>0x0240, '0FA0'=>0x0fc0, WD=>0x0039,
 );
-my @mapper = qw(F8 F8SC F6 F6SC F4 F4SC FA DPC FA2 JANE 0840 UA UASW 0FA0 WD 3F 3E 3EX FC F0 E0);
+my @mapper = qw(F8 F8SC F6 F6SC F4 F4SC FA DPC FA2 JANE 0840 UA UASW 0FA0 WD 3F 3E 3EX FC F0 WF8 E0);
 my $install_manifest = read_file(File::Spec->catfile($repo, qw(packaging install.manifest)));
 my @spec;
 for my $mapper (@mapper) {
@@ -42,10 +42,14 @@ for my $mapper (@mapper) {
       index($text, 'empty fragment') >= 0
          or die "$mapper entry must be an empty fixed-bank hook\n";
    }
-   elsif ($mapper eq 'F0') {
-      my @step = ($text =~ /^\s*op0C\s+\$1FF0\b/gmi);
-      @step == 15
-         or die "F0 entry must contain the 15-step randomized-start bank-advance ladder\n";
+    elsif ($mapper eq 'F0') {
+       my @step = ($text =~ /^\s*op0C\s+\$1FF0\b/gmi);
+       @step == 15
+          or die "F0 entry must contain the 15-step randomized-start bank-advance ladder\n";
+    }
+   elsif ($mapper eq 'WF8') {
+      $text =~ /__vcsc_mapper_entry_begin:\s*lda\s+#\$00\s+sta\s+\$1FF8\s+__vcsc_mapper_entry_end:/i
+         or die "WF8 entry must write \$00 to \$1FF8 to select bank 0\n";
    }
    elsif ($mapper eq 'E0') {
       $text =~ /__vcsc_mapper_entry_begin:\s*op0C\s+\$1FE4\b.*?op0C\s+\$1FED\b.*?op0C\s+\$1FF6\b.*?__vcsc_mapper_entry_end:/si
@@ -97,6 +101,7 @@ $generated =~ /vcsc_m3e_entry_size = 0u;/ &&
 $generated =~ /vcsc_m3ex_entry_size = 0u;/ &&
 $generated =~ /vcsc_fc_entry_size = 0u;/ &&
 $generated =~ /vcsc_f0_entry_size = 45u;/ &&
+$generated =~ /vcsc_wf8_entry_size = 5u;/ &&
 $generated =~ /vcsc_e0_entry_size = 9u;/ &&
 $generated =~ /vcsc_f8_entry_size = 3u;/ &&
 index($generated, 'VCSC_MAPPER_ENTRY_SIZE') < 0
