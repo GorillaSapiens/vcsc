@@ -8,7 +8,7 @@ Both check that startup copied an initialized RIOT RAM byte and cleared
 a BSS byte. They show the standard VCSC DIAGNOSTIC banner, green PASS
 or dark-red FAIL, and a small `2K` or `4K` label.
 
-Use `make play` (or `make play-2k`) for the 2K cartridge and `make play-4k`
-for the 4K cartridge. The disassembler regression checks
+Use `make play` to launch both cartridges in order, or `make play-2k` and
+`make play-4k` to launch them individually. The disassembler regression checks
 that each ROM is recognized and reassembles byte-for-byte, with and
 without `--ignore-signature`.
