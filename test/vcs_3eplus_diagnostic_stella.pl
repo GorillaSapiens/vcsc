@@ -51,17 +51,36 @@ sub run_logged {
    waitpid($pid, 0) == $pid && $? == 0 or die "@cmd failed:\n" . slurp($log);
 }
 
-# Exercise the same renderer on an actual probe mismatch, without adding a
-# force-fail branch to the example ROM. Only the expected probe value changes.
-my $bad_source = "$tmp/3eplus_fail.c26";
-my $bad = slurp($source);
-$bad =~ s/if \(probe1\(\) != 0x01\)/if (probe1() != 0x00)/
-   or die "cannot inject probe mismatch\n";
-$bad =~ s@"\.\./splash\.c26"@"$example/../splash.c26"@
-   or die "cannot resolve splash from the temporary source\n";
-open my $out, '>', $bad_source or die "write $bad_source: $!\n";
-print {$out} $bad;
-close $out or die "close $bad_source: $!\n";
+sub map_symbol {
+   my ($map, $name) = @_;
+   $map =~ /^\s*\$([0-9A-F]{4})\s+\Q$name\E\b/m or die "missing map symbol $name\n";
+   return hex($1);
+}
+
+sub dump_byte {
+   my ($trace, $addr) = @_;
+   while ($trace =~ /^:([0-9A-F]{2})([0-9A-F]{4})00([0-9A-F]+)$/mg) {
+      my ($len, $base, $data) = (hex($1), hex($2), $3);
+      return hex(substr($data, 2 * ($addr - $base), 2)) if $addr >= $base && $addr < $base + $len;
+   }
+   die sprintf "no stop dump for address \$%04X\n", $addr;
+}
+
+# Change the expected result of each real probe, not the displayed result.
+my @cases = (['pass', $source, 'pass', 0]);
+for my $fault (['bankcall', 'if (probe1() != 0x01)', 'if (probe1() != 0x00)', 0x01],
+               ['swapram', 'swapram_probe[511] == 0xa5', 'swapram_probe[511] == 0x00', 0x30]) {
+   my ($name, $from, $to, $code) = @$fault;
+   my $bad_source = "$tmp/3eplus_fail_$name.c26";
+   my $bad = slurp($source);
+   $bad =~ s/\Q$from\E/$to/ or die "cannot inject $name probe mismatch\n";
+   $bad =~ s@"\.\./splash\.c26"@"$example/../splash.c26"@
+      or die "cannot resolve splash from the temporary source\n";
+   open my $out, '>', $bad_source or die "write $bad_source: $!\n";
+   print {$out} $bad;
+   close $out or die "close $bad_source: $!\n";
+   push @cases, ["fail-$name", $bad_source, 'fail', $code];
+}
 
 my (undef, $display) = vcsc_reserve_x_display(350, 30);
 my $xpid = fork();
@@ -86,15 +105,35 @@ local $ENV{XAUTHORITY} = '/dev/null';
 local $ENV{SDL_AUDIODRIVER} = 'dummy';
 local $ENV{VCSC_KEEP_RAWSTREAM} = 1;
 
-for my $case (['pass', $source], ['fail', $bad_source]) {
-   my ($name, $input) = @$case;
+for my $case (@cases) {
+   my ($name, $input, $result, $code) = @$case;
    my $rom = "$tmp/$name.bin";
    my $map = "$tmp/$name.map";
    run_logged("$tmp/$name.build.log", "$repo/driver/vcsc", '-I', "$repo/libraries/vcs",
       '-I', $example, '-Map', $map, $input, '-o', $rom);
    -s $rom == 8192 or die "$name: expected an 8 KiB 3E+ ROM\n";
-   slurp($map) =~ /RODATA\.bank7\.__vcsc_object\$status_glyphs load=\$1000 size=\$0080\b/
+   my $layout = slurp($map);
+   $layout =~ /RODATA\.bank7\.__vcsc_object\$status_glyphs load=\$1000 size=\$0080\b/
       or die "$name: big glyph table moved from the segment-0 font window\n";
+   $layout =~ /\$swapram_probe logical=\$1FE00 swapram-bank=255 swapram-offset=\$0000 size=\$0200\b/ &&
+   $layout =~ /CODE\.bank0\.__vcsc_function\$probe_swapram load=\$1[C-F][0-9A-F]{2}\b/
+      or die "$name: swapram probe lost selector \$FF or startup ROM placement\n";
+
+   # Trace the exact visible ROM. Being able to read back the data would not
+   # by itself distinguish an erroneous segment-1 select from segment 3.
+   my $sim_log = "$tmp/$name.sim.log";
+   my $stop = sprintf('--stop-pc=0x%04X', map_symbol($layout, 'draw_result'));
+   my $trap = sprintf('--trap-stack-push=0x0100-0x%04X', 0xff + map_symbol($layout, '__call_stack_start'));
+   run_logged($sim_log, "$repo/simulator/vcsc-sim", '--map', $map, '--vcs-riot', '--max-cycles=100000',
+      $stop, '--pc-bank=4', '--dump-on-stop', '--trace=2', $trap, $rom);
+   my $trace = slurp($sim_log);
+   my @selectors = $trace =~ /^write \$([0-9a-f]{2}) -> \$003e$/mg;
+   join(',', @selectors) eq 'ff,ff,ff,ff' &&
+   $trace =~ /^write \$5a -> \$1e00$/m && $trace =~ /^write \$a5 -> \$1fff$/m &&
+   dump_byte($trace, map_symbol($layout, 'failure')) == $code &&
+   dump_byte($trace, map_symbol($layout, 'call_count')) == 21
+      or die "$name: RAM/ROM probes did not reach the expected result (see $sim_log)\n";
+
    my $snap = "$tmp/snap-$name";
    run_logged("$tmp/$name.stella.log", vcsc_stella_capture_launcher($repo, $stella),
       vcsc_stella_palette_args($repo, "$tmp/user-$name"), '-video', 'software',
@@ -104,7 +143,7 @@ for my $case (['pass', $source], ['fail', $bad_source]) {
    for my $frame (20..24) {
       my $png = sprintf '%s/frame_%08d.png', $snap, $frame;
       run_logged("$tmp/$name-$frame.grade.log", $^X,
-         "$repo/test/stella_grade_bank_snapshot.pl", $png, $name, '3E+');
+         "$repo/test/stella_grade_bank_snapshot.pl", $png, $result, '3E+');
    }
 }
 

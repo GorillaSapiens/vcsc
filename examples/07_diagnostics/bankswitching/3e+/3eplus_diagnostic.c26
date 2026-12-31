@@ -4,6 +4,7 @@
 // Use the standard layout for the seven code banks. The last physical bank
 // uses segment 0 so the big font stays visible alongside code in segment 2
 // and the splash/small font in segment 1.
+alias VCS_3EPLUS_SWAPRAM_SEGMENT 3
 instantiate "3E+/mapper.c26" as mapper (VCS_3EPLUS_BANKS:=7)
 bank bank7 {
    $image_size:0x0400 $file_index:7 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0400 $bankcall_descriptor:0x07
@@ -20,6 +21,42 @@ instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_po
 
 uint8_t failure;
 uint8_t call_count;
+
+// Reserve physical RAM banks 0–62 without initializing them. This places
+// the probe in bank 63 (selector $FF in segment 3) without growing the ROM.
+noinit swapram uint8_t pad00[512], pad01[512], pad02[512];
+noinit swapram uint8_t pad03[512], pad04[512], pad05[512];
+noinit swapram uint8_t pad06[512], pad07[512], pad08[512];
+noinit swapram uint8_t pad09[512], pad10[512], pad11[512];
+noinit swapram uint8_t pad12[512], pad13[512], pad14[512];
+noinit swapram uint8_t pad15[512], pad16[512], pad17[512];
+noinit swapram uint8_t pad18[512], pad19[512], pad20[512];
+noinit swapram uint8_t pad21[512], pad22[512], pad23[512];
+noinit swapram uint8_t pad24[512], pad25[512], pad26[512];
+noinit swapram uint8_t pad27[512], pad28[512], pad29[512];
+noinit swapram uint8_t pad30[512], pad31[512], pad32[512];
+noinit swapram uint8_t pad33[512], pad34[512], pad35[512];
+noinit swapram uint8_t pad36[512], pad37[512], pad38[512];
+noinit swapram uint8_t pad39[512], pad40[512], pad41[512];
+noinit swapram uint8_t pad42[512], pad43[512], pad44[512];
+noinit swapram uint8_t pad45[512], pad46[512], pad47[512];
+noinit swapram uint8_t pad48[512], pad49[512], pad50[512];
+noinit swapram uint8_t pad51[512], pad52[512], pad53[512];
+noinit swapram uint8_t pad54[512], pad55[512], pad56[512];
+noinit swapram uint8_t pad57[512], pad58[512], pad59[512];
+noinit swapram uint8_t pad60[512], pad61[512], pad62[512];
+noinit swapram uint8_t swapram_probe[512];
+uint8_t swapram_bank(uint8_t *object);
+
+bank0 uint8_t probe_swapram(void) {
+   // Every helper call must restore this ROM before the next instruction.
+   swapram_probe[0] := 0x5a;
+   swapram_probe[511] := 0xa5;
+   if (swapram_bank(swapram_probe) != 0xff) {
+      return 0;
+   }
+   return swapram_probe[0] == 0x5a && swapram_probe[511] == 0xa5;
+}
 
 bank0 uint8_t probe1(void) {
    call_count := call_count + 1;
@@ -127,6 +164,9 @@ bank0 void simulator_done(void) {
 void relocatable_main(void) {
    failure := 0;
    call_count := 0;
+   if (probe_swapram() != 1) {
+      failure := 0x30;
+   }
    if (probe1() != 0x01) {
       failure := 0x01;
    }
