@@ -219,6 +219,10 @@ private:
 
    void cart_write(uint16_t bus, uint8_t value)
    {
+      if (mapper_ == VCSC_VIDEO_MAP_WF8 && bus == 0x1ff8u) {
+         bank_ = (value & 4u) >> 2u;
+         return;
+      }
       if (mapper_ == VCSC_VIDEO_MAP_OMNI) {
          if (vcsc_omni_ram_address(bus)) cart_ram_[bus & 0x0fffu] = value;
          return;
@@ -398,6 +402,7 @@ extern "C" int vcsc_dynamic_video_probe(const uint8_t *rom, size_t rom_size,
    case VCSC_VIDEO_MAP_EF:
    case VCSC_VIDEO_MAP_X07:
    case VCSC_VIDEO_MAP_SB:
+   case VCSC_VIDEO_MAP_WF8:
       break;
    case VCSC_VIDEO_MAP_OMNI:
       if (rom_size != 32768u || bank_count != 8u || reset_bank != 7u) return 0;

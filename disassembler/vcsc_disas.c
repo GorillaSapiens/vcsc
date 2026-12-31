@@ -68,6 +68,7 @@ typedef enum {
    MAP_AR = VCSC_VIDEO_MAP_AR,
    MAP_FA2 = VCSC_VIDEO_MAP_FA2,
    MAP_F0 = VCSC_VIDEO_MAP_F0,
+   MAP_WF8 = VCSC_VIDEO_MAP_WF8,
    MAP_GL = VCSC_VIDEO_MAP_GL,
    MAP_CM = VCSC_VIDEO_MAP_CM,
    MAP_BF = VCSC_VIDEO_MAP_BF,
@@ -223,6 +224,7 @@ typedef struct {
    unsigned canonical_selector_ports;
    unsigned e0_fetch_windows;
    int fc_staged_commit;
+   int wf8_value_switches;
    int fe_stack_call;
    vcsc_omni_trace_t omni;
    vcsc_three_bus_trace_t three_bus;
@@ -878,6 +880,7 @@ static int parse_mapper_name(const char *s, mapper_t *mapper, int *superchip)
    else if (strcmp(s, "wdsw") == 0) *mapper = MAP_WDSW;
    else if (strcmp(s, "fc") == 0) *mapper = MAP_FC;
    else if (strcmp(s, "f0") == 0) *mapper = MAP_F0;
+   else if (strcmp(s, "wf8") == 0) *mapper = MAP_WF8;
    else if (strcmp(s, "gl") == 0) *mapper = MAP_GL;
    else if (strcmp(s, "cm") == 0) *mapper = MAP_CM;
    else if (strcmp(s, "e0") == 0) *mapper = MAP_E0;
@@ -935,7 +938,7 @@ static void usage(const char *argv0)
       "   -o, --output <file>      write generated VCSC assembly (.s26)\n"
       "       --container <name>   force 2IN1|4IN1|8IN1|32IN1 outer container topology\n"
       "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07|sb\n"
-      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3e+|3ex|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar|omni\n"
+      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|wf8|e0|e7|3e|3e+|3ex|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar|omni\n"
       "       --reset-bank <n>     force power-on/reset physical bank\n"
       "       --ignore-signature  infer from RESET flow without mapper signature priors\n"
       "       --origin <b:addr>    force logical origin for a bank (repeatable)\n"
@@ -1426,6 +1429,7 @@ static int mapper_dimensions(mapper_t mapper, size_t rom_size,
    case MAP_2K: *bank_size = 2048u; *bank_count = 1u; return rom_size == 2048u;
    case MAP_4K: *bank_size = 4096u; *bank_count = 1u; return rom_size == 4096u;
    case MAP_F8: *bank_size = 4096u; *bank_count = 2u; return rom_size == 8192u;
+   case MAP_WF8: *bank_size = 4096u; *bank_count = 2u; return rom_size == 8192u;
    case MAP_F6: *bank_size = 4096u; *bank_count = 4u; return rom_size == 16384u;
    case MAP_F4: *bank_size = 4096u; *bank_count = 8u; return rom_size == 32768u;
    case MAP_OMNI: *bank_size = 4096u; *bank_count = 8u; return rom_size == 32768u;
@@ -1820,6 +1824,8 @@ static size_t fe_jsr_target_bank(uint16_t target)
 static mapper_t declared_mapper(const uint8_t *rom, size_t size)
 {
    size_t bank_size, bank_count;
+   if (size == 8192u && memcmp(rom + size - 8u, "WF8", 4u) == 0)
+      return MAP_WF8;
    if (size == 32768u && memcmp(rom + size - 8u, "OMNI", 4u) == 0)
       return MAP_OMNI;
    if (size >= 1024u &&
@@ -1918,6 +1924,7 @@ static const char *mapper_name(mapper_t mapper)
    case MAP_WDSW: return "WDSW";
    case MAP_FC: return "FC";
    case MAP_F0: return "F0";
+   case MAP_WF8: return "WF8";
    case MAP_GL: return "GL";
    case MAP_CM: return "CM";
    case MAP_E0: return "E0";
@@ -2981,6 +2988,11 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
          b->origin_score = 100;
          b->reset_vector_evidence = i == 15u;
       }
+      else if (a->mapper == MAP_WF8) {
+         b->origin = 0xf000u;
+         b->origin_score = 100;
+         b->reset_vector_evidence = i == 0u;
+      }
       else if (a->mapper == MAP_CM) {
          /* CompuMate exposes one complete 4K ROM bank at $F000-$FFFF.
           * SWCHA powers up as $FF, selecting bank 3 with RAM disabled. */
@@ -3074,6 +3086,10 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
       a->reset_bank = 15u;
       a->banks[15].vector_tail_enabled = 1u;
       a->banks[15].reset_vector_evidence = 1;
+      return 1;
+   }
+   if (a->mapper == MAP_WF8) {
+      a->reset_bank = 0u;
       return 1;
    }
 
@@ -4134,6 +4150,9 @@ static int resolve_effective_address(const abstract_state_t *state,
    }
 }
 
+static int threef_store_value(const abstract_state_t *state, uint8_t opcode,
+                              uint8_t *value);
+
 /* Resolve a mapper selector from an instruction that actually performs a
  * memory access.  Keeping this in one place is important: ordinary recursive
  * tracing, speculative-island validation, and mapper-hypothesis testing all
@@ -4147,6 +4166,12 @@ static int instruction_selector_bank(const analysis_t *a,
    if (instruction_flow(opcode) != FLOW_NEXT) return 0;
    if (!(opcode_memory_access(opcode) & (ACCESS_READ | ACCESS_WRITE))) return 0;
    if (!resolve_effective_address(state, mode, operand, &effective)) return 0;
+   if (a->mapper == MAP_WF8) {
+      uint8_t value;
+      if ((effective & 0x1fffu) != 0x1ff8u || !threef_store_value(state, opcode, &value)) return 0;
+      *bank = (value & 4u) >> 2u;
+      return 1;
+   }
    return selector_bank(a, effective, active, bank);
 }
 
@@ -4171,6 +4196,24 @@ static int broad_indexed_selector_possibilities(const analysis_t *a,
    uint64_t mask = 0u;
    int none = 0;
 
+   if (a->mapper == MAP_WF8) {
+      uint8_t value;
+      uint16_t effective;
+      if (instruction_flow(opcode) != FLOW_NEXT || !(opcode_memory_access(opcode) & ACCESS_WRITE)) return 0;
+      if (resolve_effective_address(state, mode, operand, &effective)) {
+         if ((effective & 0x1fffu) != 0x1ff8u || threef_store_value(state, opcode, &value)) return 0;
+         mask = 3u; /* Unknown value or RMW: either data bit is possible. */
+      } else {
+         if (mode != AM_ABSOLUTE_X && mode != AM_ABSOLUTE_Y) return 0;
+         for (i = 0u; i < 256u; ++i)
+            if (((operand + i) & 0x1fffu) == 0x1ff8u) { mask = 3u; break; }
+         if (!mask) return 0;
+         none = 1;
+      }
+      if (bank_mask) *bank_mask = mask;
+      if (no_selector) *no_selector = none;
+      return 1;
+   }
    if (a->mapper != MAP_0840 && a->mapper != MAP_UA &&
        a->mapper != MAP_UASW && a->mapper != MAP_0FA0 &&
        large_4k_index(a->mapper) == LARGE_4K_COUNT)
@@ -5987,6 +6030,7 @@ static int speculative_direct_mapper_hardware_access(const analysis_t *a,
     * a legitimate write-triggered switch is not mistaken for a store to ROM. */
    if (selector_bank(a, effective, 0u, &selected_bank)) return 1;
    if (a->mapper == MAP_F0 && bus == 0x1ff0u) return 1;
+   if (a->mapper == MAP_WF8 && bus == 0x1ff8u && (access & ACCESS_WRITE)) return 1;
    if (a->mapper == MAP_EFF && bus >= 0x1ff0u && bus <= 0x1ff4u)
       return bus != 0x1ff4u || !(access & ACCESS_WRITE);
 
@@ -9370,7 +9414,7 @@ static int trace_analysis_internal(analysis_t *a, const options_t *opt,
        * bonded out, and $FFFE/$FFFF is followed only after an actually
        * reachable BRK is decoded below.  Mapper-hypothesis validation remains
        * RESET-only. */
-      int single_vector_source = reset_only || a->mapper == MAP_OMNI;
+      int single_vector_source = reset_only || a->mapper == MAP_OMNI || a->mapper == MAP_WF8;
       size_t first_bank = single_vector_source ? a->reset_bank : 0u;
       size_t last_bank = single_vector_source ? a->reset_bank : a->bank_count - 1u;
       for (bi = first_bank; bi <= last_bank; ++bi) {
@@ -9767,7 +9811,7 @@ drain_work:
          ++a->hotspot_refs;
          if (successor_bank != item.bank) ++a->cross_bank_switches;
       }
-      else if (large_4k_index(a->mapper) < LARGE_4K_COUNT) {
+      else if (large_4k_index(a->mapper) < LARGE_4K_COUNT || a->mapper == MAP_WF8) {
          (void)broad_indexed_selector_possibilities(a, &input_state, opcode,
             mode, operand, item.bank, &selector_banks, &selector_no_switch);
       }
@@ -10514,7 +10558,7 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
 {
    /* Once OMNI is declared, forced, or independently corroborated by RESET
     * execution, its fixed address map is known even without a signature. */
-   if (a->mapper == MAP_OMNI) return 1;
+   if (a->mapper == MAP_OMNI || a->mapper == MAP_WF8) return 1;
    if (a->ignore_signature) return 0;
    switch (a->mapper) {
    case MAP_1K:
@@ -10730,6 +10774,7 @@ static int mapper_tail_signature_matches(const uint8_t *rom, size_t size,
    case MAP_0FA0: return memcmp(p, "0FA0", 4u) == 0;
    case MAP_FC: return memcmp(p, "FC\0\0", 4u) == 0;
    case MAP_F0: return memcmp(p, "F0\0\0", 4u) == 0;
+   case MAP_WF8: return declared_mapper(rom, size) == MAP_WF8;
    default: return 0;
    }
 }
@@ -10930,7 +10975,7 @@ static int enumerate_mapper_hypotheses(const uint8_t *physical_rom,
 {
    static const mapper_t cart_models[] = {
       MAP_1K, MAP_2K, MAP_4K, MAP_F8, MAP_F6, MAP_F4, MAP_FA, MAP_FA2,
-      MAP_DPC, MAP_WD, MAP_WDSW, MAP_FC, MAP_F0, MAP_GL, MAP_CM, MAP_E0, MAP_E7,
+      MAP_DPC, MAP_WD, MAP_WDSW, MAP_FC, MAP_F0, MAP_WF8, MAP_GL, MAP_CM, MAP_E0, MAP_E7,
       MAP_3F, MAP_3E, MAP_CV, MAP_JANE, MAP_0840, MAP_UA, MAP_UASW,
       MAP_0FA0, MAP_FE, MAP_AR, MAP_3EPLUS, MAP_3EX, MAP_OMNI
    };
@@ -11298,6 +11343,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->canonical_selector_ports = 0u;
    h->e0_fetch_windows = 0u;
    h->fc_staged_commit = 0;
+   h->wf8_value_switches = 0;
    h->fe_stack_call = 0;
    memset(&h->omni, 0, sizeof(h->omni));
    memset(&h->three_bus, 0, sizeof(h->three_bus));
@@ -11498,6 +11544,13 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                   return 0;
                }
                h->fc_staged_commit |= probe.concrete_available && probe.concrete.fc_staged_commit;
+            }
+            if (h->mapper == MAP_WF8 && !h->explicit_signature && !h->forced) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               h->wf8_value_switches = probe.concrete_available && probe.concrete.wf8_value_switches;
             }
             if (h->mapper == MAP_FE && !h->explicit_signature && !h->forced &&
                 root_bank == 0u && (root_pc & 0xf000u) == 0xf000u &&
@@ -12018,6 +12071,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
       h->fc_staged_commit || h->fe_stack_call ||
+       h->wf8_value_switches ||
        h->omni.rank != 0u ||
        h->threef_rom_protocol || h->threee_ram_protocol ||
        h->e0_fetch_windows != 0u ||
@@ -12045,6 +12099,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
           h->fc_staged_commit || h->fe_stack_call ||
+          h->wf8_value_switches ||
           h->omni.rank != 0u ||
           h->threef_rom_protocol || h->threee_ram_protocol ||
           h->e0_fetch_windows != 0u ||
@@ -12152,6 +12207,10 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
          continue;
       }
       if (h[i].mapper == MAP_OMNI && !h[i].explicit_signature && !h[i].forced && !h[i].omni.rank) {
+         h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
+         continue;
+      }
+      if (h[i].mapper == MAP_WF8 && !h[i].explicit_signature && !h[i].forced && !h[i].wf8_value_switches) {
          h[i].reject_reason = MAPPER_REJECT_A7_WEAKER_SEMANTIC;
          continue;
       }
@@ -12308,11 +12367,11 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       return mapper_a7_finish_unique(detail, MAPPER_SELECTION_SINGLE_VIABLE, legacy);
    }
 
-   /* A witnessed complete FC transaction disambiguates its two staging
-    * addresses from F4/F8 hotspots: neither of those commits at $1FFC. */
+   /* A complete FC transaction or WF8's value-dependent bidirectional
+    * switched fetches distinguish these protocols from address-only F8. */
    for (i = 0u; i < detail->cart_hypothesis_count; ++i) {
       size_t j;
-      if (!h[i].viable || !h[i].fc_staged_commit) continue;
+      if (!h[i].viable || !(h[i].fc_staged_commit || h[i].wf8_value_switches)) continue;
       for (j = 0u; j < detail->cart_hypothesis_count; ++j)
          if (j != i && h[j].viable && h[j].explicit_signature) break;
       if (j != detail->cart_hypothesis_count) continue;
@@ -16770,6 +16829,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
          fputs("; FC staging writes to $1FF8/$1FF9 followed by a switched fetch after $1FFC", fp);
          said = 1;
       }
+      if (h->wf8_value_switches) {
+         fputs("; WF8 bit-2 writes to $1FF8 changed instruction fetches in both directions", fp);
+         said = 1;
+      }
       if (h->fe_stack_call) {
          fputs("; FE $01FE latch switches on JSR $Dxxx from $Fxxx and restores caller bank on RTS", fp);
          said = 1;
@@ -17271,6 +17334,8 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
       if (a->mapper == MAP_F0) {
          fprintf(fp, "; F0 switching: every read or write of $1FF0 advances physical bank (bank+1)&15; physical bank 15 powers up\n");
       }
+      if (a->mapper == MAP_WF8)
+         fputs("; WF8 switching: writes to $1FF8 select physical bank by bit 2 ($00 / $04); reads and $1FF9 accesses do not switch; bank 0 powers up\n", fp);
       if (a->mapper == MAP_FE) {
          fprintf(fp, "; FE/SCABS switching: stack access to $01FE arms a one-cycle delayed bank latch; released two-bank JSR idiom uses the following target-high data byte (E/F -> bank 0, C/D -> bank 1); deterministic reset bank is 0\n");
       }

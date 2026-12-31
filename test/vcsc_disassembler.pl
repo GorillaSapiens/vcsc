@@ -3180,7 +3180,7 @@ die "F0 collision fixture was incorrectly split as an N-in-1 container\n"
 
 my $multicart2_out = slurp(File::Spec->catfile($out, 'multicart_2in1_ambiguous.s26'));
 require_re($multicart2_out,
-   qr/^; mapper hypotheses enumerated before selection: 13 \[F8, E0, E7, 3E, 3F, FE, 0840, UA, UASW, 0FA0, WD, FC, 2IN1\]; analysis-bytes=8192 physical-bytes=8192$/m,
+   qr/^; mapper hypotheses enumerated before selection: 14 \[F8, E0, E7, 3E, 3F, FE, 0840, UA, UASW, 0FA0, WD, FC, WF8, 2IN1\]; analysis-bytes=8192 physical-bytes=8192$/m,
    '2IN1 is enumerated beside all structurally eligible 8K cart mappers');
 require_re($multicart2_out,
    qr/^; mapper evidence: 2 hypotheses remain genuinely ambiguous; using exact unknown\/raw presentation \(no size\/default tie-break\)$/m,
@@ -4171,7 +4171,7 @@ my $spec_banked = slurp(File::Spec->catfile($out, 'speculative_banked_island.s26
 require_re($spec_banked, qr/^; mapper: unknown\/raw \(/m,
    'banked speculative-island inference remains raw when execution cannot distinguish F8 from 2IN1');
 require_re($spec_banked,
-   qr/^; mapper hypothesis comparison: 13 tested, 2 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 14 tested, 2 remain after execution\/signature comparison$/m,
    'speculative selector traffic does not rank otherwise equivalent F8 and 2IN1 hypotheses');
 require_re($spec_banked,
    qr/^; mapper evidence: 2 hypotheses remain genuinely ambiguous; using exact unknown\/raw presentation \(no size\/default tie-break\)$/m,
@@ -4421,7 +4421,7 @@ my $threef_out = slurp(File::Spec->catfile($out, 'threef.s26'));
 require_re($threef_out, qr/^; mapper: 3F \(high confidence;/m,
    '3F mapper inferred from executable selector flow');
 require_re($threef_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    '3F mapper hypotheses converge under A7 evidence');
 require_re($threef_out, qr/^B1_F100:\n\s*LDA\s+#\$02\n\s*STA\s+\$3F/m,
    '3F lower-bank selector decoded');
@@ -4467,7 +4467,7 @@ require_re($threef32_out, qr/^B3_F104:\n\s*LDA\s+#\$55\n\s*RTS$/m,
 my $threee_out = slurp(File::Spec->catfile($out, 'threee.s26'));
 require_re($threee_out, qr/^; mapper: 3E \(high confidence;/m,
    '3E mapper inferred from RAM+ROM selector signature and flow');
-require_re($threee_out, qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+require_re($threee_out, qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    '3E participates in 8K mapper hypothesis convergence');
 require_re($threee_out,
    qr/^;   3E: survives; .*3 viable mapper-specific selector accesses; 2 direction-correct cartridge-RAM accesses/m,
@@ -4497,7 +4497,7 @@ my $fe_out = slurp(File::Spec->catfile($out, 'fe_flow.s26'));
 require_re($fe_out, qr/^; mapper: FE \(high confidence;/m,
    'FE mapper inferred from canonical SCABS call signature and executable flow');
 require_re($fe_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'FE mapper hypotheses converge under A7 evidence');
 require_re($fe_out, qr/^B0_F100:\n\s*LDX\s+#\$FF\n\s*TXS\n\s*JSR\s+\$D000/m,
    'FE RESET path contains canonical JSR switching idiom');
@@ -4553,7 +4553,7 @@ my $f8_false_ua_out = slurp(File::Spec->catfile($out, 'f8_false_ua_flow.s26'));
 require_re($f8_false_ua_out, qr/^; mapper: F8 \(/m,
    'control-flow inference rejects accidental UA byte signature');
 require_re($f8_false_ua_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'false-UA mapper hypotheses converge under A7 evidence');
 require_re($f8_false_ua_out,
    qr/^; mapper evidence: F8 selected after hard contradictions eliminated every alternative$/m,
@@ -4575,7 +4575,7 @@ my $f8_raw_ua_data_out = slurp(File::Spec->catfile($out, 'f8_raw_ua_data.s26'));
 require_re($f8_raw_ua_data_out, qr/^; mapper: F8 \(/m,
    'raw UA signature in data cannot override established narrow F8 switching');
 require_re($f8_raw_ua_data_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'raw-UA-data F8 mapper hypotheses converge under A7 evidence');
 require_re($f8_raw_ua_data_out, qr/B0_F100:\n\s*LDA\s+\$1FF9/m,
    'raw-UA-data fixture retains established F8 selector');
@@ -4594,7 +4594,7 @@ my $f8_cross_jam_out = slurp(File::Spec->catfile($out, 'f8_cross_switch_possible
 require_re($f8_cross_jam_out, qr/^; mapper: F8 \(/m,
    'real F8 cross-bank selector outranks possible abstract-state JAM path');
 require_re($f8_cross_jam_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'cross-bank F8 evidence eliminates weaker zero-switch hypotheses');
 require_re($f8_cross_jam_out,
    qr/^;   E0: outcompeted; another viable hypothesis has stronger mapper-specific execution evidence$/m,
@@ -4632,7 +4632,7 @@ my $uasw_flow_out = slurp(File::Spec->catfile($out, 'uasw_flow_only.s26'));
 require_re($uasw_flow_out, qr/^; mapper: UASW \(/m,
    'control-flow inference distinguishes UASW from UA and F8');
 require_re($uasw_flow_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'UASW mapper hypotheses converge under A7 evidence');
 require_re($uasw_flow_out, qr/B0_F100:\n\s*LDA\s+\$0220/m,
    'UASW selector decoded on RESET path');
@@ -4644,7 +4644,7 @@ my $ua_raw_variant_out = slurp(File::Spec->catfile($out, 'ua_raw_variant.s26'));
 require_re($ua_raw_variant_out, qr/^; mapper: UA \(/m,
    'raw UA-family signature plus mapper flow selects ordinary UA polarity');
 require_re($ua_raw_variant_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'ordinary UA variant evidence removes competing 8K hypotheses');
 require_re($ua_raw_variant_out, qr/B1_F103:\n\s*RTS$/m,
    'ordinary UA selector continues in bank 1');
@@ -4653,7 +4653,7 @@ my $uasw_raw_variant_out = slurp(File::Spec->catfile($out, 'uasw_raw_variant.s26
 require_re($uasw_raw_variant_out, qr/^; mapper: UASW \(/m,
    'raw UA-family signature plus mapper flow selects swapped UASW polarity');
 require_re($uasw_raw_variant_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'UASW variant evidence removes competing 8K hypotheses');
 require_re($uasw_raw_variant_out, qr/B1_F105:\n\s*RTS$/m,
    'UASW indexed selector continues in bank 1');
@@ -4662,7 +4662,7 @@ my $e0_flow_out = slurp(File::Spec->catfile($out, 'e0_flow_only.s26'));
 require_re($e0_flow_out, qr/^; mapper: E0 \(/m,
    'E0 segmented mapper inferred from executable flow');
 require_re($e0_flow_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'E0 RESET-path mapper hypotheses converge under A7 evidence');
 require_re($e0_flow_out, qr/B4_F100:\n\s*LDA\s+\$FFE0/m,
    'E0 selector decoded in default physical bank 4');
@@ -4698,7 +4698,7 @@ my $e0_spec_out = slurp(File::Spec->catfile($out, 'e0_speculative_banked_island.
 require_re($e0_spec_out, qr/^; mapper: E0 \(/m,
    'E0 speculative-island mapper inferred');
 require_re($e0_spec_out,
-   qr/^; mapper hypothesis comparison: 12 tested, 1 remain after execution\/signature comparison$/m,
+   qr/^; mapper hypothesis comparison: 13 tested, 1 remain after execution\/signature comparison$/m,
    'E0 speculative selector traffic stays excluded while the established static signature resolves the tie');
 require_re($e0_spec_out,
    qr/^; mapper evidence: E0 selected by established static detector prior after execution tied$/m,

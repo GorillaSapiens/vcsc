@@ -37,6 +37,7 @@
 #include "m3ex_bankcall_template.h"
 #include "fc_bankcall_template.h"
 #include "f0_bankcall_template.h"
+#include "wf8_bankcall_template.h"
 #include "e0_bankcall_template.h"
 #include "mapper_entry_templates.h"
 
@@ -2172,6 +2173,12 @@ static int c26_topology_is_f0(const linker_config_t *cfg)
 
 static int c26_topology_is_e0(const linker_config_t *cfg);
 
+static int c26_topology_is_wf8(const linker_config_t *cfg)
+{
+   return cfg && (cfg->topology_cartridge.present_mask & 0x80u) &&
+          memcmp(cfg->topology_cartridge.signature, "WF8", 4u) == 0;
+}
+
 //! @brief Build the linker's full-window selector machinery from C26 topology.
 static void apply_c26_topology_to_linker_config(linker_config_t *cfg)
 {
@@ -2190,7 +2197,7 @@ static void apply_c26_topology_to_linker_config(linker_config_t *cfg)
    cfg->banks = NULL;
    cfg->bank_count = 0;
    cfg->mapper[0] = '\0';
-   cfg->cartridge_banked = selector_count != 0 || c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg);
+   cfg->cartridge_banked = selector_count != 0 || c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg) || c26_topology_is_wf8(cfg);
    cfg->cartridge_fill_value = cfg->topology_cartridge.fill_value;
 
    if (cfg->cartridge_banked) {
@@ -2884,6 +2891,7 @@ static void validate_c26_topology(linker_config_t *cfg)
    int threeeplus_profile;
    int fc_profile;
    int f0_profile;
+   int wf8_profile;
 
    if (cfg->topology_bank_count == 0) {
       if (cfg->topology_cartridge.present) {
@@ -2905,6 +2913,29 @@ static void validate_c26_topology(linker_config_t *cfg)
    threeeplus_profile = c26_topology_is_3eplus(cfg);
    fc_profile = c26_topology_is_fc(cfg);
    f0_profile = c26_topology_is_f0(cfg);
+   wf8_profile = c26_topology_is_wf8(cfg);
+
+   if (wf8_profile) {
+      if (cfg->topology_cartridge.bankcall_payload_bytes == 4u) {
+         fprintf(stderr, "vcsc-ld: WF8 uses the three-byte bank-call payload\n");
+         exit(1);
+      }
+      if (cfg->topology_bank_count != 2u) {
+         fprintf(stderr, "vcsc-ld: WF8 requires exactly two physical 4K banks\n");
+         exit(1);
+      }
+      for (i = 0; i < 2u; ++i) {
+         const topology_bank_t *bank = c26_topology_bank_by_file_index(cfg, i);
+         if (!bank || bank->data_only || bank->image_size != 0x1000u ||
+             bank->image_offset != 0 || bank->map_size != 0x1000u ||
+             bank->link_start != 0xf000u || bank->cpu_start != 0xf000u ||
+             bank->has_selector || !bank->has_bankcall_descriptor ||
+             bank->bankcall_descriptor != i * 4u || bank->startup != (i == 0u)) {
+            fprintf(stderr, "vcsc-ld: WF8 bank %zu requires a full $F000 window, descriptor $%02zX and startup only on bank 0\n", i, i * 4u);
+            exit(1);
+         }
+      }
+   }
 
    if (c26_topology_is_eff(cfg) && cfg->topology_bank_count != 16u) {
       fprintf(stderr, "vcsc-ld: EFF requires sixteen 4K banks\n");
@@ -2990,7 +3021,7 @@ static void validate_c26_topology(linker_config_t *cfg)
             linker/CPU address window.  Physical identity is carried by the
             file-index image plane; overlap is only an allocation error within
             one owned mem region, not between separate cartridge banks. */
-         if (!e0_profile && !wd_profile && !fe_profile && !threef_family && !threeeplus_profile && !fc_profile && !f0_profile && !bank->has_selector && !other->has_selector &&
+         if (!e0_profile && !wd_profile && !fe_profile && !threef_family && !threeeplus_profile && !fc_profile && !f0_profile && !wf8_profile && !bank->has_selector && !other->has_selector &&
              ranges_overlap_u32(bank->cpu_start, bank->map_size,
                                 other->cpu_start, other->map_size)) {
             fprintf(stderr, "vcsc-ld: directly mapped CPU ranges '%s' and '%s' overlap\n",
@@ -4007,6 +4038,10 @@ static void validate_linker_config(linker_config_t *cfg)
             }
          }
       }
+   } else if (c26_topology_is_wf8(cfg)) {
+      /* WF8's write-data topology was validated before deriving these banks. */
+      for (i = 0; i < cfg->bank_count; ++i)
+         if (cfg->banks[i].startup) startup_count++;
    } else if (c26_topology_is_fc(cfg)) {
       for (i = 0; i < cfg->bank_count; ++i) {
          cartridge_bank_t *bank = &cfg->banks[i];
@@ -11867,7 +11902,7 @@ static int bankcall_descriptor_abi_enabled(const linker_config_t *cfg)
    size_t i;
    int saw_selector = 0;
    if (!cfg) return 0;
-   if (c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg)) {
+   if (c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg) || c26_topology_is_wf8(cfg)) {
       if (cfg->bank_count != cfg->topology_bank_count) return 0;
       for (i = 0; i < cfg->bank_count; ++i)
          if (!cfg->banks[i].has_bankcall_descriptor) return 0;
@@ -11907,6 +11942,8 @@ static uint16_t generic_bankcall_selector_base(const linker_config_t *cfg)
 
    if (c26_topology_is_x07(cfg) || c26_topology_is_sb(cfg))
       return 0x0800u; /* All descriptor offsets stay on this page. */
+   if (c26_topology_is_wf8(cfg))
+      return 0u; /* WF8 writes its descriptor to the fixed $1FF8 port. */
 
    if (threeeplus) {
       /* 3E+ 256-ID model: 1K banks at $1000/$1400/$1800/$1C00. Descriptor is
@@ -12140,6 +12177,8 @@ static uint16_t generic_bankcall_reserved_size(const linker_config_t *cfg)
       return VCSC_FC_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_f0(cfg))
       return VCSC_F0_BANKCALL_RESERVED_SIZE;
+   if (c26_topology_is_wf8(cfg))
+      return VCSC_WF8_BANKCALL_RESERVED_SIZE;
    if (bankcall_descriptor_abi_enabled(cfg))
       return VCSC_GENERIC_BANKCALL_RESERVED_SIZE;
    fprintf(stderr,
@@ -13130,6 +13169,8 @@ static const uint8_t *mapper_entry_template(const linker_config_t *cfg, size_t *
       ENTRY(fc);
    if (SIG4('F','0',0,0) || (!has_sig && cfg && str_ieq(cfg->mapper, "F0")))
       ENTRY(f0);
+   if (SIG4('W','F','8',0))
+      ENTRY(wf8);
    if (SIG4('E','0',0,0) || (!has_sig && cfg && str_ieq(cfg->mapper, "E0")))
       ENTRY(e0);
 #undef ENTRY
@@ -13557,6 +13598,22 @@ static void encode_generic_bank_jsr_block(uint8_t *table,
          source_descriptor,
          VCSC_F0_BANKCALL_SWITCH_OFFSET,
          VCSC_F0_BANKCALL_INTERNAL_JSR_OPERAND_OFFSET,
+         selector_base, canonical_base, ptr0);
+   }
+   else if (c26_topology_is_wf8(cfg)) {
+      instantiate_bankcall_template(table,
+         vcsc_wf8_bankcall_template,
+         VCSC_WF8_BANKCALL_TEMPLATE_SIZE,
+         VCSC_WF8_BANKCALL_RESERVED_SIZE,
+         vcsc_wf8_bankcall_ptr_patches,
+         VCSC_WF8_BANKCALL_PTR_PATCH_COUNT,
+         vcsc_wf8_bankcall_selector_patches,
+         VCSC_WF8_BANKCALL_SELECTOR_PATCH_COUNT,
+         vcsc_wf8_bankcall_source_descriptor_patches,
+         VCSC_WF8_BANKCALL_SOURCE_DESCRIPTOR_PATCH_COUNT,
+         source_descriptor,
+         VCSC_WF8_BANKCALL_SWITCH_OFFSET,
+         VCSC_WF8_BANKCALL_INTERNAL_JSR_OPERAND_OFFSET,
          selector_base, canonical_base, ptr0);
    }
    else if (bankcall_descriptor_abi_enabled(cfg)) {
@@ -15036,8 +15093,8 @@ static void write_map_file(const char *path, const linker_config_t *cfg, const i
                  bank->image_offset, bank->link_start, bank->cpu_start,
                  bank->map_size, bank->data_only ? "data-only" :
                  (bank->has_selector ? "selector" :
-                 (c26_topology_is_fe(cfg) ? "fe-delayed" :
-                  (c26_topology_is_wd(cfg) ? "wd-segmented" : "direct"))));
+                 (c26_topology_is_wf8(cfg) ? "wf8-write" : (c26_topology_is_fe(cfg) ? "fe-delayed" :
+                  (c26_topology_is_wd(cfg) ? "wd-segmented" : "direct")))));
          if (bank->has_selector)
             fprintf(fp, " select-access=$%04X", bank->select_access);
          if (bank->startup)

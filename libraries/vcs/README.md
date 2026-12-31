@@ -30,6 +30,7 @@ Cartridge profiles live under mapper-named subdirectories. Directory names use S
 - `0FA0/mapper.c26` ... Brazilian Fotomania 0FA0 two-bank 8K profile; `(A & $16E0)==$06A0/$06C0` selects physical bank 0/1, physical bank 1 powers up, and linked `.map` output supplies simulator metadata
 - `E0/mapper.c26` ... Parker Brothers E0 eight-by-1K profile constrained to relocation-safe states `[0,1,6,7]`, `[2,3,6,7]`, and `[4,5,6,7]`; banks 6/7 remain resident and automatic calls switch/restore the lower pair
 - `FE/mapper.c26` ... FE/SCABS two-bank 8K profile; physical bank 0 starts at `$F000`, physical bank 1 maps at `$D000`, and mirrored `$01FE` arms the one-cycle-delayed data-bus bank latch; linked `.map` output supplies simulator metadata
+- `WF8/mapper.c26` ... two 4 KiB banks at `$F000`; write `$00` or `$04` to `$1FF8` to select bank 0 or 1. The replicated bank-call trampoline writes those descriptors and restores the caller. `WF8/entry.s26` normalizes RESET to bank 0.
 - `DPC/mapper.c26` ... DPC profile: two F8-style 4K program banks plus a 2K `$data_only` display bank and 255-byte `$data_only` Poly8 bank; `DPC/registers.c26` exposes the register window and linked `.map` output supplies simulator metadata
 - `3F/mapper.c26` ... parameterized classic 3F selectable-lower-2K/fixed-final-2K profile for 1..256 physical 2K chunks; instantiate it with `VCS_3F_BANKS:=N`. All selectable chunks share canonical CPU/link `$1000-$17FF`, the final chunk is fixed at `$1800-$1FFF`, and ordinary TIA accesses use the `$40-$7F` mirror while `$00-$3F` remains available to the mapper
 - `3E/mapper.c26` ... 3E ROM/RAM extension of the same 2K-window family, with a VCSC 256 x 1K swap-RAM pool; see `3E/README.md` for Stella compatibility limits
@@ -664,6 +665,7 @@ file-order and selector layouts are:
 profile  first file chunk          final file chunk          selector range  signature
 -------  ------------------------  ------------------------  --------------  ---------
 F8       BANK1 $D000 via $1FF8     BANK0 $F000 via $1FF9    $1FF8-$1FF9     F8\0\0
+WF8      BANK0 $F000 via $00       BANK1 $F000 via $04      write $1FF8    WF8\0
 0840     BANK0 $F000 via $0800     BANK1 $D000 via $0840    below $1000     0840
 UA       BANK0 $F000 via $0220     BANK1 $D000 via $0240    alias-decoded    UA\0\0
 UASW     BANK0 $F000 via $0240     BANK1 $D000 via $0220    alias-decoded    UASW
@@ -703,7 +705,7 @@ The complete public mapper-signature catalog (including unbanked profiles) is
 `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`,
 `FA\0\0`, `FA2\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
 `UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
-`3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
+`3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, `WF8\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
 the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
 
 `SB/mapper.c26` emits thirty-two 4 KiB file banks by default (128 KiB).

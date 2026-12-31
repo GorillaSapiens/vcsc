@@ -137,6 +137,7 @@ sub profile_from_source {
    return 'cv' if $text =~ /^\s*include\s+"CV\/mapper\.c26"\s*$/m;
    return '4ksc' if $text =~ /^\s*include\s+"4KSC\/mapper\.c26"\s*$/m;
    return 'f8' if $text =~ /^\s*include\s+"F8\/mapper\.c26"\s*$/m;
+   return 'wf8' if $text =~ /^\s*include\s+"WF8\/mapper\.c26"\s*$/m;
    return '0840' if $text =~ /^\s*include\s+"0840\/mapper\.c26"\s*$/m;
    return 'ua' if $text =~ /^\s*include\s+"UA\/mapper\.c26"\s*$/m;
    return 'uasw' if $text =~ /^\s*include\s+"UASW\/mapper\.c26"\s*$/m;
@@ -235,7 +236,7 @@ sub check_visible_boundary {
    my($profile,$bin,$source)=@_;
    # Unsupported profiles remain outside this CPU guard; see the native-pixel
    # example audit in test/README.md, including the OMNI emulator limitation.
-   return unless $profile =~ /\A(?:2k|4k|f8|f8sc|f4|f4sc|e0|f0|fc|3f|3e|3ex)\z/;
+   return unless $profile =~ /\A(?:2k|4k|f8|f8sc|wf8|f4|f4sc|e0|f0|fc|3f|3e|3ex)\z/;
    if (!defined($boundary_oracle)) {
       $boundary_oracle=File::Spec->catfile($tmp,'visible-boundary-oracle');
       my $mos=File::Spec->catdir($repo,qw(simulator mos6502));
@@ -290,7 +291,7 @@ for my $entry (@examples) {
    if ($file eq 'bankswitching_diagnostic.c26' ||
        $file eq 'banked_standard_renderer.c26') {
       push @extra,'-DMAPPER_BANKS=2';
-   } elsif ($profile eq '2k' || $profile eq 'f8') {
+   } elsif ($profile eq '2k' || $profile eq 'f8' || $profile eq 'wf8') {
       # The source-selected C26 mapper owns cartridge topology.
    } elsif ($profile eq 'cv' || $profile eq '4ksc' || $profile eq 'f8sc' || $profile eq 'f6' || $profile eq 'f6sc' || $profile eq 'f4' || $profile eq 'f4sc' || $profile eq 'fa' || $profile eq 'fa2' || $profile eq 'omni' || $profile eq 'jane' || $profile eq '0840' || $profile eq 'ua' || $profile eq 'uasw' || $profile eq '0fa0' || $profile eq 'e0' || $profile eq 'fe' || $profile eq 'wd' || $profile eq '3f' || $profile eq '3e' || $profile eq '3ex' || $profile eq 'fc' || $profile eq 'f0' || $profile eq 'dpc') {
       # C26 owns cartridge and cartridge-RAM topology.
@@ -342,7 +343,7 @@ for my $entry (@examples) {
        : $profile eq '3eplus' ? 8192
       : defined($tigervision_banks) ? ($tigervision_banks < 0 ? 4096 * -$tigervision_banks : 2048 * $tigervision_banks)
       : ($profile eq '2k' || $profile eq 'cv') ? 2048
-      : ($profile eq 'f8' || $profile eq 'f8sc' || $profile eq '0840' || $profile eq 'ua' || $profile eq 'uasw' || $profile eq '0fa0' || $profile eq 'e0' || $profile eq 'fe' || $profile eq 'wd') ? 8192
+      : ($profile eq 'f8' || $profile eq 'f8sc' || $profile eq 'wf8' || $profile eq '0840' || $profile eq 'ua' || $profile eq 'uasw' || $profile eq '0fa0' || $profile eq 'e0' || $profile eq 'fe' || $profile eq 'wd') ? 8192
       : $profile eq 'dpc' ? 10495
       : $profile eq 'fa' ? 12288
       : $profile eq 'fa2' ? 28672
@@ -353,7 +354,7 @@ for my $entry (@examples) {
    length($rom)==$expected_size
       or die "$dir produced ".length($rom)." bytes, expected $expected_size\n";
    my %known_signature=map { $_=>1 } (
-      "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "F6\0\0", "F6SC",
+      "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "WF8\0", "F6\0\0", "F6SC",
        "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFF\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "3E+\0", "FC\0\0", "F0\0\0", "DPC\0",
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC

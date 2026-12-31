@@ -33,6 +33,7 @@ constexpr int kMapWD = VCSC_VIDEO_MAP_WD;
 constexpr int kMapWDSW = VCSC_VIDEO_MAP_WDSW;
 constexpr int kMapFC = VCSC_VIDEO_MAP_FC;
 constexpr int kMapF0 = VCSC_VIDEO_MAP_F0;
+constexpr int kMapWF8 = VCSC_VIDEO_MAP_WF8;
 constexpr int kMapE0 = VCSC_VIDEO_MAP_E0;
 constexpr int kMapE7 = VCSC_VIDEO_MAP_E7;
 constexpr int kMap3F = VCSC_VIDEO_MAP_3F;
@@ -187,6 +188,15 @@ public:
             break;
          }
          note_instruction(pc, opcode);
+         if (mapper_ == kMapWF8 && wf8_pending_ && current_rom_physical_ < rom_size_) {
+            const size_t off = current_rom_physical_ & 0x0fffu;
+            if (off + current_len_ <= 4096u &&
+                std::memcmp(rom_ + current_rom_physical_,
+                            rom_ + (1u - bank_) * 4096u + off, current_len_) != 0) {
+               wf8_fetch_banks_ |= 1u << bank_;
+               wf8_pending_ = false;
+            }
+         }
          const bool fc_switched_fetch = fc_commit_fetch_pending_ &&
             current_rom_physical_ != static_cast<size_t>(-1) &&
             opcode != rom_[fc_bank_before_commit_ * 4096u + (pc & 0x0fffu)];
@@ -266,6 +276,7 @@ public:
          }
       }
       result_->instructions = executed;
+      result_->wf8_value_switches = wf8_fetch_banks_ == 3u && !result_->halted;
       if (mapper_ == VCSC_VIDEO_MAP_OMNI && !seeded_ && !result_->halted)
          rank_omni_trace();
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
@@ -339,6 +350,8 @@ private:
    size_t current_rom_physical_ = static_cast<size_t>(-1);
    vcsc_mapper_config_t current_mapper_config_at_fetch_ = 0u;
    unsigned current_len_ = 1;
+   unsigned wf8_fetch_banks_ = 0u;
+   bool wf8_pending_ = false;
    std::bitset<4096> omni_ram_written_{};
    std::bitset<4096> omni_ram_read_{};
    uint16_t omni_ram_read_address_ = 0u;
@@ -1108,6 +1121,12 @@ private:
 
    void cart_write(uint16_t bus, uint8_t value)
    {
+      if (mapper_ == kMapWF8 && bus == 0x1ff8u) {
+         const size_t next = (value & 4u) >> 2u;
+         if (next != bank_) wf8_pending_ = true;
+         bank_ = next;
+         return;
+      }
       if (mapper_ == VCSC_VIDEO_MAP_OMNI) {
          const size_t to = vcsc_omni_file_offset(bus);
          const size_t off = to & 0x0fffu;
@@ -1392,6 +1411,7 @@ static unsigned merge_run(size_t rom_size,
    dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->fc_staged_commit |= src.fc_staged_commit;
+   dst->wf8_value_switches |= src.wf8_value_switches;
    dst->fe_stack_call |= src.fe_stack_call;
    dst->omni.jump_windows |= src.omni.jump_windows;
    dst->omni.call_windows |= src.omni.call_windows;
@@ -1511,6 +1531,7 @@ extern "C" int vcsc_concrete_discover(const uint8_t *rom, size_t rom_size,
    case kMapWDSW:
    case kMapFC:
    case kMapF0:
+   case kMapWF8:
    case kMapE0:
    case kMapE7:
    case kMap3F:

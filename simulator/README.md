@@ -85,7 +85,7 @@ profiles.
 For an unbanked image, `type=ro` MEMORY ranges reject guest writes.  For a
 banked image, the simulator additionally:
 
-- accepts `mapper=F8`, `F6`, `F4`, CBS `FA`, Harmony `FA2`, `JANE`, `0840`, `UA`, `UASW`, `0FA0`, `E0`, `FE`, `DPC`, `3F`, `3E`, `3EX`, `FC`, or `F0` (plus the SC variants);
+- accepts `mapper=F8`, `WF8`, `F6`, `F4`, CBS `FA`, Harmony `FA2`, `JANE`, `0840`, `UA`, `UASW`, `0FA0`, `E0`, `FE`, `DPC`, `3F`, `3E`, `3EX`, `FC`, or `F0` (plus the SC variants);
 - loads each physical `.bin` chunk into the logical range named by its BANKS
   entry (4K for the conventional banked profiles and FE, 1K for E0);
 - maps every CPU cartridge-window fetch through the currently selected physical
@@ -304,6 +304,15 @@ read path introduced for 0840.
 access to `$1FFC` commits the pending selector. VCSC intentionally caps the
 profile at 256 banks so the physical bank number is exactly the one-byte
 `$bankcall` descriptor. Reset starts in physical bank 0.
+
+### WF8 / write-selected F8
+
+`mapper=WF8` maps two physical 4 KiB ROM banks at `$F000–$FFFF` and starts
+in bank 0 unless `--start-bank` is given. Writes to `$1FF8` (including its
+6507 mirrors) select bank `(value & $04) >> 2`. Reads at `$1FF8` and all
+accesses at `$1FF9` leave the mapping alone. The local Stella implementation
+also calls its switch handler on hotspot reads with a zero value; VCSC's
+diagnostic does not rely on that read behavior.
 
 ### F0 / Dynacom Megaboy
 
