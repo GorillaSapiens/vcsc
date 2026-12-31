@@ -127,6 +127,8 @@ clean:
 		| sort); do \
 		$(MAKE) --no-print-directory -C "$$each" clean; \
 	done
+	find examples -type f -name 'stella.sqlite3' -delete
+	find examples -type f -name 'eff_diagnostic_eeprom.dat' -delete
 	@$(MAKE) --no-print-directory -C ./assembler clean
 	@$(MAKE) --no-print-directory -C ./linker clean
 	@$(MAKE) --no-print-directory -C ./archiver clean
