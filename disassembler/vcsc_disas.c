@@ -75,7 +75,8 @@ typedef enum {
    MAP_EF = VCSC_VIDEO_MAP_EF,
    MAP_EFF = VCSC_VIDEO_MAP_EFF,
    MAP_X07 = VCSC_VIDEO_MAP_X07,
-   MAP_SB = VCSC_VIDEO_MAP_SB
+   MAP_SB = VCSC_VIDEO_MAP_SB,
+   MAP_OMNI = VCSC_VIDEO_MAP_OMNI
 } mapper_t;
 
 static const struct {
@@ -440,6 +441,7 @@ typedef struct {
    size_t *context_state_head;
    uint8_t vector_tail_enabled;
    uint8_t cv_fixed_upper_half;
+   uint8_t omni_island;
    abstract_state_t *states;
 } bank_t;
 
@@ -452,6 +454,7 @@ typedef struct {
 } work_item_t;
 
 static int cart_target_offset(const bank_t *b, uint16_t address, size_t *off);
+static void mark_label(bank_t *b, size_t off);
 static int mapper_tail_signature_matches(const uint8_t *rom, size_t size,
                                          mapper_t mapper);
 
@@ -890,6 +893,7 @@ static int parse_mapper_name(const char *s, mapper_t *mapper, int *superchip)
    else if (strcmp(s, "0fa0") == 0) *mapper = MAP_0FA0;
    else if (strcmp(s, "fe") == 0) *mapper = MAP_FE;
    else if (strcmp(s, "ar") == 0) *mapper = MAP_AR;
+   else if (strcmp(s, "omni") == 0) *mapper = MAP_OMNI;
    else return 0;
    return 1;
 }
@@ -930,7 +934,7 @@ static void usage(const char *argv0)
       "   -o, --output <file>      write generated VCSC assembly (.s26)\n"
       "       --container <name>   force 2IN1|4IN1|8IN1|32IN1 outer container topology\n"
       "       --mapper <name>      force 1k|2k|4k|4ksc|f8|f8sc|f6|f6sc|f4|f4sc|bf|bfsc|df|dfsc|ef|efsc|eff|x07|sb\n"
-      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3e+|3ex|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar\n"
+      "                           or fa|fa2|dpc|wd|wdsw|fc|f0|e0|e7|3e|3e+|3ex|3f|gl|cm|cv|jane|0840|ua|uasw|0fa0|fe|ar|omni\n"
       "       --reset-bank <n>     force power-on/reset physical bank\n"
       "       --ignore-signature  infer from RESET flow without mapper signature priors\n"
       "       --origin <b:addr>    force logical origin for a bank (repeatable)\n"
@@ -1423,6 +1427,7 @@ static int mapper_dimensions(mapper_t mapper, size_t rom_size,
    case MAP_F8: *bank_size = 4096u; *bank_count = 2u; return rom_size == 8192u;
    case MAP_F6: *bank_size = 4096u; *bank_count = 4u; return rom_size == 16384u;
    case MAP_F4: *bank_size = 4096u; *bank_count = 8u; return rom_size == 32768u;
+   case MAP_OMNI: *bank_size = 4096u; *bank_count = 8u; return rom_size == 32768u;
    case MAP_FA: *bank_size = 4096u; *bank_count = 3u; return rom_size == 12288u;
    case MAP_FA2: *bank_size = 4096u; *bank_count = rom_size / 4096u;
       return rom_size == 24576u || rom_size == 28672u;
@@ -1814,6 +1819,8 @@ static size_t fe_jsr_target_bank(uint16_t target)
 static mapper_t declared_mapper(const uint8_t *rom, size_t size)
 {
    size_t bank_size, bank_count;
+   if (size == 32768u && memcmp(rom + size - 8u, "OMNI", 4u) == 0)
+      return MAP_OMNI;
    if (size >= 1024u &&
        memcmp(rom + size - 8u, "3E+\0", 4u) == 0 &&
        mapper_dimensions(MAP_3EPLUS, size, &bank_size, &bank_count))
@@ -1926,6 +1933,7 @@ static const char *mapper_name(mapper_t mapper)
    case MAP_0FA0: return "0FA0";
    case MAP_FE: return "FE";
    case MAP_AR: return "AR";
+   case MAP_OMNI: return "OMNI";
    case MAP_RAW: return "unknown/raw";
    default: break;
    }
@@ -2941,6 +2949,14 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
       if (a->mapper == MAP_CV && a->rom_size == 4096u)
          b->file_offset += 2048u;  /* Stella: final 2K are the CV ROM. */
       b->size = a->bank_size;
+      if (a->mapper == MAP_OMNI) {
+         b->origin = (uint16_t)(0x1000u + i * 0x2000u);
+         b->origin_score = 100;
+         b->omni_island = 1u;
+         b->vector_tail_enabled = b->reset_vector_evidence = i == 7u;
+         if (!allocate_bank(b, b->size)) return 0;
+         continue;
+      }
       b->origin = infer_bank_origin(rom + b->file_offset, b->size,
                                     b->size, &b->origin_score,
                                     &b->reset_vector_evidence);
@@ -3038,6 +3054,11 @@ static int init_analysis(analysis_t *a, uint8_t *rom, size_t rom_size,
                                 (a->mapper == MAP_3EPLUS ? i == 0u : i + 1u == a->bank_count));
       b->cv_fixed_upper_half = a->mapper == MAP_CV;
       if (!allocate_bank(b, b->size)) return 0;
+   }
+
+   if (a->mapper == MAP_OMNI) {
+      a->reset_bank = 7u; /* Vector owner, not a selected bank. */
+      return 1;
    }
 
    if (a->mapper == MAP_FC) {
@@ -3247,6 +3268,10 @@ static int parse_bank_range(const analysis_t *a, const char *spec,
 static int apply_layout_overrides(analysis_t *a, const options_t *opt)
 {
    size_t i;
+   if (a->mapper == MAP_OMNI && (opt->origin_count || opt->reset_bank_override >= 0)) {
+      fprintf(stderr, "OMNI has fixed island origins and vector placement; --origin and --reset-bank do not apply\n");
+      return 0;
+   }
    if (a->mapper == MAP_RAW &&
        (opt->origin_count || opt->entry_count || opt->code_count || opt->data_count ||
         opt->table_count || opt->pointer_count || opt->reset_bank_override >= 0)) {
@@ -3969,12 +3994,30 @@ static int cart_target_offset(const bank_t *b, uint16_t address, size_t *off)
 {
    uint16_t bus;
    if (!is_cart_address(address)) return 0;
+   if (b->omni_island && (vcsc_omni_ram_address(address) || (address & 0xf000u) != b->origin))
+      return 0;
    bus = (uint16_t)(address & 0x1fffu);
    /* CV devotes the lower half of the cartridge window to RAM; unlike a
     * conventional mirrored 2K ROM, its ROM exists only at $1800-$1FFF. */
    if (b->cv_fixed_upper_half && bus < 0x1800u) return 0;
    *off = (size_t)(address & (uint16_t)(b->size - 1u));
    return *off < b->size;
+}
+
+static int omni_map_rom(const analysis_t *a, uint16_t address,
+                         size_t *bank, size_t *off)
+{
+   *bank = vcsc_omni_file_offset(address) >> 12;
+   return cart_target_offset(&a->banks[*bank], address, off);
+}
+
+static int push_omni_address_state(analysis_t *a, uint16_t address,
+                                   const abstract_state_t *state, int label)
+{
+   size_t bank, off;
+   if (!omni_map_rom(a, address, &bank, &off)) return 1;
+   if (label) mark_label(&a->banks[bank], off);
+   return push_work_state_ctx(a, bank, off, state, address, 0u);
 }
 
 static int selector_bank(const analysis_t *a, uint16_t address, size_t active, size_t *bank)
@@ -4396,6 +4439,7 @@ static unsigned superchip_paired_offsets(const analysis_t *a)
 
 static int superchip_active(const analysis_t *a)
 {
+   if (a->mapper == MAP_OMNI) return 0;
    /* Detached speculative code is analyzed under the cartridge hardware model
     * established before speculation began.  Speculative SC accesses/conflicts
     * may be useful for presentation, but may not change the RAM/ROM mapping of
@@ -4514,6 +4558,12 @@ static cartram_port_kind_t cartram_port_info(const analysis_t *a,
    split_ram_layout_t ram;
    cartram_port_kind_t kind = CARTRAM_PORT_NONE;
 
+   if (a->mapper == MAP_OMNI) {
+      if (!vcsc_omni_ram_address(address)) return CARTRAM_PORT_NONE;
+      if (key) *key = 1u + (8u << 20) + (address & 0x0fffu);
+      return CARTRAM_PORT_SYMMETRIC;
+   }
+
    if (superchip_active(a)) {
       if (bus >= 0x1000u && bus <= 0x107fu) {
          region = 2u; off = (uint32_t)(bus - 0x1000u);
@@ -4628,11 +4678,12 @@ static int eff_sda_address(const analysis_t *a, uint16_t address)
    return a->mapper == MAP_EFF && (address & 0x1fffu) == 0x1ff4u;
 }
 
-/* BF/DF/EF select before returning the ROM byte. X07 switches on the
- * console bus below the cartridge window, so its selector reads are not ROM. */
-static size_t large_4k_rom_read_bank(const analysis_t *a, size_t bank, uint16_t address)
+/* OMNI is direct-addressed. BF/DF/EF select before returning the ROM byte.
+ * X07 switches on the console bus, so its selector reads are not ROM. */
+static size_t rom_read_bank(const analysis_t *a, size_t bank, uint16_t address)
 {
    size_t next;
+   if (a->mapper == MAP_OMNI) return vcsc_omni_file_offset(address) >> 12;
    if (is_cart_address(address) && vcsc_large_4k_selector(a->mapper, address, bank, a->bank_count, &next))
       return next;
    return bank;
@@ -4722,7 +4773,7 @@ static provenance_t state_operand_provenance(const analysis_t *a, size_t bank,
       return PROVENANCE_NONE;
    if (a->mapper == MAP_GL && gl_intercepted_read(address))
       return PROVENANCE_NONE;
-   if (!mapped_rom_byte(a, large_4k_rom_read_bank(a, bank, address), mapper_config, address, &value, &src_bank, &src_off))
+   if (!mapped_rom_byte(a, rom_read_bank(a, bank, address), mapper_config, address, &value, &src_bank, &src_off))
       return PROVENANCE_NONE;
    return provenance_rom_source(a, src_bank, src_off);
 }
@@ -4765,7 +4816,7 @@ static display_provenance_t state_operand_display_provenance(
       return display_provenance_none();
    if (a->mapper == MAP_GL && gl_intercepted_read(address))
       return display_provenance_none();
-   if (!mapped_rom_byte(a, large_4k_rom_read_bank(a, bank, address), mapper_config, address, &value, &src_bank, &src_off))
+   if (!mapped_rom_byte(a, rom_read_bank(a, bank, address), mapper_config, address, &value, &src_bank, &src_off))
       return display_provenance_none();
    return display_provenance_single(provenance_rom_source(a, src_bank, src_off));
 }
@@ -4794,7 +4845,7 @@ static int state_read_byte(const analysis_t *a, size_t bank,
    if (mapper_is_wd_family(a->mapper) || a->mapper == MAP_FC ||
        a->mapper == MAP_E0 || a->mapper == MAP_GL || a->mapper == MAP_E7 ||
        mapper_is_three_family(a->mapper)) return 0;
-   bank = large_4k_rom_read_bank(a, bank, address);
+   bank = rom_read_bank(a, bank, address);
    if (bank >= a->bank_count || !cart_target_offset(&a->banks[bank], address, &off))
       return 0;
    if (dpc_register_address(a, address) || fa_ram_address(a, address)) return 0;
@@ -6125,6 +6176,7 @@ static int speculative_nonmapper_write_sink(const analysis_t *a,
       return bus >= 0x1400u;
    if (a->mapper == MAP_3EPLUS && config_known)
       return cartram_port_info(a, mapper_config, address, NULL) == CARTRAM_PORT_WRITE_ALIAS;
+   if (a->mapper == MAP_OMNI) return vcsc_omni_ram_address(address);
 
    /* This helper answers whether a detached store has a meaningful effect,
     * not whether the CPU bus cycle is legal.  Writes to mapped ROM (and to the
@@ -6298,7 +6350,9 @@ static int mapped_rom_byte(const analysis_t *a, size_t active_bank,
    size_t bank, off;
    int mapped = 0;
 
-   if (mapper_is_wd_family(a->mapper))
+   if (a->mapper == MAP_OMNI)
+      mapped = omni_map_rom(a, address, &bank, &off);
+   else if (mapper_is_wd_family(a->mapper))
       mapped = wd_map_address(a, (uint8_t)mapper_config, address, &bank, &off);
    else if (a->mapper == MAP_FC)
       mapped = fc_map_address(a, active_bank, address, &bank, &off);
@@ -6543,6 +6597,8 @@ static int ram_exec_push_target(analysis_t *a, ram_exec_fp_t *fp,
    size_t off;
    if (state_riot_ram_alias(address, &ram))
       return ram_exec_enqueue(fp, address, active_bank, mapper_config, state);
+   if (a->mapper == MAP_OMNI)
+      return push_omni_address_state(a, address, state, 1);
    if (mapper_is_wd_family(a->mapper))
       return push_wd_address_state(a, (uint8_t)mapper_config, address, state);
    if (a->mapper == MAP_FC)
@@ -7728,6 +7784,13 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
                   goto inconclusive;
             }
          }
+         else if (a->mapper == MAP_OMNI) {
+            uint16_t next_pc = (uint16_t)(canonical_pc + len);
+            size_t nb, no;
+            if (omni_map_rom(a, next_pc, &nb, &no) &&
+                !spec_fp_link_enqueue(a, &fp, si, nb, no, next_pc, 0u, &output_state, ctx))
+               goto inconclusive;
+         }
          else if (off + len < b->size) {
             if (broad_selector_ambiguous) {
                size_t nb;
@@ -7853,6 +7916,14 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
             }
             if ((!known || taken) && is_cart_address(target))
                ENQUEUE_BRANCH_EDGE(threef_map_address(a, mapper_config, target, &eb, &eo), target, 1);
+         }
+         else if (a->mapper == MAP_OMNI) {
+            if (!known || !taken) {
+               uint16_t ep = (uint16_t)(canonical_pc + 2u);
+               ENQUEUE_BRANCH_EDGE(omni_map_rom(a, ep, &eb, &eo), ep, 0);
+            }
+            if (!known || taken)
+               ENQUEUE_BRANCH_EDGE(omni_map_rom(a, target, &eb, &eo), target, 1);
          }
          else {
             if (!known || !taken) {
@@ -7994,6 +8065,21 @@ static spec_result_t speculative_flow_ctx(const analysis_t *a, size_t start_bank
       }
 
       case FLOW_JMP_INDIRECT:
+         if (a->mapper == MAP_OMNI) {
+            uint16_t hi_addr = (uint16_t)((operand & 0xff00u) | ((operand + 1u) & 0xffu));
+            uint8_t lo, hi;
+            if (state_read_byte(a, bi, 0u, &item.state, operand, &lo) &&
+                state_read_byte(a, bi, 0u, &item.state, hi_addr, &hi)) {
+               uint16_t target = (uint16_t)(lo | ((uint16_t)hi << 8));
+               size_t tb, to;
+               if (omni_map_rom(a, target, &tb, &to)) {
+                  fp.states[si].kind = SPEC_NODE_ANY;
+                  if (!spec_fp_link_enqueue(a, &fp, si, tb, to, target, 0u, &output_state, ctx))
+                     goto inconclusive;
+                  break;
+               }
+            }
+         }
          if (ctx->counted) {
             ++ctx->control_transfers;
             ++ctx->terminals;
@@ -8208,6 +8294,12 @@ static int push_static_branch_address_state(analysis_t *a, size_t active_bank,
                                           branch_target);
    }
 
+   if (a->mapper == MAP_OMNI) {
+      if (!omni_map_rom(a, address, &bank, &off)) return 1;
+      return push_static_branch_candidate(a, bank, off, address, 0u,
+                                          state, validate, label || bank != active_bank,
+                                          branch_target);
+   }
    if (active_bank >= a->bank_count ||
        !cart_target_offset(&a->banks[active_bank], address, &off))
       return 1;
@@ -9043,7 +9135,7 @@ static void mark_possible_rom_address(analysis_t *a, size_t current_bank,
       return;
    }
 
-   current_bank = large_4k_rom_read_bank(a, current_bank, address);
+   current_bank = rom_read_bank(a, current_bank, address);
    if (current_bank < a->bank_count &&
        cart_target_offset(&a->banks[current_bank], address, &off))
       a->banks[current_bank].roles[off] |= ROLE_POSSIBLE;
@@ -9063,6 +9155,13 @@ static void mark_possible_any_cart_address(analysis_t *a, size_t current_bank,
                                            mapper_config_t mapper_config)
 {
    unsigned bus;
+   if (a->mapper == MAP_OMNI) {
+      size_t bank, off;
+      for (bank = 1u; bank < a->bank_count; ++bank)
+         for (off = 0u; off < a->banks[bank].size; ++off)
+            a->banks[bank].roles[off] |= ROLE_POSSIBLE;
+      return;
+   }
    /* A completely unresolved zero-page pointer can address any 6507-visible
     * cartridge byte.  Enumerating the 4K cartridge window is cheap and avoids
     * falsely calling mapper-dependent table bytes "unreferenced". */
@@ -9101,7 +9200,7 @@ static int trace_analysis_internal(analysis_t *a, const options_t *opt,
    /* VCSC's explicit mapper metadata plus its complete linker bridge shape is
     * positive structural evidence that all three generated bridge slots are
     * code, even when NMI is unbonded and no reachable BRK exercises IRQ. */
-   recognize_vcsc_vector_bridges(a);
+   if (a->mapper != MAP_OMNI) recognize_vcsc_vector_bridges(a);
 
    if (a->mapper == MAP_CM) {
       bank_t *vb = &a->banks[3];
@@ -9270,8 +9369,9 @@ static int trace_analysis_internal(analysis_t *a, const options_t *opt,
        * bonded out, and $FFFE/$FFFF is followed only after an actually
        * reachable BRK is decoded below.  Mapper-hypothesis validation remains
        * RESET-only. */
-      size_t first_bank = reset_only ? a->reset_bank : 0u;
-      size_t last_bank = reset_only ? a->reset_bank : a->bank_count - 1u;
+      int single_vector_source = reset_only || a->mapper == MAP_OMNI;
+      size_t first_bank = single_vector_source ? a->reset_bank : 0u;
+      size_t last_bank = single_vector_source ? a->reset_bank : a->bank_count - 1u;
       for (bi = first_bank; bi <= last_bank; ++bi) {
          bank_t *b = &a->banks[bi];
          unsigned v;
@@ -9283,7 +9383,8 @@ static int trace_analysis_internal(analysis_t *a, const options_t *opt,
             size_t tbank = bi, toff;
             int mapped;
             int via_open_bus_brk = 0;
-            mapped = cart_target_offset(b, target, &toff);
+            mapped = a->mapper == MAP_OMNI ? omni_map_rom(a, target, &tbank, &toff)
+                                          : cart_target_offset(b, target, &toff);
             if (!mapped)
                via_open_bus_brk = resolve_reset_open_bus_brk(
                   a, bi, 0u, target, &target, &tbank, &toff);
@@ -9613,7 +9714,7 @@ drain_work:
                   }
                }
                else {
-                  size_t dbank = large_4k_rom_read_bank(a, item.bank, effective);
+                  size_t dbank = rom_read_bank(a, item.bank, effective);
                   if (cart_target_offset(&a->banks[dbank], effective, &doff)) {
                      a->banks[dbank].roles[doff] |= ROLE_DATA_READ;
                      mark_label(&a->banks[dbank], doff);
@@ -9628,7 +9729,9 @@ drain_work:
                 a->mapper != MAP_E0 && a->mapper != MAP_GL && a->mapper != MAP_E7 &&
                 !mapper_is_three_family(a->mapper)) {
                size_t baseoff;
-               if (cart_target_offset(b, operand, &baseoff)) mark_label(b, baseoff);
+               size_t dbank = a->mapper == MAP_OMNI ? rom_read_bank(a, item.bank, operand) : item.bank;
+               if (cart_target_offset(&a->banks[dbank], operand, &baseoff))
+                  mark_label(&a->banks[dbank], baseoff);
             }
          }
          else if (mode == AM_INDIRECT_INDEXED) {
@@ -9640,7 +9743,9 @@ drain_work:
                    a->mapper != MAP_E0 && a->mapper != MAP_E7 &&
                    !mapper_is_three_family(a->mapper)) {
                   size_t baseoff;
-                  if (cart_target_offset(b, pointer, &baseoff)) mark_label(b, baseoff);
+                  size_t dbank = a->mapper == MAP_OMNI ? rom_read_bank(a, item.bank, pointer) : item.bank;
+                  if (cart_target_offset(&a->banks[dbank], pointer, &baseoff))
+                     mark_label(&a->banks[dbank], baseoff);
                }
             }
             else
@@ -9897,6 +10002,10 @@ drain_work:
                 !push_wd_address_state(a, wd_successor_config, next_pc, &output_state))
                return 0;
          }
+         else if (a->mapper == MAP_OMNI) {
+            if (!push_omni_address_state(a, (uint16_t)(canonical_pc + len), &output_state, 0))
+               return 0;
+         }
          else if (off + len < b->size) {
             if (selector_banks) {
                size_t nb;
@@ -10028,6 +10137,11 @@ drain_work:
                 !push_wd_address_state(a, (uint8_t)item.mapper_config, operand, &call_state))
                return 0;
          }
+         else if (a->mapper == MAP_OMNI) {
+            if (!push_omni_address_state(a, (uint16_t)(canonical_pc + 3u), &after_call, 0) ||
+                !push_omni_address_state(a, operand, &call_state, 1))
+               return 0;
+         }
          else if (a->mapper == MAP_FE) {
             size_t tbank = fe_jsr_target_bank(operand);
             if (off + 3u < b->size &&
@@ -10112,6 +10226,9 @@ drain_work:
             if (!push_wd_address_state(a, (uint8_t)item.mapper_config, operand, &output_state))
                return 0;
          }
+         else if (a->mapper == MAP_OMNI) {
+            if (!push_omni_address_state(a, operand, &output_state, 1)) return 0;
+         }
          else if (cart_target_offset(b, operand, &toff)) {
             if (!speculative_done && toff < 0x80u)
                ++a->superchip_exec_conflicts;
@@ -10123,6 +10240,20 @@ drain_work:
          break;
       }
       case FLOW_JMP_INDIRECT: {
+         if (a->mapper == MAP_OMNI) {
+            uint16_t hi_addr = (uint16_t)((operand & 0xff00u) | ((operand + 1u) & 0xffu));
+            uint8_t lo, hi;
+            size_t pb, po;
+            if (omni_map_rom(a, operand, &pb, &po)) a->banks[pb].roles[po] |= ROLE_DATA_READ;
+            if (omni_map_rom(a, hi_addr, &pb, &po)) a->banks[pb].roles[po] |= ROLE_DATA_READ;
+            if (state_read_byte(a, item.bank, 0u, &input_state, operand, &lo) &&
+                state_read_byte(a, item.bank, 0u, &input_state, hi_addr, &hi)) {
+               if (!push_omni_address_state(a, (uint16_t)(lo | ((uint16_t)hi << 8)), &output_state, 1))
+                  return 0;
+            }
+            else ++a->unresolved_indirect_jumps;
+            break;
+         }
          if (a->mapper == MAP_FC) {
             uint16_t ptr = operand;
             uint16_t high_addr = (uint16_t)((ptr & 0xff00u) |
@@ -10255,13 +10386,17 @@ drain_work:
          uint16_t return_pc;
          abstract_state_t return_state;
          size_t return_off;
-         if (state_rts_return(&output_state, &return_state, &return_pc) &&
-             cart_target_offset(b, return_pc, &return_off) &&
-             !rom_offset_hidden(a, return_off)) {
-            mark_label(b, return_off);
-            if (!push_work_state_ctx(a, item.bank, return_off, &return_state,
-                                     return_pc, item.mapper_config))
-               return 0;
+         if (state_rts_return(&output_state, &return_state, &return_pc)) {
+            if (a->mapper == MAP_OMNI) {
+               if (!push_omni_address_state(a, return_pc, &return_state, 1)) return 0;
+            }
+            else if (cart_target_offset(b, return_pc, &return_off) &&
+                     !rom_offset_hidden(a, return_off)) {
+               mark_label(b, return_off);
+               if (!push_work_state_ctx(a, item.bank, return_off, &return_state,
+                                        return_pc, item.mapper_config))
+                  return 0;
+            }
          }
          break;
       }
@@ -10376,6 +10511,9 @@ drain_work:
  * does not secretly turn on a stronger helper for the same mapper/bytes. */
 static int sampled_concrete_presentation_safe(const analysis_t *a)
 {
+   /* OMNI cannot win by size or signature-blind inference. Once selected,
+    * its fixed address map is known even when signature priors are disabled. */
+   if (a->mapper == MAP_OMNI) return 1;
    if (a->ignore_signature) return 0;
    switch (a->mapper) {
    case MAP_1K:
@@ -10496,7 +10634,9 @@ static unsigned threeeplus_switched_fetch_windows(const analysis_t *a)
 static int trace_analysis(analysis_t *a, const options_t *opt)
 {
    if (a->mapper == MAP_AR) return 1;
-   return trace_analysis_internal(a, opt, 0, 1);
+   /* Detached F4 fallback trailers in an OMNI image are not OMNI startup
+    * code. Require mapped reachability or an explicit entry/code hint. */
+   return trace_analysis_internal(a, opt, 0, a->mapper != MAP_OMNI);
 }
 
 static size_t mapper_candidates_for_size(size_t size, mapper_t *out,
@@ -10578,6 +10718,7 @@ static int mapper_tail_signature_matches(const uint8_t *rom, size_t size,
    case MAP_E0: return memcmp(p, "E0\0\0", 4u) == 0;
    case MAP_E7: return memcmp(p, "E7\0\0", 4u) == 0;
    case MAP_FE: return memcmp(p, "FE\0\0", 4u) == 0;
+   case MAP_OMNI: return declared_mapper(rom, size) == MAP_OMNI;
    case MAP_3E: return memcmp(p, "3E\0\0", 4u) == 0;
    case MAP_3EX: return is_probably_3ex(rom, size);
    case MAP_3EPLUS: return declared_mapper(rom, size) == MAP_3EPLUS;
@@ -11011,8 +11152,11 @@ static int hypothesis_reset_entry(const analysis_t *a, size_t *bank_out,
                                          &target, &bank, &off)) return 0;
       }
       else {
+         int mapped;
          bank = a->reset_bank;
-         if (!cart_target_offset(vb, target, &off) &&
+         mapped = a->mapper == MAP_OMNI ? omni_map_rom(a, target, &bank, &off)
+                                        : cart_target_offset(vb, target, &off);
+         if (!mapped &&
              !resolve_reset_open_bus_brk(a, a->reset_bank, config, target,
                                          &target, &bank, &off)) return 0;
       }
@@ -15297,6 +15441,24 @@ static void emit_dynamic_control_comment(FILE *fp, const analysis_t *a,
 {
    const bank_t *b = &a->banks[bi];
    flow_kind_t flow = instruction_flow(opcode);
+   if (a->mapper == MAP_OMNI) {
+      uint16_t target = operand;
+      size_t bank, off;
+      if (flow == FLOW_JMP_INDIRECT) {
+         uint16_t hi_addr = (uint16_t)((operand & 0xff00u) | ((operand + 1u) & 0xffu));
+         uint8_t lo, hi;
+         if (!mapped_rom_byte(a, bi, 0u, operand, &lo, NULL, NULL) ||
+             !mapped_rom_byte(a, bi, 0u, hi_addr, &hi, NULL, NULL)) {
+            fputs("    ; indirect control-transfer destination not fixed in ROM", fp);
+            return;
+         }
+         target = (uint16_t)(lo | ((uint16_t)hi << 8));
+      }
+      if ((flow == FLOW_JSR || flow == FLOW_JMP_ABSOLUTE || flow == FLOW_JMP_INDIRECT) &&
+          !omni_map_rom(a, target, &bank, &off))
+         fputs("    ; control transfer leaves statically decoded cartridge ROM", fp);
+      return;
+   }
    if (flow == FLOW_JSR || flow == FLOW_JMP_ABSOLUTE) {
       size_t toff;
       if (!cart_target_offset(b, operand, &toff) ||
@@ -15321,6 +15483,15 @@ static void emit_dynamic_control_comment(FILE *fp, const analysis_t *a,
          fputs("    ; indirect control-transfer destination unresolved", fp);
       }
    }
+}
+
+static void emit_omni_operand(FILE *fp, const analysis_t *a, uint16_t address)
+{
+   size_t bank, off;
+   if (omni_map_rom(a, address, &bank, &off) && (a->banks[bank].roles[off] & ROLE_LABEL))
+      print_exact_cart_reference(fp, a, bank, off);
+   else
+      fprintf(fp, "$%04X", address);
 }
 
 static void emit_instruction(FILE *fp, const analysis_t *a, size_t bi, size_t off)
@@ -15385,6 +15556,8 @@ static void emit_instruction(FILE *fp, const analysis_t *a, size_t bi, size_t of
          if (have_hw) {
             emit_hw_operand(fp, &hw, operand);
          }
+         else if (a->mapper == MAP_OMNI)
+            emit_omni_operand(fp, a, operand);
          else if ((opcode == 0x4cu || opcode == 0x20u) &&
                   is_cart_address(operand)) {
             size_t toff = (size_t)(operand & (uint16_t)(b->size - 1u));
@@ -15413,6 +15586,8 @@ static void emit_instruction(FILE *fp, const analysis_t *a, size_t bi, size_t of
          fputc(' ', fp);
          if (have_hw)
             emit_hw_operand(fp, &hw, operand);
+         else if (a->mapper == MAP_OMNI)
+            emit_omni_operand(fp, a, operand);
          else if (cart_target_offset(b, operand, &toff) &&
                   (b->roles[toff] & ROLE_LABEL) &&
                   (canonical = (uint16_t)(b->origin + (uint16_t)toff)) == operand)
@@ -15423,7 +15598,12 @@ static void emit_instruction(FILE *fp, const analysis_t *a, size_t bi, size_t of
          break;
       }
       case AM_INDIRECT:
-         fprintf(fp, " ($%04X)", operand);
+         if (a->mapper == MAP_OMNI) {
+            fputs(" (", fp);
+            emit_omni_operand(fp, a, operand);
+            fputc(')', fp);
+         }
+         else fprintf(fp, " ($%04X)", operand);
          break;
       case AM_INDEXED_INDIRECT:
          fprintf(fp, " ($%02X,X)", (unsigned)operand);
@@ -16874,7 +17054,7 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
                      "%d SC write%s, %d SC RMW access%s, %d SC read%s, %u SC paired offset%s, %d native split-RAM RMW access%s)\n",
                  mname,
                  a->mapper == MAP_RAW ? "unknown" :
-                    (a->mapper == MAP_DPC || a->mapper == MAP_FA || a->mapper == MAP_FA2 || mapper_is_wd_family(a->mapper) || a->mapper == MAP_E0 || a->mapper == MAP_3EX ||
+                    (a->mapper == MAP_DPC || a->mapper == MAP_FA || a->mapper == MAP_FA2 || mapper_is_wd_family(a->mapper) || a->mapper == MAP_E0 || a->mapper == MAP_3EX || a->mapper == MAP_OMNI ||
                      (!a->ignore_signature &&
                       ((a->mapper == MAP_E7 && is_probably_e7(a->rom, a->rom_size)) ||
                        (a->mapper == MAP_3E && is_probably_3e(a->rom, a->rom_size)) ||
@@ -16951,7 +17131,10 @@ static void emit_header(FILE *fp, const analysis_t *a, const char *input,
                     a->physical_size, a->physical_size - 4096u,
                     a->physical_size - 4096u == 1u ? "" : "s");
       }
-      fprintf(fp, "; reset/power-on bank: %zu (%s)\n", a->reset_bank,
+      if (a->mapper == MAP_OMNI)
+         fputs("; OMNI: fixed vectors in file chunk 7 at $FFFA-$FFFF; no startup bank latch\n"
+               "; OMNI: $1000-$1FFF is writable cartridge RAM; $3000,$5000,$7000,$9000,$B000,$D000,$F000 are direct 4K ROM islands\n", fp);
+      else fprintf(fp, "; reset/power-on bank: %zu (%s)\n", a->reset_bank,
               a->reset_bank_overridden ? "override" :
               (large_4k_index(a->mapper) < LARGE_4K_COUNT || a->mapper == MAP_3EPLUS) ? "mapper default" :
               (a->mapper == MAP_FA ? "FA hardware default" :
@@ -17208,7 +17391,9 @@ static void emit_vector(FILE *fp, const analysis_t *a, size_t bi, size_t off)
       return;
    }
    fprintf(fp, "    .word ");
-   if (cart_target_offset(b, value, &toff) &&
+   if (a->mapper == MAP_OMNI)
+      emit_omni_operand(fp, a, value);
+   else if (cart_target_offset(b, value, &toff) &&
        (uint16_t)(b->origin + (uint16_t)toff) == value &&
        (b->roles[toff] & ROLE_LABEL))
       print_exact_cart_reference(fp, a, bi, toff);
@@ -17482,9 +17667,16 @@ static int emit_source(FILE *fp, const analysis_t *a, const char *input,
    for (bi = 0; bi < a->bank_count; ++bi) {
       const bank_t *b = &a->banks[bi];
       size_t off = 0;
-      fprintf(fp, "; ---- physical bank %zu ----\n", bi);
+      if (a->mapper == MAP_OMNI && bi == 0u)
+         fputs("; ---- OMNI cartridge RAM file chunk (not executable ROM) ----\n", fp);
+      else fprintf(fp, "; ---- physical bank %zu ----\n", bi);
       fprintf(fp, ".org $%04zX\n", b->file_offset);
       fprintf(fp, ".rorg $%04X\n", b->origin);
+      if (a->mapper == MAP_OMNI && bi == 0u) {
+         emit_physical_raw_range(fp, a, b->file_offset, b->file_offset + b->size);
+         fputs(".rend\n\n", fp);
+         continue;
+      }
       {
          size_t emit_size = b->size;
          size_t font_group_start = SIZE_MAX;
@@ -17549,7 +17741,7 @@ static int emit_source(FILE *fp, const analysis_t *a, const char *input,
             {
                size_t hidden = rom_hidden_prefix(a);
                if (off < hidden && (size_t)end > hidden) end = (int)hidden;
-               if (a->mapper == MAP_3EX && b->vector_tail_enabled &&
+               if ((a->mapper == MAP_3EX || a->mapper == MAP_OMNI) && b->vector_tail_enabled &&
                    off < b->size - 6u && (size_t)end > b->size - 6u)
                   end = (int)(b->size - 6u);
                if ((size_t)end > emit_size) end = (int)emit_size;

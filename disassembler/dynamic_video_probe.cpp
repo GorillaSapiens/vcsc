@@ -43,7 +43,10 @@ public:
    {
       active_ = this;
       std::memset(ram_, 0, sizeof(ram_));
-      std::memset(cart_ram_, 0, sizeof(cart_ram_));
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI)
+         std::memcpy(cart_ram_, rom_, sizeof(cart_ram_));
+      else
+         std::memset(cart_ram_, 0, sizeof(cart_ram_));
       cpu_.IRQ(true);
       cpu_.NMI(true);
       cpu_.Reset();
@@ -78,7 +81,7 @@ private:
    size_t bank_;
    bool superchip_;
    uint8_t ram_[128];
-   uint8_t cart_ram_[256];
+   uint8_t cart_ram_[4096];
    mos6502 cpu_;
    uint64_t cpu_cycles_ = 0;
    uint64_t virtual_cycles_ = 0;
@@ -99,7 +102,8 @@ private:
       active_->write(address, value);
    }
 
-   static uint16_t bus_address(uint16_t address) {
+   uint16_t bus_address(uint16_t address) const {
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI && (address & 0x1000u)) return address;
       return static_cast<uint16_t>(address & 0x1fffu);
    }
 
@@ -180,6 +184,9 @@ private:
 
    uint8_t cart_read(uint16_t bus)
    {
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI)
+         return vcsc_omni_ram_address(bus) ? cart_ram_[bus & 0x0fffu]
+                                          : rom_[vcsc_omni_file_offset(bus)];
       if (mapper_ == kMapDPC) return 0; /* DPC register semantics are not probed. */
       if (mapper_ == kMapFA || mapper_ == kMapFA2) {
          if (bus >= 0x1100u && bus <= 0x11ffu)
@@ -212,6 +219,10 @@ private:
 
    void cart_write(uint16_t bus, uint8_t value)
    {
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI) {
+         if (vcsc_omni_ram_address(bus)) cart_ram_[bus & 0x0fffu] = value;
+         return;
+      }
       if ((mapper_ == kMapFA || mapper_ == kMapFA2) && bus >= 0x1000u && bus <= 0x10ffu) {
          cart_ram_[bus & 0xffu] = value;
          return;
@@ -387,6 +398,9 @@ extern "C" int vcsc_dynamic_video_probe(const uint8_t *rom, size_t rom_size,
    case VCSC_VIDEO_MAP_EF:
    case VCSC_VIDEO_MAP_X07:
    case VCSC_VIDEO_MAP_SB:
+      break;
+   case VCSC_VIDEO_MAP_OMNI:
+      if (rom_size != 32768u || bank_count != 8u || reset_bank != 7u) return 0;
       break;
    default:
       return 0;

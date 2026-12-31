@@ -57,8 +57,21 @@ enum {
    VCSC_VIDEO_MAP_X07,
    VCSC_VIDEO_MAP_SB,
    VCSC_VIDEO_MAP_3EPLUS,
-   VCSC_VIDEO_MAP_3EX
+   VCSC_VIDEO_MAP_3EX,
+   VCSC_VIDEO_MAP_OMNI
 };
+
+/* OMNI recovers the upper address bits when A12 selects the cartridge.
+ * A12-clear accesses still use the console's normal mirror decoding. */
+static inline int vcsc_omni_ram_address(uint16_t address)
+{
+   return (address & 0xf000u) == 0x1000u;
+}
+
+static inline size_t vcsc_omni_file_offset(uint16_t address)
+{
+   return (size_t)(((address & 0xe000u) >> 1) | (address & 0x0fffu));
+}
 
 /* Shared decoder for the large, directly selected 4K ROM mappers. The
  * caller supplies the active physical bank for X07's conditional decoder. */

@@ -52,6 +52,8 @@ my $tmp=shift @ARGV // die "usage: $0 REPO TMP\n";
 make_path($tmp); $tmp=abs_path($tmp) // die "resolve temp\n";
 my $driver=File::Spec->catfile($repo,'driver','vcsc');
 my $sim=File::Spec->catfile($repo,'simulator','vcsc-sim');
+my $disas=File::Spec->catfile($repo,'disassembler','vcsc-disas');
+my $roundtrip=File::Spec->catfile($repo,'disassembler','roundtrip.pl');
 my $vcs=File::Spec->catdir($repo,'libraries','vcs');
 my $profile=File::Spec->catfile($vcs,'OMNI/mapper.c26');
 my $diagnostic=File::Spec->catfile($repo,'examples','07_diagnostics/bankswitching','omni','omni_diagnostic.c26');
@@ -231,5 +233,60 @@ my $visible_mem=parse_hex_dump($visible_out);
 $visible_mem->[map_symbol($vm,'failure')]==4 &&
 $visible_mem->[map_symbol($vm,'probe_count')]==0
    or die "visible OMNI image did not reach FAIL before self-test under F4\n";
+
+my $signed_in=File::Spec->catdir($tmp,'signed-in');
+my $signed_out=File::Spec->catdir($tmp,'signed-out');
+make_path($signed_in);
+write_file(File::Spec->catfile($signed_in,'omni.bin'),$vrom);
+require_ok('round-trip signed OMNI diagnostic',$^X,$roundtrip,$signed_in,$signed_out);
+my $listing=read_file(File::Spec->catfile($signed_out,'omni.s26'));
+$listing =~ /^; mapper: OMNI \(high confidence; 0 decoded hotspot accesses/m &&
+$listing =~ /^; OMNI: fixed vectors in file chunk 7 /m &&
+$listing =~ /^; ---- OMNI cartridge RAM file chunk \(not executable ROM\) ----$/m &&
+read_file(File::Spec->catfile($signed_out,'omni.bin')) eq $vrom
+   or die "signed OMNI model did not preserve the diagnostic\n";
+for my $bank (1..7) {
+   my $island=sprintf('%X000',1+2*$bank);
+   $listing =~ /^; bank $bank: .*origin \$$island\b/m &&
+   $listing =~ /^B${bank}_${island}:\n[ \t]+\.byte /m
+      or die "OMNI island $island did not keep its logical origin and ROM identity\n";
+   $listing !~ /^B${bank}_[0-9A-F]FE0:$/m
+      or die "OMNI promoted an unexecuted F4 fallback trailer\n";
+}
+my @vectors=$listing =~ /^\s+\.word .+; (NMI|RESET|IRQ\/BRK) vector$/mg;
+join(',',@vectors) eq 'NMI,RESET,IRQ/BRK' &&
+$listing =~ /^\s+JSR B2_5002\s*$/m && $listing =~ /^\s+LDA B6_D000\s*$/m
+   or die "OMNI vector ownership or cross-island labels were lost\n";
+
+# Unsigned fixture: RESET in $3000, JSR/RTS across islands, then a pointer
+# written to mutable cartridge RAM. A write to the ROM at the same 4K
+# offset must do nothing. The second JMP uses the NMOS page-wrap behavior.
+my $forced_in=File::Spec->catdir($tmp,'forced-in');
+my $forced_out=File::Spec->catdir($tmp,'forced-out');
+make_path($forced_in);
+my $direct="\x02" x 32768;
+substr($direct,0x7ffc,2)=pack('v',0x3000);
+my @regions=(
+   [0x1000,'A2FF9A2000708D0010A9908D0110A9008D00906C0010'],
+   [0x3000,'A92060'],
+   [0x4000,'39'], [0x4020,'AD0090C939D0036CFFB002'],
+   [0x5000,'D0'], [0x50ff,'40F0'],
+   [0x6040,'A9028500A2038502CAD0FBA9008500A2FF8502CAD0FBA2048502CAD0FB4C40D0'],
+);
+for my $region (@regions) {
+   my $bytes=pack('H*',$region->[1]);
+   substr($direct,$region->[0],length($bytes))=$bytes;
+}
+write_file(File::Spec->catfile($forced_in,'direct.bin'),$direct);
+require_ok('round-trip unsigned OMNI with explicit model',$^X,$roundtrip,
+   '--ignore-signature','--mapper','omni',$forced_in,$forced_out);
+my $direct_listing=read_file(File::Spec->catfile($forced_out,'direct.s26'));
+$direct_listing =~ /^; mapper: OMNI \(override;/m &&
+$direct_listing =~ /^\s+\.word B1_3000\s+; RESET vector$/m &&
+$direct_listing =~ /^\s+JSR B3_7000\s*$/m &&
+$direct_listing =~ /^\s+LDA B4_9000\s*$/m && $direct_listing =~ /^B6_D040:$/m &&
+$direct_listing =~ /^; video: NTSC \(dynamic stable frame measurement: 262 raw line intervals\)/m &&
+read_file(File::Spec->catfile($forced_out,'direct.bin')) eq $direct
+   or die "forced OMNI lost cross-island execution, writable RAM, or exact bytes\n";
 
 print "OMNI 32K direct profile passed\n";

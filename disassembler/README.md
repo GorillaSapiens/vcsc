@@ -56,7 +56,7 @@ generated source:
 Supported mapper overrides are `1k`, `2k`, `4k`, `4ksc`, `f8`, `f8sc`, `f6`,
 `f6sc`, `f4`, `f4sc`, `bf`, `bfsc`, `df`, `dfsc`, `ef`, `efsc`, `eff`, `sb`, `x07`,
 `fa`, `fa2`, `dpc`, `wd`, `wdsw`, `fc`, `f0`, `e0`, `e7`, `3e`, `3e+`, `3f`, `gl`,
-`cm`, `cv`, `jane`, `0840`, `ua`, `uasw`, `0fa0`, `fe`, and `ar`.
+`cm`, `cv`, `jane`, `0840`, `ua`, `uasw`, `0fa0`, `fe`, `ar`, and `omni`.
 `--origin BANK:ADDRESS`, `--entry BANK:ADDRESS`,
 `--code BANK:START-END`, `--data BANK:START-END`, `--table BANK:START-END`, and
 `--pointer BANK:START-END` are repeatable. The bank may be omitted for a one-bank
@@ -562,6 +562,20 @@ released idiom in an 8K image with a bank-0 RESET vector in `$Fxxx`: a
 fetch, executes code that differs from the bank-0 mirror, and restores bank 0
 on RTS. A matching target address alone is not enough. `--mapper fe` forces
 the same mapping for investigation of uncatalogued cases.
+
+OMNI is a 32 KiB direct-address image, not a bank-switched cartridge. Its eight
+4 KiB file chunks map in order to `$1000`, `$3000`, `$5000`, `$7000`, `$9000`,
+`$B000`, `$D000`, and `$F000`. `$1000-$1FFF` is writable cartridge RAM; the
+first file chunk is preserved as data and is not traced as ROM. The final
+chunk owns the hardware vectors; RESET may target any ROM island. Calls,
+jumps, and ROM reads use the full logical addresses. There are no selector
+hotspots or alternate startup banks, and detached F4 compatibility trailers
+are not used as entry points. Fixed origins and vector placement make
+`--origin` and `--reset-bank` inapplicable.
+
+An `OMNI` signature at file offset `$7FF8` enables the model. Use
+`--mapper omni` on an unsigned image or together with `--ignore-signature`;
+signature-blind OMNI inference is not implemented.
 
 Split-address cartridge RAM is treated semantically rather than as a byte
 signature. Superchip, CBS RAM Plus/FA, CommaVid CV, WD, E7, and 3E expose

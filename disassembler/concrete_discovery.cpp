@@ -127,6 +127,8 @@ public:
          std::memcpy(cart_ram_.data(), rom_, 1024u);  // Stella 4K CV save-image RAM seed.
       if (mapper_ == kMapGL && rom_size_ == 6144u)
          std::memcpy(cart_ram_.data(), rom_ + 4096u, 2048u); // GameLine downloaded RAM seed.
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI)
+         std::memcpy(cart_ram_.data(), rom_, 4096u); // Same initial RAM image as vcsc-sim.
       std::fill(ram_source_, ram_source_ + VCSC_CONCRETE_RIOT_RAM_SIZE, VCSC_CONCRETE_NO_SOURCE);
       std::memset(result_, 0, sizeof(*result_));
       for (unsigned i = 0; i < VCSC_CONCRETE_RIOT_RAM_SIZE; ++i)
@@ -425,7 +427,8 @@ public:
 
 private:
 
-   static uint16_t bus_address(uint16_t address) {
+   uint16_t bus_address(uint16_t address) const {
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI && (address & 0x1000u)) return address;
       return static_cast<uint16_t>(address & 0x1fffu);
    }
 
@@ -738,6 +741,11 @@ private:
    bool map_cart(uint16_t bus, size_t *physical) const
    {
       if (!(bus & 0x1000u)) return false;
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI) {
+         if (vcsc_omni_ram_address(bus)) return false;
+         *physical = vcsc_omni_file_offset(bus);
+         return *physical < rom_size_;
+      }
 
       if (mapper_ == kMap1K) {
          *physical = static_cast<size_t>(bus & 0x03ffu);
@@ -820,6 +828,8 @@ private:
 
    uint8_t cart_peek(uint16_t bus) const
    {
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI && vcsc_omni_ram_address(bus))
+         return cart_ram_[bus & 0x0fffu];
       if (mapper_ == kMapFA || mapper_ == kMapFA2) {
          if (bus >= 0x1100u && bus <= 0x11ffu) return cart_ram_[bus & 0xffu];
          if (bus >= 0x1000u && bus <= 0x10ffu) return 0u;
@@ -1016,6 +1026,10 @@ private:
 
    void cart_write(uint16_t bus, uint8_t value)
    {
+      if (mapper_ == VCSC_VIDEO_MAP_OMNI) {
+         if (vcsc_omni_ram_address(bus)) cart_ram_[bus & 0x0fffu] = value;
+         return;
+      }
       size_t threeeplus_index;
       if (mapper_is_wd() || three_family()) current_cart_write_ = true;
       if ((mapper_ == kMapFA || mapper_ == kMapFA2) && bus >= 0x1000u && bus <= 0x10ffu) {
@@ -1412,6 +1426,9 @@ extern "C" int vcsc_concrete_discover(const uint8_t *rom, size_t rom_size,
    case VCSC_VIDEO_MAP_EF:
    case VCSC_VIDEO_MAP_X07:
    case VCSC_VIDEO_MAP_SB:
+      break;
+   case VCSC_VIDEO_MAP_OMNI:
+      if (rom_size != 32768u || bank_count != 8u || reset_bank != 7u) return 0;
       break;
    case kMapDPC:
       /* DPC register/data-fetcher semantics remain intentionally outside the
