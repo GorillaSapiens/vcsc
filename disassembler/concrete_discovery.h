@@ -76,6 +76,7 @@ typedef struct {
    int canonical_selector_pair;
    unsigned e0_switched_fetch_windows;
    int fc_staged_commit;
+   int threef_low_port_fetch;
    int wd_mirrors_and_ram;
    int threeex_distinct_ram;
    int halted;

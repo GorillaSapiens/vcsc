@@ -182,6 +182,10 @@ public:
             current_rom_physical_ != static_cast<size_t>(-1) &&
             opcode != rom_[fc_bank_before_commit_ * 4096u + (pc & 0x0fffu)];
          if (fc_switched_fetch) fc_commit_fetch_pending_ = false;
+         const uint16_t bus = bus_address(pc);
+         const bool threef_switched_fetch = threef_low_port_pending_ &&
+            bus >= 0x1000u && bus < 0x1800u &&
+            opcode != rom_[threef_previous_bank_ * 2048u + (bus & 0x07ffu)];
 
          const uint64_t before = cpu_cycles_;
          cpu_.Run(1, cpu_cycles_, mos6502::INST_COUNT);
@@ -192,6 +196,7 @@ public:
          }
          ++executed;
          if (fc_switched_fetch) result_->fc_staged_commit = 1;
+         if (threef_switched_fetch) threef_saw_low_port_fetch_ = true;
          virtual_cycles_ += delta;
          apply_pending();
          /* Reads made by a store or RMW do not demonstrate RAM readback. */
@@ -237,6 +242,7 @@ public:
       }
       result_->instructions = executed;
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
+      result_->threef_low_port_fetch = threef_saw_3f_ && threef_saw_low_port_fetch_;
       // Do not combine partial witnesses from different input scenarios.
       if ((e0_fetch_windows_ & (e0_fetch_windows_ - 1u)) && e0_exclusive_fetch_)
          result_->e0_switched_fetch_windows = e0_fetch_windows_;
@@ -323,6 +329,10 @@ private:
    unsigned fc_staged_ports_ = 0u;
    bool fc_commit_fetch_pending_ = false;
    size_t fc_bank_before_commit_ = 0u;
+   bool threef_saw_3f_ = false;
+   bool threef_low_port_pending_ = false;
+   bool threef_saw_low_port_fetch_ = false;
+   size_t threef_previous_bank_ = 0u;
    uint8_t e0_segment_[3] = { 4u, 5u, 6u };
    unsigned e0_exclusive_windows_ = 0u;
    unsigned e0_fetch_windows_ = 0u;
@@ -610,8 +620,17 @@ private:
    void three_write_selector(uint16_t bus, uint8_t value)
    {
       if (mapper_ == kMap3F) {
-         if (bus <= 0x003fu && bank_count_ != 0u)
-            three_config_ = static_cast<uint16_t>(value % bank_count_);
+         if (bus <= 0x003fu && bank_count_ != 0u) {
+            const auto next = static_cast<uint16_t>(value % bank_count_);
+            threef_saw_3f_ |= bus == 0x003fu;
+            if (next != three_config_) {
+               // Ordinary TIA writes also switch on 3F hardware, but they
+               // do not by themselves distinguish 3F from another cartridge.
+               threef_low_port_pending_ = bus >= 0x002du && bus <= 0x003du;
+               threef_previous_bank_ = three_config_;
+            }
+            three_config_ = next;
+         }
          return;
       }
       if (mapper_ == kMap3EPlus && (bus == 0x003eu || bus == 0x003fu)) {
@@ -1191,6 +1210,7 @@ static unsigned merge_run(size_t rom_size,
    dst->canonical_selector_pair |= src.canonical_selector_pair;
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->fc_staged_commit |= src.fc_staged_commit;
+   dst->threef_low_port_fetch |= src.threef_low_port_fetch;
    dst->wd_mirrors_and_ram |= src.wd_mirrors_and_ram;
    dst->threeex_distinct_ram |= src.threeex_distinct_ram;
    dst->halted |= src.halted;

@@ -222,6 +222,7 @@ typedef struct {
    unsigned canonical_selector_ports;
    unsigned e0_fetch_windows;
    int fc_staged_commit;
+   int threef_low_port_fetch;
    int threeex_extended_ram;
    int wd_mirrors_and_ram;
    size_t state_space_switch_saves;
@@ -11148,6 +11149,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->canonical_selector_ports = 0u;
    h->e0_fetch_windows = 0u;
    h->fc_staged_commit = 0;
+   h->threef_low_port_fetch = 0;
    h->threeex_extended_ram = 0;
    h->wd_mirrors_and_ram = 0;
    h->state_space_switch_saves = 0u;
@@ -11351,6 +11353,14 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                   return 0;
                }
                h->fc_staged_commit |= probe.concrete_available && probe.concrete.fc_staged_commit;
+            }
+            if (h->mapper == MAP_3F && !h->explicit_signature && !h->forced &&
+                vctx.viable_specific_selectors != 0u) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               h->threef_low_port_fetch |= probe.concrete_available && probe.concrete.threef_low_port_fetch;
             }
             /* The abstract walk cannot always resolve descriptor-driven
              * indirect calls. Corroborate a live 3E+ startup that reaches
@@ -11849,6 +11859,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
       return mapper_a7_strong_nin1_structure(h);
    if (h->explicit_signature || h->detector_signature || h->cv_write_port ||
        h->fc_staged_commit ||
+       h->threef_low_port_fetch ||
        h->e0_fetch_windows != 0u ||
        h->wd_mirrors_and_ram ||
        h->ua_evidence != UA_NO_EVIDENCE ||
@@ -11874,6 +11885,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           mapper_a7_cart_ram_semantics(h) ||
           h->cv_write_port ||
           h->fc_staged_commit ||
+          h->threef_low_port_fetch ||
           h->e0_fetch_windows != 0u ||
           h->wd_mirrors_and_ram ||
           h->ua_evidence != UA_NO_EVIDENCE ||
@@ -12250,6 +12262,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
          unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram || h[i].e0_fetch_windows != 0u ||
+                         h[i].threef_low_port_fetch ||
                          mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
          if (rank > best_rank) {
@@ -16519,6 +16532,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       }
       if (h->fc_staged_commit) {
          fputs("; FC staging writes to $1FF8/$1FF9 followed by a switched fetch after $1FFC", fp);
+         said = 1;
+      }
+      if (h->threef_low_port_fetch) {
+         fputs("; 3F $3F write and switched instruction fetch after an unused low TIA port write", fp);
          said = 1;
       }
       if (h->state_space_mapper_accesses != 0u &&

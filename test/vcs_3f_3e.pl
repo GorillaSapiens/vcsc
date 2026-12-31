@@ -30,8 +30,13 @@ sub read_file {
    my($p)=@_; open(my $fh,'<:raw',$p) or die "read $p: $!\n"; local $/;
    my $d=<$fh>; close($fh); return $d // '';
 }
+sub write_file {
+   my($p,$d)=@_; open(my $fh,'>:raw',$p) or die "write $p: $!\n";
+   print {$fh} $d or die "write $p: $!\n";
+   close($fh) or die "close $p: $!\n";
+}
 sub map_symbol {
-   my($map,$name)=@_; $map =~ /^\s*\$([0-9A-Fa-f]{4})\s+\Q$name\E\b/m
+   my($map,$name)=@_; $map =~ /^\s*\$([0-9A-Fa-f]{4})\s+\Q$name\E(?=\s|$)/m
       or die "map missing $name\n"; return hex($1);
 }
 sub parse_hex_dump {
@@ -80,6 +85,38 @@ my @cases=(
    { mapper=>'3F', dir=>'3f', source=>'3f_diagnostic.c26', ram=>0 },
    { mapper=>'3E', dir=>'3e', source=>'3e_diagnostic.c26', ram=>1 },
 );
+
+# Keep both possible lower-window continuations executable. A noncanonical
+# 3F write is evidence only when it changes the bank supplying the next code.
+for my $case (
+   ['unused-port', 0x3D, 1, 1],
+   ['same-bank',   0x3D, 0, 0],
+   ['mirror-port', 0x7D, 1, 0],
+   ['common-port', 0x3F, 1, 0],
+   ['tia-write',   0x09, 1, 0],
+) {
+   my ($name,$port,$value,$expect_3f)=@$case;
+   my $image="\xFF" x 8192;
+   substr($image,0x100,2)="\x18\x60";
+   substr($image,0x900,2)="\x38\x60";
+   my $code="\xA9\x00\x85\x3F\xA9".chr($value)."\x85".chr($port).
+            "\xA9\x00\x85\x49\x20\x00\xF1\x4C\x0F\xF9";
+   substr($image,0x1900,length($code))=$code;
+   substr($image,-6,6)=pack('v3',(0xF900) x 3);
+   my $bin=File::Spec->catfile($tmp,"3f-$name.bin");
+   my $s26=File::Spec->catfile($tmp,"3f-$name.s26");
+   write_file($bin,$image);
+   require_ok("disassemble 3F evidence fixture $name",$disas,'--ignore-signature','-o',$s26,$bin);
+   my $listing=read_file($s26);
+   if ($expect_3f) {
+      $listing =~ /^; mapper: 3F \(/m &&
+      $listing =~ /switched instruction fetch after an unused low TIA port write/
+         or die "$name: did not recognize 3F and its low-port switch (see $s26)\n";
+   } else {
+      $listing !~ /^; mapper: 3F \(/m
+         or die "$name: insufficient evidence promoted to 3F (see $s26)\n";
+   }
+}
 
 for my $c (@cases) {
    my $m=$c->{mapper}; my $lc=lc($m);
@@ -154,6 +191,10 @@ for my $c (@cases) {
    $map =~ /^\s+common-offset=\$780\s+reserved=\$\Q$trampoline_size\E\s+used=\$\Q$trampoline_size\E.*generic-jsr=\$\Q$trampoline_size\E/m
       or die "$m map lost fixed-final descriptor-bankcall/zero-entry topology\n";
    for my $i (0..2) { map_symbol($map,"bank${i}_probe"); }
+   if ($m eq '3F') {
+      map_symbol($map,'bank1_probe')==0x1000
+         or die "3F manual lower-window probe lost bank 1's \$1000 entry\n";
+   }
    if ($m eq '3E') {
       $map =~ /^\s*BSS\.swapram\.__vcsc_object\$ram_bank0\s+logical=\$00000\s+swapram-bank=0\s+swapram-offset=\$0000\s+size=\$0400\b/m &&
       $map =~ /^\s*BSS\.swapram\.__vcsc_activation\$swapram_probe\s+logical=\$00400\s+swapram-bank=1\s+swapram-offset=\$0000\s+size=\$0001\b/m
@@ -185,6 +226,19 @@ $map";
    if ($m eq '3F') {
       $dis =~ /^; 3F segments: \$1000-\$17FF is a value-selected 2K bank; \$1800-\$1FFF is the fixed final physical 2K$/m
          or die "vcsc-disas did not recognize 3F segmented semantics\n$dis";
+      my $stripped=File::Spec->catfile($tmp,'3f-stripped.bin');
+      my $stripped_rom=$vrom;
+      substr($stripped_rom,-8,4)="\xFF" x 4;
+      write_file($stripped,$stripped_rom);
+      for my $mode (qw(blind stripped)) {
+         my @opts=$mode eq 'blind' ? ('--ignore-signature') : ();
+         require_ok("disassemble 3F diagnostic ($mode)",$disas,@opts,'-o',$s26,
+            $mode eq 'blind' ? $visible : $stripped);
+         my $listing=read_file($s26);
+         $listing =~ /^; mapper: 3F \(high confidence;/m &&
+         $listing =~ /switched instruction fetch after an unused low TIA port write/
+            or die "3F diagnostic did not report low-port switching evidence ($mode; see $s26)\n";
+      }
    } else {
       $dis =~ /^; reset\/power-on bank: 3 \(3E fixed final-2K vector bank; lower ROM bank 0 at power-on\)$/m
          or die "vcsc-disas did not recognize 3E fixed-final semantics\n$dis";
@@ -198,7 +252,8 @@ $map";
    my $rt_in=File::Spec->catdir($tmp,"rt-$lc-in");
    my $rt_out=File::Spec->catdir($tmp,"rt-$lc-out"); make_path($rt_in,$rt_out);
    copy($visible,File::Spec->catfile($rt_in,"$lc.bin")) or die "copy $m roundtrip input: $!\n";
-   require_ok("round-trip $m cartridge",$^X,$roundtrip,$rt_in,$rt_out);
+   my @rt_opts=$m eq '3F' ? ('--ignore-signature') : ();
+   require_ok("round-trip $m cartridge",$^X,$roundtrip,@rt_opts,$rt_in,$rt_out);
    read_file(File::Spec->catfile($rt_out,"$lc.bin")) eq $vrom
       or die "$m disassembler round trip is not byte-exact\n";
 

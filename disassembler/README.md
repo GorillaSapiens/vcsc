@@ -404,11 +404,14 @@ physical 2K and supplies the vectors; `$F000-$F7FF` maps a selected 2K bank and
 powers up on bank 0. The hardware watches every write to TIA `$00-$3F`; the
 written value modulo the physical-bank count selects the lower bank. VCSC
 therefore carries that selected bank in CFG state and treats the next opcode
-fetch as a cross-bank edge when the lower mapping changes. Ordinary TIA writes
-affect state once 3F is hypothesized but are not identification evidence;
-explicit decoded writes to `$3F` and the historical repeated `STA $3F` pattern
-are used to distinguish 3F from same-sized mapper candidates. Unknown write
-values remain conservative rather than inventing a single bank.
+fetch as a cross-bank edge when the lower mapping changes. On the original
+four-bank cart this uses the low two bits. `$3F` selects a bank without
+writing a TIA register, and software can use `$40-$7F` for ordinary TIA I/O
+without changing banks. A `$3F` write alone does not distinguish 3F from 3E.
+Without signatures, a bounded RESET run can corroborate 3F by observing a `$3F`
+write and a changed instruction fetch after writing an otherwise unused low
+TIA port (`$2D-$3D`). Ordinary TIA traffic is not enough. Unknown write values
+remain conservative rather than inventing a single bank.
 
 A run that discovers zero instructions is an error. `vcsc-disas` does not call a
 100%-`.byte` dump a successful disassembly; unsupported/raw layouts therefore
