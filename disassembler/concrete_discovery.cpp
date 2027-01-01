@@ -277,6 +277,8 @@ public:
       }
       result_->instructions = executed;
       result_->wf8_value_switches = wf8_fetch_banks_ == 3u && !result_->halted;
+      result_->e7_rom_and_ram = !seeded_ && !result_->halted && e7_switched_rom_ &&
+         e7_lower_readback_ && (e7_page_readback_ & (e7_page_readback_ - 1u)) != 0u;
       if (mapper_ == VCSC_VIDEO_MAP_OMNI && !seeded_ && !result_->halted)
          rank_omni_trace();
       result_->canonical_selector_pair = saw_home_port_ && saw_away_fetch_;
@@ -395,6 +397,10 @@ private:
    bool gl_prom_enabled_ = false;
    unsigned e7_lower_ = 0u;
    unsigned e7_ram_block_ = 0u;
+   std::bitset<2048> e7_written_{};
+   bool e7_switched_rom_ = false;
+   bool e7_lower_readback_ = false;
+   unsigned e7_page_readback_ = 0u;
    vcsc_mapper_config_t three_config_ = 0u;
    bool fe_waiting_data_ = false;
    uint16_t fe_switch_bus_ = 0u;
@@ -994,6 +1000,10 @@ private:
          size_t physical;
          if (map_cart(bus, &physical)) {
             current_rom_physical_ = physical;
+            if (mapper_ == kMapE7 && bus < 0x1800u && e7_lower_ != 0u &&
+                (bus & 0x07ffu) + current_len_ <= 2048u &&
+                std::memcmp(rom_ + physical, rom_ + (bus & 0x07ffu), current_len_) != 0)
+               e7_switched_rom_ = true;
             if (mapper_ == kMapE0 && bus < 0x1c00u) {
                const unsigned segment = (bus - 0x1000u) >> 10;
                const size_t reset_byte = (segment + 4u) * 1024u + (bus & 0x03ffu);
@@ -1071,6 +1081,14 @@ private:
       const uint8_t value = cart_peek(bus);
       const uint16_t delta = static_cast<uint16_t>(bus - bus_address(current_pc_));
       const bool fetch_byte = delta < current_len_;
+      if (mapper_ == kMapE7 && !fetch_byte) {
+         if (e7_lower_ == bank_count_ - 1u && bus >= 0x1400u && bus < 0x1800u &&
+             e7_written_.test(bus & 0x03ffu))
+            e7_lower_readback_ = true;
+         if (bus >= 0x1900u && bus < 0x1a00u &&
+             e7_written_.test(1024u + e7_ram_block_ * 256u + (bus & 0xffu)))
+            e7_page_readback_ |= 1u << e7_ram_block_;
+      }
       if (mapper_ == VCSC_VIDEO_MAP_OMNI && !seeded_ && !fetch_byte &&
           current_rom_physical_ < rom_size_) {
          const size_t from = current_rom_physical_ & ~size_t(0x0fffu);
@@ -1170,10 +1188,15 @@ private:
          if (gl_ram_address(bus, &ri)) cart_ram_[ri] = value;
       }
       else if (mapper_ == kMapE7) {
+         size_t offset = 2048u;
          if (e7_lower_ == bank_count_ - 1u && bus >= 0x1000u && bus < 0x1400u)
-            cart_ram_[bus & 0x03ffu] = value;
+            offset = bus & 0x03ffu;
          else if (bus >= 0x1800u && bus < 0x1900u)
-            cart_ram_[1024u + e7_ram_block_ * 256u + (bus & 0xffu)] = value;
+            offset = 1024u + e7_ram_block_ * 256u + (bus & 0xffu);
+         if (offset < 2048u) {
+            cart_ram_[offset] = value;
+            e7_written_.set(offset);
+         }
       }
       else if (threee_ram_selected() && bus >= 0x1400u && bus < 0x1800u) {
          const size_t index = threee_ram_index(bus);
@@ -1412,6 +1435,7 @@ static unsigned merge_run(size_t rom_size,
    dst->e0_switched_fetch_windows |= src.e0_switched_fetch_windows;
    dst->fc_staged_commit |= src.fc_staged_commit;
    dst->wf8_value_switches |= src.wf8_value_switches;
+   dst->e7_rom_and_ram |= src.e7_rom_and_ram;
    dst->fe_stack_call |= src.fe_stack_call;
    dst->omni.jump_windows |= src.omni.jump_windows;
    dst->omni.call_windows |= src.omni.call_windows;

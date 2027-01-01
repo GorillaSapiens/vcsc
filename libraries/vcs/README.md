@@ -666,6 +666,7 @@ profile  first file chunk          final file chunk          selector range  sig
 -------  ------------------------  ------------------------  --------------  ---------
 F8       BANK1 $D000 via $1FF8     BANK0 $F000 via $1FF9    $1FF8-$1FF9     F8\0\0
 WF8      BANK0 $F000 via $00       BANK1 $F000 via $04      write $1FF8    WF8\0
+E7       BANK0..6 at $1000        BANK7 fixed $1A00        $1FE0-$1FEB    E7\0\0
 0840     BANK0 $F000 via $0800     BANK1 $D000 via $0840    below $1000     0840
 UA       BANK0 $F000 via $0220     BANK1 $D000 via $0240    alias-decoded    UA\0\0
 UASW     BANK0 $F000 via $0240     BANK1 $D000 via $0220    alias-decoded    UASW
@@ -679,7 +680,7 @@ F4       BANK7 $1000 via $1FF4     BANK0 $F000 via $1FFB    $1FF4-$1FFB     F4\0
 ```
 
 For the conventional selector-hotspot 4K physical-bank profiles in that table
-(excluding E0, FE, WD, and DPC), each bank allocates ordinary ROM only through `$xEFF`.
+(excluding E0, E7, FE, WD, and DPC), each bank allocates ordinary ROM only through `$xEFF`.
 `$xF00-$xFDF` is the byte-identical trampoline table, `$xFE0-$xFF1` is the
 byte-identical vector bridge, and the remaining tail contains reserved selector
 bytes, mapper metadata, and vectors. E0 instead uses 1K physical chunks with a replicated automatic-call corridor; each bank reserves its configured bridge/trampoline/vector tail for E0
@@ -704,7 +705,7 @@ The complete public mapper-signature catalog (including unbanked profiles) is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
 `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`,
 `FA\0\0`, `FA2\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
-`UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
+`UASW`, `0FA0`, `E0\0\0`, `E7\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
 `3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, `WF8\0`, and `X07\0`. Unbanked 2K/4K profiles reserve
 the same four-byte tail before RESET/IRQ, with ordinary ROM ending at `$FFF7`.
 
@@ -941,6 +942,28 @@ is the read alias and `$1400-$17FF` the write alias. 3E also selects
 rest of TIA I/O off the cartridge-owned low write page and works whether an
 emulator forwards non-hotspot `$00-$3D` writes or not. The final physical bank
 carries `3F\0\0` or `3E\0\0` metadata and owns RESET/vectors.
+
+### E7 profile
+
+Include `E7/mapper.c26` for a 16 KiB M-Network cartridge. On each read or
+write of `$1FE0–$1FE6`, the corresponding 2 KiB ROM bank maps at
+`$1000–$17FF`. `$1FE7` maps 1 KiB RAM instead, with separate write
+(`$1000–$13FF`) and read (`$1400–$17FF`) aliases. `$1FE8–$1FEB` select
+one of four independent 256-byte pages, written at `$1800–$18FF` and read
+at `$1900–$19FF`. Bank 7 is resident at `$1A00–$1FFF`; the first 512 bytes
+of its physical image are hidden. It contains startup, the trampoline,
+vectors, and the `E7\0\0` signature. RESET selects lower ROM bank 0 and
+upper RAM page 0, but does not initialize cartridge RAM.
+
+Automatic calls use the three-byte descriptor ABI. The resident trampoline
+saves and restores the lower selector (including RAM) using `_vcsc_e7_lower`.
+It leaves the upper page alone. Code that changes the lower mapping manually
+must do so from resident ROM and keep `_vcsc_e7_lower` in sync before using
+automatic calls. Restore any upper page changed by a callee if its caller
+depends on that page. `E7_LOWER_READ`, `E7_LOWER_WRITE`, `E7_UPPER_READ`, and
+`E7_UPPER_WRITE` are address constants, not allocator-managed RAM; initialize
+and access the windows explicitly. The 8 and 12 KiB cartridge variants are
+modeled by `vcsc-disas` only.
 
 ### E0 profile
 

@@ -95,6 +95,7 @@ typedef struct {
    unsigned e0_switched_fetch_windows;
    int fc_staged_commit;
    int wf8_value_switches;
+   int e7_rom_and_ram;
    int fe_stack_call;
    vcsc_omni_trace_t omni;
    vcsc_three_bus_trace_t three_bus;

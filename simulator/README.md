@@ -305,6 +305,17 @@ access to `$1FFC` commits the pending selector. VCSC intentionally caps the
 profile at 256 banks so the physical bank number is exactly the one-byte
 `$bankcall` descriptor. Reset starts in physical bank 0.
 
+### E7 / M-Network
+
+The 16 KiB `mapper=E7` topology maps lower ROM banks 0–6 at `$1000–$17FF`
+and final ROM bank 7 at `$1A00–$1FFF`. Reads and writes of `$1FE0–$1FE7`
+select a lower ROM bank or split 1 KiB RAM. `$1FE8–$1FEB` select an upper
+256-byte split RAM page. All selectors and RAM ports honor 6507 address
+mirrors. Like other split-port devices, the simulator traps wrong-direction
+RAM accesses rather than emulating electrical side effects. `--split-fill`
+sets the initial RAM byte; `--start-bank=7` starts with lower RAM selected
+instead of ROM bank 0 (the E7 profile's RESET bridge then selects bank 0).
+
 ### WF8 / write-selected F8
 
 `mapper=WF8` maps two physical 4 KiB ROM banks at `$F000–$FFFF` and starts

@@ -20,7 +20,8 @@ F8/F8SC/F6/F6SC/F4/F4SC, BF/BFSC/DF/DFSC/EF/EFSC/EFF, SB, X07, FA, DPC,
 FA2-24/28, JANE, 0840, UA, UASW, 0FA0, WD, WF8, 3F, 3E, 3EX, FC, F0, and E0
 use the descriptor ABI: their bank-local trampolines consume the
 destination descriptor directly and carry a baked source descriptor on the
-hardware stack.
+hardware stack where the source is statically known. E7 instead uses one
+fixed-bank trampoline and saves the current lower mapping from a RIOT shadow.
 
 No new mapper should be designed around the old PC-derived form.
 
@@ -43,8 +44,8 @@ mapper support. Document any simulator or disassembler limitations explicitly.
 
 | Status | Count | Stella names |
 | --- | ---: | --- |
-| VCSC profile | 37 | `0840`, `0FA0`, `2K`, `3E`, `3E+`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `WF8`, `X07` |
-| No VCSC profile | 15 | `03E0`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `E7`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY` |
+| VCSC profile | 38 | `0840`, `0FA0`, `2K`, `3E`, `3E+`, `3EX`, `3F`, `4K`, `4KSC`, `BF`, `BFSC`, `CV`, `DF`, `DFSC`, `DPC`, `E0`, `E7`, `EF`, `EFSC`, `EFF`, `F0`, `F4`, `F4SC`, `F6`, `F6SC`, `F8`, `F8SC`, `FA`, `FA2`, `FC`, `FE`, `JANE`, `SB`, `UA`, `UASW`, `WD`, `WF8`, `X07` |
+| No VCSC profile | 14 | `03E0`, `4A50`, `AR`, `BUS`, `CDF`, `CM`, `CTY`, `DEVC`, `DPC+`, `ELF`, `GL`, `MDM`, `MVC`, `TVBOY` |
 | Bad-dump variant | 1 | `WDSW`: same `CartridgeWD` implementation as `WD`; Stella corrects the bank order of the 8K+3 dump. VCSC targets ordinary WD. |
 | Loader choices | 8 | `AUTO`; `2IN1`, `4IN1`, `8IN1`, `16IN1`, `32IN1`, `64IN1`, `128IN1`. Stella selects a game from the multicart, then loads its underlying cartridge type. |
 | Conditional listing | 1 | `CUSTOM` is guarded by `CUSTOM_ARM`; not a standard-build profile. |
@@ -70,8 +71,9 @@ Compatibility details that affect profile selection:
   Stella classic 3E has 32 × 1K RAM banks; VCSC allows 256. For Stella above
   classic 3E bank 31 use **3EX**, which sizes its RAM from image byte `size-6`
   (count minus one) in 1K units.
-- **E7 is missing**: its fixed upper ROM, selectable lower ROM/RAM and separately
-  banked 256-byte RAM window (`CartE7.hxx`) are not provided by VCSC's E0 profile.
+- **E7** builds the 16 KiB variant. The resident trampoline restores lower ROM
+  or 1 KiB RAM after nested calls without changing the independent 256-byte
+  RAM page selector. The disassembler also models the 8 and 12 KiB variants.
 - **EFF** reuses EF's ROM selectors and adds a 2 KiB I²C EEPROM. The library's
   byte API and EEPROM diagnostic are tested in Stella, not `vcsc-sim`.
 - **SB** supports both 128 KiB and 256 KiB. Stella uses SB as the fallback at

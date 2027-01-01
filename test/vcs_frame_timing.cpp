@@ -67,7 +67,7 @@ uint8_t cartridge_image[kMaxRomSize];
 uint8_t superchip_ram[128];
 uint8_t threee_ram[256][1024];
 size_t cartridge_size = 0;
-enum class CartridgeTimingMapper { Plain, F8, WF8, F4SC, ThreeF, ThreeE, FC, F0, E0 };
+enum class CartridgeTimingMapper { Plain, F8, WF8, F4SC, ThreeF, ThreeE, FC, F0, E0, E7 };
 CartridgeTimingMapper cartridge_mapper = CartridgeTimingMapper::Plain;
 unsigned selected_f8_chunk = 1;
 bool f8_superchip = false;
@@ -80,6 +80,14 @@ unsigned selected_fc_bank = 0;
 unsigned pending_fc_bank = 0;
 unsigned selected_f0_bank = 15;
 unsigned selected_e0_bank[3] = {4u, 5u, 6u};
+unsigned e7_lower = 0;
+unsigned e7_page = 0;
+uint8_t e7_ram[2048]{};
+
+void e7_select(uint16_t bus) {
+   if (bus >= 0x1fe0u && bus <= 0x1fe7u) e7_lower = bus & 7u;
+   if (bus >= 0x1fe8u && bus <= 0x1febu) e7_page = bus & 3u;
+}
 bool threee_ram_selected = false;
 unsigned threee_ram_bank = 0;
 
@@ -384,6 +392,16 @@ uint8_t read_bus(uint16_t address) {
       return read_f0_cartridge(address);
    if (cartridge_mapper == CartridgeTimingMapper::E0 && (address & 0x1000))
       return read_e0_cartridge(address);
+   if (cartridge_mapper == CartridgeTimingMapper::E7 && (address & 0x1000)) {
+      const uint16_t bus = address & 0x1fff;
+      e7_select(bus);
+      if (bus < 0x1800u) {
+         if (e7_lower == 7u) return e7_ram[bus & 0x03ffu];
+         return cartridge_image[e7_lower * 0x800u + (bus & 0x07ffu)];
+      }
+      if (bus < 0x1a00u) return e7_ram[0x400u + e7_page * 256u + (bus & 0xffu)];
+      return cartridge_image[7u * 0x800u + (bus & 0x07ffu)];
+   }
    if ((cartridge_mapper == CartridgeTimingMapper::F8 ||
         cartridge_mapper == CartridgeTimingMapper::WF8) && (address & 0x1000)) {
       const uint16_t offset = address & 0x0fff;
@@ -421,6 +439,13 @@ uint8_t read_bus(uint16_t address) {
 void write_bus(uint16_t address, uint8_t value) {
    maybe_select_banked(address);
    const uint16_t bus = address & 0x1fff;
+   if (cartridge_mapper == CartridgeTimingMapper::E7 && bus >= 0x1000u) {
+      e7_select(bus);
+      if (bus < 0x1400u && e7_lower == 7u) e7_ram[bus & 0x03ffu] = value;
+      if (bus >= 0x1800u && bus < 0x1900u) e7_ram[0x400u + e7_page * 256u + (bus & 0xffu)] = value;
+      writes.push_back({address, value});
+      return;
+   }
    if (cartridge_mapper == CartridgeTimingMapper::F0 && bus == 0x1ff0u) {
       selected_f0_bank = (selected_f0_bank + 1u) & 0x0fu;
    }
@@ -1337,6 +1362,9 @@ int main(int argc, char **argv) {
    else if (cartridge_size == kF8RomSize && std::memcmp(signature, "WF8", 4) == 0) {
       cartridge_mapper = CartridgeTimingMapper::WF8;
       map_f8_chunk(0);
+   }
+   else if (cartridge_size == 16384u && std::memcmp(signature, "E7\0", 4) == 0) {
+      cartridge_mapper = CartridgeTimingMapper::E7;
    }
    else if ((cartridge_size % kBankSize) == 0u &&
        cartridge_size <= 256u * kBankSize &&

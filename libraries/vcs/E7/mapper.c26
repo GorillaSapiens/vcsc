@@ -1,0 +1,56 @@
+// This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+include "vcs.c26"
+
+// 16 KiB M-Network E7. The first 512 bytes of bank 7 are hidden by RAM.
+cartridge {
+   $bankcall $bankcall_payload_bytes:3
+   $fill:0xff $signature:"E7"
+   $trampoline_offset:0x0750 $trampoline_size:0x0060
+   $vector_bridge_offset:0x07b0 $vector_bridge_size:0x001b
+   $vectors_offset:0x07fa $vectors_size:0x0006
+};
+
+bank bank0 {
+   $image_size:0x0800 $file_index:0 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:0
+};
+bank bank1 {
+   $image_size:0x0800 $file_index:1 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:1
+};
+bank bank2 {
+   $image_size:0x0800 $file_index:2 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:2
+};
+bank bank3 {
+   $image_size:0x0800 $file_index:3 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:3
+};
+bank bank4 {
+   $image_size:0x0800 $file_index:4 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:4
+};
+bank bank5 {
+   $image_size:0x0800 $file_index:5 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:5
+};
+bank bank6 {
+   $image_size:0x0800 $file_index:6 $image_offset:0 $link_start:0x1000 $cpu_start:0x1000 $map_size:0x0800 $bankcall_descriptor:6
+};
+bank bank7 {
+   $image_size:0x0800 $file_index:7 $image_offset:0x0200 $link_start:0x1a00 $cpu_start:0x1a00 $map_size:0x0600 $bankcall_descriptor:0xff $startup
+};
+
+mem bank0 { $start:0x1000 $size:0x0800 $ro $bank:bank0 };
+mem bank1 { $start:0x1000 $size:0x0800 $ro $bank:bank1 };
+mem bank2 { $start:0x1000 $size:0x0800 $ro $bank:bank2 };
+mem bank3 { $start:0x1000 $size:0x0800 $ro $bank:bank3 };
+mem bank4 { $start:0x1000 $size:0x0800 $ro $bank:bank4 };
+mem bank5 { $start:0x1000 $size:0x0800 $ro $bank:bank5 };
+mem bank6 { $start:0x1000 $size:0x0800 $ro $bank:bank6 };
+mem bank7 { $start:0x1a00 $size:0x0550 $ro $bank:bank7 $priority:2 };
+
+// The fixed trampoline saves this dynamically (7 means lower RAM selected).
+uint8_t _vcsc_e7_lower := 0;
+
+// These are bus aliases, not linker-allocated or startup-initialized RAM.
+alias E7_LOWER_WRITE 0x1000
+alias E7_LOWER_READ 0x1400
+alias E7_UPPER_WRITE 0x1800
+alias E7_UPPER_READ 0x1900
+alias E7_LOWER_SELECT 0x1fe0
+alias E7_UPPER_SELECT 0x1fe8

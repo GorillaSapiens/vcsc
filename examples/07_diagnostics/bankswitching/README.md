@@ -38,6 +38,7 @@ They check RIOT RAM startup and display the same PASS/FAIL screen with a
 | `CV` | [CommaVid](cv/) |
 | `DPC` | [Display Processor Chip](dpc/) |
 | `E0` | [Parker Brothers E0](e0/) |
+| `E7` | [M-Network E7](e7/) |
 | `F0` | [Dynacom Megaboy](f0/) |
 | `FA` | [CBS RAM Plus](fa_ram_plus/) |
 | `FA2` | [Harmony FA2](fa2/) |
@@ -155,7 +156,7 @@ ASCII-NUL padded except where the mapper's detector requires a four-letter tag.
 The complete public catalog, including unbanked profiles, is
 `2K\0\0`, `4K\0\0`, `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`,
 `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`, `FA\0\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`,
-`UASW`, `0FA0`, `E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
+`UASW`, `0FA0`, `E0\0\0`, `E7\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`,
 `3E\0\0`, `3E+\0`, `3EX\0`, `F0\0\0`, `FC\0\0`, `SB\0\0`, `WF8\0`, and `X07\0`.
 Only the final CPU-mapped bank in file order contains the signature; later DPC data-only chunks are excluded. Selector-hotspot addresses are valid storage
 for these bytes because hardware switching is caused by accessing the address,

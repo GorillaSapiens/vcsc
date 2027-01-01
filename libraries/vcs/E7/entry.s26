@@ -1,0 +1,11 @@
+; This file is covered under CC0-1.0. See libraries/LICENSE.txt.
+; Normalize both windows before the fixed startup routine runs.
+.segmentdef "CODE", $6000, $0010
+.segment "CODE"
+.export __vcsc_mapper_entry_begin
+.export __vcsc_mapper_entry_end
+
+__vcsc_mapper_entry_begin:
+    op0C $1FE0
+    op0C $1FE8
+__vcsc_mapper_entry_end:

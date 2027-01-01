@@ -71,6 +71,7 @@ struct simulator_config_t {
    int cartridge_direct_multi;
    int superchip_mapper;
    int e0_mapper;
+   int e7_mapper;
    int wd_mapper;
    int fe_mapper;
    int threef_mapper;
@@ -115,6 +116,9 @@ static int g_cfg_loaded = 0;
 static size_t g_selected_bank = 0;
 static std::vector<std::vector<uint8_t>> g_cartridge_rom;
 static size_t g_e0_segment_bank[3] = {0, 0, 0};
+static unsigned g_e7_lower = 0;
+static unsigned g_e7_ram_bank = 0;
+static uint8_t g_e7_ram[0x800];
 static int g_3e_ram_selected = 0;
 static uint8_t g_3e_ram_bank = 0;
 static uint8_t g_3eplus_segment_is_ram[4] = {0,0,0,0};
@@ -349,6 +353,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
                            str_ieq(cfg->mapper, "DFSC") ||
                            str_ieq(cfg->mapper, "EFSC");
    cfg->e0_mapper = str_ieq(cfg->mapper, "E0");
+   cfg->e7_mapper = str_ieq(cfg->mapper, "E7");
    cfg->wd_mapper = str_ieq(cfg->mapper, "WD");
    cfg->fe_mapper = str_ieq(cfg->mapper, "FE");
    cfg->threef_mapper = str_ieq(cfg->mapper, "3F");
@@ -365,7 +370,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
       if (cfg->banks[i].hotspot)
          any_hotspot = 1;
    cfg->cartridge_banked = !cfg->cartridge_direct_multi &&
-      (cfg->bank_count > 1u || any_hotspot || cfg->e0_mapper || cfg->wd_mapper ||
+      (cfg->bank_count > 1u || any_hotspot || cfg->e0_mapper || cfg->e7_mapper || cfg->wd_mapper ||
        cfg->fe_mapper || cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->wf8_mapper || cfg->dpc_mapper);
 
    if (cfg->bank_count == 0)
@@ -381,7 +386,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
             str_ieq(cfg->mapper, "OMNI") || str_ieq(cfg->mapper, "JANE") ||
             str_ieq(cfg->mapper, "0840") || str_ieq(cfg->mapper, "UA") ||
             str_ieq(cfg->mapper, "UASW") || str_ieq(cfg->mapper, "0FA0") ||
-            cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper ||
+            cfg->e0_mapper || cfg->e7_mapper || cfg->wd_mapper || cfg->fe_mapper ||
             cfg->threef_mapper || cfg->threee_mapper || cfg->threeeplus_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->dpc_mapper ||
             cfg->superchip_mapper || cfg->x07_mapper || cfg->sb_mapper || cfg->wf8_mapper)) {
          fprintf(stderr, "vcsc-sim: unsupported mapper '%s'\n", cfg->mapper);
@@ -389,6 +394,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
       }
       if (cfg->e0_mapper && cfg->bank_count != 8u) {
          fprintf(stderr, "vcsc-sim: E0 requires exactly eight physical 1K banks\n");
+         exit(1);
+      }
+      if (cfg->e7_mapper && (cfg->bank_count != 8u || cfg->cartridge_direct_multi)) {
+         fprintf(stderr, "vcsc-sim: E7 requires eight physical 2K banks in the 16K layout\n");
          exit(1);
       }
       if (cfg->wd_mapper && cfg->bank_count != 2u) {
@@ -424,7 +433,7 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
    for (size_t i = 0; i < cfg->bank_count; ++i) {
       size_t file_index = 0;
       uint16_t wanted_size = cfg->e0_mapper ? 0x0400u :
-                             (cfg->threef_mapper || cfg->threee_mapper) ? 0x0800u : 0x1000u;
+                             (cfg->threef_mapper || cfg->threee_mapper || cfg->e7_mapper) ? 0x0800u : 0x1000u;
       if (cfg->threeeplus_mapper)
          wanted_size = 0x0400u;
       if ((cfg->cartridge_banked || cfg->cartridge_direct_multi) &&
@@ -433,10 +442,10 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
                  cfg->mapper, cfg->banks[i].name,
                  cfg->threeeplus_mapper ? "1K" :
                  cfg->e0_mapper ? "1K" :
-                 (cfg->threef_mapper || cfg->threee_mapper) ? "2K" : "4K");
+                 (cfg->threef_mapper || cfg->threee_mapper || cfg->e7_mapper) ? "2K" : "4K");
          exit(1);
       }
-      if ((cfg->e0_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->wf8_mapper || cfg->dpc_mapper ||
+      if ((cfg->e0_mapper || cfg->e7_mapper || cfg->wd_mapper || cfg->fe_mapper || cfg->fc_mapper || cfg->f0_mapper || cfg->wf8_mapper || cfg->dpc_mapper ||
            cfg->x07_mapper || cfg->sb_mapper || cfg->threeeplus_mapper || str_ieq(cfg->mapper, "FA2")) && !cfg->banks[i].has_file_index) {
          fprintf(stderr, "vcsc-sim: %s bank '%s' requires an explicit fileindex\n",
                  cfg->mapper, cfg->banks[i].name);
@@ -452,6 +461,14 @@ static void finalize_simulator_config(simulator_config_t *cfg) {
                              cfg->banks[i].startup != (cfg->banks[i].file_index == 0u))) {
          fprintf(stderr, "vcsc-sim: WF8 requires full $F000 windows without read hotspots and startup in file bank 0\n");
          exit(1);
+      }
+      if (cfg->e7_mapper) {
+         const bool fixed = cfg->banks[i].file_index == 7u;
+         if (cfg->banks[i].hotspot || cfg->banks[i].start != (fixed ? 0x1800u : 0x1000u) ||
+             cfg->banks[i].startup != fixed) {
+            fprintf(stderr, "vcsc-sim: invalid E7 lower/fixed window for bank '%s'\n", cfg->banks[i].name);
+            exit(1);
+         }
       }
       if (cfg->banks[i].startup) {
          cfg->startup_bank = i;
@@ -1770,8 +1787,32 @@ static uint16_t m3eplus_rom_offset_for_bank(uint8_t rom_bank, uint16_t addr) {
    return (uint16_t)(((addr & 0x1fffu) - 0x1000u) & 0x03ffu);
 }
 
+static bool e7_select(uint16_t bus) {
+   if (!g_cfg.e7_mapper || bus < 0x1fe0u || bus > 0x1febu) return false;
+   if (bus < 0x1fe8u) g_e7_lower = bus & 7u;
+   else g_e7_ram_bank = bus & 3u;
+   return true;
+}
+
+static bool e7_ram_port(uint16_t bus, size_t &offset, bool &write_port) {
+   if (!g_cfg.e7_mapper) return false;
+   if (g_e7_lower == 7u && bus >= 0x1000u && bus < 0x1800u) {
+      offset = bus & 0x03ffu;
+      write_port = bus < 0x1400u;
+      return true;
+   }
+   if (bus >= 0x1800u && bus < 0x1a00u) {
+      offset = 0x400u + (g_e7_ram_bank << 8u) + (bus & 0xffu);
+      write_port = bus < 0x1900u;
+      return true;
+   }
+   return false;
+}
+
 static size_t selected_bank_index_for_address(uint16_t addr) {
    uint16_t canonical = (uint16_t)(addr & 0x1fffu);
+   if (g_cfg.e7_mapper)
+      return bank_index_for_file_index(canonical < 0x1800u ? g_e7_lower : 7u);
    if (g_cfg.wd_mapper) {
       uint8_t physical_chunk = wd_physical_chunk_for_address(addr);
       return bank_index_for_file_index((size_t)(physical_chunk >> 2));
@@ -1796,8 +1837,16 @@ static size_t selected_bank_index_for_address(uint16_t addr) {
    return bank_index_for_file_index(7u);
 }
 
+static bool pc_matches_file_bank(uint16_t pc, size_t bank) {
+   size_t offset;
+   bool write_port;
+   return (pc & 0x1000u) && !e7_ram_port(pc & 0x1fffu, offset, write_port) &&
+          g_cfg.banks[selected_bank_index_for_address(pc)].file_index == bank;
+}
+
 static uint16_t selected_bank_offset(uint16_t addr) {
    uint16_t canonical = (uint16_t)(addr & 0x1fffu);
+   if (g_cfg.e7_mapper) return (uint16_t)(canonical & 0x07ffu);
    if (g_cfg.wd_mapper) {
       uint8_t physical_chunk = wd_physical_chunk_for_address(addr);
       uint16_t window_base = (uint16_t)(0x1000u + ((canonical - 0x1000u) & 0x0c00u));
@@ -1837,6 +1886,9 @@ static uint8_t peek_mem(uint16_t addr) {
    uint16_t offset;
    uint16_t canonical = (uint16_t)(addr & 0x1fffu);
    uint16_t ram_addr = riot_ram_canonical(addr);
+   size_t e7_offset;
+   bool e7_write_port;
+   if (e7_ram_port(canonical, e7_offset, e7_write_port)) return g_e7_ram[e7_offset];
    if (g_cfg.threeeplus_mapper && canonical >= 0x1000u) {
       uint8_t seg = m3eplus_segment_for_addr(addr);
       uint16_t in_seg = (uint16_t)(canonical - 0x1000u) & 0x03ffu;
@@ -1956,6 +2008,17 @@ void write_cb(uint16_t addr, uint8_t val) {
 
    {
       uint16_t canonical = (uint16_t)(addr & 0x1fffu);
+      size_t e7_offset;
+      bool e7_write_port;
+      if (e7_select(canonical)) return;
+      if (e7_ram_port(canonical, e7_offset, e7_write_port)) {
+         if (!e7_write_port) {
+            fprintf(stderr, "vcsc-sim: write to E7 RAM read alias at $%04X\n", addr);
+            trace_regs(); trace_disasm(gpc); exit(1);
+         }
+         g_e7_ram[e7_offset] = val;
+         return;
+      }
       if (g_cfg.fc_mapper) {
          if (canonical == 0x1ff8u) {
             g_fc_pending = (uint8_t)(val & 0x03u);
@@ -2076,6 +2139,13 @@ uint8_t read_cb(uint16_t addr) {
    check_mem_trap(addr, 1);
    {
       uint16_t canonical = (uint16_t)(addr & 0x1fffu);
+      size_t e7_offset;
+      bool e7_write_port;
+      e7_select(canonical);
+      if (e7_ram_port(canonical, e7_offset, e7_write_port) && e7_write_port) {
+         fprintf(stderr, "vcsc-sim: read from E7 RAM write alias at $%04X\n", addr);
+         trace_regs(); trace_disasm(gpc); exit(1);
+      }
       if (g_cfg.fc_mapper && canonical == 0x1ffcu)
          g_selected_bank = bank_index_for_file_index((size_t)g_fc_pending % g_cfg.bank_count);
       if (g_cfg.threee_mapper && g_3e_ram_selected &&
@@ -2111,7 +2181,12 @@ uint8_t read_cb(uint16_t addr) {
       value = 0; /* EFF EEPROM SDA read stub (no device emulation) */
    wd_note_selector_read(addr);
    if (trace_ops & TRACE_OP_READS) {
-      if (cartridge_window_address(addr)) {
+      size_t e7_offset;
+      bool e7_write_port;
+      if (e7_ram_port(addr & 0x1fffu, e7_offset, e7_write_port)) {
+         printf("read $%04x [E7 RAM offset=$%03zx] -> $%02x\n", addr, e7_offset, value);
+      }
+      else if (cartridge_window_address(addr)) {
          size_t selected_for_addr = selected_bank_index_for_address(addr);
          printf("read $%04x [file-bank=%zu %s] -> $%02x\n", addr,
                 g_cfg.banks[selected_for_addr].file_index,
@@ -2310,6 +2385,7 @@ int main (int argc, char **argv) {
       load_intel_hex(opts.image_path);
 
    initialize_split_memory(opts.split_fill_set ? opts.split_fill : 0);
+   if (g_cfg.e7_mapper) memset(g_e7_ram, opts.split_fill_set ? opts.split_fill : 0, sizeof(g_e7_ram));
 
    if (g_cfg_loaded && g_cfg.cartridge_banked) {
       if (g_cfg.wd_mapper) {
@@ -2332,6 +2408,14 @@ int main (int argc, char **argv) {
          g_e0_segment_bank[1] = bank_index_for_file_index(5u);
          g_e0_segment_bank[2] = bank_index_for_file_index(6u);
          g_selected_bank = g_cfg.startup_bank;
+      }
+      else if (g_cfg.e7_mapper) {
+         if (opts.start_bank_set && opts.start_bank >= 8u) {
+            fprintf(stderr, "vcsc-sim: E7 start bank must be 0..7 (7 selects lower RAM)\n");
+            return 1;
+         }
+         g_e7_lower = opts.start_bank_set ? (unsigned)opts.start_bank : 0u;
+         g_e7_ram_bank = 0u;
       }
       else if (g_cfg.fc_mapper) {
          if (opts.start_bank_set) {
@@ -2438,8 +2522,7 @@ int main (int argc, char **argv) {
          break;
       gpc = cpu->GetPC();
       if (opts.reset_on_pc_set && !reset_on_pc_done && gpc == opts.reset_on_pc &&
-          (!opts.pc_bank_set || ((gpc & 0x1000u) &&
-             g_cfg.banks[selected_bank_index_for_address(gpc)].file_index == opts.pc_bank))) {
+          (!opts.pc_bank_set || pc_matches_file_bank(gpc, opts.pc_bank))) {
          if (g_cfg_loaded && g_cfg.fe_mapper) {
             g_selected_bank = g_cfg.startup_bank;
             g_fe_waiting_data = 0;
@@ -2456,13 +2539,16 @@ int main (int argc, char **argv) {
             g_selected_bank = bank_index_for_file_index(15u);
          if (g_cfg_loaded && g_cfg.wf8_mapper)
             g_selected_bank = bank_index_for_file_index(0u);
+         if (g_cfg.e7_mapper) {
+            g_e7_lower = 0u;
+            g_e7_ram_bank = 0u;
+         }
          cpu->Reset();
          reset_on_pc_done = 1;
          continue;
       }
       if (opts.stop_pc_set && gpc == opts.stop_pc &&
-          (!opts.pc_bank_set || ((gpc & 0x1000u) &&
-             g_cfg.banks[selected_bank_index_for_address(gpc)].file_index == opts.pc_bank))) {
+          (!opts.pc_bank_set || pc_matches_file_bank(gpc, opts.pc_bank))) {
          if (opts.dump_on_stop)
             dump_mem_as_intel_hex();
          return 0;

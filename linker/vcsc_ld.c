@@ -39,6 +39,7 @@
 #include "f0_bankcall_template.h"
 #include "wf8_bankcall_template.h"
 #include "e0_bankcall_template.h"
+#include "e7_bankcall_template.h"
 #include "mapper_entry_templates.h"
 
 #define NOINIT_SEGMENT_MARKER ".__vcsc_noinit$"
@@ -2173,6 +2174,12 @@ static int c26_topology_is_f0(const linker_config_t *cfg)
 
 static int c26_topology_is_e0(const linker_config_t *cfg);
 
+static int c26_topology_is_e7(const linker_config_t *cfg)
+{
+   return cfg && (cfg->topology_cartridge.present_mask & 0x80u) &&
+          memcmp(cfg->topology_cartridge.signature, "E7\0", 4u) == 0;
+}
+
 static int c26_topology_is_wf8(const linker_config_t *cfg)
 {
    return cfg && (cfg->topology_cartridge.present_mask & 0x80u) &&
@@ -2197,7 +2204,9 @@ static void apply_c26_topology_to_linker_config(linker_config_t *cfg)
    cfg->banks = NULL;
    cfg->bank_count = 0;
    cfg->mapper[0] = '\0';
-   cfg->cartridge_banked = selector_count != 0 || c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg) || c26_topology_is_wf8(cfg);
+   cfg->cartridge_banked = selector_count != 0 || c26_topology_is_e0(cfg) || c26_topology_is_e7(cfg) ||
+      c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) ||
+      c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg) || c26_topology_is_wf8(cfg);
    cfg->cartridge_fill_value = cfg->topology_cartridge.fill_value;
 
    if (cfg->cartridge_banked) {
@@ -2280,7 +2289,7 @@ static int c26_e0_bank_directly_visible(const linker_config_t *cfg,
 
 //! @brief Return whether target is CPU-visible without changing mapper state.
 //!
-//! The validated 3F/3E/3EX topology gives its fixed final window descriptor $ff.
+//! The validated 3F/3E/3EX/E7 topology gives the fixed final bank descriptor $ff.
 //! Visibility is directional: fixed code cannot assume which lower bank is
 //! selected. Keep this separate from inline-target bankcall ABI handling.
 static int c26_bank_directly_visible(const linker_config_t *cfg,
@@ -2290,7 +2299,7 @@ static int c26_bank_directly_visible(const linker_config_t *cfg,
    if (!cfg || !target)
       return 0;
    if ((c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) ||
-        c26_topology_is_3ex(cfg)) &&
+        c26_topology_is_3ex(cfg) || c26_topology_is_e7(cfg)) &&
        target->startup && (target->start & 0x1fffu) == 0x1800u &&
        target->has_bankcall_descriptor && target->bankcall_descriptor == 0xff)
       return 1;
@@ -2892,6 +2901,7 @@ static void validate_c26_topology(linker_config_t *cfg)
    int fc_profile;
    int f0_profile;
    int wf8_profile;
+   int e7_profile;
 
    if (cfg->topology_bank_count == 0) {
       if (cfg->topology_cartridge.present) {
@@ -2914,6 +2924,33 @@ static void validate_c26_topology(linker_config_t *cfg)
    fc_profile = c26_topology_is_fc(cfg);
    f0_profile = c26_topology_is_f0(cfg);
    wf8_profile = c26_topology_is_wf8(cfg);
+   e7_profile = c26_topology_is_e7(cfg);
+
+   if (e7_profile) {
+      const topology_cartridge_t *cart = &cfg->topology_cartridge;
+      if (cfg->topology_bank_count != 8u || cart->bankcall_payload_bytes == 4u ||
+          (cart->present_mask & complete_generated_mask) != complete_generated_mask ||
+          cart->trampoline_offset < 0x0200u || cart->vector_bridge_offset < 0x0200u ||
+          (uint32_t)cart->trampoline_offset + cart->trampoline_size > 0x07e0u ||
+          (uint32_t)cart->vector_bridge_offset + cart->vector_bridge_size > 0x07e0u ||
+          cart->vectors_offset != 0x07fau || cart->vectors_size != 6u) {
+         fprintf(stderr, "vcsc-ld: E7 requires eight banks, a three-byte bankcall payload and generated code in fixed ROM below $1FE0\n");
+         exit(1);
+      }
+      for (i = 0; i < 8u; ++i) {
+         const topology_bank_t *bank = c26_topology_bank_by_file_index(cfg, i);
+         unsigned start = i == 7u ? 0x1a00u : 0x1000u;
+         unsigned hidden = i == 7u ? 0x0200u : 0u;
+         if (!bank || bank->data_only || bank->image_size != 0x0800u ||
+             bank->image_offset != hidden || bank->map_size != 0x0800u - hidden ||
+             bank->link_start != start || bank->cpu_start != start ||
+             bank->has_selector || !bank->has_bankcall_descriptor ||
+             bank->bankcall_descriptor != (i == 7u ? 0xffu : i) || bank->startup != (i == 7u)) {
+            fprintf(stderr, "vcsc-ld: E7 physical bank %zu has an invalid lower/fixed ROM mapping\n", i);
+            exit(1);
+         }
+      }
+   }
 
    if (wf8_profile) {
       if (cfg->topology_cartridge.bankcall_payload_bytes == 4u) {
@@ -3021,7 +3058,7 @@ static void validate_c26_topology(linker_config_t *cfg)
             linker/CPU address window.  Physical identity is carried by the
             file-index image plane; overlap is only an allocation error within
             one owned mem region, not between separate cartridge banks. */
-         if (!e0_profile && !wd_profile && !fe_profile && !threef_family && !threeeplus_profile && !fc_profile && !f0_profile && !wf8_profile && !bank->has_selector && !other->has_selector &&
+         if (!e0_profile && !e7_profile && !wd_profile && !fe_profile && !threef_family && !threeeplus_profile && !fc_profile && !f0_profile && !wf8_profile && !bank->has_selector && !other->has_selector &&
              ranges_overlap_u32(bank->cpu_start, bank->map_size,
                                 other->cpu_start, other->map_size)) {
             fprintf(stderr, "vcsc-ld: directly mapped CPU ranges '%s' and '%s' overlap\n",
@@ -4038,8 +4075,8 @@ static void validate_linker_config(linker_config_t *cfg)
             }
          }
       }
-   } else if (c26_topology_is_wf8(cfg)) {
-      /* WF8's write-data topology was validated before deriving these banks. */
+   } else if (c26_topology_is_wf8(cfg) || c26_topology_is_e7(cfg)) {
+      /* Mapper-specific topology was validated before deriving these banks. */
       for (i = 0; i < cfg->bank_count; ++i)
          if (cfg->banks[i].startup) startup_count++;
    } else if (c26_topology_is_fc(cfg)) {
@@ -4429,6 +4466,13 @@ static void validate_linker_config(linker_config_t *cfg)
       bank = find_cartridge_bank(cfg, mem->bank_name);
       if (!bank)
          continue;
+      if (c26_topology_is_e7(cfg)) {
+         if (!bank->startup) continue; /* Only the fixed bank holds generated code. */
+         if (mem->start < 0x1a00u || (uint32_t)mem->start + mem->size > 0x1fe0u) {
+            fprintf(stderr, "vcsc-ld: E7 fixed ROM region '%s' must stay within $1A00-$1FDF\n", mem->name);
+            exit(1);
+         }
+      }
       {
          uint32_t mem_end = (uint32_t)mem->start + mem->size;
          uint16_t tramp_off = c26_trampoline_offset_for_bank(cfg, bank);
@@ -11902,7 +11946,7 @@ static int bankcall_descriptor_abi_enabled(const linker_config_t *cfg)
    size_t i;
    int saw_selector = 0;
    if (!cfg) return 0;
-   if (c26_topology_is_e0(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg) || c26_topology_is_wf8(cfg)) {
+   if (c26_topology_is_e0(cfg) || c26_topology_is_e7(cfg) || c26_topology_is_3f(cfg) || c26_topology_is_3e(cfg) || c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_fc(cfg) || c26_topology_is_f0(cfg) || c26_topology_is_wf8(cfg)) {
       if (cfg->bank_count != cfg->topology_bank_count) return 0;
       for (i = 0; i < cfg->bank_count; ++i)
          if (!cfg->banks[i].has_bankcall_descriptor) return 0;
@@ -11944,6 +11988,8 @@ static uint16_t generic_bankcall_selector_base(const linker_config_t *cfg)
       return 0x0800u; /* All descriptor offsets stay on this page. */
    if (c26_topology_is_wf8(cfg))
       return 0u; /* WF8 writes its descriptor to the fixed $1FF8 port. */
+   if (c26_topology_is_e7(cfg))
+      return 0u; /* The final template patch is the address of the RIOT shadow. */
 
    if (threeeplus) {
       /* 3E+ 256-ID model: 1K banks at $1000/$1400/$1800/$1C00. Descriptor is
@@ -12173,6 +12219,8 @@ static uint16_t generic_bankcall_reserved_size(const linker_config_t *cfg)
       return VCSC_M3EPLUS_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_e0(cfg))
       return VCSC_E0_BANKCALL_RESERVED_SIZE;
+   if (c26_topology_is_e7(cfg))
+      return VCSC_E7_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_fc(cfg))
       return VCSC_FC_BANKCALL_RESERVED_SIZE;
    if (c26_topology_is_f0(cfg))
@@ -12406,7 +12454,10 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
                  "vcsc-ld: internal error: inline bank target reached without reserved generic bank-call block\n");
          exit(1);
       }
-      address = (uint32_t)source_bank->start + c26_trampoline_offset_for_bank(cfg, source_bank);
+      if (c26_topology_is_e7(cfg))
+         address = (uint32_t)bank_placement_startup_bank(cfg)->start + cfg->trampoline_offset;
+      else
+         address = (uint32_t)source_bank->start + c26_trampoline_offset_for_bank(cfg, source_bank);
       if (address > 0xFFFFu) {
          fprintf(stderr,
                  "vcsc-ld: generated generic JSR trampoline address overflow\n");
@@ -12558,7 +12609,7 @@ static uint16_t rewrite_banked_relocation(const linker_config_t *cfg,
          exit(1);
       }
       if (c26_topology_is_3f_family(cfg) || c26_topology_is_3e(cfg) ||
-          c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg)) {
+          c26_topology_is_3ex(cfg) || c26_topology_is_3eplus(cfg) || c26_topology_is_e7(cfg)) {
          fprintf(stderr,
                  "vcsc-ld: legacy direct cross-bank JSR in %s layout '%s' at $%04X (%s) targets '%s' at $%04X (%s); use the mapper bankcall ABI (inline banktarget payload) instead of a raw cross-bank JSR\n",
                  obj->origin, source_layout->name, source_address, source_bank->name,
@@ -13173,6 +13224,8 @@ static const uint8_t *mapper_entry_template(const linker_config_t *cfg, size_t *
       ENTRY(wf8);
    if (SIG4('E','0',0,0) || (!has_sig && cfg && str_ieq(cfg->mapper, "E0")))
       ENTRY(e0);
+   if (SIG4('E','7',0,0))
+      ENTRY(e7);
 #undef ENTRY
 #undef SIG4
    return NULL;
@@ -13616,6 +13669,16 @@ static void encode_generic_bank_jsr_block(uint8_t *table,
          VCSC_WF8_BANKCALL_INTERNAL_JSR_OPERAND_OFFSET,
          selector_base, canonical_base, ptr0);
    }
+   else if (c26_topology_is_e7(cfg)) {
+      instantiate_bankcall_template(table,
+         vcsc_e7_bankcall_template, VCSC_E7_BANKCALL_TEMPLATE_SIZE,
+         VCSC_E7_BANKCALL_RESERVED_SIZE,
+         vcsc_e7_bankcall_ptr_patches, VCSC_E7_BANKCALL_PTR_PATCH_COUNT,
+         vcsc_e7_bankcall_selector_patches, VCSC_E7_BANKCALL_SELECTOR_PATCH_COUNT,
+         vcsc_e7_bankcall_source_descriptor_patches, VCSC_E7_BANKCALL_SOURCE_DESCRIPTOR_PATCH_COUNT,
+         source_descriptor, VCSC_E7_BANKCALL_SWITCH_OFFSET,
+         VCSC_E7_BANKCALL_INTERNAL_JSR_OPERAND_OFFSET, selector_base, canonical_base, ptr0);
+   }
    else if (bankcall_descriptor_abi_enabled(cfg)) {
       instantiate_bankcall_template(table,
          vcsc_generic_bankcall_template,
@@ -13864,6 +13927,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
                                   canonical_entry, canonical_pointer);
          }
          for (j = 0; j < cfg->bank_count; ++j) {
+            if (c26_topology_is_e7(cfg) && &cfg->banks[j] != startup) continue;
             uint16_t bank_tramp_off = c26_trampoline_offset_for_bank(cfg, &cfg->banks[j]);
             uint16_t bank_trampoline = (uint16_t)(cfg->banks[j].start + bank_tramp_off);
             if (layout->bank_generic_jsr_used) {
@@ -13871,6 +13935,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
                uint16_t canonical_base = (uint16_t)(startup->start + startup_tramp_off);
                uint16_t selector_base = c26_topology_is_e0(cfg)
                   ? lookup_global_addr(layout, "_vcsc_e0_state")
+                  : c26_topology_is_e7(cfg) ? lookup_global_addr(layout, "_vcsc_e7_lower")
                   : generic_bankcall_selector_base(cfg);
                encode_generic_bank_jsr_block(trampoline, cfg, &cfg->banks[j], canonical_base, ptr0, selector_base);
             }
@@ -13907,6 +13972,7 @@ static void build_rom_image(const linker_config_t *cfg, input_set_t *in, const l
       vectors[5] = (uint8_t)(((bridge_base + irqbrk_offset) >> 8) & 0xFFu);
 
       for (i = 0; i < cfg->bank_count; ++i) {
+         if (c26_topology_is_e7(cfg) && &cfg->banks[i] != startup) continue;
          uint16_t bank_bridge =
             (uint16_t)(cfg->banks[i].start + c26_vector_bridge_offset_for_bank(cfg, &cfg->banks[i]));
          uint16_t bank_vectors =
@@ -14114,6 +14180,12 @@ static uint32_t cartridge_bank_file_offset(const linker_config_t *cfg,
    size_t i;
    if (!cfg || !bank)
       return 0;
+   if (c26_topology_is_e7(cfg)) {
+      /* All eight E7 image chunks are the same size; seven share $1000. */
+      for (i = 0; i < cfg->topology_bank_count; ++i)
+         if (strcmp(cfg->topology_banks[i].name, bank->name) == 0)
+            return cfg->topology_banks[i].file_index * 0x0800u;
+   }
    for (i = 0; i < cfg->bank_count; ++i) {
       if (cfg->banks[i].start < bank->start)
          offset += cfg->banks[i].size;

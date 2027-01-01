@@ -143,6 +143,7 @@ sub profile_from_source {
    return 'uasw' if $text =~ /^\s*include\s+"UASW\/mapper\.c26"\s*$/m;
    return '0fa0' if $text =~ /^\s*include\s+"0FA0\/mapper\.c26"\s*$/m;
    return 'e0' if $text =~ /^\s*include\s+"E0\/mapper\.c26"\s*$/m;
+   return 'e7' if $text =~ /^\s*include\s+"E7\/mapper\.c26"\s*$/m;
    return 'fe' if $text =~ /^\s*include\s+"FE\/mapper\.c26"\s*$/m;
    return 'wd' if $text =~ /^\s*include\s+"WD\/mapper\.c26"\s*$/m;
    return '3f' if $text =~ /^\s*instantiate\s+"3F\/mapper\.c26"\s+as\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^\n]*\bVCS_3F_BANKS\s*:=\s*[0-9]+[^\n]*\)\s*$/m;
@@ -236,7 +237,7 @@ sub check_visible_boundary {
    my($profile,$bin,$source)=@_;
    # Unsupported profiles remain outside this CPU guard; see the native-pixel
    # example audit in test/README.md, including the OMNI emulator limitation.
-   return unless $profile =~ /\A(?:2k|4k|f8|f8sc|wf8|f4|f4sc|e0|f0|fc|3f|3e|3ex)\z/;
+   return unless $profile =~ /\A(?:2k|4k|f8|f8sc|wf8|f4|f4sc|e0|e7|f0|fc|3f|3e|3ex)\z/;
    if (!defined($boundary_oracle)) {
       $boundary_oracle=File::Spec->catfile($tmp,'visible-boundary-oracle');
       my $mos=File::Spec->catdir($repo,qw(simulator mos6502));
@@ -291,7 +292,7 @@ for my $entry (@examples) {
    if ($file eq 'bankswitching_diagnostic.c26' ||
        $file eq 'banked_standard_renderer.c26') {
       push @extra,'-DMAPPER_BANKS=2';
-   } elsif ($profile eq '2k' || $profile eq 'f8' || $profile eq 'wf8') {
+   } elsif ($profile eq '2k' || $profile eq 'f8' || $profile eq 'wf8' || $profile eq 'e7') {
       # The source-selected C26 mapper owns cartridge topology.
    } elsif ($profile eq 'cv' || $profile eq '4ksc' || $profile eq 'f8sc' || $profile eq 'f6' || $profile eq 'f6sc' || $profile eq 'f4' || $profile eq 'f4sc' || $profile eq 'fa' || $profile eq 'fa2' || $profile eq 'omni' || $profile eq 'jane' || $profile eq '0840' || $profile eq 'ua' || $profile eq 'uasw' || $profile eq '0fa0' || $profile eq 'e0' || $profile eq 'fe' || $profile eq 'wd' || $profile eq '3f' || $profile eq '3e' || $profile eq '3ex' || $profile eq 'fc' || $profile eq 'f0' || $profile eq 'dpc') {
       # C26 owns cartridge and cartridge-RAM topology.
@@ -347,7 +348,7 @@ for my $entry (@examples) {
       : $profile eq 'dpc' ? 10495
       : $profile eq 'fa' ? 12288
       : $profile eq 'fa2' ? 28672
-      : ($profile eq 'f6' || $profile eq 'f6sc' || $profile eq 'jane') ? 16384
+      : ($profile eq 'f6' || $profile eq 'f6sc' || $profile eq 'jane' || $profile eq 'e7') ? 16384
       : ($profile eq 'f4' || $profile eq 'f4sc' || $profile eq 'omni') ? 32768
       : ($profile eq 'f0' || $profile eq 'eff') ? 65536
       : 4096;
@@ -355,7 +356,7 @@ for my $entry (@examples) {
       or die "$dir produced ".length($rom)." bytes, expected $expected_size\n";
    my %known_signature=map { $_=>1 } (
       "2K\0\0", "4K\0\0", "4KSC", "F8\0\0", "F8SC", "WF8\0", "F6\0\0", "F6SC",
-       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "EFF\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "3E+\0", "FC\0\0", "F0\0\0", "DPC\0",
+       "F4\0\0", "F4SC", "FA\0\0", "FA2\0", "CV\0\0", "OMNI", "JANE", "0840", "UA\0\0", "UASW", "0FA0", "E0\0\0", "E7\0\0", "EFF\0", "FE\0\0", "WD\0\0", "3F\0\0", "3E\0\0", "3E+\0", "FC\0\0", "F0\0\0", "DPC\0",
    );
    # Most profiles keep signature/vectors at the physical image tail. DPC
    # appends non-CPU-addressable display/poly data after its two F8 program
@@ -382,6 +383,8 @@ for my $entry (@examples) {
              ? ($v>=0x1c00 && $v<=0x1fff)
             : $profile eq 'e0'
             ? ($v>=0x1c00 && $v<=0x1fff)
+            : $profile eq 'e7'
+            ? ($v>=0x1a00 && $v<0x1fe0)
             : $profile eq 'fe'
             ? ($v>=0xd000 && $v<=0xdfff)
             : ($v>=0xf000 && $v<=0xffff);

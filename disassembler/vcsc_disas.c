@@ -225,6 +225,7 @@ typedef struct {
    unsigned e0_fetch_windows;
    int fc_staged_commit;
    int wf8_value_switches;
+   int e7_rom_and_ram;
    int fe_stack_call;
    vcsc_omni_trace_t omni;
    vcsc_three_bus_trace_t three_bus;
@@ -1826,6 +1827,9 @@ static mapper_t declared_mapper(const uint8_t *rom, size_t size)
    size_t bank_size, bank_count;
    if (size == 8192u && memcmp(rom + size - 8u, "WF8", 4u) == 0)
       return MAP_WF8;
+   if (mapper_dimensions(MAP_E7, size, &bank_size, &bank_count) &&
+       memcmp(rom + size - 8u, "E7\0", 4u) == 0)
+      return MAP_E7;
    if (size == 32768u && memcmp(rom + size - 8u, "OMNI", 4u) == 0)
       return MAP_OMNI;
    if (size >= 1024u &&
@@ -10558,7 +10562,7 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
 {
    /* Once OMNI is declared, forced, or independently corroborated by RESET
     * execution, its fixed address map is known even without a signature. */
-   if (a->mapper == MAP_OMNI || a->mapper == MAP_WF8) return 1;
+   if (a->mapper == MAP_OMNI || a->mapper == MAP_WF8 || a->mapper == MAP_E7) return 1;
    if (a->ignore_signature) return 0;
    switch (a->mapper) {
    case MAP_1K:
@@ -10585,7 +10589,6 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
    case MAP_WDSW:
    case MAP_F0:
    case MAP_E0:
-   case MAP_E7:
    case MAP_GL:
    case MAP_3F:
    case MAP_3E:
@@ -10618,6 +10621,7 @@ static int sampled_concrete_presentation_safe(const analysis_t *a)
 static int collect_concrete_discovery(analysis_t *a)
 {
    size_t bi;
+   if (a->concrete_rom_exec) return 1;
    a->concrete_rom_exec = (uint8_t *)calloc(a->rom_size, 1);
    a->concrete_rom_pc = (uint16_t *)calloc(a->rom_size, sizeof(*a->concrete_rom_pc));
    a->concrete_rom_data_read = (uint8_t *)calloc(a->rom_size, 1);
@@ -11344,6 +11348,7 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
    h->e0_fetch_windows = 0u;
    h->fc_staged_commit = 0;
    h->wf8_value_switches = 0;
+   h->e7_rom_and_ram = 0;
    h->fe_stack_call = 0;
    memset(&h->omni, 0, sizeof(h->omni));
    memset(&h->three_bus, 0, sizeof(h->three_bus));
@@ -11534,6 +11539,25 @@ static int explore_cart_hypothesis_state_space(const uint8_t *rom, size_t size,
                }
                if (probe.concrete_available)
                   h->e0_fetch_windows |= probe.concrete.e0_switched_fetch_windows;
+            }
+            if (h->mapper == MAP_E7 && vctx.viable_mapper_accesses != 0u) {
+               if (!collect_concrete_discovery(&probe)) {
+                  free_analysis(&probe);
+                  return 0;
+               }
+               if (probe.concrete_available && probe.concrete.e7_rom_and_ram) {
+                  h->e7_rom_and_ram = 1;
+                  for (bi = 0u; bi < h->bank_account_count; ++bi) {
+                     const bank_t *b = &probe.banks[bi];
+                     size_t off;
+                     for (off = 0u; off < b->size; ++off) {
+                        if (probe.concrete_rom_exec[b->file_offset + off]) {
+                           startup_evidence[bi] |= BANK_EVIDENCE_FETCH;
+                           break;
+                        }
+                     }
+                  }
+               }
             }
             if (h->mapper == MAP_FC && h->bank_count > 1u &&
                 !h->explicit_signature && !h->forced && vctx.viable_mapper_accesses != 0u) {
@@ -12074,7 +12098,7 @@ static int mapper_a7_has_family_evidence(const mapper_hypothesis_t *h)
        h->wf8_value_switches ||
        h->omni.rank != 0u ||
        h->threef_rom_protocol || h->threee_ram_protocol ||
-       h->e0_fetch_windows != 0u ||
+       h->e0_fetch_windows != 0u || h->e7_rom_and_ram ||
        h->wd_mirrors_and_ram ||
        h->ua_evidence != UA_NO_EVIDENCE ||
        mapper_a7_canonical_selector_pair(h) ||
@@ -12102,7 +12126,7 @@ static int mapper_a7_has_independent_positive_evidence(const mapper_hypothesis_t
           h->wf8_value_switches ||
           h->omni.rank != 0u ||
           h->threef_rom_protocol || h->threee_ram_protocol ||
-          h->e0_fetch_windows != 0u ||
+          h->e0_fetch_windows != 0u || h->e7_rom_and_ram ||
           h->wd_mirrors_and_ram ||
           h->ua_evidence != UA_NO_EVIDENCE ||
           mapper_a7_canonical_selector_pair(h) ||
@@ -12515,7 +12539,7 @@ static mapper_t refine_mapper_by_control_flow(const uint8_t *rom, size_t size,
       unsigned best_rank = 0u;
       for (i = 0u; i < detail->cart_hypothesis_count; ++i) if (h[i].viable) {
          unsigned rank = h[i].cv_write_port || h[i].wd_mirrors_and_ram || h[i].e0_fetch_windows != 0u ||
-                         h[i].fe_stack_call ||
+                         h[i].fe_stack_call || h[i].e7_rom_and_ram ||
                          h[i].threef_rom_protocol || h[i].threee_ram_protocol ||
                          mapper_a7_canonical_selector_pair(&h[i])
             ? 1u : h[i].ua_evidence;
@@ -16823,6 +16847,10 @@ static void emit_mapper_hypothesis_evidence(FILE *fp,
       if (h->e0_fetch_windows != 0u) {
          fprintf(fp, "; E0 switched instruction fetches in multiple 1K windows (mask=$%X)",
                  h->e0_fetch_windows);
+         said = 1;
+      }
+      if (h->e7_rom_and_ram) {
+         fputs("; E7 switched lower ROM fetch and split-alias readback in both RAM windows", fp);
          said = 1;
       }
       if (h->fc_staged_commit) {

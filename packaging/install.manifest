@@ -35,6 +35,9 @@ libraries	file	0644	libraries/vcs/E0/README.md	libraries/vcs/E0/README.md
 libraries	file	0644	libraries/vcs/E0/bankcall.s26	libraries/vcs/E0/bankcall.s26
 libraries	file	0644	libraries/vcs/E0/entry.s26	libraries/vcs/E0/entry.s26
 libraries	file	0644	libraries/vcs/E0/mapper.c26	libraries/vcs/E0/mapper.c26
+libraries	file	0644	libraries/vcs/E7/bankcall.s26	libraries/vcs/E7/bankcall.s26
+libraries	file	0644	libraries/vcs/E7/entry.s26	libraries/vcs/E7/entry.s26
+libraries	file	0644	libraries/vcs/E7/mapper.c26	libraries/vcs/E7/mapper.c26
 libraries	file	0644	libraries/vcs/F0/README.md	libraries/vcs/F0/README.md
 libraries	file	0644	libraries/vcs/EF/banks.c26	libraries/vcs/EF/banks.c26
 libraries	file	0644	libraries/vcs/EF/mapper.c26	libraries/vcs/EF/mapper.c26

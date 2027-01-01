@@ -1,0 +1,143 @@
+// This file is covered under CC0-1.0. See examples/LICENSE.txt.
+include "E7/mapper.c26"
+
+uint8_t failure;
+
+uint8_t select_lower_ram @[none/0x1fe7];
+uint8_t select_lower_rom0 @[none/0x1fe0];
+uint8_t select_page0 @[none/0x1fe8];
+uint8_t select_page1 @[none/0x1fe9];
+uint8_t select_page2 @[none/0x1fea];
+uint8_t select_page3 @[none/0x1feb];
+uint8_t upper_write_first @[none/0x1800];
+uint8_t upper_write_last @[none/0x18ff];
+uint8_t upper_read_first @[0x1900/none];
+uint8_t upper_read_last @[0x19ff/none];
+
+bank1 uint8_t probe1(void) {
+   return 0x21;
+}
+bank2 uint8_t probe2(void) {
+   return 0x32;
+}
+bank3 uint8_t probe3(void) {
+   return 0x43;
+}
+bank4 uint8_t probe4(void) {
+   return 0x54;
+}
+bank5 uint8_t probe5(void) {
+   return 0x65;
+}
+bank6 uint8_t probe6(void) {
+   return 0x76;
+}
+
+// This executes in the resident bank while bank 0 is mapped. The nested
+// calls must return with bank 0 still mapped so probe0 can finish.
+bank7 uint16_t nested_probe(void) {
+   if (probe1() != 0x21 || probe2() != 0x32 || probe3() != 0x43 ||
+      probe4() != 0x54 || probe5() != 0x65 || probe6() != 0x76) {
+      failure := 1;
+   }
+   return 0xbeef;
+}
+
+bank0 uint16_t probe0(void) {
+   return nested_probe() ^ 0x1234;
+}
+
+bank7 void check_ram(void) {
+   // This routine is fixed. Keep the bank-call shadow in sync when manually
+   // selecting lower RAM. Bank calls must restore that mapping as well as ROM.
+   select_lower_ram := 0;
+   _vcsc_e7_lower := 7;
+   *(uint8_t *)E7_LOWER_WRITE := 0x91;
+   *(uint8_t *)(E7_LOWER_WRITE + 1023) := 0x29;
+
+   select_page0 := 0;
+   upper_write_first := 0x41;
+   upper_write_last := 0x85;
+   select_page1 := 0;
+   upper_write_first := 0x42;
+   upper_write_last := 0x86;
+   select_page2 := 0;
+   upper_write_first := 0x43;
+   upper_write_last := 0x87;
+   select_page3 := 0;
+   upper_write_first := 0x44;
+   upper_write_last := 0x88;
+
+   // The same upper page (3) and both low-RAM endpoints must survive calls.
+   if (probe0() != 0xacdb) {
+      failure := 2;
+   }
+   if (*(uint8_t *)E7_LOWER_READ != 0x91 || *(uint8_t *)(E7_LOWER_READ + 1023) != 0x29 ||
+      upper_read_first != 0x44 || upper_read_last != 0x88) {
+      failure := 3;
+   }
+   select_page2 := 0;
+   if (upper_read_first != 0x43 || upper_read_last != 0x87) {
+      failure := 4;
+   }
+   select_page1 := 0;
+   if (upper_read_first != 0x42 || upper_read_last != 0x86) {
+      failure := 5;
+   }
+   select_page0 := 0;
+   if (upper_read_first != 0x41 || upper_read_last != 0x85) {
+      failure := 6;
+   }
+   select_lower_rom0 := 0;
+   _vcsc_e7_lower := 0;
+}
+
+alias VCS_NTSC_DEADLINE_BANK bank0
+alias DIAGNOSTIC_SPLASH_BANK bank0
+include "frame_ntsc.c26"
+include "../splash.c26"
+instantiate "six_glyph_big_wide_component.c26" as status_result (external_pointers:=1)
+instantiate "six_glyph_component.c26" as cart_type (compact_font:=0, external_pointers:=1)
+include "../unbanked/status_font.c26"
+include "cart_type_font.c26"
+
+bank0 void draw_result(void) {
+   status_result_init();
+   cart_type_init();
+   status_result_pointers[0] := (uint16_t)&status_glyphs[0];
+   status_result_pointers[1] := failure ? (uint16_t)&status_glyphs[64] : (uint16_t)&status_glyphs[16];
+   status_result_pointers[2] := failure ? (uint16_t)&status_glyphs[80] : (uint16_t)&status_glyphs[32];
+   status_result_pointers[3] := failure ? (uint16_t)&status_glyphs[96] : (uint16_t)&status_glyphs[48];
+   status_result_pointers[4] := failure ? (uint16_t)&status_glyphs[112] : (uint16_t)&status_glyphs[48];
+   status_result_pointers[5] := (uint16_t)&status_glyphs[0];
+   cart_type_pointers[0] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[1] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[2] := (uint16_t)&cart_type_glyphs[8];
+   cart_type_pointers[3] := (uint16_t)&cart_type_glyphs[16];
+   cart_type_pointers[4] := (uint16_t)&cart_type_glyphs[0];
+   cart_type_pointers[5] := (uint16_t)&cart_type_glyphs[0];
+   status_result_color := 0x0e;
+   COLUBK := failure ? 0x20 : 0xc4;
+   while (1) {
+      vcs_ntsc_vsync();
+      vcs_ntsc_begin_vblank();
+      status_result_vblank();
+      cart_type_vblank();
+      diagnostic_splash_begin_visible();
+      diagnostic_splash_finish_prefix();
+      status_result_draw();
+      vcs_ntsc_component_handoff();
+      cart_type_draw();
+      vcs_ntsc_wait_scanlines(81);
+      vcs_ntsc_begin_overscan();
+      status_result_overscan();
+      cart_type_overscan();
+      diagnostic_splash_end_overscan();
+   }
+}
+
+bank7 void main(void) {
+   failure := 0;
+   check_ram();
+   draw_result();
+}

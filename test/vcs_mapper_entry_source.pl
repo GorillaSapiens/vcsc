@@ -29,7 +29,7 @@ my %selector = (
    FA2=>0x1ff5, JANE=>0x1ff1, '0840'=>0x0800, UA=>0x0220,
    UASW=>0x0240, '0FA0'=>0x0fc0, WD=>0x0039,
 );
-my @mapper = qw(F8 F8SC F6 F6SC F4 F4SC FA DPC FA2 JANE 0840 UA UASW 0FA0 WD 3F 3E 3EX FC F0 WF8 E0);
+my @mapper = qw(F8 F8SC F6 F6SC F4 F4SC FA DPC FA2 JANE 0840 UA UASW 0FA0 WD 3F 3E 3EX FC F0 WF8 E0 E7);
 my $install_manifest = read_file(File::Spec->catfile($repo, qw(packaging install.manifest)));
 my @spec;
 for my $mapper (@mapper) {
@@ -54,6 +54,10 @@ for my $mapper (@mapper) {
    elsif ($mapper eq 'E0') {
       $text =~ /__vcsc_mapper_entry_begin:\s*op0C\s+\$1FE4\b.*?op0C\s+\$1FED\b.*?op0C\s+\$1FF6\b.*?__vcsc_mapper_entry_end:/si
          or die "E0 entry must normalize switchable segments to banks 4, 5, and 6\n";
+   }
+   elsif ($mapper eq 'E7') {
+      $text =~ /__vcsc_mapper_entry_begin:\s*op0C\s+\$1FE0\s+op0C\s+\$1FE8\s+__vcsc_mapper_entry_end:/i
+         or die "E7 entry must normalize both windows to bank 0\n";
    }
    else {
       my $hex = sprintf('%04X', $selector{$mapper});
@@ -103,6 +107,7 @@ $generated =~ /vcsc_fc_entry_size = 0u;/ &&
 $generated =~ /vcsc_f0_entry_size = 45u;/ &&
 $generated =~ /vcsc_wf8_entry_size = 5u;/ &&
 $generated =~ /vcsc_e0_entry_size = 9u;/ &&
+$generated =~ /vcsc_e7_entry_size = 6u;/ &&
 $generated =~ /vcsc_f8_entry_size = 3u;/ &&
 index($generated, 'VCSC_MAPPER_ENTRY_SIZE') < 0
    or die "generated mapper entry header is not variable-length\n";

@@ -166,7 +166,7 @@ promote tail bytes to code.
 The complete public VCSC mapper-signature catalog is `2K\0\0`, `4K\0\0`,
 `4KSC`, `F8\0\0`, `F8SC`, `F6\0\0`, `F6SC`, `F4\0\0`, `F4SC`, `BF\0\0`, `BFSC`, `DF\0\0`, `DFSC`, `EF\0\0`, `EFSC`, `EFF\0`,
 `FA\0\0`, `FA2\0`, `CV\0\0`, `OMNI`, `JANE`, `0840`, `UA\0\0`, `UASW`, `0FA0`,
-`E0\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3E+\0`, `3EX\0`,
+`E0\0\0`, `E7\0\0`, `FE\0\0`, `WD\0\0`, `DPC\0`, `3F\0\0`, `3E\0\0`, `3E+\0`, `3EX\0`,
 `F0\0\0`, `FC\0\0`, `SB\0\0`, `WF8\0`, and `X07\0`. Short names are ASCII-NUL padded unless the mapper
 uses a four-character detection tag. The disassembler also accepts the legacy tags `BFBF`,
 `DFDF`, `EFEF`, and `EFFB` for historical images.
@@ -328,6 +328,13 @@ and 3 are interpreted in the corrected logical order used by Stella, while
 source emission keeps the original file order and retains the three non-emulated
 trailing bytes so round trip remains exact. `--mapper wd` accepts only 8192-byte
 images and `--mapper wdsw` only the 8195-byte preservation form.
+
+E7 models the 8, 12, and 16 KiB variants, including their different lower
+selector tables. The final 2 KiB image chunk supplies fixed ROM from `$1A00`
+up and the RESET vector. `E7\0\0` declares the family. Signature-blind
+inference can corroborate a viable RESET path with switched lower-ROM
+execution, matching split-alias writes and reads in lower RAM, and readback
+from at least two distinct upper RAM pages.
 
 WF8 has two 4 KiB banks and starts in physical bank 0. A write to `$1FF8`
 selects physical bank `(value & $04) >> 2`; reads and accesses to `$1FF9` do
